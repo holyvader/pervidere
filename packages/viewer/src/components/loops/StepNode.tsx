@@ -1,4 +1,4 @@
-import { IconAgent, IconCheckpoint, IconEnd, IconScripts } from "@rae/design-system/icons";
+import { IconAgent, IconCheckpoint, IconEnd, IconParallel, IconScripts } from "@rae/design-system/icons";
 import type { LoopNode } from "@rae/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
@@ -7,7 +7,7 @@ import { secondLine } from "../../lib/loopGraph.ts";
 /** A step's card on the loop canvas: kind icon, label, chips, its second and third lines, the problem mark. */
 export type StepFlowNode = Node<{ step: LoopNode; model?: string; missing?: boolean; problem?: string; start: boolean; layout: "LR" | "TB" }, "step">;
 
-const ICONS = { agent: IconAgent, script: IconScripts, human: IconCheckpoint, end: IconEnd };
+const ICONS = { agent: IconAgent, script: IconScripts, human: IconCheckpoint, end: IconEnd, parallel: IconParallel };
 
 function StepNodeView({ data }: NodeProps<StepFlowNode>) {
   const { step, layout, start, problem, missing } = data;

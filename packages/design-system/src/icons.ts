@@ -90,6 +90,7 @@ export {
   Lock as IconLock,
   Columns2 as IconSplit,
   Rows3 as IconInline,
+  Rows3 as IconParallel,
   GitBranch as IconBranch,
   Ellipsis as IconMore,
   Sun as IconLight,

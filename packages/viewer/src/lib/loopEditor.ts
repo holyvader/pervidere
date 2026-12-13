@@ -1,7 +1,7 @@
 import type { LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
 import { create } from "zustand";
 import { LoopFileError } from "./loopFiles.ts";
-import { arrangeLoop, CELL, whenWords } from "./loopGraph.ts";
+import { arrangeLoop, branchesOf, branchPos, CELL, GROUP_MAX, groupOf, whenWords } from "./loopGraph.ts";
 
 /*
  * The loop editor's state (components/loops/*): the open loop, one unsaved draft per loop and project
@@ -37,6 +37,8 @@ interface LoopEditorState {
   setPane: (pane: "step" | "role") => void;
   setNotice: (notice: string | undefined) => void;
   addStep: (kind: AddKind) => string | undefined;
+  /** Adds a read-only branch to a parallel group (at most 4); its id. */
+  addBranch: (group: string) => string | undefined;
   connect: (from: string, to: string, when?: LoopWhen) => boolean;
   setWhen: (edge: string, when: LoopWhen) => void;
   setLimit: (edge: string, max: number | undefined) => void;
@@ -57,7 +59,14 @@ interface LoopEditorState {
 }
 
 const WHENS: LoopWhen[] = ["always", "pass", "fail"];
-const PREFIX: Record<AddKind, string> = { agent: "step", script: "check", human: "checkpoint", end: "end" };
+const PREFIX: Record<AddKind, string> = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "parallel" };
+/** A group's branches put back in their places inside the frame, by branch order (D4). */
+const placeBranches = (g: LoopGraph): LoopGraph => {
+  const at = new Map<string, { x: number; y: number }>();
+  for (const n of g.nodes) if (n.kind === "parallel") branchesOf(g, n.id).forEach((b, i) => at.set(b.id, branchPos(i, g.layout)));
+  return { ...g, nodes: g.nodes.map((n) => (at.has(n.id) ? { ...n, ...at.get(n.id)! } : n)) };
+};
+const isBranch = (g: LoopGraph, id: string) => !!groupOf(g, id);
 
 /** The step list's order: along the layout's direction (left to right, or top to bottom). */
 export const stepRows = (g: LoopGraph): LoopNode[] => [...g.nodes].sort((a, b) => (g.layout === "LR" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
@@ -75,7 +84,8 @@ export const draftKey = (root: string, name: string) => `${root}\n${name}`;
 export const currentGraph = (s: Pick<LoopEditorState, "current" | "drafts">): LoopGraph | undefined => (s.current ? s.drafts[s.current]?.graph : undefined);
 /** Whether the open draft differs from its file. */
 /** JSON with sorted keys: the saved file and the editor's copy compare equal whatever their key order. */
-export const graphKey = (g: LoopGraph) => JSON.stringify(g, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+/** The version is left out: a v1 file opened and saved as v2 isn't a change (A9). */
+export const graphKey = (g: LoopGraph) => JSON.stringify({ ...g, version: undefined }, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 export const isUnsaved = (d: Draft | undefined) => !!d && d.saved !== graphKey(d.graph);
 
 /** Why a connection can't be turned around, if it can't. */
@@ -125,9 +135,18 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       let id: string | undefined;
       edit((g) => {
         id = kind === "end" && !g.nodes.some((n) => n.id === "end") ? "end" : freeId(g, PREFIX[kind]);
-        const last = g.nodes.at(-1);
+        const last = [...g.nodes].reverse().find((n) => !isBranch(g, n.id));
         const at = last ? (g.layout === "LR" ? { x: last.x + CELL.w, y: last.y } : { x: last.x, y: last.y + CELL.h }) : { x: 0, y: 0 };
         const base = { id, label: id, ...at };
+        if (kind === "parallel") {
+          // a group is valid at once: two read-only Default steps (D2)
+          const used = new Set([...g.nodes.map((n) => n.id), ...g.edges.map((e) => e.id), id]);
+          const a = freeId(g, "step", used);
+          used.add(a);
+          const b = freeId(g, "step", used);
+          const branch = (bid: string): LoopNode => ({ id: bid, kind: "agent", label: bid, agent: "", instructions: "", readOnly: true, group: id!, x: 0, y: 0 });
+          return placeBranches({ ...g, nodes: [...g.nodes, { ...base, kind, join: "all" }, branch(a), branch(b)] });
+        }
         const node: LoopNode = kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind };
         const start = !g.nodes.some((n) => n.id === g.start) && (kind === "agent" || kind === "script") ? id : g.start;
         return { ...g, start, nodes: [...g.nodes, node] };
@@ -135,10 +154,20 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       if (id) set({ selected: id, pane: "step" });
       return id;
     },
+    addBranch: (group) => {
+      let id: string | undefined;
+      edit((g) => {
+        if (g.nodes.find((n) => n.id === group)?.kind !== "parallel" || branchesOf(g, group).length >= GROUP_MAX) return undefined;
+        id = freeId(g, "step");
+        return placeBranches({ ...g, nodes: [...g.nodes, { id, kind: "agent", label: id, agent: "", instructions: "", readOnly: true, group, x: 0, y: 0 }] });
+      });
+      return id;
+    },
     connect: (from, to, when) =>
       edit((g) => {
         const a = g.nodes.find((n) => n.id === from);
-        if (!a || a.kind === "end" || from === to || !g.nodes.some((n) => n.id === to) || g.edges.some((e) => e.from === from && e.to === to)) return undefined;
+        // a group is connected, never a step inside it (P5)
+        if (!a || a.kind === "end" || isBranch(g, from) || isBranch(g, to) || from === to || !g.nodes.some((n) => n.id === to) || g.edges.some((e) => e.from === from && e.to === to)) return undefined;
         const free = WHENS.filter((w) => !g.edges.some((e) => e.from === from && e.when === w));
         const w = when ?? free[0];
         if (!w || !free.includes(w)) return undefined;
@@ -162,11 +191,13 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
         set({ notice: "Pick another start first (Start here), then remove this step." });
         return false;
       }
-      const ok = edit((x) => ({ ...x, start: x.start === id ? "" : x.start, nodes: x.nodes.filter((n) => n.id !== id), edges: x.edges.filter((e) => e.from !== id && e.to !== id) }));
-      if (ok && get().selected === id) set({ selected: undefined });
+      // a group goes with its steps; a step leaves its group (which may then show P1)
+      const gone = new Set([id, ...(g ? branchesOf(g, id).map((b) => b.id) : [])]);
+      const ok = edit((x) => placeBranches({ ...x, start: gone.has(x.start) ? "" : x.start, nodes: x.nodes.filter((n) => !gone.has(n.id)), edges: x.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to)) }));
+      if (ok && gone.has(get().selected ?? "")) set({ selected: undefined });
       return ok;
     },
-    setStart: (id) => edit((g) => (g.nodes.some((n) => n.id === id && (n.kind === "agent" || n.kind === "script")) ? { ...g, start: id } : undefined)),
+    setStart: (id) => edit((g) => (g.nodes.some((n) => n.id === id && (n.kind === "agent" || n.kind === "script")) && !isBranch(g, id) ? { ...g, start: id } : undefined)),
     patchStep: (id, patch) => edit((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === id ? (Object.fromEntries(Object.entries({ ...n, ...patch }).filter(([, v]) => v !== undefined)) as LoopNode) : n)) })),
     patchLoop: (patch) => edit((g) => Object.fromEntries(Object.entries({ ...g, ...patch }).filter(([, v]) => v !== undefined)) as unknown as LoopGraph),
     move: (id, x, y) => edit((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x: Math.round(x), y: Math.round(y) } : n)) })),

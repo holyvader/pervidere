@@ -136,6 +136,32 @@ export function git(cwd: string, args: string[], env?: Record<string, string>, t
   });
 }
 
+/**
+ * The top folder of the git repo `dir` is in, found on disk the way git looks (the nearest folder up
+ * with a `.git` directory holding HEAD, or a `.git` file pointing at one: worktrees, submodules), so
+ * no git process is started. For reading files (the Code view opens one per click): `repoOf` asks
+ * git for the branch, remote and more, six processes.
+ */
+export function repoRootOf(dir: string): string | undefined {
+  let at: string;
+  try {
+    at = realpathSync(dir);
+  } catch {
+    return undefined;
+  }
+  for (;;) {
+    const dotGit = join(at, ".git");
+    try {
+      const st = statSync(dotGit);
+      if (st.isDirectory() ? existsSync(join(dotGit, "HEAD")) : st.isFile() && readFileSync(dotGit, "utf8").startsWith("gitdir:")) return at;
+    } catch {
+      // no .git here: one folder up
+    }
+    const up = dirname(at);
+    if (up === at) return undefined;
+    at = up;
+  }
+}
 
 /** The git repo `dir` is in, or undefined when it isn't in one. */
 export async function repoOf(dir: string): Promise<RepoInfo | undefined> {

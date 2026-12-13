@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@rae/schema";
 import { type HostTool, listViaGh, listViaGlab, remoteRepo, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolStatus } from "./hostCli.ts";
 import type { ScanDiffRequest } from "./job.ts";
-import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, resolveRef } from "./git.ts";
+import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef } from "./git.ts";
 
 export { gitPath, isBranchName, removeTrees };
 
@@ -301,8 +301,9 @@ function readWorktree(root: string, file: string): { text: string; truncated?: b
 export async function gitSource(dir: string, sha: string, file: string): Promise<{ text: string; truncated?: boolean; missing?: boolean } | { error: string }> {
   if (sha !== "worktree" && !/^[0-9a-f]{40,64}$/.test(sha)) return { error: "Not a commit sha" };
   if (!file || file.includes("\0") || isAbsolute(file)) return { error: "Invalid file" };
-  const info = await repoOf(folderOf(dir)).catch(() => undefined);
-  if (!info) {
+  // (only the repo's folder is needed: found on disk, no git process, so a file opens at once)
+  const root = repoRootOf(folderOf(dir));
+  if (!root) {
     // not a repository: the working tree only, and only inside the scanned folder
     if (sha !== "worktree") return { error: "Not in a git repository" };
     try {
@@ -312,15 +313,15 @@ export async function gitSource(dir: string, sha: string, file: string): Promise
     }
   }
   const abs = resolve(folderOf(dir), file);
-  const rel = relative(info.root, abs);
+  const rel = relative(root, abs);
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { error: "Outside the repository" };
   try {
     let text: string;
     if (sha === "worktree") {
       // the working tree: the same limits as outside a repository, within the repository
-      return readWorktree(info.root, rel);
+      return readWorktree(root, rel);
     } else {
-      text = await git(info.root, ["show", `${sha}:${rel.split(sep).join("/")}`]).catch((e: Error) => {
+      text = await git(root, ["show", `${sha}:${rel.split(sep).join("/")}`]).catch((e: Error) => {
         if (/does not exist|exists on disk, but not in/.test(e.message)) return "\0missing";
         throw e;
       });

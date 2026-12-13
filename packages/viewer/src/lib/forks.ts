@@ -91,6 +91,6 @@ export function discardText(lanes: Pick<ForkLane, "label" | "lane" | "branch">[]
   const list = names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   return {
     title: lanes.length === 1 ? `Discard the changes of ${lanes[0]!.label ?? lanes[0]!.lane}?` : `Discard the changes of ${lanes.length} steps?`,
-    body: `${lanes.length === 1 ? "Its copy and the branch" : "Their copies and the branches"} ${list} ${lanes.length === 1 ? "is" : "are"} removed. The files ${lanes.length === 1 ? "it" : "they"} changed are lost.`,
+    body: `${lanes.length === 1 ? "Its copy is removed and the branch" : "Their copies are removed and the branches"} ${list} ${lanes.length === 1 ? "is" : "are"} deleted, including any commits on ${lanes.length === 1 ? "it" : "them"}. The files ${lanes.length === 1 ? "it" : "they"} changed are lost.`,
   };
 }

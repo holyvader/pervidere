@@ -17,6 +17,18 @@ import { create } from "zustand";
  * Closing the tab ends the loop.
  */
 
+/**
+ * What a fork's merge landed is the thread's change now (A9: ChangesReview lists exactly that), and on Main
+ * the diagram catches up once (spec 3.8, D12). Both ways a merge happens call it: the loop runner after its
+ * group, and the finish card's "Apply to my working tree" (code review S4).
+ */
+export function landMerged(key: { root: string; thread: string }, fork: ForkRecord): void {
+  const landed = fork.lanes.filter((l) => l.outcome === "merged").flatMap((l) => l.files ?? []);
+  if (!landed.length) return;
+  threadHooks.update(key.root, key.thread, (s) => ({ changed: [...s.changed.filter((f) => !landed.includes(f)), ...landed] }));
+  if (key.thread === "main") void refreshClaudeChanges();
+}
+
 export type LoopUntil = { kind: "script"; script: string } | { kind: "review"; agent: string };
 
 export interface LoopConfig {
@@ -477,7 +489,9 @@ export async function runGraph(graph: LoopGraph, task: string) {
               mode: b.readOnly ? "ask" : workMode,
               agent: b.agent,
               ...(model ? { model } : {}),
-              resume: b.fresh ? null : (sessions[b.id] ?? null),
+              // a writer's copy is new at every visit, and Claude Code keeps a session under the folder it ran in:
+              // a writer always starts fresh, its last round's result reaching it through `prev` (code review S7)
+              resume: b.fresh || b.tree ? null : (sessions[b.id] ?? null),
               ...(b.tree && fork ? { fork: fork.id } : !b.readOnly && file && g.handoff ? { scope: `${handoff}/${file}` } : {}),
               onFile: b.tree ? onCopyFile(b.id) : onFile,
             });
@@ -549,9 +563,6 @@ export async function runGraph(graph: LoopGraph, task: string) {
         }
         const conflicted = merged.lanes.find((l) => l.outcome === "conflict");
         if (conflicted) result.conflict = { id: conflicted.lane, with: conflicted.with ?? "another step", files: conflicted.conflicts?.length ?? 1 };
-        // what landed is the thread's change now (A9), and the diagram catches up once (spec 3.8)
-        const landed = merged.lanes.filter((l) => l.outcome === "merged").flatMap((l) => l.files ?? []);
-        if (landed.length) threadHooks.update(key.root, key.thread, (s) => ({ changed: [...s.changed.filter((f) => !landed.includes(f)), ...landed] }));
       }
       const passed = decides ? (grp.join === "any" ? rows.some((x) => x.verdict === "pass") : rows.every((x) => x.verdict === "pass")) : undefined;
       const outcome: PrevOutcome = passed === undefined ? "finished" : passed ? "passed" : "failed";
@@ -580,7 +591,7 @@ export async function runGraph(graph: LoopGraph, task: string) {
           return { label: x.label, outcome: x.verdict === "pass" ? "passed" : decides ? "failed" : "finished", ...(x.text ? { text: x.text } : {}), ...(b.writes && g.handoff ? { file: writesIn(b.writes, visit) } : {}), ...(merges[b.id] ? { merge: merges[b.id] } : {}) };
         }),
       };
-      if (merged && key.thread === "main" && merged.lanes.some((l) => l.outcome === "merged")) void refreshClaudeChanges();
+      if (merged) landMerged(key, merged);
       return { result, written: written2, prev: prev2, ...(mergeRefused ? { end: `Loop stopped: ${mergeRefused}` } : {}) };
     } finally {
       clearTimeout(outsideTimer);

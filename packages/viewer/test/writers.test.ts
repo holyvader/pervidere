@@ -106,7 +106,7 @@ describe("words (D5, D7, D9, D10)", () => {
     expect(mergeClause([{ outcome: "merged" }, { outcome: "unchanged" }])).toBe("merged");
     expect(mergeClause([{ outcome: "unchanged" }])).toBe("no changes");
     expect(mergeClause([{ outcome: "merged" }, { outcome: "conflict" }])).toBe("1 of 2 not merged");
-    expect(discardText([{ lane: "a", label: "developer-a", branch: "rae/par-x-a" }, { lane: "b", branch: "rae/par-x-b" }])).toEqual({ title: "Discard the changes of 2 steps?", body: "Their copies and the branches rae/par-x-a and rae/par-x-b are removed. The files they changed are lost." });
+    expect(discardText([{ lane: "a", label: "developer-a", branch: "rae/par-x-a" }, { lane: "b", branch: "rae/par-x-b" }])).toEqual({ title: "Discard the changes of 2 steps?", body: "Their copies are removed and the branches rae/par-x-a and rae/par-x-b are deleted, including any commits on them. The files they changed are lost." });
     expect(discardText([{ lane: "a", label: "developer-a", branch: "rae/par-x-a" }]).title).toBe("Discard the changes of developer-a?");
     expect(laneStatus({ items: [], draft: "", state: "queued", label: "a", preparing: true }).word).toBe("Getting ready");
     expect(laneActivity({ items: [], draft: "", state: "queued", label: "a", preparing: true })).toBe("making its own copy");

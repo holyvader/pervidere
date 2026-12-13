@@ -2,7 +2,7 @@ import { Alert, Box, Button, chakra, Flex, Text, textPx } from "@rae/design-syst
 import { IconBranch, IconCheck, IconChevronDown, IconChevronRight, IconError, IconInProgress, IconPending, IconPermission, IconStop, IconUndo, IconWarning } from "@rae/design-system/icons";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type AgentItem, type Lane, laneKey, threadHooks } from "../../lib/agent.ts";
-import { laneActivity, laneStatus, outsideText } from "../../lib/agentLoop.ts";
+import { landMerged, laneActivity, laneStatus, outsideText } from "../../lib/agentLoop.ts";
 import { followEnd } from "../../lib/followClaude.ts";
 import { discardText, type ForkAction, finishFork, forkOpen, mergeWord, useForks } from "../../lib/forks.ts";
 import { DiscardConfirm } from "./DiscardConfirm.tsx";
@@ -229,6 +229,8 @@ function FinishCard({ item, lanes, root, onAnswered }: { item: Block; lanes: Rec
           })),
           items: s.items.map((it) => (it.kind === "parallel" && it.id === item.id ? { ...it, forkReason: undefined, ...(r.note ? { forkNote: r.note } : {}) } : it)),
         }));
+      // what the card applied is the thread's change, as the runner's merge is (A9, D12)
+      if (key && action === "merge") landMerged(key, r.fork);
       onAnswered(r.fork.lanes[0]?.lane);
     } catch (e) {
       setError((e as Error).message);

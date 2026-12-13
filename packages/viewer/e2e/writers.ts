@@ -233,6 +233,8 @@ try {
   await card().waitFor({ state: "detached", timeout: 10000 });
   check(file("src/s-a.txt") === "sa\n" && file("src/s-b.txt") === "sb\n" && (await rowText("dev-a")).includes("Stopped · merged 1 file"), "F4.3 Apply merges what they had written; the rows say so; the card goes");
   check(branches() === "" && trees() === 1, "F4.3 the copies and branches are gone");
+  const cardChanges = await L<string[]>("L.agent.getState().changed");
+  check(cardChanges.includes("src/s-a.txt") && cardChanges.includes("src/s-b.txt"), `A9 (code review S4) what the card applied is the thread's changes, as ChangesReview lists them (${cardChanges.join(", ")})`);
   git("checkout", "--", ".");
   git("clean", "-fdq", "src");
 
@@ -306,6 +308,16 @@ try {
   r = await finish(from, 90000);
   check(file("src/pa.txt") === "from developer-a\n" && file("src/pb.txt") === "from developer-b\n" && r.end.startsWith("Passed"), `F6.2 both developers' files are in the project; the run passed (${r.end})`);
   check(!r.dividers.some((d) => d.startsWith("resolve")), "F6.2 no clash: the resolver didn't run");
+  git("checkout", "--", ".");
+  git("clean", "-fdq", "src");
+
+  // ── F3.10 (code review S7): writers visited again start fresh (their copy is new); the handoff is the context ──
+  await putLoop("rounds", [A("setup"), G("build"), W("dev-a", "build"), W("dev-b", "build"), A("check", { verdict: { pass: "PASS", fail: "FAIL" } }), E()], C([["setup", "build"], ["build", "check"], ["check", "build", "fail", 2], ["check", "end"]]));
+  from = await start("rounds", "Go [[put src/r-a.txt ra step=dev-a]] [[put src/r-b.txt rb step=dev-b]] [[say VERDICT: FAIL step=check turn=1]] [[say VERDICT: PASS step=check turn=2]]");
+  r = await finish(from, 60000);
+  const writerOptions = await L<any[]>(`Object.values(L.agent.getState().lanes ?? {}).filter((l) => l.label === "dev-a").map((l) => l.items.filter((i) => i.kind === "text" && i.text.startsWith("fake-options ")).map((i) => JSON.parse(i.text.slice(13)))).flat()`);
+  check(r.end.startsWith("Passed") && writerOptions.length >= 2, `F3.10 the writers ran twice (${r.end}; ${writerOptions.length} turns of dev-a)`);
+  check(writerOptions.length >= 2 && writerOptions.every((o) => !o.resume), `F3.10 a writer's second round doesn't resume a session made in its removed copy (${writerOptions.map((o) => o.resume ?? "-").join(", ")})`);
 } catch (e) {
   failures++;
   console.error(`✖ stopped: ${(e as Error).stack ?? e}`);

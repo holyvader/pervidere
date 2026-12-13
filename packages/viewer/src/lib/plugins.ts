@@ -9,7 +9,7 @@ import { editorLanguage } from "./editorThemes.ts";
 import { userBusy } from "./followClaude.ts";
 import { type ActiveEditor, allowNotice, type EditorAdapter, invokeCommand, LIMITS, noticeTiming, sendEvent, startPlugin, statusDelay, stopPlugin } from "./pluginHost.ts";
 import { assignLanguages, languageEvents, type LanguageInput, setPluginLanguages } from "./pluginLanguages.ts";
-import { type Consent, type Consents, langKey, PARSING_CLEAR_MS, PARSING_KEY, pluginLanguageInputs, pluginState, type PluginStateName, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
+import { type Consent, type Consents, dropTimers, langKey, PARSING_CLEAR_MS, PARSING_KEY, pluginLanguageInputs, pluginState, type PluginStateName, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { onLeave } from "./storage.ts";
 import { parseSnippets, setPluginSnippets, type SnippetDef } from "./pluginSnippets.ts";
@@ -251,6 +251,7 @@ function markFailed(info: PluginInfo, reason: string) {
 
 function stopRuntime(id: string) {
   stopPlugin(id);
+  dropTimers(statusTimers, id);
   watching.delete(id);
   startedFor.delete(id);
   set((s) => {

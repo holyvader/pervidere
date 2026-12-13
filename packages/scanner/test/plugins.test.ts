@@ -228,6 +228,9 @@ describe("/api/code/files (A16)", () => {
     const r = await codeRequest("files", new URLSearchParams({ path: proj, ext: ".graphql,.gql" }));
     expect(r.status).toBe(200);
     expect((r.body as { files: string[] }).files.sort()).toEqual(["app/notes.gql", "app/schema.graphql"]);
+    // an extension the code view can't read isn't listed (it would open as an empty tab)
+    writeFileSync(join(proj, "app/tiny.slw"), "x");
+    expect(((await codeRequest("files", new URLSearchParams({ path: proj, ext: ".slw,.gql" }))).body as { files: string[] }).files).toEqual(["app/notes.gql"]);
     expect((await codeRequest("files", new URLSearchParams({ path: proj, ext: "gql" }))).status).toBe(400);
     expect((await codeRequest("files", new URLSearchParams({ path: proj, ext: ".GQL" }))).status).toBe(400);
     expect((await codeRequest("files", new URLSearchParams({ path: proj, ext: Array.from({ length: 21 }, (_, i) => `.e${i}`).join(",") }))).status).toBe(400);

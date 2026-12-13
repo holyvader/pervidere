@@ -114,6 +114,15 @@ export const PARSING_CLEAR_MS = 2000;
 /** A language's key in the tripped set and the guard: `<plugin>/<language>`. */
 export const langKey = (plugin: string, lang: string) => `${plugin}/${lang}`;
 
+/** Cancels and forgets a plugin's pending status updates (keys `<id>/<item>`), so none lands after it stops. */
+export function dropTimers(timers: Map<string, ReturnType<typeof setTimeout>>, id: string) {
+  for (const [key, t] of timers) {
+    if (!key.startsWith(`${id}/`)) continue;
+    clearTimeout(t);
+    timers.delete(key);
+  }
+}
+
 /**
  * The Plugins page's chip colours (design D3, owner checkpoint 2): what a plugin adds in the module
  * grey, what it asks for in amber ("needs your attention"). `TagChip` makes a CSS variable of the

@@ -3,7 +3,7 @@ import type { PluginInfo } from "@rae/schema/plugins";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { system } from "@rae/design-system";
-import { PLUGIN_CHIP_COLOR, pluginLanguageInputs, pluginState, pluginThemeId, pluginThemes, shouldPauseCode } from "../src/lib/pluginRules.ts";
+import { dropTimers, PLUGIN_CHIP_COLOR, pluginLanguageInputs, pluginState, pluginThemeId, pluginThemes, shouldPauseCode } from "../src/lib/pluginRules.ts";
 
 const fixtures = join(import.meta.dir, "../../fixtures/plugins");
 const read = (p: string) => readFileSync(join(fixtures, p), "utf8");
@@ -113,5 +113,17 @@ describe("plugin chip colours", () => {
     expect(PLUGIN_CHIP_COLOR.permission).toStartWith("diff.changed.");
     expect(PLUGIN_CHIP_COLOR.newPermission).toStartWith("diff.changed.");
     expect(PLUGIN_CHIP_COLOR.contribution).toStartWith("kind.module.");
+  });
+});
+
+describe("status timers on stop (re-check 2, N-R2a)", () => {
+  test("a stopped plugin's pending status updates are cancelled; other plugins' stay", async () => {
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const fired: string[] = [];
+    for (const key of ["word-count/words", "word-count/lines", "other/x"]) timers.set(key, setTimeout(() => fired.push(key), 5));
+    dropTimers(timers, "word-count");
+    expect([...timers.keys()]).toEqual(["other/x"]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fired).toEqual(["other/x"]);
   });
 });

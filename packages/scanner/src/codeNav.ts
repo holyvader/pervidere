@@ -8,6 +8,7 @@ import { getNameOfDeclaration } from "typescript/ast/utils";
 import { API, type Project, type Signature as TsSignature, SignatureKind, TypeFlags, type Snapshot as TsSnapshot, type Symbol as TsSymbol, SymbolFlags, type Type as TsType, TypeFormatFlags } from "typescript/async";
 import { type CompletionGroup, rankCompletions } from "@rae/schema/match";
 import { formatterFor, formatText } from "./formatter.ts";
+import { isReadableSource } from "./gitApi.ts";
 import { legacyConfigLayer } from "./tsconfigCompat.ts";
 import { tsgoPath } from "./types/tsgo.ts";
 
@@ -1668,7 +1669,8 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     } catch {
       return { status: 400, body: { error: `Not a folder: ${root}` } };
     }
-    const all = (await projectFiles(resolve(root))).filter((f) => ext.some((e) => f.toLowerCase().endsWith(e)));
+    // only files the code view can then read (gitApi's list): others would open as empty tabs
+    const all = (await projectFiles(resolve(root))).filter((f) => ext.some((e) => f.toLowerCase().endsWith(e)) && isReadableSource(f));
     return { status: 200, body: { files: all.slice(0, FILES_LIST_MAX), ...(all.length > FILES_LIST_MAX ? { truncated: true } : {}) } };
   }
   if (op === "problems") {

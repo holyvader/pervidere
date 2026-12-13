@@ -207,6 +207,49 @@ try {
   const evilRole = await api("agent/library/save", { path: proj, kind: "agent", create: true, name: "inventor", description: "x", prompt: "x" }, { Origin: "http://evil.example" });
   check(evilRole.status === 403 && !existsSync(agentFile("inventor")), `F11.8 a template role save from another origin answers 403 (${evilRole.status})`);
 
+  // ── D6: the editor's keys never reach the main diagram behind it ───────────────────────────────
+  {
+    const main = () => page.evaluate(() => {
+      const s = (window as any).__rae.getState();
+      return { visible: [...s.visible] as string[], selection: [...s.selection] as string[], searchOpen: !!s.searchOpen };
+    });
+    await page.locator(".react-flow__pane").first().click({ position: { x: 40, y: 40 } });
+    await page.keyboard.press("ControlOrMeta+p");
+    await page.keyboard.type("page", { delay: 5 });
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => (window as any).__rae.getState().selection.length > 0, null, { timeout: 10000 }).catch(() => {});
+    const before = await main();
+    check(before.selection.length > 0 && before.visible.length > 0, `D6 setup: an element is drawn and selected on the main diagram (${before.selection.join(", ")})`);
+    await putLoop("keys", [A("a"), A("b"), A("c"), A("d")], C([["a", "b"], ["b", "c"], ["c", "d"]]));
+    await loopsTab();
+    await panel().getByRole("listitem", { name: "keys" }).getByRole("button", { name: "Open" }).click();
+    await dialog().waitFor();
+    await selectStep("b");
+    await dialog().locator('[data-step="b"]').focus();
+    await page.keyboard.press("Delete");
+    await selectStep("c");
+    await dialog().locator('[data-step="c"]').focus();
+    await page.keyboard.press("Backspace");
+    await dialog().locator('.react-flow__node[data-id="d"]').click();
+    await page.keyboard.press("Delete");
+    check((await graph()).nodes.map((n: any) => n.id).join() === "a", `D6 Delete / Backspace on step rows and a card remove the loop's steps (${(await graph()).nodes.map((n: any) => n.id)})`);
+    // the diagram's other keys, with focus on a step row and on a card
+    for (const target of ['[data-step="a"]', '.react-flow__node[data-id="a"]']) {
+      await dialog().locator(target).focus();
+      for (const k of ["ControlOrMeta+a", "ControlOrMeta+z", "ControlOrMeta+Shift+z", " ", "ArrowRight", "Delete", "Backspace"]) await page.keyboard.press(k);
+    }
+    const during = await main();
+    check(!during.searchOpen, "D6 Space in the editor doesn't open the diagram's quick add");
+    await closeDialog();
+    const after = await main();
+    check(JSON.stringify(after.visible) === JSON.stringify(before.visible) && JSON.stringify(after.selection) === JSON.stringify(before.selection), `D6 the main diagram is untouched after Delete / Backspace / ⌘A / ⌘Z / Space in the editor (visible ${before.visible.length} → ${after.visible.length}, selection ${before.selection.length} → ${after.selection.length})`);
+    // drop the loop and its draft, so the rest of the run doesn't see it
+    await page.evaluate(() => (window as any).__raeLoops.editor.getState().forget((window as any).__rae.getState().snapshot.rootDir, "keys"));
+    await api("agent/loops/delete", { path: proj, name: "keys" });
+    await open();
+  }
+
   // ── F2.8, F3: a new loop drawn on the canvas ────────────────────────────────────────────────────
   await openPanel();
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("edit");

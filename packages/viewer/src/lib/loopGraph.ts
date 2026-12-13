@@ -1,4 +1,5 @@
 import type { LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
+import { plural } from "./text.ts";
 
 /*
  * Loop graphs, pure (no React, no stores; test/loopGraph.test.ts): the engine that walks a graph one
@@ -107,7 +108,7 @@ export function endText(g: LoopGraph, s: RunState, a: Extract<RunAction, { kind:
     const e = g.edges.find((x) => x.id === a.via);
     return `Stopped: "${label(e?.from)}" → "${label(e?.to)}" reached its limit of ${e?.max ?? 0}`;
   }
-  if (a.phase === "max") return `Stopped at the maximum of ${g.max} rounds at "${label(a.at)}"`;
+  if (a.phase === "max") return `Stopped at the maximum of ${plural(g.max, "round")} at "${label(a.at)}"`;
   if (a.reason === "failed-end") return `Loop ended at "${label(a.at)}" after "${label(a.from)}" failed`;
   if (a.reason === "no-route") return `Loop ended at "${label(a.at)}": it failed and no connection says what comes next`;
   if (a.reason === "turn") return "Loop stopped: Claude's turn didn't finish";
@@ -215,7 +216,9 @@ export function whenWords(kind: LoopNode["kind"] | undefined, when: LoopWhen): s
 export function handoffProblem(h: string): string | undefined {
   const segs = h.split("/");
   if (h.length > 200 || CONTROL.test(h) || h.startsWith("/") || segs.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === "." || s === "..")) return "handoff: a project-relative folder (letters, digits, . _ -, joined by /)";
-  if ([".git", ".claude", "node_modules"].includes(segs[0]!) || segs.includes(".git")) return "handoff: not inside .git, .claude or node_modules";
+  // Lower-cased: on a case-insensitive file system (macOS) .GIT is .git.
+  const low = segs.map((s) => s.toLowerCase());
+  if ([".git", ".claude", "node_modules"].includes(low[0]!) || low.includes(".git")) return "handoff: not inside .git, .claude or node_modules";
   return undefined;
 }
 export function verdictProblem(v: { pass: string; fail: string }): string | undefined {
@@ -359,5 +362,11 @@ export function nodeAria(g: LoopGraph, n: LoopNode): string {
 export function armedChip(g: LoopGraph, mode: string): string {
   const scripts = [...new Set(g.nodes.flatMap((n) => (n.kind === "script" ? [n.script] : [])))];
   const pauses = g.nodes.filter((n) => n.kind === "human").length;
-  return [`Loop: ${g.name}`, `${stepsOf(g)} steps`, `max ${g.max}`, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
+  return [`Loop: ${g.name}`, plural(stepsOf(g), "step"), `max ${g.max}`, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
+}
+
+/** The Library's Loops row chips: steps (the server's count) and checkpoints, when any. */
+export function loopRowChips(g: LoopGraph, steps: number): string[] {
+  const checks = g.nodes.filter((n) => n.kind === "human").length;
+  return [plural(steps, "step"), ...(checks ? [plural(checks, "checkpoint")] : [])];
 }

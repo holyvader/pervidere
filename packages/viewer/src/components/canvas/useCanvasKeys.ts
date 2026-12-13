@@ -9,8 +9,25 @@ import { useExplorer } from "../../store.ts";
  * Shift: a click adds to the selection; Shift: a drag draws a selection box).
  */
 
-const isTyping = (t: EventTarget | null) =>
-  !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]");
+const OWN_KEYS = "input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]";
+/** An open modal dialog (the design system's Modal: Chakra sets aria-modal): the diagram behind it is inert. */
+const MODAL = "[role=dialog][aria-modal=true]:not([data-state=closed]), [role=alertdialog][aria-modal=true]:not([data-state=closed])";
+
+/** The last key event that started while a modal dialog was open (set by a window capture listener, first in the dispatch). */
+let pressedInModal: Event | undefined;
+const noteModal = (e: KeyboardEvent) => {
+  if (document.querySelector(MODAL)) pressedInModal = e;
+};
+
+/**
+ * The key is someone else's: typed into a field, pressed inside a dialog or menu, or pressed while a
+ * modal dialog was open. Judged as the event was dispatched, not by `e.target` now: by the time it
+ * bubbles to window, a dialog's own handler may have removed the focused element (Delete on a loop
+ * step: a detached node has no dialog ancestor) or closed the dialog (Esc), and focus may be on
+ * <body> inside an open modal.
+ */
+const notOurs = (e: KeyboardEvent) =>
+  pressedInModal === e || !!document.querySelector(MODAL) || e.composedPath().some((n) => n instanceof Element && n.matches(OWN_KEYS));
 
 export function useCanvasKeys() {
   const setMenu = useExplorer.getState().openMenu;
@@ -28,10 +45,10 @@ export function useCanvasKeys() {
         if (s.searchOpen || s.menu) {
           if (s.searchOpen) s.setSearchOpen(false);
           if (s.menu) setMenu(null);
-        } else if (!isTyping(e.target)) s.select(undefined);
+        } else if (!notOurs(e)) s.select(undefined);
         return;
       }
-      if (isTyping(e.target)) return;
+      if (notOurs(e)) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
       if (CANVAS_ADD && e.key === " " && !mod && !e.repeat && s.snapshot) {
@@ -58,11 +75,13 @@ export function useCanvasKeys() {
       setAdding(false);
       setBoxing(false);
     };
+    window.addEventListener("keydown", noteModal, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keydown", onModifier);
     window.addEventListener("keyup", onModifier);
     window.addEventListener("blur", onBlur);
     return () => {
+      window.removeEventListener("keydown", noteModal, true);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keydown", onModifier);
       window.removeEventListener("keyup", onModifier);

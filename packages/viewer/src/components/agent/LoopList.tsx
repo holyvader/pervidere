@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { NAME_RE, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, usableAgents } from "../../lib/agentLoop.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
+import { loopRowChips } from "../../lib/loopGraph.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { createRoles, missingRoles, TEMPLATES, type TemplateId } from "../../lib/loopTemplates.ts";
 import { useScripts } from "../../lib/scripts.ts";
@@ -42,8 +43,7 @@ export function LoopList() {
               <Box flex="1" minW="0">
                 <Flex align="center" gap="2">
                   <Text fontFamily="mono" fontSize={textPx(12)} truncate>{l.name}</Text>
-                  {"graph" in l && <TagChip color="fg.muted">{l.steps} steps</TagChip>}
-                  {"graph" in l && l.graph.nodes.some((n) => n.kind === "human") && <TagChip color="fg.muted">{l.graph.nodes.filter((n) => n.kind === "human").length} checkpoints</TagChip>}
+                  {"graph" in l && loopRowChips(l.graph, l.steps).map((c) => <TagChip key={c} color="fg.muted">{c}</TagChip>)}
                 </Flex>
                 <Text fontSize={textPx(11.5)} color={"invalid" in l ? "diff.removed.fg" : "fg.muted"} truncate>
                   {"invalid" in l ? `Can't read this file: ${l.invalid}` : l.graph.description || "No description"}

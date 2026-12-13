@@ -40,7 +40,9 @@ const count = (v: unknown, lo: number, hi: number): v is number => typeof v === 
 export function handoffProblem(h: string): string | undefined {
   const segs = h.split("/");
   if (h.length > 200 || CONTROL.test(h) || h.startsWith("/") || segs.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === "." || s === "..")) return "handoff: a project-relative folder (letters, digits, . _ -, joined by /)";
-  if ([".git", ".claude", "node_modules"].includes(segs[0]!) || segs.includes(".git")) return "handoff: not inside .git, .claude or node_modules";
+  // Lower-cased: on a case-insensitive file system (macOS) .GIT is .git.
+  const low = segs.map((s) => s.toLowerCase());
+  if ([".git", ".claude", "node_modules"].includes(low[0]!) || low.includes(".git")) return "handoff: not inside .git, .claude or node_modules";
   return undefined;
 }
 

@@ -8,6 +8,7 @@ import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { stepsOf, validateLoop } from "../../lib/loopGraph.ts";
 import { createRoles, missingRoles } from "../../lib/loopTemplates.ts";
 import { useScripts } from "../../lib/scripts.ts";
+import { plural } from "../../lib/text.ts";
 import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
 import { RECOVERY } from "../errors/recovery.ts";
 import { LoopCanvas } from "./LoopCanvas.tsx";
@@ -95,19 +96,23 @@ export function LoopEditorDialog() {
           )}
         </>
       }
-      description={`${stepsOf(graph)} steps · up to ${graph.max} rounds per step${graph.handoff ? ` · files in ${graph.handoff}` : ""}`}
+      description={`${plural(stepsOf(graph), "step")} · up to ${plural(graph.max, "round")} per step${graph.handoff ? ` · files in ${graph.handoff}` : ""}`}
     >
       <Flex
         direction="column"
         flex="1"
         minW="0"
         onKeyDown={(e) => {
+          // The keys the editor handles are its own: they never reach the main diagram's handler
+          // (useCanvasKeys, on window) behind the dialog. Other keys (Esc) go on as usual.
           if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
+            e.stopPropagation();
             void save();
-          } else if ((e.key === "Delete" || e.key === "Backspace") && selected && !typing(e.target)) {
+          } else if ((e.key === "Delete" || e.key === "Backspace") && !typing(e.target)) {
             e.preventDefault();
-            ed.removeStep(selected);
+            e.stopPropagation();
+            if (selected) ed.removeStep(selected);
           }
         }}
       >

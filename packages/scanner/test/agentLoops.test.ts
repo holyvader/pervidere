@@ -120,6 +120,8 @@ describe("limits (F2.4)", () => {
     expect(bad(graph({ nodes: [{ ...n0, instructions: "x".repeat(8001) } as never, ...graph().nodes.slice(1)] }))).toMatch(/instructions/);
     for (const handoff of ["../x", "/abs", "a/../b"]) expect(bad(graph({ handoff }))).toMatch(/^handoff/);
     for (const handoff of [".claude", "a/.git", "node_modules/x"]) expect(bad(graph({ handoff }))).toBe("handoff: not inside .git, .claude or node_modules");
+    // Case-insensitive file systems (macOS): .GIT is .git.
+    for (const handoff of [".Git", ".GIT/hooks", ".CLAUDE", ".Claude/agents", "Node_Modules", "a/.GiT"]) expect(bad(graph({ handoff }))).toBe("handoff: not inside .git, .claude or node_modules");
     expect(bad(graph({ nodes: [{ ...n0, writes: "a/b.md" } as never, ...graph().nodes.slice(1)] }))).toMatch(/writes/);
     expect(bad(graph({ nodes: [{ ...n0, verdict: { pass: "done", fail: "NO" } } as never, ...graph().nodes.slice(1)] }))).toMatch(/verdict/);
     expect(bad(graph({ nodes: [{ ...n0, verdict: { pass: "SAME", fail: "SAME" } } as never, ...graph().nodes.slice(1)] }))).toMatch(/verdict/);

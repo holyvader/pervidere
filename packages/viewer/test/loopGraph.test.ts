@@ -4,12 +4,14 @@ import { VERDICT_PROTOCOL } from "../../scanner/src/agentLibrary.ts";
 import { echoPrompt } from "../../scanner/src/fakeAgent.ts";
 import {
   advance,
+  armedChip,
   arrangeLoop,
   edgeAria,
   endText,
   graphNext,
   graphStart,
   LOOP_VERDICT,
+  loopRowChips,
   nodeAria,
   noteWritten,
   type PromptCtx,
@@ -221,6 +223,7 @@ describe("validateLoop", () => {
     expect(msgs(graph([agent("a", { verdict: { pass: "ok", fail: "NO" } })], []))).toContain("Verdict words: capital letters and spaces only.");
     expect(msgs(graph([agent("a", { verdict: { pass: "OK", fail: "OK" } })], []))).toContain("Verdict words must differ.");
     expect(msgs(graph([agent("a")], [], { handoff: ".claude" }))).toContain("handoff: not inside .git, .claude or node_modules");
+    for (const handoff of [".Git", ".GIT/hooks", ".CLAUDE", ".Claude/agents", "Node_Modules", "a/.GiT"]) expect(msgs(graph([agent("a")], [], { handoff }))).toContain("handoff: not inside .git, .claude or node_modules");
     expect(msgs(graph([agent("a", { label: "a\u0001" })], []))).toContain("Name: one line, up to 60 characters.");
     const warn = validateLoop(graph([agent("a"), agent("b")], []));
     expect(warn).toEqual([{ level: "warning", node: "b", message: "Can't be reached from the start." }]);
@@ -269,5 +272,14 @@ describe("code-review fixes", () => {
   test("N3: control characters in instructions are a problem", () => {
     expect(validateLoop(graph([agent("a", { instructions: "a\x1bb" })], [])).map((p) => p.message)).toContain("Instructions: no control characters other than tab and newline.");
     expect(validateLoop(graph([agent("a", { instructions: "a\tb\nc" })], []))).toEqual([]);
+  });
+});
+
+describe("counts are pluralised", () => {
+  test("the Library row's chips and the armed chip say 1 step, 1 checkpoint", () => {
+    expect(loopRowChips(graph([agent("a"), human("h")], []), 1)).toEqual(["1 step", "1 checkpoint"]);
+    expect(loopRowChips(graph([agent("a"), human("h"), human("i")], []), 3)).toEqual(["3 steps", "2 checkpoints"]);
+    expect(loopRowChips(graph([agent("a")], []), 1)).toEqual(["1 step"]);
+    expect(armedChip(graph([agent("a"), end()], []), "edit")).toContain(" · 1 step · ");
   });
 });

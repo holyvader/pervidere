@@ -7,7 +7,7 @@ description: General conventions for the viewer app (packages/viewer, Vite + Rea
 
 ## Layout
 ```
-vite.config.ts / vite-plugin-snapshots.ts   dev API (dir = RAE_SNAPSHOTS):
+vite.config.ts / vite-plugin-snapshots.ts   dev API (dir = RAE_SNAPSHOTS; request bodies via readBody.ts, bytes decoded once):
                         GET /api/snapshots, /api/snapshots/:file · GET /api/fs?path= (folder picker)
                         POST /api/scan {path, types} → spawns `bun packages/scanner/src/cli.ts <path> --out <dir>`
                         (the dev server runs under Node, the scanner needs Bun; RAE_BUN overrides the binary,
@@ -52,7 +52,7 @@ src/components/agent/   the Claude panel (AgentPanel: the secondary sidebar's Cl
                         (components/loops: LoopEditorDialog, its own React Flow canvas with class rae-loop-flow, no
                         Chakra on it; StepList; StepInspector with the Role picker, Edit role (Library's
                         EntryEditor in the pane), per-step instructions, verdict words, Writes file, connections);
-                        its state is lib/loopEditor.ts (one unsaved draft per project, selection in the store).
+                        its state is lib/loopEditor.ts (one unsaved draft per loop, keyed `draftKey(root, name)`; `saveDraft` sends one save at a time and turns an edit's 404 into a create; Delete in the Library drops the draft; selection in the store). Only a step with a pass / fail connection has a verdict (`stepVerdict`); New conversation is off while a loop runs. The Library's tab comes from `showLibrary(open, tab)`.
                         Opened from the Library's Loops tab (LoopList: Open / Run / Delete, New loop… with the
                         templates of lib/loopTemplates.ts) or the Loop popover's "Edit loops…". Run arms the loop
                         (chip in the composer); the next Send runs `runGraph` (lib/agentLoop.ts) on a frozen copy:

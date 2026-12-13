@@ -133,7 +133,7 @@ describe("limits (F2.4)", () => {
 });
 
 describe("reading (F2.5)", () => {
-  test("links, big files and bad names skipped; broken JSON listed as invalid; delete removes one file", () => {
+  test("links and bad names skipped; big files and broken JSON listed as invalid; delete removes one file", () => {
     expect(save(graph()).status).toBe(200);
     const dir = join(proj, ".claude", "loops");
     const outside = join(base, `real${k}.json`);
@@ -144,12 +144,41 @@ describe("reading (F2.5)", () => {
     writeFileSync(join(dir, "broken.json"), "{");
     const names = list().loops.map((l) => [l.name, l.invalid ?? "ok"]);
     expect(names).toEqual([
+      ["big", "larger than 64 KB"],
       ["broken", "not valid JSON"],
       ["pipe", "ok"],
     ]);
     expect(post("/delete", { path: proj, name: "pipe" }).status).toBe(200);
     expect(existsSync(join(dir, "pipe.json"))).toBe(false);
     expect(existsSync(dir)).toBe(true);
+  });
+});
+
+describe("code-review fixes", () => {
+  test("S1: a loop over 64 KB in UTF-8 (but not in UTF-16 units) is refused, and an oversized file is listed, never invisible", () => {
+    const n0 = graph().nodes[0]!;
+    const nodes = Array.from({ length: 7 }, (_, i) => ({ ...n0, id: `s${i}`, label: `s${i}`, instructions: "ą".repeat(8000) }));
+    const big = graph({ name: "big", start: "s0", nodes, edges: [] } as never);
+    const a = save(big);
+    expect(a.status).toBe(400);
+    expect(err(a)).toBe("The loop is larger than 64 KB");
+    expect(list().loops).toEqual([]);
+    mkdirSync(join(proj, ".claude", "loops"), { recursive: true });
+    writeFileSync(join(proj, ".claude", "loops", "big.json"), "ą".repeat(LOOP_FILE_MAX));
+    expect(list().loops).toEqual([{ name: "big", invalid: "larger than 64 KB" }]);
+  });
+  test("N1: duplicate connection ids are refused", () => {
+    const e = graph().edges;
+    const a = save(graph({ edges: [e[0]!, { ...e[1]!, id: "e1" }] }));
+    expect(a.status).toBe(400);
+    expect(err(a)).toBe('edges[1].id: "e1" is used twice');
+  });
+  test("N3: a control character in instructions gets its own message", () => {
+    const n0 = graph().nodes[0]!;
+    const a = save(graph({ nodes: [{ ...n0, instructions: "a\x1bb" } as never, ...graph().nodes.slice(1)] }));
+    expect(err(a)).toBe("nodes[0].instructions: no control characters other than tab and newline");
+    const b = save(graph({ nodes: [{ ...n0, instructions: "x".repeat(8001) } as never, ...graph().nodes.slice(1)] }));
+    expect(err(b)).toBe("nodes[0].instructions: up to 8000 characters");
   });
 });
 

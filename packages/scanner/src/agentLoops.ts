@@ -13,7 +13,7 @@ import { type Answer, ENTRY_NAME, folders, kindAt, NAME_RE, projectRoot, publish
 
 /** A save or delete body is read up to this (413 above it, on both servers). */
 export const LOOPS_BODY_MAX = 128 * 1024;
-/** Loop files bigger than this are skipped when listed (and never written). */
+/** Loop files bigger than this (in bytes) are listed as invalid (and never written). */
 export const LOOP_FILE_MAX = 64 * 1024;
 export const LOOPS_LIST_MAX = 100;
 const PARTS = [".claude", "loops"];
@@ -26,6 +26,8 @@ export interface LoopsContext {
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
 // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const CONTROL = /[\0-\x1f\x7f]/;
+// oxlint-disable-next-line no-control-regex -- control characters other than tab, newline and carriage return
+const INSTRUCTIONS_CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/;
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const WORD_RE = /^[A-Z][A-Z ]{0,23}$/;
 const WRITES_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -52,8 +54,8 @@ function parseNode(v: unknown, i: number): LoopNode | string {
   const pos = { x: v.x, y: v.y };
   if (v.kind === "end") return { id, kind: "end", label, ...pos };
   if (v.kind === "script") return line(v.script, 200) ? { id, kind: "script", label, script: v.script, ...pos } : `${at}.script: one line, up to 200 characters`;
-  // oxlint-disable-next-line no-control-regex -- newlines and tabs only
-  if (typeof v.instructions !== "string" || v.instructions.length > 8000 || /[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v.instructions)) return `${at}.instructions: up to 8000 characters`;
+  if (typeof v.instructions !== "string" || v.instructions.length > 8000) return `${at}.instructions: up to 8000 characters`;
+  if (INSTRUCTIONS_CONTROL.test(v.instructions)) return `${at}.instructions: no control characters other than tab and newline`;
   if (v.kind === "human") return { id, kind: "human", label, instructions: v.instructions, ...pos };
   if (v.kind !== "agent") return `${at}.kind: agent, script, human or end`;
   if (typeof v.agent !== "string" || (v.agent !== "" && !ENTRY_NAME.test(v.agent))) return `${at}.agent: an agent's name or ""`;
@@ -118,6 +120,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
   for (const [i, raw] of v.edges.entries()) {
     const e = parseEdge(raw, i, ids);
     if (typeof e === "string") return e;
+    if (edges.some((x) => x.id === e.id)) return `edges[${i}].id: "${e.id}" is used twice`;
     edges.push(e);
   }
   if (typeof v.start !== "string" || (v.start !== "" && !ids.has(v.start))) return "start: a step of the loop";
@@ -138,7 +141,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
 export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;
 const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end").length;
 
-/** The project's loop files (rule 8): links, big files and names the app can't write are skipped. */
+/** The project's loop files (rule 8): links and names the app can't write are skipped; big files are listed as invalid. */
 export function listLoops(path: string): Answer {
   const root = projectRoot(path);
   if (typeof root !== "string") return root;
@@ -158,7 +161,12 @@ export function listLoops(path: string): Answer {
       const fd = openSync(file, fsc.O_RDONLY | fsc.O_NOFOLLOW);
       try {
         const st = fstatSync(fd);
-        if (!st.isFile() || st.size > LOOP_FILE_MAX) continue;
+        if (!st.isFile()) continue;
+        // listed, never skipped: a file the user can't see would still refuse New loop with its name (409)
+        if (st.size > LOOP_FILE_MAX) {
+          loops.push({ name, invalid: "larger than 64 KB" });
+          continue;
+        }
         text = readFileSync(fd, "utf8");
       } finally {
         closeSync(fd);
@@ -197,7 +205,8 @@ export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
   const graph = parseLoop(b.graph);
   if (typeof graph === "string") return fail(400, graph);
   const text = loopText(graph);
-  if (text.length > LOOP_FILE_MAX) return fail(400, "The loop is larger than 64 KB");
+  // bytes, as the list measures it (not UTF-16 units)
+  if (Buffer.byteLength(text, "utf8") > LOOP_FILE_MAX) return fail(400, "The loop is larger than 64 KB");
   const root = writeRoot(b, ctx);
   if (typeof root !== "string") return root;
   const dir = folders(root, PARTS, b.create);

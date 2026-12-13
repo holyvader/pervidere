@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { newLoop } from "../src/lib/loopGraph.ts";
-import { currentGraph, isUnsaved, reverseProblem, useLoopEditor } from "../src/lib/loopEditor.ts";
+import { currentGraph, draftKey, isUnsaved, reverseProblem, useLoopEditor } from "../src/lib/loopEditor.ts";
+import { LoopFileError } from "../src/lib/loopFiles.ts";
 
 const st = () => useLoopEditor.getState();
 const g = () => currentGraph(st())!;
@@ -20,7 +21,7 @@ describe("the loop editor's store (F3.8)", () => {
     expect(st().addStep("end")).toBe("end-1");
     expect(st().selected).toBe("end-1");
     expect(g().nodes.map((n) => n.x)).toEqual([0, 220, 440, 660, 880]);
-    expect(isUnsaved(st().drafts["/p"])).toBe(true);
+    expect(isUnsaved(st().drafts[draftKey("/p", "dev-check")])).toBe(true);
   });
   test("connect, when, limit, reverse, remove", () => {
     st().addStep("agent");
@@ -85,8 +86,64 @@ describe("the loop editor's store (F3.8)", () => {
     st().openLoop("/p", newLoop("dev-check"));
     expect(g().nodes).toHaveLength(1);
     st().markSaved(g());
-    expect(isUnsaved(st().drafts["/p"])).toBe(false);
+    expect(isUnsaved(st().drafts[draftKey("/p", "dev-check")])).toBe(false);
     st().openLoop("/p", newLoop("other"));
     expect(g().name).toBe("other");
+  });
+});
+
+describe("code-review fixes", () => {
+  beforeEach(() => useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined }));
+  test("S4: opening another loop (or a new one) keeps each loop's unsaved draft", () => {
+    st().openLoop("/p", newLoop("a"));
+    st().addStep("agent");
+    st().close();
+    st().openLoop("/p", newLoop("b"));
+    expect(g().name).toBe("b");
+    expect(g().nodes).toHaveLength(0);
+    st().addStep("script");
+    st().openLoop("/p", newLoop("a"));
+    expect(g().name).toBe("a");
+    expect(g().nodes.map((n) => n.kind)).toEqual(["agent"]);
+    st().openLoop("/p", newLoop("b"));
+    expect(g().nodes.map((n) => n.kind)).toEqual(["script"]);
+    // another project's loop of the same name is its own draft
+    st().openLoop("/q", newLoop("a"));
+    expect(g().nodes).toHaveLength(0);
+  });
+  test("S5: a second save while one is in flight is ignored; a saved loop whose file is gone is saved again as new", async () => {
+    st().openLoop("/p", newLoop("a"));
+    st().addStep("agent");
+    const calls: boolean[] = [];
+    let release!: () => void;
+    const slow = (_g: unknown, create: boolean) => (calls.push(create), new Promise<void>((r) => (release = r)));
+    const first = st().saveDraft(slow);
+    expect(st().saving).toBe(true);
+    expect(await st().saveDraft(slow)).toBeUndefined();
+    release();
+    expect(await first).toBe("Saved");
+    expect(calls).toEqual([true]);
+    expect(isUnsaved(st().drafts[draftKey("/p", "a")])).toBe(false);
+    // the file was deleted outside the app (git checkout): the edit's 404 becomes a create
+    st().addStep("script");
+    const gone: boolean[] = [];
+    const answer = await st().saveDraft(async (_g, create) => {
+      gone.push(create);
+      if (!create) throw new LoopFileError("This loop no longer exists", 404);
+    });
+    expect(answer).toBe("Saved");
+    expect(gone).toEqual([false, true]);
+    expect(isUnsaved(st().drafts[draftKey("/p", "a")])).toBe(false);
+    // a refused save says why
+    st().addStep("end");
+    expect(await st().saveDraft(async () => Promise.reject(new LoopFileError("x", 409)))).toBe("A loop named a already exists");
+    expect(st().saving).toBe(false);
+  });
+  test("S5: deleting a loop from the Library drops its draft", () => {
+    st().openLoop("/p", newLoop("a"));
+    st().addStep("agent");
+    st().close();
+    st().forget("/p", "a");
+    expect(st().drafts[draftKey("/p", "a")]).toBeUndefined();
   });
 });

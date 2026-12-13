@@ -2,7 +2,7 @@ import type { LoopGraph, LoopNode } from "@rae/schema";
 import { readSetting, writeSetting } from "./settings.ts";
 import { type AgentItem, type LoopPhase, type SendOverrides, threadHooks, useAgent } from "./agent.ts";
 import { useLibrary } from "./agentLibrary.ts";
-import { useLoopEditor } from "./loopEditor.ts";
+import { currentGraph, useLoopEditor } from "./loopEditor.ts";
 import { anyRunning } from "./threads.ts";
 import { advance, asksVerdict, endText, graphNext, graphStart, noteWritten, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
@@ -362,7 +362,7 @@ export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph)
   const problems = validateLoop(graph, { agents: usableAgents(), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
   const ed = useLoopEditor.getState();
   if (problems.length) {
-    if (ed.open !== root) ed.openLoop(root, graph, saved);
+    if (ed.open !== root || currentGraph(ed)?.name !== graph.name) ed.openLoop(root, graph, saved);
     useLoopEditor.setState({ selected: problems.find((p) => p.node)?.node, pane: "step", notice: `Can't run: ${problems.length} ${problems.length === 1 ? "problem" : "problems"}. Fix the marked steps.` });
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);

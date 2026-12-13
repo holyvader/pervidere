@@ -1,10 +1,11 @@
 import type { LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
 import { create } from "zustand";
+import { LoopFileError } from "./loopFiles.ts";
 import { arrangeLoop, CELL, whenWords } from "./loopGraph.ts";
 
 /*
- * The loop editor's state (components/loops/*): the open loop, one unsaved draft per project root
- * (closing the dialog keeps it, A2), the selected step (the only source of selection on the canvas,
+ * The loop editor's state (components/loops/*): the open loop, one unsaved draft per loop and project
+ * (closing the dialog or opening another loop keeps it, A2 / S4), the selected step (the only source of selection on the canvas,
  * A13), and the edits. Pure enough to test without React (test/loopEditor.test.ts).
  */
 
@@ -18,7 +19,12 @@ export type AddKind = LoopNode["kind"];
 interface LoopEditorState {
   /** The dialog is open on this project's draft. */
   open?: string;
+  /** The open draft's key (`draftKey`). */
+  current?: string;
+  /** By `draftKey(root, name)`. */
   drafts: Record<string, Draft>;
+  /** A save is in flight: another is ignored (S5). */
+  saving: boolean;
   selected?: string;
   pane: "step" | "role";
   /** A one-line notice in the toolbar's status slot. */
@@ -46,13 +52,19 @@ interface LoopEditorState {
   arrange: () => void;
   setLayout: (layout: "LR" | "TB") => void;
   markSaved: (graph: LoopGraph) => void;
+  /** Saves the open draft through `save` (useLoopFiles' save): "Saved", why not, or undefined when nothing was sent. */
+  saveDraft: (save: (graph: LoopGraph, create: boolean) => Promise<void>) => Promise<string | undefined>;
+  /** Drops a loop's draft (its file was deleted from the Library). */
+  forget: (root: string, name: string) => void;
 }
 
 const WHENS: LoopWhen[] = ["always", "pass", "fail"];
 const PREFIX: Record<AddKind, string> = { agent: "step", script: "check", human: "checkpoint", end: "end" };
 
+/** A draft's key: one per loop in each project. */
+export const draftKey = (root: string, name: string) => `${root}\n${name}`;
 /** The current draft's graph. */
-export const currentGraph = (s: Pick<LoopEditorState, "open" | "drafts">): LoopGraph | undefined => (s.open ? s.drafts[s.open]?.graph : undefined);
+export const currentGraph = (s: Pick<LoopEditorState, "current" | "drafts">): LoopGraph | undefined => (s.current ? s.drafts[s.current]?.graph : undefined);
 /** Whether the open draft differs from its file. */
 /** JSON with sorted keys: the saved file and the editor's copy compare equal whatever their key order. */
 export const graphKey = (g: LoopGraph) => JSON.stringify(g, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
@@ -75,24 +87,26 @@ const freeId = (g: LoopGraph, prefix: string, used = new Set([...g.nodes.map((n)
 export const useLoopEditor = create<LoopEditorState>((set, get) => {
   /** Changes the open draft's graph. */
   const edit = (fn: (g: LoopGraph) => LoopGraph | undefined) => {
-    const { open, drafts } = get();
-    const d = open ? drafts[open] : undefined;
-    if (!open || !d) return false;
+    const { current, drafts } = get();
+    const d = current ? drafts[current] : undefined;
+    if (!current || !d) return false;
     const next = fn(d.graph);
     if (!next) return false;
-    set({ drafts: { ...drafts, [open]: { ...d, graph: next } } });
+    set({ drafts: { ...drafts, [current]: { ...d, graph: next } } });
     return true;
   };
   return {
     drafts: {},
     pane: "step",
+    saving: false,
     openLoop: (root, graph, saved) => {
-      const d = get().drafts[root];
-      // the same loop's unsaved draft comes back as it was (A2)
-      const keep = d && d.graph.name === graph.name && (saved ? d.saved === graphKey(saved) : d.saved === undefined);
-      set({ open: root, selected: undefined, pane: "step", notice: undefined, roleErrors: undefined, drafts: keep ? get().drafts : { ...get().drafts, [root]: { graph, ...(saved ? { saved: graphKey(saved) } : {}) } } });
+      const key = draftKey(root, graph.name);
+      const d = get().drafts[key];
+      // the loop's unsaved draft comes back as it was (A2), whatever other loop was opened since (S4)
+      const keep = d && (saved ? d.saved === graphKey(saved) : d.saved === undefined);
+      set({ open: root, current: key, selected: undefined, pane: "step", notice: undefined, roleErrors: undefined, drafts: keep ? get().drafts : { ...get().drafts, [key]: { graph, ...(saved ? { saved: graphKey(saved) } : {}) } } });
     },
-    close: () => set({ open: undefined, pane: "step", notice: undefined }),
+    close: () => set({ open: undefined, current: undefined, pane: "step", notice: undefined }),
     select: (selected) => set({ selected, pane: "step" }),
     setPane: (pane) => set({ pane }),
     setNotice: (notice) => set({ notice }),
@@ -148,8 +162,37 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
     arrange: () => edit((g) => arrangeLoop(g)),
     setLayout: (layout) => edit((g) => arrangeLoop({ ...g, layout })),
     markSaved: (graph) => {
-      const { open, drafts } = get();
-      if (open && drafts[open]) set({ drafts: { ...drafts, [open]: { graph: drafts[open]!.graph, saved: graphKey(graph) } } });
+      const { current, drafts } = get();
+      if (current && drafts[current]) set({ drafts: { ...drafts, [current]: { graph: drafts[current]!.graph, saved: graphKey(graph) } } });
+    },
+    saveDraft: async (save) => {
+      const { current, drafts, saving } = get();
+      const d = current ? drafts[current] : undefined;
+      if (saving || !current || !d || !isUnsaved(d)) return undefined;
+      const graph = d.graph;
+      set({ saving: true });
+      try {
+        try {
+          await save(graph, d.saved === undefined);
+        } catch (e) {
+          // saved once, but the file is gone (deleted outside the app): write it again as a new file
+          if (!(e instanceof LoopFileError && e.status === 404 && d.saved !== undefined)) throw e;
+          await save(graph, true);
+        }
+        const now = get().drafts[current];
+        if (now) set({ drafts: { ...get().drafts, [current]: { graph: now.graph, saved: graphKey(graph) } } });
+        return "Saved";
+      } catch (e) {
+        return e instanceof LoopFileError && e.status === 409 ? `A loop named ${graph.name} already exists` : `Couldn't save: ${(e as Error).message}`;
+      } finally {
+        set({ saving: false });
+      }
+    },
+    forget: (root, name) => {
+      const key = draftKey(root, name);
+      if (!get().drafts[key]) return;
+      const { [key]: _drop, ...rest } = get().drafts;
+      set({ drafts: rest, ...(get().current === key ? { open: undefined, current: undefined } : {}) });
     },
   };
 });

@@ -71,7 +71,7 @@ await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localSto
 
 /** Reads the loop handles (`__raeLoops`: editor, agent, loop stores) in the page. */
 const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__raeLoops), read) as Promise<T>;
-const graph = () => L<any>("L.editor.getState().drafts[L.editor.getState().open]?.graph");
+const graph = () => L<any>("L.editor.getState().drafts[L.editor.getState().current]?.graph");
 const api = async (path: string, body?: unknown, headers: Record<string, string> = {}) => {
   const res = await fetch(`${url}api/${path}`, body === undefined ? { headers } : { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
   return { status: res.status, body: (await res.json().catch(() => ({}))) as any };

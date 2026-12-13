@@ -34,7 +34,7 @@ export function LoopList() {
               {err && <Text mb="1.5" color="diff.removed.fg" fontSize={textPx(11.5)}>{err}</Text>}
               <Flex gap="2" justify="flex-end">
                 <Button size="2xs" variant="outline" onClick={() => setDeleting(undefined)}>Cancel</Button>
-                <Button size="2xs" colorPalette="red" onClick={() => void useLoopFiles.getState().remove(l.name).then(() => setDeleting(undefined), (e: Error) => setErr(e.message))}>Delete</Button>
+                <Button size="2xs" colorPalette="red" onClick={() => void useLoopFiles.getState().remove(l.name).then(() => (root && useLoopEditor.getState().forget(root, l.name), setDeleting(undefined)), (e: Error) => setErr(e.message))}>Delete</Button>
               </Flex>
             </Box>
           ) : (

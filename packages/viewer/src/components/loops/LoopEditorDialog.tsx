@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, busyForRoles, usableAgents, useLoop } from "../../lib/agentLoop.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
-import { LoopFileError, useLoopFiles } from "../../lib/loopFiles.ts";
+import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { stepsOf, validateLoop } from "../../lib/loopGraph.ts";
 import { createRoles, missingRoles } from "../../lib/loopTemplates.ts";
 import { useScripts } from "../../lib/scripts.ts";
@@ -32,7 +32,8 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isConte
 
 export function LoopEditorDialog() {
   const root = useLoopEditor((s) => s.open);
-  const draft = useLoopEditor((s) => (s.open ? s.drafts[s.open] : undefined));
+  const draft = useLoopEditor((s) => (s.current ? s.drafts[s.current] : undefined));
+  const saving = useLoopEditor((s) => s.saving);
   const notice = useLoopEditor((s) => s.notice);
   const selected = useLoopEditor((s) => s.selected);
   const roleErrors = useLoopEditor((s) => s.roleErrors);
@@ -63,15 +64,11 @@ export function LoopEditorDialog() {
     ed.setNotice(text);
     setTimeout(() => useLoopEditor.getState().notice === text && useLoopEditor.getState().setNotice(undefined), 2000);
   };
+  // one save at a time (S5); a saved loop whose file is gone is written again as new
   const save = async () => {
-    if (!unsaved) return;
-    try {
-      await useLoopFiles.getState().save(graph, draft.saved === undefined);
-      useLoopEditor.getState().markSaved(graph);
-      flash("Saved");
-    } catch (e) {
-      ed.setNotice(e instanceof LoopFileError && e.status === 409 ? `A loop named ${graph.name} already exists` : `Couldn't save: ${(e as Error).message}`);
-    }
+    const said = await useLoopEditor.getState().saveDraft((g, create) => useLoopFiles.getState().save(g, create));
+    if (said === "Saved") flash(said);
+    else if (said) ed.setNotice(said);
   };
   const createMissing = async () => {
     setConfirm(false);
@@ -150,7 +147,7 @@ export function LoopEditorDialog() {
             </Tooltip>
           )}
           <Tooltip content={mac ? "Save (⌘S)" : "Save (Ctrl+S)"}>
-            <Button size="xs" variant="outline" disabled={!unsaved} onClick={() => void save()}>
+            <Button size="xs" variant="outline" disabled={!unsaved || saving} onClick={() => void save()}>
               Save
             </Button>
           </Tooltip>

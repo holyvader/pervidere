@@ -1,0 +1,71 @@
+import { Box, Flex, Text, textPx } from "@rae/design-system";
+import { IconWarning } from "@rae/design-system/icons";
+import type { LoopGraph } from "@rae/schema";
+import { useMemo, useRef } from "react";
+import { useLoopEditor } from "../../lib/loopEditor.ts";
+import { secondLine } from "../../lib/loopGraph.ts";
+
+const KIND = { agent: "step", script: "check", human: "checkpoint", end: "end" };
+
+/** The steps as a list (the keyboard path, A10): one tab stop, ↑ / ↓ / Home / End select, Enter goes to the Name field. */
+export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<string, string> }) {
+  const selected = useLoopEditor((s) => s.selected);
+  const box = useRef<HTMLDivElement>(null);
+  const rows = useMemo(() => [...graph.nodes].sort((a, b) => (graph.layout === "LR" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x)), [graph]);
+  const current = rows.findIndex((n) => n.id === selected);
+  const go = (i: number) => {
+    const n = rows[Math.max(0, Math.min(rows.length - 1, i))];
+    if (!n) return;
+    useLoopEditor.getState().select(n.id);
+    requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(n.id)}"]`)?.focus());
+  };
+  return (
+    <Box
+      ref={box}
+      role="list"
+      aria-label="Steps"
+      overflowY="auto"
+      maxH="40%"
+      flexShrink={0}
+      onKeyDown={(e) => {
+        const keys: Record<string, number> = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: rows.length - 1 };
+        if (e.key in keys) {
+          e.preventDefault();
+          go(keys[e.key]!);
+        } else if (e.key === "Enter" && selected) {
+          e.preventDefault();
+          document.getElementById("loop-step-name")?.focus();
+        }
+      }}
+    >
+      {rows.map((n, i) => (
+        <Flex
+          key={n.id}
+          role="listitem"
+          data-step={n.id}
+          tabIndex={i === Math.max(0, current) ? 0 : -1}
+          aria-current={n.id === selected ? "true" : undefined}
+          aria-label={`${n.label}, ${KIND[n.kind]}${graph.start === n.id ? ", start" : ""}${problems.has(n.id) ? `, problem: ${problems.get(n.id)}` : ""}`}
+          align="center"
+          gap="2"
+          px="3"
+          h="28px"
+          cursor="pointer"
+          fontSize={textPx(12)}
+          bg={n.id === selected ? "selection.rowBg" : undefined}
+          _hover={{ bg: n.id === selected ? "selection.rowBg" : "bg.subtle" }}
+          onClick={() => go(i)}
+        >
+          <Text truncate flex="1" minW="0">
+            {n.label}{" "}
+            <Text as="span" color="fg.muted" fontSize={textPx(11)}>
+              {KIND[n.kind]} · {secondLine(n)}
+            </Text>
+          </Text>
+          {graph.start === n.id && <Text fontSize={textPx(10.5)} color="fg.muted">Start</Text>}
+          {problems.has(n.id) && <IconWarning size={12} color="var(--chakra-colors-diff-removed-fg)" />}
+        </Flex>
+      ))}
+    </Box>
+  );
+}

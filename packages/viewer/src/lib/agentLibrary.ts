@@ -1,4 +1,4 @@
-import type { AgentLibrary } from "@rae/schema";
+import type { AgentDef, AgentLibrary, SkillDef } from "@rae/schema";
 import { create } from "zustand";
 
 /*
@@ -86,3 +86,35 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     await get().load(root, true);
   },
 }));
+
+/** The role options (the composer's Agent picker, a loop step's Role): Default, then built-in, project and user agents; one that's gone stays listed. */
+export function agentOptions(lib: AgentLibrary | undefined, current: string, missingLabel = (n: string) => n): { value: string; label: string; group?: string }[] {
+  const options: { value: string; label: string; group?: string }[] = [
+    { value: "", label: "Default" },
+    // a name Claude Code can't be asked for from here isn't offered (the Library flags it)
+    ...(lib?.agents ?? []).filter((a) => !a.invalid).map((a) => ({ value: a.name, label: a.name, group: a.source === "builtin" ? "Built-in" : a.source === "project" ? "Project" : "User" })),
+  ];
+  if (current && !options.some((o) => o.value === current)) options.splice(1, 0, { value: current, label: missingLabel(current) });
+  return options;
+}
+
+/** The Library's form state: the entry plus what the form shows as text. */
+export interface FormState extends EntryForm {
+  locked: string[];
+  toolsText: string;
+}
+
+/** The form for an agent or skill: an edit of the file it was listed from, or (`create`) a duplicate. */
+export const formOf = (e: AgentDef | SkillDef, create: boolean): FormState => ({
+  kind: "prompt" in e ? "agent" : "skill",
+  create,
+  // an edit writes the file it was listed from, whatever its frontmatter name says
+  ...(create ? {} : { id: e.id ?? e.name }),
+  name: e.name,
+  description: e.description,
+  prompt: "prompt" in e ? e.prompt : (e.body ?? ""),
+  model: "model" in e && e.model ? e.model : "",
+  toolsText: "tools" in e && e.tools ? e.tools.join(", ") : "",
+  // a duplicate is a new file: what was locked in the old one is written as the form has it
+  locked: create ? [] : "locked" in e ? (e.locked ?? []) : [],
+});

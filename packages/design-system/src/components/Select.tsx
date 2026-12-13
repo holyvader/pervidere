@@ -13,6 +13,8 @@ export interface SelectOption {
   detailLead?: string;
   /** SearchSelect: small solid pills at the row's end (`bg`: a colour token, e.g. `diff.added.solid`), e.g. what changed inside. */
   badges?: { text: string; bg: string; title?: string }[];
+  /** Listed but can't be picked. */
+  disabled?: boolean;
 }
 
 export interface SelectProps {
@@ -33,7 +35,7 @@ export function Select({ value, onValueChange, options, placeholder, size = "sm"
       <NativeSelect.Field value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onValueChange(e.currentTarget.value)}>
         {groupsOf(options).map(([group, items]) => {
           const rows = items.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
             </option>
           ));

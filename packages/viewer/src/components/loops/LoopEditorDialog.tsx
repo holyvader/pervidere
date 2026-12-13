@@ -1,0 +1,206 @@
+import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@rae/design-system";
+import { IconAgent, IconArrowDown, IconCheckpoint, IconEnd, IconForward, IconLayout, IconPlay, IconPlus, IconScripts } from "@rae/design-system/icons";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useLibrary } from "../../lib/agentLibrary.ts";
+import { armLoop, busyForRoles, usableAgents, useLoop } from "../../lib/agentLoop.ts";
+import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
+import { LoopFileError, useLoopFiles } from "../../lib/loopFiles.ts";
+import { stepsOf, validateLoop } from "../../lib/loopGraph.ts";
+import { createRoles, missingRoles } from "../../lib/loopTemplates.ts";
+import { useScripts } from "../../lib/scripts.ts";
+import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
+import { RECOVERY } from "../errors/recovery.ts";
+import { LoopCanvas } from "./LoopCanvas.tsx";
+import { StepInspector } from "./StepInspector.tsx";
+import { StepList } from "./StepList.tsx";
+import "./loops.css";
+
+/*
+ * The loop editor (A1): a full-window dialog, mounted once in App.tsx, open while `useLoopEditor.open`
+ * names a project. Toolbar, the canvas, and a 320px side pane (the step list, then the inspector).
+ * Closing keeps the draft (A2). Nothing here reads the main store's view state.
+ */
+
+const ADD: { kind: AddKind; label: string; tip: string; icon: ReactNode }[] = [
+  { kind: "agent", label: "Step", tip: "Add an agent step", icon: <IconAgent size={13} /> },
+  { kind: "script", label: "Check", tip: "Add a check (a package.json script)", icon: <IconScripts size={13} /> },
+  { kind: "human", label: "Checkpoint", tip: "Add a checkpoint: the loop waits for you", icon: <IconCheckpoint size={13} /> },
+  { kind: "end", label: "End", tip: "Add an end step", icon: <IconEnd size={13} /> },
+];
+const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+export function LoopEditorDialog() {
+  const root = useLoopEditor((s) => s.open);
+  const draft = useLoopEditor((s) => (s.open ? s.drafts[s.open] : undefined));
+  const notice = useLoopEditor((s) => s.notice);
+  const selected = useLoopEditor((s) => s.selected);
+  const roleErrors = useLoopEditor((s) => s.roleErrors);
+  const running = useLoop((s) => s.running);
+  const lib = useLibrary((s) => s.lib);
+  const scripts = useScripts((s) => s.info?.scripts);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (!root) return;
+    void useLibrary.getState().load(root, true);
+    void useScripts.getState().load(root);
+    void useLoopFiles.getState().load(root);
+  }, [root]);
+  const graph = draft?.graph;
+  const agents = useMemo(() => (lib?.agents ?? []).filter((a) => !a.invalid), [lib]);
+  const problems = useMemo(() => (graph ? validateLoop(graph, { agents: lib ? agents.map((a) => a.name) : undefined, scripts: scripts ? Object.keys(scripts) : undefined }) : []), [graph, lib, agents, scripts]);
+  const info = useMemo(() => {
+    const first = new Map<string, string>();
+    for (const p of problems) if (p.level === "error" && p.node && !first.has(p.node)) first.set(p.node, p.message);
+    const missing = new Set(problems.filter((p) => p.node && /^(Missing role|Script ")/.test(p.message)).map((p) => p.node!));
+    return { problems: first, missing, models: Object.fromEntries(agents.flatMap((a) => (a.model ? [[a.name, a.model]] : []))) };
+  }, [problems, agents]);
+  if (!root || !graph) return null;
+  const ed = useLoopEditor.getState();
+  const unsaved = isUnsaved(draft);
+  const missing = lib ? missingRoles(graph, usableAgents()) : [];
+  const flash = (text: string) => {
+    ed.setNotice(text);
+    setTimeout(() => useLoopEditor.getState().notice === text && useLoopEditor.getState().setNotice(undefined), 2000);
+  };
+  const save = async () => {
+    if (!unsaved) return;
+    try {
+      await useLoopFiles.getState().save(graph, draft.saved === undefined);
+      useLoopEditor.getState().markSaved(graph);
+      flash("Saved");
+    } catch (e) {
+      ed.setNotice(e instanceof LoopFileError && e.status === 409 ? `A loop named ${graph.name} already exists` : `Couldn't save: ${(e as Error).message}`);
+    }
+  };
+  const createMissing = async () => {
+    setConfirm(false);
+    const failed = await createRoles(missing, { save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
+    useLoopEditor.setState({ roleErrors: failed.length ? failed : undefined });
+  };
+  const status = notice ?? (running ? "Running in the Claude panel: changes apply to the next run." : "");
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && ed.close()}
+      size="cover"
+      flush
+      height="calc(100dvh - 80px)"
+      title={
+        <>
+          Loop: {graph.name}
+          {unsaved && (
+            <Text as="span" color="fg.muted" fontWeight="normal">
+              {" "}
+              · unsaved
+            </Text>
+          )}
+        </>
+      }
+      description={`${stepsOf(graph)} steps · up to ${graph.max} rounds per step${graph.handoff ? ` · files in ${graph.handoff}` : ""}`}
+    >
+      <Flex
+        direction="column"
+        flex="1"
+        minW="0"
+        onKeyDown={(e) => {
+          if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            void save();
+          } else if ((e.key === "Delete" || e.key === "Backspace") && selected && !typing(e.target)) {
+            e.preventDefault();
+            ed.removeStep(selected);
+          }
+        }}
+      >
+        <Flex align="center" gap="2" h="40px" px="3" flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border.muted" fontSize={textPx(12)}>
+          <ToolGroup>
+            {ADD.map((a) => (
+              <Tooltip key={a.kind} content={a.tip}>
+                <Button size="xs" variant="ghost" aria-label={a.tip} onClick={() => ed.addStep(a.kind) && requestAnimationFrame(() => document.getElementById("loop-step-name")?.focus())}>
+                  <IconPlus size={11} />
+                  {a.icon} {a.label}
+                </Button>
+              </Tooltip>
+            ))}
+          </ToolGroup>
+          <Box w="1px" h="20px" bg="border" />
+          <Tooltip content="Lay the steps out along the connections">
+            <Button size="xs" variant="ghost" onClick={() => ed.arrange()}>
+              <IconLayout size={13} /> Arrange
+            </Button>
+          </Tooltip>
+          <SegmentedControl
+            label="Layout"
+            value={graph.layout}
+            onValueChange={(v) => ed.setLayout(v as "LR" | "TB")}
+            options={[
+              { value: "LR", label: "Left to right", icon: <IconForward size={12} /> },
+              { value: "TB", label: "Top to bottom", icon: <IconArrowDown size={12} /> },
+            ]}
+          />
+          <Text flex="1" textAlign="right" color={/^(Couldn't|Can't|A loop)/.test(status) ? "diff.removed.fg" : "fg.muted"} role="status" truncate>
+            {status}
+          </Text>
+          {missing.length > 0 && (
+            <Tooltip content={busyForRoles() ? "Claude is working: create roles when it's done" : undefined}>
+              <Button size="xs" variant="outline" color="diff.changed.fg" disabled={busyForRoles()} onClick={() => setConfirm(true)}>
+                Create missing roles ({missing.length})
+              </Button>
+            </Tooltip>
+          )}
+          <Tooltip content={mac ? "Save (⌘S)" : "Save (Ctrl+S)"}>
+            <Button size="xs" variant="outline" disabled={!unsaved} onClick={() => void save()}>
+              Save
+            </Button>
+          </Tooltip>
+          <Button size="xs" colorPalette="accent" onClick={() => void armLoop(root, graph)}>
+            <IconPlay size={12} /> Run
+          </Button>
+        </Flex>
+        {confirm && (
+          <Box px="3" pt="2">
+            <Alert status="info">
+              <Flex align="center" gap="2">
+                <Text flex="1">Create these roles in .claude/agents: {missing.join(", ")}. A role that already exists is kept as it is.</Text>
+                <Button size="xs" variant="outline" onClick={() => setConfirm(false)}>
+                  Cancel
+                </Button>
+                <Button size="xs" colorPalette="accent" disabled={busyForRoles()} onClick={() => void createMissing()}>
+                  Create
+                </Button>
+              </Flex>
+            </Alert>
+          </Box>
+        )}
+        {roleErrors && (
+          <Box px="3" pt="2">
+            <Alert status="error" title="Some roles weren't created:">
+              {roleErrors.map((r) => (
+                <Text key={r.name}>
+                  {r.name}: {r.message}
+                </Text>
+              ))}
+            </Alert>
+          </Box>
+        )}
+        <ErrorBoundary area="Loop editor" kind="panel" recovery={RECOVERY.loops}>
+          <Flex flex="1" minH="0">
+            <LoopCanvas graph={graph} info={info} />
+            <Flex direction="column" w="320px" flexShrink={0} bg="panel.bg" borderLeftWidth="1px" borderColor="border" minH="0">
+              <PanelBar label="Steps">
+                <Text fontSize={textPx(11)} color="fg.muted">
+                  {stepsOf(graph)}
+                </Text>
+              </PanelBar>
+              <StepList graph={graph} problems={info.problems} />
+              <Box flex="1" minH="0" overflowY="auto" borderTopWidth="1px" borderColor="border.muted">
+                <StepInspector graph={graph} problems={problems} />
+              </Box>
+            </Flex>
+          </Flex>
+        </ErrorBoundary>
+      </Flex>
+    </Modal>
+  );
+}

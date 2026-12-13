@@ -340,3 +340,10 @@ export function nodeAria(g: LoopGraph, n: LoopNode): string {
   const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : `End ${n.label}.`;
   return goes.length ? `${head} Goes to ${goes.join(", ")}.` : head;
 }
+
+/** The armed loop graph's chip: what will run, with which mode, scripts, pauses and files (A19, A32). */
+export function armedChip(g: LoopGraph, mode: string): string {
+  const scripts = [...new Set(g.nodes.flatMap((n) => (n.kind === "script" ? [n.script] : [])))];
+  const pauses = g.nodes.filter((n) => n.kind === "human").length;
+  return [`Loop: ${g.name}`, `${stepsOf(g)} steps`, `max ${g.max}`, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
+}

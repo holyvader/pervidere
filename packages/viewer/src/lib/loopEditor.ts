@@ -23,6 +23,8 @@ interface LoopEditorState {
   pane: "step" | "role";
   /** A one-line notice in the toolbar's status slot. */
   notice?: string;
+  /** Template roles that couldn't be created (A27), shown in the dialog. */
+  roleErrors?: { name: string; message: string }[];
   /** The Library opens on its Loops tab (the popover's "Edit loops…"). */
   libraryTab?: "loops";
   openLoop: (root: string, graph: LoopGraph, saved?: LoopGraph) => void;
@@ -86,7 +88,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       const d = get().drafts[root];
       // the same loop's unsaved draft comes back as it was (A2)
       const keep = d && d.graph.name === graph.name && (saved ? d.saved === JSON.stringify(saved) : d.saved === undefined);
-      set({ open: root, selected: undefined, pane: "step", notice: undefined, drafts: keep ? get().drafts : { ...get().drafts, [root]: { graph, ...(saved ? { saved: JSON.stringify(saved) } : {}) } } });
+      set({ open: root, selected: undefined, pane: "step", notice: undefined, roleErrors: undefined, drafts: keep ? get().drafts : { ...get().drafts, [root]: { graph, ...(saved ? { saved: JSON.stringify(saved) } : {}) } } });
     },
     close: () => set({ open: undefined, pane: "step", notice: undefined }),
     select: (selected) => set({ selected, pane: "step" }),

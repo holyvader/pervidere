@@ -1,0 +1,44 @@
+/* The loop editor's canvas (LoopCanvas, StepNode, LoopEdge): plain HTML + token variables, no Chakra. Its own root class: canvas.css's card rules never apply here. */
+.rae-loop-flow { --sel: var(--chakra-colors-selection-solid); --sel-ring: var(--chakra-colors-selection-ring); background: var(--chakra-colors-canvas-bg); }
+.rae-loop-flow .react-flow__node { transition: transform var(--rae-dur-relayout) var(--rae-ease); }
+.rae-loop-flow .react-flow__node.dragging { transition: none; }
+.rae-loop-flow .react-flow__node:focus-visible { outline: none; }
+
+.rae-loop-step { position: relative; width: 156px; height: 72px; box-sizing: border-box; padding: 8px 10px; background: var(--chakra-colors-card-bg); border: 1px solid var(--chakra-colors-card-border); border-radius: 8px; color: var(--chakra-colors-fg); font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.rae-loop-step[data-kind="script"] { border-radius: 3px; }
+.rae-loop-step[data-kind="human"] { border-left: 3px solid var(--chakra-colors-diff-changed-solid); }
+.rae-loop-step[data-kind="end"] { width: 112px; height: 40px; border-radius: 20px; justify-content: center; }
+.react-flow__node:hover .rae-loop-step { border-color: var(--chakra-colors-border-emphasized); background: var(--chakra-colors-card-bg-selected); }
+.react-flow__node.selected .rae-loop-step, .react-flow__node:focus-visible .rae-loop-step { border: 1.5px solid var(--sel); box-shadow: 0 0 0 3px var(--sel-ring); background: var(--chakra-colors-card-bg-selected); }
+.react-flow__node:focus-visible:not(.selected) .rae-loop-step { border-style: dashed; }
+.react-flow__node.dragging .rae-loop-step { box-shadow: var(--chakra-shadows-node-dragging); }
+.rae-loop-step__head { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
+.rae-loop-step__head svg { flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.rae-loop-step[data-kind="human"] .rae-loop-step__head svg { color: var(--chakra-colors-diff-changed-fg); }
+.rae-loop-step__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-loop-step__chip { font-size: 10.5px; font-weight: 500; padding: 0 5px; border-radius: 4px; background: var(--chakra-colors-bg-emphasized); }
+.rae-loop-step__flag { font-size: 10.5px; font-weight: 400; color: var(--chakra-colors-fg-subtle); }
+.rae-loop-step__line { font-size: 11.5px; font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-loop-step__line[data-missing] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-loop-step__excerpt { font-size: 11px; color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-loop-step__excerpt[data-empty] { font-style: italic; }
+.rae-loop-step__problem { position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--chakra-colors-diff-removed-solid); color: white; font: 700 11px/16px var(--chakra-fonts-body); text-align: center; }
+.rae-loop-step__stub { position: absolute; background: var(--chakra-colors-fg-muted); }
+.rae-loop-step__stub[data-dir="LR"] { left: -17px; top: 50%; width: 16px; height: 1.5px; }
+.rae-loop-step__stub[data-dir="TB"] { top: -17px; left: 50%; height: 16px; width: 1.5px; }
+.rae-loop-flow .react-flow__handle { width: 10px; height: 10px; background: var(--chakra-colors-card-bg); border: 1.5px solid var(--chakra-colors-border-emphasized); }
+.rae-loop-flow .react-flow__handle::after { content: ""; position: absolute; inset: -7px; }
+.rae-loop-flow .react-flow__node:hover .react-flow__handle { border-color: var(--chakra-colors-fg-muted); }
+.rae-loop-flow .react-flow__handle.connectingfrom, .rae-loop-flow .react-flow__handle.clickconnecting { background: var(--sel); }
+
+.rae-loop-flow .rae-loop-edge { fill: none; stroke-width: 1.5px; }
+.rae-loop-flow .rae-loop-edge--always { stroke: var(--chakra-colors-fg-muted); }
+.rae-loop-flow .rae-loop-edge--pass { stroke: var(--chakra-colors-diff-added-fg); }
+.rae-loop-flow .rae-loop-edge--fail { stroke: var(--chakra-colors-diff-removed-fg); stroke-dasharray: 6 4; }
+.rae-loop-flow .react-flow__edge.selected .rae-loop-edge { stroke-width: 2px; }
+.rae-loop-chip { position: absolute; pointer-events: all; font: 11px var(--chakra-fonts-mono); padding: 0 4px; border-radius: 4px; background: var(--chakra-colors-canvas-bg); border: 1px solid var(--chakra-colors-border); white-space: nowrap; }
+.rae-loop-chip[data-when="always"] { border-color: transparent; color: var(--chakra-colors-fg-subtle); }
+.rae-loop-chip[data-when="pass"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-loop-chip[data-when="fail"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-loop-chip[data-selected] { border-color: var(--sel); }
+.rae-loop-chip b { color: var(--chakra-colors-fg); font-weight: 600; padding-left: 4px; margin-left: 4px; border-left: 1px solid var(--chakra-colors-border); }

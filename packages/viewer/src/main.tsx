@@ -29,6 +29,8 @@ void import("./lib/plugins.ts").then((m) => {
 // Dev-only handle for debugging and headless tests.
 // VITE_RAE_HANDLE=1 at build time: the same handle in a production build, for profiling it (e2e/zoomProfile.ts).
 if (import.meta.env.DEV || import.meta.env.VITE_RAE_HANDLE) (window as unknown as { __rae: typeof useExplorer }).__rae = useExplorer;
+// the loop editor, the conversation and the loop runner, for the loop e2e's assertions only
+if (import.meta.env.DEV) void Promise.all([import("./lib/loopEditor.ts"), import("./lib/agent.ts"), import("./lib/agentLoop.ts")]).then(([e, a, l]) => ((window as unknown as Record<string, unknown>).__raeLoops = { editor: e.useLoopEditor, agent: a.useAgent, loop: l.useLoop }));
 // (tests: a file of the project in the Code view, `__raeCode.openCode({ file, line, col })`)
 if (import.meta.env.DEV) void import("./lib/codeEditor.ts").then((m) => ((window as unknown as { __raeCode: { openCode: typeof m.openCode } }).__raeCode = { openCode: m.openCode }));
 

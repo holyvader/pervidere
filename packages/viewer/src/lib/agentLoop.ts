@@ -2,6 +2,8 @@ import type { LoopGraph, LoopNode } from "@rae/schema";
 import { readSetting, writeSetting } from "./settings.ts";
 import { type AgentItem, type LoopPhase, type SendOverrides, threadHooks, useAgent } from "./agent.ts";
 import { useLibrary } from "./agentLibrary.ts";
+import { useLoopEditor } from "./loopEditor.ts";
+import { anyRunning } from "./threads.ts";
 import { advance, endText, graphNext, graphStart, noteWritten, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, validateLoop, verdictIn, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
 import { create } from "zustand";
@@ -335,4 +337,28 @@ export async function runGraph(graph: LoopGraph, task: string) {
     waiting = undefined;
     bound = undefined;
   }
+}
+
+/** The usable Library agents' names (what a step's role must be). */
+export const usableAgents = () => (useLibrary.getState().lib?.agents ?? []).filter((a) => !a.invalid).map((a) => a.name);
+/** Claude works somewhere in the project: roles can't be written now (the server would answer 409). */
+export const busyForRoles = () => useAgent.getState().running || useLoop.getState().running || anyRunning();
+
+/** Run (dialog or Library row): with problems, the editor opens on the first one; else the loop is armed and the composer focused. */
+export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph) {
+  await Promise.all([useLibrary.getState().load(root, true), useScripts.getState().load(root)]);
+  const problems = validateLoop(graph, { agents: usableAgents(), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
+  const ed = useLoopEditor.getState();
+  if (problems.length) {
+    if (ed.open !== root) ed.openLoop(root, graph, saved);
+    useLoopEditor.setState({ selected: problems.find((p) => p.node)?.node, pane: "step", notice: `Can't run: ${problems.length} ${problems.length === 1 ? "problem" : "problems"}. Fix the marked steps.` });
+    return false;
+  }
+  useLoop.getState().armGraph(graph);
+  ed.close();
+  const a = useAgent.getState();
+  a.setOpen(true);
+  a.showLibrary(false);
+  useAgent.setState((s) => ({ focusToken: s.focusToken + 1, historyOpen: false }));
+  return true;
 }

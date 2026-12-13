@@ -11,6 +11,7 @@ function useActivityText(): { text: string; waiting: boolean } {
   return useAgent((s) => {
     const waiting = s.running && s.items.some((it) => it.kind === "permission" && it.state === "waiting");
     if (waiting) return WAITING;
+    if (s.loopRun?.step) return memo(s.loopRun.phase === "wait" ? `${s.loopRun.step} · waiting for you` : `${s.loopRun.step} · round ${s.loopRun.iteration}/${s.loopRun.max}`);
     if (s.loopRun) return loopText(s.loopRun.iteration, s.loopRun.max, s.loopRun.phase === "check" ? "checking" : "working");
     if (s.running) return s.activeFile ? editing(s.activeFile) : WORKING;
     return IDLE;

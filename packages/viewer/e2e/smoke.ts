@@ -424,6 +424,9 @@ await page.waitForFunction(() => document.querySelector(".rae-codev .cm-lineNumb
     await page.keyboard.press("Control+Space");
     await page.locator(".cm-tooltip-autocomplete li", { hasText: "Button" }).first().waitFor({ timeout: 30000 }).catch(() => fail("⌃Space after <Butt should offer Button"));
     await page.locator(".cm-completionInfo", { hasText: "label" }).waitFor({ timeout: 15000 }).catch(() => fail("the docs beside the list should show Button's props"));
+    // CodeMirror ignores Enter for 75 ms after the list opens (autocompletion's interactionDelay), and
+    // the docs can show within that: Enter then adds a line instead of picking Button
+    await page.waitForTimeout(150);
     await page.keyboard.press("Enter");
     await page.waitForFunction((e) => /<Button label="" \/>/.test((new Function(`return ${e}`)() as any).state.doc.toString()), editor, { timeout: 15000 }).catch(async () => fail(`picking Button should fill its required prop: ${JSON.stringify((await docText()).split("\n").filter((l) => /Button|label|Butt/.test(l)))}`));
     if (!(await docText()).includes('from "./Button"')) fail("picking Button should import it");

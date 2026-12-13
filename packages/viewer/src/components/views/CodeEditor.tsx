@@ -5,7 +5,7 @@ import { ActionIconButton, ContextMenu, type MenuEntry, Spinner } from "@rae/des
 import { IconAgent, IconCallHierarchy, IconClose, IconCopy, IconCut, IconFormat, IconPaste, IconPlugin, IconRelations, IconSearch, IconType } from "@rae/design-system/icons";
 import { selectAll } from "@codemirror/commands";
 import type { Snapshot } from "@rae/schema";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchSource } from "../../lib/api.ts";
 import {
@@ -48,26 +48,63 @@ import { useExplorer } from "../../store.ts";
 import { ReadOnlyBadge, type ReadOnlyWhy } from "./ReadOnlyBadge.tsx";
 
 
-type Source = { key: string; text?: string; truncated?: boolean; missing?: boolean; error?: string };
+type Source = { key: string; text?: string; truncated?: boolean; missing?: boolean; error?: string; cached?: boolean };
 
-/** A file's text for the version on screen; read again when the project is (another snapshot). */
+/** The files read lately (root|sha|file → what the server sent), the last used last; a few dozen kept, none over 1 MB. */
+const readCache = new Map<string, Omit<Source, "key">>();
+const READ_CACHE_MAX = 40;
+const READ_CACHE_FILE_MAX = 1_000_000;
+function remember(file: string, r: Omit<Source, "key">) {
+  readCache.delete(file);
+  if (r.truncated || (r.text?.length ?? 0) > READ_CACHE_FILE_MAX) return;
+  readCache.set(file, r);
+  if (readCache.size > READ_CACHE_MAX) readCache.delete(readCache.keys().next().value!);
+}
+
+/**
+ * A file's text for the version on screen; read again when the project is (another snapshot). A file
+ * read before (a tab shown again, the next snapshot) comes from the cache at once and is read again
+ * in the background: when the disk's text changed, the new one follows (the editor takes it).
+ */
 function useSource(snapshot: Snapshot, file: string | undefined, rev: string | undefined): Source | undefined {
   const sha = sourceOf(snapshot).sha;
   // files written here (a rename) are read again at once, before the project's next snapshot
   const written = useCodeEditor((s) => s.written);
   const key = `${snapshot.rootDir}|${sha}|${file}|${rev}|${written}`;
+  const cacheKey = `${snapshot.rootDir}|${sha}|${file}`;
   const [state, setState] = useState<Source>();
+  const cached = file ? readCache.get(cacheKey) : undefined;
+  // (one object per key and cache entry: the editor's effects run on a change of it)
+  // (`cached`: not read from the disk this time, so never taken as the disk's change by the editor)
+  const fromCache = useMemo(() => (cached ? { key, ...cached, cached: true } : undefined), [key, cached]);
+  const shown = state?.key === key ? state : fromCache;
+  const shownRef = useRef(shown);
+  useLayoutEffect(() => {
+    shownRef.current = shown;
+  });
   useEffect(() => {
     if (!file) return;
     let live = true;
     fetchSource(snapshot.rootDir, sha, file)
-      .then((r) => live && setState({ key, ...r }))
-      .catch((e: Error) => live && setState({ key, error: e.message }));
+      .then((r) => {
+        const cur = shownRef.current;
+        const same = !!cur && cur.key === key && !cur.error && cur.text === r.text && !!cur.truncated === !!r.truncated && !!cur.missing === !!r.missing;
+        remember(cacheKey, same ? (readCache.get(cacheKey) ?? r) : r);
+        if (!live) return;
+        // the text shown (from the cache) is the disk's, and the editor's too: kept as it is, nothing
+        // redone; else the read one, which the editor takes as the disk's (saved here since, changed elsewhere)
+        const base = session.bases.get(keyOf(snapshot.rootDir, sha, file))?.base;
+        setState(same && (base === undefined || base === r.text) ? cur : { key, ...r });
+      })
+      .catch((e: Error) => {
+        readCache.delete(cacheKey);
+        if (live) setState({ key, error: e.message });
+      });
     return () => {
       live = false;
     };
-  }, [key, snapshot.rootDir, sha, file]);
-  return state?.key === key ? state : undefined;
+  }, [key, cacheKey, snapshot.rootDir, sha, file]);
+  return shown;
 }
 
 const TOO_LONG: ReadOnlyWhy = {
@@ -148,7 +185,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     // the disk's text changed (saved elsewhere, a rename, git): taken unless there are unsaved changes
     // (the other group's editor follows: the change is mirrored)
     const b = session.bases.get(key)!;
-    if (text !== undefined && text !== b.base) {
+    if (text !== undefined && text !== b.base && !loaded?.cached) {
       const clean = f.state.doc.eq(b.baseDoc);
       b.base = text;
       if (clean) {

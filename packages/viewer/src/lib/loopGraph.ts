@@ -35,7 +35,7 @@ export type StepResult =
   | { kind: "script"; code: number | null; stopped?: boolean }
   | { kind: "human"; approved: boolean; stopped?: boolean }
   /** A parallel group ended: each branch's result, in branch order. */
-  | { kind: "parallel"; branches: { id: string; ok: boolean; stopped?: boolean; verdict?: "pass" | "fail" }[] }
+  | { kind: "parallel"; branches: { id: string; ok: boolean; stopped?: boolean; verdict?: "pass" | "fail" }[]; /** A writer's changes clashed at the merge (the first, in branch order): the group fails. */ conflict?: { id: string; with: string; files: number } }
   | { kind: "stop" };
 export interface RunState {
   at: string;
@@ -43,11 +43,11 @@ export interface RunState {
   /** By edge id. */
   taken: Record<string, number>;
 }
-export type EndReason = "turn" | "no-route" | "failed-end" | "steps" | "limit";
+export type EndReason = "turn" | "no-route" | "failed-end" | "steps" | "limit" | "conflict";
 export type RunAction =
   | { kind: "run"; node: string; visit: number; via?: string }
   /** `at`: the step that would have run (or the end reached); `from`: the step that just ran; `via`: the connection. */
-  | { kind: "end"; phase: "passed" | "max" | "stopped"; at: string; from?: string; via?: string; reason?: EndReason; /** The parallel step whose turn didn't finish (reason "turn"). */ branch?: string };
+  | { kind: "end"; phase: "passed" | "max" | "stopped"; at: string; from?: string; via?: string; reason?: EndReason; /** The parallel step whose turn didn't finish (reason "turn"), or whose changes clashed (reason "conflict"). */ branch?: string; /** Reason "conflict": with whom, in how many files. */ conflict?: { with: string; files: number } };
 
 const nodeOf = (g: LoopGraph, id: string) => g.nodes.find((n) => n.id === id);
 const outOf = (g: LoopGraph, id: string) => g.edges.filter((e) => e.from === id);
@@ -92,6 +92,8 @@ export function outcomeOf(g: LoopGraph, at: string, r: StepResult): "pass" | "fa
     return r.verdict ?? "fail";
   }
   if (r.kind === "parallel") {
+    // a merge conflict fails the group, verdicts or not (F3.7)
+    if (r.conflict) return "fail";
     if (!asksVerdict(g, at)) return "none";
     // a missing verdict counts as fail
     const join = nodeOf(g, at)?.kind === "parallel" ? (nodeOf(g, at) as Extract<LoopNode, { kind: "parallel" }>).join : "all";
@@ -109,6 +111,8 @@ export function graphNext(g: LoopGraph, s: RunState, r: StepResult): RunAction {
     const broken = r.branches.find((b) => !b.ok && !b.stopped);
     if (broken) return { kind: "end", phase: "stopped", at: from, from, reason: "turn", branch: broken.id };
     if (r.branches.some((b) => b.stopped)) return { kind: "end", phase: "stopped", at: from, from };
+    // a conflict with no step to resolve it: the clean work is in the project, the rest on its branch (Q2)
+    if (r.conflict && !outOf(g, from).some((e) => e.when === "fail")) return { kind: "end", phase: "stopped", at: from, from, reason: "conflict", branch: r.conflict.id, conflict: { with: r.conflict.with, files: r.conflict.files } };
   } else if (r.kind === "stop" || r.stopped) return { kind: "end", phase: "stopped", at: from, from };
   if (r.kind === "agent" && !r.ok) return { kind: "end", phase: "stopped", at: from, from, reason: "turn" };
   const outcome = outcomeOf(g, from, r);
@@ -143,6 +147,7 @@ export function endText(g: LoopGraph, s: RunState, a: Extract<RunAction, { kind:
   if (a.phase === "max") return `Stopped at the maximum of ${plural(g.max, "round")} at "${label(a.at)}"`;
   if (a.reason === "failed-end") return `Loop ended at "${label(a.at)}" after "${label(a.from)}" failed`;
   if (a.reason === "no-route") return `Loop ended at "${label(a.at)}": it failed and no connection says what comes next`;
+  if (a.reason === "conflict") return `Loop stopped: "${label(a.branch)}" conflicts with ${a.conflict?.with ?? "another step"} in ${plural(a.conflict?.files ?? 1, "file")}`;
   if (a.reason === "turn") return a.branch ? `Loop stopped: "${label(a.branch)}" didn't finish` : "Loop stopped: Claude's turn didn't finish";
   return "Loop stopped";
 }
@@ -169,6 +174,24 @@ export const stepVerdict = (g: LoopGraph, node: Extract<LoopNode, { kind: "agent
 
 // ── What each agent step is sent ─────────────────────────────────────────────────────────────────
 
+/** What became of a writer's copy at the merge, as the next step is told (spec 3.8, A4). */
+export interface PrevMerge {
+  outcome: "merged" | "unchanged" | "conflict" | "kept" | "discarded" | "lost";
+  files: number;
+  conflicts?: string[];
+  with?: string;
+  branch?: string;
+  /** The fork's base (12 characters): diff against it, never `...HEAD` (A4). */
+  base?: string;
+}
+/** A writer's line for the next step. */
+export function mergeLine(m: PrevMerge): string {
+  if (m.outcome === "merged") return `merged (${plural(m.files, "file")}).`;
+  if (m.outcome === "unchanged") return "no changes.";
+  const where = m.branch ? `its work is on branch ${m.branch}: see git diff ${m.base ?? "<base>"} ${m.branch} (not ...HEAD: the branch starts from a snapshot of your uncommitted work), not in the project.` : "its work isn't in the project.";
+  if (m.outcome === "conflict") return `conflicted in ${(m.conflicts ?? []).join(", ")} with ${m.with ?? "another step"}: ${where}`;
+  return `not merged: ${where}`;
+}
 export type PrevOutcome = "passed" | "failed" | "finished" | "approved" | "asked for changes";
 export interface PromptCtx {
   visit: number;
@@ -181,7 +204,7 @@ export interface PromptCtx {
   written: { file: string; by: string; round: number }[];
   /** The thread's changed files. */
   changed: string[];
-  prev?: { label: string; kind: LoopNode["kind"]; outcome: PrevOutcome; text?: string; file?: string; /** A group's branches, in branch order. */ branches?: { label: string; outcome: PrevOutcome; text?: string; file?: string }[] };
+  prev?: { label: string; kind: LoopNode["kind"]; outcome: PrevOutcome; text?: string; file?: string; /** A group's branches, in branch order. */ branches?: { label: string; outcome: PrevOutcome; text?: string; file?: string; /** A writer's merge (A4). */ merge?: PrevMerge }[] };
 }
 
 /** The file a step writes in a round. */
@@ -213,7 +236,8 @@ export function stepPrompt(g: LoopGraph, node: Extract<LoopNode, { kind: "agent"
   if (group) {
     const others = branchesOf(g, group.id).filter((b) => b.id !== node.id).map((b) => `"${b.label}"`);
     const lines = [`You run in parallel with: ${others.join(", ")}. Don't wait for or read their results.`];
-    if (!node.readOnly && node.writes && g.handoff) lines.push(`Change no project file; write only in ${g.handoff}/${writesIn(node.writes, ctx.visit)}.`);
+    if (node.tree) lines.push("You work in your own copy of the project (a git worktree on its own branch): edit files there with relative paths. When every step here has finished, your changes are merged into the project in step order.");
+    else if (!node.readOnly && node.writes && g.handoff) lines.push(`Change no project file; write only in ${g.handoff}/${writesIn(node.writes, ctx.visit)}.`);
     blocks.push(lines.join("\n"));
   }
   if (node.instructions.trim()) blocks.push(node.instructions.trim());
@@ -233,7 +257,7 @@ export function stepPrompt(g: LoopGraph, node: Extract<LoopNode, { kind: "agent"
   if (p?.branches) {
     // a group: one line per branch, its file or the end of its reply (the text budget shared evenly)
     const share = Math.floor(PREV_TEXT_MAX / Math.max(1, p.branches.length));
-    const lines = p.branches.map((b) => `- "${b.label}" (${b.outcome}): ${b.file && g.handoff ? `Its result is in ${g.handoff}/${b.file}.` : (b.text ?? "").slice(-share)}`);
+    const lines = p.branches.map((b) => `- "${b.label}" (${b.outcome}): ${b.merge ? `${mergeLine(b.merge)} ` : ""}${b.file && g.handoff ? `Its result is in ${g.handoff}/${b.file}.` : (b.text ?? "").slice(-share)}`);
     blocks.push(`From the previous step, "${p.label}" (parallel: ${p.outcome}):\n${lines.join("\n")}`);
   } else if (p) {
     const body = p.file && g.handoff ? `Its result is in ${g.handoff}/${p.file}.` : p.kind === "script" ? tailLines(p.text ?? "", LOG_LINES) : p.kind === "human" ? p.text?.trim() || "(no comment)" : (p.text ?? "").slice(-PREV_TEXT_MAX);
@@ -306,12 +330,14 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
         else if (!writesOk(n.writes)) err("Writes file: a file name (letters, digits, . _ -), {round} allowed.", n.id);
         if (n.readOnly) err("A step that can't edit files can't write one.", n.id);
       }
+      if (n.tree && n.group === undefined) err("Only a step inside a parallel group edits its own copy.", n.id);
+      if (n.tree && n.readOnly) err("A read-only step can't edit its own copy.", n.id);
       const vp = n.verdict && verdictProblem(n.verdict);
       if (vp) err(vp, n.id);
       if (n.group !== undefined) {
         const grp = nodeOf(g, n.group);
         if (grp?.kind !== "parallel") err("This step names a group that doesn't exist.", n.id);
-        else if (!n.readOnly && n.writes === undefined) err("A parallel step can't edit project files: make it read only or give it a file to write.", n.id);
+        else if (!n.readOnly && n.writes === undefined && !n.tree) err("A parallel step can't edit project files: make it read only, give it a file to write, or let it edit its own copy.", n.id);
         else if (n.writes !== undefined && branchesOf(g, n.group).some((b) => b.id !== n.id && b.writes !== undefined && writesCollide(b.writes, n.writes!))) err(`Two parallel steps write "${n.writes}".`, n.id);
       }
     }
@@ -434,8 +460,8 @@ export function arrangeLoop(g: LoopGraph): LoopGraph {
 export const newLoop = (name: string): LoopGraph => ({ version: 1, name, max: 5, layout: "LR", start: "", nodes: [], edges: [] });
 /** Steps = the nodes that are not end steps or groups: branches count (A14). */
 export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" && n.kind !== "parallel").length;
-/** The version a graph is saved as: 2 exactly when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 => (g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 => (g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;
@@ -463,11 +489,12 @@ export function nodeAria(g: LoopGraph, n: LoopNode): string {
   if (n.kind === "parallel") {
     const bs = branchesOf(g, n.id);
     const join = !asksVerdict(g, n.id) ? "Waits for all." : n.join === "any" ? "One approval is enough." : "All must approve.";
-    const head = `Parallel group ${n.label}, ${plural(bs.length, "step")}${bs.length ? `: ${bs.map((b) => b.label).join(", ")}` : ""}. ${join}`;
+    const writers = bs.filter((b) => b.tree).length;
+    const head = `Parallel group ${n.label}, ${plural(bs.length, "step")}${bs.length ? `: ${bs.map((b) => b.label).join(", ")}` : ""}. ${join}${writers ? ` ${writers} edit${writers === 1 ? "s its" : " their"} own copy and ${writers === 1 ? "is" : "are"} merged in order.` : ""}`;
     return goes.length ? `${head} Goes to ${goes.join(", ")}.` : head;
   }
   const grp = groupOf(g, n.id);
-  if (n.kind === "agent" && grp) return `Step ${n.label}, role ${n.agent || "Default"}, in parallel group ${grp.label}, ${n.writes ? `writes ${n.writes}` : "read only"}.`;
+  if (n.kind === "agent" && grp) return `Step ${n.label}, role ${n.agent || "Default"}, in parallel group ${grp.label}, ${n.tree ? `edits its own copy${n.writes ? `, writes ${n.writes}` : ""}` : n.writes ? `writes ${n.writes}` : "read only"}.`;
   const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : `End ${n.label}.`;
   return goes.length ? `${head} Goes to ${goes.join(", ")}.` : head;
 }

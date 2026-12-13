@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { newLoop } from "../src/lib/loopGraph.ts";
+import { groupSize, newLoop } from "../src/lib/loopGraph.ts";
 import { currentGraph, draftKey, focusAfterRemove, graphKey, isUnsaved, reverseProblem, stepRows, useLoopEditor } from "../src/lib/loopEditor.ts";
 import { LoopFileError } from "../src/lib/loopFiles.ts";
 
@@ -22,6 +22,19 @@ describe("the loop editor's store (F3.8)", () => {
     expect(st().selected).toBe("end-1");
     expect(g().nodes.map((n) => n.x)).toEqual([0, 220, 440, 660, 880]);
     expect(isUnsaved(st().drafts[draftKey("/p", "dev-check")])).toBe(true);
+  });
+  test("N5 a step added after a group lands clear of its frame, in either layout", () => {
+    for (const layout of ["TB", "LR"] as const) {
+      useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined });
+      st().openLoop("/p", { ...newLoop("dev-check"), layout });
+      const grp = st().addStep("parallel")!;
+      const frame = g().nodes.find((n) => n.id === grp)!;
+      const size = groupSize(2, layout);
+      const added = st().addStep("agent");
+      const next = g().nodes.find((n) => n.id === added)!;
+      if (layout === "TB") expect(next.y).toBeGreaterThanOrEqual(frame.y + size.h);
+      else expect(next.x).toBeGreaterThanOrEqual(frame.x + size.w);
+    }
   });
   test("connect, when, limit, reverse, remove", () => {
     st().addStep("agent");

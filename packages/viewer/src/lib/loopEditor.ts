@@ -1,7 +1,7 @@
 import type { LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
 import { create } from "zustand";
 import { LoopFileError } from "./loopFiles.ts";
-import { arrangeLoop, branchesOf, branchPos, CELL, GROUP_MAX, groupOf, whenWords } from "./loopGraph.ts";
+import { arrangeLoop, branchesOf, branchPos, CARD, CELL, GROUP_MAX, groupOf, groupSize, whenWords } from "./loopGraph.ts";
 
 /*
  * The loop editor's state (components/loops/*): the open loop, one unsaved draft per loop and project
@@ -142,7 +142,11 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       edit((g) => {
         id = kind === "end" && !g.nodes.some((n) => n.id === "end") ? "end" : freeId(g, PREFIX[kind]);
         const last = [...g.nodes].reverse().find((n) => !isBranch(g, n.id));
-        const at = last ? (g.layout === "LR" ? { x: last.x + CELL.w, y: last.y } : { x: last.x, y: last.y + CELL.h }) : { x: 0, y: 0 };
+        // past a group's frame, which can be bigger than a cell (a TB frame is taller), with a card's gap (N5)
+        const size = last?.kind === "parallel" ? groupSize(branchesOf(g, last.id).length, g.layout) : undefined;
+        const gap = CELL.h - CARD.h;
+        const step = { w: Math.max(CELL.w, (size?.w ?? 0) + gap), h: Math.max(CELL.h, (size?.h ?? 0) + gap) };
+        const at = last ? (g.layout === "LR" ? { x: last.x + step.w, y: last.y } : { x: last.x, y: last.y + step.h }) : { x: 0, y: 0 };
         const base = { id, label: id, ...at };
         if (kind === "parallel") {
           // a group is valid at once: two read-only Default steps (D2)

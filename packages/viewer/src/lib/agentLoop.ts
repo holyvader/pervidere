@@ -1,6 +1,6 @@
 import type { LoopGraph, LoopNode } from "@rae/schema";
 import { readSetting, writeSetting } from "./settings.ts";
-import { type AgentItem, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
+import { type AgentItem, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
 import { useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
@@ -541,7 +541,7 @@ export async function runGraph(graph: LoopGraph, task: string) {
         }
         setBlock({ merging: false });
       }
-      if (fork && !merged) setBlock({ forkReason: mergeRefused ?? (broken ? `"${broken}" didn't finish, so nothing was merged.` : "The loop stopped before they were merged.") });
+      if (fork && !merged) setBlock({ forkReason: mergeRefused ?? (broken ? `"${broken}" didn't finish, so nothing was merged.` : pageUnloading() ? "The page was reloaded while they ran." : "The loop stopped before they were merged.") });
       if (merged) {
         for (const l of merged.lanes) {
           patchLane(key.root, key.thread, laneKey(block, l.lane), () => ({ merge: { outcome: l.outcome ?? "unchanged", ...(l.files ? { files: l.files } : {}), ...(l.conflicts ? { conflicts: l.conflicts } : {}), ...(l.with ? { with: l.with } : {}), branch: l.branch, base: merged!.base } }));

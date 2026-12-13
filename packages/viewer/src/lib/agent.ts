@@ -1141,6 +1141,8 @@ export function saveNow(keepalive = false) {
 }
 /** The page is going away: streams that end now were cut, not failed. */
 let unloading = false;
+/** Whether the page is going away (a parallel step's card then says it was reloaded). */
+export const pageUnloading = () => unloading;
 // a reload (or the window closing) right after a turn: what's waiting is saved on the way out
 if (typeof window !== "undefined")
   for (const ev of ["pagehide", "beforeunload"])

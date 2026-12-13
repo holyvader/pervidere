@@ -57,7 +57,7 @@ function Row({ id, lane, open, now, onToggle, renderItems }: { id: string; lane:
     const el = box.current;
     if (el) followEnd(el, atEnd.current);
   }, [lane.items, lane.draft, open]);
-  const elapsed = lane.startedAt ? clock((lane.endedAt ?? now) - lane.startedAt) : "—";
+  const elapsed = lane.startedAt ? clock(Math.max(0, (lane.endedAt ?? now) - lane.startedAt)) : "—";
   const role = [lane.agent || "Default", lane.model].filter(Boolean).join(" · ");
   const merge = lane.merge ? mergeWord(lane.merge) : undefined;
   const copy = useCalm(lane.copyFiles ? `${lane.copyFiles} ${lane.copyFiles === 1 ? "file" : "files"} in its copy` : "own copy");

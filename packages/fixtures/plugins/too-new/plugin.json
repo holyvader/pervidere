@@ -1,0 +1,7 @@
+{
+  "id": "too-new",
+  "name": "From The Future",
+  "version": "9.0.0",
+  "apiVersion": 99,
+  "description": "Written for a newer app."
+}

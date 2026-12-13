@@ -31,6 +31,7 @@ import { projectChanges, revertFile, revertFiles, revertProject } from "@rae/sca
 import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
+import { pluginsDirFor, pluginsRequest } from "@rae/scanner/plugins";
 
 const { values } = parseArgs({
   options: {
@@ -83,6 +84,8 @@ const branchRunsDir = join(dirname(snapshotsDir), "branch-runs");
 // commits a comparison reads, exported (scanner/src/git.ts exportCommit): in the app's data too
 const treesDir = join(dirname(snapshotsDir), "trees");
 const STORAGE_MAX = 32 * 1024 * 1024;
+// Plugins: user-level folders next to the snapshots (RAE_PLUGINS_DIR overrides; scanner/src/plugins.ts)
+const pluginsDir = resolve(pluginsDirFor(dirname(snapshotsDir)));
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
 void sweepThreads(threadsCtx).then((r) => (r.removed.length || r.lost.length) && log(`threads: swept ${r.removed.length}, lost ${r.lost.length}`)).catch((e) => log(`threads: sweep failed: ${(e as Error).message}`));
@@ -680,6 +683,11 @@ async function api(req: Request, url: URL): Promise<Response> {
     const r = await threadsRequest(path.slice("/api/threads".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, threadsCtx);
     if (req.method === "POST") log(`threads ${path}: ${r.status}`);
     return json(r.body, r.status);
+  }
+  // Plugins (scanner/src/plugins.ts): the list and a code plugin's text. Same routes as the Vite plugin.
+  if (path === "/api/plugins" || path.startsWith("/api/plugins/")) {
+    const r = pluginsRequest(path.slice("/api/plugins".length), req.method, url.searchParams, { dir: pluginsDir });
+    return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }
   // The agents and skills Claude Code reads for a project (scanner/src/agentLibrary.ts): list, save, delete
   if (path === "/api/agent/library" || path.startsWith("/api/agent/library/")) {

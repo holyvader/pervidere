@@ -14,6 +14,7 @@ import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BOD
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
+import { pluginsDirFor, pluginsRequest } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
 import { prepareBranchRun, removeBranchRun } from "../scanner/src/branchRun.ts";
 import { removeTrees } from "../scanner/src/git.ts";
@@ -100,6 +101,8 @@ function json(res: ServerResponse, status: number, body: unknown) {
  *   GET /api/agent/history?path=&thread= / PUT {path, history, thread?}: the Claude panel's conversations, per project and thread
  *   GET /api/threads?path= → {threads, limit, self?}; POST /api/threads {path, title, isolated} / finish {path, id, action}
  *                    (scanner/src/threads.ts; bodies capped at 64 KB)
+ *   GET /api/plugins → PluginList; GET /api/plugins/code?id= → {code, integrity} (scanner/src/plugins.ts;
+ *                    the folder is RAE_PLUGINS_DIR, else `plugins` beside the snapshots folder)
  * Directory comes from RAE_SNAPSHOTS (absolute, or relative to the repo root).
  * Dev-only and local: it exposes the filesystem to the page, so never deploy this server.
  */
@@ -126,6 +129,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
   // Claude threads: worktrees in this data folder's own temp folder (or RAE_THREADS_DIR), records beside the snapshots
   const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(dir), false), dataDir: dirname(dir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
   void sweepThreads(threadsCtx).catch(() => {});
+  const pluginsDir = resolve(repoRoot, pluginsDirFor(dirname(dir)));
   const libraryBusy = (body: unknown) => {
     const p = (body as { path?: unknown } | undefined)?.path;
     return typeof p === "string" ? agentRunning(p, { config: true }) : agentRunning();
@@ -590,6 +594,14 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           }
         }
         const r = await threadsRequest(url.pathname === "/" ? "" : url.pathname, req.method ?? "GET", url.searchParams, req.headers["content-type"] ?? "", body, threadsCtx);
+        return json(res, r.status, r.body);
+      });
+
+      // Plugins (scanner/src/plugins.ts): the same routes as the desktop app's server
+      server.middlewares.use("/api/plugins", (req, res) => {
+        const url = new URL(req.url ?? "/", "http://localhost");
+        const r = pluginsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, { dir: pluginsDir });
+        res.setHeader("Cache-Control", "no-store");
         return json(res, r.status, r.body);
       });
 

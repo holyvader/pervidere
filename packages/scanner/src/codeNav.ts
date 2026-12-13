@@ -1331,6 +1331,7 @@ export function fileProblems(root: string, file: string, rev?: string): Promise<
 }
 
 const SEARCH_MAX = 2000;
+const FILES_LIST_MAX = 2000;
 const SEARCH_FILE_MAX = 1_000_000;
 const SKIP_DIRS = new Set(["node_modules", ".git", ".explorer", "dist", "build", ".next", "out", "coverage", ".turbo"]);
 
@@ -1656,6 +1657,19 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     if (!root) return { status: 400, body: { error: "path is required" } };
     const flag = (k: string) => q.get(k) === "1";
     return { status: 200, body: await searchFiles(root, q.get("q") ?? "", { regex: flag("regex"), caseSensitive: flag("case"), word: flag("word"), include: q.get("include") || undefined }) };
+  }
+  if (op === "files") {
+    // the project's files with these extensions, imported or not (plugin languages in quick open, A16)
+    const ext = (q.get("ext") ?? "").split(",").filter(Boolean);
+    if (!root) return { status: 400, body: { error: "path is required" } };
+    if (!ext.length || ext.length > 20 || !ext.every((e) => /^\.[a-z0-9]{1,12}$/.test(e))) return { status: 400, body: { error: "ext must be 1–20 extensions like .graphql" } };
+    try {
+      if (!statSync(resolve(root)).isDirectory()) throw new Error();
+    } catch {
+      return { status: 400, body: { error: `Not a folder: ${root}` } };
+    }
+    const all = (await projectFiles(resolve(root))).filter((f) => ext.some((e) => f.toLowerCase().endsWith(e)));
+    return { status: 200, body: { files: all.slice(0, FILES_LIST_MAX), ...(all.length > FILES_LIST_MAX ? { truncated: true } : {}) } };
   }
   if (op === "problems") {
     // (answered on the buffer when there is one: problems while typing)

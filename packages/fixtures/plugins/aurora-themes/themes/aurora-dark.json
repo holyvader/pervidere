@@ -1,0 +1,18 @@
+{
+  "label": "Aurora Dark",
+  "mode": "dark",
+  "colors": {
+    "background": "#101a2c",
+    "sidebar": "#0b1322",
+    "text": "#dce6f5",
+    "border": "#22324d",
+    "canvas": "#0d1626",
+    "code": "#0e1829",
+    "keyword": "#c3a6ff",
+    "type": "#7fe0c9",
+    "name": "#8cc4ff",
+    "string": "#ffc58f",
+    "punctuation": "#8a9bb8",
+    "comment": "#6c7f9e"
+  }
+}

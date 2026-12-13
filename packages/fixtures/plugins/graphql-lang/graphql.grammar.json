@@ -1,0 +1,25 @@
+{
+  "states": {
+    "start": [
+      { "regex": "#.*", "token": "comment" },
+      { "regex": "\"", "token": "string", "next": "string" },
+      { "regex": "(?:query|mutation|subscription|fragment|on|type|input|enum|interface|union|scalar|schema|extend|implements|directive)\\b", "token": "keyword" },
+      { "regex": "(?:true|false|null)\\b", "token": "keyword" },
+      { "regex": "-?\\d+(?:\\.\\d+)?", "token": "number" },
+      { "regex": "[A-Z]\\w*", "token": "type" },
+      { "regex": "\\$\\w+", "token": "variable" },
+      { "regex": "@\\w+", "token": "function" },
+      { "regex": "[a-z_]\\w*(?=\\s*:)", "token": "property" },
+      { "regex": "[a-z_]\\w*", "token": null },
+      { "regex": "[{}()\\[\\]:!=@|]", "token": "punct" }
+    ],
+    "string": [
+      { "regex": "[^\"\\\\]+", "token": "string" },
+      { "regex": "\\\\.", "token": "string" },
+      { "regex": "\"", "token": "string", "next": "start" }
+    ]
+  },
+  "comments": { "line": "#" },
+  "closeBrackets": ["(", "[", "{", "\""],
+  "ignoreCase": false
+}

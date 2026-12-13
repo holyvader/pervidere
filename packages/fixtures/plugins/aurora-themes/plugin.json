@@ -1,0 +1,14 @@
+{
+  "id": "aurora-themes",
+  "name": "Aurora Themes",
+  "version": "1.2.0",
+  "apiVersion": 1,
+  "description": "Two northern-lights themes: a deep blue dark one and a warm light one.",
+  "author": "Ana",
+  "contributes": {
+    "themes": [
+      { "id": "aurora-dark", "label": "Aurora Dark", "path": "themes/aurora-dark.json" },
+      { "id": "aurora-day", "label": "Aurora Day", "path": "themes/aurora-day.json" }
+    ]
+  }
+}

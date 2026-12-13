@@ -1,0 +1,85 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { type ChildProcess, spawn } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+/*
+ * Plugins parity (spec Risk 5), behaviourally: the desktop server (packages/server) and the Vite
+ * plugin (`bun run dev`) answer the same /api/plugins requests the same way, gates included.
+ */
+const repoRoot = join(import.meta.dir, "../../..");
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-plugins-parity-")));
+const fixtures = join(repoRoot, "packages/fixtures/plugins");
+const procs: ChildProcess[] = [];
+const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
+
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
+  return new Promise((ok, fail) => {
+    let out = "";
+    const on = (d: Buffer) => {
+      out += d;
+      const m = re.exec(out.replace(ANSI, ""));
+      if (m) ok(m[1]!);
+    };
+    p.stdout!.on("data", on);
+    p.stderr!.on("data", on);
+    setTimeout(() => fail(new Error(`server didn't start: ${out.slice(-500)}`)), ms);
+  });
+}
+
+beforeAll(async () => {
+  const env = { ...process.env, RAE_PLUGINS_DIR: fixtures };
+  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const port = 5500 + Math.floor(Math.random() * 90);
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  procs.push(desktop, vite);
+  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
+}, 40000);
+afterAll(() => {
+  for (const p of procs) {
+    try {
+      process.kill(-p.pid!, "SIGTERM");
+    } catch {
+      /* gone */
+    }
+  }
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+const both = async (path: string, init?: RequestInit) => {
+  const out: Record<string, { status: number; body: Record<string, unknown>; cache: string | null }> = {};
+  for (const [name, base] of Object.entries(urls)) {
+    const res = await fetch(`${base.replace(/\/$/, "")}${path}`, init);
+    out[name] = { status: res.status, cache: res.headers.get("cache-control"), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
+  }
+  return out as Record<"desktop" | "vite", { status: number; body: Record<string, unknown>; cache: string | null }>;
+};
+
+describe("both servers answer /api/plugins alike", () => {
+  test("statuses: list, code, bad id, declarative, method, unknown route, forged origins (F1.6)", async () => {
+    const cases: [string, RequestInit | undefined, number][] = [
+      ["/api/plugins", undefined, 200],
+      ["/api/plugins/", undefined, 200],
+      ["/api/plugins/code?id=word-count", undefined, 200],
+      ["/api/plugins/code?id=aurora-themes", undefined, 404],
+      ["/api/plugins/code?id=..%2Fx", undefined, 400],
+      ["/api/plugins/code?id=too-new", undefined, 409],
+      ["/api/plugins", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, 405],
+      ["/api/plugins/nope", undefined, 404],
+      ["/api/plugins", { headers: { Origin: "null" } }, 403],
+      ["/api/plugins/code?id=word-count", { headers: { "Sec-Fetch-Site": "cross-site" } }, 403],
+    ];
+    for (const [path, init, status] of cases) {
+      const r = await both(path, init);
+      expect([path, r.desktop.status, r.vite.status]).toEqual([path, status, status]);
+    }
+  });
+  test("the same list, not cached", async () => {
+    const r = await both("/api/plugins");
+    expect(r.desktop.cache).toBe("no-store");
+    expect(r.vite.cache).toBe("no-store");
+    expect(r.desktop.body.plugins).toEqual(r.vite.body.plugins);
+  });
+});

@@ -1,0 +1,19 @@
+{
+  "id": "graphql-lang",
+  "name": "GraphQL Language",
+  "version": "0.3.0",
+  "apiVersion": 1,
+  "description": "GraphQL highlighting, comment toggling and bracket closing for .graphql and .gql files.",
+  "author": "Ben",
+  "contributes": {
+    "languages": [
+      {
+        "id": "graphql",
+        "label": "GraphQL",
+        "extensions": [".graphql", ".gql"],
+        "grammar": "graphql.grammar.json",
+        "sample": "# the signed-in user\nquery Viewer($id: ID!) {\n  user(id: $id) {\n    name\n    avatar(size: 64)\n  }\n}"
+      }
+    ]
+  }
+}

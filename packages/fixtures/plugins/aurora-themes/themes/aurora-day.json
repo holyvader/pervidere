@@ -1,0 +1,18 @@
+// A VS Code colour theme: comments and a trailing comma, as VS Code writes them
+{
+  "name": "Aurora Day",
+  "type": "light",
+  "colors": {
+    "editor.background": "#fdf6e3",
+    "editor.foreground": "#433a2c",
+    "sideBar.background": "#f6eedb",
+    "activityBar.background": "#efe5cc",
+    "panel.border": "#e0d4b6",
+  },
+  "tokenColors": [
+    { "scope": "keyword", "settings": { "foreground": "#8a3fb0" } },
+    { "scope": "string", "settings": { "foreground": "#9a5a12" } },
+    { "scope": "comment", "settings": { "foreground": "#8f8a7a" } },
+    { "scope": "entity.name.type", "settings": { "foreground": "#1f7a6a" } }
+  ]
+}

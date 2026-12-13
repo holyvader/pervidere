@@ -20,8 +20,13 @@ import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anth
  *   [[echo]]                       `fake-prompt <JSON of the whole prompt>`, `[[` written `[ [` and `VERDICT:` written
  *                                  `VERDICT -`, so an echo is never obeyed again nor read as a verdict
  *   [[fail]]                       the turn ends with an error result (`ok: false`)
+ *   [[barrier <n> [ms]]]           waits until n fake turns of this process are at a barrier at once: `fake-barrier met <n>`;
+ *                                  alone for ms (default 5000, at most 60000): `fake-barrier timeout <k>/<n>` (proves overlap)
+ *   [[stamp]]                      `fake-stamp {"start", "now", "active"}` (active = fake turns running now)
  *
- * `turn=N` acts only when the prompt's `Round N of` / `Iteration N of` / `Review round N` marker says N (none = 1).
+ * `turn=N` acts only when the prompt's `Round N of` / `Iteration N of` / `Review round N` marker says N (none = 1);
+ * `step=<label>` only when the prompt's `step "<label>"` marker (a loop graph step's prompt) names that label.
+ * `[[write]]` runs the turn's PreToolUse hooks first (a `deny` → a failed tool result, `fake-edit denied: <reason>`).
  */
 
 export const FAKE_PLAN = "# Fake plan\n1. One\n2. Two";
@@ -34,6 +39,8 @@ export interface Directive {
   name: string;
   args: string[];
   turn?: number;
+  /** Acts only in the prompt of the loop step with this label. */
+  step?: string;
 }
 
 /** The directives in a prompt, in order. */
@@ -42,8 +49,9 @@ export function parseDirectives(prompt: string): Directive[] {
   for (const m of prompt.matchAll(/\[\[(\w+)((?:[^\]]|\](?!\]))*)\]\]/g)) {
     const words = (m[2] ?? "").trim().split(/\s+/).filter(Boolean);
     const turnArg = words.find((w) => /^turn=\d+$/.test(w));
-    const args = words.filter((w) => w !== turnArg);
-    out.push({ name: m[1]!, args, ...(turnArg ? { turn: Number(turnArg.slice(5)) } : {}) });
+    const stepArg = words.find((w) => /^step=[a-z0-9][a-z0-9-]*$/.test(w));
+    const args = words.filter((w) => w !== turnArg && w !== stepArg);
+    out.push({ name: m[1]!, args, ...(turnArg ? { turn: Number(turnArg.slice(5)) } : {}), ...(stepArg ? { step: stepArg.slice(5) } : {}) });
   }
   return out;
 }
@@ -53,6 +61,9 @@ export function promptTurn(prompt: string): number {
   const m = /Round (\d+) of|Iteration (\d+) of|Review round (\d+)/.exec(prompt);
   return m ? Number(m[1] ?? m[2] ?? m[3]) : 1;
 }
+
+/** The loop step a prompt is for: its first `step "<label>"` marker (lib/loopGraph.ts `stepPrompt`). */
+export const promptStep = (prompt: string): string | undefined => /step "([^"]+)"/.exec(prompt)?.[1];
 
 /** What `[[echo]]` says: the prompt as JSON, defused (no directive, no verdict left in it). */
 export const echoPrompt = (prompt: string) => `fake-prompt ${JSON.stringify(prompt.replaceAll("[[", "[ [").replaceAll("VERDICT:", "VERDICT -"))}`;
@@ -78,6 +89,56 @@ export function echoOptions(o: Options): string {
 }
 
 let edits = 0;
+/** Fake turns running now (`[[stamp]]`'s `active`). */
+let active = 0;
+/** Turns waiting at a barrier, by its size. */
+const barriers = new Map<number, Set<() => void>>();
+
+/** `[[barrier n ms]]`: resolves "met" once n turns wait at once, "timeout k/n" after ms alone; a stop rejects. */
+export function barrier(n: number, ms: number, signal?: AbortSignal): Promise<string> {
+  return new Promise((ok, fail) => {
+    if (signal?.aborted) return fail(new Error("Aborted"));
+    const set = barriers.get(n) ?? new Set<() => void>();
+    barriers.set(n, set);
+    const done = () => {
+      clearTimeout(t);
+      signal?.removeEventListener("abort", onAbort);
+      set.delete(release);
+    };
+    const release = () => {
+      done();
+      ok(`fake-barrier met ${n}`);
+    };
+    const t = setTimeout(() => {
+      const k = set.size;
+      done();
+      ok(`fake-barrier timeout ${k}/${n}`);
+    }, ms);
+    const onAbort = () => {
+      done();
+      fail(new Error("Aborted"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    set.add(release);
+    if (set.size >= n) for (const r of [...set].slice(0, n)) r();
+  });
+}
+
+/** The PreToolUse hooks' decision on an edit, as Claude Code applies it: the first `deny` wins (a hook that throws denies only with `onFailure: "block"`). */
+async function preToolUse(o: Options, tool: string, input: Record<string, unknown>, id: string, sessionId: string, cwd: string, signal?: AbortSignal): Promise<string | undefined> {
+  for (const matcher of o.hooks?.PreToolUse ?? []) {
+    if (matcher.matcher && !new RegExp(`^(${matcher.matcher})$`).test(tool)) continue;
+    for (const hook of matcher.hooks as HookCallback[]) {
+      try {
+        const r = (await hook({ hook_event_name: "PreToolUse", tool_name: tool, tool_input: input, tool_use_id: id, session_id: sessionId, transcript_path: "", cwd } as never, id, { signal: signal ?? new AbortController().signal })) as { hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string } };
+        if (r?.hookSpecificOutput?.permissionDecision === "deny") return r.hookSpecificOutput.permissionDecisionReason || "denied by a hook";
+      } catch (e) {
+        if ((matcher as { onFailure?: string }).onFailure === "block") return `hook failed: ${(e as Error).message}`;
+      }
+    }
+  }
+  return undefined;
+}
 
 /** The marker line the user's extra instructions follow in the appended system prompt (scanner/src/agent.ts). */
 export const INSTRUCTIONS_MARK = "Instructions from the user's settings:";
@@ -132,6 +193,15 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 async function* run(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
+  active++;
+  try {
+    yield* turnOf(prompt, o);
+  } finally {
+    active--;
+  }
+}
+
+async function* turnOf(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
   const sessionId = o.resume ?? randomUUID();
   const cwd = o.cwd ?? process.cwd();
   const signal = o.abortController?.signal;
@@ -153,11 +223,13 @@ async function* run(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
   yield msg({ type: "system", subtype: "init", model: o.model ?? "fake-model", cwd, permissionMode: mode, tools: [], mcp_servers: [], apiKeySource: "none", claude_code_version: "fake", slash_commands: [] });
   yield text(echoOptions(o));
   const turn = promptTurn(prompt);
+  const step = promptStep(prompt);
   let last = "Done.";
   let failed = false;
   for (const d of parseDirectives(prompt)) {
     if (signal?.aborted) throw new Error("Aborted");
     if (d.turn !== undefined && d.turn !== turn) continue;
+    if (d.step !== undefined && d.step !== step) continue;
     if (d.name === "write") {
       const rel = d.args[0] ?? "";
       if (!safeFakePath(rel)) {
@@ -167,6 +239,13 @@ async function* run(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
       const id = `fake-${randomUUID()}`;
       const abs = join(cwd, rel);
       yield toolUse(id, "Edit", { file_path: abs, old_string: "", new_string: "// fake edit" });
+      // as Claude Code: PreToolUse hooks decide before the permission mode does
+      const denied = await preToolUse(o, "Edit", { file_path: abs, old_string: "", new_string: "// fake edit" }, id, sessionId, cwd, signal);
+      if (denied) {
+        yield toolResult(id, true);
+        yield text((last = `fake-edit denied: ${denied}`));
+        continue;
+      }
       if (editsAsk && (await ask("Edit", { file_path: abs, old_string: "", new_string: "// fake edit" }, id)).behavior !== "allow") {
         yield toolResult(id, true);
         yield text((last = "fake-edit denied"));
@@ -214,6 +293,12 @@ async function* run(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
     } else if (d.name === "fail") {
       failed = true;
       break;
+    } else if (d.name === "barrier") {
+      const n = Math.max(1, Math.min(Math.round(Number(d.args[0])) || 1, 16));
+      const ms = Math.max(0, Math.min(Number(d.args[1]) || 5000, 60_000));
+      yield text((last = await barrier(n, ms, signal)));
+    } else if (d.name === "stamp") {
+      yield text((last = `fake-stamp ${JSON.stringify({ start: t0, now: Date.now(), active })}`));
     } else if (d.name === "sleep") {
       await sleep(Math.min(Number(d.args[0]) || 0, 60_000), signal);
     }

@@ -70,6 +70,11 @@ describe("both servers answer /api/plugins alike", () => {
       ["/api/plugins/nope", undefined, 404],
       ["/api/plugins", { headers: { Origin: "null" } }, 403],
       ["/api/plugins/code?id=word-count", { headers: { "Sec-Fetch-Site": "cross-site" } }, 403],
+      ["/api/plugins/install", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}" }, 415],
+      ["/api/plugins/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "../x", files: [] }) }, 400],
+      ["/api/plugins/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: "x".repeat(2 * 1024 * 1024 + 10) }, 413],
+      ["/api/plugins/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "nope" }) }, 404],
+      ["/api/plugins/remove", { method: "POST", headers: { "Content-Type": "application/json", Origin: "null" }, body: JSON.stringify({ id: "word-count" }) }, 403],
     ];
     for (const [path, init, status] of cases) {
       const r = await both(path, init);

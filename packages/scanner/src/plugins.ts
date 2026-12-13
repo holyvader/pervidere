@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join, sep } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { closeSync, constants as fsc, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { EXTENSION_RE, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, type PluginFile, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission } from "@rae/schema/plugins";
 
 /*
@@ -283,15 +283,110 @@ export function readCode(dir: string, id: string | null): Answer {
   return { status: 200, body: { code: info.code, integrity: info.integrity } };
 }
 
+// ── Install and remove (F3, spec §7.3 write rules 1–8) ───────────────────────────────────────────
+
+export const INSTALL_FILES_MAX = 64;
+const INSTALL_PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*){0,3}$/;
+const INSTALL_EXT = /\.(json|js|md|txt)$/;
+
+/** lstat kind, links never followed. */
+function kindAt(p: string): "missing" | "dir" | "other" {
+  try {
+    const st = lstatSync(p);
+    return st.isDirectory() && !st.isSymbolicLink() ? "dir" : "other";
+  } catch {
+    return "missing";
+  }
+}
+
+/** Writes a new plugin folder: checked whole first, then a fresh temp folder renamed into place. */
+export function installPlugin(dir: string, body: unknown): Answer {
+  const b = body as { id?: unknown; replace?: unknown; files?: unknown } | undefined;
+  if (!b || typeof b !== "object") return fail(400, "Invalid JSON body");
+  const id = b.id;
+  if (typeof id !== "string" || !PLUGIN_ID_RE.test(id)) return fail(400, "A valid plugin id is required");
+  if (!Array.isArray(b.files) || !b.files.length) return fail(400, "files are required");
+  if (b.files.length > INSTALL_FILES_MAX) return fail(400, `At most ${INSTALL_FILES_MAX} files`);
+  const seen = new Set<string>();
+  const files: PluginFile[] = [];
+  for (const f of b.files as { path?: unknown; text?: unknown }[]) {
+    if (!f || typeof f.path !== "string" || typeof f.text !== "string") return fail(400, "Each file needs a path and its text");
+    if (!INSTALL_PATH.test(f.path) || !isSafeRelPath(f.path)) return fail(400, `The path ${JSON.stringify(f.path).slice(0, 80)} isn't allowed`);
+    if (!INSTALL_EXT.test(f.path)) return fail(400, `${f.path}: only .json, .js, .md and .txt files are installed`);
+    if (seen.has(f.path)) return fail(400, `${f.path} is listed twice`);
+    seen.add(f.path);
+    files.push({ path: f.path, text: f.text });
+  }
+  const manifest = files.find((f) => f.path === "plugin.json");
+  if (!manifest) return fail(400, "It has no plugin.json");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(manifest.text);
+  } catch {
+    return fail(400, "plugin.json isn't JSON");
+  }
+  const v = validateManifest(parsed, id);
+  if (!v.manifest) return fail(400, v.errors[0] ?? "plugin.json isn't valid");
+  mkdirSync(dir, { recursive: true });
+  const root = realpathSync(dir);
+  const target = join(root, id);
+  const k = kindAt(target);
+  if (k === "other") return fail(400, `${id} is a link or not a folder: refused`);
+  if (k === "dir" && b.replace !== true) return fail(409, `A plugin with the id ${id} is already installed`);
+  const tmp = join(root, `.tmp-${id}-${randomUUID().slice(0, 8)}`);
+  try {
+    mkdirSync(tmp);
+    for (const f of files) {
+      let at = tmp;
+      for (const part of f.path.split("/").slice(0, -1)) {
+        at = join(at, part);
+        if (kindAt(at) === "missing") mkdirSync(at);
+        if (kindAt(at) !== "dir") throw new Error(`${part} isn't a folder`);
+      }
+      const fd = openSync(join(tmp, f.path), fsc.O_WRONLY | fsc.O_CREAT | fsc.O_EXCL | fsc.O_NOFOLLOW, 0o644);
+      try {
+        writeSync(fd, f.text);
+      } finally {
+        closeSync(fd);
+      }
+    }
+    if (k === "dir") {
+      const aside = join(root, `.old-${id}-${randomUUID().slice(0, 8)}`);
+      renameSync(target, aside);
+      renameSync(tmp, target);
+      rmSync(aside, { recursive: true, force: true });
+    } else renameSync(tmp, target);
+  } catch (e) {
+    rmSync(tmp, { recursive: true, force: true });
+    return fail(500, `Couldn't install it: ${(e as Error).message}`);
+  }
+  return { status: 200, body: { ok: true } };
+}
+
+/** Deletes a plugin's folder: a real directory directly inside the plugins folder (links inside are unlinked, never followed). */
+export function removePlugin(dir: string, body: unknown): Answer {
+  const id = (body as { id?: unknown } | undefined)?.id;
+  if (typeof id !== "string" || !PLUGIN_ID_RE.test(id)) return fail(400, "A valid plugin id is required");
+  if (!existsSync(dir)) return fail(404, "No such plugin");
+  const root = realpathSync(dir);
+  const target = join(root, id);
+  const k = kindAt(target);
+  if (k === "missing") return fail(404, "No such plugin");
+  if (k !== "dir" || dirname(realpathSync(target)) !== root) return fail(400, `${id} is a link or not a folder: refused`);
+  rmSync(target, { recursive: true, force: true });
+  return { status: 200, body: { ok: true } };
+}
+
 export interface PluginsCtx {
   dir: string;
 }
 
 /**
- * /api/plugins (GET list) and /api/plugins/code?id= (GET): what both servers answer. `sub` is the
- * part after /api/plugins ("", "/code").
+ * /api/plugins (GET list), /api/plugins/code?id= (GET), /install and /remove (POST, JSON; the
+ * routes read the body capped at PLUGINS_BODY_MAX first, A15): what both servers answer. `sub` is
+ * the part after /api/plugins ("", "/code", "/install", "/remove"); `body` the parsed JSON.
  */
-export function pluginsRequest(sub: string, method: string | undefined, params: URLSearchParams, ctx: PluginsCtx): Answer {
+export function pluginsRequest(sub: string, method: string | undefined, params: URLSearchParams, ctx: PluginsCtx, contentType = "", body?: unknown): Answer {
   if (sub === "" || sub === "/") {
     if (method !== "GET") return fail(405, "GET only");
     try {
@@ -303,6 +398,16 @@ export function pluginsRequest(sub: string, method: string | undefined, params: 
   if (sub === "/code") {
     if (method !== "GET") return fail(405, "GET only");
     return readCode(ctx.dir, params.get("id"));
+  }
+  if (sub === "/install" || sub === "/remove") {
+    if (method !== "POST") return fail(405, "POST only");
+    if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+    if (body === undefined) return fail(400, "Invalid JSON body");
+    try {
+      return sub === "/install" ? installPlugin(ctx.dir, body) : removePlugin(ctx.dir, body);
+    } catch (e) {
+      return fail(500, (e as Error).message);
+    }
   }
   return fail(404, "Not found");
 }

@@ -14,7 +14,7 @@ import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BOD
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
-import { pluginsDirFor, pluginsRequest } from "../scanner/src/plugins.ts";
+import { PLUGINS_BODY_MAX, pluginsDirFor, pluginsRequest } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
 import { prepareBranchRun, removeBranchRun } from "../scanner/src/branchRun.ts";
 import { removeTrees } from "../scanner/src/git.ts";
@@ -101,7 +101,8 @@ function json(res: ServerResponse, status: number, body: unknown) {
  *   GET /api/agent/history?path=&thread= / PUT {path, history, thread?}: the Claude panel's conversations, per project and thread
  *   GET /api/threads?path= → {threads, limit, self?}; POST /api/threads {path, title, isolated} / finish {path, id, action}
  *                    (scanner/src/threads.ts; bodies capped at 64 KB)
- *   GET /api/plugins → PluginList; GET /api/plugins/code?id= → {code, integrity} (scanner/src/plugins.ts;
+ *   GET /api/plugins → PluginList; GET /api/plugins/code?id= → {code, integrity}; POST /install {id, replace?, files}
+ *                    / remove {id} (bodies capped at 2 MB) (scanner/src/plugins.ts;
  *                    the folder is RAE_PLUGINS_DIR, else `plugins` beside the snapshots folder)
  * Directory comes from RAE_SNAPSHOTS (absolute, or relative to the repo root).
  * Dev-only and local: it exposes the filesystem to the page, so never deploy this server.
@@ -598,9 +599,19 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       });
 
       // Plugins (scanner/src/plugins.ts): the same routes as the desktop app's server
-      server.middlewares.use("/api/plugins", (req, res) => {
+      server.middlewares.use("/api/plugins", async (req, res) => {
         const url = new URL(req.url ?? "/", "http://localhost");
-        const r = pluginsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, { dir: pluginsDir });
+        let body: unknown;
+        if (req.method === "POST") {
+          // capped before parsing (A15)
+          try {
+            body = JSON.parse(await readBody(req, PLUGINS_BODY_MAX));
+          } catch (e) {
+            if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+            body = undefined;
+          }
+        }
+        const r = pluginsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, { dir: pluginsDir }, req.headers["content-type"] ?? "", body);
         res.setHeader("Cache-Control", "no-store");
         return json(res, r.status, r.body);
       });

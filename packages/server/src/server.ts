@@ -31,7 +31,7 @@ import { projectChanges, revertFile, revertFiles, revertProject } from "@rae/sca
 import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
-import { pluginsDirFor, pluginsRequest } from "@rae/scanner/plugins";
+import { PLUGINS_BODY_MAX, pluginsDirFor, pluginsRequest } from "@rae/scanner/plugins";
 
 const { values } = parseArgs({
   options: {
@@ -686,7 +686,19 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
   // Plugins (scanner/src/plugins.ts): the list and a code plugin's text. Same routes as the Vite plugin.
   if (path === "/api/plugins" || path.startsWith("/api/plugins/")) {
-    const r = pluginsRequest(path.slice("/api/plugins".length), req.method, url.searchParams, { dir: pluginsDir });
+    let body: unknown;
+    if (req.method === "POST") {
+      // capped before parsing (A15)
+      const text = await readCapped(req, PLUGINS_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = pluginsRequest(path.slice("/api/plugins".length), req.method, url.searchParams, { dir: pluginsDir }, req.headers.get("content-type") ?? "", body);
+    if (req.method === "POST") log(`plugins ${path}: ${r.status}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }
   // The agents and skills Claude Code reads for a project (scanner/src/agentLibrary.ts): list, save, delete

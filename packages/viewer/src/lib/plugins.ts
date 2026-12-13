@@ -319,6 +319,41 @@ export function setOn(id: string, on: boolean) {
   saveConsents({ ...c, [id]: consent });
 }
 
+/** POSTs to /api/plugins/<op>: the server's answer, or its error. */
+async function post(op: "install" | "remove", body: unknown): Promise<{ status: number; error?: string }> {
+  try {
+    const res = await fetch(`/api/plugins/${op}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const b = (await res.json().catch(() => ({}))) as { error?: unknown };
+    return { status: res.status, ...(res.ok ? {} : { error: typeof b.error === "string" ? b.error : `HTTP ${res.status}` }) };
+  } catch (e) {
+    return { status: 0, error: (e as Error).message };
+  }
+}
+
+/** Installs a plugin folder's files (F3): always off; a replaced code plugin needs review again. */
+export async function install(id: string, files: { path: string; text: string }[], replace = false) {
+  const r = await post("install", { id, files, replace });
+  if (!r.error) {
+    const c = get().consents;
+    if (c[id]) saveConsents({ ...c, [id]: { ...c[id]!, on: false } });
+    await load();
+  }
+  return r;
+}
+
+/** Removes a plugin's folder, its consent and the data it saved (F3, A21). */
+export async function remove(id: string) {
+  const r = await post("remove", { id });
+  if (!r.error) {
+    const c = { ...get().consents };
+    delete c[id];
+    writeSetting(`rae.pluginData:${id}`, undefined);
+    saveConsents(c);
+    await load();
+  }
+  return r;
+}
+
 /** Restart a failed code plugin. */
 export function restart(id: string) {
   failedOnce.delete(id);

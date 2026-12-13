@@ -1,8 +1,8 @@
 import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@rae/design-system";
-import { IconCopy, IconEdit, IconError, IconFile, IconPlugin, IconRescan, IconWarning } from "@rae/design-system/icons";
+import { IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconPlugin, IconRescan, IconWarning } from "@rae/design-system/icons";
 import type { PluginInfo, PluginPermission } from "@rae/schema/plugins";
 import { useEffect, useRef, useState } from "react";
-import { load, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
+import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
 import { useExplorer } from "../../store.ts";
 
 /*
@@ -55,6 +55,42 @@ export function PluginsSettings() {
   const [said, setSaid] = useState<string>();
   // a cancelled dialog: the switch is drawn again off (it moved on its own when clicked)
   const [cancels, setCancels] = useState(0);
+  const [installing, setInstalling] = useState(false);
+  const [installError, setInstallError] = useState<string>();
+  const [replacing, setReplacing] = useState<{ id: string; name: string; files: { path: string; text: string }[] }>();
+  const [removing, setRemoving] = useState<PluginInfo>();
+  // the row just installed, highlighted until the next click (D15)
+  const [fresh, setFresh] = useState<string>();
+  const picker = useRef<HTMLInputElement>(null);
+  /** The picked folder's files (its top folder stripped; hidden files and other types left out), then posted. */
+  const picked = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setInstallError(undefined);
+    const files: { path: string; text: string }[] = [];
+    for (const f of Array.from(list)) {
+      const path = (f.webkitRelativePath || f.name).split("/").slice(1).join("/");
+      if (!path || path.split("/").some((part) => part.startsWith(".")) || !/\.(json|js|md|txt)$/.test(path)) continue;
+      files.push({ path, text: await f.text() });
+    }
+    let manifest: { id?: unknown; name?: unknown } = {};
+    try {
+      manifest = JSON.parse(files.find((f) => f.path === "plugin.json")?.text ?? "");
+    } catch {
+      return setInstallError("Couldn't install: the folder has no readable plugin.json");
+    }
+    const id = typeof manifest.id === "string" ? manifest.id : "";
+    void send(id, typeof manifest.name === "string" ? manifest.name : id, files, false);
+  };
+  const send = async (id: string, name: string, files: { path: string; text: string }[], replace: boolean) => {
+    setInstalling(true);
+    const r = await install(id, files, replace);
+    setInstalling(false);
+    if (picker.current) picker.current.value = "";
+    if (r.status === 409) return setReplacing({ id, name, files });
+    if (r.error) return setInstallError(`Couldn't install: ${r.error}`);
+    setFresh(id);
+    setSaid(`Installed ${name}. It's off until you turn it on.`);
+  };
   useEffect(() => {
     if (!loading || list) return;
     const t = setTimeout(() => setSlowLoad(true), 300);
@@ -89,7 +125,7 @@ export function PluginsSettings() {
     <Alert status="warning" title="Showing the first 50 plugins. Remove some to see the rest." />
   ) : null;
   return (
-    <Box px="5" pb="4">
+    <Box px="5" pb="4" onClickCapture={() => fresh && setFresh(undefined)}>
       <SwitchField checked={masterOff} onCheckedChange={setMasterOff} label="Turn all plugins off" hint="Nothing from any plugin is applied or started." px="0" />
       <Flex align="center" gap="2" mt="2" mb="2">
         <Box flex="1" minW="0">
@@ -104,7 +140,16 @@ export function PluginsSettings() {
         <Button size="xs" variant="outline" onClick={() => void reload()}>
           <IconRescan size={12} /> Reload
         </Button>
+        <Button size="xs" variant="outline" disabled={installing} onClick={() => picker.current?.click()}>
+          {installing ? <Spinner size="xs" /> : <IconFolderOpen size={12} />} {installing ? "Installing…" : "Install from folder…"}
+        </Button>
+        <input ref={picker} type="file" hidden aria-label="Plugin folder" {...{ webkitdirectory: "" }} onChange={(e) => void picked(e.currentTarget.files)} />
       </Flex>
+      {installError && (
+        <Box my="2" onClick={() => setInstallError(undefined)}>
+          <Alert status="error" title={installError} />
+        </Box>
+      )}
       <Text role="status" fontSize={textPx(11.5)} color="fg.muted" minH="1em">
         {said}
       </Text>
@@ -116,17 +161,70 @@ export function PluginsSettings() {
       )}
       {list && !list.plugins.length && (
         <EmptyState icon={<IconPlugin />} title="No plugins yet" description="A plugin is a folder with a plugin.json. Put one in the plugins folder, then Reload.">
-          <Button size="xs" variant="outline" onClick={copy}>
-            Copy path
-          </Button>
+          <Flex gap="2" justify="center">
+            <Button size="xs" variant="outline" onClick={copy}>
+              Copy path
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => picker.current?.click()}>
+              Install from folder…
+            </Button>
+          </Flex>
         </EmptyState>
       )}
       {list && list.plugins.length > 0 && (
         <Box role="list" aria-label="Installed plugins" borderWidth="1px" borderColor="border" rounded="l3" bg="panel.bg" mt="2">
           {list.plugins.map((p, i) => (
-            <PluginRow key={p.id} info={p} first={i === 0} redraw={cancels} masterOff={masterOff} onToggle={(on) => toggle(p, on)} onReview={() => setAsking({ info: p, review: true })} />
+            <PluginRow key={p.id} info={p} first={i === 0} redraw={cancels} fresh={fresh === p.id} onRemove={() => setRemoving(p)} masterOff={masterOff} onToggle={(on) => toggle(p, on)} onReview={() => setAsking({ info: p, review: true })} />
           ))}
         </Box>
+      )}
+      {replacing && (
+        <Modal
+          open
+          size="sm"
+          onOpenChange={(o) => !o && setReplacing(undefined)}
+          title={`Replace ${replacing.name}?`}
+          footer={
+            <Flex gap="2" justify="flex-end">
+              <Button size="sm" variant="ghost" onClick={() => setReplacing(undefined)}>
+                Cancel
+              </Button>
+              <Button size="sm" colorPalette="accent" onClick={() => (setReplacing(undefined), void send(replacing.id, replacing.name, replacing.files, true))}>
+                Replace
+              </Button>
+            </Flex>
+          }
+        >
+          <Text fontSize={textPx(13)}>A plugin with the id {replacing.id} is already installed. Replacing it keeps it off, and a plugin with code needs your review again.</Text>
+        </Modal>
+      )}
+      {removing && (
+        <Modal
+          open
+          size="sm"
+          onOpenChange={(o) => !o && setRemoving(undefined)}
+          title={`Remove ${removing.manifest?.name ?? removing.id}?`}
+          footer={
+            <Flex gap="2" justify="flex-end">
+              <Button size="sm" variant="ghost" onClick={() => setRemoving(undefined)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                colorPalette="red"
+                onClick={() => {
+                  const p = removing;
+                  setRemoving(undefined);
+                  void remove(p.id).then((r) => (r.error ? setInstallError(`Couldn't remove it: ${r.error}`) : setSaid(`Removed ${p.manifest?.name ?? p.id}.`)));
+                }}
+              >
+                Remove
+              </Button>
+            </Flex>
+          }
+        >
+          <Text fontSize={textPx(13)}>Deletes its folder and the data it saved. This can't be undone.</Text>
+        </Modal>
       )}
       {asking && (
         <ConsentDialog
@@ -144,7 +242,7 @@ export function PluginsSettings() {
   );
 }
 
-function PluginRow({ info, first, redraw, masterOff, onToggle, onReview }: { info: PluginInfo; first: boolean; redraw: number; masterOff: boolean; onToggle: (on: boolean) => void; onReview: () => void }) {
+function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, onRemove }: { info: PluginInfo; first: boolean; redraw: number; fresh: boolean; masterOff: boolean; onToggle: (on: boolean) => void; onReview: () => void; onRemove: () => void }) {
   const consents = usePlugins((s) => s.consents);
   const runtime = usePlugins((s) => s.runtime);
   const paused = usePlugins((s) => s.paused);
@@ -173,7 +271,7 @@ function PluginRow({ info, first, redraw, masterOff, onToggle, onReview }: { inf
   const perms = m?.permissions ?? [];
   const id = `rae-plugin-${info.id}`;
   return (
-    <Box role="listitem" aria-label={name} px="3.5" py="3" borderTopWidth={first ? "0" : "1px"} borderColor="border" opacity={masterOff ? 0.6 : 1}>
+    <Box role="listitem" aria-label={name} px="3.5" py="3" borderTopWidth={first ? "0" : "1px"} borderColor="border" opacity={masterOff ? 0.6 : 1} bg={fresh ? "selection.rowBg" : undefined}>
       <Flex align="center" gap="2">
         <Text fontSize={textPx(13)} fontWeight="600" color="fg" fontFamily={m ? undefined : "mono"}>
           {name}
@@ -260,6 +358,9 @@ function PluginRow({ info, first, redraw, masterOff, onToggle, onReview }: { inf
             Restart
           </Button>
         )}
+        <Button size="2xs" variant="ghost" onClick={onRemove}>
+          Remove
+        </Button>
       </Flex>
     </Box>
   );

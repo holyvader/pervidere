@@ -439,6 +439,27 @@ check((await page.getByRole("toolbar", { name: "Status bar" }).getByLabel(/^Word
 await page.mouse.click(box.x + 10, box.y + box.height / 2, { button: "right" });
 check((await page.getByRole("menuitem", { name: /Uppercase Selection/ }).count()) === 0, "F8.5 off: no menu entry");
 await page.keyboard.press("Escape");
+// F3: install from a folder, replace, remove
+const two = join(tmp, "upload", "aurora-two");
+cpSync(join(repo, "packages/fixtures/plugins/aurora-themes"), two, { recursive: true });
+writeFileSync(join(two, "plugin.json"), readFileSync(join(two, "plugin.json"), "utf8").replace('"aurora-themes"', '"aurora-two"').replace('"Aurora Themes"', '"Aurora Two"'));
+await settings("Plugins");
+await dialog().getByLabel("Plugin folder").setInputFiles(two);
+check(await until(() => row("Aurora Two").isVisible()), "F3.1 installed from a folder: listed");
+check(!(await toggle("Aurora Two").isChecked()) && statSync(join(pluginsDir, "aurora-two/themes/aurora-dark.json")).isFile(), "F3.1 off, and its folder is in the plugins folder");
+check((await dialog().getByRole("status").innerText()).includes("Installed Aurora Two. It's off until you turn it on."), "D15 the status line says so");
+await toggle("Aurora Two").click({ force: true });
+await dialog().getByLabel("Plugin folder").setInputFiles(two);
+const replace = page.getByRole("dialog", { name: "Replace Aurora Two?" });
+check(await until(() => replace.isVisible()), "F3.2 installing it again asks to replace (409)");
+await replace.getByRole("button", { name: "Replace" }).click();
+check(await until(async () => !(await toggle("Aurora Two").isChecked())), "F3.2 replaced: off again");
+await row("Aurora Two").getByRole("button", { name: "Remove" }).click();
+const rm = page.getByRole("dialog", { name: "Remove Aurora Two?" });
+await rm.getByRole("button", { name: "Remove" }).click();
+check(await until(async () => !(await row("Aurora Two").count())), "F3.3 removed: no longer listed");
+check(!readdirSync(pluginsDir).includes("aurora-two") && !(await page.evaluate(() => "aurora-two" in JSON.parse(localStorage.getItem("rae.plugins") ?? "{}"))), "F3.3 its folder and its rae.plugins entry are gone");
+await closeSettings();
 await shot("end");
 
 check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 5).join(" | ")}` : ""}`);

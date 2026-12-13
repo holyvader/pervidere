@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symli
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { integrityOf, isSafeRelPath, pluginsDirFor, pluginsRequest, readCode, readPlugins, validateManifest } from "../src/plugins.ts";
+import { readdirSync, readFileSync } from "node:fs";
 import { codeRequest } from "../src/codeNav.ts";
 
 const fixtures = join(import.meta.dir, "../../fixtures/plugins");
@@ -201,5 +202,63 @@ describe("/api/code/files (A16)", () => {
     expect((await codeRequest("files", new URLSearchParams({ path: proj, ext: Array.from({ length: 21 }, (_, i) => `.e${i}`).join(",") }))).status).toBe(400);
     expect((await codeRequest("files", new URLSearchParams({ ext: ".gql" }))).status).toBe(400);
     expect((await codeRequest("files", new URLSearchParams({ path: join(proj, "nope"), ext: ".gql" }))).status).toBe(400);
+  });
+});
+
+describe("install and remove (F3.4, F3.5, §7.3 write rules)", () => {
+  const manifest = (id: string, extra: object = {}) => JSON.stringify({ ...base, id, ...extra });
+  const post = (dir: string, sub: "/install" | "/remove", body: unknown, type = "application/json") => pluginsRequest(sub, "POST", new URLSearchParams(), { dir }, type, body);
+  const files = (id: string) => [{ path: "plugin.json", text: manifest(id) }, { path: "themes/t.json", text: "{}" }];
+  test("installs into a fresh folder (the plugins folder made if missing), then 409 unless replace", () => {
+    const dir = join(tmp, `inst${n++}`);
+    expect(post(dir, "/install", { id: "aurora-two", files: files("aurora-two") }).status).toBe(200);
+    expect(readFileSync(join(dir, "aurora-two/themes/t.json"), "utf8")).toBe("{}");
+    expect(readdirSync(dir)).toEqual(["aurora-two"]);
+    expect(post(dir, "/install", { id: "aurora-two", files: files("aurora-two") }).status).toBe(409);
+    expect(post(dir, "/install", { id: "aurora-two", replace: true, files: [{ path: "plugin.json", text: manifest("aurora-two", { name: "Two" }) }] }).status).toBe(200);
+    expect(readdirSync(join(dir, "aurora-two"))).toEqual(["plugin.json"]);
+    expect(readdirSync(dir)).toEqual(["aurora-two"]);
+  });
+  test("each refused with nothing written", () => {
+    const dir = folder();
+    const refused: [unknown, number][] = [
+      [{ id: "../x", files: files("x") }, 400],
+      [{ id: "x", files: [...files("x"), { path: "../a.json", text: "" }] }, 400],
+      [{ id: "x", files: [...files("x"), { path: "a\\b.json", text: "" }] }, 400],
+      [{ id: "x", files: [...files("x"), { path: "/a.json", text: "" }] }, 400],
+      [{ id: "x", files: [...files("x"), { path: ".git/a.json", text: "" }] }, 400],
+      [{ id: "x", files: [...files("x"), { path: "a.png", text: "" }] }, 400],
+      [{ id: "x", files: [...files("x"), { path: "themes/t.json", text: "" }] }, 400],
+      [{ id: "x", files: [...files("x"), { path: "a.json", text: 5 }] }, 400],
+      [{ id: "x", files: Array.from({ length: 65 }, (_, i) => ({ path: i ? `f${i}.json` : "plugin.json", text: i ? "" : manifest("x") })) }, 400],
+      [{ id: "x", files: [{ path: "readme.md", text: "" }] }, 400],
+      [{ id: "x", files: [{ path: "plugin.json", text: manifest("y") }] }, 400],
+      [{ id: "x", files: [{ path: "plugin.json", text: "{" }] }, 400],
+    ];
+    for (const [body, status] of refused) expect([JSON.stringify(body).slice(0, 80), post(dir, "/install", body).status]).toEqual([JSON.stringify(body).slice(0, 80), status]);
+    expect(post(dir, "/install", { id: "x", files: files("x") }, "text/plain").status).toBe(415);
+    expect(post(dir, "/install", undefined).status).toBe(400);
+    expect(pluginsRequest("/install", "GET", new URLSearchParams(), { dir }).status).toBe(405);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+  test("<plugins>/<id> being a link is refused", () => {
+    const dir = folder();
+    symlinkSync(join(fixtures, "aurora-themes"), join(dir, "linked"));
+    expect(post(dir, "/install", { id: "linked", replace: true, files: files("linked") }).status).toBe(400);
+    expect(readdirSync(join(fixtures, "aurora-themes")).includes("themes")).toBe(true);
+  });
+  test("remove: a real folder inside the plugins folder only; a link inside is unlinked, its target untouched", () => {
+    const dir = folder("aurora-themes");
+    const outside = join(tmp, `outside${n++}`);
+    mkdirSync(outside);
+    writeFileSync(join(outside, "keep.txt"), "keep");
+    symlinkSync(outside, join(dir, "aurora-themes/link"));
+    symlinkSync(outside, join(dir, "alias"));
+    expect(post(dir, "/remove", { id: "alias" }).status).toBe(400);
+    expect(post(dir, "/remove", { id: "../x" }).status).toBe(400);
+    expect(post(dir, "/remove", { id: "nope" }).status).toBe(404);
+    expect(post(dir, "/remove", { id: "aurora-themes" }).status).toBe(200);
+    expect(existsSync(join(dir, "aurora-themes"))).toBe(false);
+    expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("keep");
   });
 });

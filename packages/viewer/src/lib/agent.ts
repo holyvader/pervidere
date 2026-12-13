@@ -39,6 +39,10 @@ export interface AgentTurn {
   thread?: string;
   effort?: string;
   instructions?: string;
+  /** A loop's parallel step (a lane of the thread: several run at once). */
+  lane?: string;
+  /** The one path a lane's edit tools may write (project-relative). */
+  scope?: string;
 }
 
 /**
@@ -59,9 +63,14 @@ export const threadHooks = {
   /** AI settings for a turn (lib/aiSettings.ts). */
   settings: (_root: string): { model?: string; effort?: string; instructions?: string } => ({}),
 };
-/** The running turns, by `<root>\n<thread>` (each its own stream: a switch never aborts one). */
+/** The running turns, by `<root>\n<thread>`, and lanes by `<root>\n<thread>\n<lane>` (each its own stream: a switch never aborts one). */
 const turns = new Map<string, AbortController>();
-export const turnRunning = (root: string, thread: string) => turns.has(`${root}\n${thread}`);
+/** Whether a thread has a turn running: its own or any lane (A11). */
+export const turnRunning = (root: string, thread: string) => {
+  const k = `${root}\n${thread}`;
+  for (const t of turns.keys()) if (t === k || t.startsWith(`${k}\n`)) return true;
+  return false;
+};
 const within = (a: string, b: string) => a === b || b.startsWith(a.endsWith("/") ? a : `${a}/`);
 /** Whether any turn runs in `dir` (or a folder inside it, or one it's inside): any thread, on screen or not (S5). */
 export function turnWorkingIn(dir: string): boolean {
@@ -73,12 +82,22 @@ export function turnWorkingIn(dir: string): boolean {
   return false;
 }
 
+/** A turn the server refused before it started: its HTTP status (429: no free slot, 409: busy…). */
+export class TurnRefused extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** Runs one turn; resolves when the stream ends (after `done`). Aborting the signal stops the session. */
 export async function runAgentTurn(turn: AgentTurn, onEvent: (e: AgentEvent) => void, signal?: AbortSignal): Promise<void> {
   const res = await fetch("/api/agent", { signal, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(turn) });
   if (!res.ok || !res.body) {
     const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error ?? `Couldn't start Claude (${res.status})`);
+    throw new TurnRefused(data.error ?? `Couldn't start Claude (${res.status})`, res.status);
   }
   await readNdjson<AgentEvent>(res.body, onEvent);
 }
@@ -208,9 +227,30 @@ export type AgentItem =
   /** A finished plan (plan mode): Implement / Revise on the latest one. */
   | { kind: "plan"; id: string; text: string }
   /** A loop's step, drawn as a divider (`step`: a loop graph's step label). */
-  | { kind: "loop"; iteration: number; max: number; phase: LoopPhase; detail?: string; step?: string }
+  | { kind: "loop"; iteration: number; max: number; phase: LoopPhase; detail?: string; step?: string; /** A parallel group's closing divider: `<step> · <detail>`. */ close?: boolean; /** A8: files changed outside the handoff folder during the group. */ outside?: string[] }
   /** A loop graph's checkpoint: waits for the owner's Approve / Request changes (components/agent/CheckpointCard.tsx). */
-  | { kind: "checkpoint"; id: string; step: string; text: string; state: "waiting" | "approved" | "changes" | "skipped"; reply?: string };
+  | { kind: "checkpoint"; id: string; step: string; text: string; state: "waiting" | "approved" | "changes" | "skipped"; reply?: string }
+  /** A loop graph's parallel group (components/agent/ParallelBlock.tsx): one row per branch, each lane's transcript in `lanes` (`<id>/<branch>`). `outside`: project files changed outside the handoff folder meanwhile (A8). */
+  | { kind: "parallel"; id: string; step: string; round: number; max: number; lanes: string[]; state: "running" | "done"; outside?: string[] };
+
+/** How a parallel step stands (its row's status word). */
+export type LaneState = "queued" | "working" | "approved" | "changes" | "finished" | "failed" | "stopped";
+/** A parallel step's own transcript and row (kept beside the conversation, never in its items). */
+export interface Lane {
+  items: AgentItem[];
+  draft: string;
+  state: LaneState;
+  label: string;
+  agent?: string;
+  model?: string;
+  startedAt?: number;
+  endedAt?: number;
+  costUsd?: number;
+  /** Its handoff file, when it writes one. */
+  file?: string;
+  /** The first line of an error result. */
+  error?: string;
+}
 
 export type LoopPhase = "work" | "check" | "wait" | "approved" | "passed" | "failed" | "max" | "stopped";
 
@@ -228,10 +268,12 @@ export interface Conversation {
   baseline?: { id: string; at: string; sha?: string };
   /** Claude's task list (TodoWrite), the latest. */
   todos?: AgentTodo[];
+  /** Parallel steps' transcripts, by `<block id>/<branch id>`. */
+  lanes?: Record<string, Lane>;
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
-export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "model" | "followError" | "baseline" | "todos"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
+export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "model" | "followError" | "baseline" | "todos" | "lanes"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
   items: [],
   draft: "",
   changed: [],
@@ -240,6 +282,7 @@ export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" |
   followError: undefined,
   baseline: undefined,
   todos: undefined,
+  lanes: undefined,
   reviewed: [],
   activeFile: undefined,
 };
@@ -676,11 +719,13 @@ export const useAgent = create<AgentState>((set, get) => ({
   stop: async (target) => {
     const key = target?.root ? target : threadHooks.key();
     if (!key) return;
-    const turn = turns.get(`${key.root}\n${key.thread}`);
+    // the thread's own turn and every lane of it (A11)
+    const k = `${key.root}\n${key.thread}`;
+    const mine = [...turns].filter(([t]) => t === k || t.startsWith(`${k}\n`)).map(([, c]) => c);
     try {
-      if (!(await stopAgent(key.root, key.thread))) turn?.abort();
+      if (!(await stopAgent(key.root, key.thread))) for (const c of mine) c.abort();
     } catch {
-      turn?.abort();
+      for (const c of mine) c.abort();
     }
   },
 
@@ -766,6 +811,124 @@ export const useAgent = create<AgentState>((set, get) => ({
   },
 }));
 
+// ── Lanes: a loop graph's parallel steps (lib/agentLoop.ts runs them, ParallelBlock shows them) ───
+
+/** Lane deltas reach the store at most this often, one timer per block (A12, D16). */
+export const LANE_FLUSH_MS = 250;
+export const laneKey = (block: string, lane: string) => `${block}/${lane}`;
+/** Streamed text waiting for its block's flush, by `<root>\n<thread>\n<block>` → lane key. */
+const pendingText = new Map<string, Map<string, string>>();
+const flushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function flushBlock(root: string, thread: string, block: string) {
+  const id = `${root}\n${thread}\n${block}`;
+  clearTimeout(flushTimers.get(id));
+  flushTimers.delete(id);
+  const pend = pendingText.get(id);
+  pendingText.delete(id);
+  if (!pend?.size) return;
+  threadHooks.update(root, thread, (s) => {
+    const lanes = { ...s.lanes };
+    for (const [k, t] of pend) if (lanes[k]) lanes[k] = { ...lanes[k]!, draft: lanes[k]!.draft + t };
+    return { lanes };
+  });
+}
+
+/** Changes one lane of a thread's conversation (on screen or kept in the background). */
+export function patchLane(root: string, thread: string, k: string, fn: (l: Lane) => Partial<Lane>) {
+  threadHooks.update(root, thread, (s) => {
+    const l = s.lanes?.[k];
+    return l ? { lanes: { ...s.lanes, [k]: { ...l, ...fn(l) } } } : {};
+  });
+}
+
+export interface LaneTurn {
+  block: string;
+  lane: string;
+  mode: AgentMode;
+  agent?: string;
+  model?: string;
+  /** null: a new session. */
+  resume?: string | null;
+  scope?: string;
+  /** Each file the lane's turn changed (never a lane item: a watcher sees every sibling's writes, A8). */
+  onFile?: (path: string) => void;
+}
+
+/**
+ * Runs one parallel step: its own stream (`<root>\n<thread>\n<lane>`), its events reduced into its lane
+ * (deltas batched), no snapshot or baseline (lanes never drive the diagram, A1). Throws TurnRefused when
+ * the server refused it before it started (429: no free slot; the caller queues it).
+ */
+export async function sendLane(key: { root: string; thread: string }, prompt: string, o: LaneTurn): Promise<TurnOutcome> {
+  const tk = `${key.root}\n${key.thread}\n${o.lane}`;
+  if (turns.has(tk)) return { ok: false, stopped: true };
+  const k = laneKey(o.block, o.lane);
+  const bid = `${key.root}\n${key.thread}\n${o.block}`;
+  const ctl = new AbortController();
+  turns.set(tk, ctl);
+  const ai = threadHooks.settings(key.root);
+  const agent = sendableAgent(o.agent || undefined);
+  const model = o.model ?? ai.model;
+  const skillsOff = sendableSkillsOff(useAgent.getState().skillsOff);
+  let outcome: TurnOutcome = { ok: false, stopped: false };
+  let lastText: string | undefined;
+  const apply = (e: AgentEvent) => {
+    flushBlock(key.root, key.thread, o.block);
+    patchLane(key.root, key.thread, k, (l) => {
+      const c = reduceAgent({ items: l.items, draft: l.draft, changed: [] }, e);
+      return { items: c.items, draft: c.draft, ...(e.type === "session" ? { model: e.model } : {}), ...(e.type === "result" ? { costUsd: e.costUsd, ...(e.ok ? {} : { error: e.text.split("\n")[0] }) } : {}) };
+    });
+  };
+  try {
+    await runAgentTurn(
+      {
+        path: key.root,
+        prompt,
+        mode: o.mode,
+        lane: o.lane,
+        ...(key.thread !== "main" ? { thread: key.thread } : {}),
+        ...(o.resume ? { resume: o.resume } : {}),
+        ...(agent ? { agent } : {}),
+        ...(model ? { model } : {}),
+        ...(ai.effort ? { effort: ai.effort } : {}),
+        ...(ai.instructions ? { instructions: ai.instructions } : {}),
+        ...(skillsOff.length ? { skillsOff } : {}),
+        ...(o.scope ? { scope: o.scope } : {}),
+      },
+      (e) => {
+        if (e.type === "delta") {
+          const pend = pendingText.get(bid) ?? new Map<string, string>();
+          pendingText.set(bid, pend);
+          pend.set(k, (pend.get(k) ?? "") + e.text);
+          if (!flushTimers.has(bid)) flushTimers.set(bid, setTimeout(() => flushBlock(key.root, key.thread, o.block), LANE_FLUSH_MS));
+          return;
+        }
+        if (e.type === "file") return o.onFile?.(e.path);
+        if (e.type === "text") lastText = e.text;
+        if (e.type === "result") outcome = { ok: e.ok, stopped: false, ...(e.sessionId ? { sessionId: e.sessionId } : {}) };
+        if (e.type === "cancelled") outcome = { ok: false, stopped: true };
+        apply(e);
+      },
+      ctl.signal,
+    );
+  } catch (e) {
+    if (e instanceof TurnRefused) {
+      turns.delete(tk);
+      throw e;
+    }
+    // the page going away ends the stream: stopped, not failed (F3.10)
+    const stopped = ctl.signal.aborted || unloading;
+    if (!stopped) apply({ type: "error", message: (e as Error).message });
+    outcome = { ok: false, stopped };
+  } finally {
+    turns.delete(tk);
+    flushBlock(key.root, key.thread, o.block);
+    patchLane(key.root, key.thread, k, (l) => (l.draft ? { items: [...l.items, { kind: "text", text: l.draft }], draft: "" } : {}));
+  }
+  return { ...outcome, lastText };
+}
+
 /**
  * The user's own edits while Claude's changes are on screen and no turn runs (lib/watch.ts): the
  * server reads the open snapshot again, with Claude's changes since the conversation's baseline still
@@ -839,15 +1002,27 @@ export function toRecord(s: Conversation & { conversationId: string; startedAt?:
     ...(s.baseline ? { baseline: s.baseline } : {}),
     ...(s.changed.length ? { changed: s.changed } : {}),
     ...(s.todos?.length ? { todos: s.todos } : {}),
+    ...(s.lanes && Object.keys(s.lanes).length ? { lanes: keptLanes(s.lanes) } : {}),
   };
 }
 
+/** Lanes as kept (A12): each its last LANE_ITEMS_KEPT items, each text clipped to LANE_TEXT_KEPT characters. */
+export const LANE_ITEMS_KEPT = 200;
+export const LANE_TEXT_KEPT = 4000;
+export function keptLanes(lanes: Record<string, Lane>): Record<string, Lane> {
+  const clip = (it: AgentItem): AgentItem => (it.kind === "text" && it.text.length > LANE_TEXT_KEPT ? { ...it, text: `${it.text.slice(0, LANE_TEXT_KEPT - 1)}…` } : it);
+  return Object.fromEntries(Object.entries(lanes).map(([k, l]) => [k, { ...l, items: [...l.items, ...(l.draft ? [{ kind: "text" as const, text: l.draft }] : [])].slice(-LANE_ITEMS_KEPT).map(clip), draft: "" }]));
+}
+/** A kept item back: a question that waited can't be answered any more, a running tool didn't finish. */
+const settledItem = (it: AgentItem): AgentItem =>
+  it.kind === "permission" && it.state === "waiting" ? { ...it, state: "denied" } : it.kind === "checkpoint" && it.state === "waiting" ? { ...it, state: "skipped" } : it.kind === "tool" && it.status === "running" ? { ...it, status: "failed" } : it.kind === "parallel" && it.state === "running" ? { ...it, state: "done" } : it;
+
 /** A kept conversation back in the panel. A question that was waiting when it was saved can't be answered any more: denied. */
 export function fromRecord(r: AgentConversationRecord) {
-  const items = (r.items as AgentItem[]).map((it) =>
-    it.kind === "permission" && it.state === "waiting" ? { ...it, state: "denied" as const } : it.kind === "checkpoint" && it.state === "waiting" ? { ...it, state: "skipped" as const } : it.kind === "tool" && it.status === "running" ? { ...it, status: "failed" as const } : it,
-  );
-  return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, baseline: r.baseline, changed: r.changed ?? [], todos: r.todos };
+  const items = (r.items as AgentItem[]).map(settledItem);
+  // a lane that was working or waiting for a slot when the page went away: stopped (F3.10)
+  const lanes = r.lanes && typeof r.lanes === "object" ? Object.fromEntries(Object.entries(r.lanes as Record<string, Lane>).map(([k, l]) => [k, { ...l, draft: "", items: (Array.isArray(l.items) ? l.items : []).map(settledItem), state: l.state === "working" || l.state === "queued" ? ("stopped" as const) : l.state }])) : undefined;
+  return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, baseline: r.baseline, changed: r.changed ?? [], todos: r.todos, lanes };
 }
 
 /** Whether a conversation holds its thread's kept history (loaded, so it may be saved over it). */
@@ -892,8 +1067,16 @@ export function saveNow(keepalive = false) {
   // keepalive (the page going away) carries at most 64 KB: a bigger history goes as usual
   void fetch("/api/agent/history", { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60_000 }).catch(() => {});
 }
+/** The page is going away: streams that end now were cut, not failed. */
+let unloading = false;
 // a reload (or the window closing) right after a turn: what's waiting is saved on the way out
-if (typeof window !== "undefined") for (const ev of ["pagehide", "beforeunload"]) window.addEventListener(ev, () => saveTimer && saveNow(true));
+if (typeof window !== "undefined")
+  for (const ev of ["pagehide", "beforeunload"])
+    window.addEventListener(ev, () => {
+      unloading = true;
+      if (saveTimer) saveNow(true);
+    });
+if (typeof window !== "undefined") window.addEventListener("pageshow", () => (unloading = false));
 /** Saves now what's waiting to be saved, if anything. */
 export function flushSave(keepalive = false) {
   if (saveTimer) saveNow(keepalive);
@@ -907,7 +1090,7 @@ function scheduleSave() {
 useAgent.subscribe((s, prev) => {
   // a swap of threads (lib/threads.ts) changes historyFor / historyThread with the items: not a change to save
   if (s.historyFor !== prev.historyFor || s.historyThread !== prev.historyThread) return;
-  if (s.historyFor && (s.items !== prev.items || s.past !== prev.past || s.sessionId !== prev.sessionId || s.baseline !== prev.baseline || s.changed !== prev.changed || s.todos !== prev.todos)) scheduleSave();
+  if (s.historyFor && (s.items !== prev.items || s.past !== prev.past || s.sessionId !== prev.sessionId || s.baseline !== prev.baseline || s.changed !== prev.changed || s.todos !== prev.todos || s.lanes !== prev.lanes)) scheduleSave();
 });
 // (a project opened: lib/threads.ts swaps its thread's conversation in, loading its history the first time)
 // the panel was left open last time: whether Claude Code is there is asked now (opening it asks otherwise)

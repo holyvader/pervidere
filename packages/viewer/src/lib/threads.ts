@@ -54,9 +54,11 @@ const findSelf = (st: ThreadsState, dir: string) => {
 const same = (a?: { root: string; thread: string }, b?: { root: string; thread: string }) => !!a && !!b && a.root === b.root && a.thread === b.thread;
 
 /** The pure state of a thread (F2.2.a). */
-export function threadState(c: Pick<Conversation, "items">, running: boolean): ThreadState {
+export function threadState(c: Pick<Conversation, "items" | "lanes">, running: boolean): ThreadState {
   const items = c.items;
   if (items.some((it) => (it.kind === "permission" || it.kind === "checkpoint") && it.state === "waiting")) return "needs-input";
+  // a parallel step's question counts too (D12)
+  if (Object.values(c.lanes ?? {}).some((l) => l.items.some((it) => it.kind === "permission" && it.state === "waiting"))) return "needs-input";
   const lastPlan = items.findLastIndex((it) => it.kind === "plan");
   if (!running && lastPlan >= 0 && !items.slice(lastPlan + 1).some((it) => it.kind === "user")) return "needs-input";
   if (running) return "working";

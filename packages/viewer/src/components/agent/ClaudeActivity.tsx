@@ -10,10 +10,16 @@ import { StatusIcon } from "../StatusBar.tsx";
 function useActivityText(): { text: string; waiting: boolean } {
   useThreads((s) => s.shown); // a thread switch re-renders (the loop's step is its thread's only)
   return useAgent((s) => {
-    const waiting = s.running && s.items.some((it) => it.kind === "permission" && it.state === "waiting");
+    const waiting = s.running && (s.items.some((it) => it.kind === "permission" && it.state === "waiting") || Object.values(s.lanes ?? {}).some((l) => l.items.some((it) => it.kind === "permission" && it.state === "waiting")));
     if (waiting) return WAITING;
     // the loop's step only in the loop's own thread (S1)
     const run = loopHere(s) ? s.loopRun : undefined;
+    // a parallel group: how many of its steps work now (the only live count, D13)
+    const block = s.running ? s.items.findLast((it) => it.kind === "parallel") : undefined;
+    if (run && block?.kind === "parallel" && block.state === "running") {
+      const k = block.lanes.filter((b) => s.lanes?.[`${block.id}/${b}`]?.state === "working").length;
+      return memo(`${block.step} · ${k} of ${block.lanes.length} working`);
+    }
     if (run?.step) return memo(run.phase === "wait" ? `${run.step} · waiting for you` : `${run.step} · round ${run.iteration}/${run.max}`);
     if (run) return loopText(run.iteration, run.max, run.phase === "check" ? "checking" : "working");
     if (s.running) return s.activeFile ? editing(s.activeFile) : WORKING;

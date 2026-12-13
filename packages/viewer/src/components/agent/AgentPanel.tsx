@@ -271,6 +271,9 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       gap="3"
       role="log"
       aria-label="Conversation with Claude"
+      // a flex column that scrolls: entries keep their height (one with overflow hidden, like a parallel
+      // block, would otherwise shrink to nothing in a long conversation and hide its waiting card)
+      css={{ "& > *": { flexShrink: 0 } }}
       onScroll={(e) => {
         const el = e.currentTarget;
         atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;

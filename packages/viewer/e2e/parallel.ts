@@ -253,9 +253,19 @@ try {
   const mainTab = panel().getByRole("tab", { name: /^Main, / });
   await page.waitForFunction(() => document.querySelector('aside[aria-label="Claude"] [role="tab"][aria-label^="Main, "]')?.getAttribute("aria-label") === "Main, needs you", null, { timeout: 3000 }).catch(() => {});
   check((await mainTab.getAttribute("aria-label")) === "Main, needs you", `D12 the tab of the thread on screen says it needs you (${await mainTab.getAttribute("aria-label")})`);
+  // a real mouse click reaches Allow in a long conversation (nothing covers the waiting card)
   const allow = panel().locator(`[id$="-r1-t"]`).last().getByRole("button", { name: "Allow", exact: true });
-  await allow.focus();
-  await page.keyboard.press("Enter");
+  const clicked = await allow.click({ timeout: 5000 }).then(
+    () => true,
+    async (e) => {
+      console.error(`  (click: ${String((e as Error).message).split("\n").slice(0, 6).join(" / ")})`);
+      await shot("f3-8-allow-covered");
+      await allow.focus();
+      await page.keyboard.press("Enter");
+      return false;
+    },
+  );
+  check(clicked, "F3.8 a mouse click reaches the waiting Allow in a long conversation");
   r = await finish(from);
   check(r.texts(r.laneOf(r.blocks[0], "r1")?.items ?? []).includes("fake-bash allowed") && r.end === "Passed after 3 steps", `F3.8 Allow lets r1 finish (${r.end})`);
 

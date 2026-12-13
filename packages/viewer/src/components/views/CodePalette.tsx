@@ -6,7 +6,7 @@ import { fuzzyMatches, fuzzyScore } from "../../lib/fuzzy.ts";
 import { listCommands } from "../../lib/commands.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
-import { insideProject, opensInCode } from "../../lib/codeFiles.ts";
+import { insideProject, opensInCode, quickOpenFiles } from "../../lib/codeFiles.ts";
 import { useExplorer } from "../../store.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 
@@ -98,22 +98,15 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
   const items = useMemo((): Item[] => {
     const close = () => openPalette(undefined);
     if (palette === "files") {
-      const q = query.trim();
-      const scored = q
-        ? files
-            .map((n) => {
-              // a match in the name beats one spread over the path
-              const inName = fuzzyScore(baseName(n.filePath), q);
-              return { n, s: inName >= 0 ? inName + 5 : fuzzyScore(n.filePath, q) };
-            })
-            .filter((x) => x.s >= 0)
-            .sort((a, b) => b.s - a.s)
-            .map((x) => x.n.filePath)
-        : [...tabs.slice().reverse(), ...files.map((n) => n.filePath).filter((f) => !tabs.includes(f)).sort()];
-      const known = new Set(files.map((n) => n.filePath));
-      const others = extra.filter((f) => !known.has(f) && (!q || fuzzyScore(f, q) >= 0));
       const row = (f: string, note?: string): Item => ({ key: f, label: baseName(f), kind: "module" as const, detail: f.slice(0, -baseName(f).length - 1), note, run: () => (close(), reach(fileIds.get(f), { file: f, line: 1 })) });
-      return [...scored.map((f) => row(f)), ...others.map((f) => row(f, "not imported"))].slice(0, LIMIT);
+      return quickOpenFiles(
+        files.map((n) => n.filePath),
+        tabs,
+        extra,
+        query,
+      )
+        .slice(0, LIMIT)
+        .map((r) => row(r.file, r.note));
     }
     if (palette === "symbols") {
       const q = query.trim();

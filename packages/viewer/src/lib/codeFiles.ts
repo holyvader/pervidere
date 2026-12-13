@@ -1,4 +1,5 @@
 import type { GraphNode } from "@rae/schema";
+import { fuzzyScore } from "./fuzzy.ts";
 import { hasCode } from "./nodeDiff.ts";
 import { pluginLanguageFor } from "./pluginLanguages.ts";
 
@@ -38,4 +39,32 @@ export function projectFile(root: string | undefined, file: unknown): string | u
   f = f.replace(/^(?:\.\/)+/, "");
   if (!f || f.split("/").some((part) => part === "..")) return undefined;
   return f;
+}
+
+const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
+
+/**
+ * Quick open's file rows, in order: with no query the open tabs (latest first), then the project's
+ * files, A-Z; with one, the project's files best match first. Then the plugin-language files the
+ * project doesn't import (A16, `extra`), noted so.
+ */
+export function quickOpenFiles(files: string[], tabs: string[], extra: string[], query: string): { file: string; note?: "not imported" }[] {
+  const q = query.trim();
+  const scored = q
+    ? files
+        .map((f) => {
+          // a match in the name beats one spread over the path
+          const inName = fuzzyScore(baseName(f), q);
+          return { f, s: inName >= 0 ? inName + 5 : fuzzyScore(f, q) };
+        })
+        .filter((x) => x.s >= 0)
+        .sort((a, b) => b.s - a.s)
+        .map((x) => x.f)
+    : [...tabs.slice().reverse(), ...files.filter((f) => !tabs.includes(f)).sort()];
+  const known = new Set(files);
+  const notImported = new Set(extra.filter((f) => !known.has(f)));
+  // a not-imported file open in a tab is already among the tabs: list it once, there
+  const listed = new Set(scored);
+  const others = [...notImported].filter((f) => !listed.has(f) && (!q || fuzzyScore(f, q) >= 0));
+  return [...scored.map((file) => (notImported.has(file) ? { file, note: "not imported" as const } : { file })), ...others.map((file) => ({ file, note: "not imported" as const }))];
 }

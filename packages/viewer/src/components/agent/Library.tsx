@@ -4,7 +4,6 @@ import type { AgentDef, SkillDef } from "@rae/schema";
 import { useEffect, useState } from "react";
 import { MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
 import { type FormState, formOf, LibraryError, NAME_RE, useLibrary } from "../../lib/agentLibrary.ts";
-import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { useExplorer } from "../../store.ts";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
 
@@ -29,14 +28,11 @@ export function Library() {
   const loading = useLibrary((s) => s.loading);
   const error = useLibrary((s) => s.error);
   const running = useAgent((s) => s.running);
-  const [tab, setTab] = useState<Tab>(() => useLoopEditor.getState().libraryTab ?? "agents");
   const [form, setForm] = useState<FormState>();
   const [making, setMaking] = useState(false);
-  const wanted = useLoopEditor((s) => s.libraryTab);
-  if (wanted) {
-    setTab(wanted);
-    useLoopEditor.setState({ libraryTab: undefined });
-  }
+  // the tab is set by whoever opens the Library (showLibrary's tab): nothing is written to a store during render (N6)
+  const tab: Tab = useAgent((s) => s.libraryTab);
+  const setTab = (libraryTab: Tab) => useAgent.setState({ libraryTab });
   useEffect(() => {
     if (root) void useLibrary.getState().load(root, true);
   }, [root]);

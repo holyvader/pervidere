@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { type AgentItem, MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
 import { agentOptions, useLibrary } from "../../lib/agentLibrary.ts";
 import { DEFAULT_MAX, type LoopConfig, type LoopUntil, MAX_ITERATIONS, saveScenario, savedScenarios, useLoop } from "../../lib/agentLoop.ts";
-import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -98,7 +97,7 @@ export function LoopOptions({ disabled }: { disabled: boolean }) {
           checked={!!loop}
           onCheckedChange={(on) => arm(on ? (defaultScript ? { until: { kind: "script", script: defaultScript }, max: DEFAULT_MAX } : { until: { kind: "review", agent: "reviewer" }, max: DEFAULT_MAX }) : undefined)}
         />
-        <Button size="2xs" variant="ghost" color="fg.muted" alignSelf="flex-start" onClick={() => (setOpen(false), useLoopEditor.setState({ libraryTab: "loops" }), useAgent.getState().showLibrary(true))}>
+        <Button size="2xs" variant="ghost" color="fg.muted" alignSelf="flex-start" onClick={() => (setOpen(false), useAgent.getState().showLibrary(true, "loops"))}>
           <IconRepeat size={11} /> Edit loops…
         </Button>
         {loop && (

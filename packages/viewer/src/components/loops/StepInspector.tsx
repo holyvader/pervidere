@@ -172,8 +172,9 @@ function AgentFields({ node, graph, editButton, onEdit }: { node: Extract<LoopNo
           <Input size="sm" aria-label="Fails on" placeholder="CHANGES" value={fail} onChange={(e) => words(pass, e.target.value.toUpperCase())} />
         </Flex>
       </FormField>
-      {graph.handoff && (
-        <FormField label="Writes file" hint={`In ${graph.handoff}. {round} becomes the round.`}>
+      {/* shown while a step still writes a file, even with no handoff folder: it can always be cleared (N7) */}
+      {(graph.handoff || node.writes !== undefined) && (
+        <FormField label="Writes file" hint={graph.handoff ? `In ${graph.handoff}. {round} becomes the round.` : "Needs a handoff folder (set it on the loop), or clear it."}>
           <Input size="sm" fontFamily="mono" placeholder="spec-v{round}.md" value={node.writes ?? ""} onChange={(e) => patch({ writes: e.target.value.trim() || undefined })} />
         </FormField>
       )}

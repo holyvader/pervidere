@@ -31,8 +31,6 @@ interface LoopEditorState {
   notice?: string;
   /** Template roles that couldn't be created (A27), shown in the dialog. */
   roleErrors?: { name: string; message: string }[];
-  /** The Library opens on its Loops tab (the popover's "Edit loops…"). */
-  libraryTab?: "loops";
   openLoop: (root: string, graph: LoopGraph, saved?: LoopGraph) => void;
   close: () => void;
   select: (id: string | undefined) => void;

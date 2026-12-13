@@ -428,7 +428,18 @@ try {
   await selectStep("other");
   await inspector().getByRole("textbox", { name: "Writes file" }).fill("a/b.md");
   check((await inspector().getByText(/^Writes file: a file name/).count()) > 0, "F4.9 with a handoff folder the field shows; a / is a problem");
-  await inspector().getByRole("textbox", { name: "Writes file" }).fill("");
+  // N7: a Writes file left after the handoff folder is cleared still shows, so it can be cleared
+  await inspector().getByRole("textbox", { name: "Writes file" }).fill("a.md");
+  await dialog().locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
+  await dialog().getByRole("textbox", { name: "Handoff folder" }).fill("");
+  await selectStep("other");
+  const writesLeft = inspector().getByRole("textbox", { name: "Writes file" });
+  check((await writesLeft.count()) === 1 && (await inspector().getByText("Writes file needs a handoff folder (set it on the loop).").count()) > 0, "N7 with the handoff folder cleared, the step's Writes file still shows, with its problem");
+  await writesLeft.fill("");
+  check((await inspector().getByRole("textbox", { name: "Writes file" }).count()) === 0 && !("writes" in (await graph()).nodes[1]), "N7 clearing it removes the field and the problem");
+  await dialog().locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
+  await dialog().getByRole("textbox", { name: "Handoff folder" }).fill(".handoff/t");
+  await selectStep("other");
   await saveDialog();
   // F8.8 Edit role on deep: Fable, enabled
   await inspector().getByRole("combobox", { name: "Role" }).selectOption("deep");
@@ -514,6 +525,7 @@ try {
   from = await L<number>("L.agent.getState().items.length");
   await type("again");
   await panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) }).waitFor({ timeout: 15000 });
+  check(await panel().getByRole("button", { name: "New conversation (this one goes to History)" }).isDisabled(), "S3 New conversation is disabled while a checkpoint waits");
   await panel().getByRole("button", { name: "Stop loop" }).click();
   await idle(10000);
   run = await readRun(from);
@@ -538,6 +550,14 @@ try {
   await newLoop("dvt", "Developer → reviewer → tester");
   g = await graph();
   check(g.nodes.length === 4 && (await dialog().getByText("· unsaved").count()) > 0, "F7.2 Developer → reviewer → tester opens marked unsaved");
+  // S5: two quick saves of a new loop: one is sent, "Saved", never "already exists"
+  await dialog().locator("[role=listitem][data-step]").first().click();
+  await page.keyboard.press("ControlOrMeta+s");
+  await page.keyboard.press("ControlOrMeta+s");
+  const twice = await statusText(/Saved|already exists|Couldn't/);
+  await page.waitForTimeout(800);
+  const after = await dialog().getByRole("status").innerText();
+  check(twice === "Saved" && !/already exists/.test(after) && existsSync(loopFile("dvt")) && (await dialog().getByText("· unsaved").count()) === 0, `S5 ⌘S twice on a new loop saves once ("${twice}", then "${after}")`);
   await closeDialog();
   const ROLES = ["inventor", "idea-reviewer", "designer", "developer", "code-reviewer", "tester", "implementation-reviewer", "pm", "business-reviewer", "performance-reviewer"];
   for (const n of ROLES) if (existsSync(agentFile(n))) await deleteAgent(n);

@@ -432,7 +432,9 @@ export interface AgentState extends Conversation {
   showHistory: (open: boolean, viewing?: string) => void;
   /** The panel shows Agents & skills (it and History replace each other). */
   libraryOpen: boolean;
-  showLibrary: (open: boolean) => void;
+  /** The Library's tab: Agents each time it opens, unless the opener asks for another (the Loop popover's "Edit loops…"). */
+  libraryTab: "agents" | "skills" | "loops";
+  showLibrary: (open: boolean, tab?: "agents" | "skills" | "loops") => void;
   /** Loads a thread's conversations: the one going on comes back, the ones before it go to History. */
   loadHistory: (rootDir: string, thread?: string) => Promise<void>;
   /** Leaves the current selection out of the next message (or takes it back in). */
@@ -504,7 +506,8 @@ export const useAgent = create<AgentState>((set, get) => ({
 
   showHistory: (historyOpen, viewing) => set({ historyOpen, viewing: historyOpen ? viewing : undefined, ...(historyOpen ? { libraryOpen: false } : {}) }),
   libraryOpen: false,
-  showLibrary: (libraryOpen) => set({ libraryOpen, ...(libraryOpen ? { historyOpen: false, viewing: undefined } : {}) }),
+  libraryTab: "agents",
+  showLibrary: (libraryOpen, tab = "agents") => set({ libraryOpen, ...(libraryOpen ? { historyOpen: false, viewing: undefined, libraryTab: tab } : {}) }),
 
   setFollow: (follow) => {
     writeSetting(FOLLOW_KEY, follow);

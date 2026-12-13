@@ -2,7 +2,7 @@ import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, text
 import { IconAgent, IconArrowDown, IconCheckpoint, IconEnd, IconForward, IconLayout, IconPlay, IconPlus, IconScripts } from "@rae/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useLibrary } from "../../lib/agentLibrary.ts";
-import { armLoop, busyForRoles, usableAgents, useLoop } from "../../lib/agentLoop.ts";
+import { armLoop, usableAgents, useBusyForRoles, useLoop } from "../../lib/agentLoop.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { stepsOf, validateLoop } from "../../lib/loopGraph.ts";
@@ -38,6 +38,7 @@ export function LoopEditorDialog() {
   const selected = useLoopEditor((s) => s.selected);
   const roleErrors = useLoopEditor((s) => s.roleErrors);
   const running = useLoop((s) => s.running);
+  const busy = useBusyForRoles();
   const lib = useLibrary((s) => s.lib);
   const scripts = useScripts((s) => s.info?.scripts);
   const [confirm, setConfirm] = useState(false);
@@ -140,8 +141,8 @@ export function LoopEditorDialog() {
             {status}
           </Text>
           {missing.length > 0 && (
-            <Tooltip content={busyForRoles() ? "Claude is working: create roles when it's done" : undefined}>
-              <Button size="xs" variant="outline" color="diff.changed.fg" disabled={busyForRoles()} onClick={() => setConfirm(true)}>
+            <Tooltip content={busy ? "Claude is working: create roles when it's done" : undefined}>
+              <Button size="xs" variant="outline" color="diff.changed.fg" disabled={busy} onClick={() => setConfirm(true)}>
                 Create missing roles ({missing.length})
               </Button>
             </Tooltip>
@@ -163,7 +164,7 @@ export function LoopEditorDialog() {
                 <Button size="xs" variant="outline" onClick={() => setConfirm(false)}>
                   Cancel
                 </Button>
-                <Button size="xs" colorPalette="accent" disabled={busyForRoles()} onClick={() => void createMissing()}>
+                <Button size="xs" colorPalette="accent" disabled={busy} onClick={() => void createMissing()}>
                   Create
                 </Button>
               </Flex>

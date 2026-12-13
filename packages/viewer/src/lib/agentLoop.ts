@@ -3,7 +3,7 @@ import { readSetting, writeSetting } from "./settings.ts";
 import { type AgentItem, type LoopPhase, type SendOverrides, threadHooks, useAgent } from "./agent.ts";
 import { useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
-import { anyRunning } from "./threads.ts";
+import { anyRunning, useThreads } from "./threads.ts";
 import { advance, asksVerdict, endText, graphNext, graphStart, noteWritten, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
 import { create } from "zustand";
@@ -355,6 +355,13 @@ export async function runGraph(graph: LoopGraph, task: string) {
 export const usableAgents = () => (useLibrary.getState().lib?.agents ?? []).filter((a) => !a.invalid).map((a) => a.name);
 /** Claude works somewhere in the project: roles can't be written now (the server would answer 409). */
 export const busyForRoles = () => useAgent.getState().running || useLoop.getState().running || anyRunning();
+/** `busyForRoles` for a component: it re-renders when a turn or a loop starts or ends in any thread (N5). */
+export function useBusyForRoles(): boolean {
+  const turn = useAgent((s) => s.running);
+  const loop = useLoop((s) => s.running);
+  const thread = useThreads((s) => Object.values(s.byProject).some((p) => Object.values(p.conv).some((c) => c.running)));
+  return turn || loop || thread;
+}
 
 /** Run (dialog or Library row): with problems, the editor opens on the first one; else the loop is armed and the composer focused. */
 export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph) {

@@ -147,6 +147,14 @@ describe("validation (F1.10)", () => {
     const g = ok();
     expect(msgs({ ...g, nodes: g.nodes.map((n) => (n.id === "a" ? { ...n, readOnly: false, writes: "b.md" } : n)) })).toEqual([["a", 'Two parallel steps write "b.md".'], ["b", 'Two parallel steps write "b.md".']]);
   });
+  test("S5 P3 compares the files the templates resolve to: a round and a letter case", () => {
+    const g = ok();
+    const writes = (a: string, b: string) => msgs({ ...g, nodes: g.nodes.map((n) => (n.id === "a" ? { ...n, readOnly: false, writes: a } : n.id === "b" ? { ...n, writes: b } : n)) });
+    expect(writes("r-{round}.md", "r-1.md")).toEqual([["a", 'Two parallel steps write "r-{round}.md".'], ["b", 'Two parallel steps write "r-1.md".']]);
+    expect(writes("A.md", "a.md")).toEqual([["a", 'Two parallel steps write "A.md".'], ["b", 'Two parallel steps write "a.md".']]);
+    expect(writes("a{round}.md", "a1{round}.md")).toEqual([]); // same round for both: a1.md vs a11.md never meet
+    expect(writes("r-{round}.md", "s-{round}.md")).toEqual([]);
+  });
   test("P4 the start can't be a group or a branch", () => {
     expect(msgs({ ...ok(), start: "g" })[0]).toEqual(["g", "The start can't be a parallel group or one of its steps."]);
     expect(msgs({ ...ok(), start: "a" })[0]).toEqual(["a", "The start can't be a parallel group or one of its steps."]);

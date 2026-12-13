@@ -186,6 +186,14 @@ export interface PromptCtx {
 
 /** The file a step writes in a round. */
 export const writesIn = (writes: string, round: number) => writes.replaceAll("{round}", String(round));
+/**
+ * Whether two branches' `writes` reach one file in some round (both resolve with the same round; letter
+ * case ignored, as macOS and Windows do). A round never passes the step cap, so checking those is exhaustive.
+ */
+export const writesCollide = (a: string, b: string) => {
+  for (let r = 1; r <= LOOP_STEPS_MAX; r++) if (writesIn(a, r).toLowerCase() === writesIn(b, r).toLowerCase()) return true;
+  return false;
+};
 /** A29: the written-files list after `by` declared `file`. */
 export function noteWritten(list: PromptCtx["written"], file: string, by: string, round: number): PromptCtx["written"] {
   return list.some((w) => w.file === file) ? list.map((w) => (w.file === file ? { file, by, round } : w)) : [...list, { file, by, round }];
@@ -304,7 +312,7 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
         const grp = nodeOf(g, n.group);
         if (grp?.kind !== "parallel") err("This step names a group that doesn't exist.", n.id);
         else if (!n.readOnly && n.writes === undefined) err("A parallel step can't edit project files: make it read only or give it a file to write.", n.id);
-        else if (n.writes !== undefined && branchesOf(g, n.group).some((b) => b.id !== n.id && b.writes === n.writes)) err(`Two parallel steps write "${n.writes}".`, n.id);
+        else if (n.writes !== undefined && branchesOf(g, n.group).some((b) => b.id !== n.id && b.writes !== undefined && writesCollide(b.writes, n.writes!))) err(`Two parallel steps write "${n.writes}".`, n.id);
       }
     }
     if (n.kind === "parallel") {

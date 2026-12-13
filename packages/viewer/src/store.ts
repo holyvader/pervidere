@@ -138,6 +138,8 @@ interface ExplorerState {
   bigFile: { lines: number; functions: number };
   /** The settings sheet, docked beside the canvas (toolbar, ⌘,). */
   settingsOpen: boolean;
+  /** A section asked for when settings opened (D1: "Plugins: Manage Plugins"); `n` tells requests apart. */
+  settingsSection?: { name: string; n: number };
   /** Diff snapshots: show what changed (colours, badges, removed elements as ghosts). */
   diffOverlay: boolean;
   /** Diff snapshots, with the overlay on: the selected element's changed lines in a card under it. */
@@ -150,6 +152,8 @@ interface ExplorerState {
   codeView?: { stack: { id: string; diff: boolean; line?: number }[]; at: number };
   /** A short message over the canvas (e.g. a page couldn't be opened); clears itself. */
   notice?: string;
+  /** The notice's one action (D9: the app's plugin notices' "Open plugins"). */
+  noticeAction?: { label: string; run: () => void };
   /** The details sidebar's width (px), kept between visits. */
   sidebarWidth: number;
   /**
@@ -267,7 +271,7 @@ interface ExplorerState {
   setConfirmAbove: (n: number) => void;
   setAddWithFile: (on: boolean) => void;
   setBigFile: (patch: Partial<ExplorerState["bigFile"]>) => void;
-  setSettingsOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean, section?: string) => void;
   setDiffOverlay: (on: boolean) => void;
   /** The toolbar's diff view: off, the overlay, or the overlay plus the selected element's code changes. */
   setDiffMode: (mode: DiffMode) => void;
@@ -308,7 +312,7 @@ interface ExplorerState {
   setDetailsOpen: (open: boolean) => void;
   inspect: (id: string | undefined) => void;
   setTreeWidth: (width: number) => void;
-  notify: (message: string | undefined) => void;
+  notify: (message: string | undefined, action?: { label: string; run: () => void }) => void;
   setFolders: (on: boolean) => void;
   relayout: () => void;
   /** Sets the layout mode and lays the diagram out again with it. */
@@ -746,9 +750,9 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       redraw({ enabled }, null);
     },
 
-    notify: (message) => {
+    notify: (message, action) => {
       clearTimeout(noticeTimer);
-      set({ notice: message });
+      set({ notice: message, noticeAction: message ? action : undefined });
       if (message) noticeTimer = setTimeout(() => set({ notice: undefined }), 7000);
     },
 
@@ -860,7 +864,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       redraw({ showAssets: on }, null);
     },
 
-    setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+    setSettingsOpen: (settingsOpen, section) => set(section && settingsOpen ? { settingsOpen, settingsSection: { name: section, n: (get().settingsSection?.n ?? 0) + 1 } } : { settingsOpen }),
 
     setAnimateEdges: (animateEdges) => {
       writeSetting(KEYS.animateEdges, animateEdges);

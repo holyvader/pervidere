@@ -11,6 +11,7 @@ import { useExplorer } from "../store.ts";
 import { closeProject, nextProject, switchTo, useOpenProjects } from "./openProjects.ts";
 import { projectName } from "./paths.ts";
 import { useThreads } from "./threads.ts";
+import { openPluginsPage, pluginCommands } from "./plugins.ts";
 
 /**
  * The command palette's commands (⌘⇧P, or `>` in quick open; VS Code's): what the window can do,
@@ -71,6 +72,7 @@ export function listCommands(): Command[] {
       ];
     })(),
     { id: "settings", label: "Preferences: Open Settings", keys: `${MOD},`, run: () => useExplorer.getState().setSettingsOpen(true) },
+    { id: "plugins.manage", label: "Plugins: Manage Plugins", run: openPluginsPage },
     // every theme, built in and custom: type "theme" to switch
     ...(() => {
       const t = getThemeState();
@@ -88,6 +90,8 @@ export function listCommands(): Command[] {
       { id: "code.reopen", label: "Code: Reopen Closed Tab", keys: keyHint("reopenTab"), run: reopenClosedTab },
     );
   }
+  // the running plugins' commands (D10): after the app's, before the scripts
+  out.push(...pluginCommands());
   const scripts = useScripts.getState();
   for (const name of Object.keys(scripts.info?.scripts ?? {})) {
     out.push({ id: `script.${name}`, label: `Run Script: ${scriptLabel(name)}`, detail: scripts.info!.scripts[name], run: () => void useScripts.getState().run(name) });

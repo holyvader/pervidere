@@ -614,6 +614,8 @@ export interface CodeHooks {
 
 /** Every extension of a file's state. */
 /** The editor's indentation: the project formatter's (reconfigured when it's known). */
+/** The file's language: a plugin language comes and goes without rebuilding the editor (F5). */
+export const languageConf = new Compartment();
 export const indentConf = new Compartment();
 export function indentExtensions(indent: { tabs: boolean; width: number }): Extension {
   return [EditorState.tabSize.of(indent.width), indentUnit.of(indent.tabs ? "\t" : " ".repeat(indent.width))];
@@ -838,7 +840,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
   ];
   return [
     fileFacet.of(file),
-    language(file),
+    languageConf.of(language(file)),
     syntaxHighlighting(highlight),
     theme,
     indentConf.of(indentExtensions(indent)),

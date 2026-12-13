@@ -1,5 +1,6 @@
 import type { GraphNode } from "@rae/schema";
 import { hasCode } from "./nodeDiff.ts";
+import { pluginLanguageFor } from "./pluginLanguages.ts";
 
 /**
  * Which files the Code view opens, and how: scripts with everything the checker gives (hover,
@@ -10,8 +11,8 @@ export const isScriptFile = (file: string) => /\.(?:[mc]?[jt]sx?)$/i.test(file);
 export const isJsonFile = (file: string) => /\.jsonc?$/i.test(file);
 export const isStyleFile = (file: string) => /\.(?:css|scss|sass|less)$/i.test(file);
 
-/** A tree row that opens in the Code view: code, or a JSON / stylesheet file the project uses. */
-export const opensInCode = (n: GraphNode) => hasCode(n) || (!!n.asset && !n.missing && n.kind === "module" && (isJsonFile(n.filePath) || isStyleFile(n.filePath)));
+/** A tree row that opens in the Code view: code, or a JSON / stylesheet / plugin-language file the project uses (A17: callers memo on the languages' version). */
+export const opensInCode = (n: GraphNode) => hasCode(n) || (!!n.asset && !n.missing && n.kind === "module" && (isJsonFile(n.filePath) || isStyleFile(n.filePath) || !!pluginLanguageFor(n.filePath)));
 
 /**
  * A snapshot path inside the scanned folder: the scanner writes files it followed out of it (a

@@ -1,4 +1,5 @@
 import { ActionIconButton, ContextMenu, type MenuEntry, Spinner } from "@rae/design-system";
+import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconRevealFile, IconSplit } from "@rae/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
@@ -432,7 +433,7 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
               {fmtName ? ` · ${fmtName}${info.missing ? " (not installed)" : ""}` : ""}
             </span>
           )}
-          <span className="rae-status__text">{LANGUAGES[ext] ?? (ext.toUpperCase() || "Text")}</span>
+          <span className="rae-status__text">{LANGUAGES[ext] ?? (active && pluginLanguageFor(active)?.label) ?? (ext.toUpperCase() || "Text")}</span>
         </StatusSlot>
       )}
     </>
@@ -729,7 +730,8 @@ function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
   const Icon = el ? KIND_META[el.kind].icon : undefined;
   // a segment's picker (VS Code's breadcrumbs): its siblings, a folder's contents one level down
   const [pick, setPick] = useState<{ at: { x: number; y: number }; entries: MenuEntry[]; title: string }>();
-  const files = useMemo(() => Object.values(snapshot.nodes).filter((n) => n.kind === "module" && opensInCode(n)).map((n) => n.filePath), [snapshot]);
+  const languages = useLanguagesVersion();
+  const files = useMemo(() => (languages < 0 ? [] : Object.values(snapshot.nodes).filter((n) => n.kind === "module" && opensInCode(n)).map((n) => n.filePath)), [snapshot, languages]);
   const openAt = (e: { currentTarget: HTMLElement }, entries: MenuEntry[], title: string) => {
     const r = e.currentTarget.getBoundingClientRect();
     setPick({ at: { x: r.left, y: r.bottom + 2 }, entries, title });

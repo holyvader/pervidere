@@ -33,3 +33,4 @@
 .rae-theme-note__close { all: unset; cursor: pointer; color: var(--chakra-colors-fg-subtle); padding: 0 4px; line-height: 1; font-size: 14px; }
 .rae-theme-note__close:hover { color: var(--chakra-colors-fg); }
 .rae-theme-note__close:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); border-radius: 3px; }
+.rae-theme-tile__plugin { display: block; font-size: calc(11px * var(--rae-text-scale, 1)); }

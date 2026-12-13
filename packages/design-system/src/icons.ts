@@ -13,6 +13,7 @@ export {
   ChevronUp as IconChevronUp,
   SquarePlus as IconNewTab,
   Pin as IconPin,
+  Puzzle as IconPlugin,
   Scissors as IconCut,
   ClipboardPaste as IconPaste,
   Wand as IconFormat,

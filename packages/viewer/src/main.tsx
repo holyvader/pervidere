@@ -20,6 +20,11 @@ applyStoredDiagramPalette();
 applyStoredTextSize();
 applyStoredEditorThemes();
 const [{ App }, { useExplorer }] = await Promise.all([import("./App.tsx"), import("./store.ts"), import("./lib/selectionHistory.ts")]);
+// plugins: after the store (A3); the app never waits for them
+void import("./lib/plugins.ts").then((m) => {
+  m.startPlugins();
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__raePlugins = m.usePlugins;
+});
 
 // Dev-only handle for debugging and headless tests.
 // VITE_RAE_HANDLE=1 at build time: the same handle in a production build, for profiling it (e2e/zoomProfile.ts).

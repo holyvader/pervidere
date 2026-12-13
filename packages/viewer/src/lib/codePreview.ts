@@ -2,13 +2,14 @@ import { LanguageSupport } from "@codemirror/language";
 import { highlightCode } from "@lezer/highlight";
 import { highlightClasses, highlightClassesCss, language } from "./codeHighlight.ts";
 import type { EditorLanguage } from "./editorThemes.ts";
+import { pluginLanguages } from "./pluginLanguages.ts";
 
 /*
  * A few lines of each language, highlighted the editor's way (its parser, its colours), for the
  * settings' previews: lines of [text, class] runs. Loaded on demand with the editor's languages.
  */
 
-export const SAMPLES: Record<EditorLanguage, { file: string; code: string }> = {
+export const SAMPLES: Record<"script" | "json" | "css" | "scss" | "less", { file: string; code: string }> = {
   script: {
     file: "Greeting.tsx",
     code: `// Says hello to whoever is signed in
@@ -31,7 +32,9 @@ export function highlightLines(lang: EditorLanguage): { text: string; cls: strin
     style.textContent = highlightClassesCss;
     document.head.appendChild(style);
   }
-  const { file, code } = SAMPLES[lang];
+  // a plugin language: its manifest's sample (F5)
+  const plugin = pluginLanguages().find((l) => l.id === lang);
+  const { file, code } = plugin ? { file: `sample${plugin.extensions[0]}`, code: plugin.sample ?? "" } : (SAMPLES[lang as keyof typeof SAMPLES] ?? { file: "", code: "" });
   const support = language(file);
   const lines: { text: string; cls: string }[][] = [[]];
   if (!(support instanceof LanguageSupport)) return [[{ text: code, cls: "" }]];

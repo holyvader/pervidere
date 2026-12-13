@@ -16,6 +16,8 @@ g.localStorage = {
 };
 g.document = {
   documentElement: {
+    // (CodeMirror reads it as it loads: editorThemes.ts reaches it through the plugin languages)
+    style: {},
     classList: { toggle: (c: string, on: boolean) => void (on ? classes.add(c) : classes.delete(c)), contains: (c: string) => classes.has(c) },
     setAttribute: (k: string, v: string) => void attrs.set(k, v),
     removeAttribute: (k: string) => void attrs.delete(k),
@@ -312,5 +314,68 @@ describe("editor colours per language", () => {
     editor.setEditorDefaultTheme("snow");
     editor.resetEditorThemes();
     expect(JSON.parse(store.get("rae.editorThemes")!)).toEqual({ default: "app", languages: {} });
+  });
+});
+
+describe("plugin themes (F4, A9)", () => {
+  beforeEach(() => {
+    store.clear();
+    classes.clear();
+    attrs.clear();
+    byId.clear();
+    themes.applyStoredAppTheme();
+  });
+  const midnight = () => themes.BUILT_IN_THEMES.find((t) => t.id === "midnight")!;
+  const aurora = () => ({ ...midnight(), id: "plugin-aurora-themes.aurora-dark", label: "Aurora Dark", builtIn: undefined, exact: undefined, hint: undefined, plugin: { id: "aurora-themes", name: "Aurora Themes" } });
+
+  test("allThemes: built-in, then the plugins', then custom", () => {
+    const mine = themes.duplicateTheme(midnight(), "Mine");
+    themes.saveCustomTheme(mine);
+    themes.setContributedThemes([aurora()]);
+    const ids = themes.allThemes(themes.getThemeState().custom).map((t) => t.id);
+    expect(ids.indexOf("plugin-aurora-themes.aurora-dark")).toBe(themes.BUILT_IN_THEMES.length);
+    expect(ids.at(-1)).toBe(mine.id);
+  });
+
+  test("picked, then its plugin off: the default shows and the pick is kept; on again: back, with no click", () => {
+    themes.setContributedThemes([aurora()]);
+    themes.setAppTheme("plugin-aurora-themes.aurora-dark");
+    expect(attrs.get("data-theme")).toBe("plugin-aurora-themes.aurora-dark");
+    themes.setContributedThemes([]);
+    expect(themes.getAppTheme().id).toBe("graphite");
+    expect(JSON.parse(store.get("rae.theme")!)).toBe("plugin-aurora-themes.aurora-dark");
+    themes.setContributedThemes([aurora()]);
+    expect(themes.getAppTheme().id).toBe("plugin-aurora-themes.aurora-dark");
+  });
+
+  test("the cache is exactly the applied list and is read at start (no flash); bad entries are dropped", () => {
+    themes.setContributedThemes([aurora()]);
+    themes.setAppTheme("plugin-aurora-themes.aurora-dark");
+    expect(JSON.parse(store.get("rae.pluginThemes")!).map((t: { id: string }) => t.id)).toEqual(["plugin-aurora-themes.aurora-dark"]);
+    // a reload: the stored theme applies before any plugin list
+    themes.applyStoredAppTheme();
+    expect(themes.getAppTheme().id).toBe("plugin-aurora-themes.aurora-dark");
+    expect(themes.getAppTheme().plugin?.name).toBe("Aurora Themes");
+    store.set("rae.pluginThemes", JSON.stringify([{ ...aurora(), id: 'plugin-x.y"]{}' }, { ...aurora(), id: "custom-abc" }, { ...aurora(), colors: { ...aurora().colors, background: "red; } body { display:none" } }]));
+    themes.applyStoredAppTheme();
+    expect(themes.getThemeState().contributed).toEqual([]);
+    themes.setContributedThemes([]);
+    expect(JSON.parse(store.get("rae.pluginThemes")!)).toEqual([]);
+  });
+
+  test("a plugin theme id never puts a quote into the selector", () => {
+    themes.setContributedThemes([{ ...aurora(), id: 'plugin-a.b"x' }]);
+    expect(themes.getThemeState().contributed).toEqual([]);
+    expect(themes.PLUGIN_THEME_ID.test("plugin-aurora-themes.aurora-dark")).toBe(true);
+    expect(themes.PLUGIN_THEME_ID.test("plugin-a-b-c")).toBe(false);
+  });
+
+  test("editor colours: plugin language ids are kept for later only when they're ids (A13)", () => {
+    store.set("rae.editorThemes", JSON.stringify({ default: "app", languages: { graphql: "midnight", 'x"]{}': "midnight" }, tokens: { graphql: { keyword: { color: "#ff0000" } } } }));
+    editor.applyStoredEditorThemes();
+    editor.setEditorDefaultTheme("app");
+    const saved = JSON.parse(store.get("rae.editorThemes")!);
+    expect(Object.keys(saved.languages)).toEqual(["graphql"]);
+    expect(saved.tokens.graphql.keyword.color).toBe("#ff0000");
   });
 });

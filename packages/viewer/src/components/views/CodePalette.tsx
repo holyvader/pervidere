@@ -1,5 +1,5 @@
 import type { GraphNode } from "@rae/schema";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type CodePos, openCode, openPalette, useCodeEditor } from "../../lib/codeEditor.ts";
 import { openLinked } from "./follow.ts";
 import { fuzzyMatches, fuzzyScore } from "../../lib/fuzzy.ts";
@@ -8,6 +8,7 @@ import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
 import { insideProject, opensInCode } from "../../lib/codeFiles.ts";
 import { useExplorer } from "../../store.ts";
+import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 
 const LIMIT = 60;
 const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
@@ -28,6 +29,8 @@ interface Item {
   kind?: GraphNode["kind"];
   /** At the row's right: a command's key. */
   hint?: string;
+  /** At the row's right, quieter: why a file isn't in the tree ("not imported", A16). */
+  note?: string;
   run: () => void;
 }
 
@@ -59,7 +62,23 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
 
-  const files = useMemo(() => (snapshot ? Object.values(snapshot.nodes).filter((n) => n.kind === "module" && opensInCode(n) && insideProject(n.filePath)) : []), [snapshot]);
+  const languages = useLanguagesVersion();
+  const files = useMemo(() => (snapshot && languages >= 0 ? Object.values(snapshot.nodes).filter((n) => n.kind === "module" && opensInCode(n) && insideProject(n.filePath)) : []), [snapshot, languages]);
+  // files of plugin languages the project doesn't import (A16): not in the snapshot, listed after its files
+  const [extra, setExtra] = useState<string[]>([]);
+  const root = snapshot?.rootDir;
+  useEffect(() => {
+    const exts = [...new Set(pluginLanguages().flatMap((l) => l.extensions))].slice(0, 20);
+    if (!root || opened !== "files" || !exts.length || languages < 0) return;
+    let live = true;
+    void fetch(`/api/code/files?path=${encodeURIComponent(root)}&ext=${encodeURIComponent(exts.join(","))}`)
+      .then((r) => r.json())
+      .then((b: { files?: unknown }) => live && Array.isArray(b.files) && setExtra(b.files.filter((f): f is string => typeof f === "string")))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [root, opened, languages]);
   const fileIds = useMemo(() => new Map(files.map((n) => [n.filePath, n.id])), [files]);
   const symbols = useMemo(() => {
     if (!snapshot || !file) return [] as GraphNode[];
@@ -91,7 +110,10 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
             .sort((a, b) => b.s - a.s)
             .map((x) => x.n.filePath)
         : [...tabs.slice().reverse(), ...files.map((n) => n.filePath).filter((f) => !tabs.includes(f)).sort()];
-      return scored.slice(0, LIMIT).map((f) => ({ key: f, label: baseName(f), kind: "module" as const, detail: f.slice(0, -baseName(f).length - 1), run: () => (close(), reach(fileIds.get(f), { file: f, line: 1 })) }));
+      const known = new Set(files.map((n) => n.filePath));
+      const others = extra.filter((f) => !known.has(f) && (!q || fuzzyScore(f, q) >= 0));
+      const row = (f: string, note?: string): Item => ({ key: f, label: baseName(f), kind: "module" as const, detail: f.slice(0, -baseName(f).length - 1), note, run: () => (close(), reach(fileIds.get(f), { file: f, line: 1 })) });
+      return [...scored.map((f) => row(f)), ...others.map((f) => row(f, "not imported"))].slice(0, LIMIT);
     }
     if (palette === "symbols") {
       const q = query.trim();
@@ -146,7 +168,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
       return [{ key: "line", label: `Go to line ${line}${col !== undefined ? `, column ${col + 1}` : ""}`, run: () => (close(), reach(undefined, { file, line, col })) }];
     }
     return [];
-  }, [palette, query, files, fileIds, tabs, symbols, declarations, file, commands, routes]);
+  }, [palette, query, files, fileIds, tabs, symbols, declarations, file, commands, routes, extra]);
 
   const pick = Math.min(at, Math.max(items.length - 1, 0));
   const placeholder = opened === "files" ? "Go to file…  (# symbol, @ in this file, : line, / route, > command)" : palette === "symbols" ? "Go to symbol in this file…" : palette === "project" ? "Go to symbol in the project…" : "Line number (or line:column)…";
@@ -187,6 +209,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
               <Marked text={it.label} q={query.trim()} />
             </span>
             {it.detail && <span className="rae-codev__palette-detail">{it.detail}</span>}
+            {it.note && <span className="rae-codev__palette-detail">{it.note}</span>}
             {it.hint && <kbd className="rae-codev__palette-hint">{it.hint}</kbd>}
           </div>
         ))}

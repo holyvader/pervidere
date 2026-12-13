@@ -25,7 +25,9 @@ import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anth
  *   [[stamp]]                      `fake-stamp {"start", "now", "active"}` (active = fake turns running now)
  *
  * `turn=N` acts only when the prompt's `Round N of` / `Iteration N of` / `Review round N` marker says N (none = 1);
- * `step=<label>` only when the prompt's `step "<label>"` marker (a loop graph step's prompt) names that label.
+ * `step=<label>` only when the prompt's `step "<label>"` marker (a loop graph step's prompt) names that label:
+ * the step's label, not its id (the same for the templates), and only a label of lowercase letters, digits
+ * and dashes can be targeted.
  * `[[write]]` runs the turn's PreToolUse hooks first (a `deny` → a failed tool result, `fake-edit denied: <reason>`).
  */
 

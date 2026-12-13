@@ -78,6 +78,10 @@ export function NewLoopForm({ onDone }: { onDone: () => void }) {
   const [consent, setConsent] = useState(true);
   const [nameError, setNameError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // the roles on disk now decide which ones are missing, not a list read earlier
+  useEffect(() => {
+    if (root) void useLibrary.getState().load(root, true);
+  }, [root]);
   const template = TEMPLATES.find((t) => t.id === from)!;
   const preview = template.make(name || "x", Object.keys(scripts ?? {}));
   const missing = missingRoles(preview, (lib?.agents ?? []).filter((a) => !a.invalid).map((a) => a.name));
@@ -87,8 +91,11 @@ export function NewLoopForm({ onDone }: { onDone: () => void }) {
     if (loops?.some((l) => l.name === name)) return setNameError(`A loop named ${name} already exists`);
     setBusy(true);
     const graph = template.make(name, Object.keys(useScripts.getState().info?.scripts ?? {}));
+    // read the roles again: what to create is decided by the files there now (A27)
+    if (consent) await useLibrary.getState().load(root, true);
+    const need = consent ? missingRoles(graph, usableAgents()) : [];
     let failed: { name: string; message: string }[] = [];
-    if (missing.length && consent) failed = await createRoles(missing, { save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
+    if (need.length) failed = await createRoles(need, { save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
     setBusy(false);
     useLoopEditor.getState().openLoop(root, graph);
     if (failed.length) useLoopEditor.setState({ roleErrors: failed });

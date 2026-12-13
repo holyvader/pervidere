@@ -34,7 +34,7 @@ export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<
           go(keys[e.key]!);
         } else if (e.key === "Enter" && selected) {
           e.preventDefault();
-          document.getElementById("loop-step-name")?.focus();
+          document.querySelector<HTMLInputElement>("[data-loop-step-name]")?.focus();
         }
       }}
     >

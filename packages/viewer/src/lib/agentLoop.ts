@@ -352,6 +352,9 @@ export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph)
   if (problems.length) {
     if (ed.open !== root) ed.openLoop(root, graph, saved);
     useLoopEditor.setState({ selected: problems.find((p) => p.node)?.node, pane: "step", notice: `Can't run: ${problems.length} ${problems.length === 1 ? "problem" : "problems"}. Fix the marked steps.` });
+    const p = problems[0]!;
+    const step = graph.nodes.find((n) => n.id === p.node);
+    useAgent.setState((st) => ({ items: [...st.items, { kind: "note", text: `Can't run the loop "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` }] }));
     return false;
   }
   useLoop.getState().armGraph(graph);

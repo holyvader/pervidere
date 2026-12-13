@@ -54,7 +54,9 @@ const PREFIX: Record<AddKind, string> = { agent: "step", script: "check", human:
 /** The current draft's graph. */
 export const currentGraph = (s: Pick<LoopEditorState, "open" | "drafts">): LoopGraph | undefined => (s.open ? s.drafts[s.open]?.graph : undefined);
 /** Whether the open draft differs from its file. */
-export const isUnsaved = (d: Draft | undefined) => !!d && d.saved !== JSON.stringify(d.graph);
+/** JSON with sorted keys: the saved file and the editor's copy compare equal whatever their key order. */
+export const graphKey = (g: LoopGraph) => JSON.stringify(g, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+export const isUnsaved = (d: Draft | undefined) => !!d && d.saved !== graphKey(d.graph);
 
 /** Why a connection can't be turned around, if it can't. */
 export function reverseProblem(g: LoopGraph, edgeId: string): string | undefined {
@@ -87,8 +89,8 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
     openLoop: (root, graph, saved) => {
       const d = get().drafts[root];
       // the same loop's unsaved draft comes back as it was (A2)
-      const keep = d && d.graph.name === graph.name && (saved ? d.saved === JSON.stringify(saved) : d.saved === undefined);
-      set({ open: root, selected: undefined, pane: "step", notice: undefined, roleErrors: undefined, drafts: keep ? get().drafts : { ...get().drafts, [root]: { graph, ...(saved ? { saved: JSON.stringify(saved) } : {}) } } });
+      const keep = d && d.graph.name === graph.name && (saved ? d.saved === graphKey(saved) : d.saved === undefined);
+      set({ open: root, selected: undefined, pane: "step", notice: undefined, roleErrors: undefined, drafts: keep ? get().drafts : { ...get().drafts, [root]: { graph, ...(saved ? { saved: graphKey(saved) } : {}) } } });
     },
     close: () => set({ open: undefined, pane: "step", notice: undefined }),
     select: (selected) => set({ selected, pane: "step" }),
@@ -147,7 +149,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
     setLayout: (layout) => edit((g) => arrangeLoop({ ...g, layout })),
     markSaved: (graph) => {
       const { open, drafts } = get();
-      if (open && drafts[open]) set({ drafts: { ...drafts, [open]: { graph: drafts[open]!.graph, saved: JSON.stringify(graph) } } });
+      if (open && drafts[open]) set({ drafts: { ...drafts, [open]: { graph: drafts[open]!.graph, saved: graphKey(graph) } } });
     },
   };
 });

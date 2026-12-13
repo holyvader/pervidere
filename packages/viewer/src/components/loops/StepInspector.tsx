@@ -60,7 +60,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
       <PanelBar label="Step" />
       <Flex as="form" role="form" aria-label={`Step ${node.label}`} direction="column" gap="2" p="3" onSubmit={(e) => e.preventDefault()}>
         <FormField label="Name">
-          <Input id="loop-step-name" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
+          <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
         </FormField>
         {node.kind === "agent" && <AgentFields node={node} graph={graph} editButton={editButton} onEdit={setRole} />}
         {node.kind === "script" && <ScriptField node={node} />}
@@ -214,8 +214,8 @@ function Connections({ graph, node }: { graph: LoopGraph; node: LoopNode }) {
             <Text fontFamily="mono" flex="1" truncate title={label(e.to)}>
               → {label(e.to)}
             </Text>
-            <Select size="xs" width="104px" label={`When to ${label(e.to)}`} value={e.when} onValueChange={(v) => ed.setWhen(e.id, v as LoopWhen)} options={WHENS.map((w) => ({ value: w, label: whenWords(node.kind, w) + (w !== e.when && out.some((x) => x.when === w) ? " (used)" : ""), disabled: w !== e.when && out.some((x) => x.when === w) }))} />
-            <Select size="xs" width="76px" label={`Limit to ${label(e.to)}`} value={e.max ? String(e.max) : ""} onValueChange={(v) => ed.setLimit(e.id, v ? Number(v) : undefined)} options={LIMITS} />
+            <Select size="xs" width="92px" label={`When to ${label(e.to)}`} value={e.when} onValueChange={(v) => ed.setWhen(e.id, v as LoopWhen)} options={WHENS.map((w) => ({ value: w, label: whenWords(node.kind, w) + (w !== e.when && out.some((x) => x.when === w) ? " (used)" : ""), disabled: w !== e.when && out.some((x) => x.when === w) }))} />
+            <Select size="xs" width="84px" label={`Limit to ${label(e.to)}`} value={e.max ? String(e.max) : ""} onValueChange={(v) => ed.setLimit(e.id, v ? Number(v) : undefined)} options={LIMITS} />
             <span title={why}>
               <ActionIconButton label={`Reverse: ${label(e.to)} → ${label(e.from)}`} icon={<IconRelations />} size="2xs" disabled={!!why} onClick={() => ed.reverse(e.id)} />
             </span>

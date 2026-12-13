@@ -117,7 +117,7 @@ export function LoopEditorDialog() {
           <ToolGroup>
             {ADD.map((a) => (
               <Tooltip key={a.kind} content={a.tip}>
-                <Button size="xs" variant="ghost" aria-label={a.tip} onClick={() => ed.addStep(a.kind) && requestAnimationFrame(() => document.getElementById("loop-step-name")?.focus())}>
+                <Button size="xs" variant="ghost" aria-label={a.tip} onClick={() => ed.addStep(a.kind) && requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[data-loop-step-name]")?.focus())}>
                   <IconPlus size={11} />
                   {a.icon} {a.label}
                 </Button>

@@ -6,8 +6,9 @@ import { arrangeLoop, newLoop } from "./loopGraph.ts";
  * Templates for New loop… (the Library's Loops tab): the owner's two pipelines (the idea-pipeline and
  * review-loop skills) and the goal's small example, as data; and the roles they need (TEMPLATE_ROLES),
  * created in .claude/agents only with the user's consent, never over an existing file.
- * Simplified on purpose (spec §5): steps the skills run in parallel run one after another; the handoff
- * folder is inside the project; the templates end at an opened PR and never merge.
+ * Steps the skills run in parallel are parallel groups (the reviews; the tester and the implementation
+ * reviewer). Simplified on purpose (spec §5): the handoff folder is inside the project; the templates end
+ * at an opened PR and never merge.
  */
 
 export interface TemplateRole {
@@ -35,6 +36,7 @@ export const TEMPLATE_ROLES: TemplateRole[] = [
 
 type Agent = Extract<LoopNode, { kind: "agent" }>;
 const agent = (id: string, role: string, instructions: string, extra: Partial<Agent> = {}): LoopNode => ({ id, kind: "agent", label: id, agent: role, instructions, x: 0, y: 0, ...extra });
+const group = (id: string, join: "all" | "any" = "all"): LoopNode => ({ id, kind: "parallel", label: id, join, x: 0, y: 0 });
 const human = (id: string, instructions: string): LoopNode => ({ id, kind: "human", label: id, instructions, x: 0, y: 0 });
 const END: LoopNode = { id: "done", kind: "end", label: "done", x: 0, y: 0 };
 /** Connections from `[from, to, when?, max?]`. */
@@ -46,7 +48,8 @@ function ideaPipeline(name: string): LoopGraph {
   const h = ".handoff/idea-pipeline";
   return {
     ...newLoop(name),
-    description: "Idea to PR: inventor ↔ idea reviewer, owner checkpoints, designer, developer ↔ code reviewer, tester, fix rounds, implementation reviewer, PR.",
+    version: 2,
+    description: "Idea to PR: inventor ↔ idea reviewer, owner checkpoints, designer, developer ↔ code reviewer, tester and implementation reviewer in parallel, fix rounds, PR.",
     handoff: h,
     start: "setup",
     nodes: [
@@ -58,11 +61,11 @@ function ideaPipeline(name: string): LoopGraph {
       human("checkpoint-2", "Read design.md (and its page, if linked). Approve to start the developer, or say what must change."),
       agent("developer", "developer", "Build the feature from the spec, the review's amendments and the design (see your role). On a later round, fix the code review's blockers and should-fix items, a fails-first test per bug.", { writes: "dev-report.md" }),
       agent("code-review", "code-reviewer", "Review the developer's diff and dev report (see your role).", { fresh: true, writes: "code-review.md" }),
-      agent("tester", "tester", "Test every acceptance criterion in the real app (see your role).", { fresh: true, writes: "test-report.md" }),
+      group("checks"),
+      agent("tester", "tester", "Round 1: test every acceptance criterion in the real app (see your role). Later rounds: run the original repros twice, a regression sweep, and the \"fails before\" claim for two bugs in a separate worktree. Rewrite the test report with the final numbers.", { fresh: true, writes: "test-report.md", group: "checks" }),
+      agent("impl-review", "implementation-reviewer", "Review the whole diff (see your role). The tester runs beside you: write the Summary and the PR body without test numbers; open-pr adds them from test-report.md.", { fresh: true, writes: "impl-review.md", group: "checks" }),
       agent("fix", "developer", "Fix round: reproduce each bug in the test report or review first, fix the root cause, add a test that fails before and passes after. Append to the dev report.", { writes: "dev-report.md" }),
-      agent("recheck", "tester", "Re-check: run the original repros twice, a regression sweep, and the \"fails before\" claim for two bugs in a separate worktree. Append to the test report.", { fresh: true, writes: "test-report.md" }),
-      agent("impl-review", "implementation-reviewer", "Review the whole diff; end with the Summary for the owner and the PR body with the final test numbers (see your role).", { fresh: true, writes: "impl-review.md" }),
-      agent("open-pr", "", "Merge the latest origin/main, run the tests again, push the branch and open the PR with the Summary and the test evidence; assign the owner. Never merge."),
+      agent("open-pr", "", "Merge the latest origin/main, run the tests again, push the branch and open the PR with the Summary from impl-review.md and the final test numbers from test-report.md; assign the owner. Never merge."),
       END,
     ],
     edges: wire([
@@ -77,14 +80,10 @@ function ideaPipeline(name: string): LoopGraph {
       ["checkpoint-2", "designer", "fail"],
       ["developer", "code-review"],
       ["code-review", "developer", "fail", 2],
-      ["code-review", "tester"],
-      ["tester", "fix", "fail"],
-      ["tester", "impl-review"],
-      ["fix", "recheck"],
-      ["recheck", "fix", "fail", 1],
-      ["recheck", "impl-review"],
-      ["impl-review", "fix", "fail", 1],
-      ["impl-review", "open-pr"],
+      ["code-review", "checks"],
+      ["checks", "fix", "fail", 2],
+      ["checks", "open-pr"],
+      ["fix", "checks"],
       ["open-pr", "done"],
     ]),
   };
@@ -94,14 +93,16 @@ function reviewLoop(name: string): LoopGraph {
   const h = ".handoff/review-loop";
   return {
     ...newLoop(name),
-    description: "PM, business and performance reviews, developer, tester, PM verdict; up to 4 iterations, then a PR.",
+    version: 2,
+    description: "PM, business and performance reviews in parallel, developer, tester, PM verdict; up to 4 iterations, then a PR.",
     handoff: h,
     start: "setup",
     nodes: [
       agent("setup", "", SETUP(h, "Reproduce the starting point in the real app and note the root cause."), { writes: "start.md" }),
-      agent("pm-review", "pm", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-pm.md" }),
-      agent("business-review", "business-reviewer", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-business.md" }),
-      agent("performance-review", "performance-reviewer", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-performance.md" }),
+      group("reviews"),
+      agent("pm-review", "pm", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-pm.md", group: "reviews" }),
+      agent("business-review", "business-reviewer", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-business.md", group: "reviews" }),
+      agent("performance-review", "performance-reviewer", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-performance.md", group: "reviews" }),
       agent("developer", "developer", 'Merge the three reviews and the PM\'s last verdict. Verify a reported bug before fixing it. Fix all must-fix items and the best should-items, a unit test per fix; run the tests, typecheck and lint; commit as "<area>, iteration N: …".', { writes: "dev-notes.md" }),
       agent("tester", "tester", "Drive the real app headlessly with real keystrokes: PASS / FAIL per changed item with the exact observed text. Re-test the starting point. Change no project file.", { fresh: true, writes: "test-report.md" }),
       agent("pm-verdict", "pm", "Give the verdict on this iteration: must-fix items only, and up to 8 follow-ups (see your role).", { fresh: true, writes: "verdict.md", verdict: { pass: "DONE", fail: "NOT DONE" } }),
@@ -109,13 +110,11 @@ function reviewLoop(name: string): LoopGraph {
       END,
     ],
     edges: wire([
-      ["setup", "pm-review"],
-      ["pm-review", "business-review"],
-      ["business-review", "performance-review"],
-      ["performance-review", "developer"],
+      ["setup", "reviews"],
+      ["reviews", "developer"],
       ["developer", "tester"],
       ["tester", "pm-verdict"],
-      ["pm-verdict", "pm-review", "fail", 3],
+      ["pm-verdict", "reviews", "fail", 3],
       ["pm-verdict", "finish"],
       ["finish", "done"],
     ]),
@@ -142,8 +141,8 @@ function devReviewTest(name: string, scripts: readonly string[]): LoopGraph {
 export type TemplateId = "empty" | "idea-pipeline" | "review-loop" | "dev-review-test";
 export const TEMPLATES: { id: TemplateId; label: string; summary: string; make: (name: string, scripts: readonly string[]) => LoopGraph }[] = [
   { id: "empty", label: "Empty", summary: "No steps yet: draw your own.", make: (name) => newLoop(name) },
-  { id: "idea-pipeline", label: "Idea pipeline", summary: "13 steps, 2 checkpoints: inventor ↔ idea reviewer, designer, developer ↔ code reviewer, tester, fix rounds, implementation reviewer, PR. Steps run one after another.", make: (n) => arrangeLoop(ideaPipeline(n)) },
-  { id: "review-loop", label: "Review loop", summary: "8 steps: PM, business and performance reviews, developer, tester, PM verdict; up to 4 iterations, then a PR. Steps run one after another.", make: (n) => arrangeLoop(reviewLoop(n)) },
+  { id: "idea-pipeline", label: "Idea pipeline", summary: "12 steps, 2 checkpoints: inventor ↔ idea reviewer, designer, developer ↔ code reviewer, then tester and implementation reviewer in parallel, fix rounds, PR.", make: (n) => arrangeLoop(ideaPipeline(n)) },
+  { id: "review-loop", label: "Review loop", summary: "8 steps: setup, then PM, business and performance reviews in parallel, developer, tester, PM verdict; up to 4 iterations, then a PR.", make: (n) => arrangeLoop(reviewLoop(n)) },
   { id: "dev-review-test", label: "Developer → reviewer → tester", summary: "3 steps: the developer, the built-in reviewer and your test script.", make: (n, s) => arrangeLoop(devReviewTest(n, s)) },
 ];
 

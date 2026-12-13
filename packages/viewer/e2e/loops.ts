@@ -186,7 +186,7 @@ async function readRun(from: number) {
   const starts: string[] = [];
   for (const it of items) {
     if (it.kind === "loop" && it.step) {
-      dividers.push(`${it.step} · round ${it.iteration}/${it.max}${it.detail ? ` · ${it.detail}` : ""}`);
+      dividers.push(it.close ? `${it.step} · ${it.detail}` : `${it.step} · round ${it.iteration}/${it.max}${it.detail ? ` · ${it.detail}` : ""}`);
       if (it.phase === "work" || it.phase === "wait" || it.phase === "check") starts.push(it.step);
       if (it.phase === "work") step = it.step;
     } else if (it.kind === "loop") end = it.detail;
@@ -715,20 +715,24 @@ try {
   // ── F12: both scenarios end to end ──────────────────────────────────────────────────────────────
   const F12 = Date.now();
   r = await runLoop("ideas", "Build it [[say VERDICT: APPROVED VERDICT: DONE]]", ["approve", "approve"]);
-  check(JSON.stringify(r.starts) === JSON.stringify(["setup", "inventor", "idea-review", "checkpoint-1", "designer", "checkpoint-2", "developer", "code-review", "tester", "impl-review", "open-pr"]) && r.end === "Passed after 11 steps", `F12.1 idea pipeline, happy path (${r.starts.join(", ")} → ${r.end})`);
+  check(JSON.stringify(r.starts) === JSON.stringify(["setup", "inventor", "idea-review", "checkpoint-1", "designer", "checkpoint-2", "developer", "code-review", "checks", "open-pr"]) && r.end === "Passed after 11 steps" && r.dividers.includes("checks · all approved"), `F6.4 / F12.1 idea pipeline, happy path, the checks in parallel (${r.starts.join(", ")} → ${r.end})`);
   const inv = r.turns.find((t) => t.step === "inventor")?.options;
   const ir = r.turns.find((t) => t.step === "idea-review")?.options;
   check(inv?.agent === "inventor" && inv?.model === "fable" && ir?.agent === "idea-reviewer" && ir?.model === "opus" && !ir?.resume, "F12.1 inventor runs on fable; idea-review on opus with no resume");
   r = await runLoop("ideas", "Build it [[say VERDICT: NEEDS CHANGES turn=1]] [[say VERDICT: APPROVED VERDICT: DONE turn=2]]", ["approve", "changes:Make the card smaller", "approve"]);
-  const F113 = ["setup", "inventor", "idea-review", "inventor", "idea-review", "checkpoint-1", "designer", "checkpoint-2", "designer", "checkpoint-2", "developer", "code-review", "developer", "code-review", "tester", "fix", "recheck", "fix", "recheck", "impl-review", "fix", "recheck", "impl-review", "open-pr"];
-  check(JSON.stringify(r.starts) === JSON.stringify(F113) && r.end === "Passed after 24 steps", `F12.2 idea pipeline with rounds (${r.starts.length} steps → ${r.end})`);
-  r = await runLoop("rl", "Polish the editor [[say VERDICT: DONE]]");
-  check(JSON.stringify(r.starts) === JSON.stringify(["setup", "pm-review", "business-review", "performance-review", "developer", "tester", "pm-verdict", "finish"]) && r.end === "Passed after 8 steps", `F12.3 review loop, happy path (${r.end})`);
+  const F113 = ["setup", "inventor", "idea-review", "inventor", "idea-review", "checkpoint-1", "designer", "checkpoint-2", "designer", "checkpoint-2", "developer", "code-review", "developer", "code-review", "checks", "fix", "checks", "open-pr"];
+  check(JSON.stringify(r.starts) === JSON.stringify(F113) && r.end === "Passed after 20 steps" && r.dividers.includes("checks · 2 of 2 asked for changes") && r.dividers.includes("checks · all approved"), `F6.5 / F12.2 idea pipeline with rounds (${r.starts.length} steps → ${r.end})`);
+  r = await runLoop("rl", "Polish the editor [[say VERDICT: DONE]] [[barrier 3 step=pm-review]] [[barrier 3 step=business-review]] [[barrier 3 step=performance-review]]");
+  const laneTexts = async (label: string) => L<string[][]>(`Object.values(L.agent.getState().lanes ?? {}).filter((l) => l.label === ${JSON.stringify(label)}).map((l) => l.items.filter((i) => i.kind === "text").map((i) => i.text))`);
+  const met = await Promise.all(["pm-review", "business-review", "performance-review"].map(async (b) => (await laneTexts(b)).at(-1)?.includes("fake-barrier met 3")));
+  check(JSON.stringify(r.starts) === JSON.stringify(["setup", "reviews", "developer", "tester", "pm-verdict", "finish"]) && r.end === "Passed after 8 steps" && met.every(Boolean), `F6.2 / F12.3 review loop, happy path: the three reviews meet a barrier of 3 (${r.end})`);
   r = await runLoop("rl", "Polish the editor [[say VERDICT: NOT DONE]]");
   const devTurns = r.turns.filter((t) => t.step === "developer");
   const finishAt = r.dividers.indexOf("finish · round 1/5");
   check(r.starts.filter((s) => s === "pm-verdict").length === 4 && devTurns.length === 4 && r.dividers[finishAt - 1] === "pm-verdict · round 4/5 · asked for changes" && r.end === "Passed after 26 steps", `F12.4 review loop at its cap (${r.end})`);
-  check(!devTurns[0]?.options.resume && !!devTurns[1]?.options.resume && r.turns.filter((t) => t.step === "pm-review").every((t) => !t.options.resume), "F12.4 developer round 2 resumes its own session; pm-review has none");
+  check(!devTurns[0]?.options.resume && !!devTurns[1]?.options.resume && r.turns.filter((t) => t.step === "pm-review").every((t) => !t.options.resume), "F12.4 developer round 2 resumes its own session");
+  const pmOptions = (await laneTexts("pm-review")).slice(-4).map((t) => JSON.parse(t.find((x) => x.startsWith("fake-options "))!.slice(13)));
+  check(r.dividers.filter((d) => d.startsWith("reviews · round")).length === 4 && pmOptions.length === 4 && pmOptions.every((o) => !o.resume), "F6.3 four reviews blocks; each pm-review turn has no resume");
   console.log(`(F12 took ${Math.round((Date.now() - F12) / 1000)} s)`);
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
 } catch (e) {

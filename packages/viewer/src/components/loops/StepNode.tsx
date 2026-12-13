@@ -23,8 +23,8 @@ function StepNodeView({ data }: NodeProps<StepFlowNode>) {
         <Icon size={14} />
         <span className="rae-loop-step__name">{step.label}</span>
         {branch && step.kind === "agent" ? (
-          <span className="rae-loop-step__flag" title={step.writes}>
-            {step.writes ? "writes" : "read only"}
+          <span className="rae-loop-step__flag" title={step.tree ? `Edits its own copy${step.writes ? `, writes ${step.writes}` : ""}` : step.writes}>
+            {step.tree ? "own copy" : step.writes ? "writes" : "read only"}
           </span>
         ) : start ? (
           <span className="rae-loop-step__chip">Start</span>

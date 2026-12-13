@@ -1087,7 +1087,7 @@ export function keptHistory(current: AgentConversationRecord | undefined, past: 
 }
 /** A kept item back: a question that waited can't be answered any more, a running tool didn't finish. */
 const settledItem = (it: AgentItem): AgentItem =>
-  it.kind === "permission" && it.state === "waiting" ? { ...it, state: "denied" } : it.kind === "checkpoint" && it.state === "waiting" ? { ...it, state: "skipped" } : it.kind === "tool" && it.status === "running" ? { ...it, status: "failed" } : it.kind === "parallel" && it.state === "running" ? { ...it, state: "done" } : it;
+  it.kind === "permission" && it.state === "waiting" ? { ...it, state: "denied" } : it.kind === "checkpoint" && it.state === "waiting" ? { ...it, state: "skipped" } : it.kind === "tool" && it.status === "running" ? { ...it, status: "failed" } : it.kind === "parallel" && (it.state === "running" || it.merging) ? { ...it, state: "done", merging: undefined } : it;
 
 /** A kept conversation back in the panel. A question that was waiting when it was saved can't be answered any more: denied. */
 export function fromRecord(r: AgentConversationRecord) {

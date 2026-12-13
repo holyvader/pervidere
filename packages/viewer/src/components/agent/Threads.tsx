@@ -8,6 +8,7 @@ import { createThread, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS
 import { useExplorer } from "../../store.ts";
 import "../tabs.css";
 import { useWheelScrollX } from "../../lib/wheelScroll.ts";
+import { DiscardConfirm as Shared } from "./DiscardConfirm.tsx";
 
 /** A state in words (design §1.2). */
 const STATE_WORD: Record<ThreadState | "lost", string> = { idle: "Idle", working: "Working", "needs-input": "Needs you", done: "Done", failed: "Failed", lost: "Folder missing" };
@@ -234,28 +235,7 @@ const slug = (t: string) =>
     .replace(/-+$/, "") || "thread";
 
 function DiscardConfirm({ rec, onDone }: { rec?: ThreadRecord; onDone: () => void }) {
-  const cancel = useRef<HTMLButtonElement>(null);
-  return (
-    <Modal
-      open={!!rec}
-      onOpenChange={(o) => !o && onDone()}
-      size="sm"
-      title={`Discard ${rec?.title ?? ""}?`}
-      initialFocusEl={cancel}
-      footer={
-        <Flex gap="2" justify="flex-end">
-          <Button ref={cancel} size="sm" variant="ghost" onClick={onDone}>
-            Cancel
-          </Button>
-          <Button size="sm" colorPalette="red" onClick={() => (onDone(), rec && void finishThread(rec.rootDir, rec.id, "discard"))}>
-            Discard
-          </Button>
-        </Flex>
-      }
-    >
-      <Text fontSize="sm">Its folder and the branch {rec?.branch} are removed. Its changed files are lost.</Text>
-    </Modal>
-  );
+  return <Shared open={!!rec} title={`Discard ${rec?.title ?? ""}?`} body={`Its folder and the branch ${rec?.branch ?? ""} are removed. Its changed files are lost.`} onCancel={onDone} onConfirm={() => (onDone(), rec && void finishThread(rec.rootDir, rec.id, "discard"))} />;
 }
 
 /** Under an isolated thread's conversation once it changed files (D20): Apply · Keep as branch · Discard… · Open workspace. */

@@ -213,26 +213,40 @@ function AgentFields({ node, graph, editButton, onEdit, group }: { node: Extract
   );
 }
 
-/** A branch's project files (D7): read only, or writes exactly one file in the handoff folder. */
+/** A branch's project files (D7, writers D2): read only, writes exactly one file in the handoff folder, or edits its own copy. */
 function BranchFiles({ node, graph }: { node: Extract<LoopNode, { kind: "agent" }>; graph: LoopGraph }) {
   const patch = (p: Partial<LoopNode>) => useLoopEditor.getState().patchStep(node.id, p);
-  const writes = node.writes !== undefined || !node.readOnly;
+  const value = node.tree ? "copy" : node.writes !== undefined || !node.readOnly ? "writes" : "read";
+  const hint =
+    value === "copy"
+      ? "Works in its own copy of the project. When every step in this group has finished, its changes are merged into the project. Commands and MCP tools aren't confined."
+      : value === "writes"
+        ? `Only this file, in ${graph.handoff ?? "the handoff folder"}. {round} becomes the round. Commands can still run: they aren't confined.`
+        : "Ask mode: reads and searches, runs no commands.";
   return (
     <>
-      <FormField label="Project files" hint={writes ? `Only this file, in ${graph.handoff ?? "the handoff folder"}. {round} becomes the round. Commands can still run: they aren't confined.` : "Ask mode: reads and searches, runs no commands."}>
+      <FormField label="Project files" hint={hint}>
         <SegmentedControl
           label="Project files"
-          value={writes ? "writes" : "read"}
+          value={value}
           options={[
             { value: "read", label: "Read only" },
             { value: "writes", label: "Writes a file" },
+            { value: "copy", label: "Edits its own copy", tooltip: "A git worktree on its own branch (rae/par-…), made from your project as it is when the group starts, uncommitted files included." },
           ]}
-          onValueChange={(v) => patch(v === "read" ? { readOnly: true, writes: undefined } : { readOnly: undefined, writes: node.writes ?? `review-${node.id}.md` })}
+          onValueChange={(v) =>
+            patch(v === "read" ? { readOnly: true, writes: undefined, tree: undefined } : v === "writes" ? { readOnly: undefined, tree: undefined, writes: node.writes ?? `review-${node.id}.md` } : { readOnly: undefined, tree: true })
+          }
         />
       </FormField>
-      {writes && (
-        <FormField label="Writes file">
-          <Input size="sm" fontFamily="mono" placeholder={`review-${node.label}.md`} value={node.writes ?? ""} onChange={(e) => patch({ writes: e.target.value.trim() || undefined })} />
+      {value === "copy" && (
+        <Text textStyle="caption" color="fg.muted" mt="-1">
+          The copy has no installed dependencies. Files git ignores (build output, .env changes) aren't merged.
+        </Text>
+      )}
+      {value !== "read" && (
+        <FormField label={value === "copy" ? "Writes file (optional)" : "Writes file"}>
+          <Input size="sm" fontFamily="mono" placeholder={value === "copy" ? `dev-${node.label}.md` : `review-${node.label}.md`} value={node.writes ?? ""} onChange={(e) => patch({ writes: e.target.value.trim() || undefined })} />
         </FormField>
       )}
     </>
@@ -277,7 +291,7 @@ function GroupFields({ node, graph }: { node: Extract<LoopNode, { kind: "paralle
                 {b.label}
               </Text>
               <Text textStyle="caption" color="fg.muted" truncate>
-                {`${b.agent || "Default"} · ${b.writes !== undefined ? `writes ${b.writes}` : "read only"}`}
+                {`${b.agent || "Default"} · ${b.tree ? `edits its copy${b.writes ? ` · writes ${b.writes}` : ""}` : b.writes !== undefined ? `writes ${b.writes}` : "read only"}`}
               </Text>
             </Box>
             <span data-branch-open={b.id}>
@@ -297,7 +311,9 @@ function GroupFields({ node, graph }: { node: Extract<LoopNode, { kind: "paralle
         </Tooltip>
       </Box>
       <Text textStyle="caption" color="fg.muted">
-        These steps start together, in the same folder. None can edit project files: each is read only or writes only its own file.
+        {branches.some((b) => b.tree)
+          ? "These steps start together. Steps that edit work in their own copy; when all have finished, their changes are merged into the project in this order."
+          : "These steps start together, in the same folder. None can edit project files: each is read only or writes only its own file."}
       </Text>
     </>
   );

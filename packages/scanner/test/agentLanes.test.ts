@@ -212,6 +212,16 @@ describe("lanes: the scope (F2.5, F2.7, A1, A2)", () => {
     expect(scopeDenial(r2, ".h/a.md", "Edit", { file_path: join(r2, ".h/a.md") })).toBe("This step may only write .h/a.md");
   });
 
+  test("Bug 4 a scope file that is itself a link says so, not that the folder is one", () => {
+    const r = repo();
+    mkdirSync(join(r, "lib"));
+    writeFileSync(join(r, "lib/data.ts"), "export const d = 1;\n");
+    mkdirSync(join(r, ".handoff/t"), { recursive: true });
+    symlinkSync("../../lib/data.ts", join(r, ".handoff/t/b.md"));
+    expect(scopeDenial(r, ".handoff/t/b.md", "Write", { file_path: join(r, ".handoff/t/b.md") })).toBe(".handoff/t/b.md is a link: this step can't write");
+    expect(scopeDenial(r, ".handoff/t/b.md", "Write", { file_path: join(r, "lib/data.ts") })).toBe(".handoff/t/b.md is a link: this step can't write");
+  });
+
   test("A2 the hook: the tool checked inside, denies with the reason, never throws", async () => {
     const r = repo();
     const hook = scopeHook(r, ".handoff/a.md");

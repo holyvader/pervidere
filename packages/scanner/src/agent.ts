@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { accessSync, constants, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { AGENT_MODES, type AgentEvent, type AgentMode, type AgentStatus, type AgentTodo, type Snapshot } from "@rae/schema";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
@@ -404,7 +404,11 @@ export function scopeDenial(cwd: string, scope: string, tool: string, input: unk
     if (!guarded(cwd)) return opts.configRoot !== undefined && guarded(opts.configRoot) ? reason : undefined;
     const lexScope = join(folder, scope);
     const realScope = realDeep(lexScope);
-    if (fold(realScope) !== fold(lexScope)) return "The handoff folder is a link: this step can't write";
+    if (fold(realScope) !== fold(lexScope)) {
+      // which one is the link: the scope itself (its folder is real), or a folder above it
+      const up = dirname(lexScope);
+      return fold(realDeep(up)) === fold(up) ? `${scope} is a link: this step can't write` : "The handoff folder is a link: this step can't write";
+    }
     return inside(realScope, real) ? undefined : reason;
   } catch {
     return reason;

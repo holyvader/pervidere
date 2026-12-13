@@ -22,31 +22,12 @@ import { removeTrees } from "../scanner/src/git.ts";
 import { parseHistory, readHistory, writeHistory } from "../scanner/src/agentHistory.ts";
 import { upgradeIndex } from "../scanner/src/snapshotIndex.ts";
 import { followProject } from "../scanner/src/watch.ts";
+import { readBody, TOO_LARGE } from "./readBody.ts";
 import { SCAN_VERSION } from "../scanner/src/version.ts";
 
 const SOURCE_FILE = /\.(tsx?|jsx?|mjs|cjs|mts|cts)$/;
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "build", "out", "coverage", ".turbo", ".explorer"]);
 
-/** A request's body as text; with `max`, capped while it is read (A23): rejects with `TOO_LARGE`. */
-function readBody(req: IncomingMessage, max = Infinity): Promise<string> {
-  return new Promise((ok, fail) => {
-    if (Number(req.headers["content-length"] ?? 0) > max) return fail(new Error(TOO_LARGE));
-    let data = "";
-    let n = 0;
-    req.on("data", (c: Buffer) => {
-      n += c.length;
-      if (n > max) {
-        req.removeAllListeners("data");
-        req.resume();
-        return fail(new Error(TOO_LARGE));
-      }
-      data += c;
-    });
-    req.on("end", () => ok(data));
-    req.on("error", fail);
-  });
-}
-const TOO_LARGE = "Request body too large";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 

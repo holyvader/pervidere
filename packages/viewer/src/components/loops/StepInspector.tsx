@@ -1,0 +1,239 @@
+import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, Select, SwitchField, Text, Textarea, textPx } from "@rae/design-system";
+import { IconEdit, IconRelations, IconRemove, IconWarning } from "@rae/design-system/icons";
+import type { LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
+import { useRef, useState } from "react";
+import { useAgent } from "../../lib/agent.ts";
+import { agentOptions, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";
+import { useLoop } from "../../lib/agentLoop.ts";
+import { reverseProblem, useLoopEditor } from "../../lib/loopEditor.ts";
+import { INSTRUCTIONS_MAX, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
+import { useScripts } from "../../lib/scripts.ts";
+import { EntryEditor } from "../agent/Library.tsx";
+import { removeStepAndFocus } from "./removeStep.ts";
+
+/*
+ * The side pane's lower part: the loop's own form (nothing selected), a step's form (role picker with
+ * Edit role, extra instructions, verdict words, the file it writes, its connections), or the Edit
+ * role pane (the Library's own form in place of the inspector, A9).
+ */
+
+const WHENS: LoopWhen[] = ["always", "pass", "fail"];
+const LIMITS = [{ value: "", label: "No limit" }, ...Array.from({ length: LOOP_MAX }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))];
+const ROUNDS = Array.from({ length: LOOP_MAX }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
+const Label = ({ children }: { children: string }) => (
+  <Text textStyle="panelLabel" color="fg.muted" mt="1">
+    {children}
+  </Text>
+);
+
+export function StepInspector({ graph, problems }: { graph: LoopGraph; problems: LoopProblem[] }) {
+  const selected = useLoopEditor((s) => s.selected);
+  const pane = useLoopEditor((s) => s.pane);
+  const node = graph.nodes.find((n) => n.id === selected);
+  const editButton = useRef<HTMLSpanElement>(null);
+  const [role, setRole] = useState<FormState>();
+  if (pane === "role" && node?.kind === "agent" && role)
+    return (
+      <>
+        <PanelBar label="Edit role" />
+        <Text px="4" pt="3" fontWeight="medium">
+          {role.create ? `New project role from ${node.agent}` : `Edit ${role.name}`}
+        </Text>
+        <EntryEditor
+          form={role}
+          disabled={false}
+          onSaved={(name) => role.create && useLoopEditor.getState().patchStep(node.id, { agent: name })}
+          setForm={(f) => {
+            if (f) return setRole(f);
+            setRole(undefined);
+            useLoopEditor.getState().setPane("step");
+            requestAnimationFrame(() => editButton.current?.querySelector("button")?.focus());
+          }}
+        />
+      </>
+    );
+  if (!node) return <LoopForm graph={graph} />;
+  const ed = useLoopEditor.getState();
+  const patch = (p: Partial<LoopNode>) => ed.patchStep(node.id, p);
+  const own = problems.filter((p) => p.node === node.id);
+  return (
+    <>
+      <PanelBar label="Step" />
+      <Flex as="form" role="form" aria-label={`Step ${node.label}`} direction="column" gap="2" p="3" onSubmit={(e) => e.preventDefault()}>
+        <FormField label="Name">
+          <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
+        </FormField>
+        {node.kind === "agent" && <AgentFields node={node} graph={graph} editButton={editButton} onEdit={setRole} />}
+        {node.kind === "script" && <ScriptField node={node} />}
+        {node.kind === "human" && (
+          <FormField label="What to ask" hint="Shown on the card when the loop pauses.">
+            <Textarea size="sm" rows={4} value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />
+          </FormField>
+        )}
+        {node.kind !== "end" && <Connections graph={graph} node={node} />}
+        <Flex gap="2" mt="1">
+          <Button size="xs" variant="outline" disabled={node.kind === "end" || node.kind === "human" || graph.start === node.id} onClick={() => ed.setStart(node.id)}>
+            Start here
+          </Button>
+          <Button size="xs" variant="outline" color="diff.removed.fg" onClick={() => removeStepAndFocus(node.id)}>
+            Remove step
+          </Button>
+        </Flex>
+        {own.length > 0 && (
+          <Box role="group" aria-label="Problems">
+            <Label>Problems</Label>
+            {own.map((p, i) => (
+              <Flex key={i} gap="1.5" align="flex-start" fontSize={textPx(12)}>
+                <Box pt="0.5" color={p.level === "error" ? "diff.removed.fg" : "diff.changed.fg"}>
+                  <IconWarning size={12} />
+                </Box>
+                <Text>{p.message}</Text>
+              </Flex>
+            ))}
+          </Box>
+        )}
+      </Flex>
+    </>
+  );
+}
+
+/** Nothing selected: the loop's own fields. */
+function LoopForm({ graph }: { graph: LoopGraph }) {
+  const ed = useLoopEditor.getState();
+  return (
+    <>
+      <PanelBar label="Loop" />
+      <Flex direction="column" gap="2" p="3">
+        <FormField label="Description">
+          <Input size="sm" value={graph.description ?? ""} maxLength={200} onChange={(e) => ed.patchLoop({ description: e.target.value.replace(/[\r\n]/g, " ") || undefined })} />
+        </FormField>
+        <FormField label="Rounds per step" hint="How many times one step may run in a run.">
+          <Select size="sm" label="Rounds per step" value={String(graph.max)} onValueChange={(v) => ed.patchLoop({ max: Number(v) })} options={ROUNDS} />
+        </FormField>
+        <FormField label="Handoff folder" hint="Steps write their files here. Empty: none.">
+          <Input size="sm" fontFamily="mono" placeholder={`.handoff/${graph.name}`} value={graph.handoff ?? ""} onChange={(e) => ed.patchLoop({ handoff: e.target.value.trim() || undefined })} />
+        </FormField>
+      </Flex>
+    </>
+  );
+}
+
+function AgentFields({ node, graph, editButton, onEdit }: { node: Extract<LoopNode, { kind: "agent" }>; graph: LoopGraph; editButton: React.RefObject<HTMLSpanElement | null>; onEdit: (f: FormState) => void }) {
+  const lib = useLibrary((s) => s.lib);
+  const root = useLibrary((s) => s.root);
+  const turn = useAgent((s) => s.running);
+  const looping = useLoop((s) => s.running);
+  const busy = turn || looping;
+  const def = lib?.agents.find((a) => a.name === node.agent && !a.invalid);
+  const patch = (p: Partial<LoopNode>) => useLoopEditor.getState().patchStep(node.id, p);
+  const reason = !node.agent ? "Default has no role file to edit" : !def ? "This role isn't in the Library" : busy ? "Claude is working: edit roles when it's done" : undefined;
+  const [pass, setPass] = useState(node.verdict?.pass ?? "");
+  const [fail, setFail] = useState(node.verdict?.fail ?? "");
+  const [was, setWas] = useState(node.id);
+  if (was !== node.id) {
+    setWas(node.id);
+    setPass(node.verdict?.pass ?? "");
+    setFail(node.verdict?.fail ?? "");
+  }
+  const words = (p: string, f: string) => {
+    setPass(p);
+    setFail(f);
+    // both filled: the step's words; both empty: the default; one empty: a problem until fixed
+    patch({ verdict: p || f ? { pass: p, fail: f } : undefined });
+  };
+  const reload = () => root && void useLibrary.getState().load(root, true);
+  return (
+    <>
+      <FormField label="Role" hint={def?.model ? `Model: ${def.model} (set in the role)` : undefined}>
+        <Flex gap="1" align="center" onPointerDownCapture={reload}>
+          <Box flex="1">
+            <Select size="sm" label="Role" value={node.agent} onValueChange={(v) => patch({ agent: v })} options={agentOptions(lib, node.agent, (n) => `${n} (missing)`)} />
+          </Box>
+          <span ref={editButton} title={reason} data-reason={reason ?? ""}>
+            <ActionIconButton
+              label="Edit role"
+              icon={<IconEdit />}
+              size="xs"
+              disabled={!!reason}
+              onClick={() => {
+                if (!def) return;
+                onEdit(formOf(def, def.source !== "project"));
+                useLoopEditor.getState().setPane("role");
+              }}
+            />
+          </span>
+        </Flex>
+      </FormField>
+      <FormField label="Extra instructions for this step" hint={`${node.instructions.length.toLocaleString("en-US")} / 8,000`} error={node.instructions.length > INSTRUCTIONS_MAX ? "Instructions: up to 8,000 characters." : undefined}>
+        <Textarea size="sm" rows={6} fontFamily="mono" fontSize={textPx(12)} value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />
+      </FormField>
+      <FormField label="Verdict words" hint="The reply ends with VERDICT: <word>. Both empty: DONE / CHANGES.">
+        <Flex gap="2">
+          <Input size="sm" aria-label="Passes on" placeholder="DONE" value={pass} onChange={(e) => words(e.target.value.toUpperCase(), fail)} />
+          <Input size="sm" aria-label="Fails on" placeholder="CHANGES" value={fail} onChange={(e) => words(pass, e.target.value.toUpperCase())} />
+        </Flex>
+      </FormField>
+      {/* shown while a step still writes a file, even with no handoff folder: it can always be cleared (N7) */}
+      {(graph.handoff || node.writes !== undefined) && (
+        <FormField label="Writes file" hint={graph.handoff ? `In ${graph.handoff}. {round} becomes the round.` : "Needs a handoff folder (set it on the loop), or clear it."}>
+          <Input size="sm" fontFamily="mono" placeholder="spec-v{round}.md" value={node.writes ?? ""} onChange={(e) => patch({ writes: e.target.value.trim() || undefined })} />
+        </FormField>
+      )}
+      <SwitchField label="Can't edit files" hint="Runs read only (Ask mode). It can't write a file." checked={!!node.readOnly} onCheckedChange={(on) => patch({ readOnly: on || undefined })} />
+      <SwitchField label="Start fresh each round" hint="A new session every round, no memory of earlier rounds." checked={!!node.fresh} onCheckedChange={(on) => patch({ fresh: on || undefined })} />
+    </>
+  );
+}
+
+function ScriptField({ node }: { node: Extract<LoopNode, { kind: "script" }> }) {
+  const scripts = Object.keys(useScripts((s) => s.info?.scripts) ?? {});
+  const options = [...(node.script && !scripts.includes(node.script) ? [{ value: node.script, label: `${node.script} (missing)` }] : []), ...scripts.map((s) => ({ value: s, label: s }))];
+  return (
+    <FormField label="Script">
+      <Select size="sm" label="Script" placeholder="Pick a script" value={node.script} onValueChange={(v) => useLoopEditor.getState().patchStep(node.id, { script: v })} options={options} />
+    </FormField>
+  );
+}
+
+/** Connections from this step (A10): the keyboard way to connect, turn around and limit them. */
+function Connections({ graph, node }: { graph: LoopGraph; node: LoopNode }) {
+  const ed = useLoopEditor.getState();
+  const out = graph.edges.filter((e) => e.from === node.id);
+  const targets = graph.nodes.filter((n) => n.id !== node.id && !out.some((e) => e.to === n.id));
+  const free = WHENS.filter((w) => !out.some((e) => e.when === w));
+  const [to, setTo] = useState("");
+  const [when, setWhen] = useState<LoopWhen | "">("");
+  const pickTo = to && targets.some((n) => n.id === to) ? to : (targets[0]?.id ?? "");
+  const pickWhen = when && free.includes(when) ? when : (free[0] ?? "always");
+  const label = (id: string) => graph.nodes.find((n) => n.id === id)?.label ?? id;
+  return (
+    <Box role="group" aria-label="Connections from this step">
+      <Label>Connections from this step</Label>
+      {out.map((e) => {
+        const why = reverseProblem(graph, e.id);
+        return (
+          <Flex key={e.id} gap="1" align="center" mt="1" fontSize={textPx(12)}>
+            <Text fontFamily="mono" flex="1" truncate title={label(e.to)}>
+              → {label(e.to)}
+            </Text>
+            <Select size="xs" width="92px" label={`When to ${label(e.to)}`} value={e.when} onValueChange={(v) => ed.setWhen(e.id, v as LoopWhen)} options={WHENS.map((w) => ({ value: w, label: whenWords(node.kind, w) + (w !== e.when && out.some((x) => x.when === w) ? " (used)" : ""), disabled: w !== e.when && out.some((x) => x.when === w) }))} />
+            <Select size="xs" width="84px" label={`Limit to ${label(e.to)}`} value={e.max ? String(e.max) : ""} onValueChange={(v) => ed.setLimit(e.id, v ? Number(v) : undefined)} options={LIMITS} />
+            <span title={why}>
+              <ActionIconButton label={`Reverse: ${label(e.to)} → ${label(e.from)}`} icon={<IconRelations />} size="2xs" disabled={!!why} onClick={() => ed.reverse(e.id)} />
+            </span>
+            <ActionIconButton label={`Remove connection to ${label(e.to)}`} icon={<IconRemove />} size="2xs" onClick={() => ed.removeConnection(e.id)} />
+          </Flex>
+        );
+      })}
+      {targets.length > 0 && free.length > 0 && (
+        <Flex gap="1" align="center" mt="1.5">
+          <Select size="xs" label="To" value={pickTo} onValueChange={setTo} options={targets.map((n) => ({ value: n.id, label: n.label }))} />
+          <Select size="xs" width="120px" label="When" value={pickWhen} onValueChange={(v) => setWhen(v as LoopWhen)} options={free.map((w) => ({ value: w, label: whenWords(node.kind, w) }))} />
+          <Button size="xs" variant="outline" onClick={() => pickTo && ed.connect(node.id, pickTo, pickWhen)}>
+            Add
+          </Button>
+        </Flex>
+      )}
+    </Box>
+  );
+}

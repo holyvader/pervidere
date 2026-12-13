@@ -3,8 +3,9 @@ import { IconBack, IconCopy, IconEdit, IconPlus, IconTrash } from "@rae/design-s
 import type { AgentDef, SkillDef } from "@rae/schema";
 import { useEffect, useState } from "react";
 import { MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
-import { type EntryForm, LibraryError, NAME_RE, useLibrary } from "../../lib/agentLibrary.ts";
+import { type FormState, formOf, LibraryError, NAME_RE, useLibrary } from "../../lib/agentLibrary.ts";
 import { useExplorer } from "../../store.ts";
+import { LoopList, NewLoopForm } from "./LoopList.tsx";
 
 /*
  * Agents & skills (the Claude panel's header button; opens like History, with a back arrow): the
@@ -13,16 +14,11 @@ import { useExplorer } from "../../store.ts";
  * project's deny-list, sent as `skillsOff`) and Use (puts `/<name> ` in the composer).
  */
 
-type Tab = "agents" | "skills";
+type Tab = "agents" | "skills" | "loops";
 const SOURCE_COLOR: Record<string, string> = { builtin: "kind.module.fg", project: "accent.fg", user: "kind.hook.fg" };
 const SOURCE_LABEL: Record<string, string> = { builtin: "built-in", project: "project", user: "user" };
 
 const MODEL_OPTIONS = [{ value: "", label: "Default" }, ...MODEL_CHOICES.map((m) => ({ value: m, label: m[0]!.toUpperCase() + m.slice(1) }))];
-
-interface FormState extends EntryForm {
-  locked: string[];
-  toolsText: string;
-}
 
 export function Library() {
   const root = useExplorer((s) => s.snapshot?.rootDir);
@@ -30,36 +26,26 @@ export function Library() {
   const loading = useLibrary((s) => s.loading);
   const error = useLibrary((s) => s.error);
   const running = useAgent((s) => s.running);
-  const [tab, setTab] = useState<Tab>("agents");
   const [form, setForm] = useState<FormState>();
+  const [making, setMaking] = useState(false);
+  // the tab is set by whoever opens the Library (showLibrary's tab): nothing is written to a store during render (N6)
+  const tab: Tab = useAgent((s) => s.libraryTab);
+  const setTab = (libraryTab: Tab) => useAgent.setState({ libraryTab });
   useEffect(() => {
     if (root) void useLibrary.getState().load(root, true);
   }, [root]);
 
   const startNew = () => setForm({ kind: tab === "agents" ? "agent" : "skill", create: true, name: "", description: "", prompt: "", model: "", toolsText: "", locked: [] });
-  const edit = (e: AgentDef | SkillDef, create: boolean) =>
-    setForm({
-      kind: "prompt" in e ? "agent" : "skill",
-      create,
-      // an edit writes the file it was listed from, whatever its frontmatter name says
-      ...(create ? {} : { id: e.id ?? e.name }),
-      name: e.name,
-      description: e.description,
-      prompt: "prompt" in e ? e.prompt : (e.body ?? ""),
-      model: "model" in e && e.model ? e.model : "",
-      toolsText: "tools" in e && e.tools ? e.tools.join(", ") : "",
-      // a duplicate is a new file: what was locked in the old one is written as the form has it
-      locked: create ? [] : ("locked" in e ? (e.locked ?? []) : []),
-    });
+  const edit = (e: AgentDef | SkillDef, create: boolean) => setForm(formOf(e, create));
 
   return (
     <Flex direction="column" flex="1" minH="0" aria-label="Agents and skills" role="region">
       <Flex align="center" gap="2" px="3" py="2" borderBottomWidth="1px" borderColor="border.muted" flexShrink={0}>
-        <ActionIconButton label={form ? "Back to the list" : "Back to the conversation"} icon={<IconBack />} size="2xs" color="fg.subtle" onClick={() => (form ? setForm(undefined) : useAgent.getState().showLibrary(false))} />
+        <ActionIconButton label={form || making ? "Back to the list" : "Back to the conversation"} icon={<IconBack />} size="2xs" color="fg.subtle" onClick={() => (form ? setForm(undefined) : making ? setMaking(false) : useAgent.getState().showLibrary(false))} />
         <Text fontWeight="medium" flex="1" truncate>
-          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : "Agents & skills"}
+          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : making ? "New loop" : "Agents & skills"}
         </Text>
-        {!form && (
+        {!form && !making && (
           <>
             <SegmentedControl
               label="Show"
@@ -68,10 +54,11 @@ export function Library() {
               options={[
                 { value: "agents", label: "Agents" },
                 { value: "skills", label: "Skills" },
+                { value: "loops", label: "Loops" },
               ]}
             />
-            <Button size="2xs" variant="outline" disabled={running} onClick={startNew}>
-              <IconPlus size={12} /> {tab === "agents" ? "New agent" : "New skill"}
+            <Button size="2xs" variant="outline" disabled={running && tab !== "loops"} onClick={() => (tab === "loops" ? setMaking(true) : startNew())}>
+              <IconPlus size={12} /> {tab === "agents" ? "New agent" : tab === "skills" ? "New skill" : "New loop"}
             </Button>
           </>
         )}
@@ -79,6 +66,10 @@ export function Library() {
       <Box flex="1" minH="0" overflowY="auto">
         {form ? (
           <EntryEditor form={form} setForm={setForm} disabled={running} />
+        ) : making ? (
+          <NewLoopForm onDone={() => setMaking(false)} />
+        ) : tab === "loops" ? (
+          <LoopList />
         ) : error ? (
           <Box p="3">
             <Alert status="error" title="Couldn't read the agents and skills">
@@ -218,7 +209,8 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
 
 const NAME_HINT = "Lowercase letters, digits and dashes, starting with a letter or digit.";
 
-function EntryEditor({ form, setForm, disabled }: { form: FormState; setForm: (f: FormState | undefined) => void; disabled: boolean }) {
+/** The Library's agent / skill form; also the loop editor's Edit role pane (`onSaved` before it closes). */
+export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormState; setForm: (f: FormState | undefined) => void; disabled: boolean; onSaved?: (name: string) => void }) {
   const [nameError, setNameError] = useState<string>();
   const [saveError, setSaveError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -244,6 +236,7 @@ function EntryEditor({ form, setForm, disabled }: { form: FormState; setForm: (f
         prompt: form.prompt,
         ...(agent ? { model: form.locked.includes("model") ? undefined : form.model, ...(form.locked.includes("tools") ? {} : { tools }) } : {}),
       });
+      onSaved?.(form.name);
       setForm(undefined);
     } catch (e) {
       const status = e instanceof LibraryError ? e.status : 0;

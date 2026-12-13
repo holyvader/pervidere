@@ -1,0 +1,191 @@
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { LoopGraph } from "@rae/schema";
+import { agentFromText } from "../src/agentLibrary.ts";
+import { LOOP_FILE_MAX, loopsRequest, parseLoop } from "../src/agentLoops.ts";
+
+const base = realpathSync(mkdtempSync(join(tmpdir(), "rae-loops-")));
+afterAll(() => rmSync(base, { recursive: true, force: true }));
+let proj: string;
+let k = 0;
+beforeEach(() => {
+  proj = join(base, `p${k++}`);
+  mkdirSync(proj);
+});
+
+const graph = (extra: Partial<LoopGraph> = {}): LoopGraph => ({
+  version: 1,
+  name: "pipe",
+  max: 5,
+  layout: "LR",
+  start: "dev",
+  handoff: ".handoff/t",
+  nodes: [
+    { id: "dev", kind: "agent", label: "dev", agent: "developer", instructions: "Do it\nwell", fresh: true, verdict: { pass: "APPROVED", fail: "NEEDS CHANGES" }, writes: "spec-v{round}.md", x: 0, y: 0 },
+    { id: "ok", kind: "human", label: "ok?", instructions: "Approve?", x: 220, y: 0 },
+    { id: "check", kind: "script", label: "check", script: "test", x: 440, y: 0 },
+    { id: "done", kind: "end", label: "done", x: 660, y: 0 },
+  ],
+  edges: [
+    { id: "e1", from: "dev", to: "ok", when: "always" },
+    { id: "e2", from: "ok", to: "dev", when: "fail", max: 2 },
+    { id: "e3", from: "ok", to: "check", when: "pass" },
+    { id: "e4", from: "check", to: "done", when: "pass" },
+  ],
+  ...extra,
+});
+const post = (sub: string, body: unknown, ctx = {}, type = "application/json") => loopsRequest(sub, "POST", new URLSearchParams(), type, body, ctx);
+const save = (g: unknown, create = true, ctx = {}) => post("/save", { path: proj, create, graph: g }, ctx);
+const list = () => loopsRequest("", "GET", new URLSearchParams({ path: proj }), "", undefined).body as { loops: { name: string; steps?: number; graph?: LoopGraph; invalid?: string }[] };
+const err = (a: { body: unknown }) => (a.body as { error: string }).error;
+
+describe("save and list (F2.1)", () => {
+  test("the same graph back, canonical JSON with a final newline, steps = non-end nodes", () => {
+    expect(save(graph()).status).toBe(200);
+    const file = join(proj, ".claude", "loops", "pipe.json");
+    const text = readFileSync(file, "utf8");
+    expect(text).toBe(`${JSON.stringify(graph(), null, 2)}\n`);
+    expect(list().loops).toEqual([{ name: "pipe", steps: 3, graph: graph() }]);
+    expect(list().loops[0]!.graph!.edges[1]!.max).toBe(2);
+  });
+  test("an unknown field is dropped; an empty loop saves", () => {
+    expect(save({ ...graph(), extra: 1, nodes: [{ ...graph().nodes[0], evil: true }], edges: [] }).status).toBe(200);
+    const text = readFileSync(join(proj, ".claude", "loops", "pipe.json"), "utf8");
+    expect(text).not.toContain("extra");
+    expect(text).not.toContain("evil");
+    expect(save({ ...graph({ name: "empty", start: "", nodes: [], edges: [] }) }).status).toBe(200);
+  });
+  test("a missing folder is an empty list", () => {
+    expect(list()).toEqual({ loops: [] });
+  });
+});
+
+describe("refusals (F2.2)", () => {
+  test("names, type, method, exists, missing, unknown root", () => {
+    for (const name of ["../x", "a/b", ".x", "Upper", "a".repeat(65)]) expect(save(graph({ name })).status).toBe(400);
+    expect(post("/save", { path: proj, create: true, graph: graph() }, {}, "text/plain").status).toBe(415);
+    expect(loopsRequest("/save", "GET", new URLSearchParams(), "", undefined).status).toBe(405);
+    expect(loopsRequest("", "POST", new URLSearchParams(), "application/json", {}).status).toBe(405);
+    expect(post("/save", undefined).status).toBe(400);
+    expect(save(graph()).status).toBe(200);
+    expect(save(graph()).status).toBe(409);
+    expect(err(save(graph()))).toBe("A loop named pipe already exists");
+    expect(save(graph({ name: "gone" }), false).status).toBe(404);
+    expect(post("/delete", { path: proj, name: "gone" }).status).toBe(404);
+    expect(save(graph({ name: "other" }), true, { knownRoot: () => false }).status).toBe(400);
+    expect(existsSync(join(proj, ".claude", "loops", "other.json"))).toBe(false);
+    expect(save(graph({ name: "other" }), true, { knownRoot: (r: string) => r === proj }).status).toBe(200);
+  });
+});
+
+describe("links (F2.3)", () => {
+  test(".claude or .claude/loops as a link to an outside folder: refused, nothing written there", () => {
+    const outside = join(base, `out${k}`);
+    mkdirSync(outside);
+    symlinkSync(outside, join(proj, ".claude"));
+    expect(save(graph()).status).toBe(400);
+    expect(readdirSync(outside)).toEqual([]);
+    rmSync(join(proj, ".claude"));
+    mkdirSync(join(proj, ".claude"));
+    symlinkSync(outside, join(proj, ".claude", "loops"));
+    expect(save(graph()).status).toBe(400);
+    expect(readdirSync(outside)).toEqual([]);
+  });
+  test("the target file as a link: refused for save and delete, its target unchanged", () => {
+    const outside = join(base, `target${k}.json`);
+    writeFileSync(outside, "keep");
+    mkdirSync(join(proj, ".claude", "loops"), { recursive: true });
+    symlinkSync(outside, join(proj, ".claude", "loops", "pipe.json"));
+    expect(save(graph(), false).status).toBe(400);
+    expect(save(graph(), true).status).toBe(400);
+    expect(post("/delete", { path: proj, name: "pipe" }).status).toBe(400);
+    expect(readFileSync(outside, "utf8")).toBe("keep");
+  });
+});
+
+describe("limits (F2.4)", () => {
+  const bad = (g: unknown) => {
+    const a = save(g);
+    expect(a.status).toBe(400);
+    return err(a);
+  };
+  test("each field broken by one names it", () => {
+    const n0 = graph().nodes[0]!;
+    expect(bad(graph({ nodes: [{ ...n0, label: "a\u0007b" }, ...graph().nodes.slice(1)] }))).toMatch(/label/);
+    expect(bad(graph({ nodes: [{ ...n0, label: "x".repeat(61) }, ...graph().nodes.slice(1)] }))).toMatch(/label/);
+    expect(bad(graph({ nodes: [{ ...n0, x: Number.NaN }, ...graph().nodes.slice(1)] }))).toMatch(/x \/ y/);
+    expect(bad(graph({ nodes: [{ ...n0, y: 100001 }, ...graph().nodes.slice(1)] }))).toMatch(/x \/ y/);
+    expect(bad(graph({ nodes: [{ ...n0, instructions: "x".repeat(8001) } as never, ...graph().nodes.slice(1)] }))).toMatch(/instructions/);
+    for (const handoff of ["../x", "/abs", "a/../b"]) expect(bad(graph({ handoff }))).toMatch(/^handoff/);
+    for (const handoff of [".claude", "a/.git", "node_modules/x"]) expect(bad(graph({ handoff }))).toBe("handoff: not inside .git, .claude or node_modules");
+    // Case-insensitive file systems (macOS): .GIT is .git.
+    for (const handoff of [".Git", ".GIT/hooks", ".CLAUDE", ".Claude/agents", "Node_Modules", "a/.GiT"]) expect(bad(graph({ handoff }))).toBe("handoff: not inside .git, .claude or node_modules");
+    expect(bad(graph({ nodes: [{ ...n0, writes: "a/b.md" } as never, ...graph().nodes.slice(1)] }))).toMatch(/writes/);
+    expect(bad(graph({ nodes: [{ ...n0, verdict: { pass: "done", fail: "NO" } } as never, ...graph().nodes.slice(1)] }))).toMatch(/verdict/);
+    expect(bad(graph({ nodes: [{ ...n0, verdict: { pass: "SAME", fail: "SAME" } } as never, ...graph().nodes.slice(1)] }))).toMatch(/verdict/);
+    for (const max of [0, 11]) expect(bad(graph({ edges: [{ id: "e1", from: "dev", to: "ok", when: "always", max }] }))).toMatch(/edges\[0\]\.max/);
+    expect(bad(graph({ max: 11 }))).toMatch(/^max/);
+    expect(bad(graph({ description: "two\nlines" }))).toMatch(/description/);
+    expect(bad(graph({ start: "nope" }))).toMatch(/start/);
+    expect(bad(graph({ edges: [{ id: "e1", from: "dev", to: "zz", when: "always" }] }))).toMatch(/edges\[0\]/);
+    expect(typeof parseLoop(graph())).toBe("object");
+  });
+});
+
+describe("reading (F2.5)", () => {
+  test("links and bad names skipped; big files and broken JSON listed as invalid; delete removes one file", () => {
+    expect(save(graph()).status).toBe(200);
+    const dir = join(proj, ".claude", "loops");
+    const outside = join(base, `real${k}.json`);
+    writeFileSync(outside, readFileSync(join(dir, "pipe.json")));
+    symlinkSync(outside, join(dir, "linked.json"));
+    writeFileSync(join(dir, "big.json"), " ".repeat(LOOP_FILE_MAX + 1));
+    writeFileSync(join(dir, "Bad_Name.json"), "{}");
+    writeFileSync(join(dir, "broken.json"), "{");
+    const names = list().loops.map((l) => [l.name, l.invalid ?? "ok"]);
+    expect(names).toEqual([
+      ["big", "larger than 64 KB"],
+      ["broken", "not valid JSON"],
+      ["pipe", "ok"],
+    ]);
+    expect(post("/delete", { path: proj, name: "pipe" }).status).toBe(200);
+    expect(existsSync(join(dir, "pipe.json"))).toBe(false);
+    expect(existsSync(dir)).toBe(true);
+  });
+});
+
+describe("code-review fixes", () => {
+  test("S1: a loop over 64 KB in UTF-8 (but not in UTF-16 units) is refused, and an oversized file is listed, never invisible", () => {
+    const n0 = graph().nodes[0]!;
+    const nodes = Array.from({ length: 7 }, (_, i) => ({ ...n0, id: `s${i}`, label: `s${i}`, instructions: "ą".repeat(8000) }));
+    const big = graph({ name: "big", start: "s0", nodes, edges: [] } as never);
+    const a = save(big);
+    expect(a.status).toBe(400);
+    expect(err(a)).toBe("The loop is larger than 64 KB");
+    expect(list().loops).toEqual([]);
+    mkdirSync(join(proj, ".claude", "loops"), { recursive: true });
+    writeFileSync(join(proj, ".claude", "loops", "big.json"), "ą".repeat(LOOP_FILE_MAX));
+    expect(list().loops).toEqual([{ name: "big", invalid: "larger than 64 KB" }]);
+  });
+  test("N1: duplicate connection ids are refused", () => {
+    const e = graph().edges;
+    const a = save(graph({ edges: [e[0]!, { ...e[1]!, id: "e1" }] }));
+    expect(a.status).toBe(400);
+    expect(err(a)).toBe('edges[1].id: "e1" is used twice');
+  });
+  test("N3: a control character in instructions gets its own message", () => {
+    const n0 = graph().nodes[0]!;
+    const a = save(graph({ nodes: [{ ...n0, instructions: "a\x1bb" } as never, ...graph().nodes.slice(1)] }));
+    expect(err(a)).toBe("nodes[0].instructions: no control characters other than tab and newline");
+    const b = save(graph({ nodes: [{ ...n0, instructions: "x".repeat(8001) } as never, ...graph().nodes.slice(1)] }));
+    expect(err(b)).toBe("nodes[0].instructions: up to 8000 characters");
+  });
+});
+
+describe("the fable model (A35)", () => {
+  test("a role with model fable isn't locked", () => {
+    expect(agentFromText("---\nmodel: fable\n---\n", "a", "project").locked).toBeUndefined();
+  });
+});

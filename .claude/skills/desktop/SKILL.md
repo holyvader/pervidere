@@ -98,6 +98,9 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   and of `~/.claude` (read-only), plus four built-ins passed as `agents`; POST /library/save | /library/delete
   write only inside the project's `.claude/` (names `^[a-z0-9][a-z0-9-]{0,63}$`, no symlinks on the path, create
   via O_EXCL + link → 409 when it exists, 409 while Claude works). Both servers call the same handler.
+- Loop graphs (`scanner/src/agentLoops.ts`, `loopsRequest`): GET /api/agent/loops?path= lists the project's
+  `.claude/loops/*.json`; POST /api/agent/loops/save | /loops/delete write them (the isTrusted gate, 128 KB body →
+  413, known project roots only, no links, canonical JSON). Both servers call the same handler.
 - **Claude threads** (`scanner/src/threads.ts`, `threadsRequest`; both servers call it): GET /api/threads?path=
   (Main + the project's records, `self` when the path is a thread's worktree), POST /api/threads {path, title,
   isolated} (≤ 12; isolated → branch `rae/<slug>-<id6>` + a locked linked worktree under the app data's

@@ -17,6 +17,7 @@
     "test",
     "e2e",
     "vite.config.ts",
-    "vite-plugin-snapshots.ts"
+    "vite-plugin-snapshots.ts",
+    "readBody.ts"
   ]
 }

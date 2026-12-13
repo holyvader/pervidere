@@ -11,7 +11,8 @@
     "e2e:debug": "bun e2e/previewDebug.ts",
     "e2e:server-debug": "bun e2e/serverDebug.ts",
     "bench": "bun e2e/bench.ts",
-    "e2e:plugins": "bun e2e/plugins.ts"
+    "e2e:plugins": "bun e2e/plugins.ts",
+    "e2e:loops": "bun e2e/loops.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

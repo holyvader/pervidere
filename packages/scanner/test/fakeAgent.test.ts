@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentStatus, answerPermission, findClaude, runAgent, stopAgent, type AgentEvent } from "../src/agent.ts";
-import { echoOptions, fakeAgentOn, parseDirectives, promptTurn, safeFakePath } from "../src/fakeAgent.ts";
+import { echoOptions, echoPrompt, fakeAgentOn, parseDirectives, promptTurn, safeFakePath } from "../src/fakeAgent.ts";
 
 let dir: string;
 beforeAll(() => {
@@ -160,6 +160,24 @@ describe("directives", () => {
   test("verdict, with turn=N", async () => {
     expect(texts(await turn("[[verdict changes turn=1]] [[verdict done turn=2]]")).at(-1)).toBe("VERDICT: CHANGES\n- fix it");
     expect(texts(await turn("Review round 2 [[verdict changes turn=1]] [[verdict done turn=2]]")).at(-1)).toBe("VERDICT: DONE");
+  });
+
+  test("loop graph steps: Round N of, say, echo, fail", async () => {
+    expect(promptTurn('Round 3 of 5 · step "x" of the loop "y".')).toBe(3);
+    expect(promptTurn("Iteration 2 of 5")).toBe(2);
+    expect(texts(await turn("[[say a b]]")).at(-1)).toBe("a b");
+    expect(texts(await turn("Round 1 of 5 [[say VERDICT: NOT DONE turn=2]]")).at(-1)).toMatch(/^fake-options/);
+    expect(texts(await turn("Round 2 of 5 [[say VERDICT: NOT DONE turn=2]]")).at(-1)).toBe("VERDICT: NOT DONE");
+    const echoed = texts(await turn("Hi [[echo]] End with `VERDICT: DONE`.")).at(-1)!;
+    expect(echoed.startsWith("fake-prompt ")).toBe(true);
+    expect(echoed).not.toContain("[[");
+    expect(echoed).not.toContain("VERDICT:");
+    expect(JSON.parse(echoed.slice("fake-prompt ".length))).toBe("Hi [ [echo]] End with `VERDICT - DONE`.");
+    expect(echoPrompt("[[x]]")).toBe('fake-prompt "[ [x]]"');
+    const failed = await turn("[[fail]] [[say never]]");
+    const result = failed.find((e) => e.type === "result");
+    expect(result && result.type === "result" && result.ok).toBe(false);
+    expect(texts(failed)).not.toContain("never");
   });
 
   test("sleep ends on stop", async () => {

@@ -56,7 +56,7 @@ const same = (a?: { root: string; thread: string }, b?: { root: string; thread: 
 /** The pure state of a thread (F2.2.a). */
 export function threadState(c: Pick<Conversation, "items">, running: boolean): ThreadState {
   const items = c.items;
-  if (items.some((it) => it.kind === "permission" && it.state === "waiting")) return "needs-input";
+  if (items.some((it) => (it.kind === "permission" || it.kind === "checkpoint") && it.state === "waiting")) return "needs-input";
   const lastPlan = items.findLastIndex((it) => it.kind === "plan");
   if (!running && lastPlan >= 0 && !items.slice(lastPlan + 1).some((it) => it.kind === "user")) return "needs-input";
   if (running) return "working";

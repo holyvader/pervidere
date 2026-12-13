@@ -1,0 +1,265 @@
+import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
+import type { LoopEdge, LoopGraph, LoopList, LoopNode } from "@rae/schema";
+import { type Answer, ENTRY_NAME, folders, kindAt, NAME_RE, projectRoot, publish } from "./agentLibrary.ts";
+
+/*
+ * Loop graphs saved in the project (`.claude/loops/<name>.json`): the viewer's loop editor lists, saves
+ * and deletes them through /api/agent/loops*, which both servers route here (`loopsRequest`). The
+ * server checks every field (`parseLoop`), writes its own canonical JSON (never the request's bytes)
+ * through the Library's temp-file + link / rename (`publish`), and walks `.claude/loops` one level at
+ * a time refusing links. Reading opens each file with O_NOFOLLOW and checks it is a regular file.
+ */
+
+/** A save or delete body is read up to this (413 above it, on both servers). */
+export const LOOPS_BODY_MAX = 128 * 1024;
+/** Loop files bigger than this (in bytes) are listed as invalid (and never written). */
+export const LOOP_FILE_MAX = 64 * 1024;
+export const LOOPS_LIST_MAX = 100;
+const PARTS = [".claude", "loops"];
+
+export interface LoopsContext {
+  /** Whether a real path is an indexed project root: writes elsewhere are refused (400). Unset: not checked. */
+  knownRoot?: (root: string) => boolean;
+}
+
+const fail = (status: number, error: string): Answer => ({ status, body: { error } });
+// oxlint-disable-next-line no-control-regex -- deliberately matching control characters
+const CONTROL = /[\0-\x1f\x7f]/;
+// oxlint-disable-next-line no-control-regex -- control characters other than tab, newline and carriage return
+const INSTRUCTIONS_CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/;
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const WORD_RE = /^[A-Z][A-Z ]{0,23}$/;
+const WRITES_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const line = (v: unknown, max: number, empty = false): v is string => typeof v === "string" && v.length <= max && (empty || v.length > 0) && !CONTROL.test(v);
+const coord = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 100000;
+const count = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+
+/** A handoff folder's problem (also the viewer's, lib/loopGraph.ts `handoffProblem`). */
+export function handoffProblem(h: string): string | undefined {
+  const segs = h.split("/");
+  if (h.length > 200 || CONTROL.test(h) || h.startsWith("/") || segs.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === "." || s === "..")) return "handoff: a project-relative folder (letters, digits, . _ -, joined by /)";
+  // Lower-cased: on a case-insensitive file system (macOS) .GIT is .git.
+  const low = segs.map((s) => s.toLowerCase());
+  if ([".git", ".claude", "node_modules"].includes(low[0]!) || low.includes(".git")) return "handoff: not inside .git, .claude or node_modules";
+  return undefined;
+}
+
+function parseNode(v: unknown, i: number): LoopNode | string {
+  const at = `nodes[${i}]`;
+  if (!isObj(v)) return `${at}: an object`;
+  if (typeof v.id !== "string" || !ID_RE.test(v.id)) return `${at}.id: lowercase letters, digits and dashes, up to 32`;
+  if (!line(v.label, 60)) return `${at}.label: one line, up to 60 characters`;
+  if (!coord(v.x) || !coord(v.y)) return `${at}.x / y: numbers up to 100000`;
+  const { id, label } = v;
+  const pos = { x: v.x, y: v.y };
+  if (v.kind === "end") return { id, kind: "end", label, ...pos };
+  if (v.kind === "script") return line(v.script, 200) ? { id, kind: "script", label, script: v.script, ...pos } : `${at}.script: one line, up to 200 characters`;
+  if (typeof v.instructions !== "string" || v.instructions.length > 8000) return `${at}.instructions: up to 8000 characters`;
+  if (INSTRUCTIONS_CONTROL.test(v.instructions)) return `${at}.instructions: no control characters other than tab and newline`;
+  if (v.kind === "human") return { id, kind: "human", label, instructions: v.instructions, ...pos };
+  if (v.kind !== "agent") return `${at}.kind: agent, script, human or end`;
+  if (typeof v.agent !== "string" || (v.agent !== "" && !ENTRY_NAME.test(v.agent))) return `${at}.agent: an agent's name or ""`;
+  if (v.readOnly !== undefined && typeof v.readOnly !== "boolean") return `${at}.readOnly: true or false`;
+  if (v.fresh !== undefined && typeof v.fresh !== "boolean") return `${at}.fresh: true or false`;
+  let verdict: { pass: string; fail: string } | undefined;
+  if (v.verdict !== undefined) {
+    const w = v.verdict;
+    const ok = (x: unknown): x is string => typeof x === "string" && WORD_RE.test(x) && !/ {2}| $/.test(x);
+    if (!isObj(w) || !ok(w.pass) || !ok(w.fail) || w.pass === w.fail) return `${at}.verdict: two different words in capital letters`;
+    verdict = { pass: w.pass, fail: w.fail };
+  }
+  if (v.writes !== undefined && (typeof v.writes !== "string" || CONTROL.test(v.writes) || !WRITES_RE.test(v.writes.replaceAll("{round}", "1")))) return `${at}.writes: a file name ({round} allowed)`;
+  return {
+    id,
+    kind: "agent",
+    label,
+    agent: v.agent,
+    instructions: v.instructions,
+    ...(v.readOnly ? { readOnly: true } : {}),
+    ...(v.fresh ? { fresh: true } : {}),
+    ...(verdict ? { verdict } : {}),
+    ...(typeof v.writes === "string" ? { writes: v.writes } : {}),
+    ...pos,
+  };
+}
+
+function parseEdge(v: unknown, i: number, ids: Set<string>): LoopEdge | string {
+  const at = `edges[${i}]`;
+  if (!isObj(v)) return `${at}: an object`;
+  if (typeof v.id !== "string" || !ID_RE.test(v.id)) return `${at}.id: lowercase letters, digits and dashes, up to 32`;
+  if (typeof v.from !== "string" || !ids.has(v.from) || typeof v.to !== "string" || !ids.has(v.to)) return `${at}: from and to must be steps of the loop`;
+  if (v.when !== "always" && v.when !== "pass" && v.when !== "fail") return `${at}.when: always, pass or fail`;
+  if (v.max !== undefined && !count(v.max, 1, 10)) return `${at}.max: a whole number from 1 to 10`;
+  return { id: v.id, from: v.from, to: v.to, when: v.when, ...(v.max !== undefined ? { max: v.max as number } : {}) };
+}
+
+/** Checks a loop graph field by field (spec §6) and rebuilds it from the known fields only, or says what's wrong. */
+export function parseLoop(v: unknown): LoopGraph | string {
+  if (!isObj(v)) return "graph: an object";
+  if (v.version !== 1) return "version: 1";
+  if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return "name: lowercase letters, digits and dashes, starting with a letter or digit";
+  if (v.description !== undefined && !line(v.description, 200, true)) return "description: one line, up to 200 characters";
+  if (!count(v.max, 1, 10)) return "max: a whole number from 1 to 10";
+  if (v.layout !== "LR" && v.layout !== "TB") return "layout: LR or TB";
+  if (v.handoff !== undefined) {
+    if (typeof v.handoff !== "string") return "handoff: a folder";
+    const hp = handoffProblem(v.handoff);
+    if (hp) return hp;
+  }
+  if (!Array.isArray(v.nodes) || v.nodes.length > 30) return "nodes: up to 30";
+  if (!Array.isArray(v.edges) || v.edges.length > 60) return "edges: up to 60";
+  const nodes: LoopNode[] = [];
+  for (const [i, raw] of v.nodes.entries()) {
+    const n = parseNode(raw, i);
+    if (typeof n === "string") return n;
+    if (nodes.some((x) => x.id === n.id)) return `nodes[${i}].id: "${n.id}" is used twice`;
+    nodes.push(n);
+  }
+  const ids = new Set(nodes.map((n) => n.id));
+  const edges: LoopEdge[] = [];
+  for (const [i, raw] of v.edges.entries()) {
+    const e = parseEdge(raw, i, ids);
+    if (typeof e === "string") return e;
+    if (edges.some((x) => x.id === e.id)) return `edges[${i}].id: "${e.id}" is used twice`;
+    edges.push(e);
+  }
+  if (typeof v.start !== "string" || (v.start !== "" && !ids.has(v.start))) return "start: a step of the loop";
+  return {
+    version: 1,
+    name: v.name,
+    ...(v.description ? { description: v.description as string } : {}),
+    max: v.max,
+    layout: v.layout,
+    start: v.start,
+    ...(v.handoff ? { handoff: v.handoff as string } : {}),
+    nodes,
+    edges,
+  };
+}
+
+/** The file's text: canonical JSON (2-space, the fixed key order `parseLoop` builds), a final newline. */
+export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;
+const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end").length;
+
+/** The project's loop files (rule 8): links and names the app can't write are skipped; big files are listed as invalid. */
+export function listLoops(path: string): Answer {
+  const root = projectRoot(path);
+  if (typeof root !== "string") return root;
+  const dir = folders(root, PARTS, false);
+  if (typeof dir !== "string") return dir.status === 404 ? { status: 200, body: { loops: [] } satisfies LoopList } : dir;
+  const names = readdirSync(dir)
+    .filter((f) => f.endsWith(".json") && NAME_RE.test(f.slice(0, -5)))
+    .sort();
+  const loops: LoopList["loops"] = [];
+  for (const f of names) {
+    if (loops.length >= LOOPS_LIST_MAX) return { status: 200, body: { loops, truncated: true } satisfies LoopList };
+    const name = f.slice(0, -5);
+    const file = join(dir, f);
+    let text: string;
+    try {
+      if (!lstatSync(file).isFile()) continue;
+      const fd = openSync(file, fsc.O_RDONLY | fsc.O_NOFOLLOW);
+      try {
+        const st = fstatSync(fd);
+        if (!st.isFile()) continue;
+        // listed, never skipped: a file the user can't see would still refuse New loop with its name (409)
+        if (st.size > LOOP_FILE_MAX) {
+          loops.push({ name, invalid: "larger than 64 KB" });
+          continue;
+        }
+        text = readFileSync(fd, "utf8");
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      continue;
+    }
+    let graph: LoopGraph | string;
+    try {
+      graph = parseLoop(JSON.parse(text));
+    } catch {
+      graph = "not valid JSON";
+    }
+    if (typeof graph !== "string" && graph.name !== name) graph = `its name "${graph.name}" isn't the file's`;
+    loops.push(typeof graph === "string" ? { name, invalid: graph } : { name, steps: stepsOf(graph), graph });
+  }
+  return { status: 200, body: { loops } satisfies LoopList };
+}
+
+/** The project root a write goes to (rules 3, 4), or why not. */
+function writeRoot(b: Record<string, unknown>, ctx: LoopsContext): string | Answer {
+  if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
+  const root = projectRoot(b.path);
+  if (typeof root !== "string") return root;
+  if (ctx.knownRoot && !ctx.knownRoot(root)) return fail(400, "Not an open project");
+  return root;
+}
+
+/** Saves a loop (rules 3–7): `create` never over an existing file (409); an edit of a missing one is 404. */
+export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
+  const b = isObj(body) ? body : {};
+  const name = isObj(b.graph) ? b.graph.name : undefined;
+  // the name first: nothing builds a path from anything else
+  if (typeof name !== "string" || !NAME_RE.test(name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
+  if (typeof b.create !== "boolean") return fail(400, "create must be true or false");
+  const graph = parseLoop(b.graph);
+  if (typeof graph === "string") return fail(400, graph);
+  const text = loopText(graph);
+  // bytes, as the list measures it (not UTF-16 units)
+  if (Buffer.byteLength(text, "utf8") > LOOP_FILE_MAX) return fail(400, "The loop is larger than 64 KB");
+  const root = writeRoot(b, ctx);
+  if (typeof root !== "string") return root;
+  const dir = folders(root, PARTS, b.create);
+  if (typeof dir !== "string") return dir.status === 404 ? fail(404, "This loop no longer exists") : dir;
+  const target = join(dir, `${name}.json`);
+  const k = kindAt(target);
+  if (k === "other" || k === "dir") return fail(400, "The file is a link or not a regular file: refused");
+  if (b.create && k !== "missing") return fail(409, `A loop named ${name} already exists`);
+  if (!b.create && k === "missing") return fail(404, "This loop no longer exists");
+  try {
+    const refused = publish(dir, target, text, b.create);
+    if (refused) return refused.status === 409 ? fail(409, `A loop named ${name} already exists`) : refused;
+  } catch (e) {
+    return fail(400, `Couldn't write ${name}.json: ${(e as Error).message}`);
+  }
+  return { status: 200, body: { ok: true, file: target } };
+}
+
+/** Deletes one loop file (rule 9): a regular file only; the folder stays. */
+export function deleteLoop(body: unknown, ctx: LoopsContext = {}): Answer {
+  const b = isObj(body) ? body : {};
+  if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
+  const root = writeRoot(b, ctx);
+  if (typeof root !== "string") return root;
+  const dir = folders(root, PARTS, false);
+  if (typeof dir !== "string") return dir;
+  const target = join(dir, `${b.name}.json`);
+  const k = kindAt(target);
+  if (k === "missing") return fail(404, "Not found");
+  if (k !== "file") return fail(400, "The file is a link or not a regular file: refused");
+  try {
+    unlinkSync(target);
+  } catch (e) {
+    return fail(400, `Couldn't delete ${b.name}.json: ${(e as Error).message}`);
+  }
+  return { status: 200, body: { ok: true } };
+}
+
+/**
+ * /api/agent/loops (GET ?path=), /loops/save and /loops/delete (POST, JSON): what both servers answer.
+ * `sub` is the part after /loops; `body` the parsed JSON (undefined when it didn't parse).
+ */
+export function loopsRequest(sub: string, method: string | undefined, params: URLSearchParams, contentType: string, body: unknown, ctx: LoopsContext = {}): Answer {
+  if (sub === "" || sub === "/") {
+    if (method !== "GET") return fail(405, "GET only");
+    const path = params.get("path");
+    return path ? listLoops(path) : fail(400, "path is required");
+  }
+  if (sub !== "/save" && sub !== "/delete") return fail(404, "not found");
+  if (method !== "POST") return fail(405, "POST only");
+  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (body === undefined) return fail(400, "Invalid JSON body");
+  return sub === "/save" ? saveLoop(body, ctx) : deleteLoop(body, ctx);
+}

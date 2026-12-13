@@ -1,8 +1,8 @@
 import { ActionIconButton, Box, Button, Flex, Input, Popover, Select, type SelectOption, SwitchField, Text, textPx } from "@rae/design-system";
-import { IconMore, IconRepeat } from "@rae/design-system/icons";
+import { IconInProgress, IconMore, IconRepeat } from "@rae/design-system/icons";
 import { useEffect, useMemo, useState } from "react";
 import { type AgentItem, MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
-import { useLibrary } from "../../lib/agentLibrary.ts";
+import { agentOptions, useLibrary } from "../../lib/agentLibrary.ts";
 import { DEFAULT_MAX, type LoopConfig, type LoopUntil, MAX_ITERATIONS, saveScenario, savedScenarios, useLoop } from "../../lib/agentLoop.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
@@ -15,15 +15,17 @@ import { useExplorer } from "../../store.ts";
 const MODEL_OPTIONS: SelectOption[] = [{ value: "", label: "Default" }, ...MODEL_CHOICES.map((m) => ({ value: m, label: m[0]!.toUpperCase() + m.slice(1) }))];
 const BUILT_IN_SCENARIOS = { script: "Fix until a script passes", review: "Implement → review → fix" };
 
-/** A loop's step as a divider: centred text between rules, coloured by how it went. */
-export function LoopDivider({ item }: { item: Extract<AgentItem, { kind: "loop" }> }) {
-  const color = item.phase === "passed" ? "diff.added.fg" : item.phase === "failed" ? "diff.removed.fg" : item.phase === "max" || item.phase === "stopped" ? "fg.muted" : "fg.subtle";
+/** A loop's step as a divider: centred text between rules, coloured by how it went. `live`: the step running now (D15). */
+export function LoopDivider({ item, live }: { item: Extract<AgentItem, { kind: "loop" }>; live?: boolean }) {
+  const color = live ? "fg" : item.phase === "passed" ? "diff.added.fg" : item.phase === "failed" ? "diff.removed.fg" : item.phase === "wait" ? "diff.changed.fg" : item.phase === "max" || item.phase === "stopped" ? "fg.muted" : "fg.subtle";
   const ended = item.phase === "passed" || item.phase === "max" || item.phase === "stopped";
-  const text = (ended ? (item.detail ?? "Loop ended") : `Iteration ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : " · working"}`).replace(/`/g, "");
+  const text = (
+    ended ? (item.detail ?? "Loop ended") : item.step ? `${item.step} · round ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : ""}` : `Iteration ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : " · working"}`
+  ).replace(/`/g, "");
   return (
-    <Flex align="center" gap="2" color={color} fontSize={textPx(11.5)} role="separator" aria-label={text} data-loop={item.phase}>
+    <Flex align="center" gap="2" color={color} fontSize={textPx(11.5)} role="separator" aria-label={text} aria-current={live ? "step" : undefined} data-loop={item.phase}>
       <Box flex="1" borderTopWidth="1px" borderColor="border.muted" />
-      <IconRepeat size={12} />
+      {live ? <IconInProgress size={12} /> : <IconRepeat size={12} />}
       <Text as="span" textAlign="center">
         {text}
       </Text>
@@ -40,13 +42,8 @@ export function AgentPicker({ disabled }: { disabled: boolean }) {
   useEffect(() => {
     if (root) void useLibrary.getState().load(root);
   }, [root]);
-  const options: SelectOption[] = [
-    { value: "", label: "Default" },
-    // a name Claude Code can't be asked for from here isn't offered (the Library flags it)
-    ...(lib?.agents ?? []).filter((a) => !a.invalid).map((a) => ({ value: a.name, label: a.name, group: a.source === "builtin" ? "Built-in" : a.source === "project" ? "Project" : "User" })),
-  ];
   // an agent picked before that's gone now: still shown, so the select says what will be sent
-  if (name && !options.some((o) => o.value === name)) options.push({ value: name, label: name });
+  const options = agentOptions(lib, name);
   const reload = () => root && void useLibrary.getState().load(root, true);
   return (
     <Box onPointerDownCapture={reload} onFocusCapture={reload}>
@@ -100,6 +97,9 @@ export function LoopOptions({ disabled }: { disabled: boolean }) {
           checked={!!loop}
           onCheckedChange={(on) => arm(on ? (defaultScript ? { until: { kind: "script", script: defaultScript }, max: DEFAULT_MAX } : { until: { kind: "review", agent: "reviewer" }, max: DEFAULT_MAX }) : undefined)}
         />
+        <Button size="2xs" variant="ghost" color="fg.muted" alignSelf="flex-start" onClick={() => (setOpen(false), useAgent.getState().showLibrary(true, "loops"))}>
+          <IconRepeat size={11} /> Edit loops…
+        </Button>
         {loop && (
           <>
             <Box>
@@ -200,7 +200,9 @@ export function MoreOptions({ disabled }: { disabled: boolean }) {
 
 /** Outcomes, said once for screen readers (the pill isn't live). */
 export function Announcer() {
+  const waitingCheckpoint = useLoop((s) => !!s.checkpoint);
   const text = useAgent((s) => {
+    if (waitingCheckpoint && s.items.some((it) => it.kind === "checkpoint" && it.state === "waiting")) return "The loop needs your decision.";
     if (s.running) return s.items.some((it) => it.kind === "permission" && it.state === "waiting") ? "Claude needs your permission." : "";
     const last = s.items.at(-1);
     if (!last) return "";

@@ -31,6 +31,7 @@ import { projectChanges, revertFile, revertFiles, revertProject } from "@rae/sca
 import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
+import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
 import { PLUGINS_BODY_MAX, pluginsDirFor, pluginsRequest } from "@rae/scanner/plugins";
 
 const { values } = parseArgs({
@@ -705,6 +706,21 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/library" || path.startsWith("/api/agent/library/")) {
     const body = req.method === "POST" ? await req.json().catch(() => undefined) : undefined;
     const r = libraryRequest(path.slice("/api/agent/library".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { running: libraryBusy(body) });
+    return json(r.body, r.status);
+  }
+  // Loop graphs saved in the project (scanner/src/agentLoops.ts): list, save, delete; bodies capped (413)
+  if (path === "/api/agent/loops" || path.startsWith("/api/agent/loops/")) {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, LOOPS_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = loopsRequest(path.slice("/api/agent/loops".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
     return json(r.body, r.status);
   }
   // Discard: the files Claude changed in a conversation put back as they were (its baseline, in this server's memory)

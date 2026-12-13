@@ -16,8 +16,12 @@ import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anth
  *   [[sleep <ms>]]                 waits (a stop ends it)
  *   [[where]]                      `fake-where {cwd, worktree, branch, configRoot}` (no git process: `.git` read as a file)
  *   [[settings]]                   `fake-settings {model, permissionMode, effort, instructions}` (the user's settings as sent)
+ *   [[say <text>]]                 Claude's text is <text> (the arguments joined by one space)
+ *   [[echo]]                       `fake-prompt <JSON of the whole prompt>`, `[[` written `[ [` and `VERDICT:` written
+ *                                  `VERDICT -`, so an echo is never obeyed again nor read as a verdict
+ *   [[fail]]                       the turn ends with an error result (`ok: false`)
  *
- * `turn=N` acts only when the prompt's `Iteration N of` / `Review round N` marker says N (none = 1).
+ * `turn=N` acts only when the prompt's `Round N of` / `Iteration N of` / `Review round N` marker says N (none = 1).
  */
 
 export const FAKE_PLAN = "# Fake plan\n1. One\n2. Two";
@@ -44,11 +48,14 @@ export function parseDirectives(prompt: string): Directive[] {
   return out;
 }
 
-/** Which turn of a loop the prompt is: its `Iteration N of` / `Review round N` marker, else 1. */
+/** Which turn of a loop the prompt is: its `Round N of` (a loop graph's step) / `Iteration N of` / `Review round N` marker, else 1. */
 export function promptTurn(prompt: string): number {
-  const m = /Iteration (\d+) of|Review round (\d+)/.exec(prompt);
-  return m ? Number(m[1] ?? m[2]) : 1;
+  const m = /Round (\d+) of|Iteration (\d+) of|Review round (\d+)/.exec(prompt);
+  return m ? Number(m[1] ?? m[2] ?? m[3]) : 1;
 }
+
+/** What `[[echo]]` says: the prompt as JSON, defused (no directive, no verdict left in it). */
+export const echoPrompt = (prompt: string) => `fake-prompt ${JSON.stringify(prompt.replaceAll("[[", "[ [").replaceAll("VERDICT:", "VERDICT -"))}`;
 
 /** A path the fake may write: relative, without `..`. */
 export const safeFakePath = (p: string) => !!p && !isAbsolute(p) && !p.startsWith("\\") && !p.split(/[\\/]/).includes("..");
@@ -147,6 +154,7 @@ async function* run(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
   yield text(echoOptions(o));
   const turn = promptTurn(prompt);
   let last = "Done.";
+  let failed = false;
   for (const d of parseDirectives(prompt)) {
     if (signal?.aborted) throw new Error("Aborted");
     if (d.turn !== undefined && d.turn !== turn) continue;
@@ -199,9 +207,20 @@ async function* run(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
       yield text((last = `fake-where ${JSON.stringify(whereOf(o))}`));
     } else if (d.name === "settings") {
       yield text((last = `fake-settings ${JSON.stringify(settingsOf(o))}`));
+    } else if (d.name === "say") {
+      yield text((last = d.args.join(" ")));
+    } else if (d.name === "echo") {
+      yield text((last = echoPrompt(prompt)));
+    } else if (d.name === "fail") {
+      failed = true;
+      break;
     } else if (d.name === "sleep") {
       await sleep(Math.min(Number(d.args[0]) || 0, 60_000), signal);
     }
+  }
+  if (failed) {
+    yield msg({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["fake failure"], num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: {}, modelUsage: {}, permission_denials: [] });
+    return;
   }
   yield msg({ type: "result", subtype: "success", result: last, is_error: false, num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: {}, modelUsage: {}, permission_denials: [] });
 }

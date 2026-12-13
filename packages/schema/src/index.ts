@@ -572,6 +572,61 @@ export interface SkillDef {
   invalid?: string;
 }
 
+// ── Loop graphs (`.claude/loops/<name>.json`, scanner/src/agentLoops.ts, viewer lib/loopGraph.ts) ──
+
+/** When a connection is taken: always, or on the step's pass / fail outcome. */
+export type LoopWhen = "always" | "pass" | "fail";
+/** A step of a loop graph: an agent turn, a package.json script, a checkpoint (waits for the owner) or an end. */
+export type LoopNode =
+  | {
+      id: string;
+      kind: "agent";
+      label: string;
+      /** A Library agent's name; "" = Default. */
+      agent: string;
+      instructions: string;
+      /** Runs in mode "ask". */
+      readOnly?: boolean;
+      /** A new session every round. */
+      fresh?: boolean;
+      /** Verdict words (default DONE / CHANGES). */
+      verdict?: { pass: string; fail: string };
+      /** A file name in the handoff folder; "{round}" becomes this step's round. */
+      writes?: string;
+      x: number;
+      y: number;
+    }
+  | { id: string; kind: "script"; label: string; script: string; x: number; y: number }
+  | { id: string; kind: "human"; label: string; /** Shown on the card. */ instructions: string; x: number; y: number }
+  | { id: string; kind: "end"; label: string; x: number; y: number };
+export interface LoopEdge {
+  id: string;
+  from: string;
+  to: string;
+  when: LoopWhen;
+  /** 1–10: how many times it may be taken in one run. */
+  max?: number;
+}
+export interface LoopGraph {
+  version: 1;
+  /** = the file name. */
+  name: string;
+  description?: string;
+  /** 1–10: how many times one step may run. */
+  max: number;
+  layout: "LR" | "TB";
+  start: string;
+  /** A project-relative folder the steps write their files in (named in prompts only). */
+  handoff?: string;
+  nodes: LoopNode[];
+  edges: LoopEdge[];
+}
+/** GET /api/agent/loops: the project's loop files (`steps` = the nodes that are not end steps). */
+export interface LoopList {
+  loops: ({ name: string; steps: number; graph: LoopGraph } | { name: string; invalid: string })[];
+  truncated?: boolean;
+}
+
 /** GET /api/agent/library: the agents and skills Claude Code reads for a project. */
 export interface AgentLibrary {
   agents: AgentDef[];

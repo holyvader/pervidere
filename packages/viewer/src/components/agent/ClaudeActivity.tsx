@@ -1,17 +1,21 @@
 import { StateDot } from "@rae/design-system";
 import { IconLocate } from "@rae/design-system/icons";
 import { useEffect, useRef, useState } from "react";
-import { useAgent } from "../../lib/agent.ts";
+import { loopHere, useAgent } from "../../lib/agent.ts";
 import { openFromSummary, screenKey, summarySegments, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { PILL_DWELL_MS } from "../../lib/followClaude.ts";
 import { StatusIcon } from "../StatusBar.tsx";
 
 /** What Claude is doing, in a few words: nothing when it isn't. */
 function useActivityText(): { text: string; waiting: boolean } {
+  useThreads((s) => s.shown); // a thread switch re-renders (the loop's step is its thread's only)
   return useAgent((s) => {
     const waiting = s.running && s.items.some((it) => it.kind === "permission" && it.state === "waiting");
     if (waiting) return WAITING;
-    if (s.loopRun) return loopText(s.loopRun.iteration, s.loopRun.max, s.loopRun.phase === "check" ? "checking" : "working");
+    // the loop's step only in the loop's own thread (S1)
+    const run = loopHere(s) ? s.loopRun : undefined;
+    if (run?.step) return memo(run.phase === "wait" ? `${run.step} · waiting for you` : `${run.step} · round ${run.iteration}/${run.max}`);
+    if (run) return loopText(run.iteration, run.max, run.phase === "check" ? "checking" : "working");
     if (s.running) return s.activeFile ? editing(s.activeFile) : WORKING;
     return IDLE;
   });

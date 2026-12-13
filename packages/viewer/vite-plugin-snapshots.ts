@@ -14,6 +14,7 @@ import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BOD
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
+import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
 import { PLUGINS_BODY_MAX, pluginsDirFor, pluginsRequest } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
 import { prepareBranchRun, removeBranchRun } from "../scanner/src/branchRun.ts";
@@ -21,31 +22,12 @@ import { removeTrees } from "../scanner/src/git.ts";
 import { parseHistory, readHistory, writeHistory } from "../scanner/src/agentHistory.ts";
 import { upgradeIndex } from "../scanner/src/snapshotIndex.ts";
 import { followProject } from "../scanner/src/watch.ts";
+import { readBody, TOO_LARGE } from "./readBody.ts";
 import { SCAN_VERSION } from "../scanner/src/version.ts";
 
 const SOURCE_FILE = /\.(tsx?|jsx?|mjs|cjs|mts|cts)$/;
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "build", "out", "coverage", ".turbo", ".explorer"]);
 
-/** A request's body as text; with `max`, capped while it is read (A23): rejects with `TOO_LARGE`. */
-function readBody(req: IncomingMessage, max = Infinity): Promise<string> {
-  return new Promise((ok, fail) => {
-    if (Number(req.headers["content-length"] ?? 0) > max) return fail(new Error(TOO_LARGE));
-    let data = "";
-    let n = 0;
-    req.on("data", (c: Buffer) => {
-      n += c.length;
-      if (n > max) {
-        req.removeAllListeners("data");
-        req.resume();
-        return fail(new Error(TOO_LARGE));
-      }
-      data += c;
-    });
-    req.on("end", () => ok(data));
-    req.on("error", fail);
-  });
-}
-const TOO_LARGE = "Request body too large";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
@@ -98,6 +80,7 @@ function json(res: ServerResponse, status: number, body: unknown) {
  *                    AgentEvents; `snapshot` is read again as files change: `bun cli.ts --refresh`)
  *   POST /api/agent/permission {id, allow, message?} / stop {} / discard {path, baseline, files?, snapshot?} → { restored, refresh?: {file, diff} }
  *   GET /api/agent/library?path= → AgentLibrary; POST /api/agent/library/save | delete (agentLibrary.ts)
+ *   GET /api/agent/loops?path= → LoopList; POST /api/agent/loops/save | delete (agentLoops.ts; 413 over LOOPS_BODY_MAX)
  *   GET /api/agent/history?path=&thread= / PUT {path, history, thread?}: the Claude panel's conversations, per project and thread
  *   GET /api/threads?path= → {threads, limit, self?}; POST /api/threads {path, title, isolated} / finish {path, id, action}
  *                    (scanner/src/threads.ts; bodies capped at 64 KB)
@@ -514,6 +497,25 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             }
           }
           const r = libraryRequest(url.pathname.slice("/library".length), req.method, url.searchParams, req.headers["content-type"] ?? "", body, { running: libraryBusy(body) });
+          return json(res, r.status, r.body);
+        }
+        // loop graphs (scanner/src/agentLoops.ts): also before the POST-only check; bodies capped (413)
+        if (url.pathname === "/loops" || url.pathname.startsWith("/loops/")) {
+          let body: unknown;
+          if (req.method === "POST") {
+            let text: string;
+            try {
+              text = await readBody(req, LOOPS_BODY_MAX);
+            } catch (e) {
+              return json(res, (e as Error).message === TOO_LARGE ? 413 : 400, { error: (e as Error).message });
+            }
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = undefined;
+            }
+          }
+          const r = loopsRequest(url.pathname.slice("/loops".length), req.method, url.searchParams, req.headers["content-type"] ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
           return json(res, r.status, r.body);
         }
         if (top && req.method === "GET") {

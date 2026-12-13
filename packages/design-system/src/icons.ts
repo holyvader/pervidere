@@ -119,6 +119,8 @@ export {
   ClipboardList as IconPlan,
   Circle as IconPending,
   CircleDot as IconInProgress,
+  Hand as IconCheckpoint,
+  Flag as IconEnd,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

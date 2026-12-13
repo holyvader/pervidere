@@ -30,7 +30,7 @@ export const isEntryId = (v: unknown): v is string => typeof v === "string" && /
 /** A model or a tool name (never a leading `*`, `&`…: YAML would read them as aliases or anchors). */
 export const VALUE_RE = /^[A-Za-z0-9][A-Za-z0-9_.:()*, -]{0,199}$/;
 /** The models the form offers (absent = Claude Code's default). */
-export const MODELS = ["opus", "sonnet", "haiku"];
+export const MODELS = ["opus", "sonnet", "haiku", "fable"];
 /** Entries listed per kind and source. */
 export const LIST_MAX = 200;
 /** Files bigger than this are skipped. */
@@ -346,7 +346,7 @@ export function parseSave(body: unknown): SaveRequest | Answer {
 }
 
 /** The project's real folder (rule 3), or an answer refusing it. */
-function projectRoot(path: string): string | Answer {
+export function projectRoot(path: string): string | Answer {
   const root = real(path);
   try {
     if (!root || !statSync(root).isDirectory()) return fail(400, `Not a folder: ${path}`);
@@ -357,7 +357,7 @@ function projectRoot(path: string): string | Answer {
 }
 
 /** lstat: "missing", "dir", "file", or "other" (a link, a device…). */
-function kindAt(p: string): "missing" | "dir" | "file" | "other" {
+export function kindAt(p: string): "missing" | "dir" | "file" | "other" {
   try {
     const st = lstatSync(p);
     return st.isSymbolicLink() ? "other" : st.isDirectory() ? "dir" : st.isFile() ? "file" : "other";
@@ -367,7 +367,7 @@ function kindAt(p: string): "missing" | "dir" | "file" | "other" {
 }
 
 /** Walks (and with `make`, creates) the folders under the project one level at a time, refusing links (rule 4). */
-function folders(root: string, parts: string[], make: boolean): string | Answer {
+export function folders(root: string, parts: string[], make: boolean): string | Answer {
   let at = root;
   for (const p of parts) {
     at = join(at, p);
@@ -390,7 +390,7 @@ function folders(root: string, parts: string[], make: boolean): string | Answer 
 const placeOf = (kind: "agent" | "skill", name: string) => (kind === "agent" ? { parts: [".claude", "agents"], file: `${name}.md` } : { parts: [".claude", "skills", name], file: "SKILL.md" });
 
 /** Writes `text` to `target` through a temp file in the same folder (rule 5); `create`: never over an existing file (409). */
-function publish(dir: string, target: string, text: string, create: boolean): Answer | undefined {
+export function publish(dir: string, target: string, text: string, create: boolean): Answer | undefined {
   const tmp = join(dir, `.rae-${randomUUID()}.tmp`);
   const fd = openSync(tmp, fsc.O_WRONLY | fsc.O_CREAT | fsc.O_EXCL | fsc.O_NOFOLLOW, 0o644);
   try {

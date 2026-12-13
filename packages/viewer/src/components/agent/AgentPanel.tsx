@@ -4,7 +4,9 @@ import type { AgentMode } from "@rae/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
 import { type AgentItem, fromRecord, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, useAgent } from "../../lib/agent.ts";
-import { runLoop, stopLoop, useLoop } from "../../lib/agentLoop.ts";
+import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
+import { armedChip } from "../../lib/loopGraph.ts";
+import { CheckpointCard } from "./CheckpointCard.tsx";
 import { totalCost } from "../../lib/followClaude.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { isComparison } from "../../lib/diff.ts";
@@ -69,6 +71,8 @@ function AgentBody() {
   const status = useAgent((s) => s.status);
   const statusError = useAgent((s) => s.statusError);
   const running = useAgent((s) => s.running);
+  // a loop between turns (a checkpoint waiting, a check script) keeps its conversation (S3); only the loop's own thread (S1)
+  const looping = useLoopHere();
   const empty = useAgent((s) => !s.items.length);
   const snapshot = useExplorer((s) => s.snapshot);
   const historyOpen = useAgent((s) => s.historyOpen);
@@ -127,7 +131,7 @@ function AgentBody() {
           icon={<IconNewChat />}
           size="2xs"
           color="fg.subtle"
-          disabled={running || empty}
+          disabled={running || looping || empty}
           onClick={() => {
             reset();
             showHistory(false);
@@ -238,6 +242,10 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   const atEnd = useRef(true);
   const live = useLinkOf();
   const linkOf = readOnly ? undefined : live;
+  // the running step's divider is the live marker (D15): the newest step divider while a loop runs
+  const looping = useLoopHere();
+  const lastLoop = items.findLastIndex((it) => it.kind === "loop");
+  const liveLoop = !readOnly && looping && lastLoop >= 0 && items[lastLoop]?.kind === "loop" && !!(items[lastLoop] as { step?: string }).step ? lastLoop : -1;
   useLayoutEffect(() => {
     const el = box.current;
     if (el && atEnd.current) el.scrollTop = el.scrollHeight;
@@ -281,6 +289,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
         if (it.kind === "tool" && asked.get(it.id) === "waiting") return null;
         if (it.kind === "permission" && it.state !== "waiting" && toolIds.has(it.id)) return null;
         if (it.kind === "plan") return <PlanCard key={i} item={it} active={i === activePlan} linkOf={linkOf} />;
+        if (it.kind === "loop") return <LoopDivider key={i} item={it} live={i === liveLoop} />;
         return <Item key={i} item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} />;
       })}
       {draft && <Markdown text={draft} linkOf={linkOf} />}
@@ -400,6 +409,8 @@ function Item({ item, answer, linkOf, readOnly }: { item: AgentItem; answer?: "w
       return <PlanCard item={item} active={false} linkOf={linkOf} />;
     case "loop":
       return <LoopDivider item={item} />;
+    case "checkpoint":
+      return <CheckpointCard item={item} readOnly={readOnly} />;
     case "error":
       return (
         <Flex align="flex-start" gap="2" color="diff.removed.fg" fontSize={textPx(12)}>
@@ -567,7 +578,7 @@ function SelectionChips() {
 /** The message box: Enter sends, Shift+Enter a new line; Stop while Claude works. Mode, Agent and "…" under it (they keep the box where it was). */
 function Composer() {
   const running = useAgent((s) => s.running);
-  const looping = useLoop((s) => s.running);
+  const looping = useLoopHere();
   const busy = running || looping;
   const followError = useAgent((s) => s.followError);
   const follows = useExplorer((s) => !!s.snapshot && !isComparison(s.snapshot) && !s.snapshot.commit);
@@ -580,6 +591,7 @@ function Composer() {
   const revising = useAgent((s) => s.revising);
   const insert = useAgent((s) => s.insert);
   const armed = useLoop((s) => s.armed);
+  const armedGraph = useLoop((s) => s.armedGraph);
   const { send, stop, detach, setMode } = useAgent.getState();
   // text put in from elsewhere (a skill's Use): taken once — when the box mounts with it (it was
   // put in from the Library page), or by its number while the box is there — then cleared
@@ -603,7 +615,8 @@ function Composer() {
   }, [focusToken]);
   const submit = () => {
     if (!text.trim() || busy) return;
-    if (armed) void runLoop(armed, text, useAgent.getState().agentName || undefined);
+    if (armedGraph) void runGraph(armedGraph, text);
+    else if (armed) void runLoop(armed, text, useAgent.getState().agentName || undefined);
     else void send(text);
     setText("");
   };
@@ -638,6 +651,18 @@ function Composer() {
         <Text mb="2" fontSize={textPx(11.5)} color="red.fg" role="note">
           Bypass permissions: Claude edits and runs commands without asking you.
         </Text>
+      )}
+      {armedGraph && (
+        <Flex align="flex-start" gap="1.5" mb="2" pl="2" pr="0.5" py="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Loop armed">
+          <Box pt="1">
+            <IconRepeat size={12} />
+          </Box>
+          {/* the disclosure (A19): wraps, never truncated */}
+          <Text as="span" flex="1" py="0.5" data-testid="armed-loop">
+            {armedChip(armedGraph, mode)}
+          </Text>
+          <ActionIconButton label="Don't loop" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().armGraph(undefined)} />
+        </Flex>
       )}
       {armed && (
         <Flex align="center" gap="1.5" h="22px" mb="2" pl="2" pr="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Loop armed">

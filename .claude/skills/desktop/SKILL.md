@@ -111,6 +111,15 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   trees whose marker names its own data folder and whose record is finished.
   Records: `thread-records/<rootHash>.json`. Turns take `thread` (one session per `{root, thread}`, ≤ 3 running →
   429), `effort`, `instructions`; history per thread (`<hash>-<thread>.json`). `/api/snapshots` returns `threadsRoot`.
+- **Parallel writers** (`scanner/src/forks.ts`, routed inside `threadsRequest`, so both servers have them): POST
+  /api/threads/fork {path, thread?, group, loop?, handoff?, lanes:[{lane,label?,carry?,writes?}]} makes one snapshot
+  commit of the host (the thread's folder, from its record) and a locked worktree per writer on `rae/par-<id6>-<lane>`
+  under threadsRoot (marker with `fork`/`lane`: never a thread, and no turn may be rooted in it: A11); POST
+  /fork/finish {path,id,action: merge|keep|discard} merges in branch order with plain `git merge-tree` (host taken as a
+  commit on the base, so git 2.38 works; never `--merge-base`), moves conflicted lanes' branches before one `git apply`;
+  GET /forks?path=. Turns take `fork` (+ `lane`): cwd from the record, `treeDenial` hook + canUseTool line, worktree
+  tools off, `blockWritesOutsideWorkingDirectories`. Open fork → the thread's ordinary turns 409 (L7); merging blocks
+  thread and host (A6). Start-up `sweepForks` removes closed forks' leftovers only. Records `fork-records/<rootHash>.json`.
 - Turns take `mode` (ask → default + no edit/Bash tools, plan → plan, edit → acceptEdits), `agent`,
   `skillsOff` (→ `settings.skillOverrides`). In plan mode `ExitPlanMode` becomes a `plan` event and the turn is
   interrupted (it ends as "Plan ready"); TodoWrite becomes `todos` events.

@@ -9,8 +9,9 @@ import { editorLanguage } from "./editorThemes.ts";
 import { userBusy } from "./followClaude.ts";
 import { type ActiveEditor, allowNotice, type EditorAdapter, invokeCommand, LIMITS, noticeTiming, sendEvent, startPlugin, statusDelay, stopPlugin } from "./pluginHost.ts";
 import { assignLanguages, languageEvents, type LanguageInput, setPluginLanguages } from "./pluginLanguages.ts";
-import { type Consent, type Consents, pluginLanguageInputs, pluginState, type PluginStateName, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
+import { type Consent, type Consents, langKey, PARSING_CLEAR_MS, PARSING_KEY, pluginLanguageInputs, pluginState, type PluginStateName, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { onLeave } from "./storage.ts";
 import { parseSnippets, setPluginSnippets, type SnippetDef } from "./pluginSnippets.ts";
 
 /*
@@ -61,9 +62,11 @@ const set = usePlugins.setState;
 const get = usePlugins.getState;
 
 /** A plugin's state as the page shows it (consent + listing + what its sandbox did). */
-export function stateOf(info: PluginInfo, s: Pick<PluginsState, "consents" | "runtime" | "paused"> = get()): { state: PluginStateName | "starting" | "running" | "failed" | "paused"; reason?: string } {
+export function stateOf(info: PluginInfo, s: Pick<PluginsState, "consents" | "runtime" | "paused" | "masterOff"> = get()): { state: PluginStateName | "starting" | "running" | "failed" | "paused"; reason?: string } {
   const base = pluginState(info, s.consents[info.id]);
   if (base.state !== "run") return base;
+  // the master switch (D4): nothing runs, the row keeps its own state ("On · all off")
+  if (s.masterOff) return { state: "on" };
   if (s.paused) return { state: "paused" };
   const r = s.runtime[info.id];
   return r ? { state: r.status, reason: r.reason } : { state: "starting" };
@@ -179,6 +182,11 @@ function storageOf(id: string) {
 // ── Applying the list ────────────────────────────────────────────────────────────────────────────
 
 const failedOnce = new Set<string>();
+const reread = new Set<string>();
+/** Languages switched off this session (A11c breaker, or the boot guard): `<plugin>/<language>` (review S1, S2). */
+const tripped = new Set<string>();
+/** The language the last session froze on (the boot guard), until its row says so. */
+let frozeOn: string | undefined;
 const startedFor = new Map<string, string>();
 let startingTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -198,7 +206,12 @@ async function start(info: PluginInfo) {
   }
   // the integrity of the code actually read (A14): changed since the consent → review
   if (code.integrity !== consent.integrity || startedFor.get(info.id) !== info.integrity) {
-    set((s) => ({ runtime: { ...s.runtime, [info.id]: undefined as unknown as RuntimeState } }));
+    // read the list again, once per integrity: files still being written could loop otherwise
+    const again = `${info.id}:${code.integrity}`;
+    if (reread.has(again)) return markFailed(info, "Its files changed while it was starting");
+    reread.add(again);
+    startedFor.delete(info.id);
+    set((s) => ({ runtime: Object.fromEntries(Object.entries(s.runtime).filter(([k]) => k !== info.id)) }));
     return void load();
   }
   const registered = new Set<string>();
@@ -259,8 +272,14 @@ function apply() {
     const t = pluginThemes(p);
     themes.push(...t.themes);
     const l = pluginLanguageInputs(p);
-    langs.push(...l.languages);
+    langs.push(...l.languages.filter((x) => !tripped.has(langKey(p.id, x.id))));
     found[p.id] = [...t.warnings, ...l.warnings];
+    const froze = frozeOn && l.languages.find((x) => langKey(p.id, x.id) === frozeOn);
+    if (froze) {
+      frozeOn = undefined;
+      set((st) => ({ slow: { ...st.slow, [p.id]: `${froze.label} highlighting is off: the app stopped responding while highlighting it. Turn the plugin off and on to try again.` } }));
+      appNotify(`${froze.label} highlighting was turned off: the app stopped responding while highlighting it.`);
+    }
     for (const sn of p.manifest!.contributes?.snippets ?? []) {
       const r = parseSnippets(p.files.find((f) => f.path === sn.path)?.text ?? "", p.manifest!.name);
       snippets.push({ language: sn.language, snippets: r.snippets });
@@ -315,16 +334,29 @@ function saveConsents(consents: Consents) {
   apply();
 }
 
-/** Turns a plugin on (a code plugin: with the consent the dialog gave, its integrity and permissions) or off. */
-export function setOn(id: string, on: boolean) {
+/**
+ * Turns a plugin on or off. A code plugin is turned on with what its consent dialog showed (`shown`):
+ * that integrity and those permissions are recorded, and if the plugin changed while the dialog was
+ * open nothing is recorded (false: it stays as it was, needing review). Off also forgets the
+ * languages the breaker turned off (review S2).
+ */
+export function setOn(id: string, on: boolean, shown?: PluginInfo): boolean {
   const info = plugins().find((p) => p.id === id);
-  if (!info?.manifest) return;
+  if (!info?.manifest) return false;
   const c = get().consents;
-  if (!on) return saveConsents({ ...c, [id]: { ...(c[id] ?? { integrity: info.integrity, permissions: [] }), on: false } });
-  const consent: Consent = { on: true, integrity: info.integrity, permissions: [...(info.manifest.permissions ?? [])] };
+  if (!on) {
+    for (const k of [...tripped]) if (k.startsWith(`${id}/`)) tripped.delete(k);
+    set((s) => ({ slow: Object.fromEntries(Object.entries(s.slow).filter(([k]) => k !== id)) }));
+    saveConsents({ ...c, [id]: { ...(c[id] ?? { integrity: info.integrity, permissions: [] }), on: false } });
+    return true;
+  }
+  const seen = shown ?? info;
+  if (!seen.manifest || seen.integrity !== info.integrity) return false;
+  const consent: Consent = { on: true, integrity: seen.integrity, permissions: [...(seen.manifest.permissions ?? [])] };
   failedOnce.delete(id);
   set((s) => ({ runtime: Object.fromEntries(Object.entries(s.runtime).filter(([k]) => k !== id)) }));
   saveConsents({ ...c, [id]: consent });
+  return true;
 }
 
 /** POSTs to /api/plugins/<op>: the server's answer, or its error. */
@@ -418,16 +450,41 @@ export function statusItemsOf(s: Pick<PluginsState, "list" | "status">): { key: 
 // ── Start ────────────────────────────────────────────────────────────────────────────────────────
 
 languageEvents.failed = (lang) => {
+  tripped.add(langKey(lang.plugin.id, lang.id));
   set((s) => ({ slow: { ...s.slow, [lang.plugin.id]: `${lang.label} highlighting is off: too slow on ${useCodeEditor.getState().active ?? "a file"}. Turn the plugin off and on to try again.` } }));
   appNotify(`${lang.label} highlighting was turned off: too slow on ${useCodeEditor.getState().active ?? "a file"}.`);
 };
 
-/** Called once from main.tsx (A3): the crash-loop check, then the list once the app is idle. */
+let parsingTimer: ReturnType<typeof setTimeout> | undefined;
+languageEvents.parsing = (lang) => {
+  writeSetting(PARSING_KEY, langKey(lang.plugin.id, lang.id));
+  clearTimeout(parsingTimer);
+  parsingTimer = setTimeout(() => writeSetting(PARSING_KEY, undefined), PARSING_CLEAR_MS);
+};
+
+/**
+ * Leaving the page (reload, quit, navigation) isn't a crash: the guards' marks go (review S3).
+ * A renderer that crashed or froze never gets here, so a mark left behind still means one.
+ * Through lib/storage.ts so the desktop app's copy is sent after the marks went.
+ */
+onLeave(() => {
+  writeSetting(STARTING_KEY, undefined);
+  writeSetting(PARSING_KEY, undefined);
+});
+
+/** Called once from main.tsx (A3): the crash-loop checks, then the list once the app is idle. */
 export function startPlugins() {
   if (loaded) return;
   if (shouldPauseCode(readSetting<unknown>(STARTING_KEY, null))) {
     set({ paused: true });
     appNotify("Plugins with code were paused because the app closed while starting them.");
+  }
+  // the app froze on a plugin language's first parse last time: off this session (review S1)
+  const froze = readSetting<string | null>(PARSING_KEY, null);
+  if (typeof froze === "string") {
+    writeSetting(PARSING_KEY, undefined);
+    tripped.add(froze);
+    frozeOn = froze;
   }
   const go = () => void load();
   if (typeof requestIdleCallback === "function") requestIdleCallback(go, { timeout: 2000 });

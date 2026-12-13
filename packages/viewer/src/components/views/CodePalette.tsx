@@ -102,7 +102,8 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
       return quickOpenFiles(
         files.map((n) => n.filePath),
         tabs,
-        extra,
+        // the last plugin language went off while the palette is open: none of them any more
+        pluginLanguages().length ? extra : [],
         query,
       )
         .slice(0, LIMIT)

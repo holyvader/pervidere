@@ -2,15 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { StringStream } from "@codemirror/language";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { assignLanguages, type Grammar, grammarParser, type LanguageInput, regexRisk, validateGrammar } from "../src/lib/pluginLanguages.ts";
+import { assignLanguages, type Grammar, grammarParser, type LanguageInput, pluginLanguages, regexRisk, setPluginLanguages, validateGrammar } from "../src/lib/pluginLanguages.ts";
 
 const fixture = JSON.parse(readFileSync(join(import.meta.dir, "../../fixtures/plugins/graphql-lang/graphql.grammar.json"), "utf8"));
 const g = (states: unknown, extra: object = {}) => validateGrammar({ states, ...extra });
 const errs = (states: unknown, extra: object = {}) => g(states, extra).errors.join(" | ");
 
 /** A text tokenised line by line: [text, token] runs (runs of null merged). */
-function tokenize(grammar: Grammar, text: string, onSlow?: (why: string) => void): [string, string | null][] {
-  const p = grammarParser("t", grammar, onSlow);
+function tokenize(grammar: Grammar, text: string, onSlow?: (why: string) => void, onFirst?: () => void): [string, string | null][] {
+  const p = grammarParser("t", grammar, onSlow, onFirst);
   const state = p.startState!(2);
   const out: [string, string | null][] = [];
   for (const line of text.split("\n")) {
@@ -69,6 +69,18 @@ describe("ReDoS policy (A11a)", () => {
   test("accepts ordinary rules (and an optional group)", () => {
     for (const re of ["#.*", "[A-Z]\\w*", "-?\\d+(?:\\.\\d+)?", "(?:query|mutation)\\b", "[^\"\\\\]+", "\\\\.", "[a-z_]\\w*(?=\\s*:)", "(ab)+", "[(+*)]+"]) expect([re, regexRisk(re)]).toEqual([re, undefined]);
   });
+  test("refuses a repeated choice whose options overlap, and 3+ repeats over one character (review S1)", () => {
+    for (const re of ["(a|a)+b", "\\w*\\w*\\w*\\w*!", "(?:\\\\.|[^\"])*", "(ab|ac)*", "(?:a|)+", "(x(a|ab)(c|bc))*y", "a?a?a?aaa", "\\d+\\.?\\d*\\.?\\d*", "\\w{0,99}\\w{0,99}\\w{0,99}"]) expect([re, regexRisk(re)]).not.toEqual([re, undefined]);
+  });
+  test("accepts disjoint repeated choices and ordinary token rules (review S1)", () => {
+    for (const re of ['"(?:\\\\.|[^"\\\\])*"', "(a|b)+", "-?\\d+\\.?\\d*(?:e[+-]?\\d+)?", "\\w+\\s*=\\s*\\w+", "\\d{4}-\\d{2}", "0x[0-9a-fA-F]+", "/\\*.*?\\*/"]) expect([re, regexRisk(re)]).toEqual([re, undefined]);
+  });
+  test("what the old check let through really is slow; refused now", () => {
+    const t = performance.now();
+    new RegExp("^(?:(a|a)+b)").test("a".repeat(24));
+    expect(performance.now() - t).toBeGreaterThan(20);
+    expect(errs({ start: [{ regex: "(a|a)+b", token: "keyword" }] })).toContain("could be slow");
+  });
   test("a grammar with one is refused", () => {
     expect(errs({ start: [{ regex: "(a+)+b", token: "keyword" }] })).toContain("could be slow");
   });
@@ -114,6 +126,13 @@ describe("the runtime (F5.8, A10, A11)", () => {
     const bad: Grammar = { states: { start: [{ re: { exec: () => { throw new Error("boom"); } } as unknown as RegExp, token: "keyword" }] } };
     expect(tokenize(bad, "abc")).toEqual([["abc", null]]);
   });
+  test("the first parse is announced once, before it runs (the boot guard's mark, review S1)", () => {
+    const log: string[] = [];
+    const g1: Grammar = { states: { start: [{ re: { exec: () => (log.push("exec"), null) } as unknown as RegExp, token: "keyword" }] } };
+    tokenize(g1, "ab\ncd", undefined, () => log.push("first"));
+    expect(log[0]).toBe("first");
+    expect(log.filter((x) => x === "first").length).toBe(1);
+  });
   test("a slow call trips the breaker once (A11c)", () => {
     const slowRe = { exec: () => { const t = performance.now(); while (performance.now() - t < 120); return null; } } as unknown as RegExp;
     const slow: Grammar = { states: { start: [{ re: slowRe, token: "keyword" }] } };
@@ -157,5 +176,19 @@ describe("snippets (F6.2)", () => {
     expect(r.snippets.map((s) => [s.prefix, s.detail])).toEqual([["x", "snippet · P"], ["y", "snippet · P"]]);
     expect(r.warnings.length).toBe(2);
     expect(parseSnippets("{", "P").warnings).toEqual(["The snippet file isn't JSON"]);
+  });
+});
+
+describe("the registry (review N2)", () => {
+  test("the same grammar text, parsed again, keeps the language (open editors aren't re-parsed)", () => {
+    const text = JSON.stringify(fixture);
+    const input = (): LanguageInput => ({ id: "graphql", label: "GraphQL", extensions: [".gql"], grammar: validateGrammar(JSON.parse(text)).grammar!, plugin: { id: "graphql-lang", name: "GraphQL" }, source: text });
+    setPluginLanguages([input()]);
+    const first = pluginLanguages()[0];
+    setPluginLanguages([input()]);
+    expect(pluginLanguages()[0]).toBe(first!);
+    setPluginLanguages([{ ...input(), source: `${text} ` }]);
+    expect(pluginLanguages()[0]).not.toBe(first!);
+    setPluginLanguages([]);
   });
 });

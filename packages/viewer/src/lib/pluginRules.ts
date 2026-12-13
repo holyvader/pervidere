@@ -94,7 +94,7 @@ export function pluginLanguageInputs(info: PluginInfo): { languages: LanguageInp
       warnings.push(`${l.label}: ${g.errors.slice(0, 3).join("; ")}`);
       continue;
     }
-    languages.push({ id: l.id, label: l.label, extensions: l.extensions, grammar: g.grammar, ...(l.sample ? { sample: l.sample } : {}), plugin: { id: info.id, name: m.name } });
+    languages.push({ id: l.id, label: l.label, extensions: l.extensions, grammar: g.grammar, ...(l.sample ? { sample: l.sample } : {}), plugin: { id: info.id, name: m.name }, source: text });
   }
   return { languages, warnings };
 }
@@ -103,6 +103,16 @@ export function pluginLanguageInputs(info: PluginInfo): { languages: LanguageInp
 export const STARTING_KEY = "rae.pluginsStarting";
 export const STARTING_CLEAR_MS = 10_000;
 export const shouldPauseCode = (startingAt: unknown): boolean => typeof startingAt === "number" && startingAt > 0;
+
+/**
+ * The language guard (review S1): `<plugin>/<language>` while a plugin language's first parse may
+ * still be running; cleared 2 s later or when the page is left. Found at boot: that parse never
+ * returned (the app froze), so the language stays off this session.
+ */
+export const PARSING_KEY = "rae.pluginLangParsing";
+export const PARSING_CLEAR_MS = 2000;
+/** A language's key in the tripped set and the guard: `<plugin>/<language>`. */
+export const langKey = (plugin: string, lang: string) => `${plugin}/${lang}`;
 
 /**
  * The Plugins page's chip colours (design D3, owner checkpoint 2): what a plugin adds in the module

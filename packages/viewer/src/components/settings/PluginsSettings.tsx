@@ -234,8 +234,13 @@ export function PluginsSettings() {
           review={asking.review}
           onClose={() => (setAsking(undefined), setCancels((n) => n + 1))}
           onAllow={() => {
-            setOn(asking.info.id, true);
-            setSaid(`${asking.info.manifest?.name ?? asking.info.id} is on`);
+            const name = asking.info.manifest?.name ?? asking.info.id;
+            // what the dialog showed is what's allowed: changed meanwhile, it still needs review (review S7)
+            if (setOn(asking.info.id, true, asking.info)) setSaid(`${name} is on`);
+            else {
+              setSaid(`${name} changed while you were reviewing it: review it again`);
+              setCancels((n) => n + 1);
+            }
             setAsking(undefined);
           }}
         />
@@ -252,7 +257,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
   const slow = usePlugins((s) => s.slow[info.id]);
   const dropped = usePlugins((s) => s.dropped[info.id]);
   const [more, setMore] = useState(false);
-  const { state, reason } = stateOf(info, { consents, runtime, paused });
+  const { state, reason } = stateOf(info, { consents, runtime, paused, masterOff });
   const m = info.manifest;
   const name = m?.name ?? info.id;
   const st = STATE_TEXT[state]!;
@@ -295,7 +300,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
             {masterOff ? " · all off" : ""}
           </Text>
         </Flex>
-        <Switch key={redraw} size="sm" checked={on && !disabled} disabled={disabled} label={`Turn ${name} on`} describedBy={`${id}-state ${id}-msg`} onCheckedChange={onToggle} />
+        <Switch key={redraw} size="sm" checked={on && state !== "invalid" && state !== "incompatible"} disabled={disabled} label={`Turn ${name} on`} describedBy={`${id}-state ${id}-msg`} onCheckedChange={onToggle} />
       </Flex>
       {m?.description && (
         <Text fontSize={textPx(12)} color="fg.muted" lineClamp={2} mt="0.5">
@@ -304,8 +309,8 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
       )}
       {(contributionChips(info).length > 0 || info.hasCode) && (
         <Flex gap="1" wrap="wrap" mt="1.5">
-          {contributionChips(info).map((c) => (
-            <TagChip key={c} color={PLUGIN_CHIP_COLOR.contribution}>
+          {contributionChips(info).map((c, i) => (
+            <TagChip key={`${i}-${c}`} color={PLUGIN_CHIP_COLOR.contribution}>
               {c}
             </TagChip>
           ))}
@@ -323,21 +328,21 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
       )}
       <Flex align="flex-start" gap="2" mt="1.5" id={`${id}-msg`}>
         <Box flex="1" minW="0" fontSize={textPx(11.5)}>
-          {info.errors.map((e) => (
-            <Flex key={e} align="center" gap="1.5" color="fg">
+          {info.errors.map((e, i) => (
+            <Flex key={`${i}-${e}`} align="center" gap="1.5" color="fg">
               <Box as="span" color="diff.removed.fg" display="inline-flex">
                 <IconError size={12} />
               </Box>
               {e}
             </Flex>
           ))}
-          {messages.map((t) => (
-            <Text key={t} color={state === "failed" ? "diff.removed.fg" : "fg.muted"}>
+          {messages.map((t, i) => (
+            <Text key={`${i}-${t}`} color={state === "failed" ? "diff.removed.fg" : "fg.muted"}>
               {t}
             </Text>
           ))}
-          {shownWarnings.map((w) => (
-            <Flex key={w} align="center" gap="1.5" color="fg.muted">
+          {shownWarnings.map((w, i) => (
+            <Flex key={`${i}-${w}`} align="center" gap="1.5" color="fg.muted">
               <Box as="span" color="diff.changed.fg" display="inline-flex">
                 <IconWarning size={12} />
               </Box>

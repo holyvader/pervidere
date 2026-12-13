@@ -460,6 +460,9 @@ check(await until(async () => (await row("Word Count").innerText()).includes("Ru
 await dialog().getByText("Turn all plugins off").click();
 check(await until(async () => (await frames()) === 0 && !(await theme())?.startsWith("plugin-")), "F2.5 all off: no iframe, no plugin theme");
 check(await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("data-rae-lang")) !== "graphql"), "F2.5 all off: no plugin language");
+// S5 / D4: under the master switch a row keeps its switch (checked, disabled) and its own state
+const wcAllOff = { text: await row("Word Count").innerText(), checked: await toggle("Word Count").isChecked(), disabled: await toggle("Word Count").isDisabled() };
+check(wcAllOff.text.includes("On · all off") && !wcAllOff.text.includes("Starting") && wcAllOff.checked && wcAllOff.disabled, `D4 all off: Word Count reads On · all off, its switch on but disabled (${JSON.stringify({ ...wcAllOff, text: wcAllOff.text.replace(/\n/g, " | ") })})`);
 await dialog().getByText("Turn all plugins off").click();
 check(await until(async () => (await frames()) === 2 && (await theme()) === "plugin-aurora-themes.aurora-dark"), "F2.5 back on: as before, without a reload");
 
@@ -502,6 +505,8 @@ check(!readdirSync(pluginsDir).includes("aurora-two") && !(await page.evaluate((
 await closeSettings();
 
 // D6 / A20: the app closed while starting code plugins → they are paused on the next load, until "Start them now"
+// (a crash leaves the mark: set it from a page of the same origin that isn't the app, as leaving the app clears it)
+await page.goto(`${url}api/plugins`);
 await page.evaluate(() => localStorage.setItem("rae.pluginsStarting", String(Date.now())));
 await open();
 check(await until(async () => (await notice()).includes("Plugins with code were paused because the app closed while starting them.")), "D6 paused: the app says so on load");
@@ -515,6 +520,10 @@ check(await until(() => startNow.isVisible()), "D6 the Plugins page has the paus
 await startNow.click();
 check(await until(async () => (await page.locator('iframe[data-rae-plugin="hostile"]').count()) === 1 && !(await startNow.isVisible())), "D6 Start them now: the code plugins run, the banner goes");
 await closeSettings();
+// S3: reloading right after the code plugins started (within 10 s) isn't a crash: nothing is paused
+await open();
+await page.waitForTimeout(1500);
+check(!(await notice()).some((n) => n.includes("paused")) && (await until(async () => (await page.locator('iframe[data-rae-plugin="hostile"]').count()) === 1)), `S3 a reload within 10 s of starting: not paused, the code plugins run (${JSON.stringify(await notice())})`);
 await shot("end");
 
 check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 5).join(" | ")}` : ""}`);

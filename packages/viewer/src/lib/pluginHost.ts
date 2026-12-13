@@ -92,6 +92,45 @@ export const LIMITS = {
   editorDebounceMs: 150,
 } as const;
 
+/**
+ * A message's size, about its JSON length, measured without copying it and stopping once over `cap`:
+ * text by its length, numbers and the like as a few characters, binary data by 4 per byte; anything
+ * that isn't plain data (a Map, a Blob...) counts as over.
+ */
+export function messageSize(v: unknown, cap: number): number {
+  let n = 0;
+  const todo: unknown[] = [v];
+  while (todo.length && n <= cap) {
+    const x = todo.pop();
+    if (typeof x === "string") n += x.length + 2;
+    else if (x === null || typeof x !== "object") n += 8;
+    else if (ArrayBuffer.isView(x) || x instanceof ArrayBuffer) n += 4 * x.byteLength + 2;
+    else if (Array.isArray(x)) {
+      n += 2;
+      for (let i = 0; i < x.length && n <= cap; i++, n++) todo.push(x[i]);
+    } else if (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null) {
+      n += 2;
+      for (const k in x) {
+        if (n > cap) break;
+        n += k.length + 4;
+        todo.push((x as Record<string, unknown>)[k]);
+      }
+    } else return Infinity;
+  }
+  return n;
+}
+
+/**
+ * Every message from a worker, before anything else (F7.3, review S4): counted against the calls a
+ * second whatever its size (over the limit: "stop"), then one over the size limit is "drop"ped.
+ */
+export function admitMessage(calls: number[], now: number, data: unknown): { calls: number[]; verdict: "ok" | "drop" | "stop" } {
+  const recent = calls.filter((t) => now - t < 1000);
+  recent.push(now);
+  if (recent.length > LIMITS.callsPerSecond) return { calls: recent, verdict: "stop" };
+  return { calls: recent, verdict: messageSize(data, LIMITS.messageBytes) > LIMITS.messageBytes ? "drop" : "ok" };
+}
+
 /** The calm budget (D13, design §9). */
 export const CALM = {
   statusMs: 500,
@@ -259,17 +298,10 @@ function fail(s: Sandbox, reason: string) {
 
 function onPortMessage(s: Sandbox, e: MessageEvent) {
   if (s.done) return;
-  let size: number;
-  try {
-    size = JSON.stringify(e.data ?? null).length;
-  } catch {
-    size = Infinity;
-  }
-  if (size > LIMITS.messageBytes) return s.opts.onDropped();
-  const now = Date.now();
-  s.calls = s.calls.filter((t) => now - t < 1000);
-  s.calls.push(now);
-  if (s.calls.length > LIMITS.callsPerSecond) return fail(s, "Stopped: too many requests");
+  const a = admitMessage(s.calls, Date.now(), e.data);
+  s.calls = a.calls;
+  if (a.verdict === "stop") return fail(s, "Stopped: too many requests");
+  if (a.verdict === "drop") return s.opts.onDropped();
   const m = e.data as { t?: unknown; n?: unknown; method?: unknown; args?: unknown } | null;
   if (!m || typeof m !== "object") return;
   if (m.t === "done") {

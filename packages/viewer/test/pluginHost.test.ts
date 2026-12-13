@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { allowNotice, BOOTSTRAP, CALM, CSP, frameAttributes, handleCall, type HostCtx, noticeTiming, prelude, splitStatus, statusDelay, workerSource } from "../src/lib/pluginHost.ts";
+import { admitMessage, allowNotice, BOOTSTRAP, LIMITS, messageSize, CALM, CSP, frameAttributes, handleCall, type HostCtx, noticeTiming, prelude, splitStatus, statusDelay, workerSource } from "../src/lib/pluginHost.ts";
 
 function ctx(over: Partial<HostCtx> & { readOnly?: boolean; noEditor?: boolean; user?: boolean } = {}) {
   const log: string[] = [];
@@ -142,5 +142,34 @@ describe("the calm budget (D13)", () => {
   });
   test("three status items in the bar, the rest behind +N", () => {
     expect(splitStatus([1, 2, 3, 4, 5])).toEqual({ shown: [1, 2, 3], more: [4, 5] });
+  });
+});
+
+describe("messages from the worker: the rate limit first, then the size (F7.3, review S4)", () => {
+  const big = "x".repeat(300 * 1024);
+  test("oversized messages count against the limit: a flood of them stops the plugin", () => {
+    let calls: number[] = [];
+    const verdicts: string[] = [];
+    for (let i = 0; i < LIMITS.callsPerSecond + 1; i++) {
+      const a = admitMessage(calls, 1000 + i, { t: "call", n: i, method: "ui.notify", args: [big] });
+      calls = a.calls;
+      verdicts.push(a.verdict);
+    }
+    expect(verdicts.slice(0, -1).every((v) => v === "drop")).toBe(true);
+    expect(verdicts.at(-1)).toBe("stop");
+  });
+  test("one 1 MB message is dropped and the plugin keeps going", () => {
+    const a = admitMessage([], 0, { t: "call", n: 1, args: ["x".repeat(1024 * 1024)] });
+    expect(a.verdict).toBe("drop");
+    expect(admitMessage(a.calls, 10, { t: "call", n: 2, method: "ui.notify", args: ["hi"] }).verdict).toBe("ok");
+  });
+  test("the size is measured without copying, binary data and odd objects included", () => {
+    expect(messageSize({ t: "call", n: 1, method: "ui.notify", args: ["hi"] }, LIMITS.messageBytes)).toBeLessThan(100);
+    expect(messageSize({ args: [new Uint8Array(100 * 1024)] }, LIMITS.messageBytes)).toBeGreaterThan(LIMITS.messageBytes);
+    expect(messageSize(new Map(), LIMITS.messageBytes)).toBe(Infinity);
+    const loop: Record<string, unknown> = { t: "call" };
+    loop.self = loop;
+    expect(messageSize(loop, LIMITS.messageBytes)).toBeGreaterThan(LIMITS.messageBytes);
+    expect(messageSize({ args: new Array(1_000_000).fill(1) }, LIMITS.messageBytes)).toBeGreaterThan(LIMITS.messageBytes);
   });
 });

@@ -381,6 +381,22 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
     case "tool": {
       const words = TOOL_WORDS[item.name];
       const verb = answer === "denied" ? "Skipped" : words ? words[item.status === "running" ? 0 : 1] : item.name;
+      // a parallel step's answered question folds to "<label> · <tool>: allowed" (D11)
+      const folded = who && (answer === "allowed" || answer === "denied") ? `${who} · ${item.name}: ${answer}${answer === "allowed" && item.status === "failed" ? ", failed" : ""}` : undefined;
+      if (folded)
+        return (
+          <Flex align="center" gap="2" color={item.status === "failed" || answer === "denied" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" title={`${item.name}: ${item.summary}`}>
+            <Box flexShrink={0} display="inline-flex" color="fg.subtle">
+              {TOOL_ICONS[item.name] ?? <IconAgent size={13} />}
+            </Box>
+            <Text as="span" flexShrink={0}>
+              {folded}
+            </Text>
+            <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" truncate minW="0">
+              {item.name === "Bash" ? item.summary : <PathText path={item.summary} linkOf={linkOf} />}
+            </Text>
+          </Flex>
+        );
       return (
         <Flex align="center" gap="2" color={item.status === "failed" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" title={`${item.name}: ${item.summary}`}>
           <Box flexShrink={0} display="inline-flex" color="fg.subtle">

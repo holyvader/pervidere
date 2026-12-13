@@ -268,6 +268,8 @@ try {
   check(clicked, "F3.8 a mouse click reaches the waiting Allow in a long conversation");
   r = await finish(from);
   check(r.texts(r.laneOf(r.blocks[0], "r1")?.items ?? []).includes("fake-bash allowed") && r.end === "Passed after 3 steps", `F3.8 Allow lets r1 finish (${r.end})`);
+  const folded = await panel().locator(`[id$="-r1-t"]`).last().innerText();
+  check(folded.includes("r1 · Bash: allowed") && !folded.includes("allowed by you"), `D11 the answered card folds to "r1 · Bash: allowed" (${folded.replace(/\s+/g, " ").slice(0, 120)})`);
 
   // ── F3.10: a reload mid-group ──────────────────────────────────────────────────────────────────
   from = await start("two", "Go [[sleep 8000]]");

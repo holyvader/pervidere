@@ -686,6 +686,8 @@ export interface ForkLane {
   outcome?: "merged" | "unchanged" | "conflict" | "kept" | "discarded" | "lost";
   /** Project-relative files it changed (at most 200). */
   files?: string[];
+  /** Repo-relative files it changed outside the project (a subfolder project: they land in the repo too). */
+  outside?: string[];
   conflicts?: string[];
   /** Whose changes it clashed with: earlier steps' labels, or "your changes". */
   with?: string;
@@ -708,6 +710,8 @@ export interface ForkRecord {
   handoff?: string;
   state: "open" | "closed";
   closedBy?: "merge" | "keep" | "discard";
+  /** When it was closed (a closed fork is listed for a day after). */
+  closedAt?: string;
   lanes: ForkLane[];
 }
 

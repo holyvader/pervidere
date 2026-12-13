@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
@@ -482,5 +482,178 @@ describe("forks: merge back (F2)", () => {
     await finishFork(ctx, app, f.id, "merge");
     expect(readFileSync(join(r, "lib.txt"), "utf8")).toBe("lib\n");
     expect(readFileSync(join(app, "x.txt"), "utf8")).toBe("X\n");
+  });
+});
+
+describe("forks: code-review fixes (B1, S1, S2, S3, S5, S6, N1, N2, N3, N5)", () => {
+  /** Edits this project's fork records in place (a crash, a fork made days ago). */
+  const editRecords = (fn: (forks: { id: string; createdAt: string }[]) => { id: string; createdAt: string }[]) => {
+    const recs = join(ctx.dataDir, "fork-records");
+    for (const file of readdirSync(recs)) {
+      const p = join(recs, file);
+      const v = JSON.parse(readFileSync(p, "utf8")) as { forks: { id: string; createdAt: string }[] };
+      v.forks = fn(v.forks);
+      writeFileSync(p, JSON.stringify(v));
+    }
+  };
+
+  test("B1 status.showUntrackedFiles=no: a lane that only adds a file still merges it", async () => {
+    const r = repo();
+    git(r, "config", "status.showUntrackedFiles", "no");
+    const f = await createFork(ctx, req(r, ["dev-a"]));
+    writeFileSync(join(dirOf(r, f.id, "dev-a"), "src/new.txt"), "work\n");
+    const out = await finishFork(ctx, r, f.id, "merge");
+    expect(out.fork.lanes[0]).toMatchObject({ outcome: "merged", files: ["src/new.txt"] });
+    expect(readFileSync(join(r, "src/new.txt"), "utf8")).toBe("work\n");
+  });
+
+  test("S1 a lane that commits and reverts, and a lane whose edit the user already has: no 409, closed; keep moves no branch", async () => {
+    const r = repo();
+    const f = await createFork(ctx, req(r, ["dev-a"]));
+    const d = dirOf(r, f.id, "dev-a");
+    setLine(join(d, "src/a.txt"), 2, "X");
+    git(d, "commit", "-qam", "x");
+    setLine(join(d, "src/a.txt"), 2, "2");
+    git(d, "commit", "-qam", "revert");
+    const out = await finishFork(ctx, r, f.id, "merge");
+    expect(out.fork.state).toBe("closed");
+    expect(out.fork.lanes[0]!.outcome).toBe("unchanged");
+    expect(git(r, "status", "--porcelain")).toBe("");
+
+    const r2 = repo();
+    const f2 = await createFork(ctx, req(r2, ["dev-a"]));
+    setLine(join(dirOf(r2, f2.id, "dev-a"), "src/a.txt"), 1, "SAME");
+    setLine(join(r2, "src/a.txt"), 1, "SAME");
+    const out2 = await finishFork(ctx, r2, f2.id, "merge");
+    expect(out2.fork.state).toBe("closed");
+    expect(out2.note).toContain("already had");
+    expect(readFileSync(join(r2, "src/a.txt"), "utf8")).toBe("SAME\n2\n3\n");
+
+    const r3 = repo();
+    const f3 = await createFork(ctx, req(r3, ["dev-a"]));
+    const d3 = dirOf(r3, f3.id, "dev-a");
+    writeFileSync(join(d3, "src/z.txt"), "z\n");
+    git(d3, "add", "-A");
+    git(d3, "commit", "-qm", "z");
+    git(d3, "rm", "-q", "src/z.txt");
+    git(d3, "commit", "-qm", "unz");
+    const out3 = await finishFork(ctx, r3, f3.id, "keep");
+    expect(out3.fork.lanes[0]!.outcome).toBe("unchanged");
+    expect(parBranches(r3)).toBe("");
+  });
+
+  test("S2 diff.noprefix, color.diff=always, diff.external and apply.whitespace=error don't break the merge", async () => {
+    const r = repo();
+    for (const [k, v] of [["diff.noprefix", "true"], ["color.diff", "always"], ["color.ui", "always"], ["diff.external", "false"], ["apply.whitespace", "error"]] as const) git(r, "config", k, v);
+    const f = await createFork(ctx, req(r, ["dev-a"]));
+    setLine(join(dirOf(r, f.id, "dev-a"), "src/a.txt"), 2, "X   ");
+    const out = await finishFork(ctx, r, f.id, "merge");
+    expect(out.fork.lanes[0]!.outcome).toBe("merged");
+    expect(readFileSync(join(r, "src/a.txt"), "utf8")).toBe("1\nX   \n3\n");
+  });
+
+  test("S3 two forks into one host (Main and a shared thread): the host stays blocked until both finishes end; no fork starts and no second merge runs mid-merge", async () => {
+    const r = repo();
+    const other = await createThread(ctx, r, "Other", false);
+    const third = await createThread(ctx, r, "Third", false);
+    const f1 = await createFork(ctx, req(r, ["dev-a"]));
+    const f2 = await createFork(ctx, req(r, ["dev-a"], { thread: other.id }));
+    setLine(join(dirOf(r, f1.id, "dev-a"), "src/a.txt"), 1, "A1");
+    let release!: () => void;
+    let calls = 0;
+    forkTestHooks.beforeApply = () => (++calls === 1 ? new Promise<void>((ok) => (release = ok)) : undefined);
+    const first = finishFork(ctx, r, f1.id, "merge");
+    await Bun.sleep(300);
+    // another fork into the same host can't start while it is being merged into, nor a second merge run
+    expect(await createFork(ctx, req(r, ["dev-a"], { thread: third.id })).catch((e) => (e as { status: number }).status)).toBe(409);
+    expect(await finishFork(ctx, r, f2.id, "merge").catch((e) => (e as { status: number }).status)).toBe(409);
+    // a second finish (discard) into the host ends while the first is still merging: the host stays blocked
+    await finishFork(ctx, r, f2.id, "discard");
+    expect(resolveTurn({ path: r, prompt: "x", thread: third.id }, ctx)).toMatchObject({ status: 409 });
+    release();
+    expect((await first).fork.lanes[0]!.outcome).toBe("merged");
+    expect(resolveTurn({ path: r, prompt: "x", thread: third.id }, ctx)).not.toHaveProperty("status");
+  });
+
+  test("S5 a subfolder project: files are project-relative; files outside the project are listed apart", async () => {
+    const r = repo();
+    mkdirSync(join(r, "app"));
+    writeFileSync(join(r, "app/x.txt"), "x\n");
+    git(r, "add", "-A");
+    git(r, "commit", "-qm", "app");
+    const app = join(r, "app");
+    const f = await createFork(ctx, req(app, ["dev-a"]));
+    const d = dirOf(app, f.id, "dev-a");
+    writeFileSync(join(d, "../lib.txt"), "lib\n");
+    writeFileSync(join(d, "x.txt"), "X\n");
+    const out = await finishFork(ctx, app, f.id, "merge");
+    expect(out.fork.lanes[0]).toMatchObject({ outcome: "merged", files: ["x.txt"], outside: ["lib.txt"] });
+  });
+
+  test("S6 a lane copy that isn't a worktree any more: discard still closes; merge loses it with a note and merges the rest", async () => {
+    const r = repo();
+    const f = await createFork(ctx, req(r, ["dev-a"]));
+    rmSync(join(dirOf(r, f.id, "dev-a"), ".git"), { force: true });
+    const out = await finishFork(ctx, r, f.id, "discard");
+    expect(out.fork.state).toBe("closed");
+    expect(out.fork.lanes[0]!.outcome).toBe("discarded");
+    expect(parBranches(r)).toBe("");
+
+    const r2 = repo();
+    const f2 = await createFork(ctx, req(r2, ["dev-a", "dev-b"]));
+    const da = dirOf(r2, f2.id, "dev-a");
+    setLine(join(dirOf(r2, f2.id, "dev-b"), "src/a.txt"), 1, "B1");
+    rmSync(join(da, ".git"), { force: true });
+    const out2 = await finishFork(ctx, r2, f2.id, "merge");
+    expect(out2.fork.state).toBe("closed");
+    expect(out2.fork.lanes.map((l) => l.outcome)).toEqual(["lost", "merged"]);
+    expect(out2.note).toContain("couldn't be read");
+    expect(readFileSync(join(r2, "src/a.txt"), "utf8")).toBe("B1\n2\n3\n");
+  });
+
+  test("N1 a non-HTTP failure in a fork route is a 500 with a short message (no absolute path)", async () => {
+    const r = repo();
+    const blocker = join(tmp, `blocker-${++n}`);
+    writeFileSync(blocker, "a file where the threads folder goes");
+    const res = await threadsRequest("/fork", "POST", new URLSearchParams(), "application/json", { path: r, group: "build", lanes: [{ lane: "dev-a" }] }, { ...ctx, threadsRoot: join(blocker, "sub") });
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(res.body)).not.toContain(tmp);
+  });
+
+  test("N2 sweep removes a half-made fork's copy (no record, branch at its base, nothing changed) and its branch; a copy with work stays", async () => {
+    const r = repo();
+    const f = await createFork(ctx, req(r, ["dev-a", "dev-b"]));
+    const da = dirOf(r, f.id, "dev-a");
+    const db = dirOf(r, f.id, "dev-b");
+    writeFileSync(join(db, "src/work.txt"), "work\n");
+    // a crash before the record was written: no record names this fork
+    editRecords((forks) => forks.filter((x) => x.id !== f.id));
+    await sweepForks(ctx);
+    expect(existsSync(da)).toBe(false);
+    expect(parBranches(r).replace(/^[+* ]+/, "")).toBe(`rae/par-${f.id.slice(0, 6)}-dev-b`);
+    expect(readFileSync(join(db, "src/work.txt"), "utf8")).toBe("work\n");
+  });
+
+  test("N3 discard spares a branch set by hand to a commit not built on the step's base", async () => {
+    const r = repo();
+    const f = await createFork(ctx, req(r, ["dev-a"]));
+    const d = dirOf(r, f.id, "dev-a");
+    // an unrelated history, checked out in the copy by hand
+    git(d, "checkout", "-q", "--orphan", "tmp-orphan");
+    git(d, "commit", "-qm", "unrelated", "--allow-empty");
+    const orphan = git(d, "rev-parse", "HEAD");
+    git(d, "checkout", "-q", "-B", `rae/par-${f.id.slice(0, 6)}-dev-a`, orphan);
+    const out = await finishFork(ctx, r, f.id, "discard");
+    expect(out.note).toContain("didn't make");
+    expect(git(r, "rev-parse", `rae/par-${f.id.slice(0, 6)}-dev-a`)).toBe(orphan);
+  });
+
+  test("N5 a closed fork is listed for a day after it closed, whenever it was made", async () => {
+    const r = repo();
+    const f = await createFork(ctx, req(r, ["dev-a"]));
+    editRecords((forks) => forks.map((x) => (x.id === f.id ? { ...x, createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString() } : x)));
+    await finishFork(ctx, r, f.id, "discard");
+    const res = await threadsRequest("/forks", "GET", new URLSearchParams({ path: r }), "", undefined, ctx);
+    expect((res.body as { forks: { id: string }[] }).forks.map((x) => x.id)).toContain(f.id);
   });
 });

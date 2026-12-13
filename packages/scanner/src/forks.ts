@@ -7,7 +7,7 @@ import { handoffProblem } from "./agentLoops.ts";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, gitPath } from "./git.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
-import { applyConflicts, findThread, hash20, HttpError, isInside, isThreadBranch, MARKER_NAME, type Marker, newId, NOHOOKS, noSymlinks, readMarker, real, relInside, removeTree, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx } from "./threads.ts";
+import { APPLY, applyConflicts, captureTree, findThread, hash20, HttpError, isFinishing, isInside, isThreadBranch, MARKER_NAME, type Marker, newId, NOHOOKS, noSymlinks, patchBetween, readMarker, real, relInside, removeTree, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx } from "./threads.ts";
 
 export type { ForkLane, ForkRecord };
 
@@ -110,13 +110,27 @@ export function forkLane(ctx: ThreadsCtx, root: string, thread: string, id: stri
 // ── Finishing blocks the thread and the host (A6) ──────────────────────────────────────────────
 
 const finishingThreads = new Set<string>();
-const finishingHosts = new Set<string>();
+/**
+ * Hosts being finished into, counted: Main and every shared thread have the same host, and each may finish
+ * a fork of its own, so one finish ending never unblocks a host another is still merging into (code review S3).
+ */
+const finishingHosts = new Map<string, number>();
+/** Hosts a fork is being made of, from its base until its record is written (a merge and finishThread wait). */
+const startingHosts = new Map<string, number>();
+const count = (m: Map<string, number>, k: string, d: 1 | -1) => {
+  const v = (m.get(k) ?? 0) + d;
+  if (v > 0) m.set(k, v);
+  else m.delete(k);
+};
+const overlaps = (m: Map<string, number>, dir: string) => [...m.keys()].some((h) => isInside(h, dir) || isInside(dir, h));
 /** Why a turn can't start while a fork of its thread, or of its folder, is being finished (A6); else undefined. */
 export function forkFinishingBlocks(root: string, thread: string, cwd: string): string | undefined {
   if (finishingThreads.has(`${real(root)}\n${thread}`)) return "This thread's parallel steps are being merged: wait for it";
-  for (const h of finishingHosts) if (isInside(h, cwd) || isInside(cwd, h)) return "Parallel steps are being merged into this folder: wait for it";
+  if (overlaps(finishingHosts, cwd)) return "Parallel steps are being merged into this folder: wait for it";
   return undefined;
 }
+/** Whether a fork of this folder is being made now (no record yet): finishThread and a merge wait for it. */
+export const forkStarting = (dir: string) => overlaps(startingHosts, dir);
 
 // ── git helpers ─────────────────────────────────────────────────────────────────────────────────
 
@@ -149,7 +163,8 @@ export async function mergeTrees(repo: string, a: string, b: string): Promise<{ 
 }
 
 const rev = async (repo: string, ref: string) => (await git(repo, ["rev-parse", "--verify", "--quiet", ref]).catch(() => "")).trim();
-const namesBetween = async (repo: string, a: string, b: string) => (await git(repo, ["diff", "--name-only", "-z", "--no-renames", a, b])).split("\0").filter(Boolean);
+// plumbing, so no diff.* config changes the names (code review S2)
+const namesBetween = async (repo: string, a: string, b: string) => (await git(repo, ["diff-tree", "-r", "--name-only", "-z", "--no-renames", a, b])).split("\0").filter(Boolean);
 
 /** A branch set to `to` by compare-and-swap from `from` (or already there, or holding the same tree: a repeated finish). */
 async function moveBranch(repo: string, branch: string, to: string, from: string): Promise<void> {
@@ -256,61 +271,80 @@ export async function createFork(ctx: ThreadsCtx, req: ForkRequest): Promise<For
   } catch {
     throw new HttpError(400, "parallel steps that edit need a git repository with a commit");
   }
-  if (ctx.running?.(rootDir, thread)) throw new HttpError(409, "Claude is working in this thread: stop it first");
-  if (ctx.workingIn?.(hostDir)) throw new HttpError(409, `Claude is already working in ${hostDir}: stop it first`);
-  return withForks(ctx, rootDir, async (list) => {
-    if (list.some((f) => f.state === "open" && f.thread === thread)) throw new HttpError(409, FORK_OPEN_TEXT);
-    if (list.filter((f) => f.state === "open").length >= FORK_MAX_OPEN) throw new HttpError(409, "Finish the interrupted parallel steps first");
-    const id = newId();
-    // the base: the host's whole repository as it is (A1: at the toplevel, so a subfolder project loses nothing)
-    const base = await worktreeCommit(repo, `${req.loop ?? "loop"}: before ${req.group}`);
-    mkdirSync(ctx.threadsRoot, { recursive: true, mode: 0o700 });
-    const troot = real(ctx.threadsRoot);
-    const grp = join(troot, hash20(repo));
-    if (!noSymlinks(troot, grp)) throw new HttpError(400, "Refused: a symlink in the threads folder");
-    mkdirSync(grp, { recursive: true, mode: 0o700 });
-    const sub = relative(repo, hostDir);
-    const made: LaneRec[] = [];
-    let skipped = 0;
-    try {
-      for (const l of req.lanes) {
-        const branch = `rae/par-${id.slice(0, 6)}-${l.lane}`;
-        if (!isThreadBranch(branch)) throw new HttpError(400, "The step's id doesn't make a branch name");
-        if (await rev(repo, `refs/heads/${branch}`)) throw new HttpError(409, `A branch ${branch} already exists`);
-        const folder = join(grp, newId());
-        const tree = join(folder, "tree");
-        if (existsSync(folder)) throw new HttpError(409, "That folder already exists");
-        mkdirSync(folder, { mode: 0o700 });
-        const marker: Marker = { dataDir: real(ctx.dataDir), commonDir, repo, rootDir, branch, base, id: folder.slice(grp.length + 1), fork: id, lane: l.lane };
-        writeFileSync(join(folder, MARKER_NAME), JSON.stringify(marker));
-        const dir = join(tree, sub);
-        made.push({ lane: l.lane, ...(l.label ? { label: l.label } : {}), branch, carry: l.carry ?? "all", ...(l.writes ? { writes: l.writes } : {}), dir, tree, head: base });
-        await git(repo, [...NOHOOKS, "worktree", "add", "-b", branch, tree, base], undefined, 300_000);
-        await git(repo, [...NOHOOKS, "worktree", "lock", "--reason", `React App Explorer parallel step ${id}/${l.lane}`, tree]);
-        // the project's local files a dev server needs (ignored by git): regular files only
-        for (const f of LOCAL_FILES) {
-          try {
-            if (!existsSync(join(dir, f)) && lstatSync(join(hostDir, f)).isFile()) copyFileSync(join(hostDir, f), join(dir, f));
-          } catch {
-            /* not there */
+  /** Nothing may run in, or finish into, the host while its base is taken (code review S3). */
+  const busy = () => {
+    if (ctx.running?.(rootDir, thread)) return "Claude is working in this thread: stop it first";
+    if (ctx.workingIn?.(hostDir)) return `Claude is already working in ${hostDir}: stop it first`;
+    if (thread !== "main" && isFinishing(rootDir, thread)) return "This thread is being finished: no new parallel steps";
+    return forkFinishingBlocks(rootDir, thread, hostDir);
+  };
+  const early = busy();
+  if (early) throw new HttpError(409, early);
+  // the host is marked from the base until the record is written: a merge into it, or finishThread, waits
+  let marked = false;
+  try {
+    return await withForks(ctx, rootDir, async (list) => {
+      if (list.some((f) => f.state === "open" && f.thread === thread)) throw new HttpError(409, FORK_OPEN_TEXT);
+      if (list.filter((f) => f.state === "open").length >= FORK_MAX_OPEN) throw new HttpError(409, "Finish the interrupted parallel steps first");
+      // again after the awaits since the first check, and the host marked in the same step (no await between)
+      const late = busy();
+      if (late) throw new HttpError(409, late);
+      if (findThread(ctx, rootDir, thread)?.archived) throw new HttpError(404, "No such thread in this project");
+      count(startingHosts, hostDir, 1);
+      marked = true;
+      const id = newId();
+      // the base: the host's whole repository as it is (A1: at the toplevel, so a subfolder project loses nothing)
+      const base = await worktreeCommit(repo, `${req.loop ?? "loop"}: before ${req.group}`);
+      mkdirSync(ctx.threadsRoot, { recursive: true, mode: 0o700 });
+      const troot = real(ctx.threadsRoot);
+      const grp = join(troot, hash20(repo));
+      if (!noSymlinks(troot, grp)) throw new HttpError(400, "Refused: a symlink in the threads folder");
+      mkdirSync(grp, { recursive: true, mode: 0o700 });
+      const sub = relative(repo, hostDir);
+      const made: LaneRec[] = [];
+      let skipped = 0;
+      try {
+        for (const l of req.lanes) {
+          const branch = `rae/par-${id.slice(0, 6)}-${l.lane}`;
+          if (!isThreadBranch(branch)) throw new HttpError(400, "The step's id doesn't make a branch name");
+          if (await rev(repo, `refs/heads/${branch}`)) throw new HttpError(409, `A branch ${branch} already exists`);
+          const folder = join(grp, newId());
+          const tree = join(folder, "tree");
+          if (existsSync(folder)) throw new HttpError(409, "That folder already exists");
+          mkdirSync(folder, { mode: 0o700 });
+          const marker: Marker = { dataDir: real(ctx.dataDir), commonDir, repo, rootDir, branch, base, id: folder.slice(grp.length + 1), fork: id, lane: l.lane };
+          writeFileSync(join(folder, MARKER_NAME), JSON.stringify(marker));
+          const dir = join(tree, sub);
+          made.push({ lane: l.lane, ...(l.label ? { label: l.label } : {}), branch, carry: l.carry ?? "all", ...(l.writes ? { writes: l.writes } : {}), dir, tree, head: base });
+          await git(repo, [...NOHOOKS, "worktree", "add", "-b", branch, tree, base], undefined, 300_000);
+          await git(repo, [...NOHOOKS, "worktree", "lock", "--reason", `React App Explorer parallel step ${id}/${l.lane}`, tree]);
+          // the project's local files a dev server needs (ignored by git): regular files only
+          for (const f of LOCAL_FILES) {
+            try {
+              if (!existsSync(join(dir, f)) && lstatSync(join(hostDir, f)).isFile()) copyFileSync(join(hostDir, f), join(dir, f));
+            } catch {
+              /* not there */
+            }
           }
+          // the handoff files written before the group started (ignored by git, so not in the base)
+          if (req.handoff && existsSync(join(hostDir, req.handoff)) && noSymlinks(dir, join(dir, req.handoff))) skipped = copyRegular(join(hostDir, req.handoff), join(dir, req.handoff));
         }
-        // the handoff files written before the group started (ignored by git, so not in the base)
-        if (req.handoff && existsSync(join(hostDir, req.handoff)) && noSymlinks(dir, join(dir, req.handoff))) skipped = copyRegular(join(hostDir, req.handoff), join(dir, req.handoff));
+      } catch (e) {
+        for (const l of made) {
+          await removeTree(ctx, dirname(l.tree)).catch(() => false);
+          rmSync(dirname(l.tree), { recursive: true, force: true });
+          await git(repo, [...NOHOOKS, "update-ref", "-d", `refs/heads/${l.branch}`, base]).catch(() => {});
+        }
+        if (e instanceof HttpError) throw e;
+        throw new HttpError(400, `Couldn't make the step's copy: ${(e as Error).message.split("\n")[0]}`);
       }
-    } catch (e) {
-      for (const l of made) {
-        await removeTree(ctx, dirname(l.tree)).catch(() => false);
-        rmSync(dirname(l.tree), { recursive: true, force: true });
-        await git(repo, [...NOHOOKS, "update-ref", "-d", `refs/heads/${l.branch}`, base]).catch(() => {});
-      }
-      if (e instanceof HttpError) throw e;
-      throw new HttpError(400, `Couldn't make the step's copy: ${(e as Error).message.split("\n")[0]}`);
-    }
-    const f: ForkRec = { id, rootDir, thread, group: req.group, ...(req.loop ? { loop: req.loop } : {}), createdAt: new Date().toISOString(), base, ...(req.handoff ? { handoff: req.handoff } : {}), state: "open", hostDir, repo, commonDir, lanes: made };
-    list.push(f);
-    return { ...publicFork(f), skipped };
-  });
+      const f: ForkRec = { id, rootDir, thread, group: req.group, ...(req.loop ? { loop: req.loop } : {}), createdAt: new Date().toISOString(), base, ...(req.handoff ? { handoff: req.handoff } : {}), state: "open", hostDir, repo, commonDir, lanes: made };
+      list.push(f);
+      return { ...publicFork(f), skipped };
+    });
+  } finally {
+    if (marked) count(startingHosts, hostDir, -1);
+  }
 }
 
 // ── Finish ──────────────────────────────────────────────────────────────────────────────────────
@@ -327,19 +361,24 @@ export async function finishFork(ctx: ThreadsCtx, path: string, id: string, acti
   // the checks and the marks in one step (no await between): resolveTurn sees them from here on (A6)
   if (ctx.running?.(root, f.thread)) throw new HttpError(409, "A step of this group is still running: stop it first");
   if (action === "merge" && ctx.workingIn?.(f.hostDir)) throw new HttpError(409, "Claude is working in your project: wait for it before applying");
+  // one merge into a host at a time, and none while a fork of it is being made (code review S3)
+  if (action === "merge" && overlaps(finishingHosts, f.hostDir)) throw new HttpError(409, "Other parallel steps are being merged into this folder: try again when they're done");
+  if (action === "merge" && forkStarting(f.hostDir)) throw new HttpError(409, "Parallel steps are starting in this folder: try again");
   finishingThreads.add(k);
-  finishingHosts.add(f.hostDir);
+  count(finishingHosts, f.hostDir, 1);
   try {
     return await finishOnce(ctx, root, f, action);
   } finally {
     finishingThreads.delete(k);
-    finishingHosts.delete(f.hostDir);
+    count(finishingHosts, f.hostDir, -1);
   }
 }
 
 interface Capture {
   l: LaneRec;
   present: boolean;
+  /** Its copy is there but isn't a worktree any more: removed like a present one, counted as a missing one (S6). */
+  broken?: boolean;
   head: string;
   result: string;
 }
@@ -355,17 +394,29 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
   const notes: string[] = [];
   const caps: Capture[] = [];
   for (const l of f.lanes) {
+    const tip = async () => (await rev(f.repo, `refs/heads/${l.branch}`)) || l.head;
     if (!existsSync(l.tree)) {
-      const tip = await rev(f.repo, `refs/heads/${l.branch}`);
-      caps.push({ l, present: false, head: tip || l.head, result: tip || l.head });
+      const t = await tip();
+      caps.push({ l, present: false, head: t, result: t });
       continue;
     }
-    await stopRunsIn(real(l.tree));
-    const head = (await git(l.tree, ["rev-parse", "HEAD"])).trim();
-    const dirty = (await git(l.tree, ["status", "--porcelain"])).trim();
-    // the agent's own commits count, and what it left uncommitted (A26's rule for threads)
-    const result = dirty ? await worktreeCommit(l.tree, `${f.loop ?? "loop"}: ${l.label ?? l.lane}`) : head;
-    caps.push({ l, present: true, head, result });
+    await stopRunsIn(real(l.tree)).catch(() => {});
+    // discard needs no capture: its branch's tip says what to drop (code review S6)
+    if (action === "discard") {
+      const t = await tip();
+      caps.push({ l, present: true, head: t, result: t });
+      continue;
+    }
+    try {
+      // the agent's own commits count, and what it left uncommitted (A26's rule for threads), by tree (B1)
+      const { head, result } = await captureTree(l.tree, `${f.loop ?? "loop"}: ${l.label ?? l.lane}`);
+      caps.push({ l, present: true, head, result });
+    } catch (e) {
+      // a copy that isn't a working worktree any more: as a missing one (A8), kept if its branch holds work (S6)
+      const t = await tip();
+      caps.push({ l, present: false, broken: true, head: t, result: t });
+      notes.push(`${l.label ?? l.lane}'s copy couldn't be read (${(e as Error).message.split("\n")[0]}): ${t !== f.base ? `its branch ${l.branch} is kept` : "what it left uncommitted is lost"}`);
+    }
   }
   await forkTestHooks.afterCapture?.();
   const out = new Map<string, Partial<ForkLane>>();
@@ -384,12 +435,16 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
     }
   } else {
     // keep and merge: each changed lane's result, and the merge in branch order
-    const changed = caps.filter((c) => c.present && c.result !== f.base && c.l.carry === "all");
+    // by tree: a commit and its revert change nothing (code review S1)
+    const treeOf = (sha: string) => rev(f.repo, `${sha}^{tree}`);
+    const baseTree = await treeOf(f.base);
+    const changed: Capture[] = [];
+    for (const c of caps) if (c.present && c.l.carry === "all" && (await treeOf(c.result)) !== baseTree) changed.push(c);
     for (const c of caps) if (!c.present) missing(c);
     for (const c of caps) if (c.present && !changed.includes(c)) out.set(c.l.lane, { outcome: "unchanged", files: [] });
     if (action === "keep") {
       for (const c of changed) await moveBranch(f.repo, c.l.branch, c.result, c.head);
-      for (const c of changed) out.set(c.l.lane, { outcome: "kept", sha: c.result, files: (await namesBetween(f.repo, f.base, c.result)).slice(0, FILES_MAX) });
+      for (const c of changed) out.set(c.l.lane, { outcome: "kept", sha: c.result, ...projectNames(f, await namesBetween(f.repo, f.base, c.result)) });
     } else {
       // A1: the host as a commit on the base, so plain merge-tree takes the base as the merge base
       const H = await worktreeCommit(f.repo, "the project before the merge", { parent: f.base });
@@ -402,22 +457,24 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
         if ("tree" in m) {
           acc = (await git(f.repo, ["commit-tree", m.tree, "-p", acc, "-m", `merge ${c.l.lane}`], { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "rae@localhost", GIT_COMMITTER_NAME: "React App Explorer", GIT_COMMITTER_EMAIL: "rae@localhost" })).trim();
           merged.push({ label: c.l.label ?? c.l.lane, files, result: c.result });
-          out.set(c.l.lane, { outcome: "merged", files });
+          out.set(c.l.lane, { outcome: "merged", ...projectNames(f, files) });
         } else {
           conflicted.push(c);
-          out.set(c.l.lane, { outcome: "conflict", conflicts: m.conflicts.slice(0, FILES_MAX), with: await whoClashes(f.repo, H, c.result, merged, m.conflicts), sha: c.result, files });
+          out.set(c.l.lane, { outcome: "conflict", conflicts: m.conflicts.slice(0, FILES_MAX).map((p) => projectPath(f, p)), with: await whoClashes(f.repo, H, c.result, merged, m.conflicts), sha: c.result, ...projectNames(f, files) });
         }
       }
       // A5: refs first; only when every conflicted lane's work is on its branch is anything applied
       for (const c of conflicted) await moveBranch(f.repo, c.l.branch, c.result, c.head);
       await forkTestHooks.beforeApply?.();
-      if (acc !== H) {
+      // by tree: a merge whose net change is nothing (the user has it already) applies nothing (code review S1)
+      if (acc !== H && (await treeOf(acc)) === (await treeOf(H))) notes.push("Your project already had these changes");
+      else if (acc !== H) {
         const patch = join(ctx.dataDir, `fork-${f.id}-${randomUUID()}.patch`);
         mkdirSync(ctx.dataDir, { recursive: true });
-        writeFileSync(patch, await git(f.repo, ["diff", "--binary", H, acc]));
+        writeFileSync(patch, await patchBetween(f.repo, H, acc));
         try {
           try {
-            await git(f.repo, ["apply", "--check", patch]);
+            await git(f.repo, [...APPLY, "--check", patch]);
           } catch (e) {
             // A7: the host as it is now; unchanged means the patch itself can't land (an ignored file a step created…)
             const now = await worktreeCommit(f.repo, "check", { parent: f.base });
@@ -427,7 +484,7 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
             }
             throw new HttpError(409, "The project changed while merging: try again");
           }
-          await git(f.repo, [...NOHOOKS, "apply", patch]);
+          await git(f.repo, [...APPLY, patch]);
         } finally {
           rmSync(patch, { force: true });
         }
@@ -457,14 +514,20 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
   const lanes: ForkLane[] = [];
   for (const c of caps) {
     const o = out.get(c.l.lane) ?? {};
-    if (c.present) {
+    if (c.broken) {
+      // its folder goes (its work is on its branch, or was never committed); the branch stays when it holds work
+      await removeTree(ctx, dirname(c.l.tree)).catch(() => false);
+      if (o.outcome === "lost") await dropBranch(f.repo, c.l.branch, [c.l.head]);
+    } else if (c.present) {
       try {
         await removeTree(ctx, dirname(c.l.tree));
       } catch (e) {
         notes.push(`A step's copy couldn't be removed (${(e as Error).message.split("\n")[0]}): it goes at the next start`);
       }
       if (o.outcome !== "conflict" && o.outcome !== "kept") {
-        const n = await dropBranch(f.repo, c.l.branch, [c.l.head, c.head]);
+        // a branch set by hand to a commit not built on the step's base is no step's work: spared (N3)
+        const own = c.head === c.l.head || (await git(f.repo, ["merge-base", "--is-ancestor", c.l.head, c.head]).then(() => true, () => false));
+        const n = await dropBranch(f.repo, c.l.branch, own ? [c.l.head, c.head] : [c.l.head]);
         if (n) notes.push(n);
       }
     } else if (action === "discard" && o.outcome === "discarded") {
@@ -474,12 +537,14 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
     const { dir: _d, tree: _t, head: _h, ...pub } = c.l;
     lanes.push({ ...pub, ...o });
   }
+  const closedAt = new Date().toISOString();
   await update(ctx, root, f.id, (r) => {
     r.state = "closed";
     r.closedBy = action;
+    r.closedAt = closedAt;
     r.lanes = r.lanes.map((l) => ({ ...l, ...out.get(l.lane) }));
   });
-  const fork = publicFork({ ...f, state: "closed", closedBy: action, lanes: f.lanes.map((l) => ({ ...l, ...out.get(l.lane) })) });
+  const fork = publicFork({ ...f, state: "closed", closedBy: action, closedAt, lanes: f.lanes.map((l) => ({ ...l, ...out.get(l.lane) })) });
   return { ok: true, fork, ...(notes.length ? { note: notes.join(". ") } : {}) };
 }
 
@@ -492,15 +557,29 @@ async function whoClashes(repo: string, host: string, result: string, merged: { 
   return who.length ? who.join(", ") : "your changes";
 }
 
+/** A repo-relative path as the project sees it (a subfolder project: `app/x.ts` → `x.ts`, `lib.ts` → `../lib.ts`). */
+const projectPath = (f: ForkRec, p: string) => relative(f.hostDir, join(f.repo, p)).split("\\").join("/");
+/** A lane's files relative to the project, and those outside it apart, repo-relative (code review S5). */
+function projectNames(f: ForkRec, names: string[]): { files: string[]; outside?: string[] } {
+  const files: string[] = [];
+  const outside: string[] = [];
+  for (const p of names.slice(0, FILES_MAX)) {
+    const q = projectPath(f, p);
+    if (relInside(q)) files.push(q);
+    else outside.push(p);
+  }
+  return { files, ...(outside.length ? { outside } : {}) };
+}
+
 // ── List and sweep ──────────────────────────────────────────────────────────────────────────────
 
-/** Open forks, and closed ones of the last day (at most 20); a lane whose copy is gone says so (A8). */
+/** Open forks, and ones closed in the last day (at most 20); a lane whose copy is gone says so (A8). */
 export function listForks(ctx: ThreadsCtx, path: string): ForkRecord[] {
   const root = real(path);
   const day = Date.now() - 86_400_000;
   const all = readForks(ctx, root);
   const open = all.filter((f) => f.state === "open").map((f) => ({ ...f, lanes: f.lanes.map((l) => (existsSync(l.tree) ? l : { ...l, missing: true })) }));
-  const closed = all.filter((f) => f.state === "closed" && Date.parse(f.createdAt) >= day).slice(-20);
+  const closed = all.filter((f) => f.state === "closed" && Date.parse(f.closedAt ?? f.createdAt) >= day).slice(-20);
   return [...open, ...closed].map(publicFork);
 }
 
@@ -524,7 +603,55 @@ export async function sweepForks(ctx: ThreadsCtx): Promise<{ removed: string[] }
       /* unreadable: left */
     }
   }
+  await sweepHalfMade(ctx, out.removed);
   return out;
+}
+
+/**
+ * A crash while a fork was made (after `worktree add`, before its record) leaves copies no record names.
+ * They go, with their branch, only when nothing in them was touched (branch at its base, the copy as the
+ * base, this server's data folder): no work is ever deleted (code review N2).
+ */
+async function sweepHalfMade(ctx: ThreadsCtx, removed: string[]): Promise<void> {
+  const dir = join(ctx.dataDir, "fork-records");
+  const known = new Set<string>();
+  try {
+    for (const file of existsSync(dir) ? readdirSync(dir).filter((x) => x.endsWith(".json")) : []) {
+      const v = JSON.parse(readFileSync(join(dir, file), "utf8")) as { forks?: { id?: string }[] };
+      for (const f of v.forks ?? []) if (f.id) known.add(f.id);
+    }
+  } catch {
+    return; // a record unreadable: nothing can be said to be unrecorded
+  }
+  if (!existsSync(ctx.threadsRoot)) return;
+  const troot = real(ctx.threadsRoot);
+  for (const grp of readdirSync(troot)) {
+    let folders: string[] = [];
+    try {
+      folders = readdirSync(join(troot, grp));
+    } catch {
+      continue;
+    }
+    for (const name of folders) {
+      const folder = join(troot, grp, name);
+      try {
+        const m = readMarker(folder);
+        if (!m?.fork || known.has(m.fork) || m.dataDir !== real(ctx.dataDir) || !isThreadBranch(m.branch) || !m.branch.startsWith("rae/par-")) continue;
+        const tip = existsSync(m.repo) ? await rev(m.repo, `refs/heads/${m.branch}`) : "";
+        if (tip && tip !== m.base) continue;
+        const tree = join(folder, "tree");
+        if (existsSync(tree)) {
+          const { result } = await captureTree(tree, "sweep");
+          if ((await rev(tree, `${result}^{tree}`)) !== (await rev(tree, `${m.base}^{tree}`))) continue;
+        }
+        if (!(await removeTree(ctx, folder))) continue;
+        if (tip) await git(m.repo, [...NOHOOKS, "update-ref", "-d", `refs/heads/${m.branch}`, m.base]).catch(() => {});
+        removed.push(folder);
+      } catch {
+        /* unreadable, or not a worktree: left */
+      }
+    }
+  }
 }
 
 // ── Routes (inside threadsRequest: both servers, the same gates) ────────────────────────────────
@@ -551,6 +678,8 @@ export async function forksRequest(sub: string, method: string, query: URLSearch
     return { status: 200, body: await finishFork(ctx, b.path, b.id, b.action) };
   } catch (e) {
     if (e instanceof HttpError) return { status: e.status, body: { error: e.message, ...e.extra } };
-    return { status: 400, body: { error: (e as Error).message } };
+    // git, file-system and record failures are the server's: logged whole, answered short, no path (N1, A12c)
+    console.error(`parallel steps: ${(e as Error).stack ?? String(e)}`);
+    return { status: 500, body: { error: "The parallel steps' copies couldn't be handled: see the server's log" } };
   }
 }

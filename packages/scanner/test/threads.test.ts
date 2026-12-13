@@ -379,3 +379,39 @@ describe("finishing (S2) and folders (N1, N2)", () => {
     expect((a.body as { threads: unknown[] }).threads.length).toBe(1);
   });
 });
+
+describe("threads: finish under a hostile git config (code review B1, S2)", () => {
+  test("B1 status.showUntrackedFiles=no: an isolated thread that only added a file applies it, and keep puts it on the branch", async () => {
+    const r = repo("cr-b1");
+    git(r, "config", "status.showUntrackedFiles", "no");
+    const t = await createThread(ctx, r, "Adds", true);
+    writeFileSync(join(t.tree!, "src/t.txt"), "new\n");
+    const out = await finishThread(ctx, r, t.id, "apply");
+    expect(out.note).toBeUndefined();
+    expect(readFileSync(join(r, "src/t.txt"), "utf8")).toBe("new\n");
+    const t2 = await createThread(ctx, r, "Keeps", true);
+    writeFileSync(join(t2.tree!, "src/k.txt"), "keep\n");
+    await finishThread(ctx, r, t2.id, "keep");
+    expect(git(r, "show", `${t2.branch!}:src/k.txt`)).toBe("keep");
+  });
+
+  test("S2 diff.noprefix, color.diff=always, diff.external and apply.whitespace=error don't break apply", async () => {
+    const r = repo("cr-s2");
+    for (const [k, v] of [["diff.noprefix", "true"], ["color.diff", "always"], ["color.ui", "always"], ["diff.external", "false"], ["apply.whitespace", "error"]] as const) git(r, "config", k, v);
+    const t = await createThread(ctx, r, "Edits", true);
+    writeFileSync(join(t.tree!, "src/a.txt"), "A   \n");
+    await finishThread(ctx, r, t.id, "apply");
+    expect(readFileSync(join(r, "src/a.txt"), "utf8")).toBe("A   \n");
+  });
+
+  test("S1 a thread that commits and reverts: apply is a no-op, never an empty-patch 409", async () => {
+    const r = repo("cr-s1");
+    const t = await createThread(ctx, r, "Reverts", true);
+    writeFileSync(join(t.tree!, "src/a.txt"), "X\n");
+    git(t.tree!, "commit", "-qam", "x");
+    writeFileSync(join(t.tree!, "src/a.txt"), "a\n");
+    git(t.tree!, "commit", "-qam", "revert");
+    expect((await finishThread(ctx, r, t.id, "apply")).ok).toBe(true);
+    expect(git(r, "status", "--porcelain")).toBe("");
+  });
+});

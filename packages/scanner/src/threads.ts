@@ -6,7 +6,7 @@ import type { ThreadRecord } from "@rae/schema";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, isBranchName } from "./git.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
-import { FORK_OPEN_TEXT, forksRequest, openForkOf } from "./forks.ts";
+import { FORK_OPEN_TEXT, forkStarting, forksRequest, openForkOf } from "./forks.ts";
 
 export type { ThreadRecord };
 
@@ -41,6 +41,26 @@ export const MAX_THREADS = 12;
 export const THREAD_ID = /^[a-z0-9]{4,32}$/;
 const MARKER = ".rae-thread";
 export const NOHOOKS = ["-c", "core.hooksPath=/dev/null"];
+/** `git apply` that the user's `apply.whitespace` (error, fix…) never changes or refuses (code review S2). */
+export const APPLY = [...NOHOOKS, "-c", "apply.whitespace=nowarn", "apply"];
+
+/**
+ * The patch from `a` to `b`, made with plumbing and every prefix and colour spelled out, so no user config
+ * (diff.noprefix, diff.mnemonicPrefix, color.diff=always, diff.external, diff.renames) changes it (S2).
+ */
+export const patchBetween = (repo: string, a: string, b: string) => git(repo, ["-c", "color.ui=never", "diff-tree", "-r", "-p", "--binary", "--full-index", "--no-color", "--no-ext-diff", "--no-renames", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", a, b], undefined, 300_000);
+
+/**
+ * A worktree's work as a commit: its HEAD, or a commit on it holding what is left uncommitted. Always
+ * captured and compared by tree, never by `git status`, which `status.showUntrackedFiles=no` blinds to new
+ * files (code review B1).
+ */
+export async function captureTree(tree: string, message: string): Promise<{ head: string; result: string }> {
+  const head = (await git(tree, ["rev-parse", "HEAD"])).trim();
+  const sha = await worktreeCommit(tree, message);
+  const same = (await git(tree, ["rev-parse", `${sha}^{tree}`])).trim() === (await git(tree, ["rev-parse", `${head}^{tree}`])).trim();
+  return { head, result: same ? head : sha };
+}
 export const MARKER_NAME = MARKER;
 
 /**
@@ -336,6 +356,8 @@ async function finishOnce(ctx: ThreadsCtx, root: string, id: string, action: "ap
   const rec = readRecords(ctx, root).find((t) => t.id === id);
   if (!rec || !rec.isolated || !rec.tree || !rec.branch || !rec.dir) throw new HttpError(404, "No such isolated thread in this project");
   if (rec.archived && rec.archived !== "lost") throw new HttpError(409, "That thread is finished already");
+  // before the first await: a fork of this thread's folder being made now has no record yet (code review S3)
+  if (forkStarting(rec.dir)) throw new HttpError(409, "Parallel steps are starting in this thread: try again");
   if (ctx.running?.(root, id)) throw new HttpError(409, "Claude is working in this thread: stop it first");
   if (action === "apply" && ctx.workingIn?.(root)) throw new HttpError(409, "Claude is working in your project: wait for it before applying");
   const folder = dirname(rec.tree);
@@ -350,28 +372,24 @@ async function finishOnce(ctx: ThreadsCtx, root: string, id: string, action: "ap
   if (!lost) await stopRunsIn(real(rec.tree));
   // capture: the tree as a commit (no ref moved, no hook), its parent the tree's HEAD (A26)
   let head = rec.tip ?? rec.base!;
-  let sha: string | undefined;
-  if (!lost) {
-    head = (await git(rec.tree, ["rev-parse", "HEAD"])).trim();
-    const dirty = (await git(rec.tree, ["status", "--porcelain"])).trim();
-    if (dirty) sha = await worktreeCommit(rec.tree, rec.title);
-  }
-  const result = sha ?? head;
+  let result = head;
+  if (!lost) ({ head, result } = await captureTree(rec.tree, rec.title));
   if (action === "apply") {
     if (lost) throw new HttpError(409, "The thread's folder is missing: nothing to apply");
-    if (result !== rec.base) {
+    // by tree: a commit and its revert change nothing, and an empty patch never applies (code review S1)
+    if ((await git(m.repo, ["rev-parse", `${result}^{tree}`])).trim() !== (await git(m.repo, ["rev-parse", `${rec.base!}^{tree}`])).trim()) {
       const patch = join(ctx.dataDir, `thread-${id}-${randomUUID()}.patch`);
       mkdirSync(ctx.dataDir, { recursive: true });
-      writeFileSync(patch, await git(m.repo, ["diff", "--binary", rec.base!, result]));
+      writeFileSync(patch, await patchBetween(m.repo, rec.base!, result));
       try {
         try {
-          await git(m.repo, ["apply", "--check", patch]);
+          await git(m.repo, [...APPLY, "--check", patch]);
         } catch (e) {
           const msg = (e as Error).message;
           const conflicts = applyConflicts(msg);
           throw new HttpError(409, "These files didn't apply: keep the thread as a branch instead?", { conflicts });
         }
-        await git(m.repo, [...NOHOOKS, "apply", patch]);
+        await git(m.repo, [...APPLY, patch]);
       } finally {
         rmSync(patch, { force: true });
       }

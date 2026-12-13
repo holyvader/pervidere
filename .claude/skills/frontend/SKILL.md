@@ -43,7 +43,7 @@ src/components/agent/   the Claude panel (AgentPanel: the secondary sidebar's Cl
                         Loop graphs: `.claude/loops/<name>.json` (LoopGraph in @rae/schema: agent / script / human
                         (checkpoint) / end steps; edges `when` always / pass / fail with an optional `max`; `max`
                         rounds per step, layout LR / TB, `start`, an optional `handoff` folder), read and written
-                        through POST /api/agent/loops{,/save,/delete} on both servers (scanner/src/agentLoops.ts:
+                        through GET /api/agent/loops?path= and POST /api/agent/loops/save | /delete on both servers (scanner/src/agentLoops.ts:
                         the isTrusted gate, 128 KB body → 413, known project roots only, no links, canonical JSON).
                         lib/loopGraph.ts is the pure engine (`graphNext` per spec §7, `stepPrompt`, `validateLoop`,
                         `arrangeLoop`; `verdictLine("DONE","CHANGES")` is VERDICT_PROTOCOL byte for byte). Limits:
@@ -52,9 +52,16 @@ src/components/agent/   the Claude panel (AgentPanel: the secondary sidebar's Cl
                         (components/loops: LoopEditorDialog, its own React Flow canvas with class rae-loop-flow, no
                         Chakra on it; StepList; StepInspector with the Role picker, Edit role (Library's
                         EntryEditor in the pane), per-step instructions, verdict words, Writes file, connections);
-                        its state is lib/loopEditor.ts (one unsaved draft per loop, keyed `draftKey(root, name)`; `saveDraft` sends one save at a time and turns an edit's 404 into a create; Delete in the Library drops the draft; selection in the store). Only a step with a pass / fail connection has a verdict (`stepVerdict`); New conversation is off while a loop runs. The Library's tab comes from `showLibrary(open, tab)`.
+                        its state is lib/loopEditor.ts (one unsaved draft per loop, keyed `draftKey(root, name)`; `saveDraft` sends one save at a time and turns an edit's 404 into a create; Delete in the Library drops the draft; selection in the store). Only a step with a pass / fail connection has a verdict (`stepVerdict`). One loop runs at a time, app-wide (a second start is refused with a note), and its run state belongs to its thread only (`useAgent.loopAt`, `loopHere` / `useLoopHere`): there the composer is busy, Stop is "Stop loop", New conversation is off and the pill shows the step; every other thread keeps its own composer, Stop, New conversation and pill. After Remove step (button, Delete / Backspace) focus goes to the previous row of the step list (`focusAfterRemove`), else the next, else the list. Reverse refuses a second connection between the same two steps. The Library's tab comes from `showLibrary(open, tab)`.
                         Opened from the Library's Loops tab (LoopList: Open / Run / Delete, New loop… with the
-                        templates of lib/loopTemplates.ts) or the Loop popover's "Edit loops…". Run arms the loop
+                        templates of lib/loopTemplates.ts; their stated simplifications (A33), none of which change behaviour:
+                        parallel steps run one after another: more wall time; in the idea pipeline the implementation
+                        reviewer's items can add a third fix round (row 12). A change request at checkpoint 1 goes back
+                        to `inventor` without using up a limit (that connection has none; `inventor`'s rounds per step,
+                        5, bound it); if the reviewer then rejects the revision, that rejection uses up the shared limit
+                        of 2. Limit 2 allows two fix rounds; after the second fix, one more code review runs and the
+                        tester follows whatever it says (the scenario has no third review). The review loop reuses the
+                        `developer` and `tester` roles, so they run on `opus`; edit those roles to change it) or the Loop popover's "Edit loops…". Run arms the loop
                         (chip in the composer); the next Send runs `runGraph` (lib/agentLoop.ts) on a frozen copy:
                         step dividers (the live one marked), the step in the ClaudeActivity pill, CheckpointCard
                         items for checkpoints (Approve / Request changes; a reload turns a waiting card into "Not

@@ -33,7 +33,7 @@ git("commit", "-qm", "init");
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 server.stdout!.on("data", (d) => (serverLog += d));
 server.stderr!.on("data", (d) => (serverLog += d));
@@ -225,20 +225,33 @@ try {
     await loopsTab();
     await panel().getByRole("listitem", { name: "keys" }).getByRole("button", { name: "Open" }).click();
     await dialog().waitFor();
+    // spec-v2 (focus): after a step is removed, focus goes to the previous row of the step list, never to "Add an agent step"
+    const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("data-step") ?? document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
+    const focusAfter: string[] = [];
     await selectStep("b");
     await dialog().locator('[data-step="b"]').focus();
     await page.keyboard.press("Delete");
+    focusAfter.push(await focused());
     await selectStep("c");
     await dialog().locator('[data-step="c"]').focus();
     await page.keyboard.press("Backspace");
+    focusAfter.push(await focused());
     await dialog().locator('.react-flow__node[data-id="d"]').click();
     await page.keyboard.press("Delete");
+    focusAfter.push(await focused());
     check((await graph()).nodes.map((n: any) => n.id).join() === "a", `D6 Delete / Backspace on step rows and a card remove the loop's steps (${(await graph()).nodes.map((n: any) => n.id)})`);
+    check(focusAfter.join() === "a,a,a", `focus after Remove step goes to the previous row (${focusAfter.join(" | ")})`);
     // the diagram's other keys, with focus on a step row and on a card
     for (const target of ['[data-step="a"]', '.react-flow__node[data-id="a"]']) {
       await dialog().locator(target).focus();
-      for (const k of ["ControlOrMeta+a", "ControlOrMeta+z", "ControlOrMeta+Shift+z", " ", "ArrowRight", "Delete", "Backspace"]) await page.keyboard.press(k);
+      for (const k of ["ControlOrMeta+a", "ControlOrMeta+z", "ControlOrMeta+Shift+z", " ", "ArrowRight"]) await page.keyboard.press(k);
     }
+    // the row focused after a removal is selected: Delete removes it too; the last one leaves focus on the list
+    await dialog().locator('[data-step="a"]').focus();
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Backspace");
+    const lastFocus = await focused();
+    check((await graph()).nodes.length === 0 && lastFocus === "Steps", `focus after removing the last step goes to the step list (${lastFocus})`);
     const during = await main();
     check(!during.searchOpen, "D6 Space in the editor doesn't open the diagram's quick add");
     await closeDialog();
@@ -582,6 +595,63 @@ try {
   await openPanel();
   await page.waitForTimeout(800);
   check((await panel().getByText("ok: Not answered: the loop ended").count()) > 0 && (await panel().getByRole("button", { name: "Approve" }).count()) === 0 && (await panel().getByRole("button", { name: "Send (Enter)" }).count()) === 1, "F9.7 after a reload the card is Not answered, no buttons, the composer idle");
+
+  // ── S1: a loop's run state belongs to its thread: another thread keeps a working composer ────────
+  {
+    const threadTabs = () => panel().getByRole("tablist", { name: "Claude threads" });
+    const threadTab = (title: string) => threadTabs().getByRole("tab", { name: new RegExp(`^${title}`) });
+    const selected = async (title: string) => {
+      for (let t = 0; t < 50 && (await threadTab(title).getAttribute("aria-selected").catch(() => "")) !== "true"; t++) await page.waitForTimeout(100);
+    };
+    await putLoop("hold", [A("draft", "[[say held-draft]]"), H("ok", "Go on?"), E()], C([["draft", "ok"], ["ok", "end", "pass"], ["ok", "draft", "fail"]]));
+    await loopsTab();
+    await panel().getByRole("button", { name: "Run hold" }).click();
+    const fromA = await L<number>("L.agent.getState().items.length");
+    await type("Hold task");
+    const holdCard = () => panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) });
+    await holdCard().getByRole("button", { name: "Approve" }).waitFor({ timeout: 15000 });
+    // thread B, in the same project
+    await threadTabs().waitFor({ timeout: 10000 });
+    await panel().getByRole("button", { name: "New thread" }).click();
+    const dlg = page.getByRole("dialog", { name: /^New thread/ });
+    await dlg.getByRole("textbox", { name: /^Title/ }).fill("Other work");
+    await page.waitForTimeout(400);
+    await dlg.getByRole("button", { name: "Create thread" }).click();
+    await dlg.waitFor({ state: "hidden" });
+    await selected("Other work");
+    await page.waitForTimeout(300);
+    const pill = async () => (await page.getByRole("group", { name: "Claude activity" }).first().innerText().catch(() => "")).replace(/\s+/g, " ");
+    check(await box().isEnabled(), "S1 thread B's composer is enabled while thread A's loop waits at a checkpoint");
+    check((await panel().getByRole("button", { name: "Stop loop" }).count()) === 0 && (await panel().getByRole("button", { name: "Send (Enter)" }).count()) === 1, "S1 thread B shows Send, not Stop loop");
+    // the pill keeps a value on screen a moment (PILL_DWELL_MS): polled for 3 s
+    for (let t = 0; t < 30 && /ok · waiting for you/.test(await pill()); t++) await page.waitForTimeout(100);
+    check(!/ok · waiting for you/.test(await pill()), `S1 the status pill in thread B doesn't show A's step (${await pill()})`);
+    const fromB = await L<number>("L.agent.getState().items.length");
+    await box().click().catch(() => {});
+    await page.keyboard.type("B question [[sleep 1500]] [[say b-answer]]", { delay: 1 });
+    await page.keyboard.press("Enter");
+    const stopB = await panel().getByRole("button", { name: /^Stop/ }).first().getAttribute("aria-label", { timeout: 3000 }).catch(() => "none");
+    check(stopB === "Stop", `S1 thread B's turn has a plain Stop, not Stop loop (${stopB})`);
+    await idle(15000).catch(() => {});
+    const bItems = await L<any[]>(`L.agent.getState().items.slice(${fromB})`);
+    check(bItems.some((i) => i.kind === "text" && i.text.includes("b-answer")), "S1 Send in thread B gets the fake agent's answer");
+    check(await panel().getByRole("button", { name: "New conversation (this one goes to History)" }).isEnabled(), "S1 New conversation is available in thread B");
+    // a second loop while one runs: refused with a note
+    await loopsTab();
+    await panel().getByRole("button", { name: "Run hold" }).click();
+    await type("Second loop");
+    await page.waitForTimeout(500);
+    const notes = await L<string[]>(`L.agent.getState().items.filter((i) => i.kind === "note").map((i) => i.text)`);
+    check(notes.some((t) => /Another loop is running/.test(t)), `S1 a second loop elsewhere is refused with a note (${notes.at(-1)})`);
+    // back to A: the card is still there; answering it finishes the loop
+    await threadTab("Main").click();
+    await selected("Main");
+    await holdCard().getByRole("button", { name: "Approve" }).click({ timeout: 5000 }).catch(() => {});
+    await idle(15000).catch(() => {});
+    const runA = await readRun(fromA);
+    check(/^Passed after/.test(runA.end) && !(await L<boolean>("L.loop.getState().running")), `S1 back in thread A, Approve finishes the loop (${runA.end})`);
+    if (await L<boolean>("L.loop.getState().running")) await panel().getByRole("button", { name: "Stop loop" }).click({ timeout: 3000 }).catch(() => {});
+  }
 
   // ── F10: the handoff folder ─────────────────────────────────────────────────────────────────────
   await putLoop("handoff", [A("a", "[[write .handoff/t/a.md]] [[say SECRET-A]]", { writes: "a.md" }), A("b", "[[write .handoff/t/b.md]] [[say SECRET-B]]", { writes: "b.md" }), A("c", "[[echo]]"), E()], C([["a", "b"], ["b", "c"], ["c", "end"]]), { handoff: ".handoff/t" });

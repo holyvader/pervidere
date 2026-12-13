@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { newLoop } from "../src/lib/loopGraph.ts";
-import { currentGraph, draftKey, isUnsaved, reverseProblem, useLoopEditor } from "../src/lib/loopEditor.ts";
+import { currentGraph, draftKey, focusAfterRemove, isUnsaved, reverseProblem, useLoopEditor } from "../src/lib/loopEditor.ts";
 import { LoopFileError } from "../src/lib/loopFiles.ts";
 
 const st = () => useLoopEditor.getState();
@@ -48,6 +48,11 @@ describe("the loop editor's store (F3.8)", () => {
     st().connect("step-1", "end", "fail");
     expect(reverseProblem(g(), back)).toBe('step-1 already has an "asks for changes" connection');
     expect(st().reverse(back)).toBe(false);
+    // nit 6: reversing c-1 (step-1 → step-2) would add a second step-2 → step-1 connection: refused
+    expect(reverseProblem(g(), "c-1")).toBe("step-2 already leads to step-1");
+    expect(st().reverse("c-1")).toBe(false);
+    expect(g().edges.filter((e) => e.from === "step-2" && e.to === "step-1")).toHaveLength(1);
+    st().removeConnection(back);
     expect(st().reverse("c-1")).toBe(true);
     expect(g().edges.find((e) => e.id === "c-1")).toMatchObject({ from: "step-2", to: "step-1" });
     st().removeConnection("c-1");
@@ -145,5 +150,15 @@ describe("code-review fixes", () => {
     st().close();
     st().forget("/p", "a");
     expect(st().drafts[draftKey("/p", "a")]).toBeUndefined();
+  });
+});
+
+describe("focusAfterRemove (spec: after Remove step, the previous row)", () => {
+  test("the previous row, else the next, else none (the list)", () => {
+    expect(focusAfterRemove(["a", "b", "c"], "b")).toBe("a");
+    expect(focusAfterRemove(["a", "b", "c"], "c")).toBe("b");
+    expect(focusAfterRemove(["a", "b", "c"], "a")).toBe("b");
+    expect(focusAfterRemove(["a"], "a")).toBeUndefined();
+    expect(focusAfterRemove(["a", "b"], "x")).toBe("a");
   });
 });

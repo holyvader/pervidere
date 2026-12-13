@@ -20,8 +20,6 @@ const SOURCE_LABEL: Record<string, string> = { builtin: "built-in", project: "pr
 
 const MODEL_OPTIONS = [{ value: "", label: "Default" }, ...MODEL_CHOICES.map((m) => ({ value: m, label: m[0]!.toUpperCase() + m.slice(1) }))];
 
-
-
 export function Library() {
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const lib = useLibrary((s) => s.lib);

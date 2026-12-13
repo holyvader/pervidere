@@ -2,7 +2,7 @@ import { Box, Flex, Text, textPx } from "@rae/design-system";
 import { IconWarning } from "@rae/design-system/icons";
 import type { LoopGraph } from "@rae/schema";
 import { useMemo, useRef } from "react";
-import { useLoopEditor } from "../../lib/loopEditor.ts";
+import { stepRows, useLoopEditor } from "../../lib/loopEditor.ts";
 import { secondLine } from "../../lib/loopGraph.ts";
 
 const KIND = { agent: "step", script: "check", human: "checkpoint", end: "end" };
@@ -11,7 +11,7 @@ const KIND = { agent: "step", script: "check", human: "checkpoint", end: "end" }
 export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<string, string> }) {
   const selected = useLoopEditor((s) => s.selected);
   const box = useRef<HTMLDivElement>(null);
-  const rows = useMemo(() => [...graph.nodes].sort((a, b) => (graph.layout === "LR" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x)), [graph]);
+  const rows = useMemo(() => stepRows(graph), [graph]);
   const current = rows.findIndex((n) => n.id === selected);
   const go = (i: number) => {
     const n = rows[Math.max(0, Math.min(rows.length - 1, i))];
@@ -24,6 +24,8 @@ export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<
       ref={box}
       role="list"
       aria-label="Steps"
+      data-loop-steps=""
+      tabIndex={rows.length ? undefined : -1}
       overflowY="auto"
       maxH="40%"
       flexShrink={0}

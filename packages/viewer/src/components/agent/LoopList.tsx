@@ -24,7 +24,25 @@ export function LoopList() {
   useEffect(() => {
     if (root) void useLoopFiles.getState().load(root, true);
   }, [root]);
-  if (error) return <Box p="3"><Alert status="error" title="Couldn't read the loops">{error}</Alert></Box>;
+  if (error)
+    return (
+      <Box p="3">
+        <Alert status="error" title="Couldn't read the loops">
+          {error}
+        </Alert>
+      </Box>
+    );
+  const remove = (name: string) =>
+    useLoopFiles
+      .getState()
+      .remove(name)
+      .then(
+        () => {
+          if (root) useLoopEditor.getState().forget(root, name);
+          setDeleting(undefined);
+        },
+        (e: Error) => setErr(e.message),
+      );
   return (
     <Box role="list" aria-label="Loops">
       {(loops ?? []).map((l) => (
@@ -32,18 +50,33 @@ export function LoopList() {
           {deleting === l.name ? (
             <Box py="1">
               <Text mb="1.5">Delete {l.name}? This removes .claude/loops/{l.name}.json.</Text>
-              {err && <Text mb="1.5" color="diff.removed.fg" fontSize={textPx(11.5)}>{err}</Text>}
+              {err && (
+                <Text mb="1.5" color="diff.removed.fg" fontSize={textPx(11.5)}>
+                  {err}
+                </Text>
+              )}
               <Flex gap="2" justify="flex-end">
-                <Button size="2xs" variant="outline" onClick={() => setDeleting(undefined)}>Cancel</Button>
-                <Button size="2xs" colorPalette="red" onClick={() => void useLoopFiles.getState().remove(l.name).then(() => (root && useLoopEditor.getState().forget(root, l.name), setDeleting(undefined)), (e: Error) => setErr(e.message))}>Delete</Button>
+                <Button size="2xs" variant="outline" onClick={() => setDeleting(undefined)}>
+                  Cancel
+                </Button>
+                <Button size="2xs" colorPalette="red" onClick={() => void remove(l.name)}>
+                  Delete
+                </Button>
               </Flex>
             </Box>
           ) : (
             <Flex align="center" gap="2">
               <Box flex="1" minW="0">
                 <Flex align="center" gap="2">
-                  <Text fontFamily="mono" fontSize={textPx(12)} truncate>{l.name}</Text>
-                  {"graph" in l && loopRowChips(l.graph, l.steps).map((c) => <TagChip key={c} color="fg.muted">{c}</TagChip>)}
+                  <Text fontFamily="mono" fontSize={textPx(12)} truncate>
+                    {l.name}
+                  </Text>
+                  {"graph" in l &&
+                    loopRowChips(l.graph, l.steps).map((c) => (
+                      <TagChip key={c} color="fg.muted">
+                        {c}
+                      </TagChip>
+                    ))}
                 </Flex>
                 <Text fontSize={textPx(11.5)} color={"invalid" in l ? "diff.removed.fg" : "fg.muted"} truncate>
                   {"invalid" in l ? `Can't read this file: ${l.invalid}` : l.graph.description || "No description"}
@@ -51,7 +84,9 @@ export function LoopList() {
               </Box>
               {"graph" in l && root && (
                 <>
-                  <Button size="xs" variant="ghost" onClick={() => useLoopEditor.getState().openLoop(root, l.graph, l.graph)}>Open</Button>
+                  <Button size="xs" variant="ghost" onClick={() => useLoopEditor.getState().openLoop(root, l.graph, l.graph)}>
+                    Open
+                  </Button>
                   <ActionIconButton label={`Run ${l.name}`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void armLoop(root, l.graph, l.graph)} />
                   <ActionIconButton label={`Delete ${l.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" onClick={() => (setErr(undefined), setDeleting(l.name))} />
                 </>

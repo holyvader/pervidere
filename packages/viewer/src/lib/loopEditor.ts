@@ -59,6 +59,16 @@ interface LoopEditorState {
 const WHENS: LoopWhen[] = ["always", "pass", "fail"];
 const PREFIX: Record<AddKind, string> = { agent: "step", script: "check", human: "checkpoint", end: "end" };
 
+/** The step list's order: along the layout's direction (left to right, or top to bottom). */
+export const stepRows = (g: LoopGraph): LoopNode[] => [...g.nodes].sort((a, b) => (g.layout === "LR" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
+/** Where focus goes after a step is removed (spec: the previous row, else the next one; undefined: the list itself). */
+export function focusAfterRemove(rows: string[], removed: string): string | undefined {
+  const i = rows.indexOf(removed);
+  const rest = rows.filter((id) => id !== removed);
+  if (i < 0) return rest[0];
+  return rest[i - 1] ?? rest[i] ?? rest[0];
+}
+
 /** A draft's key: one per loop in each project. */
 export const draftKey = (root: string, name: string) => `${root}\n${name}`;
 /** The current draft's graph. */
@@ -74,7 +84,10 @@ export function reverseProblem(g: LoopGraph, edgeId: string): string | undefined
   if (!e) return "Gone";
   const to = g.nodes.find((n) => n.id === e.to);
   if (to?.kind === "end") return "An end step can't lead anywhere";
+  const from = g.nodes.find((n) => n.id === e.from);
   if (g.edges.some((x) => x.id !== e.id && x.from === e.to && x.when === e.when)) return `${to?.label ?? e.to} already has an "${whenWords(to?.kind, e.when)}" connection`;
+  // one connection per pair of steps, as Connect and the canvas keep it
+  if (g.edges.some((x) => x.id !== e.id && x.from === e.to && x.to === e.from)) return `${to?.label ?? e.to} already leads to ${from?.label ?? e.from}`;
   return undefined;
 }
 /** A free id with this prefix. */

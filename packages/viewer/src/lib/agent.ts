@@ -470,11 +470,16 @@ export interface AgentState extends Conversation {
   /** Text put in the composer from elsewhere (a skill's Use): taken by the composer. */
   insert?: { text: string; n: number };
   insertText: (text: string) => void;
-  /** A loop running: where it is (the pill, Stop loop). */
+  /** A loop running: where it is (the pill, Stop loop), in the thread `loopAt` only. */
   loopRun?: { iteration: number; max: number; phase: LoopPhase; step?: string };
+  /** The thread a loop runs in (one loop at a time, app-wide): only that thread's composer, Stop, New conversation and pill are the loop's (S1). */
+  loopAt?: { root: string; thread: string };
   /** Adds a loop divider to the conversation. */
   addLoopItem: (item: Omit<Extract<AgentItem, { kind: "loop" }>, "kind">) => void;
 }
+
+/** A loop runs in the thread on screen (`key`): its composer, Stop and pill belong to the loop (S1). */
+export const loopHere = (s: Pick<AgentState, "loopAt">, key = threadHooks.key()): boolean => !!s.loopAt && !!key && s.loopAt.root === key.root && s.loopAt.thread === key.thread;
 
 /** Texts put in the composer so far (each `insert` is told apart by its number). */
 let inserts = 0;
@@ -752,7 +757,7 @@ export const useAgent = create<AgentState>((set, get) => ({
 
   reset: () => {
     // a loop that runs (a checkpoint waiting, a check script) keeps its conversation: its card answers the loop (S3)
-    if (get().running || get().loopRun) return;
+    if (get().running || loopHere(get())) return;
     // the conversation goes to the History (read-only), a new one begins
     const s = get();
     const done = s.items.length ? [{ ...toRecord(s), endedAt: new Date().toISOString() }] : [];

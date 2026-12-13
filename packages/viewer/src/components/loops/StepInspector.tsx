@@ -9,6 +9,7 @@ import { reverseProblem, useLoopEditor } from "../../lib/loopEditor.ts";
 import { INSTRUCTIONS_MAX, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { EntryEditor } from "../agent/Library.tsx";
+import { removeStepAndFocus } from "./removeStep.ts";
 
 /*
  * The side pane's lower part: the loop's own form (nothing selected), a step's form (role picker with
@@ -74,7 +75,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
           <Button size="xs" variant="outline" disabled={node.kind === "end" || node.kind === "human" || graph.start === node.id} onClick={() => ed.setStart(node.id)}>
             Start here
           </Button>
-          <Button size="xs" variant="outline" color="diff.removed.fg" onClick={() => ed.removeStep(node.id)}>
+          <Button size="xs" variant="outline" color="diff.removed.fg" onClick={() => removeStepAndFocus(node.id)}>
             Remove step
           </Button>
         </Flex>

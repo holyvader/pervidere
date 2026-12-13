@@ -4,7 +4,7 @@ import type { AgentMode } from "@rae/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
 import { type AgentItem, fromRecord, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, useAgent } from "../../lib/agent.ts";
-import { runGraph, runLoop, stopLoop, useLoop } from "../../lib/agentLoop.ts";
+import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
 import { CheckpointCard } from "./CheckpointCard.tsx";
 import { totalCost } from "../../lib/followClaude.ts";
@@ -71,8 +71,8 @@ function AgentBody() {
   const status = useAgent((s) => s.status);
   const statusError = useAgent((s) => s.statusError);
   const running = useAgent((s) => s.running);
-  // a loop between turns (a checkpoint waiting, a check script) keeps its conversation (S3)
-  const looping = useLoop((s) => s.running);
+  // a loop between turns (a checkpoint waiting, a check script) keeps its conversation (S3); only the loop's own thread (S1)
+  const looping = useLoopHere();
   const empty = useAgent((s) => !s.items.length);
   const snapshot = useExplorer((s) => s.snapshot);
   const historyOpen = useAgent((s) => s.historyOpen);
@@ -243,7 +243,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   const live = useLinkOf();
   const linkOf = readOnly ? undefined : live;
   // the running step's divider is the live marker (D15): the newest step divider while a loop runs
-  const looping = useLoop((s) => s.running);
+  const looping = useLoopHere();
   const lastLoop = items.findLastIndex((it) => it.kind === "loop");
   const liveLoop = !readOnly && looping && lastLoop >= 0 && items[lastLoop]?.kind === "loop" && !!(items[lastLoop] as { step?: string }).step ? lastLoop : -1;
   useLayoutEffect(() => {
@@ -578,7 +578,7 @@ function SelectionChips() {
 /** The message box: Enter sends, Shift+Enter a new line; Stop while Claude works. Mode, Agent and "…" under it (they keep the box where it was). */
 function Composer() {
   const running = useAgent((s) => s.running);
-  const looping = useLoop((s) => s.running);
+  const looping = useLoopHere();
   const busy = running || looping;
   const followError = useAgent((s) => s.followError);
   const follows = useExplorer((s) => !!s.snapshot && !isComparison(s.snapshot) && !s.snapshot.commit);

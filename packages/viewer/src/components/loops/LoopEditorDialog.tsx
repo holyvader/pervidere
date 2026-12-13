@@ -13,6 +13,7 @@ import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
 import { RECOVERY } from "../errors/recovery.ts";
 import { LoopCanvas } from "./LoopCanvas.tsx";
 import { StepInspector } from "./StepInspector.tsx";
+import { removeStepAndFocus } from "./removeStep.ts";
 import { StepList } from "./StepList.tsx";
 import "./loops.css";
 
@@ -112,7 +113,7 @@ export function LoopEditorDialog() {
           } else if ((e.key === "Delete" || e.key === "Backspace") && !typing(e.target)) {
             e.preventDefault();
             e.stopPropagation();
-            if (selected) ed.removeStep(selected);
+            if (selected) removeStepAndFocus(selected);
           }
         }}
       >

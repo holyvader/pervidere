@@ -1,6 +1,6 @@
 import type { LoopGraph, LoopNode } from "@rae/schema";
 import { readSetting, writeSetting } from "./settings.ts";
-import { type AgentItem, type LoopPhase, type SendOverrides, threadHooks, useAgent } from "./agent.ts";
+import { type AgentItem, loopHere, type LoopPhase, type SendOverrides, threadHooks, useAgent } from "./agent.ts";
 import { useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
 import { anyRunning, useThreads } from "./threads.ts";
@@ -148,6 +148,23 @@ export async function runCheckScript(script: string): Promise<{ code: number | n
   }
 }
 
+/** One loop at a time, app-wide (S1): a loop started while another runs is refused with a note in this thread. */
+function refuseSecond(key: { root: string; thread: string }): boolean {
+  if (!useLoop.getState().running) return false;
+  threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, { kind: "note", text: secondLoopNote(useAgent.getState().loopAt, key) }] }));
+  return true;
+}
+/** The note for a loop refused because another one runs (pure: tested). */
+export function secondLoopNote(at: { root: string; thread: string } | undefined, here: { root: string; thread: string }): string {
+  const where = !at ? "" : at.root !== here.root ? ` in ${at.root.split(/[\\/]/).filter(Boolean).at(-1)}` : at.thread === here.thread ? " in this thread" : " in another thread";
+  return `Another loop is running${where}. One loop runs at a time: stop it there or wait for it to end, then send again.`;
+}
+/** Whether the loop running is this thread's (the thread on screen): its composer, Stop and pill are the loop's (S1). */
+export function useLoopHere(): boolean {
+  useThreads((s) => s.shown); // a thread switch re-renders
+  return useAgent((s) => loopHere(s));
+}
+
 /** Runs a loop: the user's prompt, then check → fix turns until it passes, the maximum, a stop or a failed turn. */
 export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: string) {
   const key = threadHooks.key();
@@ -155,10 +172,11 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
   // the loop's thread, on screen or not: every turn, item and session goes to it (S6)
   const a = () => threadHooks.get(key.root, key.thread);
   const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, target: key });
-  if (useLoop.getState().running || a().running) return;
+  if (refuseSecond(key) || a().running) return;
   bound = key;
   const max = Math.min(MAX_ITERATIONS, Math.max(1, Math.round(config.max)));
   useLoop.setState({ running: true, stopRequested: false, armed: undefined });
+  useAgent.setState({ loopAt: key });
   let state: LoopState = { iteration: 1, max };
   const show = (phase: LoopPhase, detail?: string) => {
     useAgent.setState({ loopRun: { iteration: state.iteration, max, phase } });
@@ -212,7 +230,7 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
       end.phase === "passed" ? `Passed after ${end.iteration} ${end.iteration === 1 ? "iteration" : "iterations"}` : end.phase === "max" ? `Stopped at the maximum of ${max} iterations` : end.reason === "turn" ? "Loop stopped: Claude's turn didn't finish" : "Loop stopped",
     );
   } finally {
-    useAgent.setState({ loopRun: undefined });
+    useAgent.setState({ loopRun: undefined, loopAt: undefined });
     useLoop.setState({ running: false, stopRequested: false });
     bound = undefined;
   }
@@ -238,9 +256,10 @@ export async function runGraph(graph: LoopGraph, task: string) {
   if (!key) return;
   const a = () => threadHooks.get(key.root, key.thread);
   const add = (item: AgentItem) => threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, item] }));
-  if (useLoop.getState().running || a().running) return;
+  if (refuseSecond(key) || a().running) return;
   // running from here (N4): a second Send, or a Stop, during the loads below finds the loop started
   useLoop.setState({ running: true, stopRequested: false, armed: undefined, armedGraph: undefined, checkpoint: undefined });
+  useAgent.setState({ loopAt: key });
   // A14: the Library and the scripts as they are now
   try {
     await useLibrary.getState().load(key.root, true);
@@ -256,12 +275,14 @@ export async function runGraph(graph: LoopGraph, task: string) {
     const step = graph.nodes.find((n) => n.id === p.node);
     add({ kind: "note", text: `Can't run the loop "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` });
     useLoop.setState({ running: false, stopRequested: false });
+    useAgent.setState({ loopAt: undefined });
     return false;
   }
   if (useLoop.getState().stopRequested) {
     // Stop loop pressed while the Library and scripts were read: nothing ran
     add({ kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Loop stopped" });
     useLoop.setState({ running: false, stopRequested: false });
+    useAgent.setState({ loopAt: undefined });
     return false;
   }
   const g: LoopGraph = structuredClone(graph);
@@ -344,7 +365,7 @@ export async function runGraph(graph: LoopGraph, task: string) {
     return true;
   } finally {
     threadHooks.update(key.root, key.thread, () => ({ sessionId: home }));
-    useAgent.setState({ loopRun: undefined });
+    useAgent.setState({ loopRun: undefined, loopAt: undefined });
     useLoop.setState({ running: false, stopRequested: false, checkpoint: undefined });
     waiting = undefined;
     bound = undefined;

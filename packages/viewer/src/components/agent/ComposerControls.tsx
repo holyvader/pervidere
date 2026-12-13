@@ -3,7 +3,7 @@ import { IconInProgress, IconMore, IconRepeat } from "@rae/design-system/icons";
 import { useEffect, useMemo, useState } from "react";
 import { type AgentItem, MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
 import { agentOptions, useLibrary } from "../../lib/agentLibrary.ts";
-import { DEFAULT_MAX, type LoopConfig, type LoopUntil, MAX_ITERATIONS, saveScenario, savedScenarios, useLoop } from "../../lib/agentLoop.ts";
+import { DEFAULT_MAX, type LoopConfig, type LoopUntil, MAX_ITERATIONS, outsideText, saveScenario, savedScenarios, useLoop } from "../../lib/agentLoop.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -20,10 +20,10 @@ export function LoopDivider({ item, live }: { item: Extract<AgentItem, { kind: "
   const color = live ? "fg" : item.phase === "passed" ? "diff.added.fg" : item.phase === "failed" ? "diff.removed.fg" : item.phase === "wait" ? "diff.changed.fg" : item.phase === "max" || item.phase === "stopped" ? "fg.muted" : "fg.subtle";
   const ended = item.phase === "passed" || item.phase === "max" || item.phase === "stopped";
   const text = (
-    ended ? (item.detail ?? "Loop ended") : item.step ? `${item.step} · round ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : ""}` : `Iteration ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : " · working"}`
+    item.close ? `${item.step} · ${item.detail ?? ""}` : ended ? (item.detail ?? "Loop ended") : item.step ? `${item.step} · round ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : ""}` : `Iteration ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : " · working"}`
   ).replace(/`/g, "");
-  return (
-    <Flex align="center" gap="2" color={color} fontSize={textPx(11.5)} role="separator" aria-label={text} aria-current={live ? "step" : undefined} data-loop={item.phase}>
+  const line = (
+    <Flex align="center" gap="2" color={color} fontSize={textPx(11.5)} role="separator" aria-label={text} aria-current={live ? "step" : undefined} data-loop={item.phase} {...(item.close ? { "data-close": "" } : {})}>
       <Box flex="1" borderTopWidth="1px" borderColor="border.muted" />
       {live ? <IconInProgress size={12} /> : <IconRepeat size={12} />}
       <Text as="span" textAlign="center">
@@ -31,6 +31,16 @@ export function LoopDivider({ item, live }: { item: Extract<AgentItem, { kind: "
       </Text>
       <Box flex="1" borderTopWidth="1px" borderColor="border.muted" />
     </Flex>
+  );
+  if (!item.outside?.length) return line;
+  // A8 / D14: repeated under a group's closing divider
+  return (
+    <Box>
+      {line}
+      <Text textAlign="center" color="diff.changed.fg" fontSize={textPx(11.5)} mt="1">
+        {outsideText(item.outside)}
+      </Text>
+    </Box>
   );
 }
 
@@ -203,9 +213,14 @@ export function Announcer() {
   const waitingCheckpoint = useLoop((s) => !!s.checkpoint);
   const text = useAgent((s) => {
     if (waitingCheckpoint && s.items.some((it) => it.kind === "checkpoint" && it.state === "waiting")) return "The loop needs your decision.";
-    if (s.running) return s.items.some((it) => it.kind === "permission" && it.state === "waiting") ? "Claude needs your permission." : "";
     const last = s.items.at(-1);
+    if (s.running) {
+      if (s.items.some((it) => it.kind === "permission" && it.state === "waiting") || Object.values(s.lanes ?? {}).some((l) => l.items.some((it) => it.kind === "permission" && it.state === "waiting"))) return "Claude needs your permission.";
+      // a parallel group: its start once, its end by its closing divider (D18)
+      return last?.kind === "parallel" ? `"${last.step}" started: ${last.lanes.length} steps in parallel.` : "";
+    }
     if (!last) return "";
+    if (last.kind === "loop" && last.close) return `${last.step} · ${last.detail ?? ""}.`;
     if (last.kind === "loop") return last.phase === "passed" ? `Loop ${(last.detail ?? "passed").toLowerCase()}.` : last.phase === "stopped" || last.phase === "max" ? `${last.detail ?? "Loop stopped"}.` : "";
     if (last.kind === "end") return last.plan ? "Plan ready." : last.ok ? `Done.${s.changed.length ? ` Claude changed ${s.changed.length} ${s.changed.length === 1 ? "file" : "files"}.` : ""}` : "";
     return "";

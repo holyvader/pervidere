@@ -55,10 +55,9 @@ const real = (p: string) => {
   }
 };
 const hash20 = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 20);
-const inside = (root: string, p: string) => {
-  const r = relative(root, p);
-  return r === "" || (!r.startsWith("..") && !isAbsolute(r));
-};
+/** Whether `rel` (a `relative()` result) stays inside: a parent segment, not a name like `..foo`, leaves. */
+export const relInside = (rel: string) => rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !rel.startsWith("../") && !isAbsolute(rel));
+const inside = (root: string, p: string) => relInside(relative(root, p));
 export const isInside = (root: string, p: string) => inside(real(root), real(p));
 
 /** Whether `dir` is the root of a project in the snapshot index (`ThreadsCtx.knownRoot` for both servers). */

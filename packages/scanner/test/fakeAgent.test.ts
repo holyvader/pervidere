@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { agentStatus, answerPermission, findClaude, runAgent, stopAgent, type AgentEvent } from "../src/agent.ts";
 import { echoOptions, echoPrompt, fakeAgentOn, parseDirectives, promptTurn, safeFakePath } from "../src/fakeAgent.ts";
 
@@ -72,6 +72,8 @@ describe("directives", () => {
     expect(promptTurn("Review round 2\nTask: x")).toBe(2);
     expect(safeFakePath("src/a.tsx")).toBe(true);
     expect(safeFakePath("/etc/x")).toBe(false);
+    expect(safeFakePath("/etc/x", true)).toBe(true);
+    expect(safeFakePath("/etc/../x", true)).toBe(false);
     expect(safeFakePath("a/../../x")).toBe(false);
   });
 
@@ -87,13 +89,16 @@ describe("directives", () => {
   });
 
   test("write: an Edit between tool and result, the file appended, the hook run; bad paths refused", async () => {
-    const events = await turn("[[write src/x.tsx]] [[write ../out.txt]] [[write /tmp/abs.txt]]");
-    expect(events.map((e) => e.type)).toEqual(["session", "text", "tool", "file", "tool_result", "text", "text", "result", "done"]);
+    const outside = join(dirname(dir), `rae-fake-abs-${Date.now()}.txt`);
+    const events = await turn(`[[write src/x.tsx]] [[write ../out.txt]] [[write /tmp/../etc/x]] [[write ${outside}]]`);
+    expect(events.map((e) => e.type)).toEqual(["session", "text", "tool", "file", "tool_result", "text", "text", "tool", "tool_result", "text", "result", "done"]);
     expect(events.find((e) => e.type === "tool")).toMatchObject({ name: "Edit", summary: "src/x.tsx" });
     expect(events.find((e) => e.type === "file")).toMatchObject({ path: "src/x.tsx", tool: "Edit" });
     expect(readFileSync(join(dir, "src/x.tsx"), "utf8")).toMatch(/^\/\/ fake edit \d+\n$/);
-    expect(texts(events).slice(1)).toEqual(["fake-error bad path", "fake-error bad path"]);
+    // an absolute path is read (RAE_FAKE_AGENT=1), goes through the hooks, but the fake never writes outside its folder
+    expect(texts(events).slice(1)).toEqual(["fake-error bad path", "fake-error bad path", "fake-edit denied: outside the folder"]);
     expect(existsSync(join(dir, "../out.txt"))).toBe(false);
+    expect(existsSync(outside)).toBe(false);
   });
 
   test("turn=N acts only on that iteration", async () => {

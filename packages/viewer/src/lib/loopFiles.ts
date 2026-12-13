@@ -1,5 +1,6 @@
 import type { LoopGraph, LoopList } from "@rae/schema";
 import { create } from "zustand";
+import { loopVersion } from "./loopGraph.ts";
 
 /*
  * The project's loop files (both servers' /api/agent/loops, scanner/src/agentLoops.ts): listed by the
@@ -19,7 +20,7 @@ export class LoopFileError extends Error {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const isGraph = (v: unknown): v is LoopGraph => isObj(v) && v.version === 1 && typeof v.name === "string" && typeof v.start === "string" && typeof v.max === "number" && (v.layout === "LR" || v.layout === "TB") && Array.isArray(v.nodes) && Array.isArray(v.edges);
+const isGraph = (v: unknown): v is LoopGraph => isObj(v) && (v.version === 1 || v.version === 2) && typeof v.name === "string" && typeof v.start === "string" && typeof v.max === "number" && (v.layout === "LR" || v.layout === "TB") && Array.isArray(v.nodes) && Array.isArray(v.edges);
 
 /** The list's entries that have the expected shape (anything else is dropped). */
 export function loopEntries(data: unknown): LoopEntry[] | undefined {
@@ -62,7 +63,8 @@ export const useLoopFiles = create<LoopFilesState>((set, get) => ({
   save: async (graph, create) => {
     const root = get().root;
     if (!root) throw new LoopFileError("No project", 400);
-    await post("/api/agent/loops/save", { path: root, create, graph });
+    // the lowest version that holds the graph (A9, as the server writes it)
+    await post("/api/agent/loops/save", { path: root, create, graph: { ...graph, version: loopVersion(graph) } });
     await get().load(root, true);
   },
   remove: async (name) => {

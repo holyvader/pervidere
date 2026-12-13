@@ -115,11 +115,30 @@ let lastInput = 0;
 export const lastUserInput = () => lastInput;
 export const userBusy = (now = Date.now()) => now - lastInput < INPUT_PAUSE_MS;
 
+let lastPanelInput = 0;
+/** The user pointed, scrolled or typed in the Claude panel's conversation (its own automatic scrolling pauses: D16). */
+export const markPanelInput = (at = Date.now()) => {
+  lastPanelInput = at;
+};
+export const panelBusy = (now = Date.now()) => now - lastPanelInput < INPUT_PAUSE_MS;
+/**
+ * The conversation (or an open lane's transcript) follows its end (D16): only when it was at the bottom,
+ * never while the user's input in the panel is under INPUT_PAUSE_MS old. The next update after the pause
+ * catches up.
+ */
+export function followEnd(el: { scrollTop: number; scrollHeight: number }, atEnd: boolean, now = Date.now()) {
+  if (atEnd && !panelBusy(now)) el.scrollTop = el.scrollHeight;
+}
+
 if (typeof window !== "undefined") {
   const mark = (e: Event) => {
     const t = e.target as Element | null;
-    // the Claude panel and the status bar aren't the views
-    if (t && typeof t.closest === "function" && t.closest('aside[aria-label="Claude"], [aria-label="Status bar"]')) return;
+    if (t && typeof t.closest === "function") {
+      // the Claude panel and the status bar aren't the views; input in the conversation itself (reading,
+      // scrolling, opening a row: not the composer, whose Send should show the message) pauses its scrolling
+      if (t.closest('[aria-label="Conversation with Claude"]')) return markPanelInput();
+      if (t.closest('aside[aria-label="Claude"], [aria-label="Status bar"]')) return;
+    }
     lastInput = Date.now();
   };
   for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(type, mark, { capture: true, passive: true });

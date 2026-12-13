@@ -55,11 +55,12 @@ function parseNode(v: unknown, i: number): LoopNode | string {
   const { id, label } = v;
   const pos = { x: v.x, y: v.y };
   if (v.kind === "end") return { id, kind: "end", label, ...pos };
+  if (v.kind === "parallel") return v.join === "all" || v.join === "any" ? { id, kind: "parallel", label, join: v.join, ...pos } : `${at}.join: all or any`;
   if (v.kind === "script") return line(v.script, 200) ? { id, kind: "script", label, script: v.script, ...pos } : `${at}.script: one line, up to 200 characters`;
   if (typeof v.instructions !== "string" || v.instructions.length > 8000) return `${at}.instructions: up to 8000 characters`;
   if (INSTRUCTIONS_CONTROL.test(v.instructions)) return `${at}.instructions: no control characters other than tab and newline`;
   if (v.kind === "human") return { id, kind: "human", label, instructions: v.instructions, ...pos };
-  if (v.kind !== "agent") return `${at}.kind: agent, script, human or end`;
+  if (v.kind !== "agent") return `${at}.kind: agent, script, human, parallel or end`;
   if (typeof v.agent !== "string" || (v.agent !== "" && !ENTRY_NAME.test(v.agent))) return `${at}.agent: an agent's name or ""`;
   if (v.readOnly !== undefined && typeof v.readOnly !== "boolean") return `${at}.readOnly: true or false`;
   if (v.fresh !== undefined && typeof v.fresh !== "boolean") return `${at}.fresh: true or false`;
@@ -71,6 +72,7 @@ function parseNode(v: unknown, i: number): LoopNode | string {
     verdict = { pass: w.pass, fail: w.fail };
   }
   if (v.writes !== undefined && (typeof v.writes !== "string" || CONTROL.test(v.writes) || !WRITES_RE.test(v.writes.replaceAll("{round}", "1")))) return `${at}.writes: a file name ({round} allowed)`;
+  if (v.group !== undefined && (typeof v.group !== "string" || !ID_RE.test(v.group))) return `${at}.group: a step id`;
   return {
     id,
     kind: "agent",
@@ -81,6 +83,7 @@ function parseNode(v: unknown, i: number): LoopNode | string {
     ...(v.fresh ? { fresh: true } : {}),
     ...(verdict ? { verdict } : {}),
     ...(typeof v.writes === "string" ? { writes: v.writes } : {}),
+    ...(typeof v.group === "string" ? { group: v.group } : {}),
     ...pos,
   };
 }
@@ -98,7 +101,8 @@ function parseEdge(v: unknown, i: number, ids: Set<string>): LoopEdge | string {
 /** Checks a loop graph field by field (spec §6) and rebuilds it from the known fields only, or says what's wrong. */
 export function parseLoop(v: unknown): LoopGraph | string {
   if (!isObj(v)) return "graph: an object";
-  if (v.version !== 1) return "version: 1";
+  // an older build lists a version 2 file as invalid ("version: 1"), so a graph without a group stays version 1 (A9)
+  if (v.version !== 1 && v.version !== 2) return typeof v.version === "number" && v.version > 2 ? "made by a newer version of the app" : "version: 1 or 2";
   if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return "name: lowercase letters, digits and dashes, starting with a letter or digit";
   if (v.description !== undefined && !line(v.description, 200, true)) return "description: one line, up to 200 characters";
   if (!count(v.max, 1, 10)) return "max: a whole number from 1 to 10";
@@ -126,8 +130,11 @@ export function parseLoop(v: unknown): LoopGraph | string {
     edges.push(e);
   }
   if (typeof v.start !== "string" || (v.start !== "" && !ids.has(v.start))) return "start: a step of the loop";
+  const grouped = groupProblem(nodes, edges, v.start);
+  if (grouped) return grouped;
+  if (v.version === 1 && nodes.some((n) => n.kind === "parallel" || (n.kind === "agent" && n.group))) return "version: 2 is needed for parallel groups";
   return {
-    version: 1,
+    version: v.version,
     name: v.name,
     ...(v.description ? { description: v.description as string } : {}),
     max: v.max,
@@ -139,9 +146,28 @@ export function parseLoop(v: unknown): LoopGraph | string {
   };
 }
 
+/** Parallel groups' structure (the server's part of the rules; the viewer's validateLoop has the rest). */
+function groupProblem(nodes: LoopNode[], edges: LoopEdge[], start: string): string | undefined {
+  const branches = new Map<string, number>();
+  for (const n of nodes) {
+    if (n.kind !== "agent" || !n.group) continue;
+    if (nodes.find((x) => x.id === n.group)?.kind !== "parallel") return `${n.id}.group: "${n.group}" isn't a parallel group`;
+    branches.set(n.group, (branches.get(n.group) ?? 0) + 1);
+  }
+  if ([...branches.values()].some((c) => c > 4)) return "At most 4 steps run in parallel";
+  const isBranch = (id: string) => nodes.some((n) => n.id === id && n.kind === "agent" && !!n.group);
+  if (edges.some((e) => isBranch(e.from) || isBranch(e.to))) return "edges: connect the group, not a step inside it";
+  if (isBranch(start)) return "start: not a step inside a parallel group";
+  return undefined;
+}
+
+/** The version a graph is saved as: 2 exactly when it has a parallel group (A9). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 => (g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+
 /** The file's text: canonical JSON (2-space, the fixed key order `parseLoop` builds), a final newline. */
 export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;
-const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end").length;
+/** Steps: branches count, groups and ends don't (A14). */
+const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" && n.kind !== "parallel").length;
 
 /** The project's loop files (rule 8): links and names the app can't write are skipped; big files are listed as invalid. */
 export function listLoops(path: string): Answer {
@@ -204,8 +230,9 @@ export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
   // the name first: nothing builds a path from anything else
   if (typeof name !== "string" || !NAME_RE.test(name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
   if (typeof b.create !== "boolean") return fail(400, "create must be true or false");
-  const graph = parseLoop(b.graph);
-  if (typeof graph === "string") return fail(400, graph);
+  const parsed = parseLoop(b.graph);
+  if (typeof parsed === "string") return fail(400, parsed);
+  const graph: LoopGraph = { ...parsed, version: loopVersion(parsed) };
   const text = loopText(graph);
   // bytes, as the list measures it (not UTF-16 units)
   if (Buffer.byteLength(text, "utf8") > LOOP_FILE_MAX) return fail(400, "The loop is larger than 64 KB");

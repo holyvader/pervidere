@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, Snapshot } from "@rae/schema";
-import { freshIds, freshOnScreen, isBurst, mergeTick, nextActiveFile, PREVIEW_MAX, projectPath, TICK_MS, totalCost } from "../src/lib/followClaude.ts";
+import { followEnd, freshIds, freshOnScreen, INPUT_PAUSE_MS, isBurst, markPanelInput, mergeTick, nextActiveFile, panelBusy, PREVIEW_MAX, projectPath, TICK_MS, totalCost, userBusy } from "../src/lib/followClaude.ts";
 
 const tool = (name: string, summary: string): AgentEvent => ({ type: "tool", id: "t", name, summary });
 
@@ -93,4 +93,25 @@ describe("fresh nodes", () => {
 test("totalCost adds up the turns' costs", () => {
   expect(totalCost([{ kind: "end", costUsd: 0.01 }, { kind: "text" }, { kind: "end", costUsd: 0.015 }, { kind: "end" }])).toBeCloseTo(0.025);
   expect(totalCost([])).toBe(0);
+});
+
+describe("D16 the conversation's own scrolling (code review nit 8)", () => {
+  const box = () => ({ scrollTop: 0, scrollHeight: 900, clientHeight: 300 });
+  test("follows the end only when at the bottom, and not for 3 s after input in the panel", () => {
+    const now = 1_000_000;
+    const el = box();
+    markPanelInput(now - INPUT_PAUSE_MS - 1);
+    expect(panelBusy(now)).toBe(false);
+    followEnd(el, true, now);
+    expect(el.scrollTop).toBe(900);
+    const up = box();
+    followEnd(up, false, now);
+    expect(up.scrollTop).toBe(0);
+    markPanelInput(now - 1000);
+    expect(panelBusy(now)).toBe(true);
+    const paused = box();
+    followEnd(paused, true, now);
+    expect(paused.scrollTop).toBe(0);
+    expect(userBusy(now)).toBe(false); // the views' pause is separate
+  });
 });

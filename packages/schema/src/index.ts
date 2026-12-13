@@ -593,12 +593,16 @@ export type LoopNode =
       verdict?: { pass: string; fail: string };
       /** A file name in the handoff folder; "{round}" becomes this step's round. */
       writes?: string;
+      /** The parallel group this step is a branch of (x, y are then relative to the group). */
+      group?: string;
       x: number;
       y: number;
     }
   | { id: string; kind: "script"; label: string; script: string; x: number; y: number }
   | { id: string; kind: "human"; label: string; /** Shown on the card. */ instructions: string; x: number; y: number }
-  | { id: string; kind: "end"; label: string; x: number; y: number };
+  | { id: string; kind: "end"; label: string; x: number; y: number }
+  /** A parallel group: its branches (the agent steps naming it) run at once; `join` decides when it has pass / fail connections. */
+  | { id: string; kind: "parallel"; label: string; join: "all" | "any"; x: number; y: number };
 export interface LoopEdge {
   id: string;
   from: string;
@@ -608,7 +612,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  version: 1;
+  /** 1, or 2 when the graph has a parallel group (the lowest version that can hold it). */
+  version: 1 | 2;
   /** = the file name. */
   name: string;
   description?: string;
@@ -621,7 +626,7 @@ export interface LoopGraph {
   nodes: LoopNode[];
   edges: LoopEdge[];
 }
-/** GET /api/agent/loops: the project's loop files (`steps` = the nodes that are not end steps). */
+/** GET /api/agent/loops: the project's loop files (`steps` = the nodes that are not end steps or groups). */
 export interface LoopList {
   loops: ({ name: string; steps: number; graph: LoopGraph } | { name: string; invalid: string })[];
   truncated?: boolean;
@@ -658,6 +663,8 @@ export interface AgentConversationRecord {
   changed?: string[];
   /** Claude's last task list. */
   todos?: AgentTodo[];
+  /** Parallel steps' own transcripts (the viewer's lanes), opaque here. */
+  lanes?: Record<string, unknown>;
 }
 
 /** A project's conversations: the one going on, and the ones before it (newest first). */
@@ -672,7 +679,7 @@ export interface AgentStatus {
   claude: string | null;
   error?: string;
   /** The turns running now: the project and the thread of each (several threads may work at once). */
-  running?: { root: string; thread: string }[];
+  running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string }[];
   /** The most turns that may run at once. */
   limit?: number;
   /** The fake agent answers (RAE_FAKE_AGENT=1, for tests): no Claude Code is started. */

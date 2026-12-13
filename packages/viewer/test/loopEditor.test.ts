@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { newLoop } from "../src/lib/loopGraph.ts";
-import { currentGraph, draftKey, focusAfterRemove, isUnsaved, reverseProblem, useLoopEditor } from "../src/lib/loopEditor.ts";
+import { groupSize, newLoop } from "../src/lib/loopGraph.ts";
+import { currentGraph, draftKey, focusAfterRemove, graphKey, isUnsaved, reverseProblem, stepRows, useLoopEditor } from "../src/lib/loopEditor.ts";
 import { LoopFileError } from "../src/lib/loopFiles.ts";
 
 const st = () => useLoopEditor.getState();
@@ -22,6 +22,19 @@ describe("the loop editor's store (F3.8)", () => {
     expect(st().selected).toBe("end-1");
     expect(g().nodes.map((n) => n.x)).toEqual([0, 220, 440, 660, 880]);
     expect(isUnsaved(st().drafts[draftKey("/p", "dev-check")])).toBe(true);
+  });
+  test("N5 a step added after a group lands clear of its frame, in either layout", () => {
+    for (const layout of ["TB", "LR"] as const) {
+      useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined });
+      st().openLoop("/p", { ...newLoop("dev-check"), layout });
+      const grp = st().addStep("parallel")!;
+      const frame = g().nodes.find((n) => n.id === grp)!;
+      const size = groupSize(2, layout);
+      const added = st().addStep("agent");
+      const next = g().nodes.find((n) => n.id === added)!;
+      if (layout === "TB") expect(next.y).toBeGreaterThanOrEqual(frame.y + size.h);
+      else expect(next.x).toBeGreaterThanOrEqual(frame.x + size.w);
+    }
   });
   test("connect, when, limit, reverse, remove", () => {
     st().addStep("agent");
@@ -160,5 +173,48 @@ describe("focusAfterRemove (spec: after Remove step, the previous row)", () => {
     expect(focusAfterRemove(["a", "b", "c"], "a")).toBe("b");
     expect(focusAfterRemove(["a"], "a")).toBeUndefined();
     expect(focusAfterRemove(["a", "b"], "x")).toBe("a");
+  });
+});
+
+describe("parallel groups in the editor (F5)", () => {
+  beforeEach(() => {
+    useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined });
+    st().openLoop("/p", newLoop("dev-check"));
+  });
+  test("a new group comes with two read-only steps and is selected; it is never the start", () => {
+    st().addStep("agent");
+    const id = st().addStep("parallel")!;
+    expect(st().selected).toBe(id);
+    expect(g().nodes.find((n) => n.id === id)).toMatchObject({ kind: "parallel", join: "all" });
+    const branches = g().nodes.filter((n) => n.kind === "agent" && n.group === id);
+    expect(branches.length).toBe(2);
+    expect(branches.every((b) => b.kind === "agent" && b.readOnly)).toBe(true);
+    st().setStart(id);
+    st().setStart(branches[0]!.id);
+    expect(g().start).toBe("step-1");
+    expect(stepRows(g()).map((n) => n.id)).toEqual(["step-1", id, branches[0]!.id, branches[1]!.id]);
+  });
+  test("add step stops at 4; branches can't be connected; remove takes the group's steps and edges", () => {
+    st().addStep("agent");
+    const id = st().addStep("parallel")!;
+    expect(st().addBranch(id)).toBeDefined();
+    expect(st().addBranch(id)).toBeDefined();
+    expect(st().addBranch(id)).toBeUndefined();
+    expect(st().addBranch("step-1")).toBeUndefined();
+    const b = g().nodes.find((n) => n.kind === "agent" && n.group === id)!.id;
+    expect(st().connect("step-1", b)).toBe(false);
+    expect(st().connect(b, "step-1")).toBe(false);
+    expect(st().connect("step-1", id)).toBe(true);
+    expect(st().connect(id, "step-1", "fail")).toBe(true);
+    expect(st().removeStep(id)).toBe(true);
+    expect(g().nodes.map((n) => n.id)).toEqual(["step-1"]);
+    expect(g().edges).toEqual([]);
+  });
+  test("removing one step leaves the group; the version doesn't make a draft unsaved", () => {
+    const id = st().addStep("parallel")!;
+    const [a] = g().nodes.filter((n) => n.kind === "agent" && n.group === id);
+    expect(st().removeStep(a!.id)).toBe(true);
+    expect(g().nodes.filter((n) => n.kind === "agent" && n.group === id).length).toBe(1);
+    expect(graphKey({ ...g(), version: 2 })).toBe(graphKey({ ...g(), version: 1 }));
   });
 });

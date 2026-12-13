@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { AGENT_MODES, type AgentEvent, type AgentMode, type AgentStatus, type AgentTodo, type Snapshot } from "@rae/schema";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
+import { handoffProblem } from "./agentLoops.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
-import { findThread, isFinishing, isInside, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
+import { findThread, isFinishing, isInside, relInside, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, type Baseline } from "./sessionDiff.ts";
 import { watchTree } from "./watch.ts";
@@ -24,6 +25,9 @@ export type { AgentEvent, AgentStatus };
  *   watcher), and with `snapshot` that snapshot is read again as they come (`refresh`): the diagram follows.
  * - Several threads at once (MAX_RUNNING_TURNS across the app), one turn per thread and per folder: a
  *   project's Main works in its folder, an isolated thread in its worktree (scanner/src/threads.ts).
+ * - Lanes (a loop's parallel group): several turns of one thread in its folder, each read only or
+ *   confined to its own `scope` by a PreToolUse hook. Per folder, concurrent turns' edit-tool writes are
+ *   confined to pairwise-disjoint paths, and at most one turn may edit freely.
  */
 
 /** Tools that write files, and where their input names the file. */
@@ -98,6 +102,10 @@ export interface AgentRequest {
   effort?: Effort;
   /** The user's extra instructions (AI settings), appended to the system prompt. */
   instructions?: string;
+  /** A named turn inside the thread (a loop's parallel step id): several lanes of one thread may run at once. */
+  lane?: string;
+  /** A lane's one writable path (project-relative, a file or folder): its edit tools are denied elsewhere in the folder. */
+  scope?: string;
 }
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -263,9 +271,11 @@ interface Pending {
 }
 
 interface Session {
-  /** The project (real path) and thread: the session's identity. */
+  /** The project (real path), thread and lane ("" for an ordinary turn): the session's identity. */
   root: string;
   thread: string;
+  lane: string;
+  scope?: string;
   /** Claude's cwd: the project, or the thread's folder in its worktree. */
   dir: string;
   configRoot?: string;
@@ -273,18 +283,17 @@ interface Session {
   pending: Map<string, Pending>;
 }
 
-/** The running sessions, by `<root>\n<thread>`. */
+/** The running sessions, by `<root>\n<thread>\n<lane>`. */
 const sessions = new Map<string, Session>();
-const keyOf = (root: string, thread: string) => `${root}\n${thread}`;
+const keyOf = (root: string, thread: string, lane = "") => `${root}\n${thread}\n${lane}`;
+/** The running sessions of one thread (its ordinary turn or its lanes). */
+const ofThread = (root: string, thread: string) => [...sessions.values()].filter((s) => s.root === root && s.thread === thread);
 
 export function agentStatus(): AgentStatus {
-  return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread })), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
+  return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread, ...(s.lane ? { lane: s.lane } : {}) })), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
 }
 
-const within = (dir: string, p: string) => {
-  const r = relative(dir, p);
-  return r === "" || (!r.startsWith("..") && !isAbsolute(r));
-};
+const within = (dir: string, p: string) => relInside(relative(dir, p));
 const realOr = (p: string) => {
   try {
     return realpathSync(p);
@@ -306,8 +315,8 @@ export function agentRunning(dir?: string, opts: { config?: boolean } = {}): str
   return hit?.dir;
 }
 
-/** Whether that thread of that project has a turn running. */
-export const threadRunning = (root: string, thread: string) => sessions.has(keyOf(realOr(root), thread));
+/** Whether that thread of that project has a turn running (its own, or any lane). */
+export const threadRunning = (root: string, thread: string) => ofThread(realOr(root), thread).length > 0;
 
 /** Answers a `permission` event of any session. False when no such question is waiting. */
 export function answerPermission(id: string, allow: boolean, message?: string): boolean {
@@ -321,7 +330,7 @@ export function answerPermission(id: string, allow: boolean, message?: string): 
   return false;
 }
 
-/** Stops one thread's session (`path` its project or worktree), or every one (none given: quitting). False when none runs. */
+/** Stops one thread's sessions, every lane of it (`path` its project or worktree), or every one (none given: quitting). False when none runs. */
 export function stopAgent(sel?: { path?: string; thread?: string }, ctx?: ThreadsCtx): boolean {
   if (!sel?.path) {
     const any = sessions.size > 0;
@@ -329,10 +338,97 @@ export function stopAgent(sel?: { path?: string; thread?: string }, ctx?: Thread
     return any;
   }
   const self = ctx ? resolveThread(ctx, sel.path) : undefined;
-  const s = sessions.get(keyOf(self?.rootDir ?? realOr(sel.path), self?.id ?? sel.thread ?? "main"));
-  if (!s) return false;
-  s.abort.abort();
-  return true;
+  const hit = ofThread(self?.rootDir ?? realOr(sel.path), self?.id ?? sel.thread ?? "main");
+  for (const s of hit) s.abort.abort();
+  return hit.length > 0;
+}
+
+// ── Lanes' scopes (A2, A3) ──────────────────────────────────────────────────────────────────────
+
+/** A lane's name: a loop step id. */
+export const LANE_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+/** File systems that fold case (macOS, Windows): paths are compared lower-cased there. */
+const FOLDS = process.platform === "darwin" || process.platform === "win32";
+
+/** What a lane is told (appended to the system prompt). */
+export const laneLine = (scope?: string) => (scope !== undefined ? `You run beside other agents. Change no project file; write only ${scope}.` : "You run beside other agents, read only.");
+
+const lstatExists = (p: string) => {
+  try {
+    lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The real path of `p`: its deepest existing ancestor's real path, with the rest appended as written. */
+function realDeep(p: string): string {
+  const rest: string[] = [];
+  for (let d = p; ; ) {
+    try {
+      return join(realpathSync.native(d), ...rest.reverse());
+    } catch {
+      // a link that leads nowhere: writing through it would land who knows where
+      if (lstatExists(d)) throw new Error(`Unresolvable link: ${d}`);
+      const up = resolve(d, "..");
+      if (up === d) return p;
+      rest.push(d.slice(up.length).replace(/^[\\/]+/, ""));
+      d = up;
+    }
+  }
+}
+
+/**
+ * Whether a lane's edit tool may write: `undefined` = no decision (not an edit tool, or a path outside the
+ * turn's folder and outside `configRoot`, an isolated thread's project: today's permission flow decides);
+ * otherwise the deny reason. Fails closed: a missing path, a scope reached through a link, or any error
+ * denies. `fold`: compare case-insensitively (the platform's default; tests pass it).
+ */
+export function scopeDenial(cwd: string, scope: string, tool: string, input: unknown, opts: { configRoot?: string; fold?: boolean } = {}): string | undefined {
+  if (!EDIT_TOOLS.has(tool)) return undefined;
+  const reason = `This step may only write ${scope}`;
+  try {
+    const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const p = tool === "NotebookEdit" ? (i.notebook_path ?? i.file_path) : i.file_path;
+    if (typeof p !== "string" || !p) return reason;
+    const folds = opts.fold ?? FOLDS;
+    const fold = (x: string) => (folds ? x.toLowerCase() : x);
+    const inside = (dir: string, x: string) => within(fold(dir), fold(x));
+    const lexical = resolve(cwd, p);
+    const folder = realpathSync.native(cwd);
+    const real = realDeep(lexical);
+    const guarded = (dir: string) => inside(realpathSync.native(dir), real) || inside(resolve(dir), lexical);
+    // outside the turn's folder (and its project): today's flow decides; inside the project but not the
+    // turn's folder (an isolated thread's main checkout): never in scope
+    if (!guarded(cwd)) return opts.configRoot !== undefined && guarded(opts.configRoot) ? reason : undefined;
+    const lexScope = join(folder, scope);
+    const realScope = realDeep(lexScope);
+    if (fold(realScope) !== fold(lexScope)) {
+      // which one is the link: the scope itself (its folder is real), or a folder above it
+      const up = dirname(lexScope);
+      return fold(realDeep(up)) === fold(up) ? `${scope} is a link: this step can't write` : "The handoff folder is a link: this step can't write";
+    }
+    if (!inside(realScope, real)) return reason;
+    // a hard link isn't seen by realpath: an in-place write would change its other name's file too
+    if (existsSync(real) && lstatSync(real).nlink > 1) return `${scope} has another name (a hard link): this step can't write`;
+    return undefined;
+  } catch {
+    return reason;
+  }
+}
+
+/** The PreToolUse hook that applies a lane's scope (registered with onFailure "block"); it never throws. */
+export function scopeHook(cwd: string, scope: string, configRoot?: string): HookCallback {
+  return async (input) => {
+    try {
+      if (input.hook_event_name !== "PreToolUse" || !EDIT_TOOLS.has(input.tool_name)) return { continue: true };
+      const denied = scopeDenial(cwd, scope, input.tool_name, input.tool_input, { configRoot });
+      return denied ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: denied } } : { continue: true };
+    } catch {
+      return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `This step may only write ${scope}` } };
+    }
+  };
 }
 
 /** A turn's identity and folders, resolved and checked before it starts (both servers answer the status). */
@@ -343,6 +439,16 @@ export interface ResolvedTurn {
   configRoot?: string;
   title?: string;
   isolated: boolean;
+  lane: string;
+  scope?: string;
+}
+
+/** Whether two project-relative scopes overlap: equal, or one inside the other (case-folded where the file system folds). */
+export function scopesOverlap(a: string, b: string, folds = FOLDS): boolean {
+  const fold = (p: string) => (folds ? p.toLowerCase() : p).replace(/\/+$/, "");
+  const x = fold(a);
+  const y = fold(b);
+  return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 }
 
 /**
@@ -362,16 +468,26 @@ export function resolveTurn(req: AgentRequest, ctx?: ThreadsCtx): ResolvedTurn |
   if (self && req.thread && req.thread !== self.id) return { error: "This folder is a thread's own: it runs that thread only", status: 400 };
   const root = self?.rootDir ?? dir;
   const thread = self?.id ?? req.thread ?? "main";
-  let t: ResolvedTurn = { root, thread, cwd: dir, isolated: false };
+  const lane = req.lane ?? "";
+  // L1: a lane can't be a project writer: read only, or confined to its scope; a scope belongs to a lane
+  if (req.scope !== undefined && !lane) return { error: "scope needs a lane", status: 400 };
+  if (lane && req.mode !== "ask" && !req.scope) return { error: "A parallel step must be read only or have a scope", status: 400 };
+  const scoped = req.scope !== undefined ? { scope: req.scope } : {};
+  let t: ResolvedTurn = { root, thread, cwd: dir, isolated: false, lane, ...scoped };
   if (thread !== "main") {
     const rec = ctx ? findThread(ctx, root, thread) : undefined;
     if (!rec || rec.archived) return { error: "No such thread in this project", status: 404 };
-    t = rec.isolated && rec.dir ? { root, thread, cwd: realOr(rec.dir), configRoot: root, title: rec.title, isolated: true } : { root, thread, cwd: root, title: rec.title, isolated: false };
+    t = rec.isolated && rec.dir ? { root, thread, cwd: realOr(rec.dir), configRoot: root, title: rec.title, isolated: true, lane, ...scoped } : { root, thread, cwd: root, title: rec.title, isolated: false, lane, ...scoped };
   }
   if (thread !== "main" && isFinishing(root, thread)) return { error: "This thread is being finished: no new turn", status: 409 };
-  if (sessions.has(keyOf(root, thread))) return { error: "This thread is already working: stop it first", status: 409 };
-  // one turn per folder, a folder inside another counted as the same (nested projects: N1)
-  const busy = [...sessions.values()].find((s) => isInside(s.dir, t.cwd) || isInside(t.cwd, s.dir));
+  // L2: an ordinary turn excludes every other turn of its thread; lanes exclude the ordinary turn and their own name
+  const mine = ofThread(root, thread);
+  if (!lane ? mine.length : mine.some((s) => !s.lane)) return { error: "This thread is already working: stop it first", status: 409 };
+  if (lane && mine.some((s) => s.lane === lane)) return { error: "This step is already running", status: 409 };
+  // L1b: lanes' scopes are pairwise disjoint
+  if (req.scope !== undefined && mine.some((s) => s.scope !== undefined && scopesOverlap(s.scope, req.scope!))) return { error: "Another step of this thread writes there", status: 409 };
+  // one turn per folder, a folder inside another counted as the same (nested projects: N1); L3: lanes of one thread share it
+  const busy = [...sessions.values()].find((s) => !(lane && s.lane && s.root === root && s.thread === thread) && (isInside(s.dir, t.cwd) || isInside(t.cwd, s.dir)));
   if (busy) return { error: `Claude is already working in ${busy.dir}: stop it first`, status: 409 };
   if (sessions.size >= MAX_RUNNING_TURNS) return { error: `${MAX_RUNNING_TURNS} threads are working: wait for one or stop it`, status: 429 };
   return t;
@@ -495,11 +611,12 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     return emit({ type: "done" });
   }
   const dir = turn.cwd;
-  // only Main follows the diagram (isolated threads' changes are seen in their own workspace tab)
-  if (turn.thread !== "main") opts = { ...opts, refresh: undefined };
+  // only Main follows the diagram (isolated threads' changes are seen in their own workspace tab); lanes
+  // never do (A1): several at once would each take a baseline and refresh the same snapshot
+  if (turn.thread !== "main" || turn.lane) opts = { ...opts, refresh: undefined };
 
-  const session: Session = { root: turn.root, thread: turn.thread, dir, configRoot: turn.configRoot, abort: new AbortController(), pending: new Map() };
-  const sessionKey = keyOf(turn.root, turn.thread);
+  const session: Session = { root: turn.root, thread: turn.thread, lane: turn.lane, ...(turn.scope !== undefined ? { scope: turn.scope } : {}), dir, configRoot: turn.configRoot, abort: new AbortController(), pending: new Map() };
+  const sessionKey = keyOf(turn.root, turn.thread, turn.lane);
   sessions.set(sessionKey, session);
   const onOuterAbort = () => session.abort.abort();
   opts.signal?.addEventListener("abort", onOuterAbort);
@@ -513,6 +630,11 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   // Questions the permission mode leaves to the user: asked in the viewer, answered over HTTP. Plan
   // mode's ExitPlanMode isn't one: its plan becomes a card, and the turn stops there.
   const canUseTool: CanUseTool = async (toolName, input, ctx) => {
+    // the scope's second line (Ask before edits); in Accept edits, Auto and Bypass the PreToolUse hook is the only one
+    if (turn.scope !== undefined) {
+      const denied = scopeDenial(dir, turn.scope, toolName, input, { configRoot: turn.configRoot });
+      if (denied) return { behavior: "deny", message: denied };
+    }
     if (toolName === "ExitPlanMode") {
       planned = true;
       emit({ type: "plan", id: ctx.toolUseID || randomUUID(), text: resolvePlanText(input, { plansDir: plansDirectoryFor(dir), turnStart, lastText }) });
@@ -647,9 +769,13 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     ...(!fake ? { pathToClaudeCodeExecutable: claude! } : {}),
     abortController: session.abort,
     canUseTool,
-    hooks: { PostToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [onEdited] }] },
+    hooks: {
+      PostToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [onEdited] }],
+      // a lane's scope (A2): fails closed, so a hook that throws or times out blocks the edit
+      ...(turn.scope !== undefined ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [scopeHook(dir, turn.scope, turn.configRoot)], onFailure: "block" as const, timeout: 10 }] } : {}),
+    },
     includePartialMessages: true,
-    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode) + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
+    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode) + (turn.lane ? `\n\n${laneLine(turn.scope)}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
     // mode, agent, skills (Claude's questions are always disallowed: it asks in its reply instead)
     ...modeOptions(req, dir),
     ...(req.resume ? { resume: req.resume } : {}),
@@ -732,6 +858,8 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   if (b.thread !== undefined && (typeof b.thread !== "string" || !THREAD_ID.test(b.thread))) return { error: "thread must be a thread id" };
   if (b.effort !== undefined && !EFFORTS.includes(b.effort as Effort)) return { error: `effort must be one of ${EFFORTS.join(", ")}` };
   if (b.instructions !== undefined && (typeof b.instructions !== "string" || b.instructions.length > INSTRUCTIONS_MAX || b.instructions.includes("\u0000"))) return { error: `instructions must be text of at most ${INSTRUCTIONS_MAX} characters` };
+  if (b.lane !== undefined && (typeof b.lane !== "string" || !LANE_RE.test(b.lane))) return { error: "lane must be a step id" };
+  if (b.scope !== undefined && (typeof b.scope !== "string" || !!handoffProblem(b.scope))) return { error: "scope must be a project-relative path outside .git, .claude and node_modules" };
   if (b.skillsOff !== undefined && (!Array.isArray(b.skillsOff) || b.skillsOff.length > 100 || !b.skillsOff.every((n) => typeof n === "string" && ENTRY_NAME.test(n)))) return { error: "skillsOff must be up to 100 skill names" };
   return {
     path: b.path,
@@ -746,6 +874,8 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
     ...(b.thread ? { thread: b.thread as string } : {}),
     ...(b.effort ? { effort: b.effort as Effort } : {}),
     ...(typeof b.instructions === "string" && b.instructions.trim() ? { instructions: b.instructions } : {}),
+    ...(b.lane ? { lane: b.lane as string } : {}),
+    ...(typeof b.scope === "string" ? { scope: b.scope } : {}),
   };
 }
 

@@ -3,11 +3,11 @@ import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconH
 import type { AgentMode } from "@rae/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
-import { type AgentItem, fromRecord, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, useAgent } from "../../lib/agent.ts";
+import { type AgentItem, fromRecord, type Lane, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, useAgent } from "../../lib/agent.ts";
 import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
 import { CheckpointCard } from "./CheckpointCard.tsx";
-import { totalCost } from "../../lib/followClaude.ts";
+import { followEnd, totalCost } from "../../lib/followClaude.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { isComparison } from "../../lib/diff.ts";
 import { reveal } from "../../lib/reveal.ts";
@@ -18,6 +18,7 @@ import { AgentPicker, Announcer, LoopDivider, LoopOptions, MoreOptions } from ".
 import { Library } from "./Library.tsx";
 import { type LinkOf, Markdown } from "./Markdown.tsx";
 import { Mention } from "./Mention.tsx";
+import { ParallelBlock } from "./ParallelBlock.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
 import { FinishBar, ThreadStrip } from "./Threads.tsx";
@@ -163,7 +164,8 @@ function Conversation() {
   const items = useAgent((s) => s.items);
   const draft = useAgent((s) => s.draft);
   const running = useAgent((s) => s.running);
-  return <ConversationView items={items} draft={draft} running={running} />;
+  const lanes = useAgent((s) => s.lanes);
+  return <ConversationView items={items} draft={draft} running={running} lanes={lanes} />;
 }
 
 /** The project's past conversations: a list, then one of them, read-only (no links, no answers). */
@@ -173,7 +175,7 @@ function History() {
   const { showHistory } = useAgent.getState();
   const record = viewing ? past.find((r) => r.id === viewing) : undefined;
   if (record) {
-    const { items } = fromRecord(record);
+    const { items, lanes } = fromRecord(record);
     return (
       <>
         <Flex align="center" gap="2" px="3" py="2" borderBottomWidth="1px" borderColor="border.muted" flexShrink={0}>
@@ -187,7 +189,7 @@ function History() {
             </Text>
           </Box>
         </Flex>
-        <ConversationView items={items} readOnly />
+        <ConversationView items={items} lanes={lanes} readOnly />
       </>
     );
   }
@@ -236,7 +238,7 @@ const when = (iso: string) => {
 };
 
 /** A conversation's entries, following its end unless scrolled up. `readOnly`: from the History (no links, nothing to answer). */
-function ConversationView({ items, draft = "", running = false, readOnly = false }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean }) {
+function ConversationView({ items, draft = "", running = false, readOnly = false, lanes }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane> }) {
   const project = useExplorer((s) => s.snapshot?.rootDir.split(/[\\/]/).filter(Boolean).at(-1));
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -248,14 +250,11 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   const liveLoop = !readOnly && looping && lastLoop >= 0 && items[lastLoop]?.kind === "loop" && !!(items[lastLoop] as { step?: string }).step ? lastLoop : -1;
   useLayoutEffect(() => {
     const el = box.current;
-    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
-  }, [items, draft]);
+    if (el) followEnd(el, atEnd.current);
+  }, [items, draft, lanes]);
 
   const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");
-  // a question is about a tool call (same id): its card shows while it waits, then the call's line says the answer
-  const asked = new Map<string, "waiting" | "allowed" | "denied">();
-  for (const it of items) if (it.kind === "permission") asked.set(it.id, it.state);
-  const toolIds = new Set(items.flatMap((it) => (it.kind === "tool" ? [it.id] : [])));
+  const { asked, toolIds } = questionsOf(items);
   // only the latest plan, with no message after it, has its buttons (D7)
   const lastPlan = items.findLastIndex((it) => it.kind === "plan");
   const activePlan = !readOnly && !running && lastPlan >= 0 && !items.slice(lastPlan + 1).some((it) => it.kind === "user") ? lastPlan : -1;
@@ -272,6 +271,9 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       gap="3"
       role="log"
       aria-label="Conversation with Claude"
+      // a flex column that scrolls: entries keep their height (one with overflow hidden, like a parallel
+      // block, would otherwise shrink to nothing in a long conversation and hide its waiting card)
+      css={{ "& > *": { flexShrink: 0 } }}
       onScroll={(e) => {
         const el = e.currentTarget;
         atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
@@ -290,10 +292,11 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
         if (it.kind === "permission" && it.state !== "waiting" && toolIds.has(it.id)) return null;
         if (it.kind === "plan") return <PlanCard key={i} item={it} active={i === activePlan} linkOf={linkOf} />;
         if (it.kind === "loop") return <LoopDivider key={i} item={it} live={i === liveLoop} />;
+        if (it.kind === "parallel") return <ParallelBlock key={it.id} item={it} lanes={lanes} renderItems={(xs, who) => <LaneItems items={xs} who={who} linkOf={linkOf} readOnly={readOnly} />} />;
         return <Item key={i} item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} />;
       })}
       {draft && <Markdown text={draft} linkOf={linkOf} />}
-      {running && !draft && !waiting && (
+      {running && !draft && !waiting && items.at(-1)?.kind !== "parallel" && (
         <Flex align="center" gap="2" color="fg.subtle" role="status">
           {/* after Claude's last word, the diagram's final (typed) refresh still runs */}
           <Spinner size="xs" /> {items.at(-1)?.kind === "end" ? "Updating the diagram…" : "Working…"}
@@ -301,6 +304,23 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       )}
     </Box>
   );
+}
+
+/** A question is about a tool call (same id): its card shows while it waits, then the call's line says the answer. */
+function questionsOf(items: AgentItem[]) {
+  const asked = new Map<string, "waiting" | "allowed" | "denied">();
+  for (const it of items) if (it.kind === "permission") asked.set(it.id, it.state);
+  return { asked, toolIds: new Set(items.flatMap((it) => (it.kind === "tool" ? [it.id] : []))) };
+}
+
+/** A parallel step's transcript (inside its row): the panel's own items, its questions naming it. */
+function LaneItems({ items, who, linkOf, readOnly }: { items: AgentItem[]; who: string; linkOf?: LinkOf; readOnly?: boolean }) {
+  const { asked, toolIds } = questionsOf(items);
+  return items.map((it, i) => {
+    if (it.kind === "tool" && asked.get(it.id) === "waiting") return null;
+    if (it.kind === "permission" && it.state !== "waiting" && toolIds.has(it.id)) return null;
+    return <Item key={i} item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} who={who} />;
+  });
 }
 
 const TOOL_ICONS: Record<string, ReactNode> = {
@@ -328,7 +348,7 @@ const TOOL_WORDS: Record<string, [string, string]> = {
   WebSearch: ["Searching the web for", "Searched the web for"],
 };
 
-function Item({ item, answer, linkOf, readOnly }: { item: AgentItem; answer?: "waiting" | "allowed" | "denied"; linkOf?: LinkOf; readOnly?: boolean }) {
+function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer?: "waiting" | "allowed" | "denied"; linkOf?: LinkOf; readOnly?: boolean; /** A parallel step's label: its questions name it (D11). */ who?: string }) {
   switch (item.kind) {
     case "user":
       return (
@@ -361,6 +381,22 @@ function Item({ item, answer, linkOf, readOnly }: { item: AgentItem; answer?: "w
     case "tool": {
       const words = TOOL_WORDS[item.name];
       const verb = answer === "denied" ? "Skipped" : words ? words[item.status === "running" ? 0 : 1] : item.name;
+      // a parallel step's answered question folds to "<label> · <tool>: allowed" (D11)
+      const folded = who && (answer === "allowed" || answer === "denied") ? `${who} · ${item.name}: ${answer}${answer === "allowed" && item.status === "failed" ? ", failed" : ""}` : undefined;
+      if (folded)
+        return (
+          <Flex align="center" gap="2" color={item.status === "failed" || answer === "denied" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" title={`${item.name}: ${item.summary}`}>
+            <Box flexShrink={0} display="inline-flex" color="fg.subtle">
+              {TOOL_ICONS[item.name] ?? <IconAgent size={13} />}
+            </Box>
+            <Text as="span" flexShrink={0}>
+              {folded}
+            </Text>
+            <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" truncate minW="0">
+              {item.name === "Bash" ? item.summary : <PathText path={item.summary} linkOf={linkOf} />}
+            </Text>
+          </Flex>
+        );
       return (
         <Flex align="center" gap="2" color={item.status === "failed" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" title={`${item.name}: ${item.summary}`}>
           <Box flexShrink={0} display="inline-flex" color="fg.subtle">
@@ -393,7 +429,7 @@ function Item({ item, answer, linkOf, readOnly }: { item: AgentItem; answer?: "w
         </Flex>
       );
     case "permission":
-      return <PermissionCard item={item} readOnly={readOnly} />;
+      return <PermissionCard item={item} readOnly={readOnly} who={who} />;
     case "end":
       return (
         <Flex align="center" gap="2" color={item.ok || item.stopped ? "fg.subtle" : "diff.removed.fg"} fontSize={textPx(11.5)} borderTopWidth="1px" borderColor="border.muted" pt="2">
@@ -411,6 +447,8 @@ function Item({ item, answer, linkOf, readOnly }: { item: AgentItem; answer?: "w
       return <LoopDivider item={item} />;
     case "checkpoint":
       return <CheckpointCard item={item} readOnly={readOnly} />;
+    case "parallel":
+      return null;
     case "error":
       return (
         <Flex align="flex-start" gap="2" color="diff.removed.fg" fontSize={textPx(12)}>
@@ -426,7 +464,7 @@ function Item({ item, answer, linkOf, readOnly }: { item: AgentItem; answer?: "w
 const formatMs = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
 
 /** A question Claude asks before running a tool: Allow / Deny while it waits, then what was answered. */
-function PermissionCard({ item, readOnly }: { item: Extract<AgentItem, { kind: "permission" }>; readOnly?: boolean }) {
+function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { kind: "permission" }>; readOnly?: boolean; who?: string }) {
   const { answer } = useAgent.getState();
   const waiting = item.state === "waiting" && !readOnly;
   // as it will run: invisible and reordering characters shown as markers
@@ -435,7 +473,7 @@ function PermissionCard({ item, readOnly }: { item: Extract<AgentItem, { kind: "
     <Box borderWidth="1px" borderColor={waiting ? "border.emphasized" : "border.muted"} rounded="l3" px="3" py="2.5" bg={waiting ? "bg.subtle" : undefined}>
       <Flex align="center" gap="2" mb="1.5" color={waiting ? "fg" : "fg.muted"}>
         <IconPermission size={14} />
-        <Text fontWeight="medium">{waiting ? `Claude wants to use ${item.tool}` : `${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
+        <Text fontWeight="medium">{waiting ? `${who ?? "Claude"} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
       </Flex>
       {/* everything that would run, never clipped: scrolls when long */}
       {waiting && item.summary !== item.input && (

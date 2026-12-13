@@ -1,10 +1,10 @@
 import type { LoopGraph, LoopNode } from "@rae/schema";
 import { readSetting, writeSetting } from "./settings.ts";
-import { type AgentItem, loopHere, type LoopPhase, type SendOverrides, threadHooks, useAgent } from "./agent.ts";
+import { type AgentItem, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, patchLane, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
 import { anyRunning, useThreads } from "./threads.ts";
-import { advance, asksVerdict, endText, graphNext, graphStart, noteWritten, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
+import { advance, asksVerdict, branchesOf, endText, graphNext, graphStart, noteWritten, type PrevOutcome, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsTaken, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
 import { create } from "zustand";
 
@@ -247,6 +247,103 @@ export function answerCheckpoint(id: string, approved: boolean, text: string) {
   waiting?.({ approved, text: text.slice(0, 4000) });
 }
 
+// ── Parallel groups: the branches' pool (pure enough to test: test/agentLoop.test.ts) ────────────
+
+/** A job's answer that means "no free slot now" (the server's 429): it goes back to the queue. */
+export const BUSY = Symbol("busy");
+/** A branch refused for want of a slot is tried again after this. */
+export const RETRY_MS = 1500;
+
+/**
+ * Runs `n` jobs with at most `limit` at once, in job order; a job that answers BUSY is queued again
+ * after `retryMs`. Once `stopped()` is true, jobs still queued are not started (`cancelled(i)`).
+ * Resolves with the results in job order, whatever the finish order.
+ */
+export function lanePool<T>(n: number, run: (i: number) => Promise<T | typeof BUSY>, o: { limit: number; retryMs?: number; stopped: () => boolean; cancelled: (i: number) => T; onStart?: (i: number) => void; onQueued?: (i: number) => void }): Promise<T[]> {
+  const results = new Array<T>(n);
+  const queue = [...Array(n).keys()];
+  let active = 0;
+  let left = n;
+  return new Promise((resolve) => {
+    if (!n) return resolve(results);
+    const done = (i: number, r: T) => {
+      results[i] = r;
+      if (--left === 0) resolve(results);
+    };
+    const pump = () => {
+      if (o.stopped()) {
+        for (const i of queue.splice(0)) done(i, o.cancelled(i));
+        return;
+      }
+      while (active < Math.max(1, o.limit) && queue.length) {
+        const i = queue.shift()!;
+        active++;
+        o.onStart?.(i);
+        run(i).then(
+          (r) => {
+            active--;
+            if (r === BUSY) {
+              o.onQueued?.(i);
+              setTimeout(() => {
+                queue.unshift(i);
+                pump();
+              }, o.retryMs ?? RETRY_MS);
+            } else done(i, r);
+            pump();
+          },
+          () => {
+            active--;
+            done(i, o.cancelled(i));
+            pump();
+          },
+        );
+      }
+    };
+    pump();
+  });
+}
+
+/** A group's closing divider (design §4): how it went, counts only here (D13). */
+export function groupClosing(label: string, join: "all" | "any", decides: boolean, rows: { ok: boolean; stopped?: boolean; verdict?: "pass" | "fail"; label: string }[], broken?: string): string {
+  if (broken) return `${label} · "${broken}" didn't finish`;
+  if (rows.some((r) => r.stopped)) return `${label} · stopped`;
+  if (!decides) return `${label} · done`;
+  const n = rows.length;
+  const passed = rows.filter((r) => r.verdict === "pass").length;
+  if (join === "any") return passed ? `${label} · ${passed} of ${n} approved` : `${label} · none approved`;
+  return passed === n ? `${label} · all approved` : `${label} · ${n - passed} of ${n} asked for changes`;
+}
+/** A parallel step's row status (design §3, §4): its word and colour token; every status is an icon and a word. */
+export function laneStatus(l: Lane): { key: LaneState | "needs-you"; word: string; color: string; needsYou: boolean } {
+  if (l.items.some((it) => it.kind === "permission" && it.state === "waiting")) return { key: "needs-you", word: "Needs you", color: "diff.changed.fg", needsYou: true };
+  const [word, color] = LANE_WORDS[l.state];
+  return { key: l.state, word, color, needsYou: false };
+}
+const LANE_WORDS: Record<LaneState, [string, string]> = {
+  queued: ["Waiting for a free slot", "fg.subtle"],
+  working: ["Working", "fg"],
+  approved: ["Approved", "diff.added.fg"],
+  changes: ["Asked for changes", "diff.changed.fg"],
+  finished: ["Finished", "fg.muted"],
+  failed: ["Failed", "diff.removed.fg"],
+  stopped: ["Stopped", "fg.subtle"],
+};
+/** What a row says after its status word: the question's tool, the running tool, the latest text's first line, or why it failed. */
+export function laneActivity(l: Lane): string {
+  const q = l.items.find((it): it is Extract<AgentItem, { kind: "permission" }> => it.kind === "permission" && it.state === "waiting");
+  if (q) return `wants to use ${q.tool}`;
+  if (l.state === "failed") return l.error ?? "";
+  if (l.state !== "working") return "";
+  for (let i = l.items.length - 1; i >= 0; i--) {
+    const it = l.items[i]!;
+    if (it.kind === "tool" && it.status === "running") return it.name === "Bash" ? `Bash: ${it.summary}` : `${it.name} ${it.summary}`;
+    if (it.kind === "text") return it.text.split("\n").find((x) => x.trim())?.trim() ?? "";
+  }
+  return l.draft.split("\n").find((x) => x.trim())?.trim() ?? "";
+}
+/** The A8 line: up to 5 paths, then how many more. */
+export const outsideText = (paths: string[]) => `Changed outside the handoff folder: ${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""}`;
+
 /** A model the servers accept (scanner/src/agent.ts). */
 const MODEL_RE = /^\w[\w.[\]-]{0,99}$/;
 
@@ -303,10 +400,131 @@ export async function runGraph(graph: LoopGraph, task: string) {
     useAgent.setState({ loopRun: { iteration: visit, max: g.max, phase, step: n.label } });
     add({ kind: "loop", iteration: visit, max: g.max, phase, step: n.label, ...(detail ? { detail } : {}) });
   };
+  /** A parallel group: its branches start together (a pool as big as the app's limit), each its own lane. */
+  const runGroup = async (grp: Extract<LoopNode, { kind: "parallel" }>, visit: number, at: { written: PromptCtx["written"]; prev: PromptCtx["prev"]; notes: PromptCtx["notes"]; taken: Record<string, number> }) => {
+    const branches = branchesOf(g, grp.id);
+    const block = `par-${Date.now().toString(36)}-${visit}`;
+    const decides = asksVerdict(g, grp.id);
+    divider(grp, visit, "work", `${branches.length} in parallel`);
+    const handoff = g.handoff?.replace(/\/+$/, "");
+    const lanes: Record<string, Lane> = {};
+    for (const b of branches) lanes[laneKey(block, b.id)] = { items: [], draft: "", state: "queued", label: b.label, ...(b.agent ? { agent: b.agent } : {}), ...(b.agent && models[b.agent] ? { model: models[b.agent] } : {}), ...(b.writes && g.handoff ? { file: writesIn(b.writes, visit) } : {}) };
+    threadHooks.update(key.root, key.thread, (s) => ({ running: true, lanes: { ...s.lanes, ...lanes }, items: [...s.items, { kind: "parallel", id: block, step: grp.label, round: visit, max: g.max, lanes: branches.map((b) => b.id), state: "running" }] }));
+    // A8: project files changed outside the handoff folder meanwhile (any branch, any tool), shown at most once a second
+    const outside = new Set<string>();
+    let outsideTimer: ReturnType<typeof setTimeout> | undefined;
+    const showOutside = () => {
+      outsideTimer = undefined;
+      const list = [...outside];
+      threadHooks.update(key.root, key.thread, (s) => ({ items: s.items.map((it) => (it.kind === "parallel" && it.id === block ? { ...it, outside: list } : it)) }));
+    };
+    const onFile = (path: string) => {
+      threadHooks.update(key.root, key.thread, (s) => ({ changed: [...s.changed.filter((f) => f !== path), path] }));
+      if (handoff && (path === handoff || path.startsWith(`${handoff}/`))) return;
+      if (outside.has(path)) return;
+      outside.add(path);
+      outsideTimer ??= setTimeout(showOutside, 1000);
+    };
+    let failFast = false;
+    let closed = false;
+    const changed = a().changed;
+    try {
+      const outs = await lanePool<{ ok: boolean; stopped: boolean; lastText?: string; sessionId?: string }>(
+        branches.length,
+        async (i) => {
+          const b = branches[i]!;
+          const k = laneKey(block, b.id);
+          const file = b.writes && g.handoff ? writesIn(b.writes, visit) : undefined;
+          const model = b.agent ? models[b.agent] : undefined;
+          try {
+            // inside the try (nit 2): an error here fails the branch, with its message, never reads as a stop
+            // the files written before the group started, never a sibling's (F1.9)
+            const prompt = stepPrompt(g, b, { visit, task, taken: at.taken, notes: at.notes, written: at.written, changed, ...(at.prev ? { prev: at.prev } : {}) });
+            patchLane(key.root, key.thread, k, () => ({ state: "working", startedAt: Date.now() }));
+            const out = await sendLane(key, prompt, { block, lane: b.id, mode: b.readOnly ? "ask" : workMode, agent: b.agent, ...(model ? { model } : {}), resume: b.fresh ? null : (sessions[b.id] ?? null), ...(!b.readOnly && file && g.handoff ? { scope: `${handoff}/${file}` } : {}), onFile });
+            const res = { ...out, stopped: out.stopped || stopped() };
+            // fail fast: a branch that broke stops its siblings and the queue (a verdict never does)
+            if (!res.ok && !res.stopped && !failFast) {
+              failFast = true;
+              void useAgent.getState().stop(key);
+            }
+            const verdict = stepVerdict(g, b, out.lastText);
+            patchLane(key.root, key.thread, k, () => ({ endedAt: Date.now(), state: res.stopped ? "stopped" : !res.ok ? "failed" : !decides ? "finished" : verdict === "pass" ? "approved" : "changes" }));
+            return res;
+          } catch (e) {
+            // the group was already stopping (Stop, or a sibling broke): a refusal or a broken request now is
+            // part of that stop, never a second culprit (S2)
+            if (stopped() || failFast) {
+              patchLane(key.root, key.thread, k, () => ({ state: "stopped", endedAt: Date.now() }));
+              return { ok: false, stopped: true };
+            }
+            if (e instanceof TurnRefused && e.status === 429) {
+              patchLane(key.root, key.thread, k, () => ({ state: "queued", startedAt: undefined }));
+              return BUSY;
+            }
+            failFast = true;
+            void useAgent.getState().stop(key);
+            patchLane(key.root, key.thread, k, () => ({ state: "failed", endedAt: Date.now(), error: (e as Error).message }));
+            return { ok: false, stopped: false };
+          }
+        },
+        {
+          limit: useAgent.getState().status?.limit ?? 3,
+          stopped: () => stopped() || failFast,
+          cancelled: (i) => {
+            patchLane(key.root, key.thread, laneKey(block, branches[i]!.id), () => ({ state: "stopped" }));
+            return { ok: false, stopped: true };
+          },
+        },
+      );
+      clearTimeout(outsideTimer);
+      const rows = branches.map((b, i) => {
+        const o = outs[i]!;
+        const verdict = stepVerdict(g, b, o.lastText);
+        if (o.sessionId) sessions[b.id] = o.sessionId;
+        return { id: b.id, label: b.label, ok: o.ok, stopped: o.stopped, ...(verdict ? { verdict } : {}), text: o.lastText };
+      });
+      const result: StepResult = { kind: "parallel", branches: rows.map(({ id, ok, stopped: st, verdict }) => ({ id, ok, ...(st ? { stopped: true } : {}), ...(verdict ? { verdict } : {}) })) };
+      const broken = rows.find((x) => !x.ok && !x.stopped)?.label;
+      const passed = decides ? (grp.join === "any" ? rows.some((x) => x.verdict === "pass") : rows.every((x) => x.verdict === "pass")) : undefined;
+      const outcome: PrevOutcome = passed === undefined ? "finished" : passed ? "passed" : "failed";
+      // one commit: the block done, its A8 list, the closing divider (D16)
+      const closing = groupClosing(grp.label, grp.join, decides, rows, broken);
+      const out8 = [...outside];
+      closed = true;
+      threadHooks.update(key.root, key.thread, (s) => ({
+        running: false,
+        items: [
+          ...s.items.map((it) => (it.kind === "parallel" && it.id === block ? { ...it, state: "done" as const, ...(out8.length ? { outside: out8 } : {}) } : it)),
+          { kind: "loop", iteration: visit, max: g.max, phase: broken ? "failed" : rows.some((x) => x.stopped) ? "stopped" : passed === false ? "failed" : passed ? "passed" : "approved", step: grp.label, detail: closing.slice(grp.label.length + 3), close: true, ...(out8.length ? { outside: out8 } : {}) },
+        ],
+      }));
+      let written2 = at.written;
+      for (const x of rows) {
+        const b = branches.find((y) => y.id === x.id)!;
+        if (b.writes && g.handoff) written2 = noteWritten(written2, writesIn(b.writes, visit), b.label, visit);
+      }
+      const prev2: PromptCtx["prev"] = {
+        label: grp.label,
+        kind: "parallel",
+        outcome,
+        branches: rows.map((x) => {
+          const b = branches.find((y) => y.id === x.id)!;
+          return { label: x.label, outcome: x.verdict === "pass" ? "passed" : decides ? "failed" : "finished", ...(x.text ? { text: x.text } : {}), ...(b.writes && g.handoff ? { file: writesIn(b.writes, visit) } : {}) };
+        }),
+      };
+      return { result, written: written2, prev: prev2 };
+    } finally {
+      clearTimeout(outsideTimer);
+      // a throw on the way (nit 1): the thread isn't left working, nor the block running
+      if (!closed || threadHooks.get(key.root, key.thread).running)
+        threadHooks.update(key.root, key.thread, (s) => ({ running: false, items: s.items.map((it) => (it.kind === "parallel" && it.id === block && it.state !== "done" ? { ...it, state: "done" as const } : it)) }));
+    }
+  };
   let action: RunAction = graphStart(g);
   try {
     while (action.kind === "run") {
-      state = advance(state, action);
+      state = advance(state, action, g);
       const visit = action.visit;
       const n = g.nodes.find((x) => x.id === state.at)!;
       let r: StepResult;
@@ -358,10 +576,15 @@ export async function runGraph(graph: LoopGraph, task: string) {
           notes.push({ at: n.label, approved: !!answer.approved, text });
           prev = { label: n.label, kind: "human", outcome: answer.approved ? "approved" : "asked for changes", text };
         }
+      } else if (n.kind === "parallel") {
+        const out = await runGroup(n, visit, { written, prev, notes, taken: state.taken });
+        r = out.result;
+        written = out.written;
+        prev = out.prev;
       } else r = { kind: "stop" };
       action = graphNext(g, state, stopped() ? { kind: "stop" } : r);
     }
-    add({ kind: "loop", iteration: Object.values(state.visits).reduce((x, y) => x + y, 0), max: g.max, phase: action.phase, detail: endText(g, state, action) });
+    add({ kind: "loop", iteration: stepsTaken(g, state), max: g.max, phase: action.phase, detail: endText(g, state, action) });
     return true;
   } finally {
     threadHooks.update(key.root, key.thread, () => ({ sessionId: home }));

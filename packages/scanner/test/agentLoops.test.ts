@@ -189,3 +189,51 @@ describe("the fable model (A35)", () => {
     expect(agentFromText("---\nmodel: fable\n---\n", "a", "project").locked).toBeUndefined();
   });
 });
+
+describe("parallel groups and the loop file version (F1, A9)", () => {
+  const grouped = (version: 1 | 2 = 2): LoopGraph =>
+    graph({
+      version,
+      start: "dev",
+      nodes: [
+        { id: "dev", kind: "agent", label: "dev", agent: "", instructions: "", x: 0, y: 0 },
+        { id: "reviews", kind: "parallel", label: "reviews", join: "all", x: 220, y: 0 },
+        { id: "r1", kind: "agent", label: "r1", agent: "", instructions: "", readOnly: true, group: "reviews", x: 12, y: 44 },
+        { id: "r2", kind: "agent", label: "r2", agent: "", instructions: "", writes: "r2.md", group: "reviews", x: 12, y: 128 },
+        { id: "done", kind: "end", label: "done", x: 440, y: 0 },
+      ],
+      edges: [
+        { id: "e1", from: "dev", to: "reviews", when: "always" },
+        { id: "e2", from: "reviews", to: "done", when: "always" },
+      ],
+    });
+  test("a version 2 graph with a group saves and lists; steps count branches, not the group", () => {
+    expect(save(grouped()).status).toBe(200);
+    expect(list().loops).toEqual([{ name: "pipe", steps: 3, graph: grouped() }]);
+  });
+  test("the version written is the lowest that holds the graph", () => {
+    // a v2 graph without a group is written as v1, so older builds keep reading it
+    expect(save(graph({ version: 2 } as never)).status).toBe(200);
+    expect(JSON.parse(readFileSync(join(proj, ".claude", "loops", "pipe.json"), "utf8")).version).toBe(1);
+    // listing never writes: a v2 file on disk is listed as found
+    writeFileSync(join(proj, ".claude", "loops", "pipe.json"), JSON.stringify(graph({ version: 2 } as never)));
+    expect(list().loops[0]!.graph!.version).toBe(2);
+  });
+  test("version 1 can't hold a group; a newer version is invalid", () => {
+    expect(err(save(grouped(1)))).toBe("version: 2 is needed for parallel groups");
+    expect(err(save({ ...graph(), version: 3 }))).toBe("made by a newer version of the app");
+    expect(save({ ...graph(), version: "2" }).status).toBe(400);
+  });
+  test("the structural rules: join, group, at most 4 branches, no connection at a branch, no branch start", () => {
+    const g = grouped();
+    const node = (i: number, patch: object) => ({ ...g, nodes: g.nodes.map((n, j) => (j === i ? { ...n, ...patch } : n)) });
+    expect(err(save(node(1, { join: "most" })))).toBe("nodes[1].join: all or any");
+    expect(err(save(node(2, { group: "dev" })))).toContain("isn't a parallel group");
+    expect(err(save(node(2, { group: "Bad id" })))).toBe("nodes[2].group: a step id");
+    const five = { ...g, nodes: [...g.nodes, ...[3, 4, 5].map((i) => ({ id: `r${i}`, kind: "agent", label: `r${i}`, agent: "", instructions: "", readOnly: true, group: "reviews", x: 0, y: 0 }))] };
+    expect(err(save(five))).toBe("At most 4 steps run in parallel");
+    expect(err(save({ ...g, edges: [...g.edges, { id: "e3", from: "r1", to: "done", when: "always" }] }))).toBe("edges: connect the group, not a step inside it");
+    expect(err(save({ ...g, start: "r1" }))).toBe("start: not a step inside a parallel group");
+    expect(typeof parseLoop(g)).toBe("object");
+  });
+});

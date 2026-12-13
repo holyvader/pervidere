@@ -1,11 +1,11 @@
 import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@rae/design-system";
-import { IconAgent, IconArrowDown, IconCheckpoint, IconEnd, IconForward, IconLayout, IconPlay, IconPlus, IconScripts } from "@rae/design-system/icons";
+import { IconAgent, IconArrowDown, IconCheckpoint, IconEnd, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@rae/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, usableAgents, useBusyForRoles, useLoop } from "../../lib/agentLoop.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
-import { stepsOf, validateLoop } from "../../lib/loopGraph.ts";
+import { branchesOf, stepsOf, validateLoop } from "../../lib/loopGraph.ts";
 import { createRoles, missingRoles } from "../../lib/loopTemplates.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { plural } from "../../lib/text.ts";
@@ -28,6 +28,7 @@ const ADD: { kind: AddKind; label: string; tip: string; icon: ReactNode }[] = [
   { kind: "script", label: "Check", tip: "Add a check (a package.json script)", icon: <IconScripts size={13} /> },
   { kind: "human", label: "Checkpoint", tip: "Add a checkpoint: the loop waits for you", icon: <IconCheckpoint size={13} /> },
   { kind: "end", label: "End", tip: "Add an end step", icon: <IconEnd size={13} /> },
+  { kind: "parallel", label: "Parallel group", tip: "Add a parallel group: 2 to 4 agents that run at once", icon: <IconParallel size={13} /> },
 ];
 const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -39,6 +40,7 @@ export function LoopEditorDialog() {
   const notice = useLoopEditor((s) => s.notice);
   const selected = useLoopEditor((s) => s.selected);
   const roleErrors = useLoopEditor((s) => s.roleErrors);
+  const confirmRemove = useLoopEditor((s) => s.confirmRemove);
   const running = useLoop((s) => s.running);
   const busy = useBusyForRoles();
   const lib = useLibrary((s) => s.lib);
@@ -172,6 +174,23 @@ export function LoopEditorDialog() {
                 </Button>
                 <Button size="xs" colorPalette="accent" disabled={busy} onClick={() => void createMissing()}>
                   Create
+                </Button>
+              </Flex>
+            </Alert>
+          </Box>
+        )}
+        {confirmRemove && graph.nodes.some((n) => n.id === confirmRemove) && (
+          <Box px="3" pt="2" data-confirm-remove="">
+            <Alert status="warning">
+              <Flex align="center" gap="2">
+                <Text flex="1">
+                  Remove "{graph.nodes.find((n) => n.id === confirmRemove)?.label}" and its {branchesOf(graph, confirmRemove).length} steps? Their instructions are lost.
+                </Text>
+                <Button size="xs" variant="outline" onClick={() => useLoopEditor.setState({ confirmRemove: undefined })}>
+                  Cancel
+                </Button>
+                <Button size="xs" variant="outline" color="diff.removed.fg" onClick={() => removeStepAndFocus(confirmRemove, true)}>
+                  Remove
                 </Button>
               </Flex>
             </Alert>

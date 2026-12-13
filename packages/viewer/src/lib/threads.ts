@@ -1,7 +1,7 @@
 import type { AgentHistory, ThreadRecord, ThreadState } from "@rae/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";
+import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, keptHistory, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
 import { busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { projectName } from "./paths.ts";
@@ -53,10 +53,15 @@ const findSelf = (st: ThreadsState, dir: string) => {
 };
 const same = (a?: { root: string; thread: string }, b?: { root: string; thread: string }) => !!a && !!b && a.root === b.root && a.thread === b.thread;
 
+/** Whether a parallel step of the conversation waits for a permission answer (D12). */
+export const laneWaiting = (lanes: Conversation["lanes"]): boolean => Object.values(lanes ?? {}).some((l) => l.items.some((it) => it.kind === "permission" && it.state === "waiting"));
+
 /** The pure state of a thread (F2.2.a). */
-export function threadState(c: Pick<Conversation, "items">, running: boolean): ThreadState {
+export function threadState(c: Pick<Conversation, "items" | "lanes">, running: boolean): ThreadState {
   const items = c.items;
   if (items.some((it) => (it.kind === "permission" || it.kind === "checkpoint") && it.state === "waiting")) return "needs-input";
+  // a parallel step's question counts too (D12)
+  if (laneWaiting(c.lanes)) return "needs-input";
   const lastPlan = items.findLastIndex((it) => it.kind === "plan");
   if (!running && lastPlan >= 0 && !items.slice(lastPlan + 1).some((it) => it.kind === "user")) return "needs-input";
   if (running) return "working";
@@ -268,7 +273,7 @@ function saveStash(root: string, thread: string, keepalive = false) {
   const c = useThreads.getState().byProject[root]?.conv[thread];
   // never an empty past over a history that hasn't been read yet (B1): send loads it first
   if (!c?.items.length || !loadedFor(c, root, thread)) return;
-  const history: AgentHistory = { current: toRecord(c), past: c.past ?? [] };
+  const history = keptHistory(toRecord(c), c.past ?? []);
   const body = JSON.stringify({ path: root, thread, history });
   void fetch("/api/agent/history", { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60_000 }).catch(() => {});
 }

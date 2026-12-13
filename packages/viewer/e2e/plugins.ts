@@ -301,6 +301,18 @@ await put((await editorDoc()).length);
 await page.keyboard.type("{");
 check((await editorDoc()).endsWith("{}"), "F5.3 typing { inserts }");
 await page.keyboard.press("Backspace");
+// F6.1: snippets: "que" + ⌃Space offers query; accepting selects the first placeholder; Tab moves on
+await page.keyboard.type("\nque");
+await page.keyboard.press("Control+Space");
+const option = page.locator(".cm-tooltip-autocomplete li").filter({ hasText: "query" });
+check(await until(() => option.first().isVisible(), 4000), "F6.1 que + ⌃Space offers the query snippet");
+check((await option.first().innerText()).includes("A named query"), "D8 with its description");
+await page.keyboard.press("Enter");
+const selected = () => page.evaluate(() => { const s = (window as any).__raeEditor.state; const r = s.selection.main; return s.sliceDoc(r.from, r.to) as string; });
+check((await selected()) === "Name", "F6.1 accepted: the first placeholder is selected");
+await page.keyboard.press("Tab");
+check((await selected()) === "field", "F6.1 Tab moves to the next");
+await page.evaluate((text) => { const v = (window as any).__raeEditor; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } }); }, before);
 // F5.4: off with the tab open → no token colours; on → back
 await settings("Plugins");
 await toggle("GraphQL Language").click({ force: true });

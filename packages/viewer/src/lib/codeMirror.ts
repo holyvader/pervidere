@@ -1,4 +1,6 @@
 import { cssCompletionSource } from "@codemirror/lang-css";
+import { pluginSnippetSource } from "./pluginSnippets.ts";
+import { editorLanguage } from "./editorThemes.ts";
 import { jsonParseLinter } from "@codemirror/lang-json";
 import { lessCompletionSource } from "@codemirror/lang-less";
 import { sassCompletionSource } from "@codemirror/lang-sass";
@@ -624,6 +626,7 @@ export function indentExtensions(indent: { tabs: boolean; width: number }): Exte
 export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks, indent: { tabs: boolean; width: number } = { tabs: false, width: 2 }): Extension[] {
   const script = isScriptFile(file);
   const style = isStyleFile(file);
+  const snippets = pluginSnippetSource(() => editorLanguage(file));
   // the last answer, narrowed here as you type (asked again when it was cut, or the word moved)
   let last: { from: number; mode?: "members" | "values"; word: string; more: boolean; items: CodeCompletion[]; owner?: string; incomplete?: boolean; tag?: boolean; line: number; col: number } | undefined;
   // ⌃Space again at the same word: globals and names to import match by humps too
@@ -876,8 +879,10 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     search({ top: true }),
     // the checker's (hover, completion, problems): scripts only; stylesheets complete from their
     // language (properties, values, selectors, $ / @ variables); JSON's syntax checked here
-    script ? autocompletion({ override: [complete], positionInfo: infoBesideOrBelow, activateOnTypingDelay: 60, maxRenderedOptions: 120, icons: false, addToOptions: completionParts, optionClass: completionClass }) : [],
-    style ? autocompletion({ override: [styleCompletion(/\.less$/i.test(file) ? lessCompletionSource : /\.s[ac]ss$/i.test(file) ? sassCompletionSource : cssCompletionSource, file, hooks.cssVariables)], activateOnTypingDelay: 60, maxRenderedOptions: 120, icons: false, addToOptions: completionParts }) : [],
+    script ? autocompletion({ override: [complete, snippets], positionInfo: infoBesideOrBelow, activateOnTypingDelay: 60, maxRenderedOptions: 120, icons: false, addToOptions: completionParts, optionClass: completionClass }) : [],
+    style ? autocompletion({ override: [styleCompletion(/\.less$/i.test(file) ? lessCompletionSource : /\.s[ac]ss$/i.test(file) ? sassCompletionSource : cssCompletionSource, file, hooks.cssVariables), snippets], activateOnTypingDelay: 60, maxRenderedOptions: 120, icons: false, addToOptions: completionParts }) : [],
+    // any other file: the plugins' snippets for its language (F6), looked up as it's typed
+    !script && !style ? autocompletion({ override: [snippets], activateOnTypingDelay: 60, icons: false }) : [],
     script || style ? Prec.highest([ctrlSpace, keymap.of(completionKeys)]) : [],
     script ? contextActionsMenu(scriptActions) : style ? contextActionsMenu((view) => (readOnly ? [] : styleIntentions(view.state, view.state.selection.main.head).map((i): ContextAction => ({ label: i.label, kind: "intention", run: (v) => v.dispatch({ changes: i.changes, userEvent: "input.intention" }) })))) : [],
     script && hooks.signature && !readOnly ? signatureHints(file, hooks.signature) : [],

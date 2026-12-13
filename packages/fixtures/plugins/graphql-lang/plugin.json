@@ -10,9 +10,18 @@
       {
         "id": "graphql",
         "label": "GraphQL",
-        "extensions": [".graphql", ".gql"],
+        "extensions": [
+          ".graphql",
+          ".gql"
+        ],
         "grammar": "graphql.grammar.json",
         "sample": "# the signed-in user\nquery Viewer($id: ID!) {\n  user(id: $id) {\n    name\n    avatar(size: 64)\n  }\n}"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "graphql",
+        "path": "snippets.json"
       }
     ]
   }

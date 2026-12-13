@@ -41,6 +41,7 @@ function contributionChips(info: PluginInfo): string[] {
     ...(c.commands?.length ? [plural(c.commands.length, "command")] : []),
     ...(c.menus?.["editor/context"]?.length ? [plural(c.menus["editor/context"].length, "menu entry", "menu entries")] : []),
     ...(c.statusItems?.length ? [plural(c.statusItems.length, "status item")] : []),
+    ...(c.snippets?.length ? [plural(c.snippets.length, "snippet file")] : []),
   ];
 }
 

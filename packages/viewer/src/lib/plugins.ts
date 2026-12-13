@@ -11,6 +11,7 @@ import { type ActiveEditor, allowNotice, type EditorAdapter, invokeCommand, LIMI
 import { assignLanguages, languageEvents, type LanguageInput, setPluginLanguages } from "./pluginLanguages.ts";
 import { type Consent, type Consents, pluginLanguageInputs, pluginState, type PluginStateName, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { parseSnippets, setPluginSnippets, type SnippetDef } from "./pluginSnippets.ts";
 
 /*
  * Plugins in the viewer (F1–F8): the list from /api/plugins, the user's consents (`rae.plugins`),
@@ -252,6 +253,7 @@ function apply() {
   const found: Record<string, string[]> = {};
   const themes: AppTheme[] = [];
   const langs: LanguageInput[] = [];
+  const snippets: { language: string; snippets: SnippetDef[] }[] = [];
   const active = s.masterOff ? [] : list.filter((p) => ["on", "run"].includes(pluginState(p, s.consents[p.id]).state));
   for (const p of active) {
     const t = pluginThemes(p);
@@ -259,11 +261,17 @@ function apply() {
     const l = pluginLanguageInputs(p);
     langs.push(...l.languages);
     found[p.id] = [...t.warnings, ...l.warnings];
+    for (const sn of p.manifest!.contributes?.snippets ?? []) {
+      const r = parseSnippets(p.files.find((f) => f.path === sn.path)?.text ?? "", p.manifest!.name);
+      snippets.push({ language: sn.language, snippets: r.snippets });
+      found[p.id]!.push(...r.warnings);
+    }
   }
   const assigned = assignLanguages(langs);
   for (const w of assigned.warnings) (found[w.plugin] ??= []).push(w.message);
   setContributedThemes(themes);
   setPluginLanguages(assigned.accepted);
+  setPluginSnippets(snippets);
   set({ found });
   // code: stop what shouldn't run, start what should
   const shouldRun = new Set(active.filter((p) => pluginState(p, s.consents[p.id]).state === "run" && !s.paused).map((p) => p.id));

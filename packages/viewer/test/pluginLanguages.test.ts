@@ -136,3 +136,26 @@ describe("extension ownership (F5.7, A13)", () => {
     expect(r.warnings[0]!.plugin).toBe("b");
   });
 });
+
+describe("snippets (F6.2)", () => {
+  test("the converter: $1, ${2:name}, $0, an escaped \\$, braces, choices, variables, a body as lines", async () => {
+    const { convertSnippet } = await import("../src/lib/pluginSnippets.ts");
+    expect(convertSnippet("a $1 b")).toBe("a ${1} b");
+    expect(convertSnippet("${2:name}")).toBe("${2:name}");
+    expect(convertSnippet("end$0")).toBe("end${0}");
+    expect(convertSnippet("cost \\$5")).toBe("cost $5");
+    expect(convertSnippet("{ x }")).toBe("\\{ x \\}");
+    expect(convertSnippet("${1|one,two|}")).toBe("${1:one}");
+    expect(convertSnippet("file: $TM_FILENAME ${CLIPBOARD}")).toBe("file:  ");
+    expect(convertSnippet(["query ${1:Name} {", "\t${2:field}", "}$0"])).toBe("query ${1:Name} \\{\n\t${2:field}\n\\}${0}");
+  });
+  test("a file: prefixes, the description or 'snippet · <plugin>', caps", async () => {
+    const { parseSnippets } = await import("../src/lib/pluginSnippets.ts");
+    const fixture = readFileSync(join(import.meta.dir, "../../fixtures/plugins/graphql-lang/snippets.json"), "utf8");
+    expect(parseSnippets(fixture, "GraphQL Language").snippets.map((s) => [s.prefix, s.detail])).toEqual([["query", "A named query"]]);
+    const r = parseSnippets(JSON.stringify({ a: { prefix: ["x", "y"], body: "b" }, b: { body: "no prefix" }, c: { prefix: "big", body: "x".repeat(5000) } }), "P");
+    expect(r.snippets.map((s) => [s.prefix, s.detail])).toEqual([["x", "snippet · P"], ["y", "snippet · P"]]);
+    expect(r.warnings.length).toBe(2);
+    expect(parseSnippets("{", "P").warnings).toEqual(["The snippet file isn't JSON"]);
+  });
+});

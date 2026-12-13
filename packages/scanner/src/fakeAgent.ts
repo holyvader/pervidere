@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 /*
@@ -29,6 +29,8 @@ import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anth
  * the step's label, not its id (the same for the templates), and only a label of lowercase letters, digits
  * and dashes can be targeted.
  * `[[write]]` runs the turn's PreToolUse hooks first (a `deny` → a failed tool result, `fake-edit denied: <reason>`).
+ * It takes an absolute path too (still no `..`): the hooks judge it, and one outside the turn's folder that
+ * they let through is never written (`fake-edit denied: outside the folder`).
  */
 
 export const FAKE_PLAN = "# Fake plan\n1. One\n2. Two";
@@ -70,8 +72,8 @@ export const promptStep = (prompt: string): string | undefined => /step "([^"]+)
 /** What `[[echo]]` says: the prompt as JSON, defused (no directive, no verdict left in it). */
 export const echoPrompt = (prompt: string) => `fake-prompt ${JSON.stringify(prompt.replaceAll("[[", "[ [").replaceAll("VERDICT:", "VERDICT -"))}`;
 
-/** A path the fake may write: relative, without `..`. */
-export const safeFakePath = (p: string) => !!p && !isAbsolute(p) && !p.startsWith("\\") && !p.split(/[\\/]/).includes("..");
+/** A path the fake may write: relative, without `..`; absolute too with `abs` (RAE_FAKE_AGENT=1 only), still without `..`. */
+export const safeFakePath = (p: string, abs = false) => !!p && (abs || (!isAbsolute(p) && !p.startsWith("\\"))) && !p.split(/[\\/]/).includes("..");
 
 /** The options a turn ran with, as the fake echoes them (sorted keys; absent ones left out). */
 export function echoOptions(o: Options): string {
@@ -234,18 +236,26 @@ async function* turnOf(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
     if (d.step !== undefined && d.step !== step) continue;
     if (d.name === "write") {
       const rel = d.args[0] ?? "";
-      if (!safeFakePath(rel)) {
+      // an absolute path (RAE_FAKE_AGENT=1 only): the hooks judge it like Claude Code's, but the fake
+      // itself never writes outside its folder (S4 end to end: an isolated thread's lane aiming at the main checkout)
+      if (!safeFakePath(rel, fakeAgentOn())) {
         yield text((last = "fake-error bad path"));
         continue;
       }
       const id = `fake-${randomUUID()}`;
-      const abs = join(cwd, rel);
+      const abs = isAbsolute(rel) ? rel : join(cwd, rel);
       yield toolUse(id, "Edit", { file_path: abs, old_string: "", new_string: "// fake edit" });
       // as Claude Code: PreToolUse hooks decide before the permission mode does
       const denied = await preToolUse(o, "Edit", { file_path: abs, old_string: "", new_string: "// fake edit" }, id, sessionId, cwd, signal);
       if (denied) {
         yield toolResult(id, true);
         yield text((last = `fake-edit denied: ${denied}`));
+        continue;
+      }
+      const up = relative(cwd, abs);
+      if (!up || up === ".." || up.startsWith(`..${sep}`) || isAbsolute(up)) {
+        yield toolResult(id, true);
+        yield text((last = "fake-edit denied: outside the folder"));
         continue;
       }
       if (editsAsk && (await ask("Edit", { file_path: abs, old_string: "", new_string: "// fake edit" }, id)).behavior !== "allow") {

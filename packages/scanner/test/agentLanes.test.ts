@@ -199,6 +199,16 @@ describe("lanes: the scope (F2.5, F2.7, A1, A2)", () => {
     expect(await seen!.canUseTool!("Edit", { file_path: join(r, "src/a.ts") }, { signal: new AbortController().signal, toolUseID: "t" } as never)).toEqual({ behavior: "deny", message: "This step may only write .handoff/a.md" });
   });
 
+  test("S4 end to end: the fake's [[write]] of an absolute path into the main checkout is denied by the hook", async () => {
+    const r = repo();
+    const t = await createThread(ctx, r, "Iso3", true);
+    const ev = await start({ path: r, prompt: `[[write ${join(r, "src/abs.ts")}]] [[write ${join(t.tree!, ".handoff/a.md")}]]`, thread: t.id, lane: "a", mode: "bypass", scope: ".handoff/a.md" });
+    expect(texts(ev)).toContain("fake-edit denied: This step may only write .handoff/a.md");
+    expect(existsSync(join(r, "src/abs.ts"))).toBe(false);
+    expect(existsSync(join(t.tree!, ".handoff/a.md"))).toBe(true);
+    expect(git(r, "status", "--porcelain")).toBe("");
+  });
+
   test("A2 fails closed: no path, a scope reached through a link, a dangling link", () => {
     const r = repo();
     for (const p of [undefined, "", 3, null]) expect(scopeDenial(r, ".handoff/a.md", "Edit", { file_path: p })).toBe("This step may only write .handoff/a.md");

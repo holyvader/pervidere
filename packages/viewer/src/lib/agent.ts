@@ -721,12 +721,15 @@ export const useAgent = create<AgentState>((set, get) => ({
     if (!key) return;
     // the thread's own turn and every lane of it (A11)
     const k = `${key.root}\n${key.thread}`;
-    const mine = [...turns].filter(([t]) => t === k || t.startsWith(`${k}\n`)).map(([, c]) => c);
+    const mine = [...turns].filter(([t]) => t === k || t.startsWith(`${k}\n`));
     try {
-      if (!(await stopAgent(key.root, key.thread))) for (const c of mine) c.abort();
+      if (!(await stopAgent(key.root, key.thread))) for (const [, c] of mine) c.abort();
     } catch {
-      for (const c of mine) c.abort();
+      for (const [, c] of mine) c.abort();
     }
+    // lanes always end here too: one whose POST hasn't reached the server yet isn't among what the
+    // server stopped, and would run its whole turn after the stop (closing the request aborts it there)
+    for (const [t, c] of turns) if (t.startsWith(`${k}\n`)) c.abort();
   },
 
   answer: async (id, allow) => {
@@ -920,6 +923,8 @@ export async function sendLane(key: { root: string; thread: string }, prompt: st
     // the page going away ends the stream: stopped, not failed (F3.10)
     const stopped = ctl.signal.aborted || unloading;
     if (!stopped) apply({ type: "error", message: (e as Error).message });
+    // stopped here (the request closed before the server's own `cancelled`): the lane says so all the same
+    else if (ctl.signal.aborted && !outcome.stopped) apply({ type: "cancelled" });
     outcome = { ok: false, stopped };
   } finally {
     turns.delete(tk);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentConversationRecord } from "@rae/schema";
-import { fromRecord, keptLanes, type Lane, LANE_ITEMS_KEPT, LANE_TEXT_KEPT, toRecord, turnRunning } from "../src/lib/agent.ts";
+import { fromRecord, keptLanes, type Lane, LANE_ITEMS_KEPT, LANE_TEXT_KEPT, sendLane, toRecord, turnRunning, useAgent } from "../src/lib/agent.ts";
 import { BUSY, groupClosing, laneActivity, lanePool, laneStatus, outsideText } from "../src/lib/agentLoop.ts";
 import { threadState } from "../src/lib/threads.ts";
 
@@ -91,5 +91,47 @@ describe("lanes as kept (A12, F3.10, D12)", () => {
     expect(threadState({ items: [], lanes: { "b/r1": lane({ items: [{ kind: "permission", id: "p", tool: "Bash", summary: "", input: "", state: "waiting" }] }) } }, true)).toBe("needs-input");
     expect(threadState({ items: [], lanes: { "b/r1": lane() } }, true)).toBe("working");
     expect(turnRunning("/nope", "main")).toBe(false);
+  });
+});
+
+describe("code-review fixes (runner)", () => {
+  test("S1 Stop aborts a lane whose POST is still in flight, though the server stopped others", async () => {
+    const realFetch = globalThis.fetch;
+    let releaseB!: () => void;
+    const gateB = new Promise<void>((r) => (releaseB = r));
+    let signalB: AbortSignal | undefined;
+    const enc = new TextEncoder();
+    const ndjson = (signal: AbortSignal | undefined, events: object[], keepOpen: boolean) =>
+      new Response(
+        new ReadableStream({
+          start(c) {
+            for (const e of events) c.enqueue(enc.encode(`${JSON.stringify(e)}\n`));
+            if (!keepOpen) return c.close();
+            signal?.addEventListener("abort", () => c.error(new DOMException("Aborted", "AbortError")));
+          },
+        }),
+      );
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      if (url === "/api/agent/stop") return new Response(JSON.stringify({ stopped: true }));
+      const body = JSON.parse(String(init.body)) as { lane?: string };
+      if (body.lane === "a") return ndjson(init.signal ?? undefined, [{ type: "text", text: "a working" }], true);
+      signalB = init.signal ?? undefined;
+      // the server hasn't seen B yet: its answer comes only once released (a real fetch rejects on abort)
+      await Promise.race([gateB, new Promise((_, no) => signalB?.addEventListener("abort", () => no(new DOMException("Aborted", "AbortError"))))]);
+      return ndjson(undefined, [{ type: "text", text: "b ran" }, { type: "result", ok: true, text: "ok", costUsd: 0 }, { type: "done" }], false);
+    }) as unknown as typeof fetch;
+    const key = { root: "/s1", thread: "main" };
+    try {
+      const a = sendLane(key, "x", { block: "blk", lane: "a", mode: "ask" });
+      const b = sendLane(key, "x", { block: "blk", lane: "b", mode: "ask" });
+      await new Promise((r) => setTimeout(r, 10));
+      await useAgent.getState().stop(key);
+      releaseB();
+      expect(signalB?.aborted).toBe(true);
+      expect(await b).toMatchObject({ ok: false, stopped: true });
+      expect(await a).toMatchObject({ ok: false, stopped: true });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });

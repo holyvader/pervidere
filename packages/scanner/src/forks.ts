@@ -7,7 +7,7 @@ import { handoffProblem } from "./agentLoops.ts";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, gitPath } from "./git.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
-import { APPLY, applyConflicts, captureTree, findThread, hash20, HttpError, isFinishing, isInside, isThreadBranch, MARKER_NAME, type Marker, newId, NOHOOKS, noSymlinks, patchBetween, readMarker, real, relInside, removeTree, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx } from "./threads.ts";
+import { APPLY, applyConflicts, captureTree, findThread, hash20, HttpError, isFinishing, isWorkingTree, isInside, isThreadBranch, MARKER_NAME, type Marker, newId, NOHOOKS, noSymlinks, patchBetween, readMarker, real, relInside, removeTree, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx } from "./threads.ts";
 
 export type { ForkLane, ForkRecord };
 
@@ -53,7 +53,7 @@ const HANDOFF_FILE_MAX = 2 * 1024 * 1024;
 const FILES_MAX = 200;
 
 /** For tests: runs between the merge's capture of the host and its apply (F2.9, A6). */
-export const forkTestHooks: { beforeApply?: () => void | Promise<void>; afterCapture?: () => void | Promise<void> } = {};
+export const forkTestHooks: { beforeApply?: () => void | Promise<void>; afterCapture?: () => void | Promise<void>; beforeCapture?: (lane: string) => void | Promise<void> } = {};
 
 // ── Records ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -408,14 +408,19 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
       continue;
     }
     try {
+      await forkTestHooks.beforeCapture?.(l.lane);
       // the agent's own commits count, and what it left uncommitted (A26's rule for threads), by tree (B1)
       const { head, result } = await captureTree(l.tree, `${f.loop ?? "loop"}: ${l.label ?? l.lane}`);
       caps.push({ l, present: true, head, result });
     } catch (e) {
+      const why = (e as Error).message.split("\n")[0];
+      // a healthy copy that failed to read (a file git can't add, a full disk): nothing is changed, the
+      // fork stays open and the copy keeps its work (impl review SF1)
+      if (await isWorkingTree(l.tree)) throw new HttpError(409, `${l.label ?? l.lane}'s copy couldn't be read (${why}): nothing was changed, try again`);
       // a copy that isn't a working worktree any more: as a missing one (A8), kept if its branch holds work (S6)
       const t = await tip();
       caps.push({ l, present: false, broken: true, head: t, result: t });
-      notes.push(`${l.label ?? l.lane}'s copy couldn't be read (${(e as Error).message.split("\n")[0]}): ${t !== f.base ? `its branch ${l.branch} is kept` : "what it left uncommitted is lost"}`);
+      notes.push(`${l.label ?? l.lane}'s copy couldn't be read (${why}): ${t !== f.base ? `its branch ${l.branch} is kept` : "what it left uncommitted is lost"}`);
     }
   }
   await forkTestHooks.afterCapture?.();

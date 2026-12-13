@@ -612,6 +612,34 @@ describe("forks: code-review fixes (B1, S1, S2, S3, S5, S6, N1, N2, N3, N5)", ()
     expect(readFileSync(join(r2, "src/a.txt"), "utf8")).toBe("B1\n2\n3\n");
   });
 
+  test("SF1 a healthy copy that fails to read: 409, nothing changed, the copy and fork stay for a retry", async () => {
+    const r = repo();
+    const f = await createFork(ctx, req(r, ["dev-a"]));
+    const d = dirOf(r, f.id, "dev-a");
+    writeFileSync(join(d, "src/work.txt"), "work\n");
+    forkTestHooks.beforeCapture = () => {
+      throw new Error("disk full");
+    };
+    try {
+      await expect(finishFork(ctx, r, f.id, "keep")).rejects.toMatchObject({ status: 409 });
+    } finally {
+      forkTestHooks.beforeCapture = undefined;
+    }
+    expect(readFileSync(join(d, "src/work.txt"), "utf8")).toBe("work\n");
+    const out = await finishFork(ctx, r, f.id, "merge");
+    expect(out.fork.lanes[0]).toMatchObject({ outcome: "merged", files: ["src/work.txt"] });
+  });
+
+  test("SF2 a copy whose .git file is gone is removed at finish and git forgets it", async () => {
+    const r = repo();
+    const f = await createFork(ctx, req(r, ["dev-a"]));
+    const d = dirOf(r, f.id, "dev-a");
+    rmSync(join(d, ".git"), { force: true });
+    await finishFork(ctx, r, f.id, "discard");
+    expect(existsSync(d)).toBe(false);
+    expect(git(r, "worktree", "list")).not.toContain(f.id.slice(0, 6));
+  });
+
   test("N1 a non-HTTP failure in a fork route is a 500 with a short message (no absolute path)", async () => {
     const r = repo();
     const blocker = join(tmp, `blocker-${++n}`);

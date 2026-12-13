@@ -303,6 +303,16 @@ export async function listedWorktrees(repo: string): Promise<{ path: string; bra
   }
 }
 
+/** Whether `tree` is still a git working tree of its own (its `.git` there and git resolving it to this folder). */
+export async function isWorkingTree(tree: string): Promise<boolean> {
+  if (!existsSync(join(tree, ".git"))) return false;
+  try {
+    return real((await git(tree, ["rev-parse", "--show-toplevel"])).trim()) === real(tree);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Removes a thread's tree, only under the sweep's rules (A14): inside threadsRoot, no symlink on the
  * way, the marker beside it; through `git worktree remove` when the repo lists it, else (repo gone,
@@ -318,7 +328,16 @@ export async function removeTree(ctx: ThreadsCtx, folder: string): Promise<boole
   const listed = existsSync(m.repo) ? await listedWorktrees(m.repo) : undefined;
   if (listed?.some((w) => w.path === real(tree))) {
     await git(m.repo, [...NOHOOKS, "worktree", "unlock", tree]).catch(() => {});
-    await git(m.repo, [...NOHOOKS, "worktree", "remove", "--force", tree]);
+    try {
+      await git(m.repo, [...NOHOOKS, "worktree", "remove", "--force", tree]);
+    } catch (e) {
+      // git refuses a listed tree whose `.git` file is gone ("validation failed"), at every try, the
+      // start-up sweep's too: such a tree holds no git state of its own, so its folder goes and git
+      // forgets it (impl review SF2). A tree that is still a working tree keeps git's refusal.
+      if (await isWorkingTree(tree)) throw e;
+      rmSync(tree, { recursive: true, force: true });
+      await git(m.repo, [...NOHOOKS, "worktree", "prune"]).catch(() => {});
+    }
   } else rmSync(tree, { recursive: true, force: true });
   rmSync(join(f, MARKER), { force: true });
   try {

@@ -285,6 +285,27 @@ try {
   check(saved.version === 3 && saved.nodes.find((n: any) => n.id === "r1")?.tree === true, `F5.1 saved with tree: true and version 3 (v${saved.version})`);
   check((await dialog().locator('.react-flow__node[data-id="r1"]').innerText()).includes("own copy"), "D4 the card's access word is 'own copy'");
   await shot("w-editor");
+  await page.keyboard.press("Escape");
+  await dialog().waitFor({ state: "hidden" }).catch(() => {});
+
+  // ── F6.2: "Parallel developers" from New loop…, run with the fake ──────────────────────────────
+  await loopsTab();
+  await panel().getByRole("button", { name: "New loop" }).click();
+  await panel().getByRole("textbox", { name: "Name" }).fill("pdevs");
+  await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Parallel developers" });
+  const roles = await panel().getByText(/^Create these roles in \.claude\/agents: /).innerText({ timeout: 5000 }).catch(() => "");
+  check(roles.includes("resolver") && roles.includes("developer"), `F6.3 the consent line lists the resolver (${roles})`);
+  await panel().getByRole("button", { name: "Create" }).click();
+  await dialog().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(500);
+  await dialog().getByRole("button", { name: "Save", exact: true }).click();
+  await dialog().getByRole("status").filter({ hasText: "Saved" }).waitFor({ timeout: 5000 });
+  await page.keyboard.press("Escape");
+  await dialog().waitFor({ state: "hidden" });
+  from = await start("pdevs", "Split it [[put src/pa.txt from developer-a step=developer-a]] [[put src/pb.txt from developer-b step=developer-b]] [[say VERDICT: DONE step=code-review]]");
+  r = await finish(from, 90000);
+  check(file("src/pa.txt") === "from developer-a\n" && file("src/pb.txt") === "from developer-b\n" && r.end.startsWith("Passed"), `F6.2 both developers' files are in the project; the run passed (${r.end})`);
+  check(!r.dividers.some((d) => d.startsWith("resolve")), "F6.2 no clash: the resolver didn't run");
 } catch (e) {
   failures++;
   console.error(`✖ stopped: ${(e as Error).stack ?? e}`);

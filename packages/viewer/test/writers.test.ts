@@ -58,6 +58,17 @@ describe("the engine (F3.4, F3.7)", () => {
   });
 });
 
+describe("a group whose only 'fails' connection is the merge's (D13)", () => {
+  test("no verdict asked; a clean merge takes 'always', a conflict takes 'fails'", () => {
+    const g = graph({ nodes: [...graph().nodes, node("resolve", { kind: "agent", agent: "", instructions: "" })], edges: [edge("e1", "dev", "g"), edge("e2", "g", "after"), edge("e4", "g", "resolve", "fail"), edge("e3", "after", "end")] });
+    const state = { at: "g", visits: { g: 1, a: 1, b: 1, dev: 1 }, taken: {} };
+    const r = (conflict: boolean): StepResult => ({ kind: "parallel", branches: [{ id: "a", ok: true }, { id: "b", ok: true }], ...(conflict ? { conflict: { id: "b", with: "a", files: 1 } } : {}) });
+    expect(graphNext(g, state, r(false))).toMatchObject({ kind: "run", node: "after" });
+    expect(graphNext(g, state, r(true))).toMatchObject({ kind: "run", node: "resolve" });
+    expect(stepPrompt(g, g.nodes[2] as Extract<LoopNode, { kind: "agent" }>, ctx)).not.toContain("VERDICT");
+  });
+});
+
 describe("prompts (F3.5, F3.3, A4)", () => {
   test("a writer is told about its copy, not 'Change no project file'; a handoff-only sibling as before", () => {
     const g = graph({}, { tree: true });

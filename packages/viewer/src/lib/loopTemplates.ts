@@ -7,7 +7,8 @@ import { arrangeLoop, newLoop } from "./loopGraph.ts";
  * review-loop skills) and the goal's small example, as data; and the roles they need (TEMPLATE_ROLES),
  * created in .claude/agents only with the user's consent, never over an existing file.
  * Steps the skills run in parallel are parallel groups (the reviews; the tester and the implementation
- * reviewer). Simplified on purpose (spec §5): the handoff folder is inside the project; the templates end
+ * reviewer). "Parallel developers" shows parallel writers: two developers, each in its own copy, merged in
+ * order, a resolver when their changes clash. Simplified on purpose (spec §5): the handoff folder is inside the project; the templates end
  * at an opened PR and never merge.
  */
 
@@ -29,6 +30,7 @@ export const TEMPLATE_ROLES: TemplateRole[] = [
   { name: "code-reviewer", model: "opus", description: "Reviews the diff for bugs before the tester starts.", prompt: `You are the code reviewer. Read git diff origin/main..HEAD and the dev report, run typecheck, lint and the unit tests yourself, and look for wrong logic, unhandled errors, missing checks, races, security gaps and spec / design mismatches. List blocker / should-fix / nit with file:line. In round 1, ask for changes for blockers or should-fix items; later only for blockers. ${FILE_ONLY}` },
   { name: "tester", model: "opus", description: "Tests the real app headlessly with real keystrokes and reports PASS / FAIL with evidence.", prompt: `You are the tester. Write your own Playwright scripts against a scratch copy, with real keystrokes and clicks (never dispatch or insertText). Cover every acceptance criterion, security with curl and regressions; reproduce each bug twice. Report PASS / FAIL per item with the exact observed text, and bugs ranked with repro steps. Ask for changes when there is a bug. ${OWN_SERVER} ${FILE_ONLY}` },
   { name: "implementation-reviewer", model: "opus", description: "Reviews the finished diff and writes the owner's summary and the PR body.", prompt: `You are the implementation reviewer. Review git diff origin/main..HEAD for correctness, security, parity between the servers, the project's rules and conformance to the spec and design (blocker / should-fix / nit with file:line). Then write a Summary for the owner and the PR body with the final test numbers. Ask for changes for blockers or should-fix items. ${FILE_ONLY}` },
+  { name: "resolver", model: "opus", description: "Integrates work whose changes clashed at a parallel step's merge.", prompt: `You are the resolver. Your prompt names each step whose changes conflicted, its branch and the base it started from. For each, read \`git diff <base> <branch>\` with that base (never \`<base>...<branch>\`: the branch starts from a snapshot of uncommitted files), bring its intent into the project by editing files (never git merge, checkout or stash), run the tests, then say what you took. Don't push or merge the branch itself.` },
   { name: "pm", description: "Product review against the market leaders; decides whether another iteration is needed.", prompt: `You are the PM. In a review, compare the target with the market leaders (VS Code, WebStorm or the closest) and say what is missing or worse: a ranked list of must-fix, should and nice-to-have, under 300 words; don't read the other reviewers' files. In a verdict, list must-fix items only and up to 8 follow-ups. When told this is the last allowed round, only regressions or broken core behaviour block. ${FILE_ONLY}` },
   { name: "business-reviewer", description: "Reviews user value and what matters for adoption.", prompt: `You are the business reviewer. Look at user value and what matters for adoption: a ranked list of must-fix, should and nice-to-have, under 300 words. Don't read the other reviewers' files. ${FILE_ONLY}` },
   { name: "performance-reviewer", description: "Reviews latency, request counts and caps, measuring where it can.", prompt: `You are the performance reviewer. Look at latency, request counts and caps, and measure where you can: a ranked list of must-fix, should and nice-to-have, under 300 words. Don't read the other reviewers' files. ${OWN_SERVER} ${FILE_ONLY}` },
@@ -121,6 +123,39 @@ function reviewLoop(name: string): LoopGraph {
   };
 }
 
+function parallelDevelopers(name: string): LoopGraph {
+  const h = ".handoff/parallel-devs";
+  const area = (who: string, file: string) => `Build the work area plan.md gives ${who}, and only that area. You work in your own copy of the project: edit with relative paths; dependencies aren't installed in it. Write what you did to your handoff file (${file}).`;
+  return {
+    ...newLoop(name),
+    version: 3,
+    description: "A planner splits the task in two; two developers build in parallel, each in its own copy; a resolver if their changes clash; code review ↔ fix.",
+    handoff: h,
+    start: "setup",
+    nodes: [
+      agent("setup", "", SETUP(h, "Report in five lines.")),
+      agent("planner", "", "Split the task into two work areas that touch disjoint files, for developer-a and developer-b: for each, the goal, the files it owns and how to test it. Change no project file.", { writes: "plan.md" }),
+      group("build"),
+      agent("developer-a", "developer", area("developer-a", "dev-a.md"), { tree: true, writes: "dev-a.md", group: "build" }),
+      agent("developer-b", "developer", area("developer-b", "dev-b.md"), { tree: true, writes: "dev-b.md", group: "build" }),
+      agent("resolve", "resolver", "Some of the developers' changes clashed at the merge: integrate the work your prompt names (see your role)."),
+      agent("code-review", "code-reviewer", "Review the developers' diff and their handoff files (see your role).", { fresh: true, writes: "code-review.md" }),
+      agent("fix", "developer", "Fix the code review's blockers and should-fix items, a test that fails before and passes after per bug."),
+      END,
+    ],
+    edges: wire([
+      ["setup", "planner"],
+      ["planner", "build"],
+      ["build", "resolve", "fail", 2],
+      ["build", "code-review"],
+      ["resolve", "code-review"],
+      ["code-review", "fix", "fail", 2],
+      ["code-review", "done"],
+      ["fix", "code-review"],
+    ]),
+  };
+}
+
 function devReviewTest(name: string, scripts: readonly string[]): LoopGraph {
   const script = scripts.includes("test") ? "test" : scripts.includes("typecheck") ? "typecheck" : (scripts[0] ?? "test");
   return {
@@ -138,10 +173,11 @@ function devReviewTest(name: string, scripts: readonly string[]): LoopGraph {
   };
 }
 
-export type TemplateId = "empty" | "idea-pipeline" | "review-loop" | "dev-review-test";
+export type TemplateId = "empty" | "idea-pipeline" | "parallel-devs" | "review-loop" | "dev-review-test";
 export const TEMPLATES: { id: TemplateId; label: string; summary: string; make: (name: string, scripts: readonly string[]) => LoopGraph }[] = [
   { id: "empty", label: "Empty", summary: "No steps yet: draw your own.", make: (name) => newLoop(name) },
   { id: "idea-pipeline", label: "Idea pipeline", summary: "12 steps, 2 checkpoints: inventor ↔ idea reviewer, designer, developer ↔ code reviewer, then tester and implementation reviewer in parallel, fix rounds, PR.", make: (n) => arrangeLoop(ideaPipeline(n)) },
+  { id: "parallel-devs", label: "Parallel developers", summary: "7 steps: setup, a planner, two developers in parallel, each in its own copy, a resolver if their changes clash, then code review ↔ fix.", make: (n) => arrangeLoop(parallelDevelopers(n)) },
   { id: "review-loop", label: "Review loop", summary: "8 steps: setup, then PM, business and performance reviews in parallel, developer, tester, PM verdict; up to 4 iterations, then a PR.", make: (n) => arrangeLoop(reviewLoop(n)) },
   { id: "dev-review-test", label: "Developer → reviewer → tester", summary: "3 steps: the developer, the built-in reviewer and your test script.", make: (n, s) => arrangeLoop(devReviewTest(n, s)) },
 ];

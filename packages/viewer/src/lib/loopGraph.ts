@@ -62,8 +62,12 @@ export const groupOf = (g: LoopGraph, id: string) => {
 export const stepsTaken = (g: LoopGraph, s: RunState) => Object.entries(s.visits).reduce((a, [id, v]) => a + (nodeOf(g, id)?.kind === "parallel" ? 0 : v), 0);
 /** Whether a step's connections depend on its verdict (and so its prompt asks for one); a branch's are its group's. */
 export const asksVerdict = (g: LoopGraph, id: string): boolean => {
-  const group = groupOf(g, id);
-  return outOf(g, group?.id ?? id).some((e) => e.when !== "always");
+  const at = groupOf(g, id)?.id ?? id;
+  const out = outOf(g, at).filter((e) => e.when !== "always");
+  if (!out.length) return false;
+  // a group with writers and only a "fails" connection: that one is the merge's (a conflict), not a verdict
+  if (nodeOf(g, at)?.kind === "parallel" && branchesOf(g, at).some((b) => b.tree) && out.every((e) => e.when === "fail")) return false;
+  return true;
 };
 const isOpen = (e: LoopEdge, s: RunState) => e.max === undefined || (s.taken[e.id] ?? 0) < e.max;
 

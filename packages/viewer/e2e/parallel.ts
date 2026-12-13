@@ -249,6 +249,10 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('button[data-lane="r2"]')].at(-1)?.getAttribute("data-state") === "finished", null, { timeout: 10000 }).catch(() => {});
   check((await rowState("r2")) === "finished", `F3.8 r2 finishes while r1 waits (${await rowState("r2")}: ${JSON.stringify((await read(from)).blocks.map((b: any) => b.state))} ${await L<string>("JSON.stringify(Object.entries(L.agent.getState().lanes).slice(-2).map(([k, l]) => [k, l.state, l.items.length]))")})`);
   await shot("f3-8-question");
+  // D12: the thread on screen's own tab says it needs you too, not only the pill and the status bar
+  const mainTab = panel().getByRole("tab", { name: /^Main, / });
+  await page.waitForFunction(() => document.querySelector('aside[aria-label="Claude"] [role="tab"][aria-label^="Main, "]')?.getAttribute("aria-label") === "Main, needs you", null, { timeout: 3000 }).catch(() => {});
+  check((await mainTab.getAttribute("aria-label")) === "Main, needs you", `D12 the tab of the thread on screen says it needs you (${await mainTab.getAttribute("aria-label")})`);
   const allow = panel().locator(`[id$="-r1-t"]`).last().getByRole("button", { name: "Allow", exact: true });
   await allow.focus();
   await page.keyboard.press("Enter");

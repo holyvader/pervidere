@@ -4,7 +4,7 @@ import type { ThreadRecord, ThreadState } from "@rae/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { stopAgent, useAgent } from "../../lib/agent.ts";
 import { readAi } from "../../lib/aiSettings.ts";
-import { createThread, finishThread, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, threadsWithState, useThreads } from "../../lib/threads.ts";
+import { createThread, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import "../tabs.css";
 import { useWheelScrollX } from "../../lib/wheelScroll.ts";
@@ -17,6 +17,8 @@ function useScreenThreads() {
   useThreads((s) => s.byProject);
   useAgent((s) => s.items);
   useAgent((s) => s.running);
+  // a parallel step's question makes the thread on screen need you (D12): lanes change apart from items
+  useAgent((s) => laneWaiting(s.lanes));
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const key = root ? screenKey() : undefined;
   return { key, threads: key ? threadsWithState(key.root) : [] };

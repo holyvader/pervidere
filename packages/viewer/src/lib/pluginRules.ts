@@ -103,3 +103,15 @@ export function pluginLanguageInputs(info: PluginInfo): { languages: LanguageInp
 export const STARTING_KEY = "rae.pluginsStarting";
 export const STARTING_CLEAR_MS = 10_000;
 export const shouldPauseCode = (startingAt: unknown): boolean => typeof startingAt === "number" && startingAt > 0;
+
+/**
+ * The Plugins page's chip colours (design D3, owner checkpoint 2): what a plugin adds in the module
+ * grey, what it asks for in amber ("needs your attention"). `TagChip` makes a CSS variable of the
+ * token as it is, so each must be a leaf colour token (`kind.module.solid`, not `kind.module`).
+ */
+export const PLUGIN_CHIP_COLOR = {
+  contribution: "kind.module.solid",
+  permission: "diff.changed.solid",
+  runsCode: "kind.module.solid",
+  newPermission: "diff.changed.solid",
+} as const;

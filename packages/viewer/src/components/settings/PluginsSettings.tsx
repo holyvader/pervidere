@@ -3,6 +3,7 @@ import { IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconPlugin, Ic
 import type { PluginInfo, PluginPermission } from "@rae/schema/plugins";
 import { useEffect, useRef, useState } from "react";
 import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
+import { PLUGIN_CHIP_COLOR } from "../../lib/pluginRules.ts";
 import { useExplorer } from "../../store.ts";
 
 /*
@@ -304,19 +305,19 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
       {(contributionChips(info).length > 0 || info.hasCode) && (
         <Flex gap="1" wrap="wrap" mt="1.5">
           {contributionChips(info).map((c) => (
-            <TagChip key={c} color="kind.module">
+            <TagChip key={c} color={PLUGIN_CHIP_COLOR.contribution}>
               {c}
             </TagChip>
           ))}
           {info.hasCode &&
             (perms.length ? (
               perms.map((p) => (
-                <TagChip key={p} color="diff.changed">
+                <TagChip key={p} color={PLUGIN_CHIP_COLOR.permission}>
                   {PERMISSION_TEXT[p].chip}
                 </TagChip>
               ))
             ) : (
-              <TagChip color="kind.module">Runs code</TagChip>
+              <TagChip color={PLUGIN_CHIP_COLOR.runsCode}>Runs code</TagChip>
             ))}
         </Flex>
       )}
@@ -422,7 +423,7 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
                     <Text fontSize={textPx(12.5)}>
                       {t.line}{" "}
                       {review && !before.includes(p) && (
-                        <TagChip color="diff.changed">New</TagChip>
+                        <TagChip color={PLUGIN_CHIP_COLOR.newPermission}>New</TagChip>
                       )}
                     </Text>
                     <Text fontSize={textPx(11.5)} color="fg.subtle">

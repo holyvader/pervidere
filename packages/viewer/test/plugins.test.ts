@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { PluginInfo } from "@rae/schema/plugins";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pluginLanguageInputs, pluginState, pluginThemeId, pluginThemes, shouldPauseCode } from "../src/lib/pluginRules.ts";
+import { system } from "@rae/design-system";
+import { PLUGIN_CHIP_COLOR, pluginLanguageInputs, pluginState, pluginThemeId, pluginThemes, shouldPauseCode } from "../src/lib/pluginRules.ts";
 
 const fixtures = join(import.meta.dir, "../../fixtures/plugins");
 const read = (p: string) => readFileSync(join(fixtures, p), "utf8");
@@ -98,5 +99,19 @@ describe("the crash-loop guard (A20)", () => {
     expect(shouldPauseCode(null)).toBe(false);
     expect(shouldPauseCode(undefined)).toBe(false);
     expect(shouldPauseCode("1")).toBe(false);
+  });
+});
+
+describe("plugin chip colours", () => {
+  test("every chip colour is a real colour token (TagChip turns it into a CSS variable as is)", () => {
+    for (const [use, token] of Object.entries(PLUGIN_CHIP_COLOR)) {
+      expect({ use, value: system.token(`colors.${token}`) }).toEqual({ use, value: expect.stringMatching(/^var\(--chakra-colors-/) });
+    }
+  });
+
+  test("permission chips are amber (the diff 'changed' hue), contributions are not", () => {
+    expect(PLUGIN_CHIP_COLOR.permission).toStartWith("diff.changed.");
+    expect(PLUGIN_CHIP_COLOR.newPermission).toStartWith("diff.changed.");
+    expect(PLUGIN_CHIP_COLOR.contribution).toStartWith("kind.module.");
   });
 });

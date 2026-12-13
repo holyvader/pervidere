@@ -4,7 +4,7 @@ import { type AgentItem, type LoopPhase, type SendOverrides, threadHooks, useAge
 import { useLibrary } from "./agentLibrary.ts";
 import { useLoopEditor } from "./loopEditor.ts";
 import { anyRunning } from "./threads.ts";
-import { advance, endText, graphNext, graphStart, noteWritten, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, validateLoop, verdictIn, writesIn } from "./loopGraph.ts";
+import { advance, asksVerdict, endText, graphNext, graphStart, noteWritten, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
 import { create } from "zustand";
 
@@ -64,7 +64,7 @@ export function loopNext(s: LoopState, o: LoopOutcome): LoopAction {
 
 /** A reviewer's verdict in its last text: the last `VERDICT:` line wins. */
 export function verdictOf(text: string | undefined): "done" | "changes" | undefined {
-  const all = [...(text ?? "").matchAll(/VERDICT:\s*(DONE|CHANGES)\b/g)];
+  const all = [...(text ?? "").matchAll(/(?:\*\*|__)?VERDICT:(?:\*\*|__)?\s*(DONE|CHANGES)\b/g)];
   const last = all.at(-1)?.[1];
   return last === "DONE" ? "done" : last === "CHANGES" ? "changes" : undefined;
 }
@@ -239,9 +239,15 @@ export async function runGraph(graph: LoopGraph, task: string) {
   const a = () => threadHooks.get(key.root, key.thread);
   const add = (item: AgentItem) => threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, item] }));
   if (useLoop.getState().running || a().running) return;
+  // running from here (N4): a second Send, or a Stop, during the loads below finds the loop started
+  useLoop.setState({ running: true, stopRequested: false, armed: undefined, armedGraph: undefined, checkpoint: undefined });
   // A14: the Library and the scripts as they are now
-  await useLibrary.getState().load(key.root, true);
-  await useScripts.getState().load(key.root);
+  try {
+    await useLibrary.getState().load(key.root, true);
+    await useScripts.getState().load(key.root);
+  } catch {
+    // validated against what is known (an unknown Library refuses the roles below)
+  }
   const lib = useLibrary.getState().lib;
   const agents = (lib?.agents ?? []).filter((x) => !x.invalid);
   const problems = validateLoop(graph, { agents: agents.map((x) => x.name), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
@@ -249,7 +255,13 @@ export async function runGraph(graph: LoopGraph, task: string) {
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);
     add({ kind: "note", text: `Can't run the loop "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` });
-    useLoop.setState({ armedGraph: undefined });
+    useLoop.setState({ running: false, stopRequested: false });
+    return false;
+  }
+  if (useLoop.getState().stopRequested) {
+    // Stop loop pressed while the Library and scripts were read: nothing ran
+    add({ kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Loop stopped" });
+    useLoop.setState({ running: false, stopRequested: false });
     return false;
   }
   const g: LoopGraph = structuredClone(graph);
@@ -257,7 +269,6 @@ export async function runGraph(graph: LoopGraph, task: string) {
   for (const x of agents) if (x.model && MODEL_RE.test(x.model)) models[x.name] = x.model;
   const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, target: key });
   bound = key;
-  useLoop.setState({ running: true, stopRequested: false, armed: undefined, armedGraph: undefined, checkpoint: undefined });
   const workMode = a().mode === "ask" || a().mode === "plan" ? "edit" : a().mode;
   const stopped = () => useLoop.getState().stopRequested;
   const sessions: Record<string, string> = {};
@@ -293,9 +304,10 @@ export async function runGraph(graph: LoopGraph, task: string) {
           }
         }
         threadHooks.update(key.root, key.thread, () => ({ sessionId: home }));
-        const verdict = verdictIn(out.lastText, n.verdict);
+        // only a step asked for a verdict has one (S2): a quoted `VERDICT: CHANGES` elsewhere is just text
+        const verdict = stepVerdict(g, n, out.lastText);
         r = { kind: "agent", ok: out.ok, stopped: out.stopped || stopped(), ...(verdict ? { verdict } : {}) };
-        const fails = !r.stopped && out.ok && (verdict === "fail" || (!verdict && g.edges.some((e) => e.from === n.id && e.when !== "always")));
+        const fails = !r.stopped && out.ok && asksVerdict(g, n.id) && verdict !== "pass";
         if (fails) divider(n, visit, "failed", "asked for changes");
         const file = n.writes && g.handoff ? writesIn(n.writes, visit) : undefined;
         if (file) written = noteWritten(written, file, n.label, visit);

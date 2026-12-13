@@ -17,6 +17,7 @@ import {
   type RunState,
   type StepResult,
   stepPrompt,
+  stepVerdict,
   validateLoop,
   verdictIn,
   verdictLine,
@@ -217,7 +218,7 @@ describe("validateLoop", () => {
     expect(msgs(graph([agent("a", { writes: "a.md", readOnly: true })], [], { handoff: ".handoff/t" }))).toContain("A step that can't edit files can't write one.");
     expect(msgs(graph([agent("a", { writes: "a/b.md" })], [], { handoff: ".handoff/t" }))[0]).toMatch(/^Writes file/);
     expect(msgs(graph([agent("a", { verdict: { pass: "OK", fail: "" } })], []))).toContain("Verdict words: fill in both, or leave both empty.");
-    expect(msgs(graph([agent("a", { verdict: { pass: "ok", fail: "NO" } })], []))).toContain("Verdict words: capital letters, digits and spaces only.");
+    expect(msgs(graph([agent("a", { verdict: { pass: "ok", fail: "NO" } })], []))).toContain("Verdict words: capital letters and spaces only.");
     expect(msgs(graph([agent("a", { verdict: { pass: "OK", fail: "OK" } })], []))).toContain("Verdict words must differ.");
     expect(msgs(graph([agent("a")], [], { handoff: ".claude" }))).toContain("handoff: not inside .git, .claude or node_modules");
     expect(msgs(graph([agent("a", { label: "a\u0001" })], []))).toContain("Name: one line, up to 60 characters.");
@@ -245,5 +246,28 @@ describe("arrangeLoop and words", () => {
     expect(nodeAria(g, g.nodes[2]!)).toBe("Checkpoint Owner checkpoint 1, waits for you. Goes to designer when approved.");
     expect(edgeAria(g, g.edges[0]!)).toBe("developer to reviewer, always");
     expect(edgeAria(g, edge("idea-review", "inventor", "fail", 2))).toBe("idea-review to inventor, asks for changes, at most 2 times");
+  });
+});
+
+describe("code-review fixes", () => {
+  test("S2: a step never asked for a verdict has none; an always → end step with a fail verdict passes", () => {
+    const g = graph([agent("open-pr"), end("done")], [edge("open-pr", "done")]);
+    const n0 = g.nodes[0] as Extract<LoopNode, { kind: "agent" }>;
+    expect(stepVerdict(g, n0, "quoting a reviewer: VERDICT: CHANGES")).toBeUndefined();
+    expect(drive(g, { "open-pr": [{ kind: "agent", ok: true, verdict: "fail" }] }).end).toMatchObject({ phase: "passed", at: "done" });
+    const asked = graph([agent("r"), end("done"), agent("fix")], [edge("r", "done", "pass"), edge("r", "fix", "fail")]);
+    expect(stepVerdict(asked, asked.nodes[0] as never, "VERDICT: CHANGES")).toBe("fail");
+  });
+  test("N10: a bold VERDICT: is read", () => {
+    expect(verdictIn("**VERDICT:** DONE")).toBe("pass");
+    expect(verdictIn("**VERDICT: CHANGES**\n- fix")).toBe("fail");
+  });
+  test("N1: duplicate connection ids are a problem", () => {
+    const g = graph([agent("a"), agent("b"), end()], [{ id: "c1", from: "a", to: "b", when: "always" }, { id: "c1", from: "b", to: "end", when: "always" }]);
+    expect(validateLoop(g).map((p) => p.message)).toContain('Two connections have the id "c1".');
+  });
+  test("N3: control characters in instructions are a problem", () => {
+    expect(validateLoop(graph([agent("a", { instructions: "a\x1bb" })], [])).map((p) => p.message)).toContain("Instructions: no control characters other than tab and newline.");
+    expect(validateLoop(graph([agent("a", { instructions: "a\tb\nc" })], []))).toEqual([]);
   });
 });

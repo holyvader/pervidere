@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { fixPrompt, loopNext, reviewPrompt, tail, untilText, verdictOf } from "../src/lib/agentLoop.ts";
+import { threadHooks, useAgent } from "../src/lib/agent.ts";
+import { fixPrompt, loopNext, reviewPrompt, runGraph, tail, untilText, useLoop, verdictOf } from "../src/lib/agentLoop.ts";
+import { newLoop } from "../src/lib/loopGraph.ts";
 
 describe("loopNext (the loop's state machine)", () => {
   const s = (iteration: number, max = 3) => ({ iteration, max });
@@ -52,5 +54,46 @@ describe("prompts", () => {
   test("untilText", () => {
     expect(untilText({ kind: "script", script: "test" })).toBe("`test` passes");
     expect(untilText({ kind: "review", agent: "reviewer" })).toBe("reviewer approves");
+  });
+});
+
+describe("code-review fixes", () => {
+  test("N4: a run is marked running (and the armed loop cleared) before its first await; a second start is refused", async () => {
+    const key = threadHooks.key;
+    const realFetch = globalThis.fetch;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      await gate;
+      return new Response("{}", { status: 500 });
+    }) as unknown as typeof fetch;
+    threadHooks.key = () => ({ root: "/p", thread: "main" });
+    try {
+      const g = newLoop("x");
+      useLoop.setState({ armedGraph: g, running: false });
+      const first = runGraph(g, "task");
+      expect(useLoop.getState().running).toBe(true);
+      expect(useLoop.getState().armedGraph).toBeUndefined();
+      const before = calls;
+      expect(await runGraph(g, "again")).toBeUndefined();
+      expect(calls).toBe(before);
+      release();
+      expect(await first).toBe(false);
+      expect(useLoop.getState().running).toBe(false);
+    } finally {
+      globalThis.fetch = realFetch;
+      threadHooks.key = key;
+    }
+  });
+  test("S3: New conversation does nothing while a loop runs (a checkpoint may be waiting)", () => {
+    useAgent.setState({ items: [{ kind: "note", text: "keep me" }], running: false, loopRun: { iteration: 1, max: 3, phase: "wait", step: "ok" } });
+    useAgent.getState().reset();
+    expect(useAgent.getState().items).toEqual([{ kind: "note", text: "keep me" }]);
+    useAgent.setState({ loopRun: undefined });
+  });
+  test("N10: a bold VERDICT: is read by the simple loop too", () => {
+    expect(verdictOf("**VERDICT:** DONE")).toBe("done");
   });
 });

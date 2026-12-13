@@ -23,6 +23,8 @@ export const LOOP_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const VERDICT_WORD_RE = /^[A-Z][A-Z ]{0,23}$/;
 // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const CONTROL = /[\0-\x1f\x7f]/;
+// oxlint-disable-next-line no-control-regex -- control characters other than tab, newline and carriage return (the server's rule)
+const INSTRUCTIONS_CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/;
 const AGENT_RE = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 
 export type StepResult =
@@ -45,6 +47,8 @@ export type RunAction =
 const nodeOf = (g: LoopGraph, id: string) => g.nodes.find((n) => n.id === id);
 const outOf = (g: LoopGraph, id: string) => g.edges.filter((e) => e.from === id);
 const total = (s: RunState) => Object.values(s.visits).reduce((a, b) => a + b, 0);
+/** Whether a step's connections depend on its verdict (and so its prompt asks for one). */
+export const asksVerdict = (g: LoopGraph, id: string) => outOf(g, id).some((e) => e.when !== "always");
 const isOpen = (e: LoopEdge, s: RunState) => e.max === undefined || (s.taken[e.id] ?? 0) < e.max;
 
 /** The first step of a run. */
@@ -65,8 +69,9 @@ export function outcomeOf(g: LoopGraph, at: string, r: StepResult): "pass" | "fa
   if (r.kind === "script") return r.code === 0 ? "pass" : "fail";
   if (r.kind === "human") return r.approved ? "pass" : "fail";
   if (r.kind === "agent") {
-    if (r.verdict) return r.verdict;
-    return outOf(g, at).some((e) => e.when !== "always") ? "fail" : "none";
+    // a verdict counts only where one was asked for (a pass / fail connection): S2
+    if (!asksVerdict(g, at)) return "none";
+    return r.verdict ?? "fail";
   }
   return "none";
 }
@@ -122,9 +127,12 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The verdict in a reply: the last `VERDICT: <word>` of the step's two words wins (the longer tried first: NOT DONE is not DONE). */
 export function verdictIn(text: string | undefined, words = DEFAULT_VERDICT): "pass" | "fail" | undefined {
   const alts = [words.pass, words.fail].sort((a, b) => b.length - a.length).map(escapeRe);
-  const last = [...(text ?? "").matchAll(new RegExp(`VERDICT:\\s*(${alts.join("|")})(?![A-Za-z0-9_])`, "g"))].at(-1)?.[1];
+  const last = [...(text ?? "").matchAll(new RegExp(`(?:\\*\\*|__)?VERDICT:(?:\\*\\*|__)?\\s*(${alts.join("|")})(?![A-Za-z0-9_])`, "g"))].at(-1)?.[1];
   return last === words.pass ? "pass" : last === words.fail ? "fail" : undefined;
 }
+
+/** An agent step's verdict: read only when its prompt asked for one (S2), in its own words. */
+export const stepVerdict = (g: LoopGraph, node: Extract<LoopNode, { kind: "agent" }>, text: string | undefined) => (asksVerdict(g, node.id) ? verdictIn(text, node.verdict) : undefined);
 
 // ── What each agent step is sent ─────────────────────────────────────────────────────────────────
 
@@ -178,7 +186,7 @@ export function stepPrompt(g: LoopGraph, node: Extract<LoopNode, { kind: "agent"
     const body = p.file && g.handoff ? `Its result is in ${g.handoff}/${p.file}.` : p.kind === "script" ? tailLines(p.text ?? "", LOG_LINES) : p.kind === "human" ? p.text?.trim() || "(no comment)" : (p.text ?? "").slice(-PREV_TEXT_MAX);
     blocks.push(`From the previous step, "${p.label}" (${p.outcome}):\n${body}`);
   }
-  if (outOf(g, node.id).some((e) => e.when !== "always")) blocks.push(verdictLine((node.verdict ?? DEFAULT_VERDICT).pass, (node.verdict ?? DEFAULT_VERDICT).fail));
+  if (asksVerdict(g, node.id)) blocks.push(verdictLine((node.verdict ?? DEFAULT_VERDICT).pass, (node.verdict ?? DEFAULT_VERDICT).fail));
   return blocks.join("\n\n");
 }
 
@@ -212,7 +220,7 @@ export function handoffProblem(h: string): string | undefined {
 }
 export function verdictProblem(v: { pass: string; fail: string }): string | undefined {
   if (!v.pass || !v.fail) return "Verdict words: fill in both, or leave both empty.";
-  if (![v.pass, v.fail].every((w) => VERDICT_WORD_RE.test(w) && !/ {2}| $/.test(w))) return "Verdict words: capital letters, digits and spaces only.";
+  if (![v.pass, v.fail].every((w) => VERDICT_WORD_RE.test(w) && !/ {2}| $/.test(w))) return "Verdict words: capital letters and spaces only.";
   if (v.pass === v.fail) return "Verdict words must differ.";
   return undefined;
 }
@@ -231,7 +239,10 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
     seen.add(n.id);
     if (!ID_RE.test(n.id)) err(`Step id "${n.id}": lowercase letters, digits and dashes.`, n.id);
     if (!n.label || n.label.length > LABEL_MAX || CONTROL.test(n.label)) err(`Name: one line, up to ${LABEL_MAX} characters.`, n.id);
-    if (n.kind === "agent" || n.kind === "human") if (n.instructions.length > INSTRUCTIONS_MAX) err("Instructions: up to 8,000 characters.", n.id);
+    if (n.kind === "agent" || n.kind === "human") {
+      if (n.instructions.length > INSTRUCTIONS_MAX) err("Instructions: up to 8,000 characters.", n.id);
+      if (INSTRUCTIONS_CONTROL.test(n.instructions)) err("Instructions: no control characters other than tab and newline.", n.id);
+    }
     if (n.kind === "agent") {
       if (n.agent && (!AGENT_RE.test(n.agent) || (ctx.agents && !ctx.agents.includes(n.agent)))) err(`Missing role "${n.agent}": it isn't in the Library.`, n.id);
       if (n.writes !== undefined) {
@@ -248,7 +259,10 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
     }
   }
   const pairs = new Set<string>();
+  const edgeIds = new Set<string>();
   for (const e of g.edges) {
+    if (edgeIds.has(e.id)) err(`Two connections have the id "${e.id}".`, e.from, e.id);
+    edgeIds.add(e.id);
     const a = nodeOf(g, e.from);
     if (!a || !nodeOf(g, e.to)) err("A connection leads to a step that doesn't exist.", a?.id, e.id);
     else if (a.kind === "end") err("An end step can't lead anywhere.", a.id, e.id);

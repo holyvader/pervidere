@@ -71,6 +71,8 @@ function AgentBody() {
   const status = useAgent((s) => s.status);
   const statusError = useAgent((s) => s.statusError);
   const running = useAgent((s) => s.running);
+  // a loop between turns (a checkpoint waiting, a check script) keeps its conversation (S3)
+  const looping = useLoop((s) => s.running);
   const empty = useAgent((s) => !s.items.length);
   const snapshot = useExplorer((s) => s.snapshot);
   const historyOpen = useAgent((s) => s.historyOpen);
@@ -129,7 +131,7 @@ function AgentBody() {
           icon={<IconNewChat />}
           size="2xs"
           color="fg.subtle"
-          disabled={running || empty}
+          disabled={running || looping || empty}
           onClick={() => {
             reset();
             showHistory(false);

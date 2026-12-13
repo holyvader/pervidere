@@ -748,7 +748,8 @@ export const useAgent = create<AgentState>((set, get) => ({
   },
 
   reset: () => {
-    if (get().running) return;
+    // a loop that runs (a checkpoint waiting, a check script) keeps its conversation: its card answers the loop (S3)
+    if (get().running || get().loopRun) return;
     // the conversation goes to the History (read-only), a new one begins
     const s = get();
     const done = s.items.length ? [{ ...toRecord(s), endedAt: new Date().toISOString() }] : [];

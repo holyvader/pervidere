@@ -1022,9 +1022,13 @@ export const LANE_TEXT_KEPT = 4000;
 /** The lanes' budget of the current conversation, and of each past one (saved 50 at a time). */
 export const LANE_BUDGET = 1_000_000;
 export const PAST_LANE_BUDGET = 100_000;
+/** A saved record's lanes and lane items that are objects (a hand edit, a cut write or a later build may hold others: skipped). */
+const isObj = (x: unknown): x is object => !!x && typeof x === "object";
+const laneEntries = (lanes: Record<string, Lane>) => Object.entries(lanes).filter((e): e is [string, Lane] => isObj(e[1]));
+const laneItems = (l: Lane): AgentItem[] => (Array.isArray(l.items) ? l.items.filter(isObj) : []);
 export function keptLanes(lanes: Record<string, Lane>, budget = LANE_BUDGET): Record<string, Lane> {
   const clip = (it: AgentItem): AgentItem => (it.kind === "text" && it.text.length > LANE_TEXT_KEPT ? { ...it, text: `${it.text.slice(0, LANE_TEXT_KEPT - 1)}…` } : it);
-  const out = Object.entries(lanes).map(([k, l]): [string, Lane] => [k, { ...l, items: [...(Array.isArray(l.items) ? l.items : []), ...(l.draft ? [{ kind: "text" as const, text: l.draft }] : [])].slice(-LANE_ITEMS_KEPT).map(clip), draft: "" }]);
+  const out = laneEntries(lanes).map(([k, l]): [string, Lane] => [k, { ...l, items: [...laneItems(l), ...(typeof l.draft === "string" && l.draft ? [{ kind: "text" as const, text: l.draft }] : [])].slice(-LANE_ITEMS_KEPT).map(clip), draft: "" }]);
   let left = budget;
   // lanes are added block by block: the last ones are the newest
   for (let i = out.length - 1; i >= 0; i--) {
@@ -1055,7 +1059,7 @@ const settledItem = (it: AgentItem): AgentItem =>
 export function fromRecord(r: AgentConversationRecord) {
   const items = (r.items as AgentItem[]).map(settledItem);
   // a lane that was working or waiting for a slot when the page went away: stopped (F3.10)
-  const lanes = r.lanes && typeof r.lanes === "object" ? Object.fromEntries(Object.entries(r.lanes as Record<string, Lane>).map(([k, l]) => [k, { ...l, draft: "", items: (Array.isArray(l.items) ? l.items : []).map(settledItem), state: l.state === "working" || l.state === "queued" ? ("stopped" as const) : l.state }])) : undefined;
+  const lanes = r.lanes && typeof r.lanes === "object" ? Object.fromEntries(laneEntries(r.lanes as Record<string, Lane>).map(([k, l]) => [k, { ...l, draft: "", items: laneItems(l).map(settledItem), state: l.state === "working" || l.state === "queued" ? ("stopped" as const) : l.state }])) : undefined;
   return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, baseline: r.baseline, changed: r.changed ?? [], todos: r.todos, lanes };
 }
 

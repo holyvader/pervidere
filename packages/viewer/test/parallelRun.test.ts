@@ -254,4 +254,15 @@ describe("code-review fixes (history)", () => {
     for (const p of h.past.slice(0, 2)) expect(JSON.stringify(p.lanes).length).toBeLessThan(PAST_LANE_BUDGET + 5_000);
     expect(h.past[2]).toEqual({ id: "p3", startedAt: "", title: "p3", items: [] });
   });
+
+  test("SF1 a malformed saved lane or lane item is skipped: the history loads and saves", () => {
+    const ok = lane({ items: [{ kind: "text" as const, text: "kept" }, null as never, "junk" as never] });
+    const bad = { id: "p", startedAt: "", title: "p", items: [], lanes: { "b/x": null, "b/s": "junk", "b/y": ok } } as unknown as AgentConversationRecord;
+    const h = keptHistory(undefined, [bad]);
+    expect(Object.keys(h.past[0]!.lanes as object)).toEqual(["b/y"]);
+    expect((h.past[0]!.lanes as Record<string, Lane>)["b/y"]!.items).toEqual([{ kind: "text", text: "kept" }]);
+    const back = fromRecord(bad);
+    expect(Object.keys(back.lanes!)).toEqual(["b/y"]);
+    expect(back.lanes!["b/y"]!.items).toEqual([{ kind: "text", text: "kept" }]);
+  });
 });

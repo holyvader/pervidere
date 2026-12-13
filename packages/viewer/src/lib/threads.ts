@@ -1,7 +1,7 @@
 import type { AgentHistory, ThreadRecord, ThreadState } from "@rae/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";
+import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, keptHistory, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
 import { busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { projectName } from "./paths.ts";
@@ -270,7 +270,7 @@ function saveStash(root: string, thread: string, keepalive = false) {
   const c = useThreads.getState().byProject[root]?.conv[thread];
   // never an empty past over a history that hasn't been read yet (B1): send loads it first
   if (!c?.items.length || !loadedFor(c, root, thread)) return;
-  const history: AgentHistory = { current: toRecord(c), past: c.past ?? [] };
+  const history = keptHistory(toRecord(c), c.past ?? []);
   const body = JSON.stringify({ path: root, thread, history });
   void fetch("/api/agent/history", { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60_000 }).catch(() => {});
 }

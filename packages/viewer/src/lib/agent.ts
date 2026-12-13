@@ -1011,12 +1011,41 @@ export function toRecord(s: Conversation & { conversationId: string; startedAt?:
   };
 }
 
-/** Lanes as kept (A12): each its last LANE_ITEMS_KEPT items, each text clipped to LANE_TEXT_KEPT characters. */
+/**
+ * Lanes as kept (A12): each its last LANE_ITEMS_KEPT items, each text clipped to LANE_TEXT_KEPT characters,
+ * and all of a record's lanes' items within `budget` characters (the history file has a size limit, and
+ * groups multiply it): the newest lanes keep their transcripts, older ones their newest items that fit,
+ * else only their row.
+ */
 export const LANE_ITEMS_KEPT = 200;
 export const LANE_TEXT_KEPT = 4000;
-export function keptLanes(lanes: Record<string, Lane>): Record<string, Lane> {
+/** The lanes' budget of the current conversation, and of each past one (saved 50 at a time). */
+export const LANE_BUDGET = 1_000_000;
+export const PAST_LANE_BUDGET = 100_000;
+export function keptLanes(lanes: Record<string, Lane>, budget = LANE_BUDGET): Record<string, Lane> {
   const clip = (it: AgentItem): AgentItem => (it.kind === "text" && it.text.length > LANE_TEXT_KEPT ? { ...it, text: `${it.text.slice(0, LANE_TEXT_KEPT - 1)}…` } : it);
-  return Object.fromEntries(Object.entries(lanes).map(([k, l]) => [k, { ...l, items: [...l.items, ...(l.draft ? [{ kind: "text" as const, text: l.draft }] : [])].slice(-LANE_ITEMS_KEPT).map(clip), draft: "" }]));
+  const out = Object.entries(lanes).map(([k, l]): [string, Lane] => [k, { ...l, items: [...(Array.isArray(l.items) ? l.items : []), ...(l.draft ? [{ kind: "text" as const, text: l.draft }] : [])].slice(-LANE_ITEMS_KEPT).map(clip), draft: "" }]);
+  let left = budget;
+  // lanes are added block by block: the last ones are the newest
+  for (let i = out.length - 1; i >= 0; i--) {
+    const l = out[i]![1];
+    const sizes = l.items.map((it) => JSON.stringify(it).length + 1);
+    const total = sizes.reduce((a, b) => a + b, 0);
+    if (total <= left) {
+      left -= total;
+      continue;
+    }
+    let from = l.items.length;
+    while (from > 0 && sizes[from - 1]! <= left) left -= sizes[--from]!;
+    out[i] = [out[i]![0], { ...l, items: l.items.slice(from) }];
+    left = 0;
+  }
+  return Object.fromEntries(out);
+}
+/** A thread's history as saved: past conversations' lanes trimmed to PAST_LANE_BUDGET each. */
+export function keptHistory(current: AgentConversationRecord | undefined, past: AgentConversationRecord[]): AgentHistory {
+  const trim = (r: AgentConversationRecord): AgentConversationRecord => (r.lanes && typeof r.lanes === "object" ? { ...r, lanes: keptLanes(r.lanes as Record<string, Lane>, PAST_LANE_BUDGET) } : r);
+  return { ...(current ? { current } : {}), past: past.map(trim) };
 }
 /** A kept item back: a question that waited can't be answered any more, a running tool didn't finish. */
 const settledItem = (it: AgentItem): AgentItem =>
@@ -1067,7 +1096,7 @@ export function saveNow(keepalive = false) {
   saveTimer = undefined;
   const s = useAgent.getState();
   if (!s.historyFor) return;
-  const history: AgentHistory = { ...(s.items.length ? { current: toRecord(s) } : {}), past: s.past };
+  const history = keptHistory(s.items.length ? toRecord(s) : undefined, s.past);
   const body = JSON.stringify({ path: s.historyFor, ...(s.historyThread && s.historyThread !== "main" ? { thread: s.historyThread } : {}), history });
   // keepalive (the page going away) carries at most 64 KB: a bigger history goes as usual
   void fetch("/api/agent/history", { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60_000 }).catch(() => {});

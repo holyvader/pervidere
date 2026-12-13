@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentConversationRecord } from "@rae/schema";
-import { fromRecord, keptLanes, type Lane, LANE_ITEMS_KEPT, LANE_TEXT_KEPT, sendLane, threadHooks, toRecord, turnRunning, useAgent } from "../src/lib/agent.ts";
-import type { LoopEdge, LoopGraph, LoopNode } from "@rae/schema";
+import type { AgentConversationRecord, LoopEdge, LoopGraph, LoopNode } from "@rae/schema";
+import { fromRecord, keptHistory, keptLanes, type Lane, LANE_BUDGET, LANE_ITEMS_KEPT, LANE_TEXT_KEPT, PAST_LANE_BUDGET, sendLane, threadHooks, toRecord, turnRunning, useAgent } from "../src/lib/agent.ts";
 import { BUSY, groupClosing, laneActivity, lanePool, laneStatus, outsideText, runGraph, useLoop } from "../src/lib/agentLoop.ts";
 import { threadState } from "../src/lib/threads.ts";
 
@@ -141,7 +140,6 @@ describe("code-review fixes (runner)", () => {
 async function runGroupWith(lanes: Record<string, (init: RequestInit) => Promise<Response>>, hooks: { update?: typeof threadHooks.update } = {}) {
   const realFetch = globalThis.fetch;
   const real = { key: threadHooks.key, update: threadHooks.update, send: useAgent.getState().send };
-  const enc = new TextEncoder();
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     if (url === "/api/agent/stop") return new Response(JSON.stringify({ stopped: true }));
     if (url === "/api/agent") {
@@ -237,5 +235,23 @@ describe("code-review fixes (the group)", () => {
     expect((error as Error | undefined)?.message).toBe("store broke");
     expect(st.running).toBe(false);
     expect(st.items.find((it) => it.kind === "parallel")).toMatchObject({ state: "done" });
+  });
+});
+
+describe("code-review fixes (history)", () => {
+  test("nit 4 lanes have a total budget per record: the newest lanes keep their transcripts, older ones their rows", () => {
+    const big = (n: number) => lane({ items: Array.from({ length: 200 }, (_, i) => ({ kind: "text" as const, text: `${n}:${i}:`.padEnd(3999, "x") })) });
+    const lanes: Record<string, Lane> = {};
+    for (let i = 0; i < 6; i++) lanes[`b${i}/r`] = big(i); // 6 × 800 KB
+    const kept = keptLanes(lanes);
+    expect(JSON.stringify(kept).length).toBeLessThan(LANE_BUDGET + 10_000);
+    expect(kept["b5/r"]!.items.length).toBe(200);
+    expect(kept["b0/r"]).toMatchObject({ label: "r1", state: "working", items: [] });
+    // past records are trimmed harder when saved; the current one keeps the larger budget
+    const rec = (id: string): AgentConversationRecord => ({ id, startedAt: "", title: id, items: [], lanes: keptLanes({ "b/r": big(9) }) });
+    const h = keptHistory(rec("now"), [rec("p1"), rec("p2"), { id: "p3", startedAt: "", title: "p3", items: [] }]);
+    expect(JSON.stringify(h.current!.lanes).length).toBeGreaterThan(PAST_LANE_BUDGET);
+    for (const p of h.past.slice(0, 2)) expect(JSON.stringify(p.lanes).length).toBeLessThan(PAST_LANE_BUDGET + 5_000);
+    expect(h.past[2]).toEqual({ id: "p3", startedAt: "", title: "p3", items: [] });
   });
 });

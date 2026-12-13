@@ -207,10 +207,12 @@ export type AgentItem =
   | { kind: "error"; text: string }
   /** A finished plan (plan mode): Implement / Revise on the latest one. */
   | { kind: "plan"; id: string; text: string }
-  /** A loop's step, drawn as a divider. */
-  | { kind: "loop"; iteration: number; max: number; phase: LoopPhase; detail?: string };
+  /** A loop's step, drawn as a divider (`step`: a loop graph's step label). */
+  | { kind: "loop"; iteration: number; max: number; phase: LoopPhase; detail?: string; step?: string }
+  /** A loop graph's checkpoint: waits for the owner's Approve / Request changes (components/agent/CheckpointCard.tsx). */
+  | { kind: "checkpoint"; id: string; step: string; text: string; state: "waiting" | "approved" | "changes" | "skipped"; reply?: string };
 
-export type LoopPhase = "work" | "check" | "passed" | "failed" | "max" | "stopped";
+export type LoopPhase = "work" | "check" | "wait" | "approved" | "passed" | "failed" | "max" | "stopped";
 
 export interface Conversation {
   items: AgentItem[];
@@ -362,6 +364,8 @@ export interface SendOverrides {
   resume?: string | null;
   mode?: AgentMode;
   agent?: string;
+  /** A loop step's role model (else the composer's / the AI settings'). */
+  model?: string;
   /** The thread a turn goes to when it isn't the one on screen (the agent loop's, S6): its events go to it wherever it is. */
   target?: { root: string; thread: string };
 }
@@ -372,6 +376,8 @@ export interface TurnOutcome {
   stopped: boolean;
   /** Claude's last text in the turn. */
   lastText?: string;
+  /** The session the turn ran in (its `result` event's). */
+  sessionId?: string;
 }
 
 /** Skills switched off, per project (`rae.agentSkillsOff`: { [rootDir]: names }). */
@@ -463,7 +469,7 @@ export interface AgentState extends Conversation {
   insert?: { text: string; n: number };
   insertText: (text: string) => void;
   /** A loop running: where it is (the pill, Stop loop). */
-  loopRun?: { iteration: number; max: number; phase: LoopPhase };
+  loopRun?: { iteration: number; max: number; phase: LoopPhase; step?: string };
   /** Adds a loop divider to the conversation. */
   addLoopItem: (item: Omit<Extract<AgentItem, { kind: "loop" }>, "kind">) => void;
 }
@@ -608,7 +614,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const resume = over.resume === null ? undefined : (over.resume ?? cur().sessionId);
     // AI settings (user < project < the thread's composer: lib/aiSettings.ts)
     const ai = threadHooks.settings(key.root);
-    const model = get().modelChoice || ai.model || undefined;
+    const model = over.model ?? (get().modelChoice || ai.model || undefined);
     const skillsOff = sendableSkillsOff(get().skillsOff);
     if (onScreen) set({ refs: [], selectionOff: undefined, revising: false });
     apply((s) => ({ running: true, activeFile: undefined, items: [...s.items, { kind: "user", text, ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}) }] }));
@@ -633,7 +639,7 @@ export const useAgent = create<AgentState>((set, get) => ({
         (e) => {
           if (e.type === "refresh" && follow) void followRefresh(e);
           if (e.type === "text") lastText = e.text;
-          if (e.type === "result") outcome = { ok: e.ok, stopped: false };
+          if (e.type === "result") outcome = { ok: e.ok, stopped: false, ...(e.sessionId ? { sessionId: e.sessionId } : {}) };
           if (e.type === "cancelled") outcome = { ok: false, stopped: true };
           apply((s) => ({ ...reduceAgent(s, e), activeFile: nextActiveFile(s.activeFile, e) }));
           // Claude Code started in another mode than asked: said once, in the conversation
@@ -829,7 +835,9 @@ export function toRecord(s: Conversation & { conversationId: string; startedAt?:
 
 /** A kept conversation back in the panel. A question that was waiting when it was saved can't be answered any more: denied. */
 export function fromRecord(r: AgentConversationRecord) {
-  const items = (r.items as AgentItem[]).map((it) => (it.kind === "permission" && it.state === "waiting" ? { ...it, state: "denied" as const } : it.kind === "tool" && it.status === "running" ? { ...it, status: "failed" as const } : it));
+  const items = (r.items as AgentItem[]).map((it) =>
+    it.kind === "permission" && it.state === "waiting" ? { ...it, state: "denied" as const } : it.kind === "checkpoint" && it.state === "waiting" ? { ...it, state: "skipped" as const } : it.kind === "tool" && it.status === "running" ? { ...it, status: "failed" as const } : it,
+  );
   return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, baseline: r.baseline, changed: r.changed ?? [], todos: r.todos };
 }
 

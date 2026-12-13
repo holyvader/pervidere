@@ -24,6 +24,7 @@ export interface LoopsContext {
 }
 
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
+// oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const CONTROL = /[\0-\x1f\x7f]/;
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const WORD_RE = /^[A-Z][A-Z ]{0,23}$/;
@@ -51,6 +52,7 @@ function parseNode(v: unknown, i: number): LoopNode | string {
   const pos = { x: v.x, y: v.y };
   if (v.kind === "end") return { id, kind: "end", label, ...pos };
   if (v.kind === "script") return line(v.script, 200) ? { id, kind: "script", label, script: v.script, ...pos } : `${at}.script: one line, up to 200 characters`;
+  // oxlint-disable-next-line no-control-regex -- newlines and tabs only
   if (typeof v.instructions !== "string" || v.instructions.length > 8000 || /[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v.instructions)) return `${at}.instructions: up to 8000 characters`;
   if (v.kind === "human") return { id, kind: "human", label, instructions: v.instructions, ...pos };
   if (v.kind !== "agent") return `${at}.kind: agent, script, human or end`;

@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import { newLoop } from "../src/lib/loopGraph.ts";
+import { currentGraph, isUnsaved, reverseProblem, useLoopEditor } from "../src/lib/loopEditor.ts";
+
+const st = () => useLoopEditor.getState();
+const g = () => currentGraph(st())!;
+
+describe("the loop editor's store (F3.8)", () => {
+  beforeEach(() => {
+    useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined });
+    st().openLoop("/p", newLoop("dev-check"));
+  });
+  test("add steps: the first agent / script is the start, ids are free, the new step is selected", () => {
+    expect(st().addStep("human")).toBe("checkpoint-1");
+    expect(g().start).toBe("");
+    expect(st().addStep("agent")).toBe("step-1");
+    expect(g().start).toBe("step-1");
+    expect(st().addStep("agent")).toBe("step-2");
+    expect(st().addStep("end")).toBe("end");
+    expect(st().addStep("end")).toBe("end-1");
+    expect(st().selected).toBe("end-1");
+    expect(g().nodes.map((n) => n.x)).toEqual([0, 220, 440, 660, 880]);
+    expect(isUnsaved(st().drafts["/p"])).toBe(true);
+  });
+  test("connect, when, limit, reverse, remove", () => {
+    st().addStep("agent");
+    st().addStep("agent");
+    st().addStep("end");
+    expect(st().connect("step-1", "step-1")).toBe(false);
+    expect(st().connect("end", "step-1")).toBe(false);
+    expect(st().connect("step-1", "step-2")).toBe(true);
+    expect(st().connect("step-1", "step-2")).toBe(false);
+    expect(g().edges).toEqual([{ id: "c-1", from: "step-1", to: "step-2", when: "always" }]);
+    expect(st().connect("step-2", "end", "pass")).toBe(true);
+    expect(st().connect("step-2", "step-1", "fail")).toBe(true);
+    const back = g().edges.find((e) => e.when === "fail")!.id;
+    st().setWhen(back, "pass");
+    expect(g().edges.find((e) => e.id === back)!.when).toBe("fail");
+    st().setLimit(back, 2);
+    expect(g().edges.find((e) => e.id === back)!.max).toBe(2);
+    st().setLimit(back, undefined);
+    expect("max" in g().edges.find((e) => e.id === back)!).toBe(false);
+    // the two forbidden reversals: into an end's source, and a condition the new source has
+    const toEnd = g().edges.find((e) => e.to === "end")!.id;
+    expect(reverseProblem(g(), toEnd)).toBe("An end step can't lead anywhere");
+    expect(st().reverse(toEnd)).toBe(false);
+    st().connect("step-1", "end", "fail");
+    expect(reverseProblem(g(), back)).toBe('step-1 already has an "asks for changes" connection');
+    expect(st().reverse(back)).toBe(false);
+    expect(st().reverse("c-1")).toBe(true);
+    expect(g().edges.find((e) => e.id === "c-1")).toMatchObject({ from: "step-2", to: "step-1" });
+    st().removeConnection("c-1");
+    expect(g().edges.some((e) => e.id === "c-1")).toBe(false);
+  });
+  test("remove a step (not the start while others exist), start here, patch, move, layout", () => {
+    st().addStep("agent");
+    st().addStep("script");
+    st().connect("step-1", "check-1");
+    expect(st().removeStep("step-1")).toBe(false);
+    expect(st().notice).toMatch(/Pick another start first/);
+    st().setStart("check-1");
+    expect(g().start).toBe("check-1");
+    expect(st().removeStep("step-1")).toBe(true);
+    expect(g().edges).toEqual([]);
+    st().patchStep("check-1", { label: "tests", script: "test" } as never);
+    expect(g().nodes[0]).toMatchObject({ label: "tests", script: "test" });
+    st().addStep("agent");
+    st().patchStep("step-1", { readOnly: true } as never);
+    st().patchStep("step-1", { readOnly: undefined } as never);
+    expect("readOnly" in g().nodes[1]!).toBe(false);
+    st().move("step-1", 10.4, 20.6);
+    expect(g().nodes[1]).toMatchObject({ x: 10, y: 21 });
+    st().connect("check-1", "step-1");
+    st().setLayout("TB");
+    expect(g().layout).toBe("TB");
+    expect(g().nodes[1]!.y).toBeGreaterThan(g().nodes[0]!.y);
+    st().patchLoop({ handoff: ".handoff/t", max: 3 });
+    expect(g()).toMatchObject({ handoff: ".handoff/t", max: 3 });
+    st().patchLoop({ handoff: undefined });
+    expect("handoff" in g()).toBe(false);
+  });
+  test("drafts survive closing (A2) and saving clears the mark", () => {
+    st().addStep("agent");
+    st().close();
+    st().openLoop("/p", newLoop("dev-check"));
+    expect(g().nodes).toHaveLength(1);
+    st().markSaved(g());
+    expect(isUnsaved(st().drafts["/p"])).toBe(false);
+    st().openLoop("/p", newLoop("other"));
+    expect(g().name).toBe("other");
+  });
+});

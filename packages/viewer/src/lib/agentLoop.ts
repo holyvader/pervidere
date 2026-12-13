@@ -1,5 +1,8 @@
+import type { LoopGraph, LoopNode } from "@rae/schema";
 import { readSetting, writeSetting } from "./settings.ts";
-import { type LoopPhase, type SendOverrides, threadHooks, useAgent } from "./agent.ts";
+import { type AgentItem, type LoopPhase, type SendOverrides, threadHooks, useAgent } from "./agent.ts";
+import { useLibrary } from "./agentLibrary.ts";
+import { advance, endText, graphNext, graphStart, noteWritten, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, validateLoop, verdictIn, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
 import { create } from "zustand";
 
@@ -96,6 +99,11 @@ interface LoopStore {
   /** Armed for the next Send (the chip); one-shot. */
   armed?: LoopConfig;
   arm: (c: LoopConfig | undefined) => void;
+  /** A loop graph armed instead (A7): arming one clears the other. */
+  armedGraph?: LoopGraph;
+  armGraph: (g: LoopGraph | undefined) => void;
+  /** The checkpoint card waiting for the owner, if one does. */
+  checkpoint?: string;
   /** A loop runs. */
   running: boolean;
   stopRequested: boolean;
@@ -104,7 +112,8 @@ interface LoopStore {
 export const useLoop = create<LoopStore>((set) => ({
   running: false,
   stopRequested: false,
-  arm: (armed) => set({ armed }),
+  arm: (armed) => set({ armed, armedGraph: undefined }),
+  armGraph: (armedGraph) => set({ armedGraph, armed: undefined }),
 }));
 
 /** The script the loop is running now, to stop it. */
@@ -117,10 +126,11 @@ export async function stopLoop() {
   useLoop.setState({ stopRequested: true });
   if (bound && threadHooks.get(bound.root, bound.thread).running) await useAgent.getState().stop(bound);
   if (checking) await useScripts.getState().stop(checking);
+  waiting?.({ stopped: true });
 }
 
 /** Runs a script and waits for it to end: its exit code and output. */
-async function runCheckScript(script: string): Promise<{ code: number | null; log: string; stopped: boolean }> {
+export async function runCheckScript(script: string): Promise<{ code: number | null; log: string; stopped: boolean }> {
   const before = useScripts.getState().runs[script]?.summary.id;
   checking = script;
   try {
@@ -202,6 +212,127 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
   } finally {
     useAgent.setState({ loopRun: undefined });
     useLoop.setState({ running: false, stopRequested: false });
+    bound = undefined;
+  }
+}
+
+// ── Loop graphs (lib/loopGraph.ts, the loop editor): one step at a time in the thread ────────────
+
+/** The checkpoint wait: resolved by `answerCheckpoint` or Stop loop. */
+let waiting: ((a: { approved?: boolean; text?: string; stopped?: boolean }) => void) | undefined;
+
+/** The owner answers a checkpoint card: Approve (pass) or Request changes (fail) with a comment. */
+export function answerCheckpoint(id: string, approved: boolean, text: string) {
+  if (useLoop.getState().checkpoint !== id) return;
+  waiting?.({ approved, text: text.slice(0, 4000) });
+}
+
+/** A model the servers accept (scanner/src/agent.ts). */
+const MODEL_RE = /^\w[\w.[\]-]{0,99}$/;
+
+/** Runs a loop graph (A6 sessions, A14 validation first, a frozen copy of the graph and the roles' models). */
+export async function runGraph(graph: LoopGraph, task: string) {
+  const key = threadHooks.key();
+  if (!key) return;
+  const a = () => threadHooks.get(key.root, key.thread);
+  const add = (item: AgentItem) => threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, item] }));
+  if (useLoop.getState().running || a().running) return;
+  // A14: the Library and the scripts as they are now
+  await useLibrary.getState().load(key.root, true);
+  await useScripts.getState().load(key.root);
+  const lib = useLibrary.getState().lib;
+  const agents = (lib?.agents ?? []).filter((x) => !x.invalid);
+  const problems = validateLoop(graph, { agents: agents.map((x) => x.name), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
+  if (problems.length) {
+    const p = problems[0]!;
+    const step = graph.nodes.find((n) => n.id === p.node);
+    add({ kind: "note", text: `Can't run the loop "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` });
+    useLoop.setState({ armedGraph: undefined });
+    return false;
+  }
+  const g: LoopGraph = structuredClone(graph);
+  const models: Record<string, string> = {};
+  for (const x of agents) if (x.model && MODEL_RE.test(x.model)) models[x.name] = x.model;
+  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, target: key });
+  bound = key;
+  useLoop.setState({ running: true, stopRequested: false, armed: undefined, armedGraph: undefined, checkpoint: undefined });
+  const workMode = a().mode === "ask" || a().mode === "plan" ? "edit" : a().mode;
+  const stopped = () => useLoop.getState().stopRequested;
+  const sessions: Record<string, string> = {};
+  let home = a().sessionId;
+  let homeSet = false;
+  const notes: PromptCtx["notes"] = [];
+  let written: PromptCtx["written"] = [];
+  let prev: PromptCtx["prev"];
+  let state: RunState = { at: "", visits: {}, taken: {} };
+  const divider = (n: LoopNode, visit: number, phase: LoopPhase, detail?: string) => {
+    useAgent.setState({ loopRun: { iteration: visit, max: g.max, phase, step: n.label } });
+    add({ kind: "loop", iteration: visit, max: g.max, phase, step: n.label, ...(detail ? { detail } : {}) });
+  };
+  let action: RunAction = graphStart(g);
+  try {
+    while (action.kind === "run") {
+      state = advance(state, action);
+      const visit = action.visit;
+      const n = g.nodes.find((x) => x.id === state.at)!;
+      let r: StepResult;
+      if (n.kind === "agent") {
+        divider(n, visit, "work");
+        const ctx: PromptCtx = { visit, task, taken: state.taken, notes, written, changed: a().changed, ...(prev ? { prev } : {}) };
+        const first = visit === 1;
+        const resume = n.fresh ? null : n.id === g.start && first ? undefined : (sessions[n.id] ?? null);
+        const model = n.agent ? models[n.agent] : undefined;
+        const out = await send(stepPrompt(g, n, ctx), { mode: n.readOnly ? "ask" : workMode, agent: n.agent, ...(resume !== undefined ? { resume } : {}), ...(model ? { model } : {}) });
+        if (out.sessionId) {
+          sessions[n.id] = out.sessionId;
+          if (n.id === g.start || (!homeSet && g.nodes.find((x) => x.id === g.start)?.kind !== "agent")) {
+            home = out.sessionId;
+            homeSet = true;
+          }
+        }
+        threadHooks.update(key.root, key.thread, () => ({ sessionId: home }));
+        const verdict = verdictIn(out.lastText, n.verdict);
+        r = { kind: "agent", ok: out.ok, stopped: out.stopped || stopped(), ...(verdict ? { verdict } : {}) };
+        const fails = !r.stopped && out.ok && (verdict === "fail" || (!verdict && g.edges.some((e) => e.from === n.id && e.when !== "always")));
+        if (fails) divider(n, visit, "failed", "asked for changes");
+        const file = n.writes && g.handoff ? writesIn(n.writes, visit) : undefined;
+        if (file) written = noteWritten(written, file, n.label, visit);
+        prev = { label: n.label, kind: "agent", outcome: verdict === "pass" ? "passed" : fails ? "failed" : "finished", text: out.lastText ?? "", ...(file ? { file } : {}) };
+      } else if (n.kind === "script") {
+        divider(n, visit, "check", `checking ${n.script}…`);
+        const res = await runCheckScript(n.script);
+        r = { kind: "script", code: res.code, stopped: res.stopped || stopped() };
+        if (res.code !== 0 && !r.stopped) divider(n, visit, "failed", `failed (exit ${res.code ?? "?"})`);
+        prev = { label: n.label, kind: "script", outcome: res.code === 0 ? "passed" : "failed", text: res.log };
+      } else if (n.kind === "human") {
+        const id = `cp-${Date.now().toString(36)}-${visit}`;
+        divider(n, visit, "wait", "waiting for you");
+        add({ kind: "checkpoint", id, step: n.label, text: n.instructions, state: "waiting" });
+        const answer = await new Promise<{ approved?: boolean; text?: string; stopped?: boolean }>((ok) => {
+          waiting = ok;
+          useLoop.setState({ checkpoint: id });
+          if (stopped()) ok({ stopped: true });
+        });
+        waiting = undefined;
+        useLoop.setState({ checkpoint: undefined });
+        const text = answer.text ?? "";
+        threadHooks.update(key.root, key.thread, (s) => ({ items: s.items.map((it) => (it.kind === "checkpoint" && it.id === id ? { ...it, state: answer.stopped ? "skipped" : answer.approved ? "approved" : "changes", ...(text ? { reply: text } : {}) } : it)) }));
+        r = { kind: "human", approved: !!answer.approved, stopped: !!answer.stopped || stopped() };
+        if (!r.stopped) {
+          divider(n, visit, answer.approved ? "approved" : "failed", answer.approved ? "approved" : "asked for changes");
+          notes.push({ at: n.label, approved: !!answer.approved, text });
+          prev = { label: n.label, kind: "human", outcome: answer.approved ? "approved" : "asked for changes", text };
+        }
+      } else r = { kind: "stop" };
+      action = graphNext(g, state, stopped() ? { kind: "stop" } : r);
+    }
+    add({ kind: "loop", iteration: Object.values(state.visits).reduce((x, y) => x + y, 0), max: g.max, phase: action.phase, detail: endText(g, state, action) });
+    return true;
+  } finally {
+    threadHooks.update(key.root, key.thread, () => ({ sessionId: home }));
+    useAgent.setState({ loopRun: undefined });
+    useLoop.setState({ running: false, stopRequested: false, checkpoint: undefined });
+    waiting = undefined;
     bound = undefined;
   }
 }

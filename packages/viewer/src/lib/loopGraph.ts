@@ -21,6 +21,7 @@ export const LOG_LINES = 150;
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 export const LOOP_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const VERDICT_WORD_RE = /^[A-Z][A-Z ]{0,23}$/;
+// oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const CONTROL = /[\0-\x1f\x7f]/;
 const AGENT_RE = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 
@@ -268,7 +269,11 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
     const reached = new Set([start.id]);
     for (let grew = true; grew; ) {
       grew = false;
-      for (const e of g.edges) if (reached.has(e.from) && !reached.has(e.to)) (reached.add(e.to), (grew = true));
+      for (const e of g.edges)
+        if (reached.has(e.from) && !reached.has(e.to)) {
+          reached.add(e.to);
+          grew = true;
+        }
     }
     for (const n of g.nodes) if (!reached.has(n.id)) out.push({ level: "warning", node: n.id, message: "Can't be reached from the start." });
   }
@@ -288,10 +293,18 @@ export function arrangeLoop(g: LoopGraph): LoopGraph {
   while (queue.length) {
     const id = queue.shift()!;
     order.push(id);
-    for (const e of outOf(g, id)) if (!layer.has(e.to) && nodeOf(g, e.to)) (layer.set(e.to, layer.get(id)! + 1), queue.push(e.to));
+    for (const e of outOf(g, id))
+      if (!layer.has(e.to) && nodeOf(g, e.to)) {
+        layer.set(e.to, layer.get(id)! + 1);
+        queue.push(e.to);
+      }
   }
   let next = layer.size ? Math.max(...layer.values()) + 1 : 0;
-  for (const n of g.nodes) if (!layer.has(n.id)) (layer.set(n.id, next++), order.push(n.id));
+  for (const n of g.nodes)
+    if (!layer.has(n.id)) {
+      layer.set(n.id, next++);
+      order.push(n.id);
+    }
   const row = new Map<number, number>();
   const pos = new Map<string, { x: number; y: number }>();
   for (const id of order) {

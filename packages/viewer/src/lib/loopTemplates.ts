@@ -1,0 +1,175 @@
+import type { LoopEdge, LoopGraph, LoopNode } from "@rae/schema";
+import type { EntryForm } from "./agentLibrary.ts";
+import { arrangeLoop, newLoop } from "./loopGraph.ts";
+
+/*
+ * Templates for New loop… (the Library's Loops tab): the owner's two pipelines (the idea-pipeline and
+ * review-loop skills) and the goal's small example, as data; and the roles they need (TEMPLATE_ROLES),
+ * created in .claude/agents only with the user's consent, never over an existing file.
+ * Simplified on purpose (spec §5): steps the skills run in parallel run one after another; the handoff
+ * folder is inside the project; the templates end at an opened PR and never merge.
+ */
+
+export interface TemplateRole {
+  name: string;
+  description: string;
+  model?: string;
+  prompt: string;
+}
+
+const FILE_ONLY = "Write only your handoff file; change no project file.";
+const OWN_SERVER = "When you need the running app, start your own dev server on a free port and stop it (by its PID) before you finish.";
+
+export const TEMPLATE_ROLES: TemplateRole[] = [
+  { name: "inventor", model: "fable", description: "Writes the feature spec: MVP features with acceptance criteria, a budget and a cut order.", prompt: `You are the inventor. Turn the goal into a full spec a developer can build in one PR (about 3,000 lines): a summary, MVP features F0..Fn (story, placement, data flow, files, numbered acceptance criteria), LATER, schema / API, test plan, risks. F0 is a test harness so every criterion is checkable headlessly. Compare with the market leaders. Verify every library claim against the real .d.ts. From round 2, answer the latest review item by item in "Responses to review" (FIXED / DISAGREE + reason).` },
+  { name: "idea-reviewer", model: "opus", description: "Reviews a spec against the goal and the code, and decides its open questions.", prompt: `You are the idea reviewer. Check that the spec covers every part of the goal, that every code or SDK claim is true (cite file:line), that it fits the budget, that its criteria are testable, that it adds no security regression (new write endpoints need path containment, name validation, symlink refusal, the existing API gates) and no duplicate UI. Decide open questions yourself and list binding developer amendments. Put the verdict line first in your file too. From round 2, check only earlier items and new claims. ${FILE_ONLY}` },
+  { name: "designer", model: "opus", description: "Designs the UI in the real app: placement, components, states, copy, keyboard, a11y.", prompt: `You are the designer. Run the real app and screenshot it. Write placement, design-system components, states, copy, tokens, motion, keyboard (check the keymap for conflicts) and a11y, plus binding amendments D1..Dn that add no scope; for live UI a calm budget. Publish a page with the mockups when a tool for that is available and put its link first in your file; otherwise list the screenshots. ${OWN_SERVER} ${FILE_ONLY}` },
+  { name: "developer", model: "opus", description: "Implements the spec: F0 first, then the headline; tests, typecheck and lint clean.", prompt: `You are the developer. Precedence: spec < reviewer amendments < design < owner feedback. Build F0 first, then the headline, never cutting it. Unit tests for every pure module and endpoint rule, an e2e driven by the harness; typecheck, lint and tests clean. Logical commits, never push. On a fix round, reproduce each bug first, fix the root cause, and add a test that fails before and passes after. Verify a reported bug before fixing it. ${OWN_SERVER}` },
+  { name: "code-reviewer", model: "opus", description: "Reviews the diff for bugs before the tester starts.", prompt: `You are the code reviewer. Read git diff origin/main..HEAD and the dev report, run typecheck, lint and the unit tests yourself, and look for wrong logic, unhandled errors, missing checks, races, security gaps and spec / design mismatches. List blocker / should-fix / nit with file:line. In round 1, ask for changes for blockers or should-fix items; later only for blockers. ${FILE_ONLY}` },
+  { name: "tester", model: "opus", description: "Tests the real app headlessly with real keystrokes and reports PASS / FAIL with evidence.", prompt: `You are the tester. Write your own Playwright scripts against a scratch copy, with real keystrokes and clicks (never dispatch or insertText). Cover every acceptance criterion, security with curl and regressions; reproduce each bug twice. Report PASS / FAIL per item with the exact observed text, and bugs ranked with repro steps. Ask for changes when there is a bug. ${OWN_SERVER} ${FILE_ONLY}` },
+  { name: "implementation-reviewer", model: "opus", description: "Reviews the finished diff and writes the owner's summary and the PR body.", prompt: `You are the implementation reviewer. Review git diff origin/main..HEAD for correctness, security, parity between the servers, the project's rules and conformance to the spec and design (blocker / should-fix / nit with file:line). Then write a Summary for the owner and the PR body with the final test numbers. Ask for changes for blockers or should-fix items. ${FILE_ONLY}` },
+  { name: "pm", description: "Product review against the market leaders; decides whether another iteration is needed.", prompt: `You are the PM. In a review, compare the target with the market leaders (VS Code, WebStorm or the closest) and say what is missing or worse: a ranked list of must-fix, should and nice-to-have, under 300 words; don't read the other reviewers' files. In a verdict, list must-fix items only and up to 8 follow-ups. When told this is the last allowed round, only regressions or broken core behaviour block. ${FILE_ONLY}` },
+  { name: "business-reviewer", description: "Reviews user value and what matters for adoption.", prompt: `You are the business reviewer. Look at user value and what matters for adoption: a ranked list of must-fix, should and nice-to-have, under 300 words. Don't read the other reviewers' files. ${FILE_ONLY}` },
+  { name: "performance-reviewer", description: "Reviews latency, request counts and caps, measuring where it can.", prompt: `You are the performance reviewer. Look at latency, request counts and caps, and measure where you can: a ranked list of must-fix, should and nice-to-have, under 300 words. Don't read the other reviewers' files. ${OWN_SERVER} ${FILE_ONLY}` },
+];
+
+type Agent = Extract<LoopNode, { kind: "agent" }>;
+const agent = (id: string, role: string, instructions: string, extra: Partial<Agent> = {}): LoopNode => ({ id, kind: "agent", label: id, agent: role, instructions, x: 0, y: 0, ...extra });
+const human = (id: string, instructions: string): LoopNode => ({ id, kind: "human", label: id, instructions, x: 0, y: 0 });
+const END: LoopNode = { id: "done", kind: "end", label: "done", x: 0, y: 0 };
+/** Connections from `[from, to, when?, max?]`. */
+const wire = (list: [string, string, LoopEdge["when"]?, number?][]): LoopEdge[] => list.map(([from, to, when = "always", max], i) => ({ id: `c${i + 1}`, from, to, when, ...(max ? { max } : {}) }));
+const SETUP = (handoff: string, more: string) =>
+  `Read the repo's skills (.claude/skills) and the code for the task's area. Check the branch is from the latest main and install the dependencies. Create the folder ${handoff} and add the line \`.handoff/\` to the file printed by \`git rev-parse --git-path info/exclude\` if it isn't there yet; never touch .gitignore. ${more}`;
+
+function ideaPipeline(name: string): LoopGraph {
+  const h = ".handoff/idea-pipeline";
+  return {
+    ...newLoop(name),
+    description: "Idea to PR: inventor ↔ idea reviewer, owner checkpoints, designer, developer ↔ code reviewer, tester, fix rounds, implementation reviewer, PR.",
+    handoff: h,
+    start: "setup",
+    nodes: [
+      agent("setup", "", SETUP(h, "Report in five lines.")),
+      agent("inventor", "inventor", "Write the full spec for the task (see your role). From round 2, answer the latest review in a \"Responses to review\" section.", { fresh: true, writes: "spec-v{round}.md" }),
+      agent("idea-review", "idea-reviewer", "Review the latest spec in the handoff folder against the task and the code. Put the verdict line first in your file too.", { fresh: true, writes: "review-v{round}.md", verdict: { pass: "APPROVED", fail: "NEEDS CHANGES" } }),
+      human("checkpoint-1", "The idea is approved by the reviewer. Read the latest spec and review in the handoff folder. Approve to start the design, or say what must change."),
+      agent("designer", "designer", "Design the feature in the real app (see your role).", { fresh: true, writes: "design.md" }),
+      human("checkpoint-2", "Read design.md (and its page, if linked). Approve to start the developer, or say what must change."),
+      agent("developer", "developer", "Build the feature from the spec, the review's amendments and the design (see your role). On a later round, fix the code review's blockers and should-fix items, a fails-first test per bug.", { writes: "dev-report.md" }),
+      agent("code-review", "code-reviewer", "Review the developer's diff and dev report (see your role).", { fresh: true, writes: "code-review.md" }),
+      agent("tester", "tester", "Test every acceptance criterion in the real app (see your role).", { fresh: true, writes: "test-report.md" }),
+      agent("fix", "developer", "Fix round: reproduce each bug in the test report or review first, fix the root cause, add a test that fails before and passes after. Append to the dev report.", { writes: "dev-report.md" }),
+      agent("recheck", "tester", "Re-check: run the original repros twice, a regression sweep, and the \"fails before\" claim for two bugs in a separate worktree. Append to the test report.", { fresh: true, writes: "test-report.md" }),
+      agent("impl-review", "implementation-reviewer", "Review the whole diff; end with the Summary for the owner and the PR body with the final test numbers (see your role).", { fresh: true, writes: "impl-review.md" }),
+      agent("open-pr", "", "Merge the latest origin/main, run the tests again, push the branch and open the PR with the Summary and the test evidence; assign the owner. Never merge."),
+      END,
+    ],
+    edges: wire([
+      ["setup", "inventor"],
+      ["inventor", "idea-review"],
+      ["idea-review", "checkpoint-1", "pass"],
+      ["idea-review", "inventor", "fail", 2],
+      ["checkpoint-1", "designer", "pass"],
+      ["checkpoint-1", "inventor", "fail"],
+      ["designer", "checkpoint-2"],
+      ["checkpoint-2", "developer", "pass"],
+      ["checkpoint-2", "designer", "fail"],
+      ["developer", "code-review"],
+      ["code-review", "developer", "fail", 2],
+      ["code-review", "tester"],
+      ["tester", "fix", "fail"],
+      ["tester", "impl-review"],
+      ["fix", "recheck"],
+      ["recheck", "fix", "fail", 1],
+      ["recheck", "impl-review"],
+      ["impl-review", "fix", "fail", 1],
+      ["impl-review", "open-pr"],
+      ["open-pr", "done"],
+    ]),
+  };
+}
+
+function reviewLoop(name: string): LoopGraph {
+  const h = ".handoff/review-loop";
+  return {
+    ...newLoop(name),
+    description: "PM, business and performance reviews, developer, tester, PM verdict; up to 4 iterations, then a PR.",
+    handoff: h,
+    start: "setup",
+    nodes: [
+      agent("setup", "", SETUP(h, "Reproduce the starting point in the real app and note the root cause."), { writes: "start.md" }),
+      agent("pm-review", "pm", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-pm.md" }),
+      agent("business-review", "business-reviewer", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-business.md" }),
+      agent("performance-review", "performance-reviewer", "Review the task's area (see your role). Don't read the other reviewers' files.", { fresh: true, writes: "review-performance.md" }),
+      agent("developer", "developer", 'Merge the three reviews and the PM\'s last verdict. Verify a reported bug before fixing it. Fix all must-fix items and the best should-items, a unit test per fix; run the tests, typecheck and lint; commit as "<area>, iteration N: …".', { writes: "dev-notes.md" }),
+      agent("tester", "tester", "Drive the real app headlessly with real keystrokes: PASS / FAIL per changed item with the exact observed text. Re-test the starting point. Change no project file.", { fresh: true, writes: "test-report.md" }),
+      agent("pm-verdict", "pm", "Give the verdict on this iteration: must-fix items only, and up to 8 follow-ups (see your role).", { fresh: true, writes: "verdict.md", verdict: { pass: "DONE", fail: "NOT DONE" } }),
+      agent("finish", "", "Run the full test suite, the e2e smoke test and lint. Push the branch and open a PR: what changed, how it was tested, the follow-ups. Never merge."),
+      END,
+    ],
+    edges: wire([
+      ["setup", "pm-review"],
+      ["pm-review", "business-review"],
+      ["business-review", "performance-review"],
+      ["performance-review", "developer"],
+      ["developer", "tester"],
+      ["tester", "pm-verdict"],
+      ["pm-verdict", "pm-review", "fail", 3],
+      ["pm-verdict", "finish"],
+      ["finish", "done"],
+    ]),
+  };
+}
+
+function devReviewTest(name: string, scripts: readonly string[]): LoopGraph {
+  const script = scripts.includes("test") ? "test" : scripts.includes("typecheck") ? "typecheck" : (scripts[0] ?? "test");
+  return {
+    ...newLoop(name),
+    description: "The developer, the built-in reviewer and your test script.",
+    start: "developer",
+    nodes: [agent("developer", "", "Do the task."), agent("reviewer", "reviewer", "Review the developer's changes.", { readOnly: true, fresh: true }), { id: "tester", kind: "script", label: "tester", script, x: 0, y: 0 }, END],
+    edges: wire([
+      ["developer", "reviewer"],
+      ["reviewer", "tester", "pass"],
+      ["reviewer", "developer", "fail"],
+      ["tester", "developer", "fail"],
+      ["tester", "done", "pass"],
+    ]),
+  };
+}
+
+export type TemplateId = "empty" | "idea-pipeline" | "review-loop" | "dev-review-test";
+export const TEMPLATES: { id: TemplateId; label: string; summary: string; make: (name: string, scripts: readonly string[]) => LoopGraph }[] = [
+  { id: "empty", label: "Empty", summary: "No steps yet: draw your own.", make: (name) => newLoop(name) },
+  { id: "idea-pipeline", label: "Idea pipeline", summary: "13 steps, 2 checkpoints: inventor ↔ idea reviewer, designer, developer ↔ code reviewer, tester, fix rounds, implementation reviewer, PR. Steps run one after another.", make: (n) => arrangeLoop(ideaPipeline(n)) },
+  { id: "review-loop", label: "Review loop", summary: "8 steps: PM, business and performance reviews, developer, tester, PM verdict; up to 4 iterations, then a PR. Steps run one after another.", make: (n) => arrangeLoop(reviewLoop(n)) },
+  { id: "dev-review-test", label: "Developer → reviewer → tester", summary: "3 steps: the developer, the built-in reviewer and your test script.", make: (n, s) => arrangeLoop(devReviewTest(n, s)) },
+];
+
+/** The template roles a graph uses that aren't usable Library agents, in the order the steps use them. */
+export function missingRoles(g: LoopGraph, agents: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const n of g.nodes) if (n.kind === "agent" && n.agent && !agents.includes(n.agent) && TEMPLATE_ROLES.some((r) => r.name === n.agent) && !out.includes(n.agent)) out.push(n.agent);
+  return out;
+}
+export const roleForm = (r: TemplateRole): EntryForm => ({ kind: "agent", create: true, name: r.name, description: r.description, prompt: r.prompt, ...(r.model ? { model: r.model } : {}) });
+
+/**
+ * Creates the missing roles one after another (A27). What decides success is the Library read again
+ * afterwards, not a save's status: a 409 is "already exists" only if the role is there now.
+ */
+export async function createRoles(names: string[], deps: { save: (f: EntryForm) => Promise<void>; reload: () => Promise<readonly string[]> }): Promise<{ name: string; message: string }[]> {
+  const errors: Record<string, string> = {};
+  for (const name of names) {
+    const role = TEMPLATE_ROLES.find((r) => r.name === name);
+    if (!role) continue;
+    try {
+      await deps.save(roleForm(role));
+    } catch (e) {
+      errors[name] = (e as Error).message;
+    }
+  }
+  const agents = await deps.reload();
+  return names.filter((n) => !agents.includes(n)).map((name) => ({ name, message: errors[name] ?? "not created" }));
+}

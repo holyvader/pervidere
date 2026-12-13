@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentConversationRecord } from "@rae/schema";
-import { fromRecord, keptLanes, type Lane, LANE_ITEMS_KEPT, LANE_TEXT_KEPT, sendLane, toRecord, turnRunning, useAgent } from "../src/lib/agent.ts";
-import { BUSY, groupClosing, laneActivity, lanePool, laneStatus, outsideText } from "../src/lib/agentLoop.ts";
+import { fromRecord, keptLanes, type Lane, LANE_ITEMS_KEPT, LANE_TEXT_KEPT, sendLane, threadHooks, toRecord, turnRunning, useAgent } from "../src/lib/agent.ts";
+import type { LoopEdge, LoopGraph, LoopNode } from "@rae/schema";
+import { BUSY, groupClosing, laneActivity, lanePool, laneStatus, outsideText, runGraph, useLoop } from "../src/lib/agentLoop.ts";
 import { threadState } from "../src/lib/threads.ts";
 
 /** F3 / F4: the branches' pool, the closing words, lanes as kept, statuses. */
@@ -133,5 +134,108 @@ describe("code-review fixes (runner)", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+});
+
+/** runGraph on a group of two branches, lanes answered by `lanes` (by lane name), the dev step faked. */
+async function runGroupWith(lanes: Record<string, (init: RequestInit) => Promise<Response>>, hooks: { update?: typeof threadHooks.update } = {}) {
+  const realFetch = globalThis.fetch;
+  const real = { key: threadHooks.key, update: threadHooks.update, send: useAgent.getState().send };
+  const enc = new TextEncoder();
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    if (url === "/api/agent/stop") return new Response(JSON.stringify({ stopped: true }));
+    if (url === "/api/agent") {
+      const body = JSON.parse(String(init.body)) as { lane?: string };
+      const f = body.lane ? lanes[body.lane] : undefined;
+      if (f) return f(init);
+    }
+    return new Response("{}", { status: 404 });
+  }) as unknown as typeof fetch;
+  threadHooks.key = () => ({ root: "/pr", thread: "main" });
+  if (hooks.update) threadHooks.update = hooks.update;
+  real.update("/pr", "main", () => ({ items: [], lanes: {}, running: false }));
+  useAgent.setState({ send: async () => ({ ok: true, stopped: false, lastText: "done" }) });
+  useLoop.setState({ running: false, stopRequested: false });
+  const node = (id: string, extra: object): LoopNode => ({ id, label: id, x: 0, y: 0, ...extra }) as LoopNode;
+  const edge = (id: string, from: string, to: string): LoopEdge => ({ id, from, to, when: "always" });
+  const g: LoopGraph = {
+    version: 2,
+    name: "t",
+    max: 5,
+    layout: "LR",
+    start: "dev",
+    nodes: [node("dev", { kind: "agent", agent: "", instructions: "" }), node("g", { kind: "parallel", join: "all" }), node("r1", { kind: "agent", agent: "", instructions: "", group: "g", readOnly: true }), node("r2", { kind: "agent", agent: "", instructions: "", group: "g", readOnly: true }), node("end", { kind: "end" })],
+    edges: [edge("e1", "dev", "g"), edge("e2", "g", "end")],
+  };
+  try {
+    let error: unknown;
+    await runGraph(g, "task").catch((e) => (error = e));
+    const st = threadHooks.get("/pr", "main");
+    const lane = (id: string) => Object.entries(st.lanes ?? {}).find(([k]) => k.endsWith(`/${id}`))?.[1];
+    const ends = st.items.filter((it) => it.kind === "loop");
+    return { st, lane, last: ends.at(-1) as { detail?: string; phase?: string } | undefined, error };
+  } finally {
+    globalThis.fetch = realFetch;
+    threadHooks.key = real.key;
+    threadHooks.update = real.update;
+    useAgent.setState({ send: real.send });
+  }
+}
+const stream = (events: object[]) => new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
+const broke = async () => stream([{ type: "result", ok: false, text: "broke", costUsd: 0 }, { type: "done" }]);
+const fine = async () => stream([{ type: "text", text: "ok" }, { type: "result", ok: true, text: "ok", costUsd: 0 }, { type: "done" }]);
+
+describe("code-review fixes (the group)", () => {
+  test("S2 a sibling refused (429) after fail-fast is stopped, and the end names the real culprit", async () => {
+    const { lane, last } = await runGroupWith({
+      r1: async () => {
+        await new Promise((r) => setTimeout(r, 30));
+        return new Response(JSON.stringify({ error: "busy" }), { status: 429 });
+      },
+      r2: broke,
+    });
+    expect(lane("r1")?.state).toBe("stopped");
+    expect(lane("r2")?.state).toBe("failed");
+    expect(last?.detail).toContain('"r2"');
+  });
+
+  test("nit 2 an error before a branch's turn starts reads as failed, with its message", async () => {
+    const real = threadHooks.update;
+    let thrown = false;
+    const { lane, last } = await runGroupWith(
+      { r1: fine, r2: fine },
+      {
+        update: (root, thread, fn) =>
+          real(root, thread, (s) => {
+            const patch = fn(s);
+            const r1 = Object.entries(patch.lanes ?? {}).find(([k]) => k.endsWith("/r1"))?.[1];
+            if (!thrown && r1?.state === "working") {
+              thrown = true;
+              throw new Error("no prompt");
+            }
+            return patch;
+          }),
+      },
+    );
+    expect(lane("r1")).toMatchObject({ state: "failed", error: "no prompt" });
+    expect(last?.detail).toContain('"r1"');
+  });
+
+  test("nit 1 a throw after the group started still ends it: not running, the block done", async () => {
+    const real = threadHooks.update;
+    const { st, error } = await runGroupWith(
+      { r1: fine, r2: fine },
+      {
+        update: (root, thread, fn) =>
+          real(root, thread, (s) => {
+            const patch = fn(s);
+            if (patch.items?.some((it) => it.kind === "loop" && it.close)) throw new Error("store broke");
+            return patch;
+          }),
+      },
+    );
+    expect((error as Error | undefined)?.message).toBe("store broke");
+    expect(st.running).toBe(false);
+    expect(st.items.find((it) => it.kind === "parallel")).toMatchObject({ state: "done" });
   });
 });

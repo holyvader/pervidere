@@ -489,6 +489,9 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
           rmSync(patch, { force: true });
         }
       } else notes.push(changed.length ? "Nothing was merged" : "Nothing to merge: the steps changed nothing");
+      // a subfolder project: what landed in the repository beyond the project's folder is said (code review S5)
+      const beyond = [...new Set([...out.values()].filter((o) => o.outcome === "merged").flatMap((o) => o.outside ?? []))];
+      if (beyond.length) notes.push(`Also changed outside this project's folder: ${beyond.slice(0, 5).join(", ")}${beyond.length > 5 ? ` and ${beyond.length - 5} more` : ""}`);
     }
     // handoff files (git-ignored, so never in the merge): copied back for every lane that writes one
     if (action === "merge" && f.handoff)

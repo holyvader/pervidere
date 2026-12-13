@@ -588,6 +588,7 @@ describe("forks: code-review fixes (B1, S1, S2, S3, S5, S6, N1, N2, N3, N5)", ()
     writeFileSync(join(d, "x.txt"), "X\n");
     const out = await finishFork(ctx, app, f.id, "merge");
     expect(out.fork.lanes[0]).toMatchObject({ outcome: "merged", files: ["x.txt"], outside: ["lib.txt"] });
+    expect(out.note).toBe("Also changed outside this project's folder: lib.txt");
   });
 
   test("S6 a lane copy that isn't a worktree any more: discard still closes; merge loses it with a note and merges the rest", async () => {

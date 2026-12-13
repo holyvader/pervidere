@@ -23,6 +23,8 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `quit` to the sidecar's stdin and kills it 400 ms later (a closed stdin also makes it stop its
   scripts). The page gets **nothing from Electron**: no preload, `contextIsolation` + `sandbox`, the
   window stays on the sidecar (127.0.0.1) and the loading page, only http(s) links open in the browser.
+  `will-navigate` pins the main frame only, so plugin code must never run in a document, only in the
+  worker inside the plugin's sandboxed iframe (viewer lib/pluginHost.ts).
   The menu is its own (app, Edit, Window; Develop → Web Inspector ⌥⌘I only from source): Electron's
   default menu has Toggle Developer Tools and zoom shortcuts that would take ⌘+ / ⌘- from the diagram.
 - `packages/desktop/package.ts` — `@electron/packager`: `React App Explorer.app` (bundle id

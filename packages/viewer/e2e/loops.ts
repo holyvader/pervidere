@@ -513,7 +513,7 @@ try {
   await page.waitForTimeout(400);
   await selectStep("work");
   check((await inspector().getByRole("combobox", { name: "Role" }).locator("option:checked").innerText()) === "helper (missing)" && (await dialog().locator('.react-flow__node[data-id="work"] .rae-loop-step__problem').count()) === 1, "F4.6 a deleted role: \"missing\" in the select and a problem mark");
-  await dialog().getByRole("button", { name: "Run" }).click();
+  await dialog().getByRole("button", { name: "Run", exact: true }).click();
   await page.waitForTimeout(400);
   check(/Can't run: /.test(await statusText(/Can't run/)) && (await L<any[]>("L.agent.getState().items")).some((i) => i.kind === "note" && /step "work": Missing role "helper"/.test(i.text)), "F4.6 Run is refused with a note naming the step");
   // F4.5 Edit role disabled while a turn runs
@@ -702,7 +702,7 @@ try {
   await dialog().waitFor();
   await page.waitForTimeout(500);
   check(readdirSync(join(proj, ".claude", "agents")).length === agentsBefore && (await dialog().locator(".rae-loop-step__line[data-missing]").count()) === 5, "F11.7 unchecked: no file; 5 steps show a missing role");
-  await dialog().getByRole("button", { name: "Run" }).click();
+  await dialog().getByRole("button", { name: "Run", exact: true }).click();
   await page.waitForTimeout(400);
   check(/Can't run/.test(await statusText(/Can't run/)), "F11.7 Run is refused");
   await dialog().getByRole("button", { name: "Create missing roles (4)" }).click();

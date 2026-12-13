@@ -3,7 +3,8 @@ import type { LoopGraph } from "@rae/schema";
 import { applyNodeChanges, Background, BackgroundVariant, type Connection, MarkerType, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { useEffect, useMemo, useState } from "react";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
-import { edgeAria, nodeAria, whenWords } from "../../lib/loopGraph.ts";
+import { branchesOf, groupOf, groupSize, joinChip, edgeAria, nodeAria, whenWords } from "../../lib/loopGraph.ts";
+import { GroupNode, type GroupFlowNode } from "./GroupNode.tsx";
 import { LoopEdge, type LoopFlowEdge } from "./LoopEdge.tsx";
 import { StepNode, type StepFlowNode } from "./StepNode.tsx";
 
@@ -13,7 +14,9 @@ import { StepNode, type StepFlowNode } from "./StepNode.tsx";
  * rebuilt with `selected` from it; local node state only keeps drag positions and measurements.
  */
 
-const nodeTypes = { step: StepNode };
+// a group is type "parallel", never React Flow's built-in "group" (A13)
+const nodeTypes = { step: StepNode, parallel: GroupNode };
+type FlowNode = StepFlowNode | GroupFlowNode;
 const edgeTypes = { loop: LoopEdge };
 const FIT = { padding: 0.15, minZoom: 0.6, maxZoom: 1 };
 
@@ -27,16 +30,21 @@ function Canvas({ graph, info }: { graph: LoopGraph; info: CanvasInfo }) {
   const colorMode = useColorMode();
   const selected = useLoopEditor((s) => s.selected);
   const { fitView } = useReactFlow();
-  const built = useMemo<StepFlowNode[]>(
+  const built = useMemo<FlowNode[]>(
     () =>
-      graph.nodes.map((n) => ({
-        id: n.id,
-        type: "step",
-        position: { x: n.x, y: n.y },
-        selected: n.id === selected,
-        ariaLabel: nodeAria(graph, n),
-        data: { step: n, layout: graph.layout, start: graph.start === n.id, ...(n.kind === "agent" && info.models[n.agent] ? { model: info.models[n.agent] } : {}), ...(info.missing.has(n.id) ? { missing: true } : {}), ...(info.problems.has(n.id) ? { problem: info.problems.get(n.id) } : {}) },
-      })),
+      // a parent comes before its children (A13); branches are placed by their frame (D4)
+      [...graph.nodes.filter((n) => !groupOf(graph, n.id)), ...graph.nodes.filter((n) => groupOf(graph, n.id))].map((n): FlowNode => {
+        const common = { id: n.id, position: { x: n.x, y: n.y }, selected: n.id === selected, ariaLabel: nodeAria(graph, n) };
+        const problem = info.problems.has(n.id) ? { problem: info.problems.get(n.id) } : {};
+        if (n.kind === "parallel") return { ...common, type: "parallel", data: { step: n, chip: joinChip(graph, n), layout: graph.layout, ...groupSize(branchesOf(graph, n.id).length, graph.layout), ...problem } };
+        const grp = groupOf(graph, n.id);
+        return {
+          ...common,
+          type: "step",
+          ...(grp ? { parentId: grp.id, extent: "parent" as const, draggable: false } : {}),
+          data: { step: n, layout: graph.layout, start: graph.start === n.id, ...(grp ? { branch: true } : {}), ...(n.kind === "agent" && info.models[n.agent] ? { model: info.models[n.agent] } : {}), ...(info.missing.has(n.id) ? { missing: true } : {}), ...problem },
+        };
+      }),
     [graph, selected, info],
   );
   // local nodes keep React Flow's measurements and the drag in progress; re-synced during render
@@ -63,7 +71,7 @@ function Canvas({ graph, info }: { graph: LoopGraph; info: CanvasInfo }) {
       };
     });
   }, [graph]);
-  const onNodesChange = (changes: NodeChange<StepFlowNode>[]) => {
+  const onNodesChange = (changes: NodeChange<FlowNode>[]) => {
     const ed = useLoopEditor.getState();
     for (const c of changes) {
       if (c.type === "select" && c.selected) ed.select(c.id);
@@ -72,7 +80,8 @@ function Canvas({ graph, info }: { graph: LoopGraph; info: CanvasInfo }) {
     }
     setNodes((ns) => applyNodeChanges(changes.filter((c) => c.type !== "select"), ns));
   };
-  const valid = (c: Connection | LoopFlowEdge) => c.source !== c.target && !graph.edges.some((e) => e.from === c.source && e.to === c.target) && graph.nodes.find((n) => n.id === c.source)?.kind !== "end";
+  // a group is connected, never a step inside it (P5)
+  const valid = (c: Connection | LoopFlowEdge) => c.source !== c.target && !groupOf(graph, c.source) && !groupOf(graph, c.target) && !graph.edges.some((e) => e.from === c.source && e.to === c.target) && graph.nodes.find((n) => n.id === c.source)?.kind !== "end";
   // the layout direction changed or the steps were arranged: fit again once the glide is under way
   const shape = `${graph.layout}:${graph.nodes.length}`;
   useEffect(() => {
@@ -84,7 +93,7 @@ function Canvas({ graph, info }: { graph: LoopGraph; info: CanvasInfo }) {
       <EmptyState title="No steps" description="Add a step with the toolbar. The first one is the start. Connect steps by dragging from a step's edge, or with Add connection in the step's panel." />
     );
   return (
-    <ReactFlow<StepFlowNode, LoopFlowEdge>
+    <ReactFlow<FlowNode, LoopFlowEdge>
       className="rae-loop-flow"
       colorMode={colorMode}
       proOptions={{ hideAttribution: true }}

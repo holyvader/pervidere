@@ -43,3 +43,14 @@
 .rae-loop-chip[data-when="fail"] { color: var(--chakra-colors-diff-removed-fg); }
 .rae-loop-chip[data-selected] { border-color: var(--sel); }
 .rae-loop-chip b { color: var(--chakra-colors-fg); font-weight: 600; padding-left: 4px; margin-left: 4px; border-left: 1px solid var(--chakra-colors-border); }
+
+/* A parallel group's frame (D3): its size comes from its branches; the branches are its child nodes. */
+.rae-loop-group { position: relative; box-sizing: border-box; padding: 6px 12px 12px; background: var(--chakra-colors-bg-subtle); border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 12px; color: var(--chakra-colors-fg); }
+.rae-loop-group__head { display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: 600; min-width: 0; }
+.rae-loop-group__head svg { flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.rae-loop-group__name, .rae-loop-group__chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rae-loop-group__chip { font: 11px var(--chakra-fonts-body); line-height: 16px; color: var(--chakra-colors-fg-muted); padding-left: 20px; }
+.react-flow__node:hover .rae-loop-group { border-color: var(--chakra-colors-fg-muted); }
+.react-flow__node.selected .rae-loop-group, .react-flow__node:focus-visible .rae-loop-group { border: 1.5px solid var(--sel); box-shadow: 0 0 0 3px var(--sel-ring); }
+.react-flow__node:focus-visible:not(.selected) .rae-loop-group { border-style: dashed; }
+.react-flow__node.dragging .rae-loop-group { box-shadow: var(--chakra-shadows-node-dragging); }

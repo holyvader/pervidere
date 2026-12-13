@@ -1,12 +1,12 @@
-import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, Select, SwitchField, Text, Textarea, textPx } from "@rae/design-system";
-import { IconEdit, IconRelations, IconRemove, IconWarning } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, SegmentedControl, Select, SwitchField, Text, Textarea, textPx, Tooltip } from "@rae/design-system";
+import { IconEdit, IconForward, IconParallel, IconPlus, IconRelations, IconRemove, IconWarning } from "@rae/design-system/icons";
 import type { LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
 import { useRef, useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { agentOptions, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";
 import { useLoop } from "../../lib/agentLoop.ts";
 import { reverseProblem, useLoopEditor } from "../../lib/loopEditor.ts";
-import { INSTRUCTIONS_MAX, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
+import { branchesOf, GROUP_MAX, INSTRUCTIONS_MAX, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { EntryEditor } from "../agent/Library.tsx";
 import { removeStepAndFocus } from "./removeStep.ts";
@@ -56,27 +56,41 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
   const ed = useLoopEditor.getState();
   const patch = (p: Partial<LoopNode>) => ed.patchStep(node.id, p);
   const own = problems.filter((p) => p.node === node.id);
+  const group = node.kind === "agent" && node.group ? graph.nodes.find((n) => n.id === node.group && n.kind === "parallel") : undefined;
+  const isGroup = node.kind === "parallel";
   return (
     <>
-      <PanelBar label="Step" />
-      <Flex as="form" role="form" aria-label={`Step ${node.label}`} direction="column" gap="2" p="3" onSubmit={(e) => e.preventDefault()}>
+      <PanelBar label={isGroup ? "Group" : "Step"} />
+      <Flex as="form" role="form" aria-label={`${isGroup ? "Group" : "Step"} ${node.label}`} direction="column" gap="2" p="3" onSubmit={(e) => e.preventDefault()}>
+        {group && (
+          <Flex gap="1" align="center" fontSize={textPx(12)} color="fg.muted">
+            <IconParallel size={12} />
+            <Text>Runs in parallel in</Text>
+            <Button size="xs" variant="ghost" px="1" fontFamily="mono" onClick={() => ed.select(group.id)}>
+              {group.label}
+            </Button>
+          </Flex>
+        )}
         <FormField label="Name">
           <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
         </FormField>
-        {node.kind === "agent" && <AgentFields node={node} graph={graph} editButton={editButton} onEdit={setRole} />}
+        {node.kind === "agent" && <AgentFields node={node} graph={graph} editButton={editButton} onEdit={setRole} group={group} />}
+        {node.kind === "parallel" && <GroupFields node={node} graph={graph} />}
         {node.kind === "script" && <ScriptField node={node} />}
         {node.kind === "human" && (
           <FormField label="What to ask" hint="Shown on the card when the loop pauses.">
             <Textarea size="sm" rows={4} value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />
           </FormField>
         )}
-        {node.kind !== "end" && <Connections graph={graph} node={node} />}
+        {node.kind !== "end" && !group && <Connections graph={graph} node={node} />}
         <Flex gap="2" mt="1">
-          <Button size="xs" variant="outline" disabled={node.kind === "end" || node.kind === "human" || graph.start === node.id} onClick={() => ed.setStart(node.id)}>
-            Start here
-          </Button>
+          {!group && !isGroup && (
+            <Button size="xs" variant="outline" disabled={node.kind === "end" || node.kind === "human" || graph.start === node.id} onClick={() => ed.setStart(node.id)}>
+              Start here
+            </Button>
+          )}
           <Button size="xs" variant="outline" color="diff.removed.fg" onClick={() => removeStepAndFocus(node.id)}>
-            Remove step
+            {isGroup ? "Remove group" : "Remove step"}
           </Button>
         </Flex>
         {own.length > 0 && (
@@ -118,7 +132,9 @@ function LoopForm({ graph }: { graph: LoopGraph }) {
   );
 }
 
-function AgentFields({ node, graph, editButton, onEdit }: { node: Extract<LoopNode, { kind: "agent" }>; graph: LoopGraph; editButton: React.RefObject<HTMLSpanElement | null>; onEdit: (f: FormState) => void }) {
+function AgentFields({ node, graph, editButton, onEdit, group }: { node: Extract<LoopNode, { kind: "agent" }>; graph: LoopGraph; editButton: React.RefObject<HTMLSpanElement | null>; onEdit: (f: FormState) => void; group?: LoopNode }) {
+  // a group decides only with a pass / fail connection; else its steps give no verdict (D7)
+  const decides = !group || graph.edges.some((e) => e.from === group.id && e.when !== "always");
   const lib = useLibrary((s) => s.lib);
   const root = useLibrary((s) => s.root);
   const turn = useAgent((s) => s.running);
@@ -167,12 +183,22 @@ function AgentFields({ node, graph, editButton, onEdit }: { node: Extract<LoopNo
       <FormField label="Extra instructions for this step" hint={`${node.instructions.length.toLocaleString("en-US")} / 8,000`} error={node.instructions.length > INSTRUCTIONS_MAX ? "Instructions: up to 8,000 characters." : undefined}>
         <Textarea size="sm" rows={6} fontFamily="mono" fontSize={textPx(12)} value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />
       </FormField>
-      <FormField label="Verdict words" hint="The reply ends with VERDICT: <word>. Both empty: DONE / CHANGES.">
-        <Flex gap="2">
-          <Input size="sm" aria-label="Passes on" placeholder="DONE" value={pass} onChange={(e) => words(e.target.value.toUpperCase(), fail)} />
-          <Input size="sm" aria-label="Fails on" placeholder="CHANGES" value={fail} onChange={(e) => words(pass, e.target.value.toUpperCase())} />
-        </Flex>
-      </FormField>
+      {decides ? (
+        <FormField label="Verdict words" hint="The reply ends with VERDICT: <word>. Both empty: DONE / CHANGES.">
+          <Flex gap="2">
+            <Input size="sm" aria-label="Passes on" placeholder="DONE" value={pass} onChange={(e) => words(e.target.value.toUpperCase(), fail)} />
+            <Input size="sm" aria-label="Fails on" placeholder="CHANGES" value={fail} onChange={(e) => words(pass, e.target.value.toUpperCase())} />
+          </Flex>
+        </FormField>
+      ) : (
+        <Text textStyle="caption" color="fg.muted">
+          The group waits for all its steps; no verdict is asked.
+        </Text>
+      )}
+      {group ? (
+        <BranchFiles node={node} graph={graph} />
+      ) : (
+        <>
       {/* shown while a step still writes a file, even with no handoff folder: it can always be cleared (N7) */}
       {(graph.handoff || node.writes !== undefined) && (
         <FormField label="Writes file" hint={graph.handoff ? `In ${graph.handoff}. {round} becomes the round.` : "Needs a handoff folder (set it on the loop), or clear it."}>
@@ -180,7 +206,99 @@ function AgentFields({ node, graph, editButton, onEdit }: { node: Extract<LoopNo
         </FormField>
       )}
       <SwitchField label="Can't edit files" hint="Runs read only (Ask mode). It can't write a file." checked={!!node.readOnly} onCheckedChange={(on) => patch({ readOnly: on || undefined })} />
+        </>
+      )}
       <SwitchField label="Start fresh each round" hint="A new session every round, no memory of earlier rounds." checked={!!node.fresh} onCheckedChange={(on) => patch({ fresh: on || undefined })} />
+    </>
+  );
+}
+
+/** A branch's project files (D7): read only, or writes exactly one file in the handoff folder. */
+function BranchFiles({ node, graph }: { node: Extract<LoopNode, { kind: "agent" }>; graph: LoopGraph }) {
+  const patch = (p: Partial<LoopNode>) => useLoopEditor.getState().patchStep(node.id, p);
+  const writes = node.writes !== undefined || !node.readOnly;
+  return (
+    <>
+      <FormField label="Project files" hint={writes ? `Only this file, in ${graph.handoff ?? "the handoff folder"}. {round} becomes the round. Commands can still run: they aren't confined.` : "Ask mode: reads and searches, runs no commands."}>
+        <SegmentedControl
+          label="Project files"
+          value={writes ? "writes" : "read"}
+          options={[
+            { value: "read", label: "Read only" },
+            { value: "writes", label: "Writes a file" },
+          ]}
+          onValueChange={(v) => patch(v === "read" ? { readOnly: true, writes: undefined } : { readOnly: undefined, writes: node.writes ?? `review-${node.id}.md` })}
+        />
+      </FormField>
+      {writes && (
+        <FormField label="Writes file">
+          <Input size="sm" fontFamily="mono" placeholder={`review-${node.label}.md`} value={node.writes ?? ""} onChange={(e) => patch({ writes: e.target.value.trim() || undefined })} />
+        </FormField>
+      )}
+    </>
+  );
+}
+
+/** A parallel group (D6): how it decides, its steps (up to 4), and the caption. */
+function GroupFields({ node, graph }: { node: Extract<LoopNode, { kind: "parallel" }>; graph: LoopGraph }) {
+  const ed = useLoopEditor.getState();
+  const branches = branchesOf(graph, node.id);
+  const decides = graph.edges.some((e) => e.from === node.id && e.when !== "always");
+  const full = branches.length >= GROUP_MAX;
+  const add = () => {
+    const id = ed.addBranch(node.id);
+    if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-branch-open="${CSS.escape(id)}"] button`)?.focus());
+  };
+  return (
+    <>
+      <FormField
+        label="Decides"
+        hint={decides ? "All approve: every step must approve. Any approves: one is enough. A step that gives no verdict counts as asking for changes." : 'Add an "approves" or "asks for changes" connection to make the group decide.'}
+      >
+        <SegmentedControl
+          label="Decides"
+          value={node.join}
+          options={[
+            { value: "all", label: "All approve", disabled: !decides },
+            { value: "any", label: "Any approves", disabled: !decides },
+          ]}
+          onValueChange={(v) => ed.patchStep(node.id, { join: v as "all" | "any" })}
+        />
+      </FormField>
+      <Box role="group" aria-label="Steps in this group">
+        <Flex justify="space-between" align="baseline">
+          <Label>Steps in this group</Label>
+          <Text textStyle="caption" color="fg.muted">{`${branches.length} of ${GROUP_MAX}`}</Text>
+        </Flex>
+        {branches.map((b) => (
+          <Flex key={b.id} gap="1" align="center" mt="1" cursor="pointer" onClick={() => ed.select(b.id)}>
+            <Box flex="1" minW="0">
+              <Text fontFamily="mono" fontSize={textPx(12)} truncate>
+                {b.label}
+              </Text>
+              <Text textStyle="caption" color="fg.muted" truncate>
+                {`${b.agent || "Default"} · ${b.writes !== undefined ? `writes ${b.writes}` : "read only"}`}
+              </Text>
+            </Box>
+            <span data-branch-open={b.id}>
+              <ActionIconButton label={`Open ${b.label}`} icon={<IconForward />} size="2xs" onClick={() => ed.select(b.id)} />
+            </span>
+            <span onClick={(e) => e.stopPropagation()}>
+              <ActionIconButton label={`Remove ${b.label}`} icon={<IconRemove />} size="2xs" onClick={() => ed.removeStep(b.id)} />
+            </span>
+          </Flex>
+        ))}
+        <Tooltip content={full ? "At most 4 steps run in parallel." : "Add a read-only step to this group"}>
+          <span>
+            <Button size="xs" variant="ghost" mt="1" disabled={full} onClick={add}>
+              <IconPlus size={12} /> Add step
+            </Button>
+          </span>
+        </Tooltip>
+      </Box>
+      <Text textStyle="caption" color="fg.muted">
+        These steps start together, in the same folder. None can edit project files: each is read only or writes only its own file.
+      </Text>
     </>
   );
 }
@@ -207,8 +325,8 @@ function Connections({ graph, node }: { graph: LoopGraph; node: LoopNode }) {
   const pickWhen = when && free.includes(when) ? when : (free[0] ?? "always");
   const label = (id: string) => graph.nodes.find((n) => n.id === id)?.label ?? id;
   return (
-    <Box role="group" aria-label="Connections from this step">
-      <Label>Connections from this step</Label>
+    <Box role="group" aria-label={`Connections from this ${node.kind === "parallel" ? "group" : "step"}`}>
+      <Label>{`Connections from this ${node.kind === "parallel" ? "group" : "step"}`}</Label>
       {out.map((e) => {
         const why = reverseProblem(graph, e.id);
         return (

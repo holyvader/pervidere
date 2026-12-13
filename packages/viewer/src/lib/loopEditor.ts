@@ -29,6 +29,8 @@ interface LoopEditorState {
   pane: "step" | "role";
   /** A one-line notice in the toolbar's status slot. */
   notice?: string;
+  /** A group waiting for Remove to be confirmed (D8). */
+  confirmRemove?: string;
   /** Template roles that couldn't be created (A27), shown in the dialog. */
   roleErrors?: { name: string; message: string }[];
   openLoop: (root: string, graph: LoopGraph, saved?: LoopGraph) => void;
@@ -68,8 +70,12 @@ const placeBranches = (g: LoopGraph): LoopGraph => {
 };
 const isBranch = (g: LoopGraph, id: string) => !!groupOf(g, id);
 
-/** The step list's order: along the layout's direction (left to right, or top to bottom). */
-export const stepRows = (g: LoopGraph): LoopNode[] => [...g.nodes].sort((a, b) => (g.layout === "LR" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
+/** The step list's order: along the layout's direction (left to right, or top to bottom); a group's steps right after it, in branch order. */
+export const stepRows = (g: LoopGraph): LoopNode[] =>
+  g.nodes
+    .filter((n) => !groupOf(g, n.id))
+    .sort((a, b) => (g.layout === "LR" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x))
+    .flatMap((n): LoopNode[] => (n.kind === "parallel" ? [n, ...branchesOf(g, n.id)] : [n]));
 /** Where focus goes after a step is removed (spec: the previous row, else the next one; undefined: the list itself). */
 export function focusAfterRemove(rows: string[], removed: string): string | undefined {
   const i = rows.indexOf(removed);

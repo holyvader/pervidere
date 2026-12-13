@@ -267,6 +267,36 @@ try {
   await page.waitForTimeout(500);
   check(((await api("agent")).body.running ?? []).length === 0, "F3.10 the page going away stopped its lanes");
   check(readFileSync(loopFile("two"), "utf8").includes('"version": 2'), "the group's loop file is version 2");
+
+  // F5 the editor draws and edits a group
+  await loopsTab();
+  await panel().getByRole("button", { name: "New loop" }).click();
+  await panel().getByRole("textbox", { name: "Name" }).fill("drawn");
+  await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Empty" });
+  await panel().getByRole("button", { name: "Create" }).click();
+  const dialog = () => page.getByRole("dialog", { name: /^Loop: / });
+  await dialog().waitFor({ timeout: 15000 });
+  await dialog().getByRole("button", { name: /^Add a parallel group/ }).click();
+  const rows = dialog().locator("[role=listitem][data-step]");
+  await rows.nth(2).waitFor();
+  const names = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
+  check(names.length === 3 && names.slice(1).every((n) => n.includes("step in parallel group parallel-1")), `F5.1 a new group lists two steps under it (${names.join(" | ")})`);
+  const form = dialog().getByRole("form", { name: "Group parallel-1" });
+  check((await form.getByText("2 of 4").count()) === 1 && (await form.getByRole("radio", { name: "All approve" }).isDisabled()), "D6 the group inspector: 2 of 4, Decides disabled without a pass / fail connection");
+  check((await dialog().locator('.react-flow__node[data-id="parallel-1"]').count()) === 1 && (await dialog().locator(".react-flow__node[data-id^='step-']").count()) === 2, "F5.2 the canvas draws the frame and its two steps");
+  await form.getByRole("button", { name: "Add step" }).click();
+  await form.getByRole("button", { name: "Add step" }).click();
+  check((await form.getByText("4 of 4").count()) === 1 && (await form.getByRole("button", { name: "Add step" }).isDisabled()), "D6 Add step stops at 4");
+  await form.getByRole("button", { name: "Remove group" }).click();
+  const confirm = dialog().locator("[data-confirm-remove]");
+  check((await confirm.innerText()).includes('Remove "parallel-1" and its 4 steps? Their instructions are lost.'), "D8 removing a group asks first");
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  check((await rows.count()) === 5, "D8 Cancel keeps the group");
+  await form.getByRole("button", { name: "Remove group" }).click();
+  await confirm.getByRole("button", { name: "Remove" }).click();
+  await page.waitForTimeout(200);
+  check((await rows.count()) === 0, "D8 Remove takes the group and its steps");
+  await shot("f5-editor");
 } catch (e) {
   failures++;
   console.error(`✖ stopped: ${(e as Error).stack ?? e}`);

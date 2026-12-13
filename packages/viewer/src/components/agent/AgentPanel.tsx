@@ -7,7 +7,7 @@ import { type AgentItem, fromRecord, type Lane, MODE_HINT, MODE_LABEL, MODE_PLAC
 import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
 import { CheckpointCard } from "./CheckpointCard.tsx";
-import { totalCost } from "../../lib/followClaude.ts";
+import { followEnd, totalCost } from "../../lib/followClaude.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { isComparison } from "../../lib/diff.ts";
 import { reveal } from "../../lib/reveal.ts";
@@ -250,7 +250,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   const liveLoop = !readOnly && looping && lastLoop >= 0 && items[lastLoop]?.kind === "loop" && !!(items[lastLoop] as { step?: string }).step ? lastLoop : -1;
   useLayoutEffect(() => {
     const el = box.current;
-    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
+    if (el) followEnd(el, atEnd.current);
   }, [items, draft, lanes]);
 
   const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");

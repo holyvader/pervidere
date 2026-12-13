@@ -3,6 +3,7 @@ import { IconCheck, IconChevronDown, IconChevronRight, IconError, IconInProgress
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AgentItem, Lane } from "../../lib/agent.ts";
 import { laneActivity, laneStatus, outsideText } from "../../lib/agentLoop.ts";
+import { followEnd } from "../../lib/followClaude.ts";
 
 /*
  * A loop graph's parallel group in the conversation (design §1.5, D10–D16): one bordered list, a row per
@@ -50,7 +51,7 @@ function Row({ id, lane, open, now, onToggle, renderItems }: { id: string; lane:
   const atEnd = useRef(true);
   useLayoutEffect(() => {
     const el = box.current;
-    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
+    if (el) followEnd(el, atEnd.current);
   }, [lane.items, lane.draft, open]);
   const elapsed = lane.startedAt ? clock((lane.endedAt ?? now) - lane.startedAt) : "—";
   const role = [lane.agent || "Default", lane.model].filter(Boolean).join(" · ");

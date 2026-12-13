@@ -19,6 +19,7 @@ import { upgradeIndex } from "@rae/scanner/snapshot-index";
 import { followProject } from "@rae/scanner/watch";
 import { isBranchName, removeTrees } from "@rae/scanner/git";
 import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@rae/scanner/agent";
+import { sweepForks } from "@rae/scanner/forks";
 import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, type ThreadsCtx } from "@rae/scanner/threads";
 import { refreshSnapshot } from "@rae/scanner/refresh";
 import { startPreview } from "@rae/scanner/preview";
@@ -89,6 +90,7 @@ const STORAGE_MAX = 32 * 1024 * 1024;
 const pluginsDir = resolve(pluginsDirFor(dirname(snapshotsDir)));
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
+void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
 void sweepThreads(threadsCtx).then((r) => (r.removed.length || r.lost.length) && log(`threads: swept ${r.removed.length}, lost ${r.lost.length}`)).catch((e) => log(`threads: sweep failed: ${(e as Error).message}`));
 
 /** A request's body as text, read with a cap (A23): null when it is larger. */

@@ -221,7 +221,7 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
   });
   test("version 1 can't hold a group; a newer version is invalid", () => {
     expect(err(save(grouped(1)))).toBe("version: 2 is needed for parallel groups");
-    expect(err(save({ ...graph(), version: 3 }))).toBe("made by a newer version of the app");
+    expect(err(save({ ...graph(), version: 4 }))).toBe("made by a newer version of the app");
     expect(save({ ...graph(), version: "2" }).status).toBe(400);
   });
   test("the structural rules: join, group, at most 4 branches, no connection at a branch, no branch start", () => {
@@ -235,5 +235,18 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     expect(err(save({ ...g, edges: [...g.edges, { id: "e3", from: "r1", to: "done", when: "always" }] }))).toBe("edges: connect the group, not a step inside it");
     expect(err(save({ ...g, start: "r1" }))).toBe("start: not a step inside a parallel group");
     expect(typeof parseLoop(g)).toBe("object");
+  });
+  test("version 3: tree only true, only on a branch, never read only; v1/v2 can't hold it; the lowest version is written", () => {
+    const g = grouped();
+    const withTree = (patch: object, version = 3) => ({ ...g, version, nodes: g.nodes.map((n) => (n.id === "r2" ? { ...n, ...patch } : n)) });
+    expect(save(withTree({ tree: true })).status).toBe(200);
+    expect(JSON.parse(readFileSync(join(proj, ".claude", "loops", "pipe.json"), "utf8")).version).toBe(3);
+    expect(err(save(withTree({ tree: true }, 2)))).toBe("version: 3 is needed for parallel steps that edit");
+    expect(err(save(withTree({ tree: "yes" })))).toBe("nodes[3].tree: true");
+    expect(err(save(withTree({ tree: true, readOnly: true })))).toContain("read-only");
+    expect(err(save({ ...g, version: 3, nodes: g.nodes.map((n) => (n.id === "dev" ? { ...n, tree: true } : n)) }))).toContain("only a step inside a parallel group");
+    // clearing the last tree saves version 2 again
+    expect(save({ ...g, version: 3 }, false).status).toBe(200);
+    expect(JSON.parse(readFileSync(join(proj, ".claude", "loops", "pipe.json"), "utf8")).version).toBe(2);
   });
 });

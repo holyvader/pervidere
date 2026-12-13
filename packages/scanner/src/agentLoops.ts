@@ -73,6 +73,10 @@ function parseNode(v: unknown, i: number): LoopNode | string {
   }
   if (v.writes !== undefined && (typeof v.writes !== "string" || CONTROL.test(v.writes) || !WRITES_RE.test(v.writes.replaceAll("{round}", "1")))) return `${at}.writes: a file name ({round} allowed)`;
   if (v.group !== undefined && (typeof v.group !== "string" || !ID_RE.test(v.group))) return `${at}.group: a step id`;
+  // a branch that edits its own copy: only `true`, only on a branch, never read only
+  if (v.tree !== undefined && v.tree !== true) return `${at}.tree: true`;
+  if (v.tree && v.group === undefined) return `${at}.tree: only a step inside a parallel group edits its own copy`;
+  if (v.tree && v.readOnly) return `${at}.tree: a read-only step can't edit its own copy`;
   return {
     id,
     kind: "agent",
@@ -84,6 +88,7 @@ function parseNode(v: unknown, i: number): LoopNode | string {
     ...(verdict ? { verdict } : {}),
     ...(typeof v.writes === "string" ? { writes: v.writes } : {}),
     ...(typeof v.group === "string" ? { group: v.group } : {}),
+    ...(v.tree === true ? { tree: true as const } : {}),
     ...pos,
   };
 }
@@ -102,7 +107,7 @@ function parseEdge(v: unknown, i: number, ids: Set<string>): LoopEdge | string {
 export function parseLoop(v: unknown): LoopGraph | string {
   if (!isObj(v)) return "graph: an object";
   // an older build lists a version 2 file as invalid ("version: 1"), so a graph without a group stays version 1 (A9)
-  if (v.version !== 1 && v.version !== 2) return typeof v.version === "number" && v.version > 2 ? "made by a newer version of the app" : "version: 1 or 2";
+  if (v.version !== 1 && v.version !== 2 && v.version !== 3) return typeof v.version === "number" && v.version > 3 ? "made by a newer version of the app" : "version: 1, 2 or 3";
   if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return "name: lowercase letters, digits and dashes, starting with a letter or digit";
   if (v.description !== undefined && !line(v.description, 200, true)) return "description: one line, up to 200 characters";
   if (!count(v.max, 1, 10)) return "max: a whole number from 1 to 10";
@@ -133,6 +138,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
   const grouped = groupProblem(nodes, edges, v.start);
   if (grouped) return grouped;
   if (v.version === 1 && nodes.some((n) => n.kind === "parallel" || (n.kind === "agent" && n.group))) return "version: 2 is needed for parallel groups";
+  if (v.version !== 3 && nodes.some((n) => n.kind === "agent" && n.tree)) return "version: 3 is needed for parallel steps that edit";
   return {
     version: v.version,
     name: v.name,
@@ -161,8 +167,8 @@ function groupProblem(nodes: LoopNode[], edges: LoopEdge[], start: string): stri
   return undefined;
 }
 
-/** The version a graph is saved as: 2 exactly when it has a parallel group (A9). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 => (g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 3 when a branch edits its own copy, 2 when it has a parallel group (A9). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 => (g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 
 /** The file's text: canonical JSON (2-space, the fixed key order `parseLoop` builds), a final newline. */
 export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;

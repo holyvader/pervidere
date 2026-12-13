@@ -7,7 +7,8 @@ import { AGENT_MODES, type AgentEvent, type AgentMode, type AgentStatus, type Ag
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
-import { findThread, isFinishing, isInside, relInside, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
+import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
+import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, type Baseline } from "./sessionDiff.ts";
 import { watchTree } from "./watch.ts";
@@ -106,6 +107,8 @@ export interface AgentRequest {
   lane?: string;
   /** A lane's one writable path (project-relative, a file or folder): its edit tools are denied elsewhere in the folder. */
   scope?: string;
+  /** A writer lane's fork (scanner/src/forks.ts): the lane runs in its own copy of the project (L1c). */
+  fork?: string;
 }
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -147,6 +150,12 @@ export function modeOptions(req: Pick<AgentRequest, "mode" | "agent" | "skillsOf
     ...(builtin ? { agents: { [builtin.name]: { description: builtin.description, prompt: builtin.prompt, ...(builtin.tools ? { tools: builtin.tools } : {}), ...(builtin.model ? { model: builtin.model } : {}) } } } : {}),
     ...(req.skillsOff?.length ? { settings: { skillOverrides: Object.fromEntries(req.skillsOff.map((n) => [n, "off" as const])) } } : {}),
   };
+}
+
+/** A writer lane's extra options (A3): worktree tools off, `blockWritesOutsideWorkingDirectories` beside the mode's settings. */
+export function writerOptions(base: Partial<Options>): Partial<Options> {
+  const settings = typeof base.settings === "object" ? base.settings : {};
+  return { disallowedTools: [...(base.disallowedTools ?? []), ...TREE_DISALLOWED], settings: { ...settings, blockWritesOutsideWorkingDirectories: true } as Options["settings"] };
 }
 
 /** The most of a plan file read. */
@@ -279,6 +288,9 @@ interface Session {
   /** Claude's cwd: the project, or the thread's folder in its worktree. */
   dir: string;
   configRoot?: string;
+  /** A writer lane's host (the folder its fork merges into): occupied for everyone else (L6). */
+  host?: string;
+  fork?: string;
   abort: AbortController;
   pending: Map<string, Pending>;
 }
@@ -290,7 +302,7 @@ const keyOf = (root: string, thread: string, lane = "") => `${root}\n${thread}\n
 const ofThread = (root: string, thread: string) => [...sessions.values()].filter((s) => s.root === root && s.thread === thread);
 
 export function agentStatus(): AgentStatus {
-  return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread, ...(s.lane ? { lane: s.lane } : {}) })), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
+  return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread, ...(s.lane ? { lane: s.lane } : {}), ...(s.fork ? { fork: s.fork } : {}) })), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
 }
 
 const within = (dir: string, p: string) => relInside(relative(dir, p));
@@ -311,8 +323,8 @@ export function agentRunning(dir?: string, opts: { config?: boolean } = {}): str
   const all = [...sessions.values()];
   if (dir === undefined) return all[0]?.dir;
   const d = realOr(dir);
-  const hit = all.find((s) => within(d, s.dir) || within(s.dir, d) || (opts.config && s.configRoot === d));
-  return hit?.dir;
+  const hit = all.find((s) => within(d, s.dir) || within(s.dir, d) || (s.host !== undefined && (within(d, s.host) || within(s.host, d))) || (opts.config && s.configRoot === d));
+  return hit ? (hit.host !== undefined && !(within(d, hit.dir) || within(hit.dir, d)) ? hit.host : hit.dir) : undefined;
 }
 
 /** Whether that thread of that project has a turn running (its own, or any lane). */
@@ -352,6 +364,11 @@ const FOLDS = process.platform === "darwin" || process.platform === "win32";
 
 /** What a lane is told (appended to the system prompt). */
 export const laneLine = (scope?: string) => (scope !== undefined ? `You run beside other agents. Change no project file; write only ${scope}.` : "You run beside other agents, read only.");
+/** What a writer lane is told (spec 3.5). */
+export const treeLine = (dir: string, branch: string) =>
+  `You run beside other agents, in your own copy of the project at ${dir} (a git worktree on branch ${branch}). Work only there, with relative paths. Dependencies aren't installed in it: install them if you need them. Don't switch branches, stash, or touch other worktrees. You may commit; uncommitted changes are collected too.`;
+/** The tools a writer may never use: a worktree switch would leave its copy (A3). */
+export const TREE_DISALLOWED = ["EnterWorktree", "ExitWorktree"];
 
 const lstatExists = (p: string) => {
   try {
@@ -431,6 +448,48 @@ export function scopeHook(cwd: string, scope: string, configRoot?: string): Hook
   };
 }
 
+/**
+ * A writer lane's guard (spec 3.5, A2): an edit tool's path whose real path is inside the lane's own tree
+ * is allowed (no decision); one inside the host, its repository, the project, the shared git dir or
+ * threadsRoot is denied; anything else gets no decision (today's flow). Fails closed.
+ */
+export function treeDenial(tree: string, guarded: readonly string[], tool: string, input: unknown, opts: { cwd?: string; fold?: boolean } = {}): string | undefined {
+  if (!EDIT_TOOLS.has(tool)) return undefined;
+  const reason = `This step edits its own copy of the project: use paths inside ${tree}`;
+  try {
+    const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const p = tool === "NotebookEdit" ? (i.notebook_path ?? i.file_path) : i.file_path;
+    if (typeof p !== "string" || !p) return reason;
+    const folds = opts.fold ?? FOLDS;
+    const fold = (x: string) => (folds ? x.toLowerCase() : x);
+    const inside = (dir: string, x: string) => within(fold(dir), fold(x));
+    const lexical = resolve(opts.cwd ?? tree, p);
+    const real = realDeep(lexical);
+    if (inside(realpathSync.native(tree), real)) return undefined;
+    for (const g of guarded) {
+      const rg = realOr(g);
+      if (inside(rg, real) || inside(resolve(g), lexical)) return reason;
+    }
+    return undefined;
+  } catch {
+    return reason;
+  }
+}
+
+/** The PreToolUse hook that applies `treeDenial` (onFailure "block"); it never throws. */
+export function treeHook(tree: string, guarded: readonly string[], cwd: string): HookCallback {
+  return async (input) => {
+    const reason = `This step edits its own copy of the project: use paths inside ${tree}`;
+    try {
+      if (input.hook_event_name !== "PreToolUse" || !EDIT_TOOLS.has(input.tool_name)) return { continue: true };
+      const denied = treeDenial(tree, guarded, input.tool_name, input.tool_input, { cwd });
+      return denied ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: denied } } : { continue: true };
+    } catch {
+      return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
+    }
+  };
+}
+
 /** A turn's identity and folders, resolved and checked before it starts (both servers answer the status). */
 export interface ResolvedTurn {
   root: string;
@@ -441,6 +500,8 @@ export interface ResolvedTurn {
   isolated: boolean;
   lane: string;
   scope?: string;
+  /** A writer lane (L1c, A12a): its fork, own tree, branch, host and the folders its guard protects. */
+  fork?: { id: string; tree: string; branch: string; host: string; guarded: string[] };
 }
 
 /** Whether two project-relative scopes overlap: equal, or one inside the other (case-folded where the file system folds). */
@@ -464,6 +525,8 @@ export function resolveTurn(req: AgentRequest, ctx?: ThreadsCtx): ResolvedTurn |
   } catch (e) {
     return { error: (e as Error).message, status: 400 };
   }
+  // A11: a step's own copy is no one's folder but its lane's (whose cwd comes from the fork's record)
+  if (ctx && resolveLaneTree(ctx, dir)) return { error: "This folder is a parallel step's own copy", status: 400 };
   const self = ctx ? resolveThread(ctx, dir) : undefined;
   if (self && req.thread && req.thread !== self.id) return { error: "This folder is a thread's own: it runs that thread only", status: 400 };
   const root = self?.rootDir ?? dir;
@@ -471,7 +534,11 @@ export function resolveTurn(req: AgentRequest, ctx?: ThreadsCtx): ResolvedTurn |
   const lane = req.lane ?? "";
   // L1: a lane can't be a project writer: read only, or confined to its scope; a scope belongs to a lane
   if (req.scope !== undefined && !lane) return { error: "scope needs a lane", status: 400 };
-  if (lane && req.mode !== "ask" && !req.scope) return { error: "A parallel step must be read only or have a scope", status: 400 };
+  // L1c: a writer lane names its fork; it has no scope and edits (never Read only or Plan)
+  if (req.fork !== undefined && !lane) return { error: "fork needs a lane", status: 400 };
+  if (req.fork !== undefined && req.scope !== undefined) return { error: "A step with its own copy has no scope", status: 400 };
+  if (req.fork !== undefined && (req.mode === "ask" || req.mode === "plan")) return { error: "A step with its own copy edits: not in Read only or Plan", status: 400 };
+  if (lane && req.mode !== "ask" && !req.scope && req.fork === undefined) return { error: "A parallel step must be read only or have a scope", status: 400 };
   const scoped = req.scope !== undefined ? { scope: req.scope } : {};
   let t: ResolvedTurn = { root, thread, cwd: dir, isolated: false, lane, ...scoped };
   if (thread !== "main") {
@@ -480,6 +547,17 @@ export function resolveTurn(req: AgentRequest, ctx?: ThreadsCtx): ResolvedTurn |
     t = rec.isolated && rec.dir ? { root, thread, cwd: realOr(rec.dir), configRoot: root, title: rec.title, isolated: true, lane, ...scoped } : { root, thread, cwd: root, title: rec.title, isolated: false, lane, ...scoped };
   }
   if (thread !== "main" && isFinishing(root, thread)) return { error: "This thread is being finished: no new turn", status: 409 };
+  if (req.fork !== undefined) {
+    const host = t.cwd;
+    const fl = ctx ? forkLane(ctx, root, thread, req.fork, lane) : { error: "No such parallel step in this thread", status: 404 };
+    if ("error" in fl) return fl;
+    t = { ...t, cwd: fl.dir, configRoot: root, fork: { id: req.fork, tree: fl.tree, branch: fl.branch, host, guarded: fl.guarded } };
+  }
+  // A6: a fork of this thread, or of this folder, is being merged
+  const merging = forkFinishingBlocks(root, thread, t.fork?.host ?? t.cwd);
+  if (merging) return { error: merging, status: 409 };
+  // L7: an open fork waits for its answer before the thread's ordinary turns
+  if (!lane && ctx && openForkOf(ctx, root, thread)) return { error: FORK_OPEN_TEXT, status: 409 };
   // L2: an ordinary turn excludes every other turn of its thread; lanes exclude the ordinary turn and their own name
   const mine = ofThread(root, thread);
   if (!lane ? mine.length : mine.some((s) => !s.lane)) return { error: "This thread is already working: stop it first", status: 409 };
@@ -487,7 +565,13 @@ export function resolveTurn(req: AgentRequest, ctx?: ThreadsCtx): ResolvedTurn |
   // L1b: lanes' scopes are pairwise disjoint
   if (req.scope !== undefined && mine.some((s) => s.scope !== undefined && scopesOverlap(s.scope, req.scope!))) return { error: "Another step of this thread writes there", status: 409 };
   // one turn per folder, a folder inside another counted as the same (nested projects: N1); L3: lanes of one thread share it
-  const busy = [...sessions.values()].find((s) => !(lane && s.lane && s.root === root && s.thread === thread) && (isInside(s.dir, t.cwd) || isInside(t.cwd, s.dir)));
+  // L6: a writer's host counts as its folder for everyone but its own thread's lanes
+  const busy = [...sessions.values()].find((s) => {
+    if (lane && s.lane && s.root === root && s.thread === thread) return false;
+    const mine = [t.cwd, ...(t.fork ? [t.fork.host] : [])];
+    const theirs = [s.dir, ...(s.host !== undefined ? [s.host] : [])];
+    return mine.some((a) => theirs.some((b) => isInside(a, b) || isInside(b, a)));
+  });
   if (busy) return { error: `Claude is already working in ${busy.dir}: stop it first`, status: 409 };
   if (sessions.size >= MAX_RUNNING_TURNS) return { error: `${MAX_RUNNING_TURNS} threads are working: wait for one or stop it`, status: 429 };
   return t;
@@ -615,7 +699,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   // never do (A1): several at once would each take a baseline and refresh the same snapshot
   if (turn.thread !== "main" || turn.lane) opts = { ...opts, refresh: undefined };
 
-  const session: Session = { root: turn.root, thread: turn.thread, lane: turn.lane, ...(turn.scope !== undefined ? { scope: turn.scope } : {}), dir, configRoot: turn.configRoot, abort: new AbortController(), pending: new Map() };
+  const session: Session = { root: turn.root, thread: turn.thread, lane: turn.lane, ...(turn.scope !== undefined ? { scope: turn.scope } : {}), ...(turn.fork ? { host: turn.fork.host, fork: turn.fork.id } : {}), dir, configRoot: turn.configRoot, abort: new AbortController(), pending: new Map() };
   const sessionKey = keyOf(turn.root, turn.thread, turn.lane);
   sessions.set(sessionKey, session);
   const onOuterAbort = () => session.abort.abort();
@@ -633,6 +717,11 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     // the scope's second line (Ask before edits); in Accept edits, Auto and Bypass the PreToolUse hook is the only one
     if (turn.scope !== undefined) {
       const denied = scopeDenial(dir, turn.scope, toolName, input, { configRoot: turn.configRoot });
+      if (denied) return { behavior: "deny", message: denied };
+    }
+    // a writer's tree guard, second line (as the scope's)
+    if (turn.fork) {
+      const denied = treeDenial(turn.fork.tree, turn.fork.guarded, toolName, input, { cwd: dir });
       if (denied) return { behavior: "deny", message: denied };
     }
     if (toolName === "ExitPlanMode") {
@@ -773,16 +862,20 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       PostToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [onEdited] }],
       // a lane's scope (A2): fails closed, so a hook that throws or times out blocks the edit
       ...(turn.scope !== undefined ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [scopeHook(dir, turn.scope, turn.configRoot)], onFailure: "block" as const, timeout: 10 }] } : {}),
+      // a writer's own copy (spec 3.5): absolute paths into the host, the project or a sibling's copy are denied
+      ...(turn.fork ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [treeHook(turn.fork.tree, turn.fork.guarded, dir)], onFailure: "block" as const, timeout: 10 }] } : {}),
     },
     includePartialMessages: true,
-    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode) + (turn.lane ? `\n\n${laneLine(turn.scope)}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
+    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
     // mode, agent, skills (Claude's questions are always disallowed: it asks in its reply instead)
     ...modeOptions(req, dir),
+    // a writer: no worktree switch, and Claude Code's own rule against writes outside its folders (A3, not a hook)
+    ...(turn.fork ? writerOptions(modeOptions(req, dir)) : {}),
     ...(req.resume ? { resume: req.resume } : {}),
     ...(req.model ? { model: req.model } : {}),
     ...(req.effort ? { effort: req.effort } : {}),
     // an isolated thread: the project's own settings, hooks, permissions and .mcp.json (the trusted checkout)
-    ...(turn.isolated ? { projectConfigRoot: turn.configRoot } : {}),
+    ...(turn.isolated || turn.fork ? { projectConfigRoot: turn.configRoot } : {}),
     ...(turn.title && !req.resume ? { title: turn.title } : {}),
     stderr: (line: string) => log(`agent stderr: ${line.trimEnd()}`),
   };
@@ -836,7 +929,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     }
     opts.signal?.removeEventListener("abort", onOuterAbort);
     // the tip first, then the session ends: a finish that follows sees the thread's last commit (N10)
-    if (turn.isolated && opts.threads) await updateTip(opts.threads, turn.root, turn.thread).catch(() => {});
+    if (turn.isolated && !turn.fork && opts.threads) await updateTip(opts.threads, turn.root, turn.thread).catch(() => {});
     sessions.delete(sessionKey);
     log(`agent: ended after ${Date.now() - t0}ms`);
     emit({ type: "done" });
@@ -860,6 +953,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   if (b.instructions !== undefined && (typeof b.instructions !== "string" || b.instructions.length > INSTRUCTIONS_MAX || b.instructions.includes("\u0000"))) return { error: `instructions must be text of at most ${INSTRUCTIONS_MAX} characters` };
   if (b.lane !== undefined && (typeof b.lane !== "string" || !LANE_RE.test(b.lane))) return { error: "lane must be a step id" };
   if (b.scope !== undefined && (typeof b.scope !== "string" || !!handoffProblem(b.scope))) return { error: "scope must be a project-relative path outside .git, .claude and node_modules" };
+  if (b.fork !== undefined && (typeof b.fork !== "string" || !THREAD_ID.test(b.fork))) return { error: "fork must be a fork id" };
   if (b.skillsOff !== undefined && (!Array.isArray(b.skillsOff) || b.skillsOff.length > 100 || !b.skillsOff.every((n) => typeof n === "string" && ENTRY_NAME.test(n)))) return { error: "skillsOff must be up to 100 skill names" };
   return {
     path: b.path,
@@ -876,6 +970,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
     ...(typeof b.instructions === "string" && b.instructions.trim() ? { instructions: b.instructions } : {}),
     ...(b.lane ? { lane: b.lane as string } : {}),
     ...(typeof b.scope === "string" ? { scope: b.scope } : {}),
+    ...(typeof b.fork === "string" ? { fork: b.fork } : {}),
   };
 }
 

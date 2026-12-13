@@ -10,6 +10,7 @@ import { startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
 import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
+import { sweepForks } from "../scanner/src/forks.ts";
 import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
@@ -83,7 +84,8 @@ function json(res: ServerResponse, status: number, body: unknown) {
  *   GET /api/agent/loops?path= → LoopList; POST /api/agent/loops/save | delete (agentLoops.ts; 413 over LOOPS_BODY_MAX)
  *   GET /api/agent/history?path=&thread= / PUT {path, history, thread?}: the Claude panel's conversations, per project and thread
  *   GET /api/threads?path= → {threads, limit, self?}; POST /api/threads {path, title, isolated} / finish {path, id, action}
- *                    (scanner/src/threads.ts; bodies capped at 64 KB)
+ *                    (scanner/src/threads.ts; bodies capped at 64 KB); POST /api/threads/fork, /fork/finish, GET /forks?path=
+ *                    (parallel writers' copies: scanner/src/forks.ts, through the same handler)
  *   GET /api/plugins → PluginList; GET /api/plugins/code?id= → {code, integrity}; POST /install {id, replace?, files}
  *                    / remove {id} (bodies capped at 2 MB) (scanner/src/plugins.ts;
  *                    the folder is RAE_PLUGINS_DIR, else `plugins` beside the snapshots folder)
@@ -112,6 +114,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
 
   // Claude threads: worktrees in this data folder's own temp folder (or RAE_THREADS_DIR), records beside the snapshots
   const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(dir), false), dataDir: dirname(dir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
+  void sweepForks(threadsCtx).catch(() => {});
   void sweepThreads(threadsCtx).catch(() => {});
   const pluginsDir = resolve(repoRoot, pluginsDirFor(dirname(dir)));
   const libraryBusy = (body: unknown) => {

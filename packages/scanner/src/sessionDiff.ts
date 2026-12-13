@@ -57,7 +57,7 @@ const AUTHOR = { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "rae@l
  * the checkout: `git add -A` into a copy of the index (its stat cache keeps it fast), a tree, a
  * commit on HEAD (none in a repo without commits). Returns its sha.
  */
-export async function worktreeCommit(repoRoot: string, message: string): Promise<string> {
+export async function worktreeCommit(repoRoot: string, message: string, opts: { parent?: string } = {}): Promise<string> {
   const index = join(tmpdir(), `rae-index-${randomUUID()}`);
   try {
     const own = (await git(repoRoot, ["rev-parse", "--git-path", "index"])).trim();
@@ -67,7 +67,8 @@ export async function worktreeCommit(repoRoot: string, message: string): Promise
     // the scanner's own cache (`.explorer/`, wherever a project keeps it) isn't the project's change
     await git(repoRoot, ["add", "-A", "--", ".", ":(exclude,glob)**/.explorer/**"], env);
     const tree = (await git(repoRoot, ["write-tree"], env)).trim();
-    const head = (await git(repoRoot, ["rev-parse", "--verify", "--quiet", "HEAD"]).catch(() => "")).trim();
+    // `parent`: a parallel step's merge takes the host on its fork's base, so plain merge-tree finds it (A1)
+    const head = opts.parent ?? (await git(repoRoot, ["rev-parse", "--verify", "--quiet", "HEAD"]).catch(() => "")).trim();
     return (await git(repoRoot, ["commit-tree", tree, ...(head ? ["-p", head] : []), "-m", message], env)).trim();
   } finally {
     rmSync(index, { force: true });

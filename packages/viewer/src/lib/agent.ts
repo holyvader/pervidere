@@ -355,7 +355,7 @@ export function implementPlan(mode: AgentMode = "edit") {
   a.setMode(mode);
   void a.send(IMPLEMENT_PROMPT);
 }
-export const MODEL_CHOICES = ["opus", "sonnet", "haiku"];
+export const MODEL_CHOICES = ["opus", "sonnet", "haiku", "fable"];
 
 /** Overrides for one turn (the loop's reviewer turns): `resume: null` starts a new session. */
 export interface SendOverrides {

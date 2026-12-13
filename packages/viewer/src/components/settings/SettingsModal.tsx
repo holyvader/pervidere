@@ -264,7 +264,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       section: "Claude",
       label: "Model",
       hint: "The model a new conversation starts with (the composer's picker changes it for the conversation)",
-      keywords: "claude ai model opus sonnet haiku",
+      keywords: "claude ai model opus sonnet haiku fable",
       control: <Select value={ai.model ?? ""} onValueChange={(v) => setAi({ model: v || undefined })} options={[aiFirst(mine.model, (v) => v), ...MODEL_CHOICES.map((m) => ({ value: m, label: m }))]} width="210px" size="xs" label="Model" />,
     },
     {

@@ -40,6 +40,33 @@ src/components/agent/   the Claude panel (AgentPanel: the secondary sidebar's Cl
                         open / Mark reviewed / Discard (POST discard with `files`). Library.tsx: agents and skills
                         (lib/agentLibrary.ts → /api/agent/library). Loops: lib/agentLoop.ts (`loopNext` pure; the
                         runner sends turns and runs the check script through useScripts; LoopDivider items).
+                        Loop graphs: `.claude/loops/<name>.json` (LoopGraph in @rae/schema: agent / script / human
+                        (checkpoint) / end steps; edges `when` always / pass / fail with an optional `max`; `max`
+                        rounds per step, layout LR / TB, `start`, an optional `handoff` folder), read and written
+                        through POST /api/agent/loops{,/save,/delete} on both servers (scanner/src/agentLoops.ts:
+                        the isTrusted gate, 128 KB body → 413, known project roots only, no links, canonical JSON).
+                        lib/loopGraph.ts is the pure engine (`graphNext` per spec §7, `stepPrompt`, `validateLoop`,
+                        `arrangeLoop`; `verdictLine("DONE","CHANGES")` is VERDICT_PROTOCOL byte for byte). Limits:
+                        30 steps, 60 connections, 1–10 rounds and per-connection limits, 50 steps per run, 8,000
+                        chars of instructions, 64 KB per file, 100 files listed. The editor is a dialog
+                        (components/loops: LoopEditorDialog, its own React Flow canvas with class rae-loop-flow, no
+                        Chakra on it; StepList; StepInspector with the Role picker, Edit role (Library's
+                        EntryEditor in the pane), per-step instructions, verdict words, Writes file, connections);
+                        its state is lib/loopEditor.ts (one unsaved draft per project, selection in the store).
+                        Opened from the Library's Loops tab (LoopList: Open / Run / Delete, New loop… with the
+                        templates of lib/loopTemplates.ts) or the Loop popover's "Edit loops…". Run arms the loop
+                        (chip in the composer); the next Send runs `runGraph` (lib/agentLoop.ts) on a frozen copy:
+                        step dividers (the live one marked), the step in the ClaudeActivity pill, CheckpointCard
+                        items for checkpoints (Approve / Request changes; a reload turns a waiting card into "Not
+                        answered"). Sessions (A6): the start step's first run continues the thread's session, other
+                        steps resume their own (fresh steps never), and after each step the thread's session goes
+                        back to the start step's. Each role's `model` is sent with its turns. Handoff: steps with
+                        `writes` are listed to later steps by file name (never their text); keeping the handoff
+                        folder out of git is the setup step's prompt's job and is not checked, and Discard reverts
+                        handoff files like any other change. Template roles (inventor … performance-reviewer) are
+                        created in .claude/agents only with consent, never over an existing file. The fake agent
+                        (RAE_FAKE_AGENT=1) also reads `Round N of` as the turn and knows `[[say text]]`, `[[echo]]`
+                        (the prompt, with `[[` and `VERDICT:` defused) and `[[fail]]` (an error result).
                         Follow Claude (lib/followClaude.ts: the calm budget's constants and pure helpers;
                         `activeFile`, `fresh`, `tick` in useAgent): the diagram's `data-ai="editing"` outline, the
                         Render tree's `data-ai="fresh"` rows, preview flashes (`tone: "change"`), and the Code view's
@@ -64,6 +91,8 @@ e2e/smoke.ts            headless smoke test (playwright-core)
 e2e/previewDebug.ts     Debug in the live preview end to end (its own React app + vite + dev server; `bun run e2e:debug`)
 e2e/agent.ts            the Claude panel end to end against the fake agent (sets up its own fixture copy and dev
                         server with RAE_FAKE_AGENT=1; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/agent.ts [outDir]`)
+e2e/loops.ts            loop graphs end to end against the fake agent (own fixture copy and dev server on port 5197;
+                        both templates; `PW_CHROMIUM_PATH=… bun run e2e:loops [outDir]` in packages/viewer)
 ```
 
 ## Import rules (lint-enforced)

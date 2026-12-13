@@ -44,6 +44,7 @@ export function validateManifest(v: unknown, folder: string): { manifest?: Plugi
   else if (o.id !== folder) errors.push(`The id "${o.id}" doesn't match its folder "${folder}"`);
   if (!str(o.name, 60)) errors.push("name is required (one line, up to 60 characters)");
   else if (RESERVED_NAMES.includes(o.name.trim().toLowerCase())) errors.push(`The name "${o.name}" is reserved by the app`);
+  else if (o.name.includes(":")) errors.push("name can't contain a colon (the palette shows it as <name>: <command>)");
   if (typeof o.version !== "string" || !SEMVER.test(o.version)) errors.push("version must look like 1.2.3");
   if (typeof o.apiVersion !== "number" || !Number.isInteger(o.apiVersion) || o.apiVersion < 1) errors.push("apiVersion must be a whole number from 1");
   if (o.description !== undefined && (typeof o.description !== "string" || o.description.length > 200)) errors.push("description must be text up to 200 characters");
@@ -156,21 +157,25 @@ function walk(root: string): { files: string[]; error?: string } {
   return { files, error };
 }
 
+/** Every file's bytes, read once: what the integrity is computed from and what is returned (A14). */
+const readAll = (root: string, files: string[]): Map<string, Buffer> => new Map(files.map((f) => [f, readFileSync(join(root, f))]));
+
 /** sha256 over the folder's files, in sorted order: each relative path, a NUL, its bytes. */
-export function integrityOf(root: string, files?: string[]): string {
-  const list = files ?? walk(root).files;
+function integrityOfBytes(bytes: Map<string, Buffer>): string {
   const h = createHash("sha256");
-  for (const f of [...list].sort()) {
+  for (const f of [...bytes.keys()].sort()) {
     h.update(f);
     h.update("\0");
-    h.update(readFileSync(join(root, f)));
+    h.update(bytes.get(f)!);
     h.update("\0");
   }
   return h.digest("hex");
 }
 
-/** A file the manifest names, read under the rules (§3.6): text, or why not. */
-function readNamed(root: string, p: string): { text: string } | { error: string } {
+export const integrityOf = (root: string, files?: string[]): string => integrityOfBytes(readAll(root, files ?? walk(root).files));
+
+/** A file the manifest names, checked under the rules (§3.6): its text from the bytes already read, or why not. */
+function readNamed(root: string, p: string, bytes: Map<string, Buffer>): { text: string } | { error: string } {
   if (!isSafeRelPath(p)) return { error: `${p} is outside the plugin's folder` };
   const full = join(root, p);
   let st;
@@ -187,8 +192,10 @@ function readNamed(root: string, p: string): { text: string } | { error: string 
     return { error: `${p} is missing` };
   }
   if (!real.startsWith(root + sep)) return { error: `${p} is outside the plugin's folder` };
-  if (st.size > FILE_MAX) return { error: `${p} is too large (at most 256 KB)` };
-  return { text: readFileSync(real, "utf8") };
+  const b = bytes.get(p);
+  if (!b) return { error: `${p} is missing` };
+  if (Math.max(st.size, b.length) > FILE_MAX) return { error: `${p} is too large (at most 256 KB)` };
+  return { text: b.toString("utf8") };
 }
 
 /** One plugin folder, read and checked; `code` also returns main's text, from the same read as the integrity. */
@@ -207,9 +214,10 @@ function readOne(dir: string, id: string, code = false): PluginInfo & { code?: s
   }
   const w = walk(root);
   if (w.error) return fail(w.error);
-  info.integrity = integrityOf(root, w.files);
+  const bytes = readAll(root, w.files);
+  info.integrity = integrityOfBytes(bytes);
   if (!w.files.includes("plugin.json")) return fail("It has no plugin.json");
-  const mf = readNamed(root, "plugin.json");
+  const mf = readNamed(root, "plugin.json", bytes);
   if ("error" in mf) return fail(mf.error);
   let parsed: unknown;
   try {
@@ -228,12 +236,12 @@ function readOne(dir: string, id: string, code = false): PluginInfo & { code?: s
   const named = [...(m.contributes?.themes ?? []).map((t) => t.path), ...(m.contributes?.languages ?? []).map((l) => l.grammar), ...(m.contributes?.snippets ?? []).map((s) => s.path)];
   const files: PluginFile[] = [];
   for (const p of [...new Set(named)]) {
-    const r = readNamed(root, p);
+    const r = readNamed(root, p, bytes);
     if ("error" in r) info.errors.push(r.error);
     else files.push({ path: p, text: r.text });
   }
   if (m.main) {
-    const r = readNamed(root, m.main);
+    const r = readNamed(root, m.main, bytes);
     if ("error" in r) info.errors.push(r.error);
     else if (code) info.code = r.text;
   }
@@ -249,8 +257,12 @@ export function readPlugins(dir: string): PluginList {
   const names = readdirSync(real)
     .filter((n) => !n.startsWith("."))
     .filter((n) => {
-      const st = lstatSync(join(real, n));
-      return st.isDirectory() || st.isSymbolicLink();
+      try {
+        const st = lstatSync(join(real, n));
+        return st.isDirectory() || st.isSymbolicLink();
+      } catch {
+        return false; // removed since readdir
+      }
     })
     .sort();
   if (names.length > PLUGINS_MAX) out.truncated = true;

@@ -1,4 +1,6 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -114,6 +116,34 @@ describe("integrity (F1.4)", () => {
   });
 });
 
+describe("the code and its integrity come from one read (A14, review S6)", () => {
+  test("a main.js swapped after the first read can't pair new code with the old integrity", () => {
+    const dir = folder("word-count");
+    const root = join(dir, "word-count");
+    let mainReads = 0;
+    const real = fs.readFileSync;
+    const spy = spyOn(fs, "readFileSync").mockImplementation(((p: fs.PathOrFileDescriptor, o?: unknown) => {
+      if (String(p).endsWith(`${"/"}main.js`) && ++mainReads > 1) return o ? "swapped();" : Buffer.from("swapped();");
+      return (real as (p: fs.PathOrFileDescriptor, o?: unknown) => unknown)(p, o);
+    }) as typeof fs.readFileSync);
+    let body: { code: string; integrity: string };
+    try {
+      body = readCode(dir, "word-count").body as { code: string; integrity: string };
+    } finally {
+      spy.mockRestore();
+    }
+    // the integrity of exactly the bytes returned (the other files as they are on disk)
+    const h = createHash("sha256");
+    for (const f of readdirSync(root, { recursive: true }).map(String).filter((f) => fs.statSync(join(root, f)).isFile()).sort()) {
+      h.update(f);
+      h.update("\0");
+      h.update(f === "main.js" ? Buffer.from(body.code) : readFileSync(join(root, f)));
+      h.update("\0");
+    }
+    expect(body.integrity).toBe(h.digest("hex"));
+  });
+});
+
 describe("validateManifest (F1, A18)", () => {
   test("required fields, each with its reason", () => {
     expect(validateManifest({ ...base }, "x").errors).toEqual([]);
@@ -121,6 +151,7 @@ describe("validateManifest (F1, A18)", () => {
     expect(errorsOf({ id: "y" })).toContain("doesn't match its folder");
     expect(errorsOf({ name: "" })).toContain("name is required");
     expect(errorsOf({ name: "a\nb" })).toContain("name is required");
+    expect(errorsOf({ name: "Preferences: Color Theme" })).toContain("colon");
     expect(errorsOf({ version: "1.0" })).toContain("version");
     expect(errorsOf({ apiVersion: 1.5 })).toContain("apiVersion");
     expect(errorsOf({ description: "x".repeat(201) })).toContain("description");

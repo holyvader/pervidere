@@ -39,8 +39,8 @@ beforeAll(async () => {
   git("commit", "-qm", "init");
   const env = { ...process.env, RAE_THREADS_DIR: join(tmp, "threads"), RAE_FAKE_AGENT: "1" };
   const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
-  const port = 5400 + Math.floor(Math.random() * 90);
-  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  // port 0: the system picks a free one (no collision with a dev server or a parallel run); its URL is parsed below
+  const vite = spawn("bunx", ["vite", "--port", "0", "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
   [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
 }, 40000);

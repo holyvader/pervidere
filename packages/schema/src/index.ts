@@ -672,7 +672,7 @@ export interface AgentStatus {
   claude: string | null;
   error?: string;
   /** The turns running now: the project and the thread of each (several threads may work at once). */
-  running?: { root: string; thread: string }[];
+  running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string }[];
   /** The most turns that may run at once. */
   limit?: number;
   /** The fake agent answers (RAE_FAKE_AGENT=1, for tests): no Claude Code is started. */

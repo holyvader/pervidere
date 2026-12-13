@@ -7,7 +7,7 @@ import { AGENT_MODES, type AgentEvent, type AgentMode, type AgentStatus, type Ag
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
-import { findThread, isFinishing, isInside, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
+import { findThread, isFinishing, isInside, relInside, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, type Baseline } from "./sessionDiff.ts";
 import { watchTree } from "./watch.ts";
@@ -293,10 +293,7 @@ export function agentStatus(): AgentStatus {
   return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread, ...(s.lane ? { lane: s.lane } : {}) })), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
 }
 
-const within = (dir: string, p: string) => {
-  const r = relative(dir, p);
-  return r === "" || (!r.startsWith("..") && !isAbsolute(r));
-};
+const within = (dir: string, p: string) => relInside(relative(dir, p));
 const realOr = (p: string) => {
   try {
     return realpathSync(p);
@@ -384,22 +381,27 @@ function realDeep(p: string): string {
 
 /**
  * Whether a lane's edit tool may write: `undefined` = no decision (not an edit tool, or a path outside the
- * turn's folder: today's permission flow decides); otherwise the deny reason. Fails closed: a missing
- * path, a scope reached through a link, or any error denies.
+ * turn's folder and outside `configRoot`, an isolated thread's project: today's permission flow decides);
+ * otherwise the deny reason. Fails closed: a missing path, a scope reached through a link, or any error
+ * denies. `fold`: compare case-insensitively (the platform's default; tests pass it).
  */
-export function scopeDenial(cwd: string, scope: string, tool: string, input: unknown): string | undefined {
+export function scopeDenial(cwd: string, scope: string, tool: string, input: unknown, opts: { configRoot?: string; fold?: boolean } = {}): string | undefined {
   if (!EDIT_TOOLS.has(tool)) return undefined;
   const reason = `This step may only write ${scope}`;
   try {
     const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
     const p = tool === "NotebookEdit" ? (i.notebook_path ?? i.file_path) : i.file_path;
     if (typeof p !== "string" || !p) return reason;
-    const fold = (x: string) => (FOLDS ? x.toLowerCase() : x);
+    const folds = opts.fold ?? FOLDS;
+    const fold = (x: string) => (folds ? x.toLowerCase() : x);
     const inside = (dir: string, x: string) => within(fold(dir), fold(x));
     const lexical = resolve(cwd, p);
     const folder = realpathSync.native(cwd);
     const real = realDeep(lexical);
-    if (!inside(folder, real) && !inside(resolve(cwd), lexical)) return undefined;
+    const guarded = (dir: string) => inside(realpathSync.native(dir), real) || inside(resolve(dir), lexical);
+    // outside the turn's folder (and its project): today's flow decides; inside the project but not the
+    // turn's folder (an isolated thread's main checkout): never in scope
+    if (!guarded(cwd)) return opts.configRoot !== undefined && guarded(opts.configRoot) ? reason : undefined;
     const lexScope = join(folder, scope);
     const realScope = realDeep(lexScope);
     if (fold(realScope) !== fold(lexScope)) return "The handoff folder is a link: this step can't write";
@@ -410,11 +412,11 @@ export function scopeDenial(cwd: string, scope: string, tool: string, input: unk
 }
 
 /** The PreToolUse hook that applies a lane's scope (registered with onFailure "block"); it never throws. */
-export function scopeHook(cwd: string, scope: string): HookCallback {
+export function scopeHook(cwd: string, scope: string, configRoot?: string): HookCallback {
   return async (input) => {
     try {
       if (input.hook_event_name !== "PreToolUse" || !EDIT_TOOLS.has(input.tool_name)) return { continue: true };
-      const denied = scopeDenial(cwd, scope, input.tool_name, input.tool_input);
+      const denied = scopeDenial(cwd, scope, input.tool_name, input.tool_input, { configRoot });
       return denied ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: denied } } : { continue: true };
     } catch {
       return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `This step may only write ${scope}` } };
@@ -435,8 +437,8 @@ export interface ResolvedTurn {
 }
 
 /** Whether two project-relative scopes overlap: equal, or one inside the other (case-folded where the file system folds). */
-export function scopesOverlap(a: string, b: string): boolean {
-  const fold = (p: string) => (FOLDS ? p.toLowerCase() : p).replace(/\/+$/, "");
+export function scopesOverlap(a: string, b: string, folds = FOLDS): boolean {
+  const fold = (p: string) => (folds ? p.toLowerCase() : p).replace(/\/+$/, "");
   const x = fold(a);
   const y = fold(b);
   return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
@@ -623,7 +625,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   const canUseTool: CanUseTool = async (toolName, input, ctx) => {
     // the scope's second line (Ask before edits); in Accept edits, Auto and Bypass the PreToolUse hook is the only one
     if (turn.scope !== undefined) {
-      const denied = scopeDenial(dir, turn.scope, toolName, input);
+      const denied = scopeDenial(dir, turn.scope, toolName, input, { configRoot: turn.configRoot });
       if (denied) return { behavior: "deny", message: denied };
     }
     if (toolName === "ExitPlanMode") {
@@ -763,7 +765,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     hooks: {
       PostToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [onEdited] }],
       // a lane's scope (A2): fails closed, so a hook that throws or times out blocks the edit
-      ...(turn.scope !== undefined ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [scopeHook(dir, turn.scope)], onFailure: "block" as const, timeout: 10 }] } : {}),
+      ...(turn.scope !== undefined ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [scopeHook(dir, turn.scope, turn.configRoot)], onFailure: "block" as const, timeout: 10 }] } : {}),
     },
     includePartialMessages: true,
     systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode) + (turn.lane ? `\n\n${laneLine(turn.scope)}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },

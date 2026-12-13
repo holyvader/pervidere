@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { agentRunning, agentStatus, laneLine, parseAgentRequest, resolveTurn, runAgent, scopeDenial, scopeHook, scopesOverlap, stopAgent, threadRunning, type AgentEvent, type AgentRequest } from "../src/agent.ts";
-import { createThread, type ThreadsCtx } from "../src/threads.ts";
+import { createThread, isInside, type ThreadsCtx } from "../src/threads.ts";
 
 /** F2: lanes (several turns of one thread in its folder, none a project writer) and the scope rule. */
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
@@ -147,6 +147,56 @@ describe("lanes: the scope (F2.5, F2.7, A1, A2)", () => {
     expect(scopeDenial(r, ".handoff/x/a.md", "Write", { file_path: join(r, ".handoff/x/a.md") })).toBeUndefined();
     expect(scopeDenial(r, ".handoff/x/a.md", "Write", { file_path: join(r, ".handoff/x/b.md") })).toBe("This step may only write .handoff/x/a.md");
     expect(scopeDenial(r, s, "NotebookEdit", { notebook_path: join(r, "n.ipynb") })).toBe("This step may only write .handoff/x");
+  });
+
+  test("B1 a folder whose name starts with '..' is inside the turn's folder (no fail-open)", () => {
+    const r = repo();
+    const s = ".handoff/x";
+    const edit = (p: string) => scopeDenial(r, s, "Edit", { file_path: p });
+    expect(edit(join(r, "..foo/x.ts"))).toBe("This step may only write .handoff/x");
+    expect(edit(join(r, "..bar"))).toBe("This step may only write .handoff/x");
+    expect(edit(join(r, "..", "outside.ts"))).toBeUndefined();
+    expect(scopeDenial(r, "..h/a.md", "Write", { file_path: join(r, "..h/a.md") })).toBeUndefined();
+    expect(isInside(r, join(r, "..x"))).toBe(true);
+    expect(isInside(r, join(r, ".."))).toBe(false);
+  });
+
+  test("S3 case folding (macOS, Windows): a differently cased path is inside, scopes overlap", () => {
+    const r = repo();
+    expect(scopesOverlap(".handoff/A.md", ".handoff/a.md", true)).toBe(true);
+    expect(scopesOverlap(".handoff/A.md", ".handoff/a.md", false)).toBe(false);
+    const up = join(r.toUpperCase(), "SRC/a.ts");
+    expect(scopeDenial(r, ".handoff/x", "Write", { file_path: up }, { fold: true })).toBe("This step may only write .handoff/x");
+    expect(scopeDenial(r, ".handoff/x", "Write", { file_path: join(r, ".HANDOFF/X/r.md") }, { fold: true })).toBeUndefined();
+    expect(scopeDenial(r, ".handoff/x", "Write", { file_path: up }, { fold: false })).toBeUndefined();
+  });
+
+  test.if(process.platform === "darwin")("S3 darwin: the real case-insensitive file system", () => {
+    const r = repo();
+    mkdirSync(join(r, ".handoff/x"), { recursive: true });
+    expect(scopeDenial(r, ".handoff/x", "Write", { file_path: join(r, "SRC/A.ts") })).toBe("This step may only write .handoff/x");
+    expect(scopeDenial(r, ".handoff/x", "Write", { file_path: join(r, ".HANDOFF/x/r.md") })).toBeUndefined();
+  });
+
+  test("S4 an isolated thread's scoped lane can't edit the main checkout by absolute path", async () => {
+    const r = repo();
+    const t = await createThread(ctx, r, "Iso2", true);
+    const tree = t.tree!;
+    expect(scopeDenial(tree, ".handoff/x", "Write", { file_path: join(r, "src/a.ts") }, { configRoot: r })).toBe("This step may only write .handoff/x");
+    expect(scopeDenial(tree, ".handoff/x", "Write", { file_path: join(tree, ".handoff/x/a.md") }, { configRoot: r })).toBeUndefined();
+    expect(scopeDenial(tree, ".handoff/x", "Write", { file_path: "/tmp/elsewhere.ts" }, { configRoot: r })).toBeUndefined();
+    // a real turn registers the project as the second guarded folder (hook and canUseTool)
+    let seen: Options | undefined;
+    const q = ((p: { options: Options }) =>
+      (async function* () {
+        seen = p.options;
+        yield { type: "result", subtype: "success", result: "ok", is_error: false, num_turns: 1, total_cost_usd: 0, duration_ms: 1, session_id: "s", uuid: "u" } as unknown as SDKMessage;
+      })()) as never;
+    await start({ path: r, prompt: "x", thread: t.id, lane: "a", mode: "bypass", scope: ".handoff/a.md" }, { query: q });
+    const hook = seen!.hooks!.PreToolUse![0]!.hooks[0]!;
+    const out = await hook({ hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: join(r, "src/abs.ts") }, tool_use_id: "t", session_id: "s", transcript_path: "", cwd: tree } as never, "t", { signal: new AbortController().signal });
+    expect(out).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: "This step may only write .handoff/a.md" } });
+    expect(await seen!.canUseTool!("Edit", { file_path: join(r, "src/a.ts") }, { signal: new AbortController().signal, toolUseID: "t" } as never)).toEqual({ behavior: "deny", message: "This step may only write .handoff/a.md" });
   });
 
   test("A2 fails closed: no path, a scope reached through a link, a dangling link", () => {

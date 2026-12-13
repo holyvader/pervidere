@@ -136,6 +136,36 @@ describe("code-review fixes (runner)", () => {
   });
 });
 
+describe("N2 a duplicate lane start", () => {
+  test("reads as failed (\"This step is already running\"), not as stopped", async () => {
+    const realFetch = globalThis.fetch;
+    let signalA: AbortSignal | undefined;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      if (url === "/api/agent/stop") return new Response(JSON.stringify({ stopped: true }));
+      signalA = init.signal ?? undefined;
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            signalA?.addEventListener("abort", () => c.error(new DOMException("Aborted", "AbortError")));
+          },
+        }),
+      );
+    }) as unknown as typeof fetch;
+    const key = { root: "/n2", thread: "main" };
+    threadHooks.update(key.root, key.thread, () => ({ items: [], lanes: { "blk2/a": lane({ label: "a" }) } }));
+    try {
+      const first = sendLane(key, "x", { block: "blk", lane: "a", mode: "ask" });
+      const dup = await sendLane(key, "x", { block: "blk2", lane: "a", mode: "ask" });
+      expect(dup).toEqual({ ok: false, stopped: false });
+      expect(threadHooks.get(key.root, key.thread).lanes?.["blk2/a"]).toMatchObject({ state: "failed", error: "This step is already running" });
+      await useAgent.getState().stop(key);
+      await first;
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});
+
 /** runGraph on a group of two branches, lanes answered by `lanes` (by lane name), the dev step faked. */
 async function runGroupWith(lanes: Record<string, (init: RequestInit) => Promise<Response>>, hooks: { update?: typeof threadHooks.update } = {}) {
   const realFetch = globalThis.fetch;

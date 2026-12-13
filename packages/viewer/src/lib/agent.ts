@@ -865,8 +865,12 @@ export interface LaneTurn {
  */
 export async function sendLane(key: { root: string; thread: string }, prompt: string, o: LaneTurn): Promise<TurnOutcome> {
   const tk = `${key.root}\n${key.thread}\n${o.lane}`;
-  if (turns.has(tk)) return { ok: false, stopped: true };
   const k = laneKey(o.block, o.lane);
+  // a second start of a running lane is a failure with its reason, not a stop (N2)
+  if (turns.has(tk)) {
+    patchLane(key.root, key.thread, k, () => ({ state: "failed", error: "This step is already running", endedAt: Date.now() }));
+    return { ok: false, stopped: false };
+  }
   const bid = `${key.root}\n${key.thread}\n${o.block}`;
   const ctl = new AbortController();
   turns.set(tk, ctl);

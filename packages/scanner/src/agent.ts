@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
@@ -409,7 +409,10 @@ export function scopeDenial(cwd: string, scope: string, tool: string, input: unk
       const up = dirname(lexScope);
       return fold(realDeep(up)) === fold(up) ? `${scope} is a link: this step can't write` : "The handoff folder is a link: this step can't write";
     }
-    return inside(realScope, real) ? undefined : reason;
+    if (!inside(realScope, real)) return reason;
+    // a hard link isn't seen by realpath: an in-place write would change its other name's file too
+    if (existsSync(real) && lstatSync(real).nlink > 1) return `${scope} has another name (a hard link): this step can't write`;
+    return undefined;
   } catch {
     return reason;
   }

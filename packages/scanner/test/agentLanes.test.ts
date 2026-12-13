@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
@@ -230,6 +230,16 @@ describe("lanes: the scope (F2.5, F2.7, A1, A2)", () => {
     symlinkSync("../../lib/data.ts", join(r, ".handoff/t/b.md"));
     expect(scopeDenial(r, ".handoff/t/b.md", "Write", { file_path: join(r, ".handoff/t/b.md") })).toBe(".handoff/t/b.md is a link: this step can't write");
     expect(scopeDenial(r, ".handoff/t/b.md", "Write", { file_path: join(r, "lib/data.ts") })).toBe(".handoff/t/b.md is a link: this step can't write");
+  });
+
+  test("N1 a scope file that is a hard link (another name for a project file) is denied", () => {
+    const r = repo();
+    mkdirSync(join(r, ".handoff/t"), { recursive: true });
+    linkSync(join(r, "src/a.ts"), join(r, ".handoff/t/h.md"));
+    expect(scopeDenial(r, ".handoff/t/h.md", "Write", { file_path: join(r, ".handoff/t/h.md") })).toBe(".handoff/t/h.md has another name (a hard link): this step can't write");
+    // an ordinary scope file that exists is still allowed
+    writeFileSync(join(r, ".handoff/t/ok.md"), "x\n");
+    expect(scopeDenial(r, ".handoff/t/ok.md", "Write", { file_path: join(r, ".handoff/t/ok.md") })).toBeUndefined();
   });
 
   test("A2 the hook: the tool checked inside, denies with the reason, never throws", async () => {

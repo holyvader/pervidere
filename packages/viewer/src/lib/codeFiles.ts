@@ -1,5 +1,7 @@
 import type { GraphNode } from "@rae/schema";
+import { fuzzyScore } from "./fuzzy.ts";
 import { hasCode } from "./nodeDiff.ts";
+import { pluginLanguageFor } from "./pluginLanguages.ts";
 
 /**
  * Which files the Code view opens, and how: scripts with everything the checker gives (hover,
@@ -10,8 +12,8 @@ export const isScriptFile = (file: string) => /\.(?:[mc]?[jt]sx?)$/i.test(file);
 export const isJsonFile = (file: string) => /\.jsonc?$/i.test(file);
 export const isStyleFile = (file: string) => /\.(?:css|scss|sass|less)$/i.test(file);
 
-/** A tree row that opens in the Code view: code, or a JSON / stylesheet file the project uses. */
-export const opensInCode = (n: GraphNode) => hasCode(n) || (!!n.asset && !n.missing && n.kind === "module" && (isJsonFile(n.filePath) || isStyleFile(n.filePath)));
+/** A tree row that opens in the Code view: code, or a JSON / stylesheet / plugin-language file the project uses (A17: callers memo on the languages' version). */
+export const opensInCode = (n: GraphNode) => hasCode(n) || (!!n.asset && !n.missing && n.kind === "module" && (isJsonFile(n.filePath) || isStyleFile(n.filePath) || !!pluginLanguageFor(n.filePath)));
 
 /**
  * A snapshot path inside the scanned folder: the scanner writes files it followed out of it (a
@@ -37,4 +39,32 @@ export function projectFile(root: string | undefined, file: unknown): string | u
   f = f.replace(/^(?:\.\/)+/, "");
   if (!f || f.split("/").some((part) => part === "..")) return undefined;
   return f;
+}
+
+const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
+
+/**
+ * Quick open's file rows, in order: with no query the open tabs (latest first), then the project's
+ * files, A-Z; with one, the project's files best match first. Then the plugin-language files the
+ * project doesn't import (A16, `extra`), noted so.
+ */
+export function quickOpenFiles(files: string[], tabs: string[], extra: string[], query: string): { file: string; note?: "not imported" }[] {
+  const q = query.trim();
+  const scored = q
+    ? files
+        .map((f) => {
+          // a match in the name beats one spread over the path
+          const inName = fuzzyScore(baseName(f), q);
+          return { f, s: inName >= 0 ? inName + 5 : fuzzyScore(f, q) };
+        })
+        .filter((x) => x.s >= 0)
+        .sort((a, b) => b.s - a.s)
+        .map((x) => x.f)
+    : [...tabs.slice().reverse(), ...files.filter((f) => !tabs.includes(f)).sort()];
+  const known = new Set(files);
+  const notImported = new Set(extra.filter((f) => !known.has(f)));
+  // a not-imported file open in a tab is already among the tabs: list it once, there
+  const listed = new Set(scored);
+  const others = [...notImported].filter((f) => !listed.has(f) && (!q || fuzzyScore(f, q) >= 0));
+  return [...scored.map((file) => (notImported.has(file) ? { file, note: "not imported" as const } : { file })), ...others.map((file) => ({ file, note: "not imported" as const }))];
 }

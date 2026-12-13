@@ -1,4 +1,5 @@
 import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, IconStyleFile } from "@rae/design-system/icons";
+import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { buildTree, changesTree, openKeys, type TreeNode, visibleRows } from "../../graph/tree.ts";
 import { isStyleFile } from "../../lib/codeFiles.ts";
@@ -127,14 +128,16 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
 
   // changes view: what git says about each file (status, line counts)
   const fileChanges = useMemo(() => new Map((changesOnly && snapshot?.diff?.files.map((f) => [f.path, f])) || []), [changesOnly, snapshot]);
+  // a plugin language on or off changes which files open in Code (A17)
+  const languages = useLanguagesVersion();
   const roots = useMemo(() => {
-    if (!snapshot) return [];
+    if (!snapshot || languages < 0) return [];
     const built = buildTree(snapshot, filter.libraries);
     const all = !section ? built : section === "files" ? built.filter((n) => n.kind !== "routes" && n.kind !== "libraries") : (built.find((n) => n.kind === section)?.children ?? []);
     if (!changesOnly || !snapshot.diff) return all;
     const d = snapshot.diff;
     return changesTree(all, (n) => !!n.id && (!!d.nodes[n.id] || ((n.kind === "file" || !!n.file) && fileChanges.has(n.path))));
-  }, [snapshot, filter, changesOnly, fileChanges, section]);
+  }, [snapshot, filter, changesOnly, fileChanges, section, languages]);
   // the changes view starts with everything open (it's short); the full tree closed
   const [open, setOpen] = useState<Set<string>>(() => (changesOnly ? openKeys(roots) : new Set()));
   // rows closed by hand while filtering (a filter opens everything holding a match); a new filter starts over

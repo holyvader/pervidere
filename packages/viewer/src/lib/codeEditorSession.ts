@@ -30,7 +30,9 @@ import {
   startRename,
   useCodeEditor,
 } from "./codeEditor.ts";
-import { type CodeHooks, fileFacet, lineCol, linkField, moduleAt, nameAt, setLink } from "./codeMirror.ts";
+import { type CodeHooks, fileFacet, languageConf, lineCol, linkField, moduleAt, nameAt, setLink } from "./codeMirror.ts";
+import { language } from "./codeHighlight.ts";
+import { onLanguagesChange } from "./pluginLanguages.ts";
 import { formatOnSave, formatWithProject } from "./formatter.ts";
 import { useExplorer } from "../store.ts";
 
@@ -80,6 +82,22 @@ useCodeEditor.subscribe((s, prev) => {
   for (const [k, f] of files) if (f.root !== s.root ? !liveRoots.has(f.root) : !groupAt(s, f.side)?.tabs.includes(f.file)) files.delete(k);
   const keys = new Set([...files.values()].map((f) => f.key));
   for (const k of session.bases.keys()) if (!keys.has(k)) session.bases.delete(k);
+});
+
+/** Called on the focused editor's edits and moves (plugins' `editor.onDidChange`, lib/plugins.ts). */
+export const editorWatchers = new Set<() => void>();
+
+// a plugin language on or off: every editor and kept state takes its file's language again (F5)
+onLanguagesChange(() => {
+  const effects = (state: EditorState) => (languageConf.get(state) === undefined ? undefined : languageConf.reconfigure(language(state.facet(fileFacet))));
+  for (const view of session.views.keys()) {
+    const e = effects(view.state);
+    if (e) view.dispatch({ effects: e });
+  }
+  for (const f of files.values()) {
+    const e = effects(f.state);
+    if (e) f.state = f.state.update({ effects: e }).state;
+  }
 });
 
 /** A change mirrored from the other group's editor of the same file (not an edit of its own). */
@@ -328,6 +346,7 @@ export const editorHooks: CodeHooks = {
     }
     if (twin || session.current?.view !== u.view) return;
     if (u.selectionSet || u.docChanged) {
+      for (const w of editorWatchers) w();
       const head = u.state.selection.main.head;
       const { line, col } = lineCol(u.state.doc, head);
       const at = nameAt(u.state, head);

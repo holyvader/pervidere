@@ -2,7 +2,7 @@ import { forceLinting } from "@codemirror/lint";
 import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { ActionIconButton, ContextMenu, type MenuEntry, Spinner } from "@rae/design-system";
-import { IconAgent, IconCallHierarchy, IconClose, IconCopy, IconCut, IconFormat, IconPaste, IconRelations, IconSearch, IconType } from "@rae/design-system/icons";
+import { IconAgent, IconCallHierarchy, IconClose, IconCopy, IconCut, IconFormat, IconPaste, IconPlugin, IconRelations, IconSearch, IconType } from "@rae/design-system/icons";
 import { selectAll } from "@codemirror/commands";
 import type { Snapshot } from "@rae/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -35,6 +35,8 @@ import { useCodeFollow } from "../../lib/codeFollow.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { copyText, groups, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
 import { editorLanguage } from "../../lib/editorThemes.ts";
+import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
+import { pluginMenuEntries } from "../../lib/plugins.ts";
 import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtensions, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { publishChanges } from "../../lib/diffChanges.ts";
@@ -92,6 +94,8 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const marks = useDiffMarks(snapshot, file, loaded?.text);
   const followScroll = useCodeFollow((s) => s.scrollTo === file);
   const editable = checkerAnswers(snapshot);
+  // a plugin language on or off: `data-rae-lang` follows (F5)
+  useLanguagesVersion();
 
   // one view per editor group
   useEffect(() => {
@@ -324,6 +328,10 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
           onSelect: () => (!hasSelection && el ? useAgent.getState().attach([el.id]) : useAgent.getState().attachLines(file, lines[0], lines[1])),
         },
       ],
+      // the running plugins' entries (D11): last, named by their plugin; more than 4 fold into one submenu
+      ((entries) => (entries.length > 4 ? [{ type: "submenu" as const, value: "plugins", label: "Plugins", icon: <IconPlugin size={14} />, entries }] : entries))(
+        pluginMenuEntries(file).map((e): MenuEntry => ({ type: "item", value: `plugin:${e.key}`, label: e.label, hint: e.hint, onSelect: e.run })),
+      ),
     );
   };
 

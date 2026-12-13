@@ -1,0 +1,18 @@
+{
+  "id": "word-count",
+  "name": "Word Count",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Counts the words of the open file, and uppercases a selection.",
+  "author": "Cleo",
+  "main": "main.js",
+  "permissions": ["editor:read", "editor:write"],
+  "contributes": {
+    "commands": [
+      { "id": "count-words", "title": "Count Words" },
+      { "id": "uppercase", "title": "Uppercase Selection" }
+    ],
+    "menus": { "editor/context": [{ "command": "uppercase" }] },
+    "statusItems": [{ "id": "words", "command": "count-words" }]
+  }
+}

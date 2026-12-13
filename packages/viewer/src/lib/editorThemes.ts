@@ -1,6 +1,7 @@
 import { type AppTheme, allThemes, getThemeState, isHex, mix, normalizeHex, onAppThemeChange } from "@rae/design-system";
 import { useSyncExternalStore } from "react";
 import { readSetting, writeSetting } from "./settings.ts";
+import { onLanguagesChange, pluginLanguageFor, pluginLanguages } from "./pluginLanguages.ts";
 
 /*
  * The Code view's colours, per language. Each language the editor knows (scripts, JSON, CSS,
@@ -12,7 +13,10 @@ import { readSetting, writeSetting } from "./settings.ts";
  * is rebuilt.
  */
 
-export type EditorLanguage = "script" | "json" | "css" | "scss" | "less";
+/** A built-in language, or a plugin language's id (F5). */
+export type EditorLanguage = "script" | "json" | "css" | "scss" | "less" | (string & {});
+/** A plugin language id as a stored key or a `[data-rae-lang]` value (A13). */
+const LANG_ID = /^[a-z][a-z0-9-]{0,31}$/;
 
 export const EDITOR_LANGUAGES: { id: EditorLanguage; label: string; files: string }[] = [
   { id: "script", label: "TypeScript & JavaScript", files: ".ts .tsx .js .jsx .mjs .cjs" },
@@ -30,7 +34,7 @@ export function editorLanguage(file: string): EditorLanguage | undefined {
   if (ext === "css") return "css";
   if (ext === "scss" || ext === "sass") return "scss";
   if (ext === "less") return "less";
-  return undefined;
+  return pluginLanguageFor(file)?.id;
 }
 
 /** The code colours a language can set one by one (codeHighlight.ts's groups). */
@@ -74,9 +78,9 @@ export interface EditorThemeChoice {
   /** The editor default: FOLLOW_APP or a theme id. */
   default: string;
   /** Per language: SAME_AS_DEFAULT (or missing), FOLLOW_APP or a theme id. */
-  languages: Partial<Record<EditorLanguage, string>>;
+  languages: Partial<Record<string, string>>;
   /** Per language, tokens with a look of their own (over whichever theme it shows). */
-  tokens?: Partial<Record<EditorLanguage, Partial<Record<EditorToken, TokenStyle>>>>;
+  tokens?: Partial<Record<string, Partial<Record<EditorToken, TokenStyle>>>>;
 }
 
 const KEY = "rae.editorThemes";
@@ -88,15 +92,17 @@ function read(): EditorThemeChoice {
   const o = v as Record<string, unknown>;
   const languages: EditorThemeChoice["languages"] = {};
   const raw = o.languages && typeof o.languages === "object" ? (o.languages as Record<string, unknown>) : {};
-  for (const l of EDITOR_LANGUAGES) if (typeof raw[l.id] === "string" && raw[l.id] !== SAME_AS_DEFAULT) languages[l.id] = raw[l.id] as string;
+  // ids of plugin languages not loaded yet are kept (plugins load after this runs), when they're ids
+  const ids = Object.keys(raw).filter((k) => LANG_ID.test(k));
+  for (const id of ids) if (typeof raw[id] === "string" && raw[id] !== SAME_AS_DEFAULT) languages[id] = raw[id] as string;
   const tokens: NonNullable<EditorThemeChoice["tokens"]> = {};
   const rawTokens = o.tokens && typeof o.tokens === "object" ? (o.tokens as Record<string, unknown>) : {};
-  for (const l of EDITOR_LANGUAGES) {
-    const per = rawTokens[l.id];
+  for (const id of Object.keys(rawTokens).filter((k) => LANG_ID.test(k))) {
+    const per = rawTokens[id];
     if (!per || typeof per !== "object") continue;
     for (const k of EDITOR_TOKENS) {
       const st = cleanStyle((per as Record<string, unknown>)[k.id]);
-      if (st) (tokens[l.id] ??= {})[k.id] = st;
+      if (st) (tokens[id] ??= {})[k.id] = st;
     }
   }
   return { default: typeof o.default === "string" ? o.default : FOLLOW_APP, languages, ...(Object.keys(tokens).length ? { tokens } : {}) };
@@ -152,11 +158,12 @@ export function editorVariables(theme: AppTheme): Record<string, string> {
 /** The stylesheet for a choice: one rule per language whose colours aren't the app theme's. */
 export function editorThemeCss(c: EditorThemeChoice, themes: readonly AppTheme[], app: AppTheme): string {
   const rules: string[] = [];
-  for (const l of EDITOR_LANGUAGES) {
-    const theme = editorThemeFor(l.id, c, themes, app);
-    const vars = { ...(theme ? editorVariables(theme) : {}), ...tokenVariables(c.tokens?.[l.id]) };
+  for (const id of [...EDITOR_LANGUAGES.map((l) => l.id), ...pluginLanguages().map((l) => l.id)]) {
+    if (!LANG_ID.test(id)) continue;
+    const theme = editorThemeFor(id, c, themes, app);
+    const vars = { ...(theme ? editorVariables(theme) : {}), ...tokenVariables(c.tokens?.[id]) };
     if (!Object.keys(vars).length) continue;
-    rules.push(`[data-rae-lang="${l.id}"] {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`);
+    rules.push(`[data-rae-lang="${id}"] {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`);
   }
   return rules.join("\n");
 }
@@ -194,6 +201,7 @@ export function applyStoredEditorThemes() {
   if (!installed) {
     installed = true;
     onAppThemeChange(() => apply());
+    onLanguagesChange(() => apply());
   }
   apply();
 }

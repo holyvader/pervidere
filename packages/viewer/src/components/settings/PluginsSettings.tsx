@@ -1,0 +1,453 @@
+import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@rae/design-system";
+import { IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconPlugin, IconRescan, IconWarning } from "@rae/design-system/icons";
+import type { PluginInfo, PluginPermission } from "@rae/schema/plugins";
+import { useEffect, useRef, useState } from "react";
+import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
+import { PLUGIN_CHIP_COLOR } from "../../lib/pluginRules.ts";
+import { useExplorer } from "../../store.ts";
+
+/*
+ * Settings › Plugins (F2, design §1): the master switch, the plugins folder, at most one banner, and
+ * one row per plugin (by id; a state change never reorders) with what it adds, what it asks for, its
+ * state in words, its switch and the buttons that apply. Turning on a plugin with code asks first
+ * (the consent dialog); a changed one asks again (Review).
+ */
+
+const PERMISSION_TEXT: Record<PluginPermission, { chip: string; line: string; hint: string; icon: typeof IconFile }> = {
+  "editor:read": { chip: "Reads the editor", line: "Read the file open in the editor", hint: "Its path, language, selection and text.", icon: IconFile },
+  "editor:write": { chip: "Edits the editor", line: "Change the text in the editor", hint: "Only when you run one of its commands. You save; it never writes to disk.", icon: IconEdit },
+};
+
+const STATE_TEXT: Record<string, { text: string; dot?: DotState; color: string }> = {
+  off: { text: "Off", color: "fg.subtle" },
+  on: { text: "On", dot: "done", color: "fg.muted" },
+  starting: { text: "Starting…", dot: "working", color: "fg.muted" },
+  running: { text: "Running", dot: "done", color: "fg.muted" },
+  failed: { text: "Failed", dot: "failed", color: "diff.removed.fg" },
+  "needs-review": { text: "Needs review", dot: "needs-input", color: "diff.changed.fg" },
+  paused: { text: "Paused", dot: "lost", color: "fg.muted" },
+  invalid: { text: "Can't load", color: "diff.removed.fg" },
+  incompatible: { text: "Incompatible", color: "fg.subtle" },
+};
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What a plugin adds, as chips (only what its manifest declares). */
+function contributionChips(info: PluginInfo): string[] {
+  const c = info.manifest?.contributes;
+  if (!c) return [];
+  return [
+    ...(c.themes?.length ? [plural(c.themes.length, "theme")] : []),
+    ...(c.languages ?? []).map((l) => l.label),
+    ...(c.commands?.length ? [plural(c.commands.length, "command")] : []),
+    ...(c.menus?.["editor/context"]?.length ? [plural(c.menus["editor/context"].length, "menu entry", "menu entries")] : []),
+    ...(c.statusItems?.length ? [plural(c.statusItems.length, "status item")] : []),
+    ...(c.snippets?.length ? [plural(c.snippets.length, "snippet file")] : []),
+  ];
+}
+
+export function PluginsSettings() {
+  const list = usePlugins((s) => s.list);
+  const loading = usePlugins((s) => s.loading);
+  const error = usePlugins((s) => s.error);
+  const masterOff = usePlugins((s) => s.masterOff);
+  const paused = usePlugins((s) => s.paused);
+  const [slowLoad, setSlowLoad] = useState(false);
+  const [asking, setAsking] = useState<{ info: PluginInfo; review: boolean }>();
+  const [said, setSaid] = useState<string>();
+  // a cancelled dialog: the switch is drawn again off (it moved on its own when clicked)
+  const [cancels, setCancels] = useState(0);
+  const [installing, setInstalling] = useState(false);
+  const [installError, setInstallError] = useState<string>();
+  const [replacing, setReplacing] = useState<{ id: string; name: string; files: { path: string; text: string }[] }>();
+  const [removing, setRemoving] = useState<PluginInfo>();
+  // the row just installed, highlighted until the next click (D15)
+  const [fresh, setFresh] = useState<string>();
+  const picker = useRef<HTMLInputElement>(null);
+  /** The picked folder's files (its top folder stripped; hidden files and other types left out), then posted. */
+  const picked = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setInstallError(undefined);
+    const files: { path: string; text: string }[] = [];
+    for (const f of Array.from(list)) {
+      const path = (f.webkitRelativePath || f.name).split("/").slice(1).join("/");
+      if (!path || path.split("/").some((part) => part.startsWith(".")) || !/\.(json|js|md|txt)$/.test(path)) continue;
+      files.push({ path, text: await f.text() });
+    }
+    let manifest: { id?: unknown; name?: unknown } = {};
+    try {
+      manifest = JSON.parse(files.find((f) => f.path === "plugin.json")?.text ?? "");
+    } catch {
+      return setInstallError("Couldn't install: the folder has no readable plugin.json");
+    }
+    const id = typeof manifest.id === "string" ? manifest.id : "";
+    void send(id, typeof manifest.name === "string" ? manifest.name : id, files, false);
+  };
+  const send = async (id: string, name: string, files: { path: string; text: string }[], replace: boolean) => {
+    setInstalling(true);
+    const r = await install(id, files, replace);
+    setInstalling(false);
+    if (picker.current) picker.current.value = "";
+    if (r.status === 409) return setReplacing({ id, name, files });
+    if (r.error) return setInstallError(`Couldn't install: ${r.error}`);
+    setFresh(id);
+    setSaid(`Installed ${name}. It's off until you turn it on.`);
+  };
+  useEffect(() => {
+    if (!loading || list) return;
+    const t = setTimeout(() => setSlowLoad(true), 300);
+    return () => clearTimeout(t);
+  }, [loading, list]);
+  const copy = () => {
+    if (!list) return;
+    void navigator.clipboard?.writeText(list.dir);
+    useExplorer.getState().notify("Copied the plugins folder's path");
+  };
+  const reload = async () => {
+    await load();
+    const n = usePlugins.getState().list?.plugins.length ?? 0;
+    setSaid(`Reloaded: ${plural(n, "plugin")}`);
+  };
+  const toggle = (info: PluginInfo, on: boolean) => {
+    if (on && info.hasCode) return setAsking({ info, review: false });
+    setOn(info.id, on);
+    setSaid(`${info.manifest?.name ?? info.id} is ${on ? "on" : "off"}`);
+  };
+  const banner = paused ? (
+    <Alert status="warning" title="Plugins with code were paused because the app closed while starting them.">
+      <Button size="xs" variant="outline" mt="1" onClick={resume}>
+        Start them now
+      </Button>
+    </Alert>
+  ) : masterOff ? (
+    <Alert status="info" title="All plugins are off. Turn this off to bring them back as they were." />
+  ) : error ? (
+    <Alert status="error" title={`Couldn't read the plugins folder: ${error}`} />
+  ) : list?.truncated ? (
+    <Alert status="warning" title="Showing the first 50 plugins. Remove some to see the rest." />
+  ) : null;
+  return (
+    <Box px="5" pb="4" onClickCapture={() => fresh && setFresh(undefined)}>
+      <SwitchField checked={masterOff} onCheckedChange={setMasterOff} label="Turn all plugins off" hint="Nothing from any plugin is applied or started." px="0" />
+      <Flex align="center" gap="2" mt="2" mb="2">
+        <Box flex="1" minW="0">
+          <Text fontSize={textPx(12.5)} color="fg">
+            Plugins folder
+          </Text>
+          <Text fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" truncate title={list?.dir}>
+            {list?.dir ?? "…"}
+          </Text>
+        </Box>
+        <ActionIconButton label="Copy path" icon={<IconCopy />} size="xs" onClick={copy} />
+        <Button size="xs" variant="outline" onClick={() => void reload()}>
+          <IconRescan size={12} /> Reload
+        </Button>
+        <Button size="xs" variant="outline" disabled={installing} onClick={() => picker.current?.click()}>
+          {installing ? <Spinner size="xs" /> : <IconFolderOpen size={12} />} {installing ? "Installing…" : "Install from folder…"}
+        </Button>
+        <input ref={picker} type="file" hidden aria-label="Plugin folder" {...{ webkitdirectory: "" }} onChange={(e) => void picked(e.currentTarget.files)} />
+      </Flex>
+      {installError && (
+        <Box my="2" onClick={() => setInstallError(undefined)}>
+          <Alert status="error" title={installError} />
+        </Box>
+      )}
+      <Text role="status" fontSize={textPx(11.5)} color="fg.muted" minH="1em">
+        {said}
+      </Text>
+      {banner && <Box my="2">{banner}</Box>}
+      {!list && loading && slowLoad && (
+        <Flex align="center" gap="2" color="fg.subtle" fontSize={textPx(12)}>
+          <Spinner size="xs" /> Reading plugins…
+        </Flex>
+      )}
+      {list && !list.plugins.length && (
+        <EmptyState icon={<IconPlugin />} title="No plugins yet" description="A plugin is a folder with a plugin.json. Put one in the plugins folder, then Reload.">
+          <Flex gap="2" justify="center">
+            <Button size="xs" variant="outline" onClick={copy}>
+              Copy path
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => picker.current?.click()}>
+              Install from folder…
+            </Button>
+          </Flex>
+        </EmptyState>
+      )}
+      {list && list.plugins.length > 0 && (
+        <Box role="list" aria-label="Installed plugins" borderWidth="1px" borderColor="border" rounded="l3" bg="panel.bg" mt="2">
+          {list.plugins.map((p, i) => (
+            <PluginRow key={p.id} info={p} first={i === 0} redraw={cancels} fresh={fresh === p.id} onRemove={() => setRemoving(p)} masterOff={masterOff} onToggle={(on) => toggle(p, on)} onReview={() => setAsking({ info: p, review: true })} />
+          ))}
+        </Box>
+      )}
+      {replacing && (
+        <Modal
+          open
+          size="sm"
+          onOpenChange={(o) => !o && setReplacing(undefined)}
+          title={`Replace ${replacing.name}?`}
+          footer={
+            <Flex gap="2" justify="flex-end">
+              <Button size="sm" variant="ghost" onClick={() => setReplacing(undefined)}>
+                Cancel
+              </Button>
+              <Button size="sm" colorPalette="accent" onClick={() => (setReplacing(undefined), void send(replacing.id, replacing.name, replacing.files, true))}>
+                Replace
+              </Button>
+            </Flex>
+          }
+        >
+          <Text fontSize={textPx(13)}>A plugin with the id {replacing.id} is already installed. Replacing it keeps it off, and a plugin with code needs your review again.</Text>
+        </Modal>
+      )}
+      {removing && (
+        <Modal
+          open
+          size="sm"
+          onOpenChange={(o) => !o && setRemoving(undefined)}
+          title={`Remove ${removing.manifest?.name ?? removing.id}?`}
+          footer={
+            <Flex gap="2" justify="flex-end">
+              <Button size="sm" variant="ghost" onClick={() => setRemoving(undefined)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                colorPalette="red"
+                onClick={() => {
+                  const p = removing;
+                  setRemoving(undefined);
+                  void remove(p.id).then((r) => (r.error ? setInstallError(`Couldn't remove it: ${r.error}`) : setSaid(`Removed ${p.manifest?.name ?? p.id}.`)));
+                }}
+              >
+                Remove
+              </Button>
+            </Flex>
+          }
+        >
+          <Text fontSize={textPx(13)}>Deletes its folder and the data it saved. This can't be undone.</Text>
+        </Modal>
+      )}
+      {asking && (
+        <ConsentDialog
+          info={asking.info}
+          review={asking.review}
+          onClose={() => (setAsking(undefined), setCancels((n) => n + 1))}
+          onAllow={() => {
+            const name = asking.info.manifest?.name ?? asking.info.id;
+            // what the dialog showed is what's allowed: changed meanwhile, it still needs review (review S7)
+            if (setOn(asking.info.id, true, asking.info)) setSaid(`${name} is on`);
+            else {
+              setSaid(`${name} changed while you were reviewing it: review it again`);
+              setCancels((n) => n + 1);
+            }
+            setAsking(undefined);
+          }}
+        />
+      )}
+    </Box>
+  );
+}
+
+function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, onRemove }: { info: PluginInfo; first: boolean; redraw: number; fresh: boolean; masterOff: boolean; onToggle: (on: boolean) => void; onReview: () => void; onRemove: () => void }) {
+  const consents = usePlugins((s) => s.consents);
+  const runtime = usePlugins((s) => s.runtime);
+  const paused = usePlugins((s) => s.paused);
+  const found = usePlugins((s) => s.found[info.id]);
+  const slow = usePlugins((s) => s.slow[info.id]);
+  const dropped = usePlugins((s) => s.dropped[info.id]);
+  const [more, setMore] = useState(false);
+  const { state, reason } = stateOf(info, { consents, runtime, paused, masterOff });
+  const m = info.manifest;
+  const name = m?.name ?? info.id;
+  const st = STATE_TEXT[state]!;
+  const on = !!consents[info.id]?.on;
+  const disabled = state === "invalid" || state === "incompatible" || masterOff;
+  const messages =
+    state === "failed"
+      ? [reason ?? "Failed"]
+      : state === "needs-review"
+        ? [reason === "permission" ? "Asks for a new permission" : "Changed since you allowed it"]
+        : state === "paused"
+          ? ["Not started: the app closed while starting plugins"]
+          : state === "incompatible"
+            ? ["Needs a newer React App Explorer"]
+            : [];
+  const warnings = [...info.warnings, ...(found ?? []), ...(slow ? [slow] : []), ...(dropped?.messages ? [`${plural(dropped.messages, "message")} dropped (over 256 KB)`] : []), ...(dropped?.notices ? [`${plural(dropped.notices, "notice")} not shown`] : [])];
+  const shownWarnings = more ? warnings : warnings.slice(0, 2);
+  const perms = m?.permissions ?? [];
+  const id = `rae-plugin-${info.id}`;
+  return (
+    <Box role="listitem" aria-label={name} px="3.5" py="3" borderTopWidth={first ? "0" : "1px"} borderColor="border" opacity={masterOff ? 0.6 : 1} bg={fresh ? "selection.rowBg" : undefined}>
+      <Flex align="center" gap="2">
+        <Text fontSize={textPx(13)} fontWeight="600" color="fg" fontFamily={m ? undefined : "mono"}>
+          {name}
+        </Text>
+        {m && (
+          <Text fontFamily="mono" fontSize={textPx(11)} color="fg.subtle">
+            {m.version}
+          </Text>
+        )}
+        {m?.author && (
+          <Text fontSize={textPx(11)} color="fg.subtle">
+            by {m.author}
+          </Text>
+        )}
+        <Flex ml="auto" align="center" gap="1.5" id={`${id}-state`}>
+          {st.dot && <StateDot state={st.dot} size={6} spin={state === "starting"} />}
+          <Text fontSize={textPx(11.5)} color={st.color}>
+            {st.text}
+            {masterOff ? " · all off" : ""}
+          </Text>
+        </Flex>
+        <Switch key={redraw} size="sm" checked={on && state !== "invalid" && state !== "incompatible"} disabled={disabled} label={`Turn ${name} on`} describedBy={`${id}-state ${id}-msg`} onCheckedChange={onToggle} />
+      </Flex>
+      {m?.description && (
+        <Text fontSize={textPx(12)} color="fg.muted" lineClamp={2} mt="0.5">
+          {m.description}
+        </Text>
+      )}
+      {(contributionChips(info).length > 0 || info.hasCode) && (
+        <Flex gap="1" wrap="wrap" mt="1.5">
+          {contributionChips(info).map((c, i) => (
+            <TagChip key={`${i}-${c}`} color={PLUGIN_CHIP_COLOR.contribution}>
+              {c}
+            </TagChip>
+          ))}
+          {info.hasCode &&
+            (perms.length ? (
+              perms.map((p) => (
+                <TagChip key={p} color={PLUGIN_CHIP_COLOR.permission}>
+                  {PERMISSION_TEXT[p].chip}
+                </TagChip>
+              ))
+            ) : (
+              <TagChip color={PLUGIN_CHIP_COLOR.runsCode}>Runs code</TagChip>
+            ))}
+        </Flex>
+      )}
+      <Flex align="flex-start" gap="2" mt="1.5" id={`${id}-msg`}>
+        <Box flex="1" minW="0" fontSize={textPx(11.5)}>
+          {info.errors.map((e, i) => (
+            <Flex key={`${i}-${e}`} align="center" gap="1.5" color="fg">
+              <Box as="span" color="diff.removed.fg" display="inline-flex">
+                <IconError size={12} />
+              </Box>
+              {e}
+            </Flex>
+          ))}
+          {messages.map((t, i) => (
+            <Text key={`${i}-${t}`} color={state === "failed" ? "diff.removed.fg" : "fg.muted"}>
+              {t}
+            </Text>
+          ))}
+          {shownWarnings.map((w, i) => (
+            <Flex key={`${i}-${w}`} align="center" gap="1.5" color="fg.muted">
+              <Box as="span" color="diff.changed.fg" display="inline-flex">
+                <IconWarning size={12} />
+              </Box>
+              {w}
+            </Flex>
+          ))}
+          {warnings.length > 2 && !more && (
+            <Button size="2xs" variant="plain" color="fg.muted" px="0" onClick={() => setMore(true)}>
+              Show {warnings.length - 2} more
+            </Button>
+          )}
+        </Box>
+        {state === "needs-review" && !masterOff && (
+          <Button size="2xs" variant="ghost" onClick={onReview}>
+            Review
+          </Button>
+        )}
+        {state === "failed" && !masterOff && (
+          <Button size="2xs" variant="ghost" onClick={() => restart(info.id)}>
+            Restart
+          </Button>
+        )}
+        <Button size="2xs" variant="ghost" onClick={onRemove}>
+          Remove
+        </Button>
+      </Flex>
+    </Box>
+  );
+}
+
+/** "Allow <name>" (D5): what the code is isolated from, what it asks for; Cancel is first in focus. */
+function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; review: boolean; onClose: () => void; onAllow: () => void }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  const consents = usePlugins((s) => s.consents);
+  const m = info.manifest!;
+  const before = consents[info.id]?.permissions ?? [];
+  const perms = m.permissions ?? [];
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && onClose()}
+      size="sm"
+      title={review ? `Allow ${m.name} again` : `Allow ${m.name}`}
+      initialFocusEl={cancel}
+      footer={
+        <Flex gap="2" justify="flex-end">
+          <Button ref={cancel} size="sm" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button size="sm" colorPalette="accent" onClick={onAllow}>
+            {review ? "Allow" : "Allow and turn on"}
+          </Button>
+        </Flex>
+      }
+    >
+      {review && (
+        <Box mb="3">
+          <Alert status="warning" title="Its files changed since you allowed it." />
+        </Box>
+      )}
+      <Text fontSize={textPx(12)} color="fg.subtle" mb="2">
+        {m.name} {m.version}
+        {m.author ? ` · by ${m.author}` : ""}
+      </Text>
+      <Text fontSize={textPx(13)} mb="3">
+        Runs its own code, isolated from your files, the network and the rest of the app.
+      </Text>
+      {perms.length ? (
+        <>
+          <Text fontSize={textPx(12.5)} fontWeight="600" mb="1.5">
+            It asks to:
+          </Text>
+          <Box as="ul" listStyleType="none" m="0" p="0" mb="3">
+            {perms.map((p) => {
+              const t = PERMISSION_TEXT[p];
+              const Icon = t.icon;
+              return (
+                <Box as="li" key={p} display="flex" gap="2" alignItems="flex-start" mb="1.5">
+                  <Box as="span" mt="0.5" display="inline-flex">
+                    <Icon size={14} />
+                  </Box>
+                  <Box>
+                    <Text fontSize={textPx(12.5)}>
+                      {t.line}{" "}
+                      {review && !before.includes(p) && (
+                        <TagChip color={PLUGIN_CHIP_COLOR.newPermission}>New</TagChip>
+                      )}
+                    </Text>
+                    <Text fontSize={textPx(11.5)} color="fg.subtle">
+                      {t.hint}
+                    </Text>
+                  </Box>
+                </Box>
+              );
+            })}
+          </Box>
+        </>
+      ) : (
+        <Text fontSize={textPx(12.5)} mb="3">
+          It asks for no permissions.
+        </Text>
+      )}
+      <Text fontSize={textPx(11.5)} color="fg.subtle">
+        It can always add its commands, menu entries and status items, and show short notices.
+      </Text>
+    </Modal>
+  );
+}

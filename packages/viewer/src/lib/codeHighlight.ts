@@ -6,6 +6,7 @@ import { sass } from "@codemirror/lang-sass";
 import { HighlightStyle, type LanguageSupport } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { tagHighlighter, tags as t } from "@lezer/highlight";
+import { pluginLanguageFor } from "./pluginLanguages.ts";
 
 /*
  * The editor's code colours and languages, shared by the editor (codeMirror.ts) and the settings'
@@ -47,7 +48,7 @@ const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 /** …and the CSS that styles them (codePreview.ts adds it to the page once). */
 export const highlightClassesCss = GROUPS.map((g) => `.rae-hl-${g.name} { ${Object.entries(g.style).map(([k, v]) => `${kebab(k)}: ${v};`).join(" ")} }`).join("\n");
 
-/** The language of a file by its extension: TypeScript / JavaScript (JSX where it can be), JSON, CSS, SCSS / Sass, LESS. */
+/** The language of a file by its extension: TypeScript / JavaScript (JSX where it can be), JSON, CSS, SCSS / Sass, LESS, else a plugin's. */
 export function language(file: string): LanguageSupport | Extension {
   const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase();
   if (ext === "ts" || ext === "mts" || ext === "cts") return javascript({ typescript: true });
@@ -58,5 +59,5 @@ export function language(file: string): LanguageSupport | Extension {
   if (ext === "scss") return sass();
   if (ext === "sass") return sass({ indented: true });
   if (ext === "less") return less();
-  return [];
+  return pluginLanguageFor(file)?.support ?? [];
 }

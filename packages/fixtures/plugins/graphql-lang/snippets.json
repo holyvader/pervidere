@@ -1,0 +1,7 @@
+{
+  "Query": {
+    "prefix": "query",
+    "body": ["query ${1:Name} {", "\t${2:field}", "}$0"],
+    "description": "A named query"
+  }
+}

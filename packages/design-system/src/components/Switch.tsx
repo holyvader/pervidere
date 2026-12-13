@@ -9,12 +9,14 @@ export interface SwitchProps {
   disabled?: boolean;
   /** Accessible name when there's no visible label (`children`). */
   label?: string;
+  /** Ids of the elements that describe it (a state and its reason). */
+  describedBy?: string;
 }
 
-export function Switch({ checked, onCheckedChange, children, size = "sm", disabled, label }: SwitchProps) {
+export function Switch({ checked, onCheckedChange, children, size = "sm", disabled, label, describedBy }: SwitchProps) {
   return (
     <ChakraSwitch.Root checked={checked} onCheckedChange={(e) => onCheckedChange(e.checked)} size={size} disabled={disabled} colorPalette="accent">
-      <ChakraSwitch.HiddenInput aria-label={label} />
+      <ChakraSwitch.HiddenInput aria-label={label} aria-describedby={describedBy} />
       <ChakraSwitch.Control />
       {children && <ChakraSwitch.Label>{children}</ChakraSwitch.Label>}
     </ChakraSwitch.Root>

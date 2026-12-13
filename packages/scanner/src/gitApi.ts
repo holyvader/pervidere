@@ -283,8 +283,11 @@ const HIDDEN_SEGMENT = /(?:^|[\\/])\.(?!\.?(?:[\\/]|$))/;
  * A working-tree file under `root`, read only if it is a source file (`READABLE`), no folder on the
  * way is hidden (`.ssh`, `.env`…), and its real path (symlinks resolved) stays inside `root`'s.
  */
+/** Whether the code view may read this working-tree file at all (its extension, no hidden folder). */
+export const isReadableSource = (file: string): boolean => READABLE.test(file) && !HIDDEN_SEGMENT.test(file);
+
 function readWorktree(root: string, file: string): { text: string; truncated?: boolean; missing?: boolean } | { error: string } {
-  if (!READABLE.test(file) || HIDDEN_SEGMENT.test(file)) return { error: "Not a source file" };
+  if (!isReadableSource(file)) return { error: "Not a source file" };
   const abs = resolve(root, file);
   if (!existsSync(abs)) return { text: "", missing: true };
   const realRoot = realpathSync(root);

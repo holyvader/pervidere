@@ -9,6 +9,20 @@ const PREFIX = "rae.";
 const SAVE_DELAY = 250;
 /** The server keeps a copy (the desktop app): set once `syncStorage` found its endpoint. */
 let mirrored = false;
+/** Sends what's pending now (the desktop app), set by `syncStorage`. */
+let flush: (() => void) | undefined;
+const leaveHooks = new Set<() => void>();
+
+/**
+ * Runs `fn` when the page is left (reload, quit, navigation), before the desktop app is sent its
+ * copy, so what `fn` writes is kept. (One listener: pagehide listeners run in the order added.)
+ */
+export const onLeave = (fn: () => void) => void leaveHooks.add(fn);
+if (typeof addEventListener === "function")
+  addEventListener("pagehide", () => {
+    for (const f of leaveHooks) f();
+    flush?.();
+  });
 
 function entries(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -60,7 +74,7 @@ export async function syncStorage(): Promise<void> {
     if (this === localStorage) changed();
   };
   // closing the window: send what's pending now
-  addEventListener("pagehide", () => timer !== undefined && save(true));
+  flush = () => timer !== undefined && save(true);
 }
 
 /**

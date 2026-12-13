@@ -65,10 +65,12 @@ function ThemeSwatch({ theme }: { theme: AppTheme }) {
  * pencil; "New theme" starts one from the theme in use.
  */
 export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => void; note?: string; onNote: (message?: string) => void }) {
-  const { custom, active, sync, light, dark } = useAppThemes();
+  const { custom, contributed, active, sync, light, dark } = useAppThemes();
   const groups: [string, AppTheme[]][] = [
     ["Dark", BUILT_IN_THEMES.filter((t) => t.mode === "dark")],
     ["Light", BUILT_IN_THEMES.filter((t) => t.mode === "light")],
+    // the plugins that are on (D7): read-only, named by their plugin
+    ...(contributed.length ? [["Plugins", contributed] as [string, AppTheme[]]] : []),
     ["Custom", custom],
   ];
   // a note about the other mode is out of date once that mode shows
@@ -110,11 +112,12 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
               const slot = sync && (t.id === light || t.id === dark);
               return (
                 <div key={t.id} className="rae-theme-tile" data-chosen={chosen || undefined}>
-                  <button type="button" role="radio" aria-checked={chosen} className="rae-theme-tile__pick" title={t.hint ?? t.label} onClick={() => pick(t)}>
+                  <button type="button" role="radio" aria-checked={chosen} className="rae-theme-tile__pick" title={t.plugin ? `${t.label} · from ${t.plugin.name}` : (t.hint ?? t.label)} onClick={() => pick(t)}>
                     <ThemeSwatch theme={t} />
                     <span className="rae-theme-tile__name">
                       {t.label}
                       {slot && <span className="rae-theme-tile__slot"> · {t.mode === "dark" ? "Dark" : "Light"} pick</span>}
+                      {t.plugin && <span className="rae-theme-tile__slot rae-theme-tile__plugin">{t.plugin.name}</span>}
                     </span>
                   </button>
                   {group === "Custom" && (

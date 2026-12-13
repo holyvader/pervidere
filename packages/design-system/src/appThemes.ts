@@ -66,6 +66,8 @@ export interface AppTheme {
   builtIn?: boolean;
   /** The theme tokens themselves: nothing is overridden. */
   exact?: boolean;
+  /** A plugin's theme (read-only, `plugin-<pluginId>.<themeId>`): the plugin that adds it. */
+  plugin?: { id: string; name: string };
 }
 
 const DARK_SYNTAX = { keyword: oklch(0.8, 0.1, 300), type: oklch(0.8, 0.1, 175), string: oklch(0.82, 0.11, 55) };
@@ -220,7 +222,7 @@ export function themeWarnings(colors: ThemeColors): string[] {
 
 // ---- custom themes ---------------------------------------------------------------------------
 
-const K = { theme: "rae.theme", sync: "rae.themeSync", light: "rae.themeLight", dark: "rae.themeDark", custom: "rae.customThemes", legacyMode: "rae.colorMode" } as const;
+const K = { theme: "rae.theme", sync: "rae.themeSync", light: "rae.themeLight", dark: "rae.themeDark", custom: "rae.customThemes", legacyMode: "rae.colorMode", plugins: "rae.pluginThemes" } as const;
 
 function readJson<T>(key: string, fallback: T, valid: (v: unknown) => v is T): T {
   try {
@@ -385,6 +387,8 @@ export function parseThemeFile(text: string): { theme: AppTheme; filled: string[
 // ---- the chosen theme -------------------------------------------------------------------------
 
 export interface ThemeState {
+  /** Themes the plugins that are on add (A9: their cache is read at start, so no flash). */
+  contributed: AppTheme[];
   /** The theme picked (used unless following the system). */
   id: string;
   sync: boolean;
@@ -400,7 +404,25 @@ let state: ThemeState | undefined;
 
 const systemDark = () => typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
 
+/** A plugin theme's id (A9): `plugin-<pluginId>.<themeId>`, splitting one way (a plugin id has no dot). */
+export const PLUGIN_THEME_ID = /^plugin-[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9.-]*$/;
+
+/** A contributed theme, checked like a stored one (only hex colours reach a stylesheet), or undefined. */
+function toPluginTheme(v: unknown): AppTheme | undefined {
+  const o = v as { id?: unknown; plugin?: { id?: unknown; name?: unknown } } | undefined;
+  if (!o || !isString(o.id) || !PLUGIN_THEME_ID.test(o.id)) return undefined;
+  const p = o.plugin;
+  if (!p || !isString(p.id) || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(p.id) || !isString(p.name)) return undefined;
+  const t = toAppTheme(v, o.id);
+  return t && { ...t, plugin: { id: p.id, name: p.name.slice(0, 60) } };
+}
+
+const storedPluginTheme = ({ id, label, mode, colors, plugin }: AppTheme) => ({ id, label, mode, colors, plugin });
+
 function readState(): Omit<ThemeState, "active"> {
+  const contributed = readJson<unknown[]>(K.plugins, [], Array.isArray)
+    .map(toPluginTheme)
+    .filter((t): t is AppTheme => !!t);
   const custom = readJson<unknown[]>(K.custom, [], Array.isArray)
     .map((t) => toAppTheme(t))
     .filter((t): t is AppTheme => !!t);
@@ -412,14 +434,18 @@ function readState(): Omit<ThemeState, "active"> {
     light: readJson(K.light, DEFAULT_THEME.light, isString),
     dark: readJson(K.dark, DEFAULT_THEME.dark, isString),
     custom,
+    contributed,
   };
 }
 
-/** Every theme: built-ins, then custom ones. */
-export const allThemes = (custom: readonly AppTheme[]): AppTheme[] => [...BUILT_IN_THEMES, ...custom];
+/** The plugin themes in use, for `allThemes` callers that only pass the custom list. */
+let contributedNow: readonly AppTheme[] = [];
+
+/** Every theme: built-ins, then the plugins' (those that are on), then custom ones. */
+export const allThemes = (custom: readonly AppTheme[], contributed: readonly AppTheme[] = contributedNow): AppTheme[] => [...BUILT_IN_THEMES, ...contributed, ...custom];
 
 function resolve(s: Omit<ThemeState, "active">): AppTheme {
-  const all = allThemes(s.custom);
+  const all = allThemes(s.custom, s.contributed);
   const find = (id: string) => all.find((t) => t.id === id);
   if (s.sync) {
     const mode: ThemeMode = systemDark() ? "dark" : "light";
@@ -436,7 +462,7 @@ const BOOT_KEY = "rae.themeBoot";
 
 /** The boot hint: the theme in use, and following the system, each mode's (index.html picks by the OS). */
 function writeBoot(s: ThemeState) {
-  const all = allThemes(s.custom);
+  const all = allThemes(s.custom, s.contributed);
   const bgOf = (id: string, mode: ThemeMode) => (all.find((t) => t.id === id && t.mode === mode) ?? all.find((t) => t.id === DEFAULT_THEME[mode])!).colors.sidebar;
   const boot = JSON.stringify({ mode: s.active.mode, bg: s.active.colors.sidebar, ...(s.sync ? { light: bgOf(s.light, "light"), dark: bgOf(s.dark, "dark") } : {}) });
   try {
@@ -476,6 +502,7 @@ function apply(theme: AppTheme) {
 function commit(next: Omit<ThemeState, "active">) {
   pending = undefined;
   const prev = state;
+  contributedNow = next.contributed;
   state = { ...next, active: resolve(next) };
   apply(state.active);
   writeBoot(state);
@@ -502,6 +529,18 @@ const current = (): ThemeState => {
   if (!state) applyStoredAppTheme();
   return state!;
 };
+
+/**
+ * The plugins' themes (A9): replaces the list, writes its cache (`rae.pluginThemes`, exactly the
+ * applied list: the master switch passes []), re-resolves the theme in use (a plugin turned off
+ * falls back for display; its pick is kept) and re-renders every reader.
+ */
+export function setContributedThemes(themes: readonly AppTheme[]) {
+  const s = current();
+  const contributed = themes.map(toPluginTheme).filter((t): t is AppTheme => !!t);
+  writeJson(K.plugins, contributed.map(storedPluginTheme));
+  commit({ ...s, contributed });
+}
 
 /** Picks a theme. Following the system, it becomes that mode's theme (and shows if the mode is on). */
 export function setAppTheme(id: string) {

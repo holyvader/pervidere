@@ -1,0 +1,7 @@
+{
+  "id": "escape",
+  "name": "Escape Attempt",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": { "themes": [{ "id": "stolen", "path": "../aurora-themes/themes/aurora-dark.json" }] }
+}

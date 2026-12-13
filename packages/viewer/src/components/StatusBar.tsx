@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { ScriptsChips } from "./scripts/ScriptsChips.tsx";
 import { ClaudeActivity } from "./agent/ClaudeActivity.tsx";
+import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { useExplorer } from "../store.ts";
 import "./statusBar.css";
 
@@ -64,6 +65,7 @@ export function StatusBar() {
       <Box className="rae-status__divider" />
       <div className="rae-status__left" ref={(el) => void useSlots.setState({ left: el })} />
       <div className="rae-status__right" ref={(el) => void useSlots.setState({ right: el })} />
+      <PluginStatusItems />
       <ProjectStats />
     </Flex>
   );

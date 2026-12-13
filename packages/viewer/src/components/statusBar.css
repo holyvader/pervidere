@@ -31,3 +31,9 @@
 .rae-status__parked button + button { padding: 0 5px; }
 .rae-status__parked button:hover { background: color-mix(in srgb, var(--chakra-colors-diff-changed-fg) 18%, transparent); }
 .rae-status__parked .rae-status__mono { color: inherit; opacity: 0.75; }
+/* A plugin's status item (PluginStatusItems.tsx): the problems chip's look, one line, at most 160px */
+.rae-status__plugin { all: unset; display: inline-block; height: 20px; line-height: 20px; padding: 0 6px; border-radius: 4px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--rae-text-scale, 1)); flex-shrink: 0; }
+button.rae-status__plugin { cursor: pointer; }
+button.rae-status__plugin:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+button.rae-status__plugin:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.rae-status__plugin--row { display: block; max-width: none; width: 100%; }

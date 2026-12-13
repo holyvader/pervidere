@@ -38,12 +38,14 @@ import { EditorPreview, TokenCustomizer } from "./EditorColours.tsx";
 import { languageValue, useDefaultOptions, useLanguageOptions } from "../../lib/editorThemeOptions.ts";
 import { ThemeEditor, ThemeImportForm, ThemePicker } from "./ThemeSettings.tsx";
 import { isMac } from "../../lib/keymap.ts";
+import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
+import { PluginsSettings } from "./PluginsSettings.tsx";
 
 const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
   { value: "square", label: "Squares" },
 ];
-const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "This diagram"] as const;
+const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "This diagram"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -120,6 +122,17 @@ function Marked({ text, query }: { text: string; query: string }) {
 export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState<Section>("Appearance");
+  // a section asked for (D1: "Plugins: Manage Plugins", a plugin notice's action)
+  const asked = useExplorer((s) => s.settingsSection);
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
+    if (asked && (SECTIONS as readonly string[]).includes(asked.name)) {
+      setSection(asked.name as Section);
+      setQuery("");
+    }
+  }
+  useLanguagesVersion();
   const searchRef = useRef<HTMLInputElement>(null);
   const themes = useAppThemes();
   const [editing, setEditing] = useState<string>();
@@ -387,6 +400,23 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
         ),
       }),
     ),
+    // the plugin languages that are on (F5, D8): the same row, named by their plugin
+    ...pluginLanguages().map(
+      (l): Setting => ({
+        id: `editor-${l.id}`,
+        section: "Editor colours",
+        label: l.label,
+        hint: `${l.extensions.join(" ")} · from ${l.plugin.name}`,
+        keywords: `editor theme colours colors syntax highlighting code language plugin ${l.id}`,
+        control: <Select value={languageValue(editorThemes, l.id)} onValueChange={(v) => setEditorLanguageTheme(l.id, v)} options={languageOptions} width="210px" size="xs" label={`${l.label} colours`} />,
+        block: (
+          <>
+            {l.sample && <EditorPreview lang={l.id} />}
+            <TokenCustomizer lang={l.id} label={l.label} choice={editorThemes} />
+          </>
+        ),
+      }),
+    ),
     {
       id: "editor-reset",
       section: "Editor colours",
@@ -398,6 +428,14 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           Reset
         </Button>
       ),
+    },
+    {
+      id: "plugins",
+      section: "Plugins",
+      label: "Plugins",
+      hint: "Themes, languages and commands from plugin folders. Each is off until you turn it on",
+      keywords: "plugins extensions add-ons themes languages grammar commands install",
+      block: <PluginsSettings />,
     },
     {
       id: "clear",

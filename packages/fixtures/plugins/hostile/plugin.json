@@ -1,0 +1,11 @@
+{
+  "id": "hostile",
+  "name": "Hostile Probe",
+  "version": "0.0.1",
+  "apiVersion": 1,
+  "description": "A test plugin that tries everything it shouldn't be able to do, and reports what happened.",
+  "main": "main.js",
+  "contributes": {
+    "commands": [{ "id": "report", "title": "Report" }]
+  }
+}

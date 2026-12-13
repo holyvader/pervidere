@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { insideProject, projectFile } from "../src/lib/codeFiles.ts";
+import { insideProject, projectFile, quickOpenFiles } from "../src/lib/codeFiles.ts";
 
 describe("projectFile: the Code view's tabs are files inside the project, relative", () => {
   const root = "/work/app";
@@ -31,5 +31,26 @@ describe("insideProject", () => {
     expect(insideProject("/abs/x.ts")).toBe(false);
     expect(insideProject("C:\\x.ts")).toBe(false);
     expect(insideProject("")).toBe(false);
+  });
+});
+
+describe("quickOpenFiles: quick open's file rows", () => {
+  const files = ["app/page.tsx", "app/layout.tsx", "lib/a.ts"];
+  const extra = ["app/notes.gql", "app/page.tsx"]; // the server may list a file the snapshot has too
+
+  test("no query: open tabs first (latest first), then the project's files A-Z, then the not-imported ones", () => {
+    expect(quickOpenFiles(files, ["lib/a.ts"], extra, "")).toEqual([{ file: "lib/a.ts" }, { file: "app/layout.tsx" }, { file: "app/page.tsx" }, { file: "app/notes.gql", note: "not imported" }]);
+  });
+
+  test("an open tab that is a not-imported file is listed once, as a tab, still noted (B2)", () => {
+    const rows = quickOpenFiles(files, ["app/page.tsx", "app/notes.gql"], extra, "");
+    expect(rows.map((r) => r.file)).toEqual(["app/notes.gql", "app/page.tsx", "app/layout.tsx", "lib/a.ts"]);
+    expect(rows[0]).toEqual({ file: "app/notes.gql", note: "not imported" });
+    expect(new Set(rows.map((r) => r.file)).size).toBe(rows.length);
+  });
+
+  test("with a query: matching project files, then matching not-imported files, each once", () => {
+    expect(quickOpenFiles(files, ["app/notes.gql"], extra, "notes")).toEqual([{ file: "app/notes.gql", note: "not imported" }]);
+    expect(quickOpenFiles(files, ["app/notes.gql"], extra, "page")).toEqual([{ file: "app/page.tsx" }]);
   });
 });

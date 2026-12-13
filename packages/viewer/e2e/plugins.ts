@@ -29,6 +29,8 @@ const proj = join(tmp, "next-app");
 cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 writeFileSync(join(proj, "app/demo.graphql"), `# note\nquery Viewer($id: ID!) {\n  user(id: $id) { name }\n}\n"text"\n`);
 writeFileSync(join(proj, "app/notes.gql"), `# not imported anywhere\ntype Note { id: ID! }\n`);
+// over the 2 MB the server reads: it opens truncated, so read only (F8.4)
+writeFileSync(join(proj, "app/big.json"), `{"hello": [${'"word word word word",\n'.repeat(110_000)}""]}\n`);
 const page0 = readFileSync(join(proj, "app/page.tsx"), "utf8");
 writeFileSync(join(proj, "app/page.tsx"), `import "./demo.graphql";\n${page0}`);
 const pluginsDir = join(tmp, "plugins");
@@ -255,6 +257,13 @@ check(await until(async () => (await notes.count()) === 1 && (await notes.innerT
 await page.keyboard.press("Escape");
 void fileTree;
 await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+// B2: a not-imported file open in a tab is listed once by an empty quick open (no duplicate key)
+await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/notes.gql", line: 1 }));
+await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("aria-label")) === "Code of app/notes.gql");
+items = await qo("");
+const notesRows = items.filter({ hasText: "notes.gql" });
+check(await until(async () => (await notesRows.count()) === 1 && (await notesRows.innerText()).includes("not imported")), "B2 an open not-imported file is listed once in quick open, still marked");
+await page.keyboard.press("Escape");
 await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/demo.graphql", line: 1 }));
 const ground = page.locator(".rae-codev__code").first();
 check(await until(async () => (await ground.getAttribute("data-rae-lang")) === "graphql"), "F5.1 the editor's ground has data-rae-lang=graphql");
@@ -339,6 +348,10 @@ await toggle("Word Count").click({ force: true });
 await allow.getByRole("button", { name: "Allow and turn on" }).click();
 check(await until(async () => (await row("Word Count").innerText()).includes("Running")), "F2.3 Allow: Running");
 check((await page.locator('iframe[data-rae-plugin="word-count"]').count()) === 1, "F2.3 one iframe[data-rae-plugin=word-count]");
+// D3 / B1: the chips are tinted, the permission chips amber (not the contribution chips' grey)
+const chip = (text: string | RegExp) => row("Word Count").getByText(text, { exact: true }).first().evaluate((el) => ({ fg: getComputedStyle(el).color, bg: getComputedStyle(el).backgroundColor }));
+const [permChip, addChip] = [await chip("Reads the editor"), await chip(/^\d+ commands?$/)];
+check(permChip.bg !== "rgba(0, 0, 0, 0)" && addChip.bg !== "rgba(0, 0, 0, 0)" && permChip.fg !== addChip.fg && permChip.bg !== addChip.bg, `D3 tinted chips, permission chips unlike the others (${JSON.stringify({ permChip, addChip })})`);
 const attrs = await page.locator('iframe[data-rae-plugin="word-count"]').evaluate((f) => ({ sandbox: f.getAttribute("sandbox"), allow: f.getAttribute("allow"), src: f.getAttribute("src"), hidden: (f as HTMLIFrameElement).hidden }));
 check(attrs.sandbox === "allow-scripts" && attrs.allow === null && attrs.src === null && attrs.hidden, "A4 the iframe: sandbox=allow-scripts, hidden, no allow, no src");
 await closeSettings();
@@ -383,6 +396,21 @@ await page.evaluate(() => {
   const v = (window as any).__raeEditor;
   v.dispatch({ changes: { from: 0, to: 6, insert: "" } });
 });
+
+// F8.4: a read-only tab: the entry runs, nothing changes, the app says why
+await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/big.json", line: 1 }));
+await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("aria-label")) === "Code of app/big.json");
+await until(() => page.evaluate(() => (window as any).__raeEditor.state.doc.length > 1000), 15000);
+const bigHead = () => page.evaluate(() => (window as any).__raeEditor.state.sliceDoc(0, 30) as string);
+const headBefore = await bigHead();
+await page.evaluate(() => (window as any).__raeEditor.dispatch({ selection: { anchor: 2, head: 7 } }));
+const bigLine = (await page.locator(".cm-line").first().boundingBox())!;
+await page.mouse.click(bigLine.x + 10, bigLine.y + bigLine.height / 2, { button: "right" });
+await page.getByRole("menuitem", { name: /Uppercase Selection/ }).click();
+check(await until(async () => (await notice()).includes("app/big.json is read-only, so Word Count can't change it.")), `F8.4 read only: the app says so (${JSON.stringify(await notice())})`);
+check((await bigHead()) === headBefore && headBefore.startsWith('{"hello"'), "F8.4 nothing changed");
+await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/page.tsx", line: 1 }));
+await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("aria-label")) === "Code of app/page.tsx");
 
 // F7: the hostile plugin
 await settings("Plugins");
@@ -471,6 +499,21 @@ const rm = page.getByRole("dialog", { name: "Remove Aurora Two?" });
 await rm.getByRole("button", { name: "Remove" }).click();
 check(await until(async () => !(await row("Aurora Two").count())), "F3.3 removed: no longer listed");
 check(!readdirSync(pluginsDir).includes("aurora-two") && !(await page.evaluate(() => "aurora-two" in JSON.parse(localStorage.getItem("rae.plugins") ?? "{}"))), "F3.3 its folder and its rae.plugins entry are gone");
+await closeSettings();
+
+// D6 / A20: the app closed while starting code plugins → they are paused on the next load, until "Start them now"
+await page.evaluate(() => localStorage.setItem("rae.pluginsStarting", String(Date.now())));
+await open();
+check(await until(async () => (await notice()).includes("Plugins with code were paused because the app closed while starting them.")), "D6 paused: the app says so on load");
+await page.waitForTimeout(1500);
+check((await page.locator('iframe[data-rae-plugin="hostile"]').count()) === 0, "D6 paused: no code plugin runs");
+// D9: the app's pause notice carries "Open plugins", which opens Settings › Plugins
+await page.getByRole("button", { name: "Open plugins" }).click();
+check(await until(() => dialog().getByRole("list", { name: "Installed plugins" }).isVisible()), "D9 the notice's Open plugins opens Settings › Plugins");
+const startNow = dialog().getByRole("button", { name: "Start them now" });
+check(await until(() => startNow.isVisible()), "D6 the Plugins page has the paused banner with Start them now");
+await startNow.click();
+check(await until(async () => (await page.locator('iframe[data-rae-plugin="hostile"]').count()) === 1 && !(await startNow.isVisible())), "D6 Start them now: the code plugins run, the banner goes");
 await closeSettings();
 await shot("end");
 

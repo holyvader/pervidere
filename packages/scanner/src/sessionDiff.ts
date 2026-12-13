@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
-import { closeSync, constants as fsc, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeSync } from "node:fs";
+import { closeSync, constants as fsc, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { Snapshot, SnapshotDiff } from "@rae/schema";
@@ -62,7 +62,13 @@ export async function worktreeCommit(repoRoot: string, message: string, opts: { 
   try {
     const own = (await git(repoRoot, ["rev-parse", "--git-path", "index"])).trim();
     const ownPath = isAbsolute(own) ? own : join(repoRoot, own);
-    if (existsSync(ownPath)) copyFileSync(ownPath, index);
+    if (existsSync(ownPath)) {
+      copyFileSync(ownPath, index);
+      // keep the index's own mtime: git re-checks "racily clean" entries (a file changed in the second the
+      // index was written) only while the index isn't newer than them, so a fresh mtime hid same-size edits
+      const { atime, mtime } = statSync(ownPath);
+      utimesSync(index, atime, mtime);
+    }
     const env = { GIT_INDEX_FILE: index, ...AUTHOR };
     // the scanner's own cache (`.explorer/`, wherever a project keeps it) isn't the project's change
     await git(repoRoot, ["add", "-A", "--", ".", ":(exclude,glob)**/.explorer/**"], env);

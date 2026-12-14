@@ -160,3 +160,11 @@
 .rae-tree__name[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
 .rae-tree__name[data-change="changed"] { color: var(--chakra-colors-diff-changed-fg); }
 .rae-tree__name[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
+
+/* what .gitignore ignores (node_modules, build output, .env): listed, dimmed, as an IDE does */
+.rae-tree__row[data-ignored] .rae-tree__name,
+.rae-tree__row[data-ignored] .rae-tree__icon { opacity: 0.55; }
+/* an ignored folder's contents being read */
+.rae-tree__row[data-placeholder] { cursor: default; }
+.rae-tree__row[data-placeholder] .rae-tree__icon { visibility: hidden; }
+.rae-tree__row[data-placeholder] .rae-tree__name { color: var(--chakra-colors-fg-muted); font-style: italic; }

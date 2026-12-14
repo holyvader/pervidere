@@ -25,13 +25,33 @@ describe("libraries in the tree", () => {
 describe("every project file in the tree", () => {
   test("files the scan didn't model are plain rows by their path, dotfiles too; a scanned file once", () => {
     const s = snap([mod("src/a.ts")]);
-    const tree = buildTree(s, filter, ["src/a.ts", "README.md", ".gitignore", "src/notes.yml", "../outside.txt"]);
+    const tree = buildTree(s, filter, { files: ["src/a.ts", "README.md", ".gitignore", "src/notes.yml", "../outside.txt"] });
     expect(names(tree)).toEqual([{ src: ["a.ts", "notes.yml"] }, ".gitignore", "README.md"]);
     expect(tree.find((n) => n.name === ".gitignore")).toMatchObject({ kind: "file", key: "file:.gitignore", path: ".gitignore", plain: true });
     expect(tree[0]!.children.find((n) => n.name === "a.ts")).toMatchObject({ id: "src/a.ts" });
     expect(tree[0]!.children.find((n) => n.name === "a.ts")!.plain).toBeUndefined();
     // the changes view keeps only changed elements: plain rows have none
     expect(changesTree(tree, (n) => !!n.id)).toHaveLength(1);
+  });
+});
+
+describe("ignored files in the tree", () => {
+  test("ignored files dimmed; an ignored folder one row, its contents once read, its subfolders lazy in turn", () => {
+    const s = snap([mod("src/a.ts")]);
+    const files = { files: ["src/a.ts"], ignoredFiles: [".env"], ignoredDirs: ["node_modules"] };
+    const before = buildTree(s, filter, files);
+    expect(before.find((n) => n.name === ".env")).toMatchObject({ plain: true, ignored: true });
+    const nm = before.find((n) => n.name === "node_modules")!;
+    expect(nm).toMatchObject({ kind: "folder", ignored: true, lazy: true });
+    expect(nm.children).toEqual([expect.objectContaining({ placeholder: true, name: "Loading…" })]);
+    const after = buildTree(s, filter, { ...files, loaded: { node_modules: { files: [".package-lock.json"], dirs: ["react"] } } });
+    const loaded = after.find((n) => n.name === "node_modules")!;
+    // (a lazy folder holding one folder isn't merged into it: it's opened on its own)
+    expect(names([loaded])).toEqual([{ node_modules: [{ react: ["Loading…"] }, ".package-lock.json"] }]);
+    expect(loaded.children[0]).toMatchObject({ path: "node_modules/react", lazy: true, ignored: true });
+    expect(loaded.children[1]).toMatchObject({ path: "node_modules/.package-lock.json", plain: true, ignored: true });
+    const failed = buildTree(s, filter, { ...files, loaded: { node_modules: { files: [], dirs: [], error: "EACCES" } } });
+    expect(failed.find((n) => n.name === "node_modules")!.children[0]!.name).toBe("Couldn't read it: EACCES");
   });
 });
 

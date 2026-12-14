@@ -21,6 +21,7 @@
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lang-less": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/lang-sass": "^6.0.2",
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
@@ -32,15 +33,17 @@
     "@rae/design-system": "workspace:*",
     "@rae/schema": "workspace:*",
     "@xyflow/react": "^12.12.0",
+    "markdown-it": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
-    "vite": "^8.3.5",
-    "playwright-core": "^1.64.1"
+    "playwright-core": "^1.64.1",
+    "vite": "^8.3.5"
   }
 }

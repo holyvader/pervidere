@@ -151,3 +151,8 @@
 .rae-codev__diff-toggle:focus-visible { outline: 1.5px solid var(--sel); }
 .rae-codev__diff-count { font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); padding: 0 4px; font-variant-numeric: tabular-nums; }
 .rae-codev__tab-diff { color: var(--chakra-colors-diff-added-fg); font-weight: 400; font-size: calc(10.5px * var(--rae-text-scale, 1)); }
+/* a Markdown file: the view switch at the path bar's end; the source, the preview, or both */
+.rae-codev__mdmode { margin-left: auto; align-self: center; }
+.rae-codev__scroll[data-md="preview"] > .rae-codev__code { display: none; }
+.rae-codev__scroll > .rae-mdprev { flex: 1; min-width: 0; }
+.rae-codev__scroll[data-md="split"] > .rae-mdprev { border-left: 1px solid var(--chakra-colors-border); }

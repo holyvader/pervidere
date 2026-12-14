@@ -3,7 +3,7 @@ import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { buildTree, changesTree, openKeys, type TreeNode, visibleRows } from "../../graph/tree.ts";
 import { editsAsCode, isStyleFile } from "../../lib/codeFiles.ts";
-import { useProjectFiles } from "../../lib/projectFiles.ts";
+import { loadDir, useLoadedDirs, useProjectFiles } from "../../lib/projectFiles.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
 import type { NodeKind } from "@rae/schema";
@@ -132,15 +132,17 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   // a plugin language on or off changes which files open in Code (A17)
   const languages = useLanguagesVersion();
   // the Files section lists every file of the project, the ones the scan didn't model too (a README, `.gitignore`)
-  const projectFiles = useProjectFiles(mode === "browse" && section === "files" ? snapshot : undefined)?.files;
+  // (and what .gitignore ignores, dimmed: an ignored folder's contents once it's opened)
+  const projectFiles = useProjectFiles(mode === "browse" && section === "files" ? snapshot : undefined);
+  const loadedDirs = useLoadedDirs((s) => (snapshot ? s.byRoot[snapshot.rootDir] : undefined));
   const roots = useMemo(() => {
     if (!snapshot || languages < 0) return [];
-    const built = buildTree(snapshot, filter.libraries, projectFiles);
+    const built = buildTree(snapshot, filter.libraries, projectFiles && { ...projectFiles, loaded: loadedDirs });
     const all = !section ? built : section === "files" ? built.filter((n) => n.kind !== "routes" && n.kind !== "libraries") : (built.find((n) => n.kind === section)?.children ?? []);
     if (!changesOnly || !snapshot.diff) return all;
     const d = snapshot.diff;
     return changesTree(all, (n) => !!n.id && (!!d.nodes[n.id] || ((n.kind === "file" || !!n.file) && fileChanges.has(n.path))));
-  }, [snapshot, filter, changesOnly, fileChanges, section, languages, projectFiles]);
+  }, [snapshot, filter, changesOnly, fileChanges, section, languages, projectFiles, loadedDirs]);
   // the changes view starts with everything open (it's short); the full tree closed
   const [open, setOpen] = useState<Set<string>>(() => (changesOnly ? openKeys(roots) : new Set()));
   // rows closed by hand while filtering (a filter opens everything holding a match); a new filter starts over
@@ -173,8 +175,11 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
 
   // opens / closes a row as it's shown now (a filter may hold it open without it being in `open`)
   const toggleOpen = (key: string, to?: boolean) => {
-    const shown = rows.find((r) => r.node.key === key)?.open ?? open.has(key);
+    const row = rows.find((r) => r.node.key === key);
+    const shown = row?.open ?? open.has(key);
     const opening = to ?? !shown;
+    // an ignored folder (node_modules…): its contents read as it opens, again each time
+    if (opening && row?.node.lazy && snapshot) void loadDir(snapshot.rootDir, row.node.path);
     setOpen((prev) => {
       const next = new Set(prev);
       if (opening) next.add(key);
@@ -192,8 +197,11 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const activate = (n: TreeNode) => {
     // browse: a click on a file opens it (never closes it: only its chevron or ← does); folders and
     // groups open / close; the row is then shown (details, or its code in the code dialog)
+    if (n.placeholder) return;
     if (mode === "browse") {
       if (n.children.length) toggleOpen(n.key, n.kind === "file" ? true : undefined);
+      // (an ignored folder has no element of its own to show)
+      if (n.ignored && n.kind === "folder") return;
       return onActivate(n);
     }
     const note = inactive?.(n);
@@ -372,7 +380,9 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               }
               onKeyDown={(e) => onRowKey(e, i)}
               data-plain={n.plain ? "" : undefined}
-              title={note && mode === "browse" ? `${n.path || n.name} — ${note}` : n.plain ? `${n.path} — not part of the scan: opens in Code${editsAsCode(n.path) ? "" : ", read only"}` : n.path || n.name}
+              data-ignored={n.ignored ? "" : undefined}
+              data-placeholder={n.placeholder ? "" : undefined}
+              title={note && mode === "browse" ? `${n.path || n.name} — ${note}` : n.placeholder ? n.name : n.ignored && n.kind === "folder" ? `${n.path} — ignored by .gitignore` : n.plain ? `${n.path} — ${n.ignored ? "ignored by .gitignore" : "not part of the scan"}: opens in Code${editsAsCode(n.path) ? "" : ", read only"}` : n.path || n.name}
             >
               <span
                 aria-hidden

@@ -27,7 +27,8 @@ const FILES = {
   ".explorer/snapshots/index.json": "{}\n",
   ".env": "SECRET=1\n",
 };
-const tree = async (path: string, rev?: string) => (await codeRequest("tree", new URLSearchParams({ path, ...(rev ? { rev } : {}) }))) as { status: number; body: { files: string[]; ignored: string } };
+const tree = async (path: string, rev?: string) => (await codeRequest("tree", new URLSearchParams({ path, ...(rev ? { rev } : {}) }))) as { status: number; body: { files: string[]; ignoredFiles: string[]; ignoredDirs: string[] } };
+const dir = async (path: string, d: string) => (await codeRequest("dir", new URLSearchParams({ path, dir: d }))) as { status: number; body: { files?: string[]; dirs?: string[]; error?: string } };
 
 beforeAll(() => {
   tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tree-")));
@@ -42,11 +43,19 @@ beforeAll(() => {
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 describe("every file of the project, for the file tree", () => {
-  test("git's files: config, dotfiles, docs and images; what .gitignore ignores left out", async () => {
+  test("git's files: config, dotfiles, docs and images; then what .gitignore ignores, folders whole", async () => {
     const r = await tree(repo);
     expect(r.status).toBe(200);
-    expect(r.body.ignored).toBe("gitignore");
     expect(r.body.files.sort()).toEqual([".github/workflows/ci.yml", ".gitignore", "README.md", "docker-compose.yaml", "public/logo.png", "src/App.tsx"]);
+    expect(r.body.ignoredFiles).toEqual([".env"]);
+    // node_modules isn't walked; the app's own .explorer is one ignored folder too
+    expect(r.body.ignoredDirs.sort()).toEqual([".explorer", "node_modules"]);
+  });
+
+  test("an ignored folder, one level at a time; never .git, nothing outside", async () => {
+    expect((await dir(repo, "node_modules")).body).toEqual({ files: [], dirs: ["x"] });
+    expect((await dir(repo, "node_modules/x")).body).toEqual({ files: ["index.js"], dirs: [] });
+    for (const d of [".git", "../", "/etc", "", "nope"]) expect((await dir(repo, d)).status).toBe(400);
   });
 
   test("an untracked file is listed; one deleted from the disk isn't", async () => {
@@ -68,7 +77,7 @@ describe("every file of the project, for the file tree", () => {
 
   test("outside a repository: a walk past the usual build folders, dotfiles listed", async () => {
     const r = await tree(plain);
-    expect(r.body.ignored).toBe("folders");
+    expect(r.body.ignoredDirs.sort()).toEqual([".explorer", "node_modules"]);
     expect(r.body.files).toContain(".gitignore");
     expect(r.body.files).toContain(".env");
     expect(r.body.files).toContain(".github/workflows/ci.yml");

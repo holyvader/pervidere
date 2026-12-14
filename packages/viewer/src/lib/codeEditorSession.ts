@@ -331,6 +331,7 @@ export const editorHooks: CodeHooks = {
     const f = skey ? files.get(skey) : undefined;
     if (!f) return;
     f.state = u.state;
+    if (u.docChanged) for (const w of docWatchers) w(f.file, u.state);
     const twin = u.transactions.some((tr) => tr.isUserEvent(FROM_TWIN));
     if (u.docChanged && !twin) {
       // the other group's editor of the same file: the same change (on screen, or its kept state)
@@ -354,6 +355,15 @@ export const editorHooks: CodeHooks = {
     }
   },
 };
+
+/** Told of every change to a file's text in an editor (the Markdown preview follows the typing). */
+export const docWatchers = new Set<(file: string, state: EditorState) => void>();
+
+/** A file's text as an editor has it now (unsaved changes too), if one has it open. */
+export function editorText(file: string): string | undefined {
+  for (const f of files.values()) if (f.file === file) return f.state.doc.toString();
+  return undefined;
+}
 
 /** The smallest change from one text to another (the caret and folds stay where they were). */
 export function minimalChange(from: string, to: string) {

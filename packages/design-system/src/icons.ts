@@ -42,6 +42,7 @@ export {
   Search as IconSearch,
   X as IconClose,
   EyeOff as IconHide,
+  Eye as IconPreview,
   X as IconRemove,
   PackageOpen as IconUnwrap,
   ExternalLink as IconOpen,

@@ -1,30 +1,34 @@
 import type { Snapshot } from "@rae/schema";
 import { useEffect, useState } from "react";
+import { create } from "zustand";
 import { sourceOf } from "./diff.ts";
 import { useCodeEditor } from "./codeEditor.ts";
 
 /**
  * Every file of the project, scanned or not (a README, `.gitignore`, a YAML config, an image), for
- * the file tree: the server lists git's files (what .gitignore ignores left out) or, outside a
- * repository, walks the folder past the usual build folders. Of the snapshot's version: the
- * working tree's, or the scanned commit's. Asked again for each snapshot (the files changed) and
- * after a file is written here.
+ * the file tree: the server lists git's files, then what .gitignore ignores (shown dimmed; an
+ * ignored folder such as node_modules is one row, its contents read when it's opened: `loadDir`).
+ * Outside a repository it walks the folder, the usual build folders listed as ignored. Of the
+ * snapshot's version: the working tree's, or the scanned commit's. Asked again for each snapshot
+ * (the files changed) and after a file is written here.
  */
 export interface ProjectFiles {
   files: string[];
+  ignoredFiles: string[];
+  ignoredDirs: string[];
   truncated?: boolean;
-  /** What isn't listed: what .gitignore ignores (`gitignore`), or the usual build folders (`folders`). */
-  ignored: "gitignore" | "folders";
 }
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((f): f is string => typeof f === "string") : []);
 
 const cache = new Map<string, ProjectFiles>();
 
 export async function fetchProjectFiles(root: string, sha: string): Promise<ProjectFiles> {
   const rev = sha === "worktree" ? "" : `&rev=${encodeURIComponent(sha)}`;
   const res = await fetch(`/api/code/tree?path=${encodeURIComponent(root)}${rev}`);
-  const data = (await res.json()) as Partial<ProjectFiles> & { error?: string };
+  const data = (await res.json()) as Record<string, unknown> & { error?: string };
   if (!res.ok || data.error || !Array.isArray(data.files)) throw new Error(data.error ?? "listing the project's files failed");
-  return { files: data.files.filter((f): f is string => typeof f === "string"), truncated: !!data.truncated, ignored: data.ignored === "folders" ? "folders" : "gitignore" };
+  return { files: strings(data.files), ignoredFiles: strings(data.ignoredFiles), ignoredDirs: strings(data.ignoredDirs), truncated: !!data.truncated };
 }
 
 /** The project's files (undefined until the first answer; the last answer while asking again). */
@@ -49,4 +53,28 @@ export function useProjectFiles(snapshot: Snapshot | undefined): ProjectFiles | 
     };
   }, [root, sha, key, snapshot, written]);
   return got?.key === key ? got.list : cache.get(key);
+}
+
+/** One level of an ignored folder, as read when the tree opened it. */
+export interface DirListing {
+  files: string[];
+  dirs: string[];
+  truncated?: boolean;
+  error?: string;
+}
+
+/** The ignored folders read so far, by project root, then folder (relative path). */
+export const useLoadedDirs = create<{ byRoot: Record<string, Record<string, DirListing>> }>(() => ({ byRoot: {} }));
+
+/** Reads an ignored folder's contents (again, when opened again: they may have changed). */
+export async function loadDir(root: string, dir: string): Promise<void> {
+  let listing: DirListing;
+  try {
+    const res = await fetch(`/api/code/dir?path=${encodeURIComponent(root)}&dir=${encodeURIComponent(dir)}`);
+    const data = (await res.json()) as Record<string, unknown> & { error?: string };
+    listing = !res.ok || data.error ? { files: [], dirs: [], error: data.error ?? "couldn't read the folder" } : { files: strings(data.files), dirs: strings(data.dirs), truncated: !!data.truncated };
+  } catch (e) {
+    listing = { files: [], dirs: [], error: (e as Error).message };
+  }
+  useLoadedDirs.setState((s) => ({ byRoot: { ...s.byRoot, [root]: { ...s.byRoot[root], [dir]: listing } } }));
 }

@@ -8,7 +8,7 @@ import { getNameOfDeclaration } from "typescript/ast/utils";
 import { API, type Project, type Signature as TsSignature, SignatureKind, TypeFlags, type Snapshot as TsSnapshot, type Symbol as TsSymbol, SymbolFlags, type Type as TsType, TypeFormatFlags } from "typescript/async";
 import { type CompletionGroup, rankCompletions } from "@rae/schema/match";
 import { formatterFor, formatText } from "./formatter.ts";
-import { isReadableSource } from "./gitApi.ts";
+import { isOpenableFile, isReadableSource } from "./gitApi.ts";
 import { legacyConfigLayer } from "./tsconfigCompat.ts";
 import { tsgoPath } from "./types/tsgo.ts";
 
@@ -1359,36 +1359,97 @@ async function projectFiles(root: string): Promise<string[]> {
 }
 
 const TREE_MAX = 20_000;
+const DIR_MAX = 5_000;
+
+export interface TreeFiles {
+  files: string[];
+  /** Files .gitignore ignores (listed one by one where git does: not inside an ignored folder). */
+  ignoredFiles: string[];
+  /** Ignored folders (node_modules, .next, the app's own .explorer), listed whole: their contents load when opened (`/api/code/dir`). */
+  ignoredDirs: string[];
+  truncated?: boolean;
+}
 
 /**
- * Every file of the project for the file tree: git's (tracked and untracked; what .gitignore ignores
- * left out, so node_modules and build output usually), or a commit's (`rev`); outside a repository, a
- * walk past the usual build folders (`SKIP_DIRS`), dotfiles listed. Never `.git` itself, nor the
- * app's own `.explorer` (snapshots, caches).
+ * Every file of the project for the file tree: git's (tracked and untracked), then what .gitignore
+ * ignores (files, and folders whole: node_modules isn't walked); or a commit's (`rev`); outside a
+ * repository, a walk past the usual build folders (`SKIP_DIRS`, listed whole as ignored), dotfiles
+ * listed. Never `.git` itself; the app's own `.explorer` is an ignored folder.
  */
-export async function treeFiles(root: string, rev?: string): Promise<{ files: string[]; truncated?: boolean; ignored: "gitignore" | "folders" }> {
-  const cap = (files: string[], ignored: "gitignore" | "folders") => ({ files: files.slice(0, TREE_MAX), ...(files.length > TREE_MAX ? { truncated: true } : {}), ignored });
+export async function treeFiles(root: string, rev?: string): Promise<TreeFiles> {
+  const run = async (args: string[]) => (await promisify(execFile)("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 })).stdout.split("\0").filter(Boolean);
+  const explorer = !rev && existsSync(join(root, ".explorer")) ? [".explorer"] : [];
+  const done = (files: string[], ignoredFiles: string[], ignoredDirs: string[]): TreeFiles => ({
+    files: files.slice(0, TREE_MAX),
+    ignoredFiles: ignoredFiles.slice(0, TREE_MAX),
+    ignoredDirs: [...new Set([...ignoredDirs, ...explorer])],
+    ...(files.length > TREE_MAX || ignoredFiles.length > TREE_MAX ? { truncated: true } : {}),
+  });
+  const own = (f: string) => !f.startsWith(".explorer/") && f !== ".explorer/";
   try {
-    const args = rev ? ["ls-tree", "-r", "--name-only", "-z", rev] : ["ls-files", "-co", "--exclude-standard", "-z"];
-    const { stdout } = await promisify(execFile)("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 });
+    if (rev) return done((await run(["ls-tree", "-r", "--name-only", "-z", rev])).filter(own), [], []);
     // (deleted but still tracked: listed by ls-files, gone from the disk)
-    const files = [...new Set(stdout.split("\0").filter(Boolean))].filter((f) => !f.startsWith(".explorer/") && (rev || existsSync(join(root, f))));
-    if (files.length || rev) return cap(files, "gitignore");
+    const files = [...new Set(await run(["ls-files", "-co", "--exclude-standard", "-z"]))].filter((f) => own(f) && existsSync(join(root, f)));
+    if (files.length) {
+      const ignored = (await run(["ls-files", "-oi", "--exclude-standard", "--directory", "-z"]).catch(() => [] as string[])).filter(own);
+      return done(
+        files,
+        ignored.filter((f) => !f.endsWith("/")),
+        ignored.filter((f) => f.endsWith("/")).map((f) => f.slice(0, -1)),
+      );
+    }
   } catch {
     // not a repo: walk it
   }
   const out: string[] = [];
+  const skipped: string[] = [];
   const walk = (dir: string, rel: string) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (out.length > TREE_MAX) return;
       const path = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name)) walk(join(dir, e.name), path);
+        if (e.name === ".git") continue;
+        if (SKIP_DIRS.has(e.name)) skipped.push(path);
+        else walk(join(dir, e.name), path);
       } else if (e.isFile()) out.push(path);
     }
   };
   walk(root, "");
-  return cap(out, "folders");
+  return done(out, [], skipped);
+}
+
+/**
+ * One level of a project folder (an ignored one the tree opens: node_modules, build output): its
+ * files and folders by name. Only inside the project (its real path too), never `.git` or a
+ * credential folder.
+ */
+export function listDir(root: string, dir: string): { files: string[]; dirs: string[]; truncated?: boolean } | { error: string } {
+  if (!dir || isAbsolute(dir) || dir.split(/[\\/]/).includes("..")) return { error: "dir must be a folder inside the project" };
+  if (!isOpenableFile(dir)) return { error: "Not a folder the tree opens" };
+  try {
+    const realRoot = realpathSync(root);
+    const real = realpathSync(join(root, dir));
+    const rel = relative(realRoot, real);
+    if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { error: "Outside the project folder" };
+    const files: string[] = [];
+    const dirs: string[] = [];
+    const entries = readdirSync(real, { withFileTypes: true });
+    for (const e of entries.slice(0, DIR_MAX)) {
+      if (e.name === ".git") continue;
+      // (a link: what it points to, when that's a folder)
+      const isDir = e.isDirectory() || (e.isSymbolicLink() && (() => {
+        try {
+          return statSync(join(real, e.name)).isDirectory();
+        } catch {
+          return false;
+        }
+      })());
+      (isDir ? dirs : files).push(e.name);
+    }
+    return { files: files.sort(), dirs: dirs.sort(), ...(entries.length > DIR_MAX ? { truncated: true } : {}) };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
 }
 
 export interface SearchOptions {
@@ -1717,6 +1778,11 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
       return { status: 400, body: { error: `Not a folder: ${root}` } };
     }
     return { status: 200, body: await treeFiles(resolve(root), rev ?? undefined) };
+  }
+  if (op === "dir") {
+    if (!root) return { status: 400, body: { error: "path is required" } };
+    const r = listDir(resolve(root), q.get("dir") ?? "");
+    return { status: "error" in r ? 400 : 200, body: r };
   }
   if (op === "problems") {
     // (answered on the buffer when there is one: problems while typing)

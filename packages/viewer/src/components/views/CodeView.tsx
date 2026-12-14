@@ -1,6 +1,6 @@
-import { ActionIconButton, ContextMenu, type MenuEntry, Spinner } from "@rae/design-system";
+import { ActionIconButton, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@rae/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
-import { IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconRevealFile, IconSplit } from "@rae/design-system/icons";
+import { IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@rae/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { session } from "../../lib/codeEditorSession.ts";
@@ -44,7 +44,9 @@ import {
 import { changeOf, isComparison, sourceOf } from "../../lib/diff.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
-import { editsAsCode, opensInCode } from "../../lib/codeFiles.ts";
+import { editsAsCode, isMarkdownFile, opensInCode } from "../../lib/codeFiles.ts";
+import { markdownModeOf, type MarkdownMode, setMarkdownMode, useMarkdownMode } from "../../lib/markdownPreview.ts";
+import { MarkdownPreview } from "./MarkdownPreview.tsx";
 import { useExplorer } from "../../store.ts";
 import { findInCurrent, saveCurrent } from "../../lib/codeEditorSession.ts";
 import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
@@ -222,6 +224,9 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
 
   const source = sourceOf(snapshot);
   const exact = checkerAnswers(snapshot);
+  // a Markdown file: its source, the preview, or both
+  const mdByFile = useMarkdownMode((s) => s.byFile);
+  const mdMode = active && isMarkdownFile(active) ? markdownModeOf(mdByFile, active) : undefined;
   return (
     <section className="rae-codev__group-pane" data-focused={(split && focused) || undefined} aria-label={split ? `${side === "left" ? "Left" : "Right"} editor group` : undefined} onMouseDownCapture={here} onFocusCapture={here}>
       <ViewStrip
@@ -288,9 +293,15 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             <ProblemsCount file={active} />
             <DiffTools snapshot={snapshot} file={active} />
             {dirty[active] && <span className="rae-codev__unsaved">unsaved · {MOD}S</span>}
+            {mdMode && (
+              <span className="rae-codev__mdmode">
+                <SegmentedControl label="Markdown view" compact value={mdMode} options={MARKDOWN_MODES} onValueChange={(v) => setMarkdownMode(active, v as MarkdownMode)} />
+              </span>
+            )}
           </div>
-          <div className="rae-codev__scroll">
+          <div className="rae-codev__scroll" data-md={mdMode}>
             <Editor snapshot={snapshot} file={active} rev={rev} side={side} focused={focused} />
+            {mdMode && mdMode !== "code" && <MarkdownPreview file={active} />}
           </div>
         </>
       )}
@@ -298,6 +309,13 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
     </section>
   );
 }
+
+/** A Markdown file's views: its source, both side by side, or the rendered page alone. */
+const MARKDOWN_MODES: SegmentOption[] = [
+  { value: "code", label: "Code", icon: <IconCode size={13} />, title: "The Markdown source" },
+  { value: "split", label: "Split", icon: <IconSplit size={13} />, title: "Source and preview side by side" },
+  { value: "preview", label: "Preview", icon: <IconPreview size={13} />, title: "The rendered page alone" },
+];
 
 /** Why a file the Code view has no language for (a README, `.gitignore`, YAML) is shown read only. */
 const NO_LANGUAGE: ReadOnlyWhy = {

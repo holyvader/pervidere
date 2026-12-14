@@ -1,0 +1,26 @@
+/* the Markdown preview: the app's text, GitHub-like proportions */
+.rae-mdprev { height: 100%; overflow: auto; background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); }
+.rae-mdprev__body { max-width: 860px; padding: 20px 28px 48px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.rae-mdprev__empty { padding: 20px 28px; color: var(--chakra-colors-fg-muted); font-style: italic; }
+.rae-mdprev__body > :first-child { margin-top: 0; }
+.rae-mdprev__body h1, .rae-mdprev__body h2, .rae-mdprev__body h3, .rae-mdprev__body h4, .rae-mdprev__body h5, .rae-mdprev__body h6 { margin: 1.4em 0 0.6em; line-height: 1.25; font-weight: 600; }
+.rae-mdprev__body h1 { font-size: 1.9em; padding-bottom: 0.3em; border-bottom: 1px solid var(--chakra-colors-border); }
+.rae-mdprev__body h2 { font-size: 1.45em; padding-bottom: 0.3em; border-bottom: 1px solid var(--chakra-colors-border); }
+.rae-mdprev__body h3 { font-size: 1.2em; }
+.rae-mdprev__body p, .rae-mdprev__body ul, .rae-mdprev__body ol, .rae-mdprev__body blockquote, .rae-mdprev__body pre, .rae-mdprev__body table { margin: 0 0 1em; }
+.rae-mdprev__body ul, .rae-mdprev__body ol { padding-left: 2em; }
+.rae-mdprev__body ul { list-style: disc; }
+.rae-mdprev__body ol { list-style: decimal; }
+.rae-mdprev__body ul ul { list-style: circle; }
+.rae-mdprev__body li + li { margin-top: 0.25em; }
+.rae-mdprev__body a { color: var(--chakra-colors-selection-solid, #4493f8); text-decoration: none; cursor: pointer; }
+.rae-mdprev__body a:hover { text-decoration: underline; }
+.rae-mdprev__body code { font-family: var(--chakra-fonts-mono); font-size: 0.88em; padding: 0.15em 0.35em; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
+.rae-mdprev__body pre { padding: 12px 14px; border-radius: 6px; background: var(--chakra-colors-bg-muted); overflow: auto; line-height: 1.45; }
+.rae-mdprev__body pre code { padding: 0; background: none; font-size: 0.86em; }
+.rae-mdprev__body blockquote { padding: 0 1em; color: var(--chakra-colors-fg-muted); border-left: 3px solid var(--chakra-colors-border); }
+.rae-mdprev__body table { border-collapse: collapse; display: block; overflow: auto; }
+.rae-mdprev__body th, .rae-mdprev__body td { padding: 6px 12px; border: 1px solid var(--chakra-colors-border); }
+.rae-mdprev__body th { font-weight: 600; background: var(--chakra-colors-bg-muted); }
+.rae-mdprev__body hr { height: 1px; margin: 1.5em 0; border: 0; background: var(--chakra-colors-border); }
+.rae-mdprev__body img { max-width: 100%; }

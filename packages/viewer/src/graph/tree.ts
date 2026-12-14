@@ -23,14 +23,32 @@ export interface TreeNode {
   file?: boolean;
   /** A project file the scan didn't model (a README, `.gitignore`, a YAML config, an image): no `id`, opened by its path. */
   plain?: boolean;
+  /** What .gitignore ignores (a file, or a folder: node_modules, build output), shown dimmed. */
+  ignored?: boolean;
+  /** An ignored folder whose contents are read when it's opened (lib/projectFiles.ts `loadDir`). */
+  lazy?: boolean;
+  /** The row standing in for a lazy folder's contents while they're read (or why they can't be). */
+  placeholder?: boolean;
   children: TreeNode[];
+}
+
+/** Every file of the project for the tree (lib/projectFiles.ts), with the ignored folders read so far. */
+export interface TreeFiles {
+  files: readonly string[];
+  ignoredFiles?: readonly string[];
+  ignoredDirs?: readonly string[];
+  /** An ignored folder's contents, by its path, once read. */
+  loaded?: Readonly<Record<string, { files: string[]; dirs: string[]; truncated?: boolean; error?: string }>>;
 }
 
 /** The key of a file row the scan didn't model (`plain`): its path. */
 export const plainFileKey = (path: string) => `file:${path}`;
 
-/** `files`: every file of the project (lib/projectFiles.ts); those the scan didn't model are listed too, as `plain` rows. */
-export function buildTree(s: Snapshot, filter: LibraryFilter, files?: readonly string[]): TreeNode[] {
+/**
+ * `files`: every file of the project; those the scan didn't model are listed too, as `plain` rows,
+ * and what .gitignore ignores dimmed (`ignored`; a folder `lazy`: its contents once read).
+ */
+export function buildTree(s: Snapshot, filter: LibraryFilter, files?: TreeFiles): TreeNode[] {
   const root: TreeNode = { key: "dir:", kind: "folder", name: "", path: "", children: [] };
   const folders = new Map<string, TreeNode>([["", root]]);
   const folderFor = (dir: string): TreeNode => {
@@ -69,17 +87,34 @@ export function buildTree(s: Snapshot, filter: LibraryFilter, files?: readonly s
     if (n.file) parent.children.push({ key: n.id, kind: "decl", name: n.name, path: n.filePath, id: n.id, file: true, children: [] });
     else parent.children.push({ key: n.id, kind: "file", name: n.name, path: n.filePath, id: n.id, children: decls });
   }
-  for (const f of files ?? []) {
-    if (listed.has(f) || !insideProject(f)) continue;
+  const plainFile = (f: string, ignored: boolean) => {
+    if (listed.has(f) || !insideProject(f)) return;
     listed.add(f);
     const slash = f.lastIndexOf("/");
     const parent = slash < 0 ? root : folderFor(f.slice(0, slash));
-    parent.children.push({ key: plainFileKey(f), kind: "file", name: f.slice(slash + 1), path: f, plain: true, children: [] });
-  }
+    parent.children.push({ key: plainFileKey(f), kind: "file", name: f.slice(slash + 1), path: f, plain: true, ...(ignored ? { ignored: true } : {}), children: [] });
+  };
+  for (const f of files?.files ?? []) plainFile(f, false);
+  for (const f of files?.ignoredFiles ?? []) plainFile(f, true);
+  // an ignored folder: one row, its contents (files, and folders lazy in turn) once read
+  const lazyFolder = (dir: string) => {
+    if (!insideProject(dir)) return;
+    const node = folderFor(dir);
+    node.ignored = true;
+    node.lazy = true;
+    const got = files?.loaded?.[dir];
+    if (!got || got.error) {
+      if (!node.children.some((c) => c.placeholder)) node.children.push({ key: `loading:${dir}`, kind: "file", name: got?.error ? `Couldn't read it: ${got.error}` : "Loading…", path: "", placeholder: true, children: [] });
+      return;
+    }
+    for (const d of got.dirs) lazyFolder(`${dir}/${d}`);
+    for (const f of got.files) plainFile(`${dir}/${f}`, true);
+  };
+  for (const d of files?.ignoredDirs ?? []) lazyFolder(d);
 
   const compress = (node: TreeNode): TreeNode => {
     let cur = node;
-    while (cur.kind === "folder" && cur !== root && cur.children.length === 1 && cur.children[0]!.kind === "folder") {
+    while (cur.kind === "folder" && cur !== root && !cur.lazy && cur.children.length === 1 && cur.children[0]!.kind === "folder") {
       const only = cur.children[0]!;
       cur = { ...only, name: `${cur.name}/${only.name}` };
     }

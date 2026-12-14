@@ -1,0 +1,643 @@
+import type { GitOverview } from "@rae/schema";
+import { allowedUrl, type BranchIssue, linkHostsOf, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend } from "@rae/schema/plugins";
+import { create } from "zustand";
+import { isPluginTreeView, useExplorer } from "../store.ts";
+import { useAgent } from "./agent.ts";
+import { refreshGitStatus } from "./gitStatus.ts";
+import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen } from "./pluginHost.ts";
+import { load, stateOf, usePlugins } from "./plugins.ts";
+import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
+import { readSetting, writeSetting } from "./settings.ts";
+import { cancelDraft, draftDone, useThreads } from "./threads.ts";
+
+/*
+ * Host API v2 in the page (spec F2–F6, design §1–§5, §14–§18): the adapters a running plugin's
+ * `handleCall` reaches (network through /api/plugins/fetch, secrets by reference, views, git,
+ * threads), the dialogs they open, the side views' filters, and the plugin workspace's ticket tabs
+ * and documents. Calm: nothing here polls; every request follows a user's action or a plugin's start.
+ */
+
+const FILTERS_KEY = "rae.pluginFilters";
+const TABS_KEY = "rae.pluginTabs";
+const SPACE_KEY = "rae.pluginWorkspace";
+
+export const viewKeyOf = (plugin: string, view: string) => `${plugin}/${view}`;
+export const treeViewOf = (key: string) => `plugin:${key}` as const;
+export const splitKey = (key: string) => {
+  const i = key.indexOf("/");
+  return { plugin: key.slice(0, i), view: key.slice(i + 1) };
+};
+const root = () => useExplorer.getState().snapshot?.rootDir;
+/** What the bridge sends to a plugin's worker (tests swap these; there is no sandbox under bun). */
+export const bridgeIo = { sendOpen, sendFilter };
+const infoOf = (id: string) => usePlugins.getState().list?.plugins.find((p) => p.id === id);
+const running = (id: string) => {
+  const info = infoOf(id);
+  return !!info && stateOf(info).state === "running";
+};
+
+// ── Dialogs ──────────────────────────────────────────────────────────────────────────────────────
+
+export interface SecretAsk {
+  plugin: string;
+  name: string;
+  version: string;
+  /** The integrity the user consented to (undefined: no consent, so the save is refused). */
+  integrity: string | undefined;
+  decl: PluginSecretDecl;
+  links: string[];
+  replace: boolean;
+  resolve: (saved: boolean) => void;
+}
+export interface BranchAsk {
+  plugin: string;
+  pluginName: string;
+  dir: string;
+  name: string;
+  from?: string;
+  head?: string;
+  dirty?: boolean;
+  issue?: BranchIssue;
+  /**
+   * Refused before anything ran (the branch exists, the project isn't in git): the dialog still opens
+   * and shows it (design §4), so a user's click never ends in silence; closing it tells the plugin.
+   */
+  refusal?: { code: "exists" | "busy"; text: string };
+  resolve: (r: CallResult) => void;
+}
+interface PluginUi {
+  secret?: SecretAsk;
+  branch?: BranchAsk;
+  /** Per plugin: where its secrets are kept, and which are set. */
+  secrets: Record<string, { backend: SecretBackend; set: Record<string, boolean> }>;
+  /** The toolbar's last `GET /api/git` for the project on screen (the branch ↔ ticket links). */
+  git?: { dir: string; overview: GitOverview };
+  /** Bumped after the app changed the branch: the toolbar reads git again. */
+  gitTick: number;
+}
+export const usePluginUi = create<PluginUi>(() => ({ secrets: {}, gitTick: 0 }));
+
+async function postJson(url: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
+  try {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { status: res.status, body: ((await res.json().catch(() => ({}))) ?? {}) as Record<string, unknown> };
+  } catch (e) {
+    return { status: 0, body: { error: (e as Error).message, code: "network" } };
+  }
+}
+
+/** Reads a plugin's secrets' state (`GET /api/plugins/secrets`): names and set/not set, never values. */
+export async function loadSecrets(id: string) {
+  try {
+    const res = await fetch(`/api/plugins/secrets?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+    const b = (await res.json()) as { backend?: SecretBackend; secrets?: { name: string; set: boolean }[] };
+    if (!res.ok || !b.backend) return undefined;
+    const v = { backend: b.backend, set: Object.fromEntries((b.secrets ?? []).map((s) => [s.name, s.set])) };
+    usePluginUi.setState((s) => ({ secrets: { ...s.secrets, [id]: v } }));
+    return v;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Saves a secret's value (the dialog's Save): the server keeps it; the page never does. */
+export async function saveSecret(info: PluginInfo, name: string, value: string, integrity: string | undefined): Promise<{ error?: string; changed?: boolean }> {
+  const changed = { error: `${info.manifest?.name ?? info.id} changed since you allowed it. Review it in Settings › Plugins.`, changed: true };
+  // the integrity the user consented to (spec §3, §7.2), never the list's latest: a plugin changed on
+  // disk gets the server's 409
+  if (!integrity) return changed;
+  const r = await postJson("/api/plugins/secrets/set", { id: info.id, integrity, name, value });
+  if (r.status === 409) {
+    void load();
+    return changed;
+  }
+  if (r.status !== 200) {
+    const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
+    return { error: r.status === 500 || m.startsWith("Couldn't") ? m : `Couldn't save the key: ${m}` };
+  }
+  await loadSecrets(info.id);
+  return {};
+}
+
+/** Forget: the server's error (a keychain delete that failed) comes back for the line to show. */
+export async function forgetSecret(id: string, name: string): Promise<string | undefined> {
+  const r = await postJson("/api/plugins/secrets/delete", { id, name });
+  await loadSecrets(id);
+  if (r.status === 200) return undefined;
+  const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
+  return m.startsWith("Couldn't") ? m : `Couldn't forget it: ${m}`;
+}
+
+/** Opens the secret dialog (Settings' Set… / Replace…, or a plugin's `secrets.request`). */
+export function askSecret(info: PluginInfo, decl: PluginSecretDecl): Promise<boolean> {
+  const m = info.manifest!;
+  if (usePluginUi.getState().secret) return Promise.resolve(false);
+  void loadSecrets(info.id);
+  return new Promise((resolve) => {
+    const set = usePluginUi.getState().secrets[info.id]?.set[decl.id] ?? false;
+    usePluginUi.setState({
+      secret: {
+        plugin: info.id,
+        name: m.name,
+        version: m.version,
+        integrity: usePlugins.getState().consents[info.id]?.integrity,
+        decl,
+        links: linkHostsOf(m),
+        replace: set,
+        resolve: (saved) => {
+          usePluginUi.setState({ secret: undefined });
+          resolve(saved);
+        },
+      },
+    });
+  });
+}
+
+/** A git error answer in the Create branch? dialog's words (design §4). */
+export const branchErrorText = (code: unknown, message: string) => (code === "exists" || code === "busy" || code === "thread" || code === "not_repo" || message.startsWith("Couldn't") ? message : `Couldn't create the branch: ${message}`);
+
+/** POST /api/git/branch for the dialog: on success the app's notice, git refreshed, the plugin told. */
+export async function createBranchNow(ask: BranchAsk): Promise<{ error?: string; retry?: boolean }> {
+  const r = await postJson("/api/git/branch", { path: ask.dir, name: ask.name, ...(ask.issue ? { issue: ask.issue } : {}) });
+  if (r.status !== 200) {
+    const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
+    return { error: branchErrorText(r.body.code, m), retry: r.body.code === "busy" };
+  }
+  useExplorer.getState().notify(`Switched to a new branch ${ask.name}`);
+  usePluginUi.setState((s) => ({ gitTick: s.gitTick + 1, branch: undefined }));
+  void refreshGitStatus();
+  ask.resolve(ok({ created: true, branch: ask.name }));
+  return {};
+}
+
+/** Removes the ticket link of a branch (the toolbar chip's menu). */
+export async function unlinkBranch(dir: string, branch: string) {
+  await postJson("/api/git/branch-issue", { path: dir, branch });
+  usePluginUi.setState((s) => ({ gitTick: s.gitTick + 1 }));
+}
+
+/** The link a new branch gets (design §17): filled from data the app already checked, never the plugin's free text. */
+export function issueFor(plugin: string, view: string, row: string): BranchIssue | undefined {
+  const key = viewKeyOf(plugin, view);
+  const st = usePluginViews.getState();
+  const doc = st.docs[docKey(key, row)]?.doc;
+  if (doc && !doc.message) return { plugin, view, row, kicker: doc.kicker ?? row.slice(0, 40), title: doc.title, ...(doc.url ? { url: doc.url } : {}) };
+  const tab = st.tabs[key]?.tabs.find((t) => t.row === row);
+  if (tab) return { plugin, view, row, kicker: tab.kicker ?? row.slice(0, 40), title: tab.title, ...(tab.url ? { url: tab.url } : {}) };
+  const r = findRow(st.states[key]?.rows ?? [], row);
+  if (r) return { plugin, view, row, kicker: row.slice(0, 40), title: r.label, ...(r.url ? { url: r.url } : {}) };
+  return undefined;
+}
+
+/** A branch's ticket link from `GET /api/git`: own keys only (a branch may be named `constructor`). */
+export function branchIssue(overview: GitOverview | undefined, branch: string | null | undefined): BranchIssue | undefined {
+  const issues = overview?.issues;
+  return issues && branch && Object.hasOwn(issues, branch) ? issues[branch] : undefined;
+}
+
+/**
+ * A ticket link's URL as the app may open it: read back from `git config`, which other tools can
+ * write, so checked again against its plugin's `links` / `network.hosts` (A1). Undefined → no browser entries.
+ */
+export function issueUrl(issue: BranchIssue): string | undefined {
+  return allowedUrl(issue.url, linkHostsOf(infoOf(issue.plugin)?.manifest));
+}
+
+// ── The adapters a running plugin gets ───────────────────────────────────────────────────────────
+
+const applied = new Map<string, number>();
+const viewTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Open requests waiting for their document: `n` is random, and only the plugin asked may answer (code review B1). */
+const pending = new Map<number, { plugin: string; key: string; row: string; timer: ReturnType<typeof setTimeout> }>();
+function requestId(): number {
+  const a = new Uint32Array(2);
+  for (;;) {
+    crypto.getRandomValues(a);
+    const n = (a[0]! & 0x1fffff) * 2 ** 32 + a[1]!;
+    if (n && !pending.has(n)) return n;
+  }
+}
+/** Views whose filter values were sent and not answered yet: their next settled state is the truth (code review S5). */
+const awaiting = new Set<string>();
+function sendFilterNow(key: string, values: Record<string, string>) {
+  const { plugin, view } = splitKey(key);
+  awaiting.add(key);
+  bridgeIo.sendFilter(plugin, view, values);
+}
+
+function applyView(key: string, state: ViewState) {
+  clearTimeout(viewTimers.get(key));
+  const go = () => {
+    applied.set(key, Date.now());
+    viewTimers.delete(key);
+    usePluginViews.setState((s) => {
+      // the chips keep a pick the plugin hasn't answered yet; once it has (a settled state after the
+      // send), its values are the truth, even when it changed or refused the pick
+      const chosen = { ...s.chosen };
+      if (state.filters && chosen[key] && !filterTimers.has(key)) {
+        if (awaiting.has(key) && !state.busy) {
+          awaiting.delete(key);
+          delete chosen[key];
+        } else if (state.filters.every((f) => f.value === chosen[key]![f.id] || chosen[key]![f.id] === undefined)) delete chosen[key];
+      }
+      return { states: { ...s.states, [key]: state }, chosen };
+    });
+  };
+  const wait = viewDelay(applied.get(key) ?? 0, Date.now(), LIMITS.viewMs);
+  if (wait) viewTimers.set(key, setTimeout(go, wait));
+  else go();
+}
+
+/**
+ * A user's git / thread action refused before any dialog could open: the app's notice says so (every
+ * plugin gets it, whether or not it handles the rejection), and the plugin hears the code.
+ */
+function refuse(code: "busy", message: string, shown = message): CallResult {
+  useExplorer.getState().notify(shown);
+  return no(code, message);
+}
+
+/** The v2 part of a plugin's HostCtx (lib/plugins.ts start()). */
+export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "secrets" | "views" | "git" | "threads"> {
+  const m = info.manifest as PluginManifest;
+  const id = info.id;
+  const views: readonly PluginViewDecl[] = m.contributes?.views ?? [];
+  return {
+    declared: { views, secrets: m.secrets ?? [], hosts: m.network?.hosts ?? [], links: linkHostsOf(m) },
+    net: async (url, init) => {
+      const r = await postJson("/api/plugins/fetch", { id, integrity: info.integrity, url, ...init });
+      if (r.status === 200 && typeof r.body.status === "number") return ok({ status: r.body.status, ok: r.body.status >= 200 && r.body.status < 300, headers: r.body.headers ?? {}, body: r.body.body ?? "" });
+      if (r.status === 409) void load();
+      const code = typeof r.body.code === "string" ? r.body.code : "network";
+      return no(code as never, typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`);
+    },
+    secrets: {
+      has: async (name) => {
+        const s = usePluginUi.getState().secrets[id] ?? (await loadSecrets(id));
+        return !!s?.set[name];
+      },
+      request: async (name) => {
+        const decl = m.secrets?.find((s) => s.id === name);
+        if (!decl) return no("invalid", "That secret isn't declared in plugin.json");
+        if (usePluginUi.getState().secret) return no("busy", "A dialog is already open");
+        return ok(await askSecret(info, decl));
+      },
+    },
+    views: {
+      set: (view, state) => applyView(viewKeyOf(id, view), state),
+      filters: (view) => savedFilters(viewKeyOf(id, view)),
+      watchFilter: () => {},
+      watchOpen: () => {},
+      detail: (n, doc) => answerDoc(id, n, doc),
+    },
+    git: {
+      current: async () => {
+        const dir = root();
+        if (!dir) return null;
+        try {
+          const g = (await (await fetch(`/api/git?path=${encodeURIComponent(dir)}`)).json()) as GitOverview;
+          if (!g.repo) return null;
+          return { branch: g.repo.branch ?? null, head: g.repo.head.slice(0, 7), dirty: !!g.repo.dirty, thread: false };
+        } catch {
+          return null;
+        }
+      },
+      createBranch: async (name, issue) => {
+        const dir = root();
+        if (!dir) return refuse("busy", "No project is open");
+        // the open dialog is on screen: the click is answered by it
+        if (usePluginUi.getState().branch) return no("busy", "A dialog is already open");
+        let g: GitOverview | undefined;
+        try {
+          g = (await (await fetch(`/api/git?path=${encodeURIComponent(dir)}`)).json()) as GitOverview;
+        } catch {
+          g = undefined;
+        }
+        const refusal: BranchAsk["refusal"] =
+          g && !g.repo ? { code: "busy", text: "This project isn't in git." } : g?.branches.some((b) => !b.remote && b.name === name) ? { code: "exists", text: `A branch named ${name} already exists.` } : undefined;
+        const link = issue ? issueFor(id, issue.view, issue.row) : undefined;
+        return new Promise<CallResult>((resolve) => {
+          usePluginUi.setState({
+            branch: {
+              plugin: id,
+              pluginName: m.name,
+              dir,
+              name,
+              from: g?.repo?.branch,
+              head: g?.repo?.head.slice(0, 7),
+              dirty: g?.repo?.dirty,
+              issue: link,
+              ...(refusal ? { refusal } : {}),
+              resolve: (r) => {
+                usePluginUi.setState({ branch: undefined });
+                resolve(refusal && r.ok ? no(refusal.code, refusal.text) : r);
+              },
+            },
+          });
+        });
+      },
+    },
+    threads: {
+      start: async ({ title, prompt }) => {
+        if (useThreads.getState().creating) return no("busy", "The New thread dialog is already open");
+        if (!root()) return refuse("busy", "No project is open");
+        // the dialog lives in the Claude panel's thread strip, drawn only when Claude Code is found
+        if (!useAgent.getState().status) await useAgent.getState().checkStatus();
+        if (!useAgent.getState().status?.claude) return refuse("busy", "Claude isn't available", `Claude Code isn't available, so ${m.name} can't start a thread.`);
+        if (useThreads.getState().creating) return no("busy", "The New thread dialog is already open");
+        const a = useAgent.getState();
+        if (!a.open) a.setOpen(true);
+        return new Promise<CallResult>((resolve) => {
+          draftDone.fn = (created) => resolve(ok({ created }));
+          useThreads.setState({ creating: { title, first: prompt, from: m.name } });
+        });
+      },
+    },
+  };
+}
+
+/** A plugin stopped: its pending documents answer "didn't answer", its views' states go. */
+export function forgetRuntime(id: string) {
+  for (const [n, p] of pending) {
+    if (!p.key.startsWith(`${id}/`)) continue;
+    clearTimeout(p.timer);
+    pending.delete(n);
+    failDoc(p.key, p.row);
+  }
+  for (const k of awaiting) if (k.startsWith(`${id}/`)) awaiting.delete(k);
+  usePluginViews.setState((s) => ({ states: Object.fromEntries(Object.entries(s.states).filter(([k]) => !k.startsWith(`${id}/`))) }));
+}
+
+// ── Filters (design §14) ─────────────────────────────────────────────────────────────────────────
+
+const savedKey = (key: string) => `${root() ?? ""}|${key}`;
+/** The saved filter choices of a view for the project on screen (`{}` when none). */
+export function savedFilters(key: string): Record<string, string> {
+  const v = readSetting<Record<string, Record<string, string>>>(FILTERS_KEY, {})[savedKey(key)];
+  return v && typeof v === "object" ? { ...v } : {};
+}
+function saveFilters(key: string, values: Record<string, string> | undefined) {
+  const all = readSetting<Record<string, Record<string, string>>>(FILTERS_KEY, {});
+  writeSetting(FILTERS_KEY, putCapped(all, savedKey(key), values && Object.keys(values).length ? values : undefined, VIEW_LIMITS.savedFilterViews));
+}
+
+const filterTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** A pick in a filter's popover: the chip shows it at once; one event per 300 ms per view (last wins). */
+export function pickFilter(key: string, filter: string, option: string) {
+  const state = usePluginViews.getState().states[key];
+  if (!state?.filters) return;
+  const values = { ...filterValues(state.filters, usePluginViews.getState().chosen[key]), [filter]: option };
+  usePluginViews.setState((s) => ({ chosen: { ...s.chosen, [key]: values } }));
+  saveFilters(key, pickedValues(state.filters, values));
+  clearTimeout(filterTimers.get(key));
+  filterTimers.set(
+    key,
+    setTimeout(() => {
+      filterTimers.delete(key);
+      sendFilterNow(key, values);
+    }, LIMITS.filterMs),
+  );
+}
+
+/** "Reset filters": every filter to its default, the saved entry deleted, one event. */
+export function resetFilters(key: string) {
+  const state = usePluginViews.getState().states[key];
+  if (!state?.filters) return;
+  const values = Object.fromEntries(state.filters.map((f) => [f.id, f.default]));
+  clearTimeout(filterTimers.get(key));
+  usePluginViews.setState((s) => ({ chosen: { ...s.chosen, [key]: values } }));
+  saveFilters(key, undefined);
+  sendFilterNow(key, values);
+}
+
+/** A row's or a message's button: a declared command with `{view, row}` (a user action), or the app's reset. */
+export function runViewAction(key: string, command: string, row?: string) {
+  if (command === RESET_FILTERS) return resetFilters(key);
+  const { plugin, view } = splitKey(key);
+  invokeCommand(plugin, command, true, row === undefined ? undefined : { view, row });
+}
+
+// ── Ticket tabs and documents (design §15–§16) ───────────────────────────────────────────────────
+
+function linksOf(key: string) {
+  return linkHostsOf(infoOf(splitKey(key).plugin)?.manifest);
+}
+function persistTabs() {
+  const dir = root();
+  if (!dir) return;
+  const all = readSetting<Record<string, Record<string, ViewTabs>>>(TABS_KEY, {});
+  const mine = Object.fromEntries(Object.entries(usePluginViews.getState().tabs).filter(([, t]) => t.tabs.length).map(([k, t]) => [k, savedTabs(t)]));
+  writeSetting(TABS_KEY, putCapped(all, dir, Object.keys(mine).length ? mine : undefined, VIEW_LIMITS.savedTabProjects));
+}
+function setTabs(key: string, f: (t: ViewTabs) => ViewTabs) {
+  usePluginViews.setState((s) => ({ tabs: { ...s.tabs, [key]: f(s.tabs[key] ?? NO_TABS) } }));
+  persistTabs();
+}
+function setDoc(dk: string, d: DocState | undefined) {
+  usePluginViews.setState((s) => {
+    const docs = { ...s.docs };
+    if (d) docs[dk] = d;
+    else delete docs[dk];
+    return { docs };
+  });
+}
+
+/** The project on screen changed: its saved tabs come back (headers only; nothing fetches by itself). */
+function loadTabs() {
+  const dir = root();
+  const all = dir ? readSetting<Record<string, Record<string, unknown>>>(TABS_KEY, {})[dir] : undefined;
+  const tabs: Record<string, ViewTabs> = {};
+  for (const [k, v] of Object.entries(all ?? {})) tabs[k] = readTabs(v, linksOf(k));
+  usePluginViews.setState({ tabs, docs: {} });
+}
+
+/** Opens a row's ticket (or shows its tab): one fetch when it isn't loaded. */
+export function openTicket(key: string, head: TabHead) {
+  const s = useExplorer.getState();
+  if (s.pluginSpace?.view !== treeViewOf(key)) s.enterPluginSpace(treeViewOf(key));
+  setTabs(key, (t) => openTab(t, head));
+  const d = usePluginViews.getState().docs[docKey(key, head.row)];
+  if (!d || d.status === "idle" || (d.status === "failed" && !d.doc)) fetchDoc(key, head.row);
+}
+
+/** Shows a tab; a restored tab not loaded since the app started fetches on its first show. */
+export function showTicket(key: string, row: string) {
+  setTabs(key, (t) => ({ ...t, shown: row, recent: [...t.recent.filter((r) => r !== row), row] }));
+  const d = usePluginViews.getState().docs[docKey(key, row)];
+  if (!d && running(splitKey(key).plugin)) fetchDoc(key, row);
+}
+
+export function closeTickets(key: string, rows: readonly string[]) {
+  setTabs(key, (t) => closeTabs(t, rows));
+  for (const r of rows) setDoc(docKey(key, r), undefined);
+}
+
+/** Asks the plugin's open handler for a row's document (Refresh too); one request per tab at a time. */
+export function fetchDoc(key: string, row: string) {
+  const dk = docKey(key, row);
+  const prev = usePluginViews.getState().docs[dk];
+  if (prev?.status === "loading") return;
+  const { plugin, view } = splitKey(key);
+  const n = requestId();
+  setDoc(dk, { ...(prev ?? {}), status: "loading" });
+  if (!running(plugin) || !bridgeIo.sendOpen(plugin, view, row, n)) return setDoc(dk, prev?.doc ? { ...prev, status: "loaded" } : { status: "idle" });
+  pending.set(n, { plugin, key, row, timer: setTimeout(() => (pending.delete(n), failDoc(key, row)), LIMITS.detailMs) });
+}
+
+const pluginNameOf = (key: string) => infoOf(splitKey(key).plugin)?.manifest?.name ?? splitKey(key).plugin;
+const noAnswer = (key: string): ViewMessage => ({ title: `${pluginNameOf(key)} didn't answer`, description: "Try Refresh. If it keeps happening, check Settings › Plugins." });
+
+function failDoc(key: string, row: string) {
+  const dk = docKey(key, row);
+  const prev = usePluginViews.getState().docs[dk];
+  if (!prev) return;
+  if (prev.doc && !prev.doc.message) setDoc(dk, { ...prev, status: "loaded", stale: noAnswer(key) });
+  else setDoc(dk, { status: "failed", doc: { title: prev.doc?.title ?? row, crumbs: [], fields: [], sections: [], actions: [], message: noAnswer(key) } });
+}
+
+function answerDoc(from: string, n: number, doc: Detail | null) {
+  const p = pending.get(n);
+  // another plugin's request: dropped, and it stays pending for its own plugin (code review B1)
+  if (!p || p.plugin !== from) return;
+  clearTimeout(p.timer);
+  pending.delete(n);
+  const { key, row } = p;
+  const tab = usePluginViews.getState().tabs[key]?.tabs.find((t) => t.row === row);
+  // an answer for a closed tab is dropped
+  if (!tab) return;
+  if (!doc) return failDoc(key, row);
+  const dk = docKey(key, row);
+  const prev = usePluginViews.getState().docs[dk];
+  if (doc.message && prev?.doc && !prev.doc.message) return setDoc(dk, { ...prev, status: "loaded", stale: doc.message });
+  setDoc(dk, { status: "loaded", doc, at: Date.now() });
+  if (!doc.message) setTabs(key, (t) => ({ ...t, tabs: t.tabs.map((x) => (x.row === row ? { row, title: doc.title, ...(doc.kicker ? { kicker: doc.kicker } : {}), ...((doc.icon ?? doc.state?.icon) ? { icon: doc.icon ?? doc.state?.icon } : {}), ...((doc.tone ?? doc.state?.tone) ? { tone: doc.tone ?? doc.state?.tone } : {}), ...(doc.url ? { url: doc.url } : {}) } : x)) }));
+}
+
+/** The ticket shown in the workspace, as a command's argument (palette commands of a `tabs` plugin). */
+export function shownTicketArg(plugin: string): { view: string; row: string } | undefined {
+  const ps = useExplorer.getState().pluginSpace;
+  if (!ps) return undefined;
+  const key = ps.view.slice("plugin:".length);
+  const { plugin: p, view } = splitKey(key);
+  const row = usePluginViews.getState().tabs[key]?.shown;
+  return p === plugin && row ? { view, row } : undefined;
+}
+
+// ── Which plugin views show (activity bar, side panel, workspace) ────────────────────────────────
+
+export interface SideViewItem {
+  key: string;
+  plugin: PluginInfo;
+  decl: PluginViewDecl;
+  /** Off by the master switch, failed, needs review, paused: the view says "<name> isn't running". */
+  running: boolean;
+  reason?: string;
+}
+/** The plugin views the activity bar shows: plugins turned on whose manifest declares views, at most 3. */
+export function sideViewItems(): SideViewItem[] {
+  const s = usePlugins.getState();
+  const out: SideViewItem[] = [];
+  for (const p of s.list?.plugins ?? []) {
+    if (!p.manifest?.contributes?.views?.length || !s.consents[p.id]?.on) continue;
+    const st = stateOf(p, s);
+    if (st.state === "off" || st.state === "invalid" || st.state === "incompatible") continue;
+    for (const v of p.manifest.contributes.views) out.push({ key: viewKeyOf(p.id, v.id), plugin: p, decl: v, running: st.state === "running" || st.state === "starting", reason: st.state === "failed" ? `It stopped: ${(st.reason ?? "").replace(/^Stopped: /, "")}.` : st.state === "needs-review" ? "It changed since you allowed it." : st.state === "paused" ? "Plugins with code are paused." : s.masterOff ? "Plugins are turned off." : undefined });
+  }
+  return out.slice(0, LIMITS.barViews);
+}
+export const sideViewItem = (key: string) => sideViewItems().find((i) => i.key === key);
+
+// ── Wiring: project switches, plugins turned off, the workspace saved per project ────────────────
+
+let started = false;
+/** Called once (lib/plugins.ts startPlugins). */
+export function startBridge() {
+  if (started) return;
+  started = true;
+  let dir = root();
+  // set while a project switch is handled: leaving the old project's workspace isn't a choice to save
+  let switching = false;
+  loadTabs();
+  useExplorer.subscribe((s, prev) => {
+    // the workspace saved per project (design §18); a project switch keeps the old project's entry,
+    // so going back to it enters its workspace again (code review S3)
+    if (!switching && s.pluginSpace !== prev.pluginSpace && s.snapshot?.rootDir === dir && dir) {
+      const all = readSetting<Record<string, unknown>>(SPACE_KEY, {});
+      writeSetting(SPACE_KEY, putCapped(all, dir, s.pluginSpace ?? undefined, VIEW_LIMITS.savedTabProjects));
+    }
+    const now = s.snapshot?.rootDir;
+    if (now === dir) return;
+    dir = now;
+    switching = true;
+    try {
+      // another project: its tabs, its saved filters (sent only when they differ), its workspace
+      if (useExplorer.getState().pluginSpace) useExplorer.getState().leavePluginSpace(false);
+      loadTabs();
+      for (const [key, st] of Object.entries(usePluginViews.getState().states)) {
+        if (!st.filters) continue;
+        const want = restoredFilters(st.filters, savedFilters(key));
+        if (st.filters.some((f) => f.value !== want[f.id])) {
+          usePluginViews.setState((x) => ({ chosen: { ...x.chosen, [key]: want } }));
+          sendFilterNow(key, want);
+        }
+      }
+    } finally {
+      switching = false;
+    }
+    restoreSpace();
+  });
+  // the Claude panel closed (or Claude Code went away) with a plugin's New thread draft open: the
+  // dialog can't be drawn, so it ends and the plugin hears "not created" (code review S6)
+  useAgent.subscribe((s, prev) => {
+    if (draftDone.fn && (s.open !== prev.open || s.status !== prev.status) && (!s.open || !s.status?.claude)) cancelDraft();
+  });
+  usePlugins.subscribe((s, prev) => {
+    if (s.list === prev.list && s.consents === prev.consents && s.runtime === prev.runtime && s.masterOff === prev.masterOff) return;
+    const keys = new Set(sideViewItems().map((i) => i.key));
+    const ex = useExplorer.getState();
+    // a plugin turned off or removed: out of its workspace (its tabs are kept), its side view → Explorer
+    if (ex.pluginSpace && s.list && !keys.has(ex.pluginSpace.view.slice(7))) ex.leavePluginSpace();
+    const tv = useExplorer.getState().treeView;
+    if (s.list && isPluginTreeView(tv) && !keys.has(tv.slice(7))) useExplorer.getState().setTreeView("project");
+    for (const [id, r] of Object.entries(s.runtime)) {
+      if (prev.runtime[id]?.status !== r.status && r.status === "running") showFirstTab(id);
+    }
+    if (!useExplorer.getState().pluginSpace) restoreSpace();
+  });
+}
+
+/** Saved filter values for a view's filters: a value no longer among the options falls back to the default. */
+export function restoredFilters(filters: readonly ViewFilter[], saved: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(filters.map((f) => [f.id, saved[f.id] !== undefined && f.options.some((o) => o.id === saved[f.id]) ? saved[f.id]! : f.default]));
+}
+
+let restoredFor: string | undefined;
+/** The saved workspace of the project on screen, entered once its plugin is listed (reload, project switch). */
+function restoreSpace() {
+  const dir = root();
+  if (!dir || restoredFor === dir || !usePlugins.getState().list) return;
+  // decided once the list is in (consents are read at start): enter the saved workspace, or clear it
+  restoredFor = dir;
+  const all = readSetting<Record<string, { view?: unknown }>>(SPACE_KEY, {});
+  const rec = all[dir];
+  if (!rec) return;
+  const view = typeof rec.view === "string" ? rec.view : undefined;
+  const item = view?.startsWith("plugin:") ? sideViewItem(view.slice(7)) : undefined;
+  // its plugin not enabled, or the view not declaring `tabs` any more: the record is cleared (D60)
+  if (!item?.decl.tabs) return writeSetting(SPACE_KEY, putCapped(all, dir, undefined, VIEW_LIMITS.savedTabProjects));
+  useExplorer.getState().enterPluginSpace(view as `plugin:${string}`);
+  if (item.running) showFirstTab(item.plugin.id);
+}
+
+/** After a reload only the shown tab of the workspace on screen fetches, once its plugin runs (≤ 1 request). */
+function showFirstTab(plugin: string) {
+  const ps = useExplorer.getState().pluginSpace;
+  if (!ps) return;
+  const key = ps.view.slice(7);
+  if (splitKey(key).plugin !== plugin || !running(plugin)) return;
+  const shown = usePluginViews.getState().tabs[key]?.shown;
+  if (shown && !usePluginViews.getState().docs[docKey(key, shown)]) fetchDoc(key, shown);
+}
+
+/** The toolbar's GitControls hands over what it read (the ticket chip, the tab's branch line). */
+export const setGitOverview = (dir: string, overview: GitOverview) => usePluginUi.setState({ git: { dir, overview } });

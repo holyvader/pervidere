@@ -1,0 +1,9 @@
+{
+  "id": "no-net",
+  "name": "No Net",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "description": "Has code but none of the v2 permissions: every v2 call must be refused.",
+  "main": "main.js",
+  "contributes": { "commands": [{ "id": "report", "title": "Report" }] }
+}

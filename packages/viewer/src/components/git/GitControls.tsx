@@ -1,12 +1,17 @@
-import { Box, Button, chakra, Flex, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
-import { IconArrowDown, IconBranch, IconChevronDown, IconDiff, IconRescan, IconSearch } from "@rae/design-system/icons";
+import { Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
+import { IconArrowDown, IconBranch, IconChevronDown, IconDiff, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
+import type { BranchIssue } from "@rae/schema/plugins";
+import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
+import { usePlugins } from "../../lib/plugins.ts";
+import { openInBrowser } from "../../lib/pluginLinks.ts";
 import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@rae/schema";
 import { useEffect, useMemo, useState } from "react";
 import { fetchGit, fetchGitRequests, gitAction, type ScanSettings } from "../../lib/api.ts";
 import { RevertDialog } from "./RevertDialog.tsx";
 import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
-import { branchOptions, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
+import { branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
+import { useGitStatus } from "../../lib/gitStatus.ts";
 import { openView, read, type View } from "../../lib/projects.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
@@ -56,8 +61,20 @@ export function GitControls() {
   const dir = snapshot?.rootDir;
   const [loaded, setLoaded] = useState<{ dir: string; git: GitOverview }>();
   const git = loaded?.dir === dir ? loaded?.git : undefined;
+  const gitTick = usePluginUi((s) => s.gitTick);
+  // git status of this project (refreshed on focus and every few seconds): a checkout made outside
+  // the app shows there first, and the chips follow it (fix round 1)
+  const statusRepo = useGitStatus((s) => (dir && s.dir === dir && s.status ? s.status.repo : undefined));
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    if (git && checkoutMoved(git.repo, statusRepo)) setMoved((n) => n + 1);
+    // only a new status asks again (an overview that still disagrees waits for the next one)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusRepo?.branch, statusRepo?.head, statusRepo === null]);
 
-  // the open project's repo, asked again with each snapshot (the branch may have changed)
+  // the open project's repo, asked again with each snapshot (the branch may have changed), after
+  // the app changed the branch (a plugin's Create branch, an unlinked ticket) and after git status
+  // showed another checkout
   useEffect(() => {
     if (!dir) return;
     let live = true;
@@ -67,7 +84,10 @@ export function GitControls() {
     return () => {
       live = false;
     };
-  }, [dir, snapshotName]);
+  }, [dir, snapshotName, gitTick, moved]);
+  useEffect(() => {
+    if (loaded) setGitOverview(loaded.dir, loaded.git);
+  }, [loaded]);
 
   if (!dir || !git?.repo) return null;
   // what's on screen: a comparison, a branch's newest commit, or the working tree
@@ -75,7 +95,64 @@ export function GitControls() {
   return (
     <>
       <BranchChip dir={dir} git={git} shown={shown} onRepo={(g) => setLoaded({ dir, git: g })} />
+      {shown?.kind === "worktree" && git.repo.branch && branchIssue(git, git.repo.branch) && <TicketChip dir={dir} branch={git.repo.branch} issue={branchIssue(git, git.repo.branch)!} />}
       <ComparePanel git={git} repo={git.repo} comparing={isComparison(snapshot)} onCompare={(diff) => void read(dir, { diff })} onStop={leaveWorkspace} />
+    </>
+  );
+}
+
+/**
+ * The ticket the checked-out branch was created from (design §17): click opens it in the plugin
+ * workspace, ⌥-click in the browser; its menu also copies the link or unlinks it.
+ */
+function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue: BranchIssue }) {
+  const [menu, setMenu] = useState<{ x: number; y: number }>();
+  usePlugins((s) => s.runtime);
+  usePlugins((s) => s.list);
+  const key = `${issue.plugin}/${issue.view}`;
+  const item = sideViewItem(key);
+  const name = item?.plugin.manifest?.name ?? issue.plugin;
+  const on = !!item?.decl.tabs;
+  // read back from git config (other tools can write it): opened only to the plugin's own hosts (A1)
+  const url = issueUrl(issue);
+  const host = url ? new URL(url).hostname : undefined;
+  const open = () => (on ? openTicket(key, { row: issue.row, kicker: issue.kicker, title: issue.title, ...(url ? { url } : {}) }) : url && openInBrowser(url));
+  const entries: MenuEntry[] = [
+    ...(on ? [{ type: "item" as const, value: "open", label: "Open ticket", onSelect: open }] : []),
+    ...(url
+      ? [
+          { type: "item" as const, value: "browser", label: `Open in browser (${host})`, onSelect: () => openInBrowser(url) },
+          { type: "item" as const, value: "copy", label: "Copy link", onSelect: () => void navigator.clipboard?.writeText(url) },
+        ]
+      : []),
+    { type: "separator" },
+    { type: "item", value: "unlink", label: "Unlink from this branch", onSelect: () => void unlinkBranch(dir, branch) },
+  ];
+  return (
+    <>
+      <Button
+        size="xs"
+        variant="outline"
+        color={on ? "fg" : "fg.subtle"}
+        data-ticket-chip=""
+        aria-label={`Ticket for this branch: ${issue.kicker} ${issue.title} (${name})`}
+        title={`${issue.kicker} ${issue.title} · ${name}\nThis branch was created from it. Click to open${url ? `; ⌥-click opens ${host}` : ""}.${on ? "" : ` ${name} is off.`}`}
+        onClick={(e) => (e.altKey && url ? openInBrowser(url) : open())}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
+        onKeyDown={(e) => {
+          if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
+            e.preventDefault();
+            const r = e.currentTarget.getBoundingClientRect();
+            setMenu({ x: r.left, y: r.bottom });
+          }
+        }}
+      >
+        <IconIssues size={14} /> <chakra.span fontFamily="mono">{issue.kicker}</chakra.span>
+      </Button>
+      <ContextMenu at={menu ?? null} onClose={() => setMenu(undefined)} entries={entries} title={`${issue.kicker} ${issue.title}`} />
     </>
   );
 }

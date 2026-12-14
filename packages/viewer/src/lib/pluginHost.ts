@@ -1,4 +1,5 @@
-import type { PluginPermission } from "@rae/schema/plugins";
+import { allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginViewDecl } from "@rae/schema/plugins";
+import { normalizeDetail, normalizeView, type Detail, type ViewState } from "./pluginViews.ts";
 
 /*
  * The sandbox for plugin code (spec §3.2, F7). Per running code plugin: a hidden iframe with
@@ -34,11 +35,11 @@ export const BOOTSTRAP = `<!doctype html><html><head><meta http-equiv="Content-S
 /** The iframe's attributes (A4): no `allow`, no `src`. */
 export const frameAttributes = (id: string): Record<string, string> => ({ sandbox: "allow-scripts", hidden: "", "data-rae-plugin": id, srcdoc: BOOTSTRAP });
 
-/** The worker's `rae` global (host API v1, spec §7.4): promise calls over the port, its handler tables. */
+/** The worker's `rae` global (host API v2, spec §7.4): promise calls over the port, its handler tables. */
 export function prelude(plugin: { id: string; version: string }): string {
   return `(function () {
 "use strict";
-var port, n = 0, pending = new Map(), handlers = new Map(), listeners = [], queue = [];
+var port, n = 0, pending = new Map(), handlers = new Map(), filters = new Map(), opens = new Map(), listeners = [], queue = [];
 function send(m) { if (port) port.postMessage(m); else queue.push(m); }
 function call(method, args) { return new Promise(function (ok, no) { var id = ++n; pending.set(id, { ok: ok, no: no }); send({ t: "call", n: id, method: method, args: args }); }); }
 self.onmessage = function (e) {
@@ -47,13 +48,15 @@ self.onmessage = function (e) {
   port.onmessage = function (ev) {
     var m = ev.data || {};
     if (m.t === "result") { var p = pending.get(m.n); if (p) { pending.delete(m.n); m.ok ? p.ok(m.value) : p.no(m.error); } }
-    else if (m.t === "invoke") { var h = handlers.get(m.command); Promise.resolve().then(function () { return h && h(); }).catch(function () {}).then(function () { send({ t: "done", n: m.n }); }); }
+    else if (m.t === "invoke") { var h = handlers.get(m.command); Promise.resolve().then(function () { return h && h(m.arg); }).catch(function () {}).then(function () { send({ t: "done", n: m.n }); }); }
     else if (m.t === "event" && m.name === "editor") listeners.forEach(function (l) { try { l(m.data); } catch (_) {} });
+    else if (m.t === "filter") { var f = filters.get(m.view); if (f) Promise.resolve().then(function () { return f(m.values); }).catch(function () {}); }
+    else if (m.t === "open") { var o = opens.get(m.view); Promise.resolve().then(function () { return o ? o(m.row) : null; }).then(function (d) { return call("views.detail", [m.n, d === undefined ? null : d]); }, function () { return call("views.detail", [m.n, null]); }).catch(function () {}); }
   };
   queue.forEach(function (m) { port.postMessage(m); }); queue = [];
 };
 var rae = Object.freeze({
-  apiVersion: 1,
+  apiVersion: 2,
   plugin: Object.freeze(${JSON.stringify({ id: plugin.id, version: plugin.version })}),
   commands: Object.freeze({ register: function (id, handler) { handlers.set(String(id), handler); return call("commands.register", [id]); } }),
   statusBar: Object.freeze({ set: function (id, text) { return call("statusBar.set", [id, text]); } }),
@@ -65,6 +68,16 @@ var rae = Object.freeze({
     onDidChange: function (l) { listeners.push(l); return call("editor.onDidChange", []); }
   }),
   storage: Object.freeze({ get: function (k) { return call("storage.get", [k]); }, set: function (k, v) { return call("storage.set", [k, v]); } }),
+  net: Object.freeze({ fetch: function (url, init) { return call("net.fetch", [url, init === undefined ? {} : init]); } }),
+  secrets: Object.freeze({ has: function (id) { return call("secrets.has", [id]); }, request: function (id) { return call("secrets.request", [id]); } }),
+  views: Object.freeze({
+    set: function (id, state) { return call("views.set", [id, state]); },
+    filters: function (id) { return call("views.filters", [id]); },
+    onFilter: function (id, h) { filters.set(String(id), h); return call("views.onFilter", [id]); },
+    onOpen: function (id, h) { opens.set(String(id), h); return call("views.onOpen", [id]); }
+  }),
+  git: Object.freeze({ current: function () { return call("git.current", []); }, createBranch: function (name, opts) { return call("git.createBranch", [name, opts === undefined ? {} : opts]); } }),
+  threads: Object.freeze({ start: function (o) { return call("threads.start", [o]); } }),
   _call: call
 });
 self.rae = rae;
@@ -90,7 +103,27 @@ export const LIMITS = {
   userActionMs: 3000,
   running: 20,
   editorDebounceMs: 150,
+  netConcurrent: 4,
+  netPerMinute: 60,
+  /** More requests than this in 10 minutes stop the plugin. */
+  netBurstStop: 600,
+  netBodyBytes: 128 * 1024,
+  viewMs: 250,
+  promptChars: 4000,
+  titleChars: 120,
+  branchChars: 100,
+  barViews: 3,
+  filterMs: 300,
+  detailMs: 20_000,
 } as const;
+
+/** A request budget per plugin: 4 at once, 60 a minute (busy), 600 in 10 minutes (stop). */
+export function admitNet(log: readonly number[], inFlight: number, now: number): { log: number[]; verdict: "ok" | "busy" | "stop" } {
+  const recent = log.filter((t) => now - t < 600_000);
+  if (recent.length >= LIMITS.netBurstStop) return { log: recent, verdict: "stop" };
+  if (inFlight >= LIMITS.netConcurrent || recent.filter((t) => now - t < 60_000).length >= LIMITS.netPerMinute) return { log: recent, verdict: "busy" };
+  return { log: [...recent, now], verdict: "ok" };
+}
 
 /**
  * A message's size, about its JSON length, measured without copying it and stopping once over `cap`:
@@ -185,12 +218,33 @@ export interface HostCtx {
   watch: () => void;
   storage: { get: (key: string) => unknown; set: (key: string, value: unknown) => boolean };
   ready: () => void;
+  // ── host API v2 (all optional: a v1 host has none) ──
+  /** The plugin's declared views, secrets and hosts (as consented). */
+  declared?: { views: readonly PluginViewDecl[]; secrets: readonly PluginSecretDecl[]; hosts: readonly string[]; links: readonly string[] };
+  /** Ends the user-action window (A9: one dialog per user action). */
+  consume?: () => void;
+  /** The request budget's state, and the plugin's stop. */
+  netState?: { log: number[]; inFlight: number };
+  stop?: (reason: string) => void;
+  net?: (url: string, init: NetInit) => Promise<CallResult>;
+  secrets?: { has: (id: string) => Promise<boolean>; request: (id: string) => Promise<CallResult> };
+  views?: { set: (view: string, state: ViewState) => void; filters: (view: string) => Record<string, string>; watchFilter: (view: string) => void; watchOpen: (view: string) => void; detail: (n: number, doc: Detail | null, error?: string) => void };
+  git?: { current: () => Promise<unknown>; createBranch: (name: string, issue?: { view: string; row: string }) => Promise<CallResult> };
+  threads?: { start: (o: { title: string; prompt: string }) => Promise<CallResult> };
 }
-export type CallError = { code: "denied" | "unknown" | "invalid" | "busy"; message: string };
+export interface NetInit {
+  method: string;
+  headers: Record<string, string>;
+  body?: string;
+  secret?: string;
+  timeoutMs?: number;
+}
+export type CallCode = "denied" | "unknown" | "invalid" | "busy" | "blocked" | "redirect" | "too_large" | "timeout" | "unsupported" | "no_secret" | "network" | "exists" | "changed";
+export type CallError = { code: CallCode; message: string };
 export type CallResult = { ok: true; value: unknown } | { ok: false; error: CallError };
 
-const ok = (value: unknown = null): CallResult => ({ ok: true, value });
-const no = (code: CallError["code"], message: string): CallResult => ({ ok: false, error: { code, message } });
+export const ok = (value: unknown = null): CallResult => ({ ok: true, value });
+export const no = (code: CallError["code"], message: string): CallResult => ({ ok: false, error: { code, message } });
 const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, " ");
 
 /** One call from a worker, checked in the main window: allow-list, arguments, permission, declared ids. */
@@ -266,13 +320,160 @@ export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallRe
   }
 }
 
+const V2 = new Set(["net.fetch", "secrets.has", "secrets.request", "views.set", "views.filters", "views.onFilter", "views.onOpen", "views.detail", "git.current", "git.createBranch", "threads.start"]);
+/** Any call from a worker: v1 methods answer at once, v2 ones may answer later (network, dialogs). */
+export function hostCall(ctx: HostCtx, method: unknown, args: unknown): CallResult | Promise<CallResult> {
+  if (typeof method === "string" && V2.has(method) && Array.isArray(args)) return handleV2(ctx, method, args, (p) => ctx.plugin.permissions.includes(p));
+  return handleCall(ctx, method, args);
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+/** Host API v2 (spec §7.4 + design §14–§17): network, secrets, views, git, threads. */
+function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: PluginPermission) => boolean): CallResult | Promise<CallResult> {
+  const d = ctx.declared ?? { views: [], secrets: [], hosts: [], links: [] };
+  const view = (id: unknown) => (typeof id === "string" ? d.views.find((v) => v.id === id) : undefined);
+  const secret = (id: unknown) => (typeof id === "string" ? d.secrets.find((s) => s.id === id) : undefined);
+  /** A dialog call: only inside a user's command, and the first one ends the window (A9). */
+  const dialog = (): CallResult | undefined => {
+    if (!ctx.userAction()) return no("denied", "Only allowed while running one of the plugin's commands");
+    ctx.consume?.();
+    return undefined;
+  };
+  switch (method) {
+    case "net.fetch": {
+      if (!can("network") || !ctx.net) return no("denied", "Needs the network permission");
+      const [url, init] = args;
+      if (typeof url !== "string" || url.length > 2048) return no("invalid", "url must be text up to 2,048 characters");
+      if (!allowedUrl(url, d.hosts)) {
+        let host = url;
+        try {
+          host = new URL(url).host || url;
+        } catch {
+          /* the url itself */
+        }
+        return no("denied", `Not an allowed site: ${host.slice(0, 100)}`);
+      }
+      if (init !== undefined && !isObj(init)) return no("invalid", "init must be an object");
+      const i = (init ?? {}) as Record<string, unknown>;
+      const m = i.method === undefined ? "GET" : typeof i.method === "string" ? i.method.toUpperCase() : "";
+      if (!METHODS.includes(m)) return no("invalid", `method ${String(i.method).slice(0, 20)} isn't allowed`);
+      const headers: Record<string, string> = {};
+      if (i.headers !== undefined) {
+        if (!isObj(i.headers)) return no("invalid", "headers must be an object");
+        for (const [k, v] of Object.entries(i.headers)) {
+          if (typeof v !== "string") return no("invalid", `header ${k.slice(0, 40)} must be text`);
+          headers[k] = v;
+        }
+      }
+      if (i.body !== undefined && typeof i.body !== "string") return no("invalid", "body must be text");
+      if (typeof i.body === "string" && m === "GET") return no("invalid", "A GET request can't have a body");
+      if (typeof i.body === "string" && i.body.length > LIMITS.netBodyBytes) return no("invalid", "body is larger than 128 KB");
+      if (i.secret !== undefined && !(can("secrets") && secret(i.secret))) return no("denied", "That secret isn't declared, or the secrets permission is missing");
+      if (i.timeoutMs !== undefined && (typeof i.timeoutMs !== "number" || i.timeoutMs < 100 || i.timeoutMs > 30_000)) return no("invalid", "timeoutMs must be 100–30,000");
+      if (ctx.netState) {
+        const a = admitNet(ctx.netState.log, ctx.netState.inFlight, Date.now());
+        ctx.netState.log = a.log;
+        if (a.verdict === "stop") {
+          ctx.stop?.("Stopped: too many requests");
+          return no("busy", "Too many requests");
+        }
+        if (a.verdict === "busy") return no("busy", "Too many requests at once: try again in a moment");
+      }
+      const st = ctx.netState;
+      if (st) st.inFlight++;
+      return ctx
+        .net(url, { method: m, headers, ...(typeof i.body === "string" ? { body: i.body } : {}), ...(typeof i.secret === "string" ? { secret: i.secret } : {}), ...(typeof i.timeoutMs === "number" ? { timeoutMs: i.timeoutMs } : {}) })
+        .finally(() => {
+          if (st) st.inFlight--;
+        });
+    }
+    case "secrets.has": {
+      if (!can("secrets") || !ctx.secrets) return no("denied", "Needs the secrets permission");
+      if (!secret(args[0])) return no("invalid", "That secret isn't declared in plugin.json");
+      return ctx.secrets.has(args[0] as string).then((v) => ok(v));
+    }
+    case "secrets.request": {
+      if (!can("secrets") || !ctx.secrets) return no("denied", "Needs the secrets permission");
+      if (!secret(args[0])) return no("invalid", "That secret isn't declared in plugin.json");
+      return dialog() ?? ctx.secrets.request(args[0] as string);
+    }
+    case "views.set": {
+      const v = view(args[0]);
+      if (!v || !ctx.views) return no("invalid", "That view isn't declared in plugin.json");
+      const r = normalizeView(args[1], { commands: ctx.plugin.commands, links: d.links });
+      if (!r.ok) return no("invalid", r.error);
+      ctx.views.set(v.id, r.value);
+      return ok();
+    }
+    case "views.filters": {
+      const v = view(args[0]);
+      if (!v || !ctx.views) return no("invalid", "That view isn't declared in plugin.json");
+      return ok(ctx.views.filters(v.id));
+    }
+    case "views.onFilter": {
+      const v = view(args[0]);
+      if (!v || !ctx.views) return no("invalid", "That view isn't declared in plugin.json");
+      ctx.views.watchFilter(v.id);
+      return ok();
+    }
+    case "views.onOpen": {
+      const v = view(args[0]);
+      if (!v?.tabs || !ctx.views) return no("invalid", "onOpen needs a view declared with \"tabs\": true");
+      ctx.views.watchOpen(v.id);
+      return ok();
+    }
+    case "views.detail": {
+      const [n, doc] = args;
+      if (typeof n !== "number" || !ctx.views) return no("invalid", "Unknown request");
+      if (doc === null) {
+        ctx.views.detail(n, null);
+        return ok();
+      }
+      const r = normalizeDetail(doc, { commands: ctx.plugin.commands, links: d.links, name: ctx.plugin.name });
+      ctx.views.detail(n, r.ok ? r.value : null, r.ok ? undefined : r.error);
+      return r.ok ? ok() : no("invalid", r.error);
+    }
+    case "git.current":
+      if (!can("git:read") || !ctx.git) return no("denied", "Needs the git:read permission");
+      return ctx.git.current().then((v) => ok(v ?? null));
+    case "git.createBranch": {
+      if (!can("git:branch") || !ctx.git) return no("denied", "Needs the git:branch permission");
+      const [name, opts] = args;
+      const why = pluginBranchError(name);
+      if (why) return no("invalid", why);
+      let issue: { view: string; row: string } | undefined;
+      if (opts !== undefined && !isObj(opts)) return no("invalid", "options must be an object");
+      const iss = isObj(opts) ? opts.issue : undefined;
+      if (iss !== undefined) {
+        if (!isObj(iss) || !view(iss.view)?.tabs) return no("invalid", "issue.view must be the plugin's tabs view");
+        if (typeof iss.row !== "string" || !iss.row || iss.row.length > 200) return no("invalid", "issue.row must be text up to 200 characters");
+        issue = { view: iss.view as string, row: iss.row };
+      }
+      return dialog() ?? ctx.git.createBranch(name as string, issue);
+    }
+    case "threads.start": {
+      if (!can("threads:create") || !ctx.threads) return no("denied", "Needs the threads:create permission");
+      const [o] = args;
+      if (!isObj(o)) return no("invalid", "Pass {title, prompt}");
+      const { title, prompt } = o;
+      if (typeof title !== "string" || !title.trim() || title.length > LIMITS.titleChars || hasControlChar(title)) return no("invalid", "title must be one line of 1–120 characters");
+      if (typeof prompt !== "string" || prompt.length > LIMITS.promptChars) return no("invalid", "prompt must be text up to 4,000 characters");
+      return dialog() ?? ctx.threads.start({ title: title.trim(), prompt });
+    }
+    default:
+      return no("unknown", "Unknown method");
+  }
+}
+
 // ── The running sandboxes (DOM) ──────────────────────────────────────────────────────────────────
 
 export interface StartOptions {
   id: string;
   version: string;
   code: string;
-  ctx: Omit<HostCtx, "userAction" | "ready">;
+  ctx: Omit<HostCtx, "userAction" | "ready" | "consume" | "netState" | "stop">;
   onRunning: () => void;
   onFailed: (reason: string) => void;
   onDropped: () => void;
@@ -287,6 +488,7 @@ interface Sandbox {
   invoking?: number;
   until: number;
   done: boolean;
+  net: { log: number[]; inFlight: number };
 }
 const sandboxes = new Map<string, Sandbox>();
 
@@ -312,18 +514,28 @@ function onPortMessage(s: Sandbox, e: MessageEvent) {
   const ctx: HostCtx = {
     ...s.opts.ctx,
     userAction: () => Date.now() < s.until,
+    consume: () => {
+      s.until = 0;
+    },
+    netState: s.net,
+    stop: (reason) => fail(s, reason),
     ready: () => {
       clearTimeout(s.timer);
       s.opts.onRunning();
     },
   };
-  let r: CallResult;
+  const n = m.n;
+  const post = (r: CallResult) => {
+    if (!s.done) s.port?.postMessage({ t: "result", n, ...r });
+  };
+  let r: CallResult | Promise<CallResult>;
   try {
-    r = handleCall(ctx, m.method, m.args);
+    r = hostCall(ctx, m.method, m.args);
   } catch {
     r = no("invalid", "The call failed");
   }
-  s.port?.postMessage({ t: "result", n: m.n, ...r });
+  if (r instanceof Promise) r.then(post, (e: unknown) => post(no("network", String((e as Error)?.message ?? e).slice(0, 200))));
+  else post(r);
 }
 
 function onWindowMessage(e: MessageEvent) {
@@ -351,7 +563,7 @@ export function startPlugin(opts: StartOptions) {
   }
   const frame = document.createElement("iframe");
   for (const [k, v] of Object.entries(frameAttributes(opts.id))) frame.setAttribute(k, v);
-  const s: Sandbox = { opts, frame, calls: [], n: 0, until: 0, done: false };
+  const s: Sandbox = { opts, frame, calls: [], n: 0, until: 0, done: false, net: { log: [], inFlight: 0 } };
   s.timer = setTimeout(() => fail(s, "Didn't start within 5 seconds"), LIMITS.startMs);
   sandboxes.set(opts.id, s);
   document.body.appendChild(frame);
@@ -369,7 +581,7 @@ export function stopPlugin(id: string) {
 }
 
 /** Runs a plugin's command; `fromUser` opens the editor-write window until its handler ends (A7). */
-export function invokeCommand(id: string, command: string, fromUser: boolean) {
+export function invokeCommand(id: string, command: string, fromUser: boolean, arg?: { view: string; row: string }) {
   const s = sandboxes.get(id);
   if (!s?.port) return;
   const n = ++s.n;
@@ -377,7 +589,19 @@ export function invokeCommand(id: string, command: string, fromUser: boolean) {
     s.invoking = n;
     s.until = Date.now() + LIMITS.userActionMs;
   }
-  s.port.postMessage({ t: "invoke", command, n });
+  s.port.postMessage({ t: "invoke", command, n, ...(arg ? { arg: { view: arg.view, row: arg.row } } : {}) });
+}
+
+/** Sends a view's filter values (not a user action). */
+export function sendFilter(id: string, view: string, values: Record<string, string>) {
+  sandboxes.get(id)?.port?.postMessage({ t: "filter", view, values });
+}
+
+/** Asks the worker's open handler for a row's document; the answer comes back as `views.detail(n, doc)`. */
+export function sendOpen(id: string, view: string, row: string, n: number): boolean {
+  const port = sandboxes.get(id)?.port;
+  port?.postMessage({ t: "open", view, row, n });
+  return !!port;
 }
 
 /** Sends the worker an editor event (its `onDidChange` listeners). */

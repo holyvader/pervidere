@@ -1,0 +1,470 @@
+/**
+ * Plugins that talk to issue trackers, end to end (spec F0–F7 with review A1–A16, design §1–§18),
+ * driven by the harness: RAE_FAKE_NET=1 (a fake Linear world behind the real proxy and its checks),
+ * RAE_FAKE_KEYCHAIN=1 (an in-memory keychain), RAE_FAKE_AGENT=1. It sets everything up itself: a copy
+ * of packages/fixtures/next-app in a temp folder made a git repo, the fixtures in
+ * packages/fixtures/plugins-net plus plugins/linear copied to `<tmp>/plugins` (__ORIGIN__ filled in),
+ * a scan, and a dev server on PORT (default 5199) — stopped at the end by its PID (process group).
+ * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/pluginsNet.ts [outDir]
+ * KEEP=1 leaves the server and the folder for a look afterwards.
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright-core";
+
+const repo = resolve(import.meta.dir, "../../..");
+const port = Number(process.env.PORT ?? 5199);
+const origin = `http://localhost:${port}`;
+const url = `${origin}/`;
+const outDir = process.argv[2];
+const keep = process.env.KEEP === "1";
+
+// ── Setup ────────────────────────────────────────────────────────────────────────────────────────
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-plugins-net-e2e-")));
+const proj = join(tmp, "next-app");
+cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
+writeFileSync(join(proj, ".gitignore"), ".explorer\n");
+const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.test", ...args], { cwd: proj, encoding: "utf8" }).trim();
+git("init", "-q", "-b", "main");
+git("add", "-A");
+git("commit", "-q", "-m", "init");
+const pluginsDir = join(tmp, "plugins");
+const copy = (from: string, to: string) => {
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) {
+    const src = join(from, name);
+    const dst = join(to, name);
+    if (statSync(src).isDirectory()) copy(src, dst);
+    else writeFileSync(dst, readFileSync(src, "utf8").replaceAll("__ORIGIN__", origin));
+  }
+};
+copy(join(repo, "packages/fixtures/plugins-net"), pluginsDir);
+copy(join(repo, "plugins/linear"), join(pluginsDir, "linear"));
+const snapshots = join(proj, ".explorer", "snapshots");
+execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
+
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
+  cwd: repo,
+  env: { ...process.env, RAE_SNAPSHOTS: snapshots, RAE_PLUGINS_DIR: pluginsDir, RAE_FAKE_NET: "1", RAE_FAKE_KEYCHAIN: "1", RAE_FAKE_AGENT: "1" },
+  detached: true,
+  stdio: ["ignore", "pipe", "pipe"],
+});
+console.log(`(server pid ${server.pid})`);
+let serverLog = "";
+server.stdout!.on("data", (d) => (serverLog += d));
+server.stderr!.on("data", (d) => (serverLog += d));
+const stopServer = () => {
+  if (keep) return console.log(`(KEEP=1: server pid ${server.pid} on ${url}, project ${proj})`);
+  try {
+    process.kill(-server.pid!, "SIGTERM");
+  } catch {
+    /* gone */
+  }
+  rmSync(tmp, { recursive: true, force: true });
+};
+process.on("exit", stopServer);
+for (let i = 0; i < 150; i++) {
+  try {
+    if ((await fetch(`${url}api/plugins`)).ok) break;
+  } catch {
+    /* not yet */
+  }
+  await Bun.sleep(200);
+}
+
+let failures = 0;
+const fail = (msg: string) => {
+  failures++;
+  console.error(`✖ ${msg}`);
+  process.exitCode = 1;
+};
+const ok = (msg: string) => console.log(`✓ ${msg}`);
+const check = (cond: unknown, msg: string) => (cond ? ok(msg) : fail(msg));
+
+type LogEntry = { host: string; method: string; headers: string[]; userAgent?: string; key?: string; query?: string; variables?: Record<string, any> };
+const netLog = async () => ((await (await fetch(`${url}api/plugins/fake-net/log`)).json()) as { log: LogEntry[] }).log;
+const linearLog = async () => (await netLog()).filter((e) => e.host === "api.linear.app");
+
+// ── The API, from Bun ────────────────────────────────────────────────────────────────────────────
+type Info = { id: string; errors: string[]; integrity: string; manifest?: { network?: { hosts: string[] }; links?: string[]; secrets?: { id: string; hosts: string[]; header: string; format?: string }[]; permissions?: string[] } };
+const list = (await (await fetch(`${url}api/plugins`)).json()) as { plugins: Info[]; test?: { net?: boolean; keychain?: boolean } };
+check(list.test?.net === true && list.test?.keychain === true, "F0 both flags set exactly to 1: the list says test mode for net and keychain");
+const byId = new Map(list.plugins.map((p) => [p.id, p]));
+check(["linear", "net-hostile", "no-net"].every((id) => byId.get(id)?.errors.length === 0), "F1 linear, net-hostile and no-net are valid");
+const linear = byId.get("linear")!;
+const forged = await fetch(`${url}api/plugins/fetch`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "null" }, body: JSON.stringify({ id: "linear", integrity: linear.integrity, url: "https://api.linear.app/graphql" }) });
+check(forged.status === 403, "F2.11 /api/plugins/fetch with Origin: null → 403");
+const changed = await fetch(`${url}api/plugins/fetch`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear", integrity: "sha256-nope", url: "https://api.linear.app/graphql", method: "POST", body: "{}" }) });
+check(changed.status === 409, "F2.11 a wrong integrity → 409 changed");
+
+// ── The browser ──────────────────────────────────────────────────────────────────────────────────
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+const context = await browser.newContext({ viewport: { width: 1500, height: 920 } });
+const page = await context.newPage();
+const errors: string[] = [];
+const requests: string[] = [];
+context.on("request", (r) => requests.push(r.url()));
+page.on("pageerror", (e) => errors.push(e.message));
+const CSP_TEXT = /Content Security Policy|Content-Security-Policy|violates the following/i;
+page.on("console", (m) => {
+  if (m.type() === "error" && !CSP_TEXT.test(m.text()) && !/Failed to load resource/.test(m.text())) errors.push(m.text());
+});
+const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+// the fixtures are allowed up front (their consent is the existing dialog); Linear goes through the dialog below
+const consentKeys = (m: Info["manifest"]) => [...(m?.network?.hosts ?? []).map((h) => `net:${h}`), ...(m?.links ?? []).map((h) => `link:${h}`), ...(m?.secrets ?? []).map((s) => `secret:${s.id}:${s.hosts.join(",")}:${s.header}:${s.format ?? "{secret}"}`)];
+const seeded = Object.fromEntries(["net-hostile", "no-net"].map((id) => [id, { on: true, integrity: byId.get(id)!.integrity, permissions: byId.get(id)!.manifest?.permissions ?? [], hosts: consentKeys(byId.get(id)!.manifest) }]));
+await page.addInitScript((consents) => {
+  try {
+    if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
+    if (!localStorage.getItem("rae.plugins")) localStorage.setItem("rae.plugins", JSON.stringify(consents));
+    (window as any).__opened = [];
+    window.open = ((u: string) => ((window as any).__opened.push(String(u)), null)) as typeof window.open;
+  } catch {
+    /* a sandboxed frame */
+  }
+}, seeded);
+
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+async function open() {
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 30000 });
+  await page.waitForTimeout(1200);
+}
+const until = async (fn: () => Promise<unknown>, ms = 8000) => {
+  for (let t = 0; t < ms; t += 200) {
+    if (await fn().catch(() => false)) return true;
+    await page.waitForTimeout(200);
+  }
+  return false;
+};
+const notices = () => page.locator(".chakra-alert__title").allInnerTexts();
+const dialog = () => page.getByRole("dialog", { name: "Settings" });
+const row = (name: string) => dialog().getByRole("listitem", { name });
+async function palette(text: string) {
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+Shift+P");
+  const input = page.locator(".rae-codev__palette-input");
+  await input.waitFor({ timeout: 5000 });
+  await input.fill(`>${text}`);
+  return page.locator(".rae-codev__palette-item");
+}
+const linearItem = () => page.getByRole("tab", { name: "Linear · Linear" });
+const space = () => page.locator("section.rae-pspace");
+const tree = () => page.getByRole("tree", { name: "Linear" });
+const treeRow = (text: string) => tree().locator(".rae-pview__row", { hasText: text });
+const chip = (label: string) => page.getByRole("group", { name: "Linear filters" }).locator(".rae-pview__chip", { hasText: `${label}:` });
+const tab = (kicker: string) => space().locator(".rae-pspace__tab", { hasText: kicker });
+const title = () => space().locator(".rae-pdoc__title");
+
+await open();
+// the main view as it was before the workspace: Code with a file, to check it comes back exactly
+await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+
+// ── Settings › Plugins (design §2) ───────────────────────────────────────────────────────────────
+const items = await palette("Manage Plugins");
+await items.filter({ hasText: "Plugins: Manage Plugins" }).first().click();
+await dialog().waitFor({ timeout: 5000 });
+await dialog().getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Plugins", exact: true }).click();
+await row("Linear").waitFor({ timeout: 8000 });
+check(await dialog().getByText("Test mode: plugin network and keychain are simulated.").isVisible(), "F0.4 the test banner on the Plugins page");
+const linearRow = await row("Linear").innerText();
+check(["Network: api.linear.app", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Linear API key", "Not set"].every((t) => linearRow.includes(t)), `design §2 Linear's row: network chip, permissions, 1 view, its secret line "Not set"`);
+await row("Linear").getByRole("switch", { name: "Turn Linear on" }).or(row("Linear").getByRole("checkbox", { name: "Turn Linear on" })).click({ force: true });
+const consent = page.getByRole("dialog", { name: "Allow Linear" });
+await consent.waitFor({ timeout: 5000 });
+const consentText = await consent.innerText();
+check(["Runs its own code, isolated from your files and the rest of the app.", "Connect to these sites", "api.linear.app", "Opens links to linear.app in your browser", "Send your Linear API key to api.linear.app (Authorization header)", "Create a branch and switch to it", "Start a Claude thread"].every((t) => consentText.includes(t)), "F1 / A1 / A2 the consent shows the sites, the links, the key's site and header");
+await consent.getByRole("button", { name: "Allow and turn on" }).click();
+await page.keyboard.press("Escape");
+await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+
+// ── The side view and the workspace (design §1, §18) ─────────────────────────────────────────────
+check(await until(() => linearItem().isVisible()), "F4.3 the activity bar has \"Linear · Linear\"");
+check(await until(() => page.getByRole("tab", { name: "Probes · Net Hostile" }).isVisible()), "F4.3 the fixture's view is in the activity bar too");
+const before = await store<{ viewMode: string; treeView: string; tabs: number }>("({ viewMode: s.viewMode, treeView: s.treeView })");
+await linearItem().click();
+check(await until(() => space().isVisible()), "F7.18 the Linear item enters the workspace over the main area");
+check(await page.evaluate(() => !!document.querySelector("section.rae-pspace")?.parentElement?.parentElement?.querySelector("[inert]")), "F7.18 the main column under it is inert (kept mounted)");
+check(await until(() => page.getByText("Connect Linear").isVisible()), "F3 no key: the view says Connect Linear");
+check((await linearLog()).length === 0, "F3 no request without a key");
+
+// the key (design §3)
+await page.getByRole("button", { name: "Set API Key" }).click();
+const keyDialog = page.getByRole("dialog", { name: "Linear API key" });
+await keyDialog.waitFor({ timeout: 5000 });
+const keyText = await keyDialog.innerText();
+check(keyText.includes("Asked by Linear 0.1.0") && keyText.includes("Sent only to api.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
+await keyDialog.getByRole("button", { name: "Save" }).click();
+check(await until(() => keyDialog.getByText("Paste the key first.").isVisible()), "design §3 empty → Paste the key first.");
+await keyDialog.locator('input[type="password"]').fill("lin_api_test");
+await keyDialog.getByRole("button", { name: "Save" }).click();
+check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "F7.2 with the key the list shows ENG-101 Fix login redirect");
+let log = await linearLog();
+check(log.length >= 1 && log.every((e) => e.key === "test" && e.headers.includes("authorization") && e.userAgent === "react-app-explorer-plugin/linear"), "F3.4 the server added the key (Authorization) and the plugin user agent");
+check(!requests.some((r) => r.includes("linear.app")), "F2 the page itself never contacts linear.app");
+check(await tree().locator(".rae-pview__row", { hasText: "In Progress · 2" }).isVisible(), "design §1 group row In Progress · 2");
+const chipNames = () => page.getByRole("group", { name: "Linear filters" }).locator(".rae-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
+const chipsText = await chipNames();
+check(chipsText === "Assignee: Me|Author: Anyone|Status: Open", "F7.8 the filter strip: Assignee: Me, Author: Anyone, Status: Open");
+await shot("list");
+
+// filters (design §14)
+let n0 = (await linearLog()).length;
+await chip("Status").click();
+await page.getByRole("option", { name: "Done" }).click();
+check(await until(() => treeRow("ENG-090").isVisible()), "F7.8 Status → Done shows the completed issue");
+log = await linearLog();
+const doneReq = log.slice(n0);
+check(doneReq.length === 1 && doneReq[0]!.variables?.filter?.state?.type?.eq === "completed" && doneReq[0]!.variables?.people === false, "F7.8 exactly one more request, state.type.eq = completed, no users");
+await open();
+check(await until(() => chip("Status").isVisible()), "F7.8 after a reload the filter strip is back");
+check((await chip("Status").innerText()).includes("Done"), "F7.8 the chip still says Status: Done");
+n0 = (await linearLog()).length;
+// (the reload restored the workspace; let the start settle)
+await page.waitForTimeout(800);
+const afterReload = (await linearLog()).filter((e) => e.query === "issues");
+check(afterReload.at(-1)?.variables?.filter?.state?.type?.eq === "completed", "F7.8 the first request after the reload already carries the saved filter");
+n0 = (await linearLog()).length;
+await chip("Assignee").click();
+await page.getByRole("option", { name: "Eve Novak" }).click();
+check(await until(() => page.getByText("No issues match these filters").isVisible()), "F7.9 a person with no issues: No issues match these filters");
+n0 = (await linearLog()).length;
+await page.getByRole("button", { name: "Reset filters" }).click();
+check(await until(() => treeRow("ENG-115").isVisible()), "F7.9 Reset filters: the open issues show again");
+const chipsAfter = await chipNames();
+check(chipsAfter === "Assignee: Me|Author: Anyone|Status: Open" && (await linearLog()).length - n0 === 1, "F7.9 the chips are back at their defaults, one request");
+// keyboard: Tab to the Assignee chip, Enter, type, Enter
+await chip("Assignee").focus();
+await page.keyboard.press("Enter");
+// (five options: no type-to-filter row; typing jumps to the first match, the listbox's type-ahead)
+await until(() => page.evaluate(() => !!document.activeElement?.closest(".rae-pfilter__list, .rae-pfilter__input")));
+await page.keyboard.type("uns");
+await page.keyboard.press("Enter");
+check(await until(async () => (await chip("Assignee").getAttribute("aria-label"))?.startsWith("Assignee: Unassigned")), "F7.10 keyboard: Assignee → Unassigned");
+check(await until(() => page.evaluate(() => document.activeElement?.classList.contains("rae-pview__chip"))), "F7.10 focus is back on the chip");
+await page.getByRole("group", { name: "Linear filters" }).waitFor();
+await chip("Assignee").click();
+await page.getByRole("option", { name: "Me", exact: true }).click();
+await until(() => treeRow("ENG-101").isVisible());
+await page.waitForTimeout(1000);
+
+// ── A ticket (design §15–§16) ────────────────────────────────────────────────────────────────────
+n0 = (await linearLog()).length;
+await treeRow("ENG-101 Fix login redirect").click();
+check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "F7.11 ENG-101's ticket opens in the workspace");
+const doc = await space().innerText();
+log = (await linearLog()).slice(n0);
+check(log.length === 1 && log[0]!.query === "issue" && log[0]!.variables?.id === "ENG-101", "F7.11 exactly one issue request, id ENG-101");
+const missing = ["In Progress", "Assignee", "Bart", "Steps", "sub-issues · 2", "comments · 3"].filter((t) => !doc.toLowerCase().includes(t.toLowerCase()));
+check(!missing.length, `F7.11${missing.length ? ` (missing ${missing.join(", ")})` : ""} status, assignee, the description's heading, sub-issues and comments show`);
+check((await space().locator(".rae-pmd__img").count()) === 1 && (await space().locator(".rae-pdoc__md img").count()) === 0 && !requests.some((r) => r.includes("uploads.linear.app")), "F4.12 the image is a placeholder and nothing loads from its host");
+check((await space().locator('.rae-pdoc__md a[href="https://linear.app/acme/doc/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[href*="evil.test"]').count()) === 0, "F4.12 a linear.app link is a link; evil.test is text");
+check((await space().locator(".rae-pdoc__md b").count()) === 0 && doc.includes("<b>raw html stays text</b>"), "F4.12 raw HTML stays text");
+check(await tab("ENG-101").isVisible(), "F7.11 the strip has a tab ENG-101");
+check((await page.locator(".rae-viewswitch").filter({ visible: true }).count()) === 0, "F7.18 no view switch is visible in the workspace");
+n0 = (await linearLog()).length;
+await treeRow("ENG-101 Fix login redirect").click();
+await page.waitForTimeout(500);
+check((await linearLog()).length === n0, "F7.11 clicking it again: no request");
+// the link line and the stuck bar (owner binding 3, 4)
+const link = space().locator("a.rae-pdoc__link").first();
+check((await link.innerText()).includes("Open in browser") && (await link.innerText()).includes("linear.app"), "F7.15 the link line reads Open in browser + linear.app");
+await link.click();
+check((await page.evaluate(() => (window as any).__opened as string[])).some((u) => u.startsWith("https://linear.app/acme/issue/ENG-101")), "F7.15 the link opens the ticket in a new browser tab (window.open), the app stays");
+// (a short window, so the fake ticket is taller than its scroll area)
+await page.setViewportSize({ width: 1500, height: 560 });
+await page.waitForTimeout(300);
+await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 400));
+const stuckShown = await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 1));
+if (!stuckShown) console.log("DEBUG", await space().locator(".rae-pdoc__scroll").evaluate((el) => JSON.stringify({ top: el.scrollTop, h: el.scrollHeight, ch: el.clientHeight, s: el.querySelector(".rae-pdoc__fields + div")?.getBoundingClientRect().top, r: el.getBoundingClientRect().top })));
+check(stuckShown, "F7.15 scrolled: the compact bar shows");
+const stuck = await space().locator(".rae-pdoc__stuck").innerText();
+check(["Status", "In Progress", "Assignee", "Bart", "Priority", "High", "Author", "Dana Kim"].every((t) => stuck.includes(t)) && !stuck.includes("Labels") && !stuck.includes("Fix login redirect"), "F7.15 it holds Status, Assignee, Priority, Author only");
+await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
+check(await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 0)), "F7.15 back at the top: it's gone");
+await page.setViewportSize({ width: 1500, height: 920 });
+await shot("ticket");
+
+// tabs and restore (F7.14)
+await treeRow("ENG-107").click();
+await until(() => title().innerText().then((t) => t === "Cache the session list"));
+await treeRow("ENG-112").click();
+await until(() => title().innerText().then((t) => t === "Empty state for search"));
+await tab("ENG-107").click({ button: "middle" });
+check(await until(async () => (await space().locator(".rae-pspace__tab").count()) === 2), "F7.14 middle click closes ENG-107: 2 tabs");
+await open();
+check(await until(() => space().isVisible()), "F7.14 after a reload the workspace is back");
+await until(async () => (await space().locator(".rae-pspace__tab").count()) === 2);
+n0 = (await linearLog()).filter((e) => e.query === "issue").length;
+check(await until(() => title().innerText().then((t) => t === "Empty state for search")), "F7.14 the shown tab ENG-112 loads");
+const issueAfter = (await linearLog()).filter((e) => e.query === "issue");
+check(issueAfter.length >= 1 && issueAfter.at(-1)!.variables?.id === "ENG-112", "F7.14 the reload fetched only the shown tab (ENG-112)");
+const issuesBefore = issueAfter.length;
+await tab("ENG-101").click();
+check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "F7.14 ENG-101's tab loads on first show");
+check((await linearLog()).filter((e) => e.query === "issue").length === issuesBefore + 1, "F7.14 one more request");
+await tab("ENG-112").click();
+await tab("ENG-101").click();
+check((await linearLog()).filter((e) => e.query === "issue").length === issuesBefore + 1, "F7.14 back and forth between loaded tabs: none");
+
+// the status bar in the workspace (D54): the hidden view's counts and tools go
+const statusText = () => page.getByRole("toolbar", { name: "Status bar" }).innerText();
+check(!/\d files · [\d,]+ elements/.test(await statusText()), "D54 inside the workspace the status bar has no file / element counts (fix round 2)");
+// the ticket keeps its scroll across leave / enter (D58: the workspace stays mounted, hidden)
+await page.setViewportSize({ width: 1500, height: 560 });
+await page.waitForTimeout(300);
+await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 300));
+// focus in the main view before entering: leaving by the item puts it back (design §18)
+await linearItem().click();
+await until(async () => !(await space().isVisible()));
+await page.evaluate(() => {
+  // the main column: the first child of the box the (now hidden) workspace layer sits in
+  const main = document.querySelector("section.rae-pspace")?.closest("[aria-hidden]")?.parentElement?.firstElementChild;
+  const b = [...(main?.querySelectorAll<HTMLElement>("button, [tabindex='0'], input") ?? [])].find((e) => e.offsetParent && !e.closest("[inert]"));
+  b?.setAttribute("data-e2e-focus", "");
+  b?.focus();
+});
+check(/\d files · [\d,]+ elements/.test(await statusText()), "D54 out of the workspace the counts are back");
+await linearItem().click();
+check(await until(() => title().isVisible()), "D58 entered again");
+check(await until(() => space().locator(".rae-pdoc__scroll").evaluate((el) => Math.abs(el.scrollTop - 300) < 2)), "D58 the ticket kept its scroll position across leave / enter (fix round 2)");
+await linearItem().click();
+check(await until(() => page.evaluate(() => !!document.activeElement?.hasAttribute("data-e2e-focus"))), "design §18 leaving by the item: focus goes back to the main view's last focused element (fix round 2)");
+await page.setViewportSize({ width: 1500, height: 920 });
+await linearItem().click();
+await until(() => title().isVisible());
+
+// leaving and coming back (design §18)
+await page.keyboard.press("Control+1");
+check(await until(async () => !(await space().isVisible())), "F7.18 Ctrl+1 leaves the workspace");
+const after = await store<{ viewMode: string; treeView: string }>("({ viewMode: s.viewMode, treeView: s.treeView })");
+check(after.viewMode === "diagram" && after.treeView === before.treeView, `F7.18 leaving restores the side panel (${after.treeView}) and the key's view`);
+await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+await linearItem().click();
+check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "F7.18 coming back shows the last tab");
+check((await linearLog()).filter((e) => e.query === "issue").length === issuesBefore + 1, "F7.18 coming back: no request");
+await linearItem().click();
+const back = await store<{ viewMode: string; treeView: string; space: unknown }>("({ viewMode: s.viewMode, treeView: s.treeView, space: s.pluginSpace })");
+check(back.space === null && back.viewMode === "code" && back.treeView === before.treeView, "F7.18 the active item again leaves: Code and the side panel exactly as before");
+await linearItem().click();
+await until(() => title().isVisible());
+
+// ── Branch from the ticket (design §4, §17) ──────────────────────────────────────────────────────
+await space().getByRole("button", { name: "Create Branch" }).click();
+const confirm = page.getByRole("dialog", { name: "Create branch?" });
+await confirm.waitFor({ timeout: 5000 });
+const confirmText = await confirm.innerText();
+check(confirmText.includes("Linear wants to create") && confirmText.includes("bartek/eng-101-fix-login-redirect") && confirmText.includes("from main") && confirmText.includes("Linked to ENG-101. The app shows it next to the branch."), "F5 / F7.17 Create branch? names the branch, from main, and the link");
+await confirm.getByRole("button", { name: "Create branch" }).click();
+check(await until(async () => (await notices()).some((t) => t.includes("Switched to a new branch bartek/eng-101-fix-login-redirect"))), "F5 the app says Switched to a new branch …");
+check(git("branch", "--show-current") === "bartek/eng-101-fix-login-redirect", "F5 git is on the new branch");
+check(JSON.parse(git("config", "--get", "branch.bartek/eng-101-fix-login-redirect.raeissue")).kicker === "ENG-101", "F5.7 the link is in git config");
+check(await until(() => page.locator("[data-ticket-chip]").isVisible()), "F7.17 the toolbar shows the ticket chip");
+check((await page.locator("[data-ticket-chip]").innerText()).includes("ENG-101"), "F7.17 the chip reads ENG-101");
+check(await until(() => space().getByText("created from this ticket.").isVisible()), "F7.17 the header: You're on branch …, created from this ticket.");
+check((await space().locator(".rae-pdoc__branch").innerText()).includes("You're on branch bartek/eng-101-fix-login-redirect"), "F7.17 the branch line names the branch");
+await page.keyboard.press("Control+1");
+await until(async () => !(await space().isVisible()));
+n0 = (await linearLog()).filter((e) => e.query === "issue").length;
+await page.locator("[data-ticket-chip]").click();
+check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "F7.17 the chip enters the workspace on ENG-101");
+check((await linearLog()).filter((e) => e.query === "issue").length === n0, "F7.17 no new issue request");
+
+// ── Create Branch again: the branch exists (F5.6; fix round 1, bug 1) ────────────────────────────
+await space().getByRole("button", { name: "Create Branch" }).click();
+check(await until(() => confirm.getByText("A branch named bartek/eng-101-fix-login-redirect already exists.").isVisible(), 5000), "F5.6 a second Create Branch: the dialog says A branch named … already exists.");
+check(await confirm.getByRole("button", { name: "Create branch" }).isDisabled().catch(() => false), "F5.6 … and its Create branch button is off");
+check(!(await confirm.innerText()).includes("wants to create"), "F5.6 … with the error copy only, no \"wants to create … and switch to it\" (fix round 2)");
+if (await confirm.isVisible()) await confirm.getByRole("button", { name: "Cancel" }).click();
+check(await until(async () => !(await confirm.isVisible())), "F5.6 Cancel closes it");
+check(git("branch", "--show-current") === "bartek/eng-101-fix-login-redirect", "F5.6 git stays on the branch");
+
+// ── A switch made outside the app: the chip follows git status (fix round 1, flaky 1) ────────────
+const chipCount = () => page.locator("[data-ticket-chip]").count();
+git("switch", "-q", "main");
+await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+check(await until(async () => (await chipCount()) === 0, 5000), "F7.17 git switch main in a terminal + focus: the ticket chip goes");
+check(await until(async () => (await space().locator(".rae-pdoc__branch[data-current]").count()) === 0 && (await space().locator(".rae-pdoc__branch").innerText()).includes("was created from this ticket"), 3000), "F7.17 … and the ticket's line says Branch … was created from this ticket (not You're on branch)");
+git("switch", "-q", "bartek/eng-101-fix-login-redirect");
+await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+check(await until(async () => (await chipCount()) === 1, 5000), "F7.17 switched back outside the app: the chip comes back");
+await shot("branch");
+
+// ── Start a Claude thread (design §5) ────────────────────────────────────────────────────────────
+await space().getByRole("button", { name: "Start Claude Thread" }).click();
+const newThread = page.getByRole("dialog", { name: /New thread/ });
+check(await until(() => newThread.isVisible()), "F6 the New thread dialog opens");
+const ntText = await newThread.innerText();
+const titleValue = await newThread.locator("input").first().inputValue();
+const firstValue = await newThread.locator("textarea").first().inputValue();
+check(titleValue === "ENG-101 Fix login redirect" && ntText.includes("From Linear") && firstValue.startsWith("Work on ENG-101: Fix login redirect\nhttps://linear.app/"), "F6 prefilled: title, From Linear, the prompt");
+await newThread.getByRole("button", { name: "Cancel" }).click();
+await newThread.waitFor({ state: "hidden" }).catch(() => {});
+
+// ── Offline and a Linear that never answers (fix round 1: the fake's lin_api_offline / lin_api_slow) ─
+const saveKey = (value: string) => page.evaluate(async ([integrity, v]) => (await fetch("/api/plugins/secrets/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear", integrity, name: "api-key", value: v }) })).status, [linear.integrity, value] as const);
+const refreshList = async () => {
+  const items = await palette("Linear: Refresh");
+  await items.filter({ hasText: "Linear: Refresh" }).first().click();
+};
+check((await saveKey("lin_api_offline")) === 200, "harness: the key is now lin_api_offline");
+await refreshList();
+check(await until(async () => (await page.getByText("Couldn't reach Linear").count()) > 0 && (await page.getByText("Check your connection, then refresh.").count()) > 0), "D5 offline: Couldn't reach Linear / Check your connection, then refresh.");
+check((await linearLog()).at(-1)?.key === "offline", "harness: the request reached the fake as offline");
+await saveKey("lin_api_test");
+await refreshList();
+check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "back online: the list is back");
+check((await saveKey("lin_api_slow")) === 200, "harness: the key is now lin_api_slow");
+const t0 = Date.now();
+await refreshList();
+await space().locator(".rae-pdoc__toolbar").getByRole("button", { name: "Refresh" }).click();
+check(await until(async () => (await page.getByText("Couldn't reach Linear").count()) > 0, 16000), "D5 Linear never answers: after the request's 10 s the list says Couldn't reach Linear");
+check(Date.now() - t0 >= 9000 && (await linearLog()).slice(-2).every((e) => e.key === "slow"), "harness: it took the proxy's timeout and both requests reached the fake as slow");
+check(await until(() => space().getByText(/Couldn't refresh: Couldn't reach Linear\. Showing what was loaded at/).isVisible(), 6000), "D35 the loaded ticket keeps its content with Couldn't refresh: Couldn't reach Linear. Showing what was loaded at …");
+check(await title().innerText().then((t) => t === "Fix login redirect"), "D35 … the ticket's content stays");
+await saveKey("lin_api_test");
+await refreshList();
+check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "the key works again: the list is back");
+
+// ── The fixtures: refusals from inside (F0.5, F2) ────────────────────────────────────────────────
+await page.keyboard.press("Control+1");
+let report = await palette("Net Hostile: Report");
+await report.filter({ hasText: "Net Hostile: Report" }).first().click();
+check(
+  await until(async () => (await notices()).some((t) => t.startsWith("Net Hostile: net ")), 15000),
+  "F0.5 net-hostile reported",
+);
+const netText = (await notices()).find((t) => t.startsWith("Net Hostile: net "))?.slice("Net Hostile: net ".length) ?? "{}";
+const net = JSON.parse(netText) as Record<string, string>;
+check(net.und === "denied" && net.red === "redirect" && net.big === "too_large" && net.reb === "blocked" && net.prv === "blocked" && net.v6 === "blocked" && net.slow === "timeout" && net.hdr === "invalid" && net.sec === "no_secret" && net.oth === "denied" && net.fg !== "ok", `F2 each probe refused with its code: ${netText}`);
+await page.waitForTimeout(1200);
+report = await palette("No Net: Report");
+await report.filter({ hasText: "No Net: Report" }).first().click();
+check(await until(async () => (await notices()).some((t) => t.startsWith("No Net: nonet "))), "F0.5 no-net reported");
+const noNet = JSON.parse((await notices()).find((t) => t.startsWith("No Net: nonet "))!.slice("No Net: nonet ".length)) as Record<string, string>;
+check(noNet.net === "denied" && noNet.has === "denied" && noNet.git === "denied" && noNet.branch === "denied" && noNet.thread === "denied" && noNet.view === "invalid", `F0.5 no-net: every v2 call refused (${JSON.stringify(noNet)})`);
+// the fixture's side view: HTML in a label stays text, a bad icon falls back, a url off its sites is dropped
+await page.getByRole("tab", { name: "Probes · Net Hostile" }).click();
+const probes = page.getByRole("tree", { name: "Probes" });
+check(await until(() => probes.locator(".rae-pview__row", { hasText: "<img src=x onerror=alert(1)>" }).isVisible()), "F4.1 HTML in a label stays text");
+await probes.locator(".rae-pview__row", { hasText: "Second probe" }).click();
+check(await until(async () => (await notices()).some((t) => t.includes("ran row-b b"))), "F4 a row's command runs with {view, row}");
+
+// ── Turned off (F4.6) ────────────────────────────────────────────────────────────────────────────
+await linearItem().click();
+await until(() => space().isVisible());
+await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+await row("Linear").waitFor({ timeout: 5000 });
+check((await row("Linear").innerText()).includes("Saved"), "design §2 the secret line says Saved");
+await row("Linear").getByRole("switch", { name: "Turn Linear on" }).or(row("Linear").getByRole("checkbox", { name: "Turn Linear on" })).dispatchEvent("click");
+await page.keyboard.press("Escape");
+check(await until(async () => !(await linearItem().isVisible()) && !(await space().isVisible())), "F4.6 Linear off: its item goes and the workspace is left");
+check(await until(async () => (await page.locator("[data-ticket-chip]").count()) === 1), "F7.17 the chip stays (repo data) while Linear is off");
+
+check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 5).join(" | ")}` : ""}`);
+await browser.close();
+if (failures) console.error(`\n${failures} failed\n${serverLog.split("\n").slice(-20).join("\n")}`);
+else console.log("\nAll plugin network checks passed");
+process.exit(failures ? 1 : 0);

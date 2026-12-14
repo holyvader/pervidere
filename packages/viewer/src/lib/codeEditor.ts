@@ -219,6 +219,8 @@ const here = (): CodePos | undefined => {
 
 /** Opens a file in a tab (a new one after the one shown) and puts the caret there; a step Back returns from. */
 export function openCode(at: CodePos, record = true) {
+  // opening a file from anywhere leaves the plugin workspace (design §18)
+  useExplorer.getState().leavePluginSpace();
   const s = useCodeEditor.getState();
   // a tab is a file inside the project, relative to its root (what every /api/code call takes)
   const file = projectFile(s.root ?? useExplorer.getState().snapshot?.rootDir, at.file);

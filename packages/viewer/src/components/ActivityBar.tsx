@@ -8,6 +8,10 @@ import { hidePanel, showPanel, usePanel } from "../lib/panel.ts";
 import { useScripts } from "../lib/scripts.ts";
 import { pickSideView } from "../lib/sideViews.ts";
 import { useGitStatus } from "../lib/gitStatus.ts";
+import { usePlugins } from "../lib/plugins.ts";
+import { sideViewItems, treeViewOf } from "../lib/pluginBridge.ts";
+import { usePluginViews } from "../lib/pluginViews.ts";
+import { PluginIcon } from "./plugins/pluginIcon.tsx";
 
 const MOD = isMac ? "⌘" : "Ctrl+";
 const SHIFT_MOD = isMac ? "⌘⇧" : "Ctrl+Shift+";
@@ -30,21 +34,42 @@ export function ActivityBar() {
   const comparing = !!snapshot && isComparison(snapshot);
   // a comparison's changed elements; else the files changed against HEAD (or the base branch)
   const local = useGitStatus((s) => (s.dir && s.dir === snapshot?.rootDir ? (s.status?.files.length ?? 0) : 0));
+  // plugin side views (design §1): after Scripts, behind a hairline, at most 3
+  usePlugins((s) => s.list);
+  usePlugins((s) => s.consents);
+  usePlugins((s) => s.runtime);
+  const pluginItems = sideViewItems();
+  const badges = usePluginViews((s) => s.states);
+  const space = useExplorer((s) => s.pluginSpace?.view);
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;
   return (
     <Flex role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
       {snapshot && (
         <>
-          <Item label={`Explorer (${SHIFT_MOD}E)`} active={open && view === "project"} icon={<IconFiles />} onClick={() => pickSideView("project")} />
-          <Item label={`Search (${SHIFT_MOD}F)`} active={open && view === "search"} icon={<IconSearch />} onClick={() => pickSideView("search")} />
+          <Item label={`Explorer (${SHIFT_MOD}E)`} active={!space && open && view === "project"} icon={<IconFiles />} onClick={() => pickSideView("project")} />
+          <Item label={`Search (${SHIFT_MOD}F)`} active={!space && open && view === "search"} icon={<IconSearch />} onClick={() => pickSideView("search")} />
           <Item
             label={comparing ? `Changes (${CTRL_SHIFT}G)` : `Changes: what you changed${local ? ` (${local} ${local === 1 ? "file" : "files"})` : ""}, or compare a branch (${CTRL_SHIFT}G)`}
-            active={open && view === "diff"}
+            active={!space && open && view === "diff"}
             icon={<IconDiff />}
             badge={changes || undefined}
             onClick={() => pickSideView("diff")}
           />
           <Item label="Scripts (in the panel)" active={scriptsShown} icon={<IconScripts />} badge={running || undefined} badgeTone="run" onClick={() => (scriptsShown ? hidePanel() : showPanel("scripts"))} />
+          {pluginItems.length > 0 && <Box w="16px" h="1px" bg="border" my="2" />}
+          {pluginItems.map((it) => {
+            const tv = treeViewOf(it.key);
+            return (
+              <Item
+                key={it.key}
+                label={`${it.decl.title} · ${it.plugin.manifest!.name}`}
+                active={it.decl.tabs ? space === tv : !space && open && view === tv}
+                icon={<PluginIcon name={it.decl.icon} tone={null} size={16} />}
+                badge={badges[it.key]?.badge}
+                onClick={() => pickSideView(tv, !!it.decl.tabs)}
+              />
+            );
+          })}
         </>
       )}
       <Box flex="1" />

@@ -1,0 +1,269 @@
+// Linear for React App Explorer (host API v2). Lists issues in a side view with filters, opens one in
+// a ticket tab, and creates a branch or starts a Claude thread from it. The API key never reaches this
+// code: requests name the secret ("api-key") and the app's server adds the header.
+// Calm: one request per user action (start, Refresh, a filter pick, opening a ticket); no polling, no retry.
+
+const API = "https://api.linear.app/graphql";
+const VIEW = "issues";
+const ORDER = ["started", "unstarted", "backlog", "triage", "completed", "canceled"];
+const LOOK = {
+  started: { icon: "issues", tone: "warning" },
+  unstarted: { icon: "circle", tone: "default" },
+  backlog: { icon: "dot", tone: "muted" },
+  triage: { icon: "warning", tone: "default" },
+  completed: { icon: "check", tone: "success" },
+  canceled: { icon: "error", tone: "muted" },
+};
+const DEFAULTS = { assignee: "me", author: "anyone", status: "open" };
+const STATUS = [
+  ["open", "Open"],
+  ["started", "In Progress"],
+  ["unstarted", "Todo"],
+  ["backlog", "Backlog"],
+  ["completed", "Done"],
+  ["canceled", "Canceled"],
+  ["any", "Any status"],
+];
+
+const ISSUES = `query Issues($filter: IssueFilter!, $people: Boolean!) {
+  viewer { id name }
+  issues(first: 50, orderBy: updatedAt, filter: $filter) {
+    nodes { id identifier title url branchName priority description state { name type } team { key } }
+    pageInfo { hasNextPage }
+  }
+  users(first: 50, filter: { active: { eq: true } }) @include(if: $people) { nodes { id name displayName } }
+}`;
+const ISSUE = `query Issue($id: String!) {
+  issue(id: $id) {
+    identifier title url description priority priorityLabel estimate dueDate createdAt updatedAt branchName
+    state { name type } team { key name } assignee { name } creator { name }
+    labels(first: 10) { nodes { name } }
+    project { name } cycle { number name } parent { identifier title }
+    children(first: 50) { nodes { identifier title state { name type } } }
+    comments(first: 30, orderBy: createdAt) { nodes { body createdAt user { name } botActor { name } } pageInfo { hasNextPage } }
+  }
+}`;
+
+let values = { ...DEFAULTS };
+let people = [];
+/** Whether `people` came from Linear yet: before that a saved person can't be checked, so it is kept. */
+let peopleKnown = false;
+let viewerId = null;
+/** identifier → what we know of the issue (list rows and opened tickets): title, url, branchName, description. */
+const known = new Map();
+let running = false;
+let queued = null;
+let last = { rows: [] };
+
+const look = (type) => LOOK[type === "duplicate" ? "canceled" : type] || LOOK.backlog;
+const typeOf = (type) => (type === "duplicate" ? "canceled" : type);
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+/** Linear's IssueFilter for the chosen options (design §14). */
+function filterOf(v) {
+  const f = {};
+  if (v.assignee === "me") f.assignee = { isMe: { eq: true } };
+  else if (v.assignee === "unassigned") f.assignee = { null: true };
+  else if (v.assignee.startsWith("u:")) f.assignee = { id: { eq: v.assignee.slice(2) } };
+  if (v.author === "me") f.creator = { isMe: { eq: true } };
+  else if (v.author.startsWith("u:")) f.creator = { id: { eq: v.author.slice(2) } };
+  if (v.status === "open") f.state = { type: { in: ["backlog", "unstarted", "started"] } };
+  else if (v.status === "canceled") f.state = { type: { in: ["canceled", "duplicate"] } };
+  else if (v.status !== "any") f.state = { type: { eq: v.status } };
+  return f;
+}
+
+function filters() {
+  const ppl = people.filter((p) => p.id !== viewerId).map((p) => ({ id: "u:" + p.id, label: p.name, group: "People" }));
+  return [
+    { id: "assignee", label: "Assignee", value: values.assignee, default: DEFAULTS.assignee, options: [{ id: "me", label: "Me" }, { id: "unassigned", label: "Unassigned" }, { id: "anyone", label: "Anyone" }, ...ppl] },
+    { id: "author", label: "Author", value: values.author, default: DEFAULTS.author, options: [{ id: "me", label: "Me" }, { id: "anyone", label: "Anyone" }, ...ppl] },
+    { id: "status", label: "Status", value: values.status, default: DEFAULTS.status, options: STATUS.map(([id, label]) => ({ id, label })) },
+  ];
+}
+const atDefaults = () => Object.keys(DEFAULTS).every((k) => values[k] === DEFAULTS[k]);
+/**
+ * Saved or picked choices that aren't offered fall back to the defaults: a person who left, was
+ * deactivated or isn't among the 50 listed any more. Before the people are known, a person is kept.
+ */
+function clean(v) {
+  const out = { ...DEFAULTS };
+  for (const f of filters()) if (v && typeof v[f.id] === "string" && (f.options.some((o) => o.id === v[f.id]) || (!peopleKnown && v[f.id].startsWith("u:")))) out[f.id] = v[f.id];
+  return out;
+}
+
+async function show(state) {
+  last = state;
+  await rae.views.set(VIEW, state);
+}
+
+/** One request; errors become view messages (design §1, A14). */
+async function ask(query, variables) {
+  let res;
+  try {
+    res = await rae.net.fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }), secret: "api-key" });
+  } catch (e) {
+    const code = e && e.code;
+    if (code === "no_secret") return { message: connect() };
+    if (code === "network" || code === "timeout") return { message: { title: "Couldn't reach Linear", description: "Check your connection, then refresh.", action: "refresh" } };
+    if (code === "denied" || code === "blocked" || code === "redirect") return { message: { title: "Couldn't reach Linear", description: cut(String((e && e.message) || code), 120), action: "refresh" } };
+    return { message: { title: "Couldn't load your issues", description: cut(String((e && e.message) || code), 120), action: "refresh" } };
+  }
+  let body = null;
+  try {
+    body = JSON.parse(res.body);
+  } catch {
+    /* below */
+  }
+  const codes = ((body && body.errors) || []).map((x) => x && x.extensions && x.extensions.code);
+  if (codes.includes("AUTHENTICATION_ERROR") || res.status === 401) return { message: { title: "Linear didn't accept the key", description: "It may have been revoked. Set a new one.", action: "connect" } };
+  if (codes.includes("RATELIMITED") || res.status === 429) {
+    const s = Number(res.headers["retry-after"]);
+    return { message: { title: "Linear's rate limit was reached", description: s > 0 ? `Try again in ${s} s.` : "Try again in a few minutes." } };
+  }
+  if (!body || !body.data) return { message: { title: "Couldn't load your issues", description: cut((body && body.errors && body.errors[0] && body.errors[0].message) || `Linear answered ${res.status}`, 120), action: "refresh" }, errors: body && body.errors };
+  return { data: body.data, errors: body.errors };
+}
+const connect = () => ({ title: "Connect Linear", description: "Paste a personal API key from Linear's settings.", action: "connect" });
+
+function rowsOf(nodes, more) {
+  const groups = new Map();
+  for (const n of nodes) {
+    const t = typeOf(n.state.type);
+    if (!groups.has(t)) groups.set(t, []);
+    groups.get(t).push(n);
+  }
+  const rows = [];
+  for (const t of ORDER) {
+    const list = groups.get(t);
+    if (!list) continue;
+    const l = look(t);
+    rows.push({
+      id: "g:" + t,
+      label: `${list[0].state.name} · ${list.length}`,
+      icon: l.icon,
+      tone: l.tone,
+      expanded: true,
+      children: list.map((n) => ({ id: n.identifier, label: `${n.identifier} ${n.title}`, description: n.team.key, icon: l.icon, tone: l.tone, url: n.url, actions: ["branch", "thread"] })),
+    });
+  }
+  if (more) rows.push({ id: "more", label: "Showing the 50 most recently updated", icon: "list", tone: "muted" });
+  return rows;
+}
+
+/** The list: on start, Refresh and filter picks; one in flight, at most one queued (the latest). */
+async function refresh(withPeople) {
+  if (running) {
+    queued = { people: withPeople || (queued && queued.people) };
+    return;
+  }
+  running = true;
+  try {
+    if (!(await rae.secrets.has("api-key"))) return void (await show({ message: connect() }));
+    const asked = JSON.stringify(values);
+    await show({ ...last, busy: true });
+    const r = await ask(ISSUES, { filter: filterOf(values), people: !!withPeople || !people.length });
+    if (asked !== JSON.stringify(values) && queued) return;
+    if (r.message) return void (await show({ ...(people.length ? { filters: filters() } : {}), message: r.message }));
+    viewerId = r.data.viewer && r.data.viewer.id;
+    if (r.data.users) {
+      people = r.data.users.nodes.slice().sort((a, b) => a.name.localeCompare(b.name));
+      peopleKnown = true;
+    }
+    const before = JSON.stringify(values);
+    values = clean(values);
+    const nodes = r.data.issues.nodes;
+    for (const n of nodes) known.set(n.identifier, { ...(known.get(n.identifier) || {}), identifier: n.identifier, title: n.title, url: n.url, branchName: n.branchName, description: n.description || "" });
+    // a choice fell back: these rows were fetched with the old one, so fetch again before showing any
+    if (before !== JSON.stringify(values)) return void (queued = { people: false });
+    if (!nodes.length) await show({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is in progress, to do or in the backlog." } : { title: "No issues match these filters", description: "Try another person or status.", action: "@resetFilters" } });
+    else await show({ filters: filters(), rows: rowsOf(nodes, r.data.issues.pageInfo && r.data.issues.pageInfo.hasNextPage) });
+  } catch (e) {
+    // the app refused a state (or anything else broke): never leave the view busy with Refresh off
+    const message = { title: "Couldn't show your issues", description: cut(String((e && e.message) || e), 120), action: "refresh" };
+    await show({ ...(peopleKnown ? { filters: filters() } : {}), message }).catch(() => show({ message }).catch(() => {}));
+  } finally {
+    running = false;
+    if (queued) {
+      const q = queued;
+      queued = null;
+      void refresh(q.people);
+    }
+  }
+}
+
+// ── A ticket (design §15–§16) ────────────────────────────────────────────────────────────────────
+
+async function open(id) {
+  const r = await ask(ISSUE, { id });
+  if (r.message) return { title: id, kicker: id, message: r.message };
+  const i = r.data.issue;
+  if (!i) return { title: id, kicker: id, message: { title: `${id} wasn't found`, description: "It may have been deleted, or moved to a team you can't see." } };
+  known.set(i.identifier, { identifier: i.identifier, title: i.title, url: i.url, branchName: i.branchName, description: i.description || "" });
+  const l = look(i.state.type);
+  const fields = [{ label: "Status", value: i.state.name, icon: l.icon, tone: l.tone, pin: true }];
+  fields.push(i.assignee ? { label: "Assignee", kind: "person", value: i.assignee.name, pin: true } : { label: "Assignee", value: "Unassigned", pin: true });
+  fields.push({ label: "Priority", value: (i.priority && i.priorityLabel) || "No priority", pin: true });
+  if (i.creator) fields.push({ label: "Author", kind: "person", value: i.creator.name, pin: true });
+  if (i.labels && i.labels.nodes.length) fields.push({ label: "Labels", kind: "chips", chips: i.labels.nodes.map((x) => ({ label: x.name })) });
+  if (i.project) fields.push({ label: "Project", value: i.project.name });
+  if (i.cycle) fields.push({ label: "Cycle", value: i.cycle.name || `Cycle ${i.cycle.number}` });
+  if (i.estimate) fields.push({ label: "Estimate", value: `${i.estimate} points` });
+  if (i.dueDate) fields.push({ label: "Due", kind: "time", value: i.dueDate });
+  fields.push({ label: "Created", kind: "time", value: i.createdAt });
+  fields.push({ label: "Updated", kind: "time", value: i.updatedAt });
+  const sections = [];
+  const kids = (i.children && i.children.nodes) || [];
+  if (kids.length) sections.push({ title: "Sub-issues", rows: kids.map((c) => ({ id: c.identifier, label: `${c.identifier} ${c.title}`, description: c.state.name, icon: look(c.state.type).icon, tone: look(c.state.type).tone })) });
+  const comments = ((i.comments && i.comments.nodes) || []).slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  if (comments.length) sections.push({ title: "Comments", comments: comments.map((c) => ({ author: (c.user && c.user.name) || (c.botActor && c.botActor.name) || "Linear", time: c.createdAt, body: c.body || "" })), ...(i.comments.pageInfo && i.comments.pageInfo.hasNextPage ? { more: { label: "More comments in Linear", url: i.url } } : {}) });
+  return { title: i.title, kicker: i.identifier, url: i.url, icon: l.icon, tone: l.tone, state: { label: i.state.name, icon: l.icon, tone: l.tone }, crumbs: [i.team.key, i.identifier], fields, body: i.description || "", sections, actions: ["branch", "thread"] };
+}
+
+// ── Commands ─────────────────────────────────────────────────────────────────────────────────────
+
+const issueOf = (arg) => (arg && typeof arg.row === "string" ? known.get(arg.row) : undefined);
+const pick = () => rae.ui.notify("Pick an issue in the Linear view first.");
+
+rae.commands.register("refresh", () => refresh(true));
+rae.commands.register("connect", async () => {
+  if (await rae.secrets.request("api-key")) await refresh(true);
+});
+rae.commands.register("branch", async (arg) => {
+  const i = issueOf(arg);
+  if (!i) return pick();
+  const name = i.branchName || cut(`${i.identifier}-${slug(i.title)}`.toLowerCase(), 60);
+  let r;
+  try {
+    r = await rae.git.createBranch(name, { issue: { view: VIEW, row: i.identifier } });
+  } catch (e) {
+    // the app shows its own refusals ("already exists", "isn't in git", a dialog already open);
+    // a name it refused is ours to explain
+    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't create the branch: ${e.message || e.code}`, 200));
+    return;
+  }
+  if (r && r.created) await refresh(false);
+});
+rae.commands.register("thread", async (arg) => {
+  const i = issueOf(arg);
+  if (!i) return pick();
+  const prompt = `Work on ${i.identifier}: ${i.title}\n${i.url}\n\n${(i.description || "").slice(0, 3000)}`;
+  try {
+    await rae.threads.start({ title: cut(`${i.identifier} ${i.title}`, 120), prompt });
+  } catch (e) {
+    // "Claude isn't available" and a dialog already open are shown by the app
+    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't start the thread: ${e.message || e.code}`, 200));
+  }
+});
+
+rae.views.onFilter(VIEW, (v) => {
+  values = clean(v);
+  void refresh(false);
+});
+rae.views.onOpen(VIEW, (row) => open(row));
+
+(async () => {
+  values = clean(await rae.views.filters(VIEW));
+  await refresh(true);
+})();

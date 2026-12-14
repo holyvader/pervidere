@@ -81,6 +81,40 @@ describe("both servers answer /api/plugins alike", () => {
       expect([path, r.desktop.status, r.vite.status]).toEqual([path, status, status]);
     }
   });
+  test("v2 routes: fetch, secrets, the fake log, git branch (F0.2, F2.11, F5.4)", async () => {
+    const list = await both("/api/plugins");
+    const wc = (list.desktop.body.plugins as { id: string; integrity: string }[]).find((p) => p.id === "word-count")!;
+    const json = (body: unknown, h: Record<string, string> = {}): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json", ...h }, body: typeof body === "string" ? body : JSON.stringify(body) });
+    const cases: [string, RequestInit | undefined, number, string?][] = [
+      ["/api/plugins/fake-net/log", undefined, 404],
+      ["/api/plugins/fetch", undefined, 405],
+      ["/api/plugins/fetch", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}" }, 415],
+      ["/api/plugins/fetch", json("x".repeat(300 * 1024 + 10)), 413],
+      ["/api/plugins/fetch", json({ id: "nope", integrity: "x", url: "https://x.test/" }), 404],
+      ["/api/plugins/fetch", json({ id: "word-count", integrity: wc.integrity, url: "https://x.test/" }), 403, "denied"],
+      ["/api/plugins/fetch", json({ id: "word-count", integrity: "0".repeat(64), url: "https://x.test/" }), 409, "changed"],
+      ["/api/plugins/fetch", json({ id: "word-count" }, { Origin: "null" }), 403],
+      ["/api/plugins/fetch", json({ id: "word-count" }, { "Sec-Fetch-Site": "cross-site" }), 403],
+      ["/api/plugins/secrets?id=word-count", undefined, 200],
+      ["/api/plugins/secrets/set", json({ id: "word-count", integrity: wc.integrity, name: "x", value: "v" }), 400],
+      ["/api/plugins/secrets/set", json("x".repeat(9000)), 413],
+      ["/api/plugins/secrets/delete", json({ id: "word-count", name: "x" }), 200],
+      ["/api/git/branch", undefined, 405],
+      ["/api/git/branch", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}" }, 415],
+      ["/api/git/branch", json({ path: tmp, name: "x" }, { Origin: "null" }), 403],
+      ["/api/git/branch", json({ path: tmp, name: "rae/x" }), 400],
+      ["/api/git/branch-issue", json({ path: tmp, branch: "x" }), 400],
+    ];
+    for (const [path, init, status, code] of cases) {
+      const r = await both(path, init);
+      expect([path, r.desktop.status, r.vite.status]).toEqual([path, status, status]);
+      if (code) expect([path, r.desktop.body.code, r.vite.body.code]).toEqual([path, code, code]);
+      if (path.startsWith("/api/plugins/") && status !== 403) expect([path, r.desktop.cache, r.vite.cache]).toEqual([path, "no-store", "no-store"]);
+    }
+    const sec = await both("/api/plugins/secrets?id=word-count");
+    expect(sec.desktop.body.secrets).toEqual([]);
+    expect(sec.vite.body.secrets).toEqual([]);
+  });
   test("the same list, not cached", async () => {
     const r = await both("/api/plugins");
     expect(r.desktop.cache).toBe("no-store");

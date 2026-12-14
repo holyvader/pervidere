@@ -33,6 +33,7 @@ export function tabOf(kind: CodeResults["kind"]): ResultsTab {
 
 /** Shows the panel on a tab: a result tab shows its last results again; Scripts opens the console. */
 export function showPanel(tab: PanelTab = usePanel.getState().tab) {
+  useExplorer.getState().leavePluginSpace();
   usePanel.setState({ open: true, tab });
   if (tab === "scripts") {
     if (!useScripts.getState().open) useScripts.getState().show();
@@ -51,7 +52,7 @@ export function hidePanel() {
 }
 
 /** ⌘J */
-export const togglePanel = () => (usePanel.getState().open ? hidePanel() : showPanel());
+export const togglePanel = () => (usePanel.getState().open && !useExplorer.getState().pluginSpace ? hidePanel() : showPanel());
 
 export function setPanelHeight(h: number) {
   usePanel.setState({ height: h });

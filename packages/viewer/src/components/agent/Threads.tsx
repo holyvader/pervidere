@@ -1,10 +1,10 @@
-import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, SwitchField, Text, Textarea, Tooltip } from "@rae/design-system";
-import { IconBranch, IconOpen, IconPlus } from "@rae/design-system/icons";
+import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, SwitchField, Text, Textarea, textPx, Tooltip } from "@rae/design-system";
+import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@rae/design-system/icons";
 import type { ThreadRecord, ThreadState } from "@rae/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { stopAgent, useAgent } from "../../lib/agent.ts";
+import { MODE_LABEL, stopAgent, useAgent } from "../../lib/agent.ts";
 import { readAi } from "../../lib/aiSettings.ts";
-import { createThread, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, threadsWithState, useThreads } from "../../lib/threads.ts";
+import { cancelDraft, createThread, endDraft, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import "../tabs.css";
 import { useWheelScrollX } from "../../lib/wheelScroll.ts";
@@ -78,6 +78,12 @@ export function ThreadStrip() {
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [key?.thread]);
+  // the dialog is drawn here only: with no project on screen an open one ends (code review S6; the
+  // panel closing or Claude going away is handled in lib/pluginBridge.ts, not an unmount: StrictMode)
+  const noKey = !key;
+  useEffect(() => {
+    if (noKey && useThreads.getState().creating) cancelDraft();
+  }, [noKey, creating]);
   if (!key) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const tabs = [...(strip.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
@@ -138,18 +144,24 @@ export function ThreadStrip() {
         <ActionIconButton label="New thread" icon={<IconPlus />} size="2xs" color="fg.subtle" onClick={() => useThreads.setState({ creating: true })} />
       </Flex>
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menuThread ? threadMenu(key.root, menuThread.rec, menuThread.state, () => setDiscarding(menuThread.rec)) : []} title={menuThread?.rec.title} />
-      {creating && <NewThread onClose={() => useThreads.setState({ creating: false })} />}
+      {creating && (
+        <NewThread
+          draft={typeof creating === "object" ? creating : undefined}
+          onClose={(created) => endDraft(created === true)}
+        />
+      )}
       <DiscardConfirm rec={discarding} onDone={() => setDiscarding(undefined)} />
     </Flex>
   );
 }
 
 /** The New thread dialog (D19). */
-function NewThread({ onClose }: { onClose: () => void }) {
+function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; draft?: ThreadDraft }) {
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const key = screenKey();
-  const [title, setTitle] = useState("");
-  const [first, setFirst] = useState("");
+  const mode = useAgent((s) => s.mode);
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [first, setFirst] = useState(draft?.first ?? "");
   const [isolated, setIsolated] = useState(() => (key ? readAi(key.root).isolated : true));
   const [git, setGit] = useState<{ sha?: string; dirty?: number } | undefined>();
   const [error, setError] = useState<string>();
@@ -176,7 +188,7 @@ function NewThread({ onClose }: { onClose: () => void }) {
     setError(undefined);
     try {
       await createThread(title.trim(), isolated && inGit);
-      onClose();
+      onClose(true);
       if (first.trim()) void useAgent.getState().send(first);
     } catch (e) {
       setError(`Couldn't create the thread: ${(e as Error).message}`);
@@ -193,7 +205,7 @@ function NewThread({ onClose }: { onClose: () => void }) {
       initialFocusEl={titleRef}
       footer={
         <Flex gap="2" justify="flex-end">
-          <Button size="sm" variant="ghost" onClick={onClose}>
+          <Button size="sm" variant="ghost" onClick={() => onClose()}>
             Cancel
           </Button>
           <Button size="sm" colorPalette="accent" loading={busy} loadingText="Creating…" disabled={checking} onClick={() => void submit()}>
@@ -206,8 +218,13 @@ function NewThread({ onClose }: { onClose: () => void }) {
         <FormField label="Title" required error={tried && !title.trim() ? "Give the thread a title" : undefined}>
           <Input ref={titleRef} size="sm" value={title} maxLength={120} placeholder="Fix header spacing" onChange={(e) => setTitle(e.target.value)} />
         </FormField>
+        {draft && (
+          <Flex align="center" gap="1" mt="-2" fontSize={textPx(11.5)} color="fg.subtle">
+            <IconPlugin size={12} /> From {draft.from}
+          </Flex>
+        )}
         <FormField label="First message">
-          <Textarea size="sm" rows={3} value={first} placeholder="What should Claude do?" onChange={(e) => setFirst(e.target.value)} />
+          <Textarea size="sm" rows={draft ? 8 : 3} value={first} placeholder="What should Claude do?" onChange={(e) => setFirst(e.target.value)} />
         </FormField>
         <SwitchField
           checked={checking ? isolated : isolated && inGit}
@@ -216,6 +233,12 @@ function NewThread({ onClose }: { onClose: () => void }) {
           label="Isolated: its own branch and folder"
           hint={checking ? "Checking git…" : inGit ? `Claude works on rae/${slug(title)}-… in a separate folder; your working tree is untouched.` : "This project isn't in git, so threads share the working tree."}
         />
+        {/* A8: a plugin's text in a mode where Claude acts without asking */}
+        {draft && (mode === "edit" || mode === "auto" || mode === "bypass") && (
+          <Alert status="warning">
+            This text comes from {draft.from}. In {MODE_LABEL[mode]} Claude may act on it without asking.
+          </Alert>
+        )}
         {isolated && inGit && (
           <Text fontSize="xs" color="fg.muted">
             Starts from your last commit {git!.sha!.slice(0, 7)} · {git!.dirty ? `${git!.dirty} uncommitted ${git!.dirty === 1 ? "file stays" : "files stay"} in your working tree` : "your working tree is clean"}.

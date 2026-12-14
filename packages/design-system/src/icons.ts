@@ -123,6 +123,15 @@ export {
   CircleDot as IconInProgress,
   Hand as IconCheckpoint,
   Flag as IconEnd,
+  // plugin icon names (the fixed list in @rae/schema/plugins PLUGIN_ICONS)
+  KeyRound as IconKey,
+  CircleDot as IconIssues,
+  List as IconList,
+  Circle as IconCircle,
+  Dot as IconDot,
+  Link as IconLink,
+  User as IconUser,
+  Tag as IconTag,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

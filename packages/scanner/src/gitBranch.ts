@@ -1,0 +1,143 @@
+import { existsSync, statSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
+import { type BranchIssue, hasControlChar, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, pluginBranchError } from "@rae/schema/plugins";
+import { git } from "./git.ts";
+import { NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";
+
+/*
+ * A plugin's "Create branch" (spec F5, review A7, design §17): a NEW branch at HEAD, switched to
+ * (`git switch -c`, which never changes a file), hooks off, only in a project the app has read,
+ * never in a thread's or parallel step's own copy, never while Claude works there or while a
+ * merge / rebase / cherry-pick / bisect is in progress. The ticket it came from is recorded in
+ * `git config --local branch.<name>.raeissue` (renames and deletes follow the branch; never pushed).
+ * Both servers route POST /api/git/branch and /api/git/branch-issue here.
+ */
+
+type Answer = { status: number; body: unknown };
+const err = (status: number, code: string, error: string): Answer => ({ status, body: { error, code } });
+
+/** A ticket link as written by the app (lengths, https url, ids), else undefined. */
+export function branchIssueOf(v: unknown): BranchIssue | undefined {
+  const o = v as Record<string, unknown> | null;
+  if (!o || typeof o !== "object") return undefined;
+  const s = (x: unknown, max: number) => typeof x === "string" && x.length > 0 && x.length <= max && !hasControlChar(x);
+  if (typeof o.plugin !== "string" || !PLUGIN_ID_RE.test(o.plugin) || typeof o.view !== "string" || !PLUGIN_ITEM_ID_RE.test(o.view) || !s(o.row, 200) || !s(o.kicker, 40) || !s(o.title, 300)) return undefined;
+  let url: string | undefined;
+  if (o.url !== undefined) {
+    if (typeof o.url !== "string" || o.url.length > 2048) return undefined;
+    try {
+      const u = new URL(o.url);
+      if (u.protocol !== "https:") return undefined;
+      url = u.href;
+    } catch {
+      return undefined;
+    }
+  }
+  const out: BranchIssue = { plugin: o.plugin, view: o.view, row: o.row as string, kicker: o.kicker as string, title: o.title as string, ...(url ? { url } : {}) };
+  return JSON.stringify(out).length <= 1024 ? out : undefined;
+}
+
+/** Every local branch's ticket link, from one `git config --get-regexp`; bad entries dropped. */
+export async function readBranchIssues(root: string): Promise<Record<string, BranchIssue>> {
+  // no prototype: a branch named `__proto__` or `constructor` is a plain key (code review N4)
+  const out: Record<string, BranchIssue> = Object.create(null);
+  let text = "";
+  try {
+    text = await git(root, ["config", "--local", "--get-regexp", "^branch\\..*\\.raeissue$"]);
+  } catch {
+    return out; // none (exit 1) or not a repo
+  }
+  for (const line of text.split("\n")) {
+    const sp = line.indexOf(" ");
+    if (sp < 0) continue;
+    const key = line.slice(0, sp);
+    const branch = key.slice("branch.".length, -".raeissue".length);
+    try {
+      const v = branchIssueOf(JSON.parse(line.slice(sp + 1)));
+      if (v && branch) out[branch] = v;
+    } catch {
+      /* hand-edited: ignored */
+    }
+  }
+  return out;
+}
+
+/** The project's repo, refusing what a plugin may never touch (A7). */
+async function repoFor(ctx: ThreadsCtx, path: unknown): Promise<{ root: string; repo: string } | Answer> {
+  if (typeof path !== "string" || !path) return err(400, "invalid", "path is required");
+  const root = real(path);
+  if (!existsSync(root) || !statSync(root).isDirectory()) return err(400, "invalid", `Not a folder: ${path}`);
+  if (resolveThread(ctx, root) || resolveLaneTree(ctx, root)) return err(400, "thread", "Threads have their own branch: switch to Main first.");
+  if (ctx.knownRoot && !ctx.knownRoot(root)) return err(400, "invalid", `Not a project the app has read: ${path}`);
+  try {
+    return { root, repo: real((await git(root, ["rev-parse", "--show-toplevel"])).trim()) };
+  } catch {
+    return err(400, "not_repo", "This project isn't in git.");
+  }
+}
+const isAnswer = (x: unknown): x is Answer => !!x && typeof x === "object" && "status" in x;
+
+/** A merge, rebase, cherry-pick, revert or bisect in progress, by the files git leaves in its folder. */
+async function operationIn(repo: string): Promise<string | undefined> {
+  const d = (await git(repo, ["rev-parse", "--git-dir"])).trim();
+  const dir = isAbsolute(d) ? d : join(repo, d);
+  if (existsSync(join(dir, "rebase-merge")) || existsSync(join(dir, "rebase-apply"))) return "rebase";
+  if (existsSync(join(dir, "MERGE_HEAD"))) return "merge";
+  if (existsSync(join(dir, "CHERRY_PICK_HEAD"))) return "cherry-pick";
+  if (existsSync(join(dir, "REVERT_HEAD"))) return "revert";
+  if (existsSync(join(dir, "sequencer"))) return "cherry-pick or revert"; // a multi-commit one between picks
+  if (existsSync(join(dir, "BISECT_LOG"))) return "bisect";
+  return undefined;
+}
+
+/** Creates `name` at HEAD and switches to it; records `issue` on it when given and valid. */
+export async function gitCreateBranch(ctx: ThreadsCtx, path: unknown, name: unknown, issue?: unknown): Promise<Answer> {
+  const bad = pluginBranchError(name);
+  if (bad) return err(400, "invalid", bad);
+  const branch = name as string;
+  const r = await repoFor(ctx, path);
+  if (isAnswer(r)) return r;
+  if (ctx.workingIn?.(r.root)) return err(409, "busy", "Claude is working in this project. Try again when it's done.");
+  let head: string;
+  try {
+    head = (await git(r.repo, ["rev-parse", "--verify", "HEAD^{commit}"])).trim();
+  } catch {
+    return err(400, "not_repo", "This project has no commit yet.");
+  }
+  const op = await operationIn(r.repo);
+  if (op) return err(409, "busy", `A ${op} is in progress. Finish it first.`);
+  const exists = await git(r.repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).then(() => true, () => false);
+  if (exists) return err(409, "exists", `A branch named ${branch} already exists.`);
+  const from = (await git(r.repo, ["symbolic-ref", "--short", "-q", "HEAD"]).catch(() => "")).trim() || null;
+  try {
+    await git(r.repo, [...NOHOOKS, "switch", "--no-track", "-c", branch]);
+  } catch (e) {
+    const m = (e as Error).message;
+    return /already exists/.test(m) ? err(409, "exists", `A branch named ${branch} already exists.`) : err(400, "invalid", `Couldn't create the branch: ${m.slice(0, 200)}`);
+  }
+  let linked = false;
+  const link = issue === undefined ? undefined : branchIssueOf(issue);
+  if (link) linked = await git(r.repo, ["config", "--local", `branch.${branch}.raeissue`, JSON.stringify(link)]).then(() => true, () => false);
+  return { status: 200, body: { branch, from, head: head.slice(0, 7), linked } };
+}
+
+/** Removes a branch's ticket link. */
+export async function gitUnlinkIssue(ctx: ThreadsCtx, path: unknown, branch: unknown): Promise<Answer> {
+  if (typeof branch !== "string" || pluginBranchError(branch)) return err(400, "invalid", "A valid branch name is required");
+  const r = await repoFor(ctx, path);
+  if (isAnswer(r)) return r;
+  await git(r.repo, ["config", "--local", "--unset", `branch.${branch}.raeissue`]).catch(() => {});
+  return { status: 200, body: { ok: true } };
+}
+
+/** POST /api/git/branch {path, name, issue?} and /api/git/branch-issue {path, branch}: what both servers answer. */
+export async function gitBranchRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: ThreadsCtx): Promise<Answer> {
+  if (method !== "POST") return err(405, "invalid", "POST only");
+  if (!contentType.startsWith("application/json")) return err(415, "invalid", "Content-Type must be application/json");
+  const b = body as Record<string, unknown> | undefined;
+  if (!b || typeof b !== "object") return err(400, "invalid", "Invalid JSON body");
+  if (sub === "/branch") return gitCreateBranch(ctx, b.path, b.name, b.issue);
+  if (sub === "/branch-issue") return gitUnlinkIssue(ctx, b.path, b.branch);
+  return err(404, "invalid", "Not found");
+}
+export const GIT_BRANCH_BODY_MAX = 4 * 1024;

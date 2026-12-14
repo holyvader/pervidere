@@ -1,0 +1,31 @@
+{
+  "id": "linear",
+  "name": "Linear",
+  "version": "0.1.0",
+  "apiVersion": 2,
+  "description": "Your Linear issues: read one, create a branch or start a Claude thread from it.",
+  "main": "main.js",
+  "permissions": ["network", "secrets", "git:branch", "threads:create"],
+  "network": { "hosts": ["api.linear.app"] },
+  "links": ["linear.app"],
+  "secrets": [
+    {
+      "id": "api-key",
+      "label": "Linear API key",
+      "hint": "Linear › Settings › Security & access › Personal API keys.",
+      "helpUrl": "https://linear.app/settings/account/security",
+      "hosts": ["api.linear.app"],
+      "header": "Authorization",
+      "format": "{secret}"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      { "id": "refresh", "title": "Refresh", "icon": "refresh" },
+      { "id": "connect", "title": "Set API Key", "icon": "key" },
+      { "id": "branch", "title": "Create Branch", "icon": "branch" },
+      { "id": "thread", "title": "Start Claude Thread", "icon": "agent" }
+    ],
+    "views": [{ "id": "issues", "title": "Linear", "icon": "issues", "toolbar": ["refresh"], "tabs": true }]
+  }
+}

@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
-import { gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
+import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
@@ -16,7 +16,7 @@ import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
-import { PLUGINS_BODY_MAX, pluginsDirFor, pluginsRequest } from "../scanner/src/plugins.ts";
+import { pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
 import { prepareBranchRun, removeBranchRun } from "../scanner/src/branchRun.ts";
 import { removeTrees } from "../scanner/src/git.ts";
@@ -58,6 +58,21 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify(body));
+}
+
+/**
+ * An async connect handler whose exception answers 500, as Bun's `fetch` does in the desktop server
+ * (code review S9): a rejected promise in a middleware would leave the request hanging, and could
+ * end the dev server as an unhandled rejection.
+ */
+export function guarded<Req extends IncomingMessage, Res extends ServerResponse>(handler: (req: Req, res: Res, next: () => void) => Promise<unknown>) {
+  return (req: Req, res: Res, next: () => void) => {
+    handler(req, res, next).catch((e: unknown) => {
+      if (res.headersSent || res.writableEnded) return;
+      res.setHeader("Cache-Control", "no-store");
+      json(res, 500, { error: String((e as Error)?.message ?? e).slice(0, 200) });
+    });
+  };
 }
 
 /**
@@ -117,6 +132,8 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
   void sweepForks(threadsCtx).catch(() => {});
   void sweepThreads(threadsCtx).catch(() => {});
   const pluginsDir = resolve(repoRoot, pluginsDirFor(dirname(dir)));
+  // network (RAE_FAKE_NET=1: the fake world) and secrets (no Bun.secrets under Node: kept for this run, A15)
+  const pluginsCtx = pluginsContext(pluginsDir, dirname(dir));
   const libraryBusy = (body: unknown) => {
     const p = (body as { path?: unknown } | undefined)?.path;
     return typeof p === "string" ? agentRunning(p, { config: true }) : agentRunning();
@@ -277,6 +294,26 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           } catch (e) {
             return json(res, 400, { error: (e as Error).message });
           }
+        }
+        // a plugin's Create branch and its ticket link (scanner/src/gitBranch.ts), as the desktop server
+        if (url.pathname === "/branch" || url.pathname === "/branch-issue") {
+          let body: unknown;
+          if (req.method === "POST") {
+            try {
+              body = JSON.parse(await readBody(req, GIT_BRANCH_BODY_MAX));
+            } catch (e) {
+              if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+              body = undefined;
+            }
+          }
+          let r: { status: number; body: unknown };
+          try {
+            r = await gitBranchRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, threadsCtx);
+          } catch (e) {
+            r = { status: 500, body: { error: String((e as Error)?.message ?? e).slice(0, 200) } };
+          }
+          res.setHeader("Cache-Control", "no-store");
+          return json(res, r.status, r.body);
         }
         // the Changes view: the working tree against HEAD or the base branch (read only)
         if (url.pathname === "/status") {
@@ -608,22 +645,26 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       });
 
       // Plugins (scanner/src/plugins.ts): the same routes as the desktop app's server
-      server.middlewares.use("/api/plugins", async (req, res) => {
-        const url = new URL(req.url ?? "/", "http://localhost");
-        let body: unknown;
-        if (req.method === "POST") {
-          // capped before parsing (A15)
-          try {
-            body = JSON.parse(await readBody(req, PLUGINS_BODY_MAX));
-          } catch (e) {
-            if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
-            body = undefined;
+      server.middlewares.use(
+        "/api/plugins",
+        guarded(async (req, res) => {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          let body: unknown;
+          if (req.method === "POST") {
+            // capped before parsing (A15)
+            try {
+              body = JSON.parse(await readBody(req, pluginsBodyMax(url.pathname)));
+            } catch (e) {
+              res.setHeader("Cache-Control", "no-store");
+              if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+              body = undefined;
+            }
           }
-        }
-        const r = pluginsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, { dir: pluginsDir }, req.headers["content-type"] ?? "", body);
-        res.setHeader("Cache-Control", "no-store");
-        return json(res, r.status, r.body);
-      });
+          const r = await pluginsApi(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, pluginsCtx, req.headers["content-type"] ?? "", body);
+          res.setHeader("Cache-Control", "no-store");
+          return json(res, r.status, r.body);
+        }),
+      );
 
       server.middlewares.use("/api/fs", (req, res) => {
         const q = new URL(req.url ?? "/", "http://x").searchParams.get("path");

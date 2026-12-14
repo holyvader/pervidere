@@ -1,0 +1,132 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { normalizeView } from "../src/lib/pluginViews.ts";
+
+/*
+ * plugins/linear/main.js run against a fake `rae` whose views.set checks states as the host does
+ * (normalizeView): code review S4 (a saved person no longer offered; an error inside refresh).
+ */
+const src = readFileSync(join(import.meta.dir, "../../../plugins/linear/main.js"), "utf8");
+const manifest = JSON.parse(readFileSync(join(import.meta.dir, "../../../plugins/linear/plugin.json"), "utf8"));
+const ctx = { commands: new Set<string>(manifest.contributes.commands.map((c: { id: string }) => c.id)), links: [...manifest.links, ...manifest.network.hosts] };
+
+const USERS = [
+  { id: "me", name: "Bart", displayName: "bart" },
+  { id: "dana", name: "Dana Kim", displayName: "dana" },
+];
+const ISSUE = { id: "i1", identifier: "ENG-1", title: "One", url: "https://linear.app/acme/issue/ENG-1", branchName: "eng-1", priority: 0, description: "", state: { name: "Todo", type: "unstarted" }, team: { key: "ENG" } };
+
+function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<string, unknown>) => boolean; createBranch?: () => Promise<unknown>; issue?: Record<string, unknown> }) {
+  const notices: string[] = [];
+  const states: Record<string, unknown>[] = [];
+  const refused: string[] = [];
+  const handlers = new Map<string, (arg?: unknown) => unknown>();
+  let onFilter: ((v: Record<string, string>) => void) | undefined;
+  let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
+  const requests: { filter: unknown }[] = [];
+  const rae = {
+    net: {
+      fetch: async (_url: string, init: { body: string }) => {
+        const { variables } = JSON.parse(init.body);
+        requests.push({ filter: variables.filter });
+        const data: Record<string, unknown> = { viewer: { id: "me", name: "Bart" }, issues: { nodes: [ISSUE], pageInfo: { hasNextPage: false } } };
+        if (variables.people) data.users = { nodes: USERS };
+        if (variables.id) return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { issue: { ...ISSUE, ...opts.issue, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z" } } }) };
+        return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data }) };
+      },
+    },
+    secrets: { has: async () => true, request: async () => false },
+    views: {
+      set: async (_view: string, state: Record<string, unknown>) => {
+        const r = normalizeView(state, ctx);
+        if (!r.ok || opts.refuse?.(state)) {
+          refused.push(r.ok ? "refused" : r.error);
+          throw { code: "invalid", message: r.ok ? "refused" : r.error };
+        }
+        states.push(state);
+      },
+      filters: async () => ({ ...(opts.saved ?? {}) }),
+      onFilter: (_v: string, f: (v: Record<string, string>) => void) => void (onFilter = f),
+      onOpen: (_v: string, f: (row: string) => Promise<Record<string, unknown>>) => void (onOpen = f),
+    },
+    commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
+    git: { createBranch: opts.createBranch ?? (async () => ({ created: false })) },
+    threads: { start: async () => ({ created: false }) },
+    ui: { notify: (m: string) => void notices.push(m) },
+  };
+  new Function("rae", src)(rae);
+  return { states, refused, handlers, requests, notices, filter: (v: Record<string, string>) => onFilter!(v), open: (row: string) => onOpen!(row) };
+}
+const settle = () => new Promise((r) => setTimeout(r, 30));
+const valueOf = (state: Record<string, unknown> | undefined, id: string) => (state?.filters as { id: string; value: string }[] | undefined)?.find((f) => f.id === id)?.value;
+
+describe("Linear: saved filters (code review S4)", () => {
+  test("a saved person who isn't offered any more falls back to the default; the view settles", async () => {
+    const p = run({ saved: { assignee: "u:gone", author: "u:dana", status: "started" } });
+    await settle();
+    expect(p.refused).toEqual([]);
+    const last = p.states.at(-1)!;
+    expect(last.busy).toBeFalsy();
+    expect(valueOf(last, "assignee")).toBe("me");
+    expect(valueOf(last, "author")).toBe("u:dana");
+    expect(valueOf(last, "status")).toBe("started");
+    // the shown rows were fetched with the values the chips show
+    expect(p.requests.at(-1)!.filter).toEqual({ assignee: { isMe: { eq: true } }, creator: { id: { eq: "dana" } }, state: { type: { eq: "started" } } });
+  });
+  test("a filter event with a person not offered falls back too", async () => {
+    const p = run({});
+    await settle();
+    p.filter({ assignee: "u:gone", author: "anyone", status: "open" });
+    await settle();
+    expect(p.refused).toEqual([]);
+    expect(valueOf(p.states.at(-1), "assignee")).toBe("me");
+    expect(p.states.at(-1)!.busy).toBeFalsy();
+  });
+  test("an error inside refresh shows a message with Refresh, not a view busy forever", async () => {
+    let once = true;
+    const p = run({ refuse: (s) => !s.busy && !s.message && once && !(once = false) });
+    await settle();
+    const last = p.states.at(-1)!;
+    expect(last.busy).toBeFalsy();
+    expect(last.message).toMatchObject({ action: "refresh" });
+    await p.handlers.get("refresh")!();
+    await settle();
+    expect(p.states.at(-1)!.rows).toHaveLength(1);
+  });
+});
+
+describe("Linear: Create Branch refused (fix round 1, bug 1)", () => {
+  const branchWith = async (error: { code: string; message: string }) => {
+    const p = run({ createBranch: () => Promise.reject(error) });
+    await settle();
+    const before = p.states.length;
+    // the handler settles (no rejection lost in the sandbox) and the list isn't refreshed
+    await expect(Promise.resolve(p.handlers.get("branch")!({ view: "issues", row: "ENG-1" }))).resolves.toBeUndefined();
+    expect(p.states.length).toBe(before);
+    return p.notices;
+  };
+  test("refusals the app shows itself (exists, busy): no second notice", async () => {
+    expect(await branchWith({ code: "exists", message: "A branch named eng-1 already exists." })).toEqual([]);
+    expect(await branchWith({ code: "busy", message: "This project isn't in git." })).toEqual([]);
+  });
+  test("a name the app refused: the plugin says why", async () => {
+    expect(await branchWith({ code: "invalid", message: "Branch names can't contain spaces" })).toEqual(["Couldn't create the branch: Branch names can't contain spaces"]);
+  });
+});
+
+describe("Linear: the ticket pins Status, Assignee, Priority, Author (owner feedback; impl review SF1)", () => {
+  const pinned = async (issue: Record<string, unknown>) => {
+    const p = run({ issue });
+    await settle();
+    const doc = await p.open("ENG-1");
+    return (doc.fields as { label: string; value?: string; pin?: boolean }[]).filter((f) => f.pin).map((f) => `${f.label}: ${f.value}`);
+  };
+  test("an issue with no priority still pins Priority, as No priority", async () => {
+    expect(await pinned({ priority: 0, priorityLabel: "No priority", creator: { name: "Dana Kim" } })).toEqual(["Status: Todo", "Assignee: Unassigned", "Priority: No priority", "Author: Dana Kim"]);
+    expect(await pinned({ priority: 0 })).toContain("Priority: No priority");
+  });
+  test("a set priority shows its label", async () => {
+    expect(await pinned({ priority: 2, priorityLabel: "High" })).toContain("Priority: High");
+  });
+});

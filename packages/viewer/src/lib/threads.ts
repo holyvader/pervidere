@@ -31,10 +31,30 @@ interface ThreadsState {
   self: Record<string, { rootDir: string; id: string }>;
   /** Which project's thread is on screen in `useAgent`. */
   shown?: { root: string; thread: string };
-  /** The New thread dialog is open. */
-  creating: boolean;
+  /** The New thread dialog is open; a plugin's draft fills it (spec F6: `rae.threads.start`). */
+  creating: boolean | ThreadDraft;
 }
+/** A New thread dialog filled in by a plugin: nothing is created until the user presses "Create and send". */
+export interface ThreadDraft {
+  title: string;
+  first: string;
+  /** The plugin's name ("From Linear", the A8 warning). */
+  from: string;
+}
+/** Told how a plugin's draft ended (created or not), once. */
+export const draftDone: { fn?: (created: boolean) => void } = {};
 export const useThreads = create<ThreadsState>(() => ({ byProject: {}, self: {}, creating: false }));
+/**
+ * Ends the New thread dialog: closed, the plugin's draft (if any) told `created`. Also when the dialog
+ * can't be drawn any more (the Claude panel closed or its thread strip went), so a plugin never waits forever.
+ */
+export function endDraft(created: boolean) {
+  if (useThreads.getState().creating) useThreads.setState({ creating: false });
+  const done = draftDone.fn;
+  draftDone.fn = undefined;
+  done?.(created);
+}
+export const cancelDraft = () => endDraft(false);
 
 const ACTIVE_KEY = "rae.threadsActive";
 

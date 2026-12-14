@@ -1,5 +1,5 @@
 import { type AppTheme, fromVsCodeTheme, parseThemeFile, stripJsonc, THEME_COLOR_KEYS } from "@rae/design-system";
-import type { PluginInfo, PluginPermission } from "@rae/schema/plugins";
+import type { PluginInfo, PluginManifest, PluginPermission } from "@rae/schema/plugins";
 import { type LanguageInput, validateGrammar } from "./pluginLanguages.ts";
 
 /*
@@ -12,6 +12,8 @@ export interface Consent {
   on: boolean;
   integrity: string;
   permissions: PluginPermission[];
+  /** The network hosts, link hosts and secret bindings the consent dialog showed (A1, A2): one new → review. */
+  hosts?: string[];
 }
 export type Consents = Record<string, Consent>;
 
@@ -29,8 +31,17 @@ export function pluginState(info: PluginInfo, consent: Consent | undefined): { s
   if (!info.hasCode) return { state: "on" };
   const asked = info.manifest.permissions ?? [];
   if (!asked.every((p) => consent.permissions.includes(p))) return { state: "needs-review", reason: "permission" };
+  if (!consentHosts(info.manifest).every((h) => consent.hosts?.includes(h))) return { state: "needs-review", reason: "permission" };
   if (consent.integrity !== info.integrity) return { state: "needs-review", reason: "changed" };
   return { state: "run" };
+}
+
+/**
+ * What a consent covers besides permissions (A1, A2): `net:<host>`, `link:<host>`, and each secret's
+ * binding `secret:<id>:<hosts>:<header>:<format>` (a changed header or format is new, so it needs review).
+ */
+export function consentHosts(m: Pick<PluginManifest, "network" | "links" | "secrets">): string[] {
+  return [...(m.network?.hosts ?? []).map((h) => `net:${h}`), ...(m.links ?? []).map((h) => `link:${h}`), ...(m.secrets ?? []).map((s) => `secret:${s.id}:${s.hosts.join(",")}:${s.header}:${s.format ?? "{secret}"}`)];
 }
 
 /** A plugin theme's id (A9): splits one way, a plugin id has no dot. */

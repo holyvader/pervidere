@@ -5,7 +5,10 @@ import { type HostTool, listViaGh, listViaGlab, remoteRepo, resetToolPaths, revi
 import type { ScanDiffRequest } from "./job.ts";
 import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef } from "./git.ts";
 
+import { readBranchIssues } from "./gitBranch.ts";
+
 export { gitPath, isBranchName, removeTrees };
+export { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitCreateBranch, readBranchIssues } from "./gitBranch.ts";
 
 /*
  * What the viewer's scan dialog asks about git (GET /api/git, /api/git/requests), shared by the
@@ -20,8 +23,8 @@ export async function gitOverview(path: string): Promise<GitOverview> {
   try {
     const info = await repoOf(folderOf(path));
     if (!info) return { repo: null, branches: [] };
-    const [branches, status] = await Promise.all([listBranches(info.root), git(info.root, ["status", "--porcelain", "--untracked-files=no"])]);
-    return { repo: { ...info, dirty: status.trim().length > 0 }, branches: branches.slice(0, 300) };
+    const [branches, status, issues] = await Promise.all([listBranches(info.root), git(info.root, ["status", "--porcelain", "--untracked-files=no"]), readBranchIssues(info.root)]);
+    return { repo: { ...info, dirty: status.trim().length > 0 }, branches: branches.slice(0, 300), ...(Object.keys(issues).length ? { issues } : {}) };
   } catch (e) {
     return { repo: null, branches: [], error: (e as Error).message };
   }

@@ -1,0 +1,19 @@
+{
+  "id": "net-hostile",
+  "name": "Net Hostile",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "description": "Probes the plugin network, secrets and views from inside: every way out should fail.",
+  "main": "main.js",
+  "permissions": ["network", "secrets"],
+  "network": { "hosts": ["echo.test", "hop.test", "big.test", "slow.test", "rebind.test", "private.test", "v6.test"] },
+  "secrets": [{ "id": "token", "label": "Echo token", "hosts": ["echo.test"], "header": "Authorization", "format": "Bearer {secret}" }],
+  "contributes": {
+    "commands": [
+      { "id": "report", "title": "Report", "icon": "warning" },
+      { "id": "row-a", "title": "Row A", "icon": "check" },
+      { "id": "row-b", "title": "Row B", "icon": "dot" }
+    ],
+    "views": [{ "id": "probes", "title": "Probes", "icon": "warning", "toolbar": ["report"] }]
+  }
+}

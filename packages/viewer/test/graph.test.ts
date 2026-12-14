@@ -258,8 +258,8 @@ describe("routeChain: what renders a URL, root first", () => {
       ...snap,
       nodes: {
         ...snap.nodes,
-        "proxy.ts": { id: "proxy.ts", kind: "module", name: "proxy.ts", filePath: "proxy.ts", middleware: { matchers: [] } },
-        "route:/(shop)/p/[id]": { ...snap.nodes["route:/(shop)/p/[id]"]!, route: { ...snap.nodes["route:/(shop)/p/[id]"]!.route!, middleware: { id: "proxy.ts" } } },
+        "proxy.ts": { id: "proxy.ts", kind: "module", name: "proxy.ts", filePath: "proxy.ts", next: { middleware: { matchers: [] } } },
+        "route:/(shop)/p/[id]": { ...snap.nodes["route:/(shop)/p/[id]"]!, route: { ...snap.nodes["route:/(shop)/p/[id]"]!.route!, next: { middleware: { id: "proxy.ts" } } } },
       },
     } as typeof snap;
     expect(routeChain(withMw, "route:/(shop)/p/[id]")[0]).toBe("proxy.ts");

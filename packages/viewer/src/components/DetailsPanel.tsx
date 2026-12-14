@@ -104,7 +104,7 @@ export function DetailsPanel() {
   const uses = relations.children.filter(
     (e) => e.kind !== "declares" && e.kind !== "renders" && e.kind !== "routeFile" && !(e.kind === "usesHook" && customHookIds.has(e.to)),
   );
-  const usedBy = relations.parents.filter((e) => e.kind !== "declares" && !(e.kind === "runsBefore" && node.route?.middleware?.id === e.from));
+  const usedBy = relations.parents.filter((e) => e.kind !== "declares" && !(e.kind === "runsBefore" && node.route?.next?.middleware?.id === e.from));
   // An exported declaration nothing imports, renders or calls: probably dead code. Unfiltered (the
   // relation filter hides edges, not uses); framework entry points (pages, layouts, routes) aside.
   const unusedExport =
@@ -253,13 +253,13 @@ export function DetailsPanel() {
         )}
       </PanelHeader>
 
-      {node.cache && (
+      {node.next?.cache && (
         <Section title="Cache">
           <CacheView node={node} />
         </Section>
       )}
 
-      {node.middleware && (
+      {node.next?.middleware && (
         <Section title="Middleware">
           <MiddlewareView node={node} />
         </Section>

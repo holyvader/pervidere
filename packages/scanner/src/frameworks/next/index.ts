@@ -18,7 +18,8 @@ export const nextAdapter: FrameworkAdapter<NextFeatures> = {
   snapshot: (f) => (f.appDir ? { next: { cacheComponents: !!f.cacheComponents } } : {}),
   roleOf: nextRoleOf,
   decl(node, d, f) {
-    if (d.kind !== "type") node.cache = cacheInfoOf(d.directives, f.directives, d.cacheLife, d.cacheTags);
+    const cache = d.kind === "type" ? undefined : cacheInfoOf(d.directives, f.directives, d.cacheLife, d.cacheTags);
+    if (d.dynamicApis || cache || d.invalidates) node.next = { dynamicApis: d.dynamicApis, cache, invalidates: d.invalidates };
   },
   boundaries: (ctx, f) => (f.appDir ? appRouterBoundaries(ctx, f) : clientAppBoundaries(ctx, (file) => isServerRole(nextRoleOf(file.absPath, f, ctx.project)))),
   graph(ctx, f) {

@@ -35,18 +35,18 @@ export function RouteInfoView({ node }: { node: GraphNode }) {
           ))}
         </Wrap>
       )}
-      {r.rendering && (
+      {r.next?.rendering && (
         <Box>
           <Eyebrow>Rendering</Eyebrow>
           <Flex align="flex-start" gap="2" mt="1.5">
             <TagChip
-              color={r.rendering.blocking ? "red.solid" : r.rendering.mode === "dynamic" ? "orange.solid" : r.rendering.mode === "ppr" ? "purple.solid" : r.rendering.mode === "ssg" ? "teal.solid" : "green.solid"}
+              color={r.next?.rendering.blocking ? "red.solid" : r.next?.rendering.mode === "dynamic" ? "orange.solid" : r.next?.rendering.mode === "ppr" ? "purple.solid" : r.next?.rendering.mode === "ssg" ? "teal.solid" : "green.solid"}
               mono
             >
-              {renderingLabel(r.rendering)}
+              {renderingLabel(r.next?.rendering)}
             </TagChip>
             <Stack gap="0.5" minW="0">
-              {r.rendering.reasons.map((why, i) => (
+              {r.next?.rendering.reasons.map((why, i) => (
                 <Text key={i} fontSize="xs" color="fg.muted" wordBreak="break-word">
                   {why}
                 </Text>
@@ -55,15 +55,15 @@ export function RouteInfoView({ node }: { node: GraphNode }) {
           </Flex>
         </Box>
       )}
-      {r.middleware && (
+      {r.next?.middleware && (
         <Box>
           <Eyebrow>Middleware</Eyebrow>
           <Wrap gap="1.5" mt="1.5" align="center">
-            <NodeChip id={r.middleware.id} anchor={node.id} />
+            <NodeChip id={r.next?.middleware.id} anchor={node.id} />
             <Text fontSize="xs" color="fg.muted" fontFamily="mono">
-              {r.middleware.matcher ? `matcher ${r.middleware.matcher}` : "no matcher: runs on every route"}
+              {r.next?.middleware.matcher ? `matcher ${r.next?.middleware.matcher}` : "no matcher: runs on every route"}
             </Text>
-            {r.middleware.conditions?.map((c) => (
+            {r.next?.middleware.conditions?.map((c) => (
               <TagChip key={c} color="relation.runsBefore" mono>
                 {c}
               </TagChip>
@@ -85,7 +85,7 @@ export function RouteInfoView({ node }: { node: GraphNode }) {
 
 /** A "use cache" scope: variant, where the directive is, cacheLife (with revalidate / expire), tags, and what invalidates it. */
 export function CacheView({ node }: { node: GraphNode }) {
-  const c = node.cache!;
+  const c = node.next!.cache!;
   // (select the index itself: a selector returning a fresh filtered array would re-render forever)
   const index = useExplorer((s) => s.index);
   const invalidatedBy = useMemo(() => (index?.in.get(node.id) ?? []).filter((e) => e.kind === "invalidates"), [index, node.id]);
@@ -137,7 +137,7 @@ export function CacheView({ node }: { node: GraphNode }) {
 /** A middleware file: its matchers (with has / missing conditions) and how many routes they select. */
 export function MiddlewareView({ node }: { node: GraphNode }) {
   const routes = useExplorer((s) => (s.index?.out.get(node.id) ?? []).filter((e) => e.kind === "runsBefore").length);
-  const { matchers } = node.middleware!;
+  const { matchers } = node.next!.middleware!;
   return (
     <Stack gap="2">
       {matchers.length ? (

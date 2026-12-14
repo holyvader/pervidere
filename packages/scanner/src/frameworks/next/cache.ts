@@ -48,9 +48,9 @@ export function seconds(n: number): string {
 /** revalidateTag / updateTag("x") → every "use cache" declaration tagged "x". */
 export function addInvalidations({ nodes, addEdge }: GraphContext) {
   const byTag = new Map<string, NodeId[]>();
-  for (const n of Object.values(nodes)) for (const t of n.cache?.tags ?? []) (byTag.get(t) ?? byTag.set(t, []).get(t)!).push(n.id);
+  for (const n of Object.values(nodes)) for (const t of n.next?.cache?.tags ?? []) (byTag.get(t) ?? byTag.set(t, []).get(t)!).push(n.id);
   for (const n of Object.values(nodes)) {
-    for (const inv of n.invalidates ?? []) {
+    for (const inv of n.next?.invalidates ?? []) {
       for (const to of byTag.get(inv.tag) ?? []) addEdge({ from: n.id, to, kind: "invalidates", specifiers: [inv.tag], via: undefined }, `invalidates\0${n.id}\0${to}\0${inv.tag}`);
     }
   }

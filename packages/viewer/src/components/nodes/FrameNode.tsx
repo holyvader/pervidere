@@ -156,9 +156,9 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
               {node.filePath === "." ? "./" : `${node.filePath}/`} · {routeCaption(route)}
             </div>
           </div>
-          {detailed && route.rendering && (
-            <span className="rae-chip" data-render={renderingKey(route.rendering)} title={route.rendering.reasons.join("\n")}>
-              {renderingLabel(route.rendering)}
+          {detailed && route.next?.rendering && (
+            <span className="rae-chip" data-render={renderingKey(route.next?.rendering)} title={route.next?.rendering.reasons.join("\n")}>
+              {renderingLabel(route.next?.rendering)}
             </span>
           )}
         </div>
@@ -175,9 +175,9 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
           {route && <div className="rae-sub">{routeCaption(route)}</div>}
           {folder && data.scannedCount !== undefined && <div className="rae-sub">{data.scannedCount} elements</div>}
         </div>
-        {detailed && route?.rendering && (
-          <span className="rae-chip" data-render={renderingKey(route.rendering)} title={route.rendering.reasons.join("\n")}>
-            {renderingLabel(route.rendering)}
+        {detailed && route?.next?.rendering && (
+          <span className="rae-chip" data-render={renderingKey(route.next?.rendering)} title={route.next?.rendering.reasons.join("\n")}>
+            {renderingLabel(route.next?.rendering)}
           </span>
         )}
         {detailed && node?.role && <span className="rae-badge rae-badge--role">{node.role}</span>}

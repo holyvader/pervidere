@@ -67,7 +67,7 @@ function computeRoots(s: Snapshot, index: GraphIndex, filter: LibraryFilter): St
   if (pages.length) {
     const roots = pages
       .sort((a, b) => a.route!.url.localeCompare(b.route!.url) || a.id.localeCompare(b.id))
-      .map((r) => ({ id: r.id, label: r.route!.url === "/" && r.route!.segment ? `/${r.route!.segment}` : r.route!.url, rendering: r.route!.rendering?.mode ?? undefined }));
+      .map((r) => ({ id: r.id, label: r.route!.url === "/" && r.route!.segment ? `/${r.route!.segment}` : r.route!.url, rendering: r.route!.next?.rendering?.mode ?? undefined }));
     // one URL served twice (an intercepting route in a slot): told apart by the slot
     const seen = new Map<string, number>();
     for (const r of roots) seen.set(r.label, (seen.get(r.label) ?? 0) + 1);

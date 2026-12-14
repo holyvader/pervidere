@@ -2,7 +2,7 @@
  * Snapshot format produced by @rae/scanner and consumed by @rae/viewer.
  * The app is stored as a normalized graph (id-keyed nodes + edges); trees are derived on demand.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type NodeId = string;
 
@@ -53,6 +53,12 @@ export interface RouteInfo {
   parent?: NodeId;
   /** TanStack: a higher-order component around its component (`component: withViewHeader(WikiView)` → withViewHeader). */
   wrapper?: NodeId;
+  /** Next.js only: how it renders and the middleware in front of it. */
+  next?: NextRouteInfo;
+}
+
+/** A Next.js route's own details (`RouteInfo.next`, schema v4; top-level on RouteInfo before). */
+export interface NextRouteInfo {
   /**
    * How Next renders it (pages and API routes), as `next build` labels it: `static` (○ prerendered),
    * `ssg` (● prerendered for generateStaticParams), `dynamic` (ƒ on every request). `revalidate`:
@@ -254,18 +260,24 @@ export interface JsxNode {
   slot?: string;
 }
 
-export interface GraphNode {
-  id: NodeId;
-  kind: NodeKind;
-  name: string;
-  /** Path relative to Snapshot.rootDir (for external: the module specifier). */
-  filePath: string;
+/** A node's Next.js details (`GraphNode.next`, schema v4; top-level on GraphNode before). */
+export interface NextNodeInfo {
   /** Request-time APIs it calls (`cookies()`, `headers()`, `fetch … no-store`…): they make a route dynamic. */
   dynamicApis?: string[];
   /** `"use cache"` (Cache Components): how it's cached — variant, where the directive is, cacheLife and cacheTag. */
   cache?: CacheInfo;
   /** `revalidateTag` / `updateTag` calls: the cache tags it invalidates. */
   invalidates?: { via: "revalidateTag" | "updateTag"; tag: string }[];
+  /** Middleware modules: their `config.matcher` (none → it runs on every route). */
+  middleware?: { matchers: MiddlewareMatcher[] };
+}
+
+export interface GraphNode {
+  id: NodeId;
+  kind: NodeKind;
+  name: string;
+  /** Path relative to Snapshot.rootDir (for external: the module specifier). */
+  filePath: string;
   /** Calls to libraries' functions (`queryOptions(…)`, `clsx(…)`, `zod.object(…)`): name, package, line. Libraries' hooks are in `hooksUsed`. */
   libraryCalls?: { name: string; lib: NodeId; line?: number }[];
   /** Calls to an API it makes itself (not through what it calls): the call graph's leaves. */
@@ -274,8 +286,8 @@ export interface GraphNode {
   queries?: QueryUse[];
   /** React Query keys it invalidates / refetches / resets (a key matches every query it prefixes). */
   invalidatesQueries?: string[][];
-  /** Middleware modules: their `config.matcher` (none → it runs on every route). */
-  middleware?: { matchers: MiddlewareMatcher[] };
+  /** Next.js only: request-time APIs, "use cache", tag invalidation, middleware matchers. */
+  next?: NextNodeInfo;
   /** Route nodes (`kind: "route"`). */
   route?: RouteInfo;
   /** Where this declaration navigates / sends requests (matched to routes where possible). */

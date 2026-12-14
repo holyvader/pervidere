@@ -1,5 +1,5 @@
 {
- "schemaVersion": 3,
+ "schemaVersion": 4,
  "entry": ".",
  "framework": "next-app",
  "frameworks": [
@@ -117,9 +117,11 @@
     ],
     "returnHash": "lxfjl5ck5n04"
    },
-   "dynamicApis": [
-    "searchParams"
-   ],
+   "next": {
+    "dynamicApis": [
+     "searchParams"
+    ]
+   },
    "renderTree": [
     {
      "tag": "section",
@@ -1565,11 +1567,13 @@
      "layout": "app/layout.tsx",
      "page": "app/page.tsx"
     },
-    "rendering": {
-     "mode": "static",
-     "reasons": [
-      "no request-time data: prerendered at build"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "reasons": [
+       "no request-time data: prerendered at build"
+      ]
+     }
     }
    }
   },
@@ -1588,11 +1592,13 @@
      "page": "app/dashboard/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "searchParams in DashboardPage (app/dashboard/page.tsx)"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "searchParams in DashboardPage (app/dashboard/page.tsx)"
+      ]
+     }
     }
    }
   }

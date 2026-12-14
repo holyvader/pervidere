@@ -63,7 +63,7 @@ function fingerprint(n: GraphNode): string {
   if (n.kind === "external") return "";
   if (n.kind === "route" && n.route) {
     const r = n.route;
-    return JSON.stringify([r.url, r.kind, r.methods, r.rendering?.mode, r.rendering?.revalidate, r.rendering?.blocking, r.middleware?.id]);
+    return JSON.stringify([r.url, r.kind, r.methods, r.next?.rendering?.mode, r.next?.rendering?.revalidate, r.next?.rendering?.blocking, r.next?.middleware?.id]);
   }
   // old snapshots without hashes: what's recorded about the declaration
   const source = n.hash ?? JSON.stringify([n.props, n.signature, n.typeText, n.renderTree?.length, n.hooksUsed?.length]);

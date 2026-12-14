@@ -1,5 +1,5 @@
 {
- "schemaVersion": 3,
+ "schemaVersion": 4,
  "entry": ".",
  "framework": "next-app",
  "frameworks": [
@@ -384,9 +384,6 @@
     "params": [],
     "returnHash": "1ran3fh318q8l"
    },
-   "dynamicApis": [
-    "fetch (no-store)"
-   ],
    "apiCalls": [
     {
      "via": "fetch",
@@ -395,6 +392,11 @@
      "line": 1
     }
    ],
+   "next": {
+    "dynamicApis": [
+     "fetch (no-store)"
+    ]
+   },
    "renderTree": [
     {
      "tag": "p",
@@ -446,9 +448,6 @@
     "params": [],
     "returnHash": "1ran3fh318q8l"
    },
-   "dynamicApis": [
-    "fetch()"
-   ],
    "apiCalls": [
     {
      "via": "fetch",
@@ -457,6 +456,11 @@
      "line": 2
     }
    ],
+   "next": {
+    "dynamicApis": [
+     "fetch()"
+    ]
+   },
    "renderTree": [
     {
      "tag": "p",
@@ -646,9 +650,11 @@
     ],
     "returnHash": "2zw3zjdsaers6"
    },
-   "dynamicApis": [
-    "searchParams"
-   ],
+   "next": {
+    "dynamicApis": [
+     "searchParams"
+    ]
+   },
    "renderTree": [
     {
      "tag": "p",
@@ -829,9 +835,11 @@
     "params": [],
     "returnHash": "3vzkynrueshid"
    },
-   "dynamicApis": [
-    "cookies()"
-   ],
+   "next": {
+    "dynamicApis": [
+     "cookies()"
+    ]
+   },
    "libraryCalls": [
     {
      "name": "cookies",
@@ -902,9 +910,11 @@
    "signature": {
     "params": []
    },
-   "dynamicApis": [
-    "cookies()"
-   ],
+   "next": {
+    "dynamicApis": [
+     "cookies()"
+    ]
+   },
    "libraryCalls": [
     {
      "name": "cookies",
@@ -929,11 +939,13 @@
      "layout": "app/layout.tsx",
      "page": "app/page.tsx"
     },
-    "rendering": {
-     "mode": "static",
-     "reasons": [
-      "no request-time data: prerendered at build"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "reasons": [
+       "no request-time data: prerendered at build"
+      ]
+     }
     }
    }
   },
@@ -952,11 +964,13 @@
      "page": "app/account/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "cookies() in UserName (components/UserName.tsx)"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "cookies() in UserName (components/UserName.tsx)"
+      ]
+     }
     }
    }
   },
@@ -976,11 +990,13 @@
      "page": "app/admin/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "export const dynamic = \"force-dynamic\""
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "export const dynamic = \"force-dynamic\""
+      ]
+     }
     }
    }
   },
@@ -1002,11 +1018,13 @@
      "GET"
     ],
     "parent": "route:/",
-    "rendering": {
-     "mode": "static",
-     "reasons": [
-      "export const dynamic = \"force-static\""
-     ]
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "reasons": [
+       "export const dynamic = \"force-static\""
+      ]
+     }
     }
    }
   },
@@ -1028,11 +1046,13 @@
      "GET"
     ],
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "route handlers run on every request by default"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "route handlers run on every request by default"
+      ]
+     }
     }
    }
   },
@@ -1051,11 +1071,13 @@
      "page": "app/live/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "fetch (no-store) in Live (app/live/page.tsx)"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "fetch (no-store) in Live (app/live/page.tsx)"
+      ]
+     }
     }
    }
   },
@@ -1074,12 +1096,14 @@
      "page": "app/news/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "static",
-     "revalidate": 60,
-     "reasons": [
-      "revalidates every 60s (ISR)"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "revalidate": 60,
+      "reasons": [
+       "revalidates every 60s (ISR)"
+      ]
+     }
     }
    }
   },
@@ -1100,11 +1124,13 @@
      "page": "app/posts/[slug]/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "ssg",
-     "reasons": [
-      "prerendered for generateStaticParams ([slug])"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "ssg",
+      "reasons": [
+       "prerendered for generateStaticParams ([slug])"
+      ]
+     }
     }
    }
   },
@@ -1123,11 +1149,13 @@
      "page": "app/search/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "searchParams in Search (app/search/page.tsx)"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "searchParams in Search (app/search/page.tsx)"
+      ]
+     }
     }
    }
   }

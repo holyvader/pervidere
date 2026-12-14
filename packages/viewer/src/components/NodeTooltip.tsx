@@ -244,11 +244,11 @@ function GenericsSection({ n }: { n: GraphNode }) {
 function content(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
   return (
     <>
-      {n.cache && (
+      {n.next?.cache && (
         <Section label="Cache">
           <div className="rae-tip__code">
-            <Tok k="keyword">{cacheLabel(n.cache)}</Tok>
-            {n.cache.tags?.length ? <Tok k="punct">{` · tags ${n.cache.tags.join(", ")}`}</Tok> : null}
+            <Tok k="keyword">{cacheLabel(n.next?.cache)}</Tok>
+            {n.next?.cache.tags?.length ? <Tok k="punct">{` · tags ${n.next?.cache.tags.join(", ")}`}</Tok> : null}
           </div>
         </Section>
       )}
@@ -328,13 +328,13 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
         </>
       );
     case "module": {
-      if (n.middleware) {
+      if (n.next?.middleware) {
         const ran = out.filter((e) => e.kind === "runsBefore").length;
         return (
           <>
             <Section label="Matcher">
               <div className="rae-tip__code">
-                {n.middleware.matchers.length ? n.middleware.matchers.map((m, i) => (
+                {n.next?.middleware.matchers.length ? n.next?.middleware.matchers.map((m, i) => (
                   <div key={i}>
                     <Tok k="value">{m.source}</Tok>
                   </div>
@@ -383,11 +383,11 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
               <Tok k="value">{r.url}</Tok>
             </div>
           </Section>
-          {r.rendering && (
+          {r.next?.rendering && (
             <Section label="Rendering">
               <div className="rae-tip__code">
-                <Tok k="keyword">{renderingLabel(r.rendering)}</Tok>
-                <Tok k="punct"> — {r.rendering.reasons[0]}</Tok>
+                <Tok k="keyword">{renderingLabel(r.next?.rendering)}</Tok>
+                <Tok k="punct"> — {r.next?.rendering.reasons[0]}</Tok>
               </div>
             </Section>
           )}
@@ -399,12 +399,12 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
           <Section label="Files">
             <Chips items={files.map(([role]) => ({ text: role, color: "kind.route.solid" }))} />
           </Section>
-          {r.middleware && (
+          {r.next?.middleware && (
             <Section label="Middleware">
               <div className="rae-tip__code">
-                <Tok k="name">{s.nodes[r.middleware.id]?.name ?? r.middleware.id}</Tok>
+                <Tok k="name">{s.nodes[r.next?.middleware.id]?.name ?? r.next?.middleware.id}</Tok>
                 <Tok k="punct"> · </Tok>
-                <Tok k="value">{r.middleware.matcher ?? "every route"}</Tok>
+                <Tok k="value">{r.next?.middleware.matcher ?? "every route"}</Tok>
               </div>
             </Section>
           )}

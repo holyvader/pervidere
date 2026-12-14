@@ -15,6 +15,27 @@ export const nextExtract: ExtractHooks = {
     const config = segmentConfigOf(decl);
     if (config) out.segmentConfig = { ...out.segmentConfig, ...config };
   },
+  navigation(n, add, pathOf) {
+    if (n.type === "JSXOpeningElement") {
+      const tag = n.name?.type === "JSXIdentifier" ? n.name.name : n.name?.type === "JSXMemberExpression" ? n.name.property?.name : undefined;
+      if (tag !== "Link" && tag !== "NextLink") return;
+      const href = n.attributes?.find((a: N) => a.type === "JSXAttribute" && a.name?.name === "href");
+      const v = href?.value;
+      add("link", v?.type === "JSXExpressionContainer" ? pathOf(v.expression) : pathOf(v));
+    } else if (n.type === "CallExpression") {
+      const callee = unwrap(n.callee);
+      const name = callee?.type === "MemberExpression" ? callee.property?.name : callee?.name;
+      const arg = n.arguments?.[0];
+      const owner = callee?.type === "MemberExpression" ? unwrap(callee.object)?.name : undefined;
+      // middleware: NextResponse.redirect(new URL("/x", request.url)) / rewrite(…)
+      const urlArg = unwrap(arg)?.type === "NewExpression" && unwrap(arg).callee?.name === "URL" ? unwrap(arg).arguments?.[0] : arg;
+      if (owner === "NextResponse" && (name === "redirect" || name === "rewrite")) add(name, pathOf(urlArg));
+      else if (callee?.type === "MemberExpression" && (name === "push" || name === "replace")) add(name, pathOf(arg));
+      else if (name === "redirect" || name === "permanentRedirect") add("redirect", pathOf(arg));
+      else if (name === "revalidatePath") add("revalidate", pathOf(arg));
+    }
+  },
+  dynamicImport: (callee) => (callee === "dynamic" || callee === "loadable" ? "next-dynamic" : undefined),
   declBody(body, fn, decl, { src }) {
     const dyn = dynamicApisIn(body, (n, max) => src.slice(n, max));
     const cache = cacheCallsIn(body, (n, max) => src.slice(n, max));

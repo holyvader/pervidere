@@ -1,8 +1,9 @@
+import type { ImportType, Navigation } from "@rae/schema";
 import type { DeclExtract, DeclKind, FileExtract, RawJsxNode, RawRef } from "../extract/types.ts";
 import type { N, SourceText } from "../extract/util.ts";
 import { dataExtract } from "./data/extract.ts";
 import { nextExtract } from "./next/extract.ts";
-import { reactComponents } from "./react/extract.ts";
+import { reactComponents, reactExtract } from "./react/extract.ts";
 import { tanstackRouterExtract } from "./tanstack-router/extract.ts";
 
 /*
@@ -24,10 +25,20 @@ export interface ExtractHooks {
   moduleVar?(name: string, init: N, out: FileExtract, t: ExtractTools): boolean;
   /** A declaration's body (`fn`: the function, for its parameters), after the core read it. */
   declBody?(body: N, fn: N | undefined, decl: DeclExtract, t: ExtractTools): void;
+  /**
+   * Where code sends the user or a request: called for every node of a declaration's body (one walk
+   * for all adapters). `add` a navigation; `pathOf` reads an in-app path as written ("/blog/[…]"), or
+   * undefined.
+   */
+  navigation?(n: N, add: (via: Navigation["via"], href: string | undefined) => void, pathOf: (e: N) => string | undefined): void;
+  /** The import type of `import()` inside a call to this function (`lazy` → "lazy", `dynamic` → "next-dynamic"). */
+  dynamicImport?(callee: string): ImportType | undefined;
+  /** The whole file, once, after the core read it (a route config file). */
+  program?(program: N, out: FileExtract, t: ExtractTools): void;
 }
 
 /** In a fixed order (decl fields are filled in it). */
-export const EXTRACT_HOOKS: ExtractHooks[] = [dataExtract, nextExtract, tanstackRouterExtract];
+export const EXTRACT_HOOKS: ExtractHooks[] = [dataExtract, nextExtract, tanstackRouterExtract, reactExtract];
 
 /** Something at module level that may be a declaration: a function, a class, an object of functions, or a component a factory makes. */
 export interface DeclCandidate {

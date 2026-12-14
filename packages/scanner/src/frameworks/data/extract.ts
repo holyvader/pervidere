@@ -9,6 +9,12 @@ import type { ExtractHooks } from "../extract.ts";
  */
 export const dataExtract: ExtractHooks = {
   id: "data",
+  navigation(n, add, pathOf) {
+    if (n.type !== "CallExpression") return;
+    const callee = unwrap(n.callee);
+    const name = callee?.type === "MemberExpression" ? callee.property?.name : callee?.name;
+    if (name === "fetch") add("fetch", pathOf(n.arguments?.[0]));
+  },
   declBody(body, _fn, decl, { src }) {
     const data = dataCallsIn(body, src);
     if (data.apiCalls.length) decl.apiCalls = data.apiCalls;

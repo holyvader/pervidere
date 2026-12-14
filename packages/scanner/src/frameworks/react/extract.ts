@@ -1,6 +1,6 @@
 import type { DeclKind, RawJsxNode, RawRef } from "../../extract/types.ts";
 import { calleeName, containsJsx, HOOK_RE, isFunction, type N, type SourceText, unwrap, walk } from "../../extract/util.ts";
-import type { ComponentModel, ComponentSession, DeclCandidate } from "../extract.ts";
+import type { ComponentModel, ComponentSession, DeclCandidate, ExtractHooks } from "../extract.ts";
 import { JsxAnalyzer } from "./jsx.ts";
 
 /*
@@ -151,3 +151,15 @@ function session(src: SourceText): ComponentSession {
 }
 
 export const reactComponents: ComponentModel = { id: "react", session };
+
+/** React's own navigation and lazy imports: `<a href="/x">`, `lazy(() => import("./X"))`. */
+export const reactExtract: ExtractHooks = {
+  id: "react",
+  navigation(n, add, pathOf) {
+    if (n.type !== "JSXOpeningElement" || n.name?.type !== "JSXIdentifier" || n.name.name !== "a") return;
+    const href = n.attributes?.find((a: N) => a.type === "JSXAttribute" && a.name?.name === "href");
+    const v = href?.value;
+    add("link", v?.type === "JSXExpressionContainer" ? pathOf(v.expression) : pathOf(v));
+  },
+  dynamicImport: (callee) => (callee === "lazy" ? "lazy" : undefined),
+};

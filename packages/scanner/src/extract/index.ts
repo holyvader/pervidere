@@ -143,26 +143,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     const add = (via: Navigation["via"], href: string | undefined) => {
       if (href) found.set(`${via}\0${href}`, { via, href });
     };
+    const readers = EXTRACT_HOOKS.filter((h) => h.navigation);
     walk(root, (n) => {
-      if (n.type === "JSXOpeningElement") {
-        const tag = n.name?.type === "JSXIdentifier" ? n.name.name : n.name?.type === "JSXMemberExpression" ? n.name.property?.name : undefined;
-        if (tag !== "Link" && tag !== "a" && tag !== "NextLink") return;
-        const href = n.attributes?.find((a: N) => a.type === "JSXAttribute" && a.name?.name === "href");
-        const v = href?.value;
-        add("link", v?.type === "JSXExpressionContainer" ? pathOf(v.expression) : pathOf(v));
-      } else if (n.type === "CallExpression") {
-        const callee = unwrap(n.callee);
-        const name = callee?.type === "MemberExpression" ? callee.property?.name : callee?.name;
-        const arg = n.arguments?.[0];
-        const owner = callee?.type === "MemberExpression" ? unwrap(callee.object)?.name : undefined;
-        // middleware: NextResponse.redirect(new URL("/x", request.url)) / rewrite(…)
-        const urlArg = unwrap(arg)?.type === "NewExpression" && unwrap(arg).callee?.name === "URL" ? unwrap(arg).arguments?.[0] : arg;
-        if (owner === "NextResponse" && (name === "redirect" || name === "rewrite")) add(name, pathOf(urlArg));
-        else if (callee?.type === "MemberExpression" && (name === "push" || name === "replace")) add(name, pathOf(arg));
-        else if (name === "redirect" || name === "permanentRedirect") add("redirect", pathOf(arg));
-        else if (name === "revalidatePath") add("revalidate", pathOf(arg));
-        else if (name === "fetch") add("fetch", pathOf(arg));
-      }
+      for (const h of readers) h.navigation!(n, add, pathOf);
     });
     return [...found.values()];
   };
@@ -363,8 +346,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       if (a.type === "CallExpression" && a !== n) {
         const callee = unwrap(a.callee);
         const name = callee?.type === "MemberExpression" ? callee.property?.name : callee?.name;
-        if (name === "lazy") type = "lazy";
-        else if (name === "dynamic" || name === "loadable") type = "next-dynamic";
+        const t = name ? EXTRACT_HOOKS.map((h) => h.dynamicImport?.(name)).find(Boolean) : undefined;
+        if (t) type = t;
         else continue;
         const decl = anc[i - 1];
         if (decl?.type === "VariableDeclarator" && decl.id?.type === "Identifier") bindTo = decl.id.name;
@@ -811,6 +794,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       out.moduleRenders = r.renders;
     }
   }
+
+  for (const h of EXTRACT_HOOKS) h.program?.(program, out, tools);
 
   // ---- resolve imports ----------------------------------------------------------------------
   for (const imp of out.imports) imp.resolved = resolve(absPath, imp.specifier);

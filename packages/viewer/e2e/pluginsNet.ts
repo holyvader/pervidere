@@ -724,7 +724,10 @@ async function jiraSection() {
     if (!(await space().isVisible())) await jiraItem().click();
     return until(() => page.getByText(text, { exact: false }).first().isVisible());
   };
+  const jiraTabsSaved = () => page.evaluate(() => /"row":"ACME-/.test(localStorage.getItem("rae.pluginTabs") ?? ""));
+  check(await jiraTabsSaved(), "N2 setup: a Jira ticket tab is open (saved in rae.pluginTabs)");
   check(await viaDialog("nosite.atlassian.net", "No Jira site at nosite.atlassian.net"), "AC 28 a wrong site: No Jira site at nosite.atlassian.net");
+  check(await until(async () => !(await jiraTabsSaved())), "impl review N2 another site closes the old site's ticket tabs (none saved any more)");
   check(await viaDialog("https://moved.atlassian.net/", "moved.atlassian.net sent a redirect"), "AC 12 a moved site: moved.atlassian.net sent a redirect");
   check(await viaDialog("inside.atlassian.net", "resolves to a private address"), "AC 12 inside.atlassian.net is refused before transport (private address)");
   check(!(await jiraLog()).some((e) => e.host === "inside.atlassian.net"), "AC 12 … the fake never saw it");

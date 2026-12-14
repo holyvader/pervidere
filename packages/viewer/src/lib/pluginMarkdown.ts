@@ -6,7 +6,7 @@ import MarkdownIt from "markdown-it";
  * linkify: raw HTML stays text), plus two rules. Images never load: each becomes a placeholder
  * "Image: <alt>" (a link to the image when its host passes the plugin's link rule). Links open in the
  * browser only when their host is in the plugin's `links` / `network.hosts` (A1); any other link is
- * plain text followed by its URL, never clickable. Unit-tested in test/pluginMarkdown.test.ts.
+ * plain text followed by its URL, never clickable. Unit-tested in test/pluginViews.test.ts.
  */
 
 const md = new MarkdownIt({ html: false, linkify: true });

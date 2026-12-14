@@ -28,6 +28,10 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - Plugin network (`/api/plugins/fetch`, scanner/src/pluginNet.ts) resolves once, blocks private /
   loopback / link-local / mapped addresses, pins the checked address for the socket (the name stays
   for SNI and Host) and never follows redirects; checked under Bun and Node (test/pluginTransport).
+  A Bun-hosted `https.createServer` never calls `SNICallback` (sni stays null), so SNI can't be asserted
+  with a Bun test server: test/tlsProbe.ts gives the server a cert for `example.test` only (test CA
+  through the injectable `ca`) and asserts success on the pinned address and `ERR_TLS_CERT_ALTNAME_INVALID`
+  for another name — that proves the name went out as SNI.
   Plugin secrets live in the OS keychain through `Bun.secrets` (service `dev.rae.explorer.plugins`,
   `<plugin>/<secret>`), with a 0600 index of names/bindings in `<data>/plugin-secrets.json`; on a
   keychain platform error they are kept for the session only. `RAE_FAKE_NET=1` / `RAE_FAKE_KEYCHAIN=1`

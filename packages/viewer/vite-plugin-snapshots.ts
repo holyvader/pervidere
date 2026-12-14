@@ -61,6 +61,21 @@ function json(res: ServerResponse, status: number, body: unknown) {
 }
 
 /**
+ * An async connect handler whose exception answers 500, as Bun's `fetch` does in the desktop server
+ * (code review S9): a rejected promise in a middleware would leave the request hanging, and could
+ * end the dev server as an unhandled rejection.
+ */
+export function guarded<Req extends IncomingMessage, Res extends ServerResponse>(handler: (req: Req, res: Res, next: () => void) => Promise<unknown>) {
+  return (req: Req, res: Res, next: () => void) => {
+    handler(req, res, next).catch((e: unknown) => {
+      if (res.headersSent || res.writableEnded) return;
+      res.setHeader("Cache-Control", "no-store");
+      json(res, 500, { error: String((e as Error)?.message ?? e).slice(0, 200) });
+    });
+  };
+}
+
+/**
  * Serves scanner snapshots during dev:
  *   GET /api/snapshots        → index (newest first)
  *   GET /api/snapshots/:file  → snapshot JSON
@@ -291,7 +306,12 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
               body = undefined;
             }
           }
-          const r = await gitBranchRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, threadsCtx);
+          let r: { status: number; body: unknown };
+          try {
+            r = await gitBranchRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, threadsCtx);
+          } catch (e) {
+            r = { status: 500, body: { error: String((e as Error)?.message ?? e).slice(0, 200) } };
+          }
           res.setHeader("Cache-Control", "no-store");
           return json(res, r.status, r.body);
         }
@@ -625,23 +645,26 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       });
 
       // Plugins (scanner/src/plugins.ts): the same routes as the desktop app's server
-      server.middlewares.use("/api/plugins", async (req, res) => {
-        const url = new URL(req.url ?? "/", "http://localhost");
-        let body: unknown;
-        if (req.method === "POST") {
-          // capped before parsing (A15)
-          try {
-            body = JSON.parse(await readBody(req, pluginsBodyMax(url.pathname)));
-          } catch (e) {
-            res.setHeader("Cache-Control", "no-store");
-            if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
-            body = undefined;
+      server.middlewares.use(
+        "/api/plugins",
+        guarded(async (req, res) => {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          let body: unknown;
+          if (req.method === "POST") {
+            // capped before parsing (A15)
+            try {
+              body = JSON.parse(await readBody(req, pluginsBodyMax(url.pathname)));
+            } catch (e) {
+              res.setHeader("Cache-Control", "no-store");
+              if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+              body = undefined;
+            }
           }
-        }
-        const r = await pluginsApi(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, pluginsCtx, req.headers["content-type"] ?? "", body);
-        res.setHeader("Cache-Control", "no-store");
-        return json(res, r.status, r.body);
-      });
+          const r = await pluginsApi(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, pluginsCtx, req.headers["content-type"] ?? "", body);
+          res.setHeader("Cache-Control", "no-store");
+          return json(res, r.status, r.body);
+        }),
+      );
 
       server.middlewares.use("/api/fs", (req, res) => {
         const q = new URL(req.url ?? "/", "http://x").searchParams.get("path");

@@ -153,7 +153,7 @@ const many = (n: number) => Array.from({ length: n }, (_, i) => ({ author: i % 2
 export const FAKE_JIRA_ISSUES: FakeIssue[] = [
   {
     key: "ACME-101",
-    summary: "Fix login redirect after session timeout",
+    summary: "Fix login redirect",
     status: status("In Review", "indeterminate"),
     assignee: BART,
     reporter: DANA,

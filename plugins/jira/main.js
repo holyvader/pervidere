@@ -1,1 +1,567 @@
-// placeholder
+// Jira Cloud for React App Explorer (host API v2). Lists issues in a side view with filters, opens one
+// in a ticket tab, and creates a branch or starts a Claude thread from it. The site, the email and the
+// API token are typed in the app's own dialog; this code never sees the email or the token: requests
+// name the secret ("api-token") and the app's server adds the Basic header, only for the saved site.
+// Read only: every request is a GET. Calm: one round per user action (start, Refresh, a filter pick,
+// opening a ticket); no polling, no retry.
+
+const VIEW = "issues";
+const SECRET = "api-token";
+const LIST_FIELDS = "summary,status,issuetype,priority,project,assignee,reporter";
+const ISSUE_FIELDS = "summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated";
+/** Jira's three status categories, in the list's order (A13, J7, J11). */
+const CATS = {
+  indeterminate: { name: "In Progress", icon: "issues", tone: "warning" },
+  new: { name: "To Do", icon: "circle", tone: "default" },
+  done: { name: "Done", icon: "check", tone: "success" },
+};
+const ORDER = ["indeterminate", "new", "done"];
+const DEFAULTS = { assignee: "me", author: "anyone", status: "open" };
+const STATUS = [
+  ["open", "Open"],
+  ["new", "To Do"],
+  ["indeterminate", "In Progress"],
+  ["done", "Done"],
+  ["any", "Any status"],
+];
+/** An issue key, before it goes into a row id, a REST path, a /browse/ URL or a branch name (A11). */
+const KEY_RE = /^[A-Z][A-Z0-9_]+-[1-9][0-9]*$/;
+/** An accountId, before it goes into JQL (no injection from saved filter values). */
+const ACCOUNT_RE = /^[A-Za-z0-9:_-]{1,128}$/;
+
+let values = { ...DEFAULTS };
+let people = [];
+let peopleKnown = false;
+let me = null;
+let site = null;
+/** key → what we know of the issue: summary, url, description (Markdown, once opened). */
+const known = new Map();
+let running = false;
+let queued = null;
+let last = { rows: [] };
+
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+const catOf = (status) => {
+  const k = status && status.statusCategory && status.statusCategory.key;
+  return CATS[k] ? k : "new";
+};
+const look = (status) => CATS[catOf(status)];
+const browse = (key) => `https://${site}/browse/${key}`;
+
+// ── JQL (spec §3.3) ──────────────────────────────────────────────────────────────────────────────
+
+/** The JQL for the chosen options, and whether it had no clause (then it is bounded to the last year). */
+function jqlOf(v) {
+  const c = [];
+  const person = (x) => (typeof x === "string" && x.startsWith("u:") && ACCOUNT_RE.test(x.slice(2)) ? `"${x.slice(2)}"` : null);
+  if (v.assignee === "me") c.push("assignee = currentUser()");
+  else if (v.assignee === "unassigned") c.push("assignee is EMPTY");
+  else if (person(v.assignee)) c.push(`assignee = ${person(v.assignee)}`);
+  if (v.author === "me") c.push("reporter = currentUser()");
+  else if (person(v.author)) c.push(`reporter = ${person(v.author)}`);
+  if (v.status === "open") c.push("statusCategory != Done");
+  else if (v.status === "new") c.push('statusCategory = "To Do"');
+  else if (v.status === "indeterminate") c.push('statusCategory = "In Progress"');
+  else if (v.status === "done") c.push("statusCategory = Done");
+  const bounded = !c.length;
+  // an unbounded JQL (nothing before ORDER BY) is refused by Jira with a 400
+  if (bounded) c.push("updated >= -365d");
+  return { jql: `${c.join(" AND ")} ORDER BY updated DESC`, bounded };
+}
+const searchPath = (jql) => `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=50&fields=${LIST_FIELDS}`;
+
+function filters() {
+  const ppl = people.map((p) => ({ id: "u:" + p.accountId, label: p.displayName, group: "People" }));
+  return [
+    { id: "assignee", label: "Assignee", value: values.assignee, default: DEFAULTS.assignee, options: [{ id: "me", label: "Me" }, { id: "unassigned", label: "Unassigned" }, { id: "anyone", label: "Anyone" }, ...ppl] },
+    { id: "author", label: "Author", value: values.author, default: DEFAULTS.author, options: [{ id: "me", label: "Me" }, { id: "anyone", label: "Anyone" }, ...ppl] },
+    { id: "status", label: "Status", value: values.status, default: DEFAULTS.status, options: STATUS.map(([id, label]) => ({ id, label })) },
+  ];
+}
+const atDefaults = () => Object.keys(DEFAULTS).every((k) => values[k] === DEFAULTS[k]);
+/** Saved or picked choices that aren't offered fall back to the defaults (a person is kept until people are known, if the id is safe). */
+function clean(v) {
+  const out = { ...DEFAULTS };
+  for (const f of filters()) {
+    const x = v && v[f.id];
+    if (typeof x !== "string") continue;
+    if (f.options.some((o) => o.id === x) || (!peopleKnown && x.startsWith("u:") && ACCOUNT_RE.test(x.slice(2)))) out[f.id] = x;
+  }
+  return out;
+}
+
+/** People to filter by: active Atlassian accounts (not apps, not inactive), plus anyone seen on loaded issues, minus me; ≤ 50 (J10). */
+function mergePeople(listed, issues) {
+  const by = new Map(people.map((p) => [p.accountId, p]));
+  const add = (u) => {
+    if (u && typeof u.accountId === "string" && ACCOUNT_RE.test(u.accountId) && typeof u.displayName === "string" && u.displayName && (!me || u.accountId !== me.accountId)) by.set(u.accountId, { accountId: u.accountId, displayName: u.displayName });
+  };
+  for (const u of listed || []) if (u && u.active !== false && (u.accountType === undefined || u.accountType === "atlassian")) add(u);
+  for (const i of issues || []) {
+    add(i.fields && i.fields.assignee);
+    add(i.fields && i.fields.reporter);
+  }
+  people = [...by.values()].sort((a, b) => a.displayName.localeCompare(b.displayName)).slice(0, 50);
+}
+
+// ── Requests and their errors (spec §3.3, A10, design §5) ────────────────────────────────────────
+
+const connect = () => ({ title: "Connect Jira", description: "Enter your Jira site, email and an API token.", action: "connect" });
+const unreachable = { title: "Couldn't reach Jira", description: "Check your connection, then refresh.", action: "refresh" };
+
+/** One GET on the saved site: `{ res, body }` or `{ fail }` (the app's error code). */
+async function get(path) {
+  if (!site) return { fail: { code: "no_secret" } };
+  try {
+    const res = await rae.net.fetch(`https://${site}${path}`, { secret: SECRET });
+    let body;
+    try {
+      body = JSON.parse(res.body);
+    } catch {
+      body = undefined;
+    }
+    return { res, body };
+  } catch (e) {
+    return { fail: e || { code: "network" } };
+  }
+}
+
+/** A reply as a view message, or null when it is fine. `where`: myself, search or issue (its key). */
+function messageOf(r, where) {
+  if (r.fail) {
+    const code = r.fail.code;
+    if (code === "no_secret") return connect();
+    if (code === "redirect") return { title: `${site} sent a redirect`, description: "The site may have been renamed. Check the site address.", action: "connect" };
+    if (code === "network" || code === "timeout") return unreachable;
+    if (code === "denied" || code === "blocked") return { title: "Couldn't reach Jira", description: cut(String(r.fail.message || code), 120), action: "refresh" };
+    return { title: "Couldn't load your issues", description: cut(String(r.fail.message || code), 120), action: "refresh" };
+  }
+  const { res, body } = r;
+  if (res.status === 401) return { title: "Jira didn't accept the email or token", description: 'The token may be wrong, expired (they last up to a year) or made "with scopes". Create one without scopes and set it again.', action: "connect" };
+  if (res.status === 403 && /AUTHENTICATION_DENIED/i.test(res.headers["x-seraph-loginreason"] || "")) return { title: "Jira asks for a CAPTCHA", description: "Sign in to Jira in the browser once, then refresh.", action: "refresh" };
+  if (res.status === 429) {
+    const s = Number(res.headers["retry-after"]);
+    return { title: "Jira's rate limit was reached", description: s > 0 ? `Try again in ${s} s.` : "Try again in a few minutes." };
+  }
+  if (where === "myself" && (res.status === 404 || !body || typeof body !== "object")) return { title: `No Jira site at ${site}`, description: "Check the site address.", action: "connect" };
+  if (where === "search" && res.status === 403) return { title: "You can't see these issues", description: "Your Jira account doesn't have access. Ask a Jira admin, then refresh.", action: "refresh" };
+  if (where === "search" && res.status === 400) {
+    const first = body && Array.isArray(body.errorMessages) && typeof body.errorMessages[0] === "string" ? body.errorMessages[0] : "Jira answered 400.";
+    return { title: "Jira refused the search", description: cut(first, 120), action: "@resetFilters" };
+  }
+  if (where !== "myself" && where !== "search" && res.status === 404) return { title: `${where} wasn't found`, description: "It may have been deleted, or you can't see it." };
+  if (res.status < 200 || res.status >= 300 || !body || typeof body !== "object") return { title: "Couldn't load your issues", description: cut((body && Array.isArray(body.errorMessages) && body.errorMessages[0]) || `Jira answered ${res.status}`, 120), action: "refresh" };
+  return null;
+}
+
+async function show(state) {
+  last = state;
+  await rae.views.set(VIEW, state);
+}
+
+function rowsOf(issues, more, bounded) {
+  const groups = new Map();
+  for (const i of issues) {
+    const c = catOf(i.fields.status);
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c).push(i);
+  }
+  const rows = [];
+  for (const c of ORDER) {
+    const list = groups.get(c);
+    if (!list) continue;
+    const l = CATS[c];
+    rows.push({
+      id: "g:" + c,
+      label: `${l.name} · ${list.length}`,
+      icon: l.icon,
+      tone: l.tone,
+      expanded: true,
+      children: list.map((i) => ({ id: i.key, label: `${i.key} ${i.fields.summary || ""}`.trim(), description: (i.fields.status && i.fields.status.name) || l.name, icon: l.icon, tone: l.tone, url: browse(i.key), actions: ["branch", "thread"] })),
+    });
+  }
+  if (more) rows.push({ id: "more", label: "Showing the 50 most recently updated", icon: "list", tone: "muted" });
+  if (bounded) rows.push({ id: "year", label: "Issues updated in the last year", icon: "list", tone: "muted" });
+  return rows;
+}
+
+/** The list: on start, Refresh (myself + people + search, A10: myself decides first) and filter picks (the search only). */
+async function refresh(full) {
+  if (running) {
+    queued = { full: full || (queued && queued.full) };
+    return;
+  }
+  running = true;
+  try {
+    site = await rae.secrets.host(SECRET);
+    if (!site || !(await rae.secrets.has(SECRET))) return void (await show({ message: connect() }));
+    const asked = JSON.stringify(values);
+    const all = full || !me;
+    await show({ ...last, busy: true });
+    const { jql, bounded } = jqlOf(values);
+    const [mine, listed, found] = await Promise.all([all ? get("/rest/api/3/myself") : null, all ? get("/rest/api/3/users/search?maxResults=100") : null, get(searchPath(jql))]);
+    if (asked !== JSON.stringify(values) && queued) return;
+    // "Reset filters" needs the filter strip, so a refused search always shows it
+    const withFilters = (m) => ({ ...(peopleKnown || m.action === "@resetFilters" ? { filters: filters() } : {}), message: m });
+    if (mine) {
+      const m = messageOf(mine, "myself");
+      if (m) return void (await show(withFilters(m)));
+      me = { accountId: mine.body.accountId, displayName: mine.body.displayName };
+    }
+    const m = messageOf(found, "search");
+    if (m) return void (await show(withFilters(m)));
+    const issues = (Array.isArray(found.body.issues) ? found.body.issues : []).filter((i) => i && typeof i.key === "string" && KEY_RE.test(i.key) && i.fields && typeof i.fields === "object");
+    // users/search may be refused (no "Browse users and groups"): people then come from the issues, silently
+    const ok = listed && !listed.fail && listed.res.status === 200 && Array.isArray(listed.body);
+    mergePeople(ok ? listed.body : [], issues);
+    if (all) peopleKnown = true;
+    const before = JSON.stringify(values);
+    values = clean(values);
+    for (const i of issues) known.set(i.key, { ...(known.get(i.key) || {}), key: i.key, summary: i.fields.summary || "", url: browse(i.key) });
+    // a choice fell back: these rows were fetched with the old one, so fetch again before showing any
+    if (before !== JSON.stringify(values)) return void (queued = { full: false });
+    if (!issues.length) await show({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is to do or in progress." } : { title: "No issues match these filters", description: "Try another person or status.", action: "@resetFilters" } });
+    else await show({ filters: filters(), rows: rowsOf(issues, typeof found.body.nextPageToken === "string" && !!found.body.nextPageToken, bounded) });
+  } catch (e) {
+    // never leave the view busy with Refresh off
+    const message = { title: "Couldn't show your issues", description: cut(String((e && e.message) || e), 120), action: "refresh" };
+    await show({ ...(peopleKnown ? { filters: filters() } : {}), message }).catch(() => show({ message }).catch(() => {}));
+  } finally {
+    running = false;
+    if (queued) {
+      const q = queued;
+      queued = null;
+      void refresh(q.full);
+    }
+  }
+}
+
+// ── ADF → Markdown (spec §3.4, A12, design §7) ───────────────────────────────────────────────────
+
+const MAX_DEPTH = 20;
+const INLINE = new Set(["text", "mention", "emoji", "hardBreak", "inlineCard", "date", "status", "mediaInline", "placeholder"]);
+const PANEL = { info: "Info", note: "Note", warning: "Warning", success: "Success", error: "Error", tip: "Tip" };
+const list = (x) => (Array.isArray(x) ? x : []);
+const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+/** Markdown's specials, escaped wherever text goes (raw HTML stays text in the app anyway). */
+const esc = (s) => String(s).replace(/[\\`*_[\]<>!~|#&]/g, "\\$&");
+/** A line that would read as a list, a heading underline or a numbered item: its first marker escaped. */
+const guardLines = (s) =>
+  s
+    .split("\n")
+    .map((l) => l.replace(/^\s+/, "").replace(/^([-+=])(?=\s|$)/, "\\$1").replace(/^(\d+)([.)])(?=\s|$)/, "$1\\$2"))
+    .join("\n");
+
+/** The text of a node and everything in it (unknown nodes, the depth cap, a broken document). */
+function textOf(n, d) {
+  if (!isObj(n) || d > 200) return "";
+  if (n.type === "text") return typeof n.text === "string" ? n.text : "";
+  if (n.type === "hardBreak") return "\n";
+  const a = isObj(n.attrs) ? n.attrs : {};
+  if (n.type === "mention") return mention(a);
+  if (n.type === "emoji") return String(a.text || a.shortName || "");
+  if (n.type === "date") return dateOf(a.timestamp);
+  if (n.type === "status") return String(a.text || "").toUpperCase();
+  if (typeof a.url === "string" && /Card$/.test(n.type)) return a.url;
+  const kids = list(n.content);
+  return kids.map((k) => textOf(k, d + 1)).join(kids.every((k) => isObj(k) && INLINE.has(k.type)) ? "" : " ");
+}
+const mention = (a) => "@" + String(a.text || "someone").replace(/^@+/, "");
+function dateOf(ts) {
+  const t = new Date(Number(ts));
+  return Number.isNaN(t.getTime()) ? "" : t.toISOString().slice(0, 10);
+}
+/** An https href, percent-encoded so it can't break out of `(…)`; anything else → null (text only). */
+function safeHref(href) {
+  if (typeof href !== "string" || href.length > 2048) return null;
+  try {
+    const u = new URL(href);
+    if (u.protocol !== "https:") return null;
+    return u.href.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/</g, "%3C").replace(/>/g, "%3E");
+  } catch {
+    return null;
+  }
+}
+const link = (text, href) => {
+  const h = safeHref(href);
+  return h ? `[${text || esc(h)}](${h})` : text || esc(String(href || ""));
+};
+/** The longest run of backticks in `s`, so a fence or code span is longer than anything inside. */
+const ticks = (s) => Math.max(0, ...(String(s).match(/`+/g) || []).map((m) => m.length));
+function codeSpan(s) {
+  const t = "`".repeat(ticks(s) + 1);
+  const pad = /^`|`$/.test(s) || /^ .* $/.test(s) ? " " : "";
+  return `${t}${pad}${s}${pad}${t}`;
+}
+
+function inline(nodes, d) {
+  let out = "";
+  for (const n of list(nodes)) {
+    if (!isObj(n)) continue;
+    const a = isObj(n.attrs) ? n.attrs : {};
+    if (d > MAX_DEPTH) out += esc(textOf(n, 0));
+    else if (n.type === "text") out += marked(typeof n.text === "string" ? n.text : "", list(n.marks));
+    else if (n.type === "hardBreak") out += "\\\n";
+    else if (n.type === "mention") out += esc(mention(a));
+    else if (n.type === "emoji") out += esc(a.text || a.shortName || "");
+    else if (n.type === "inlineCard") out += link("", a.url);
+    else if (n.type === "date") out += dateOf(a.timestamp);
+    else if (n.type === "status") out += codeSpan(String(a.text || "").toUpperCase());
+    else if (n.type === "mediaInline") out += `_Attachment: ${esc(a.alt || a.name || "file")}_`;
+    else out += esc(textOf(n, 0));
+  }
+  return out;
+}
+/** A text node with its marks: code first (nothing escaped inside), then strong, em, strike, link; other marks dropped. */
+function marked(text, marks) {
+  if (!text) return "";
+  const has = (t) => marks.find((m) => isObj(m) && m.type === t);
+  if (has("code")) return wrapLink(codeSpan(text), has("link"));
+  // emphasis needs its markers next to the text: spaces go outside
+  const [, lead, core, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+  if (!core) return text;
+  let s = esc(core);
+  if (has("strike")) s = `~~${s}~~`;
+  if (has("em")) s = `_${s}_`;
+  if (has("strong")) s = `**${s}**`;
+  return lead + wrapLink(s, has("link")) + trail;
+}
+const wrapLink = (s, m) => (m && isObj(m.attrs) ? link(s, m.attrs.href) : s);
+
+function blocks(nodes, d, sep = "\n\n") {
+  return list(nodes)
+    .map((n) => block(n, d))
+    .filter((b) => b !== "")
+    .join(sep);
+}
+const indent = (s, marker) => {
+  const pad = " ".repeat(marker.length);
+  return s
+    .split("\n")
+    .map((l, i) => (i ? (l ? pad + l : l) : marker + l))
+    .join("\n");
+};
+const quote = (s) =>
+  s
+    .split("\n")
+    .map((l) => (l ? `> ${l}` : ">"))
+    .join("\n");
+
+function block(n, d) {
+  if (!isObj(n)) return "";
+  if (d > MAX_DEPTH) return esc(textOf(n, 0));
+  const a = isObj(n.attrs) ? n.attrs : {};
+  switch (n.type) {
+    case "paragraph":
+      return guardLines(inline(n.content, d + 1));
+    case "heading": {
+      const level = Math.min(6, Math.max(1, Number(a.level) || 1));
+      return `${"#".repeat(level)} ${inline(n.content, d + 1).replace(/\\\n/g, " ")}`;
+    }
+    case "blockquote":
+      return quote(blocks(n.content, d + 1));
+    case "rule":
+      return "---";
+    case "bulletList":
+      return list(n.content)
+        .map((li) => indent(blocks(isObj(li) ? li.content : [], d + 2, "\n"), "- "))
+        .join("\n");
+    case "orderedList": {
+      const start = Math.max(0, Math.floor(Number(a.order) || 1));
+      return list(n.content)
+        .map((li, i) => indent(blocks(isObj(li) ? li.content : [], d + 2, "\n"), `${start + i}. `))
+        .join("\n");
+    }
+    case "taskList":
+      return list(n.content)
+        .map((it) => {
+          if (!isObj(it)) return "";
+          if (it.type === "taskList")
+            return block(it, d + 1)
+              .split("\n")
+              .map((l) => "  " + l)
+              .join("\n");
+          const done = isObj(it.attrs) && it.attrs.state === "DONE";
+          return indent(guardLines(inline(it.content, d + 2)), done ? "- [x] " : "- [ ] ");
+        })
+        .filter(Boolean)
+        .join("\n");
+    case "codeBlock": {
+      const text = list(n.content)
+        .map((t) => (isObj(t) && typeof t.text === "string" ? t.text : ""))
+        .join("");
+      const fence = "`".repeat(Math.max(3, ticks(text) + 1));
+      const lang = typeof a.language === "string" && /^[A-Za-z0-9_+-]{1,20}$/.test(a.language) ? a.language : "";
+      return `${fence}${lang}\n${text}\n${fence}`;
+    }
+    case "panel": {
+      const title = PANEL[a.panelType] || "Note";
+      const body = blocks(n.content, d + 1);
+      return quote(body ? `**${title}**\n\n${body}` : `**${title}**`);
+    }
+    case "expand":
+    case "nestedExpand": {
+      const body = blocks(n.content, d + 1);
+      const title = typeof a.title === "string" && a.title.trim() ? `**${esc(a.title.trim())}**` : "";
+      return [title, body].filter(Boolean).join("\n\n");
+    }
+    case "table":
+      return table(n, d);
+    case "mediaSingle":
+    case "mediaGroup":
+      return list(n.content)
+        .map((m) => block(m, d + 1))
+        .filter(Boolean)
+        .join("\n");
+    case "media":
+      return `_Attachment: ${esc((isObj(n.attrs) && (n.attrs.alt || n.attrs.name)) || "file")}_`;
+    case "blockCard":
+    case "embedCard":
+      return link("", a.url);
+    default:
+      if (INLINE.has(n.type)) return guardLines(inline([n], d));
+      return esc(textOf(n, 0));
+  }
+}
+
+/** A Markdown table when every cell is one paragraph; else one line per row, cells joined by " · ". */
+function table(n, d) {
+  const rows = list(n.content).filter((r) => isObj(r) && r.type === "tableRow");
+  if (!rows.length) return "";
+  const cells = rows.map((r) => list(r.content).filter(isObj));
+  const simple = cells.every((r) => r.every((c) => list(c.content).length <= 1 && list(c.content).every((p) => isObj(p) && p.type === "paragraph")));
+  if (simple) {
+    const width = Math.max(...cells.map((r) => r.length));
+    const line = (r) => `| ${Array.from({ length: width }, (_, i) => (r[i] ? inline(list(r[i].content)[0] ? list(r[i].content)[0].content : [], d + 3).replace(/\\?\n/g, " ") : "")).join(" | ")} |`;
+    return [line(cells[0]), `|${" --- |".repeat(width)}`, ...cells.slice(1).map(line)].join("\n");
+  }
+  return cells.map((r) => esc(r.map((c) => textOf(c, 0).replace(/\s+/g, " ").trim()).join(" · "))).join("\n\n");
+}
+
+/** A whole ADF document as Markdown for the app's plugin Markdown. A non-document (or another version) → its text. */
+function adf(doc) {
+  if (doc === null || doc === undefined) return "";
+  if (!isObj(doc)) return typeof doc === "string" ? esc(doc) : "";
+  if (doc.type !== "doc" || doc.version !== 1) return esc(textOf(doc, 0));
+  return blocks(doc.content, 1).trim();
+}
+/** adf(), never throwing (A12): a broken document becomes a sentence and the ticket's link. */
+function markdownOf(doc, key) {
+  try {
+    return adf(doc);
+  } catch {
+    return `The description couldn't be shown.\n\n[Open ${key} in Jira](${browse(key)})`;
+  }
+}
+
+// ── A ticket (design §6) ─────────────────────────────────────────────────────────────────────────
+
+const ok2xx = (r) => r && !r.fail && r.res.status >= 200 && r.res.status < 300 && isObj(r.body);
+
+async function open(key) {
+  if (!KEY_RE.test(key)) return { title: key, kicker: key.slice(0, 40), message: { title: `${key.slice(0, 40)} wasn't found`, description: "It may have been deleted, or you can't see it." } };
+  site = await rae.secrets.host(SECRET);
+  if (!site) return { title: key, kicker: key, message: connect() };
+  const [r, c] = await Promise.all([get(`/rest/api/3/issue/${key}?fields=${ISSUE_FIELDS}`), get(`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=30`)]);
+  const m = messageOf(r, key);
+  if (m) return { title: key, kicker: key, message: m };
+  const f = r.body.fields || {};
+  const url = browse(key);
+  const body = markdownOf(f.description, key);
+  known.set(key, { key, summary: f.summary || "", url, description: body });
+  const l = look(f.status);
+  const statusName = (f.status && f.status.name) || l.name;
+  const fields = [{ label: "Status", value: statusName, icon: l.icon, tone: l.tone, pin: true }];
+  fields.push(f.assignee && f.assignee.displayName ? { label: "Assignee", kind: "person", value: f.assignee.displayName, pin: true } : { label: "Assignee", value: "Unassigned", pin: true });
+  fields.push({ label: "Priority", value: (f.priority && f.priority.name) || "No priority", pin: true });
+  if (f.reporter && f.reporter.displayName) fields.push({ label: "Author", kind: "person", value: f.reporter.displayName, pin: true });
+  if (f.issuetype && f.issuetype.name) fields.push({ label: "Type", value: f.issuetype.name });
+  const labels = list(f.labels).filter((x) => typeof x === "string" && x);
+  if (labels.length) fields.push({ label: "Labels", kind: "chips", chips: labels.slice(0, 10).map((x) => ({ label: x })) });
+  const comps = list(f.components).filter((x) => isObj(x) && typeof x.name === "string");
+  if (comps.length) fields.push({ label: "Components", kind: "chips", chips: comps.slice(0, 10).map((x) => ({ label: x.name })) });
+  if (f.parent && typeof f.parent.key === "string") fields.push({ label: "Parent", value: `${f.parent.key} ${(f.parent.fields && f.parent.fields.summary) || ""}`.trim() });
+  if (typeof f.duedate === "string" && f.duedate) fields.push({ label: "Due", kind: "time", value: f.duedate });
+  if (typeof f.created === "string") fields.push({ label: "Created", kind: "time", value: f.created });
+  if (typeof f.updated === "string") fields.push({ label: "Updated", kind: "time", value: f.updated });
+  const sections = [];
+  const subs = list(f.subtasks).filter((s) => isObj(s) && typeof s.key === "string" && KEY_RE.test(s.key));
+  if (subs.length)
+    sections.push({
+      title: "Sub-tasks",
+      rows: subs.slice(0, 50).map((s) => {
+        const sl = look(s.fields && s.fields.status);
+        return { id: s.key, label: `${s.key} ${(s.fields && s.fields.summary) || ""}`.trim(), description: (s.fields && s.fields.status && s.fields.status.name) || sl.name, icon: sl.icon, tone: sl.tone };
+      }),
+    });
+  if (ok2xx(c) && Array.isArray(c.body.comments)) {
+    // newest first from Jira (the last 30), shown oldest first (A9)
+    const list30 = c.body.comments.slice(0, 30).filter(isObj).reverse();
+    const total = Number(c.body.total) || list30.length;
+    if (list30.length) sections.push({ title: "Comments", comments: list30.map((x) => ({ author: (x.author && x.author.displayName) || "Someone", time: typeof x.created === "string" ? x.created : "", body: markdownOf(x.body, key) })), ...(total > list30.length ? { more: { label: "More comments in Jira", url } } : {}) });
+  } else sections.push({ title: "Comments", rows: [], more: { label: "Comments in Jira", url } });
+  const project = f.project && typeof f.project.key === "string" ? f.project.key : key.split("-")[0];
+  return { title: f.summary || key, kicker: key, url, icon: l.icon, tone: l.tone, state: { label: statusName, icon: l.icon, tone: l.tone }, crumbs: [project, key], fields: fields.slice(0, 12), body, sections, actions: ["branch", "thread"] };
+}
+
+// ── Branch and thread (spec §3.5, F5, A11) ───────────────────────────────────────────────────────
+
+/** `ACME-101-fix-login-redirect`: the key upper case (Jira's dev panel matches it), a slug, ≤ 60, no ellipsis. */
+function branchName(key, summary) {
+  const slug = String(summary || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${key}-${slug}`.slice(0, 60).replace(/[-.]+$/, "") || key;
+}
+
+const issueOf = (arg) => (arg && typeof arg.row === "string" && KEY_RE.test(arg.row) ? known.get(arg.row) : undefined);
+const pick = () => rae.ui.notify("Pick an issue in the Jira view first.");
+
+rae.commands.register("refresh", () => refresh(true));
+rae.commands.register("connect", async () => {
+  if (await rae.secrets.request(SECRET)) await refresh(true);
+});
+rae.commands.register("branch", async (arg) => {
+  const i = issueOf(arg);
+  if (!i) return pick();
+  let r;
+  try {
+    r = await rae.git.createBranch(branchName(i.key, i.summary), { issue: { view: VIEW, row: i.key } });
+  } catch (e) {
+    // the app shows its own refusals; a name it refused is ours to explain
+    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't create the branch: ${e.message || e.code}`, 200));
+    return;
+  }
+  if (r && r.created) await refresh(false);
+});
+rae.commands.register("thread", async (arg) => {
+  const i = issueOf(arg);
+  if (!i) return pick();
+  // picked from the list without being opened: fetch the issue once for its description
+  if (i.description === undefined) {
+    site = await rae.secrets.host(SECRET);
+    const r = await get(`/rest/api/3/issue/${i.key}?fields=summary,description`);
+    i.description = ok2xx(r) && isObj(r.body.fields) ? markdownOf(r.body.fields.description, i.key) : "";
+    if (ok2xx(r) && isObj(r.body.fields) && typeof r.body.fields.summary === "string") i.summary = r.body.fields.summary;
+  }
+  const prompt = `Work on ${i.key}: ${i.summary}\n${i.url}\n\n${(i.description || "").slice(0, 3000)}`;
+  try {
+    await rae.threads.start({ title: cut(`${i.key} ${i.summary}`, 120), prompt });
+  } catch (e) {
+    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't start the thread: ${e.message || e.code}`, 200));
+  }
+});
+
+rae.views.onFilter(VIEW, (v) => {
+  values = clean(v);
+  void refresh(false);
+});
+rae.views.onOpen(VIEW, (row) => open(row));
+
+(async () => {
+  values = clean(await rae.views.filters(VIEW));
+  await refresh(true);
+})();

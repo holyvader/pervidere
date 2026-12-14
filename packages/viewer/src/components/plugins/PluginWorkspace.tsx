@@ -283,7 +283,9 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                 <div key={s.title} className="rae-pdoc__section">
                   <h2>
                     <Eyebrow>
-                      {s.title} · {(s.rows ?? s.comments ?? []).length}
+                      {s.title}
+                      {/* a section that is only its link ("Comments in Jira": the comments couldn't be loaded) has no count */}
+                      {(s.rows ?? s.comments ?? []).length || !s.more ? ` · ${(s.rows ?? s.comments ?? []).length}` : ""}
                     </Eyebrow>
                   </h2>
                   {s.rows && (

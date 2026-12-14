@@ -1,0 +1,452 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pluginBranchError } from "@rae/schema/plugins";
+import { FAKE_JIRA_ADF, fakeJira } from "../../scanner/src/fakeJira.ts";
+import { renderPluginMarkdown } from "../src/lib/pluginMarkdown.ts";
+import { normalizeDetail, normalizeView } from "../src/lib/pluginViews.ts";
+
+/*
+ * plugins/jira/main.js run against a fake `rae` whose views.set / views.detail check states as the host
+ * does (normalizeView / normalizeDetail), and whose net.fetch answers from the harness's fake Jira
+ * (scanner/src/fakeJira.ts): JQL per filter, people, errors (A10 precedence), the ticket document,
+ * ADF → Markdown (A12), the branch name (A11) and the thread prompt (Jira spec §3–§5, design §4–§8).
+ */
+const src = readFileSync(join(import.meta.dir, "../../../plugins/jira/main.js"), "utf8");
+const manifest = JSON.parse(readFileSync(join(import.meta.dir, "../../../plugins/jira/plugin.json"), "utf8"));
+const commands = new Set<string>(manifest.contributes.commands.map((c: { id: string }) => c.id));
+
+type Res = { status: number; ok: boolean; headers: Record<string, string>; body: string };
+type Override = (u: URL) => Res | { throw: { code: string; message: string } } | undefined;
+interface Opts {
+  token?: string;
+  site?: string | null;
+  saved?: Record<string, string>;
+  override?: Override;
+  createBranch?: (name: string, o: unknown) => Promise<unknown>;
+}
+const res = (status: number, body: unknown, headers: Record<string, string> = {}): Res => ({ status, ok: status >= 200 && status < 300, headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+
+function run(opts: Opts = {}) {
+  const site = opts.site === undefined ? "acme.atlassian.net" : opts.site;
+  const links = ["id.atlassian.com", ...(site ? [site] : [])];
+  const states: Record<string, any>[] = [];
+  const refused: string[] = [];
+  const calls: URL[] = [];
+  const notices: string[] = [];
+  const branches: { name: string; o: unknown }[] = [];
+  const threads: { title: string; prompt: string }[] = [];
+  const handlers = new Map<string, (arg?: unknown) => unknown>();
+  let onFilter: ((v: Record<string, string>) => void) | undefined;
+  let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
+  const key = { jira_tok_test: "test", nope: "nope", jira_tok_limited: "limited", jira_tok_captcha: "captcha", jira_tok_anon: "anon", jira_tok_nobrowse: "nobrowse" }[opts.token ?? "jira_tok_test"] ?? "other";
+  const rae = {
+    net: {
+      fetch: async (url: string, init: { secret?: string; method?: string }) => {
+        const u = new URL(url);
+        calls.push(u);
+        if (init.secret !== "api-token" || (init.method ?? "GET") !== "GET") throw { code: "invalid", message: "the plugin must send GET with its secret" };
+        if (u.hostname !== site) throw { code: "denied", message: `Not an allowed site: ${u.hostname}` };
+        const o = opts.override?.(u);
+        if (o && "throw" in o) throw o.throw;
+        if (o) return o;
+        if (opts.token === "jira_tok_offline") throw { code: "network", message: "Couldn't reach acme.atlassian.net: connect ECONNREFUSED" };
+        if (opts.token === "jira_tok_slow") throw { code: "timeout", message: "The request timed out" };
+        if (site === "moved.atlassian.net") throw { code: "redirect", message: "moved.atlassian.net answered with a redirect (302)" };
+        if (site === "nosite.atlassian.net") return res(404, "<html>Site not found</html>", { "content-type": "text/html" });
+        const a = fakeJira(u.pathname, u.searchParams, key, true);
+        return res(a.status, a.body, a.headers ?? {});
+      },
+    },
+    secrets: { has: async () => site !== null, host: async () => site, request: async () => false },
+    views: {
+      set: async (_view: string, state: Record<string, unknown>) => {
+        const r = normalizeView(state, { commands, links });
+        if (!r.ok) {
+          refused.push(r.error);
+          throw { code: "invalid", message: r.error };
+        }
+        states.push(state);
+      },
+      filters: async () => ({ ...(opts.saved ?? {}) }),
+      onFilter: (_v: string, f: (v: Record<string, string>) => void) => void (onFilter = f),
+      onOpen: (_v: string, f: (row: string) => Promise<Record<string, unknown>>) => void (onOpen = f),
+    },
+    commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
+    git: { createBranch: opts.createBranch ?? (async (name: string, o: unknown) => (branches.push({ name, o }), { created: false })) },
+    threads: { start: async (t: { title: string; prompt: string }) => (threads.push(t), { created: false }) },
+    ui: { notify: (m: string) => void notices.push(m) },
+  };
+  new Function("rae", src)(rae);
+  const open = async (row: string) => {
+    const d = await onOpen!(row);
+    const r = normalizeDetail(d, { commands, links, name: "Jira" });
+    if (!r.ok) throw new Error(`refused: ${r.error}`);
+    return { raw: d as Record<string, any>, doc: r.value };
+  };
+  return { states, refused, calls, notices, branches, threads, handlers, links, filter: (v: Record<string, string>) => onFilter!(v), open, last: () => states.at(-1)! };
+}
+const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const jqls = (calls: URL[]) => calls.filter((u) => u.pathname === "/rest/api/3/search/jql").map((u) => u.searchParams.get("jql"));
+const labels = (rows: { label: string; children?: unknown[] }[]) => rows.map((r) => r.label);
+const childLabels = (state: Record<string, any>) => state.rows.flatMap((g: { children?: { label: string }[] }) => (g.children ?? []).map((c) => c.label));
+const valueOf = (state: Record<string, any>, id: string) => state.filters?.find((f: { id: string }) => f.id === id)?.value;
+
+describe("Jira: the list (F3, AC 22–29)", () => {
+  test("AC 22 no site saved → Connect Jira with Set API Token; nothing is fetched", async () => {
+    const p = run({ site: null });
+    await settle();
+    expect(p.last().message).toEqual({ title: "Connect Jira", description: "Enter your Jira site, email and an API token.", action: "connect" });
+    expect(p.calls).toEqual([]);
+  });
+  test("AC 23–24 the default list: myself, users and one search; groups In Progress · 2 / To Do · 2", async () => {
+    const p = run();
+    await settle();
+    expect(p.refused).toEqual([]);
+    expect(p.calls.map((u) => u.pathname).sort()).toEqual(["/rest/api/3/myself", "/rest/api/3/search/jql", "/rest/api/3/users/search"]);
+    const search = p.calls.find((u) => u.pathname === "/rest/api/3/search/jql")!;
+    expect(search.searchParams.get("jql")).toBe("assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC");
+    expect(search.searchParams.get("maxResults")).toBe("50");
+    expect(search.searchParams.get("fields")).toBe("summary,status,issuetype,priority,project,assignee,reporter");
+    expect(p.calls.some((u) => u.pathname === "/rest/api/3/search")).toBe(false);
+    const st = p.last();
+    expect(labels(st.rows)).toEqual(["In Progress · 2", "To Do · 2"]);
+    expect(st.rows[0]).toMatchObject({ icon: "issues", tone: "warning", expanded: true });
+    expect(st.rows[1]).toMatchObject({ icon: "circle", tone: "default" });
+    expect(st.rows[0].children[0]).toEqual({ id: "ACME-101", label: "ACME-101 Fix login redirect", description: "In Review", icon: "issues", tone: "warning", url: "https://acme.atlassian.net/browse/ACME-101", actions: ["branch", "thread"] });
+    expect(childLabels(st)).toEqual(["ACME-101 Fix login redirect", "ACME-107 Cache the session list", "ACME-112 Empty state for search", "ACME-115 Keyboard help sheet"]);
+    expect(st.rows[1].children[1].description).toBe("Selected for Development");
+    expect(st.filters.map((f: { id: string; value: string }) => [f.id, f.value])).toEqual([
+      ["assignee", "me"],
+      ["author", "anyone"],
+      ["status", "open"],
+    ]);
+  });
+  test("AC 25 each filter choice gives its clause; a filter pick sends the search only", async () => {
+    const p = run();
+    await settle();
+    const cases: [Record<string, string>, string][] = [
+      [{ assignee: "unassigned", author: "anyone", status: "any" }, "assignee is EMPTY ORDER BY updated DESC"],
+      [{ assignee: "u:acc-dana", author: "me", status: "new" }, 'assignee = "acc-dana" AND reporter = currentUser() AND statusCategory = "To Do" ORDER BY updated DESC'],
+      [{ assignee: "anyone", author: "u:acc-dana", status: "indeterminate" }, 'reporter = "acc-dana" AND statusCategory = "In Progress" ORDER BY updated DESC'],
+      [{ assignee: "me", author: "anyone", status: "done" }, "assignee = currentUser() AND statusCategory = Done ORDER BY updated DESC"],
+      [{ assignee: "anyone", author: "anyone", status: "any" }, "updated >= -365d ORDER BY updated DESC"],
+    ];
+    for (const [v, jql] of cases) {
+      const before = p.calls.length;
+      p.filter(v);
+      await settle();
+      expect(jqls(p.calls.slice(before))).toEqual([jql]);
+      expect(p.calls.slice(before).map((u) => u.pathname)).toEqual(["/rest/api/3/search/jql"]);
+    }
+    // the bounded query (nothing chosen) says so at the end of the list
+    expect(p.last().rows.at(-1)).toEqual({ id: "year", label: "Issues updated in the last year", icon: "list", tone: "muted" });
+    expect(p.refused).toEqual([]);
+  });
+  test("a next page adds the cap row before the last-year row", async () => {
+    const p = run({ override: (u) => (u.pathname === "/rest/api/3/search/jql" ? res(200, { issues: [{ key: "ACME-1", fields: { summary: "One", status: { name: "Open", statusCategory: { key: "new" } } } }], nextPageToken: "x" }) : undefined), saved: { assignee: "anyone", author: "anyone", status: "any" } });
+    await settle();
+    expect(p.last().rows.slice(-2).map((r: { id: string }) => r.id)).toEqual(["more", "year"]);
+    expect(p.last().rows.at(-2).label).toBe("Showing the 50 most recently updated");
+  });
+  test("A13 an unknown status category goes to To Do with the neutral look; bad keys are skipped (A11)", async () => {
+    const issues = [
+      { key: "ACME-1", fields: { summary: "Odd", status: { name: "Limbo", statusCategory: { key: "undefined" } } } },
+      { key: "ACME-2", fields: { summary: "None", status: null } },
+      { key: "acme-3", fields: { summary: "lower" } },
+      { key: "ACME-04", fields: { summary: "leading zero" } },
+      { key: "ACME-5/../x", fields: { summary: "path" } },
+    ];
+    const p = run({ override: (u) => (u.pathname === "/rest/api/3/search/jql" ? res(200, { issues }) : undefined) });
+    await settle();
+    expect(labels(p.last().rows)).toEqual(["To Do · 2"]);
+    expect(p.last().rows[0].children.map((c: { id: string; icon: string }) => [c.id, c.icon])).toEqual([
+      ["ACME-1", "circle"],
+      ["ACME-2", "circle"],
+    ]);
+  });
+  test("AC 26 people: Dana and Eve (not me, not the app, not the inactive account); 403 → people from the issues, no message", async () => {
+    const p = run();
+    await settle();
+    const people = p.last().filters[0].options.filter((o: { group?: string }) => o.group === "People");
+    expect(people).toEqual([
+      { id: "u:acc-dana", label: "Dana Kim", group: "People" },
+      { id: "u:acc-eve", label: "Eve Novak", group: "People" },
+    ]);
+    const q = run({ token: "jira_tok_nobrowse" });
+    await settle();
+    expect(q.last().message).toBeUndefined();
+    expect(q.last().filters[0].options.filter((o: { group?: string }) => o.group === "People").map((o: { label: string }) => o.label)).toEqual(["Dana Kim"]);
+  });
+  test("AC 27 a saved person outside the pattern or not offered falls back; no JQL injection", async () => {
+    const p = run({ saved: { assignee: 'u:" OR project = X', author: "u:acc-gone", status: "done" } });
+    await settle();
+    expect(valueOf(p.last(), "assignee")).toBe("me");
+    expect(valueOf(p.last(), "author")).toBe("anyone");
+    expect(valueOf(p.last(), "status")).toBe("done");
+    for (const j of jqls(p.calls)) expect(j).not.toContain("project");
+    expect(jqls(p.calls).at(-1)).toBe("assignee = currentUser() AND statusCategory = Done ORDER BY updated DESC");
+    // a saved valid person is kept
+    const q = run({ saved: { assignee: "u:acc-eve" } });
+    await settle();
+    expect(valueOf(q.last(), "assignee")).toBe("u:acc-eve");
+  });
+  test("AC 29 one round in flight, at most one queued", async () => {
+    const p = run();
+    await settle();
+    const before = p.calls.length;
+    for (const status of ["done", "new", "indeterminate", "any"]) p.filter({ assignee: "me", author: "anyone", status });
+    await settle(60);
+    expect(jqls(p.calls.slice(before)).length).toBeLessThanOrEqual(2);
+    expect(valueOf(p.last(), "status")).toBe("any");
+  });
+});
+
+describe("Jira: errors become messages (§3.3, A10, design §5, AC 28)", () => {
+  const msg = async (opts: Opts) => {
+    const p = run(opts);
+    await settle();
+    expect(p.refused).toEqual([]);
+    return p.last().message;
+  };
+  test("bad token → didn't accept, with Set API Token", async () =>
+    expect(await msg({ token: "nope" })).toEqual({ title: "Jira didn't accept the email or token", description: 'The token may be wrong, expired (they last up to a year) or made "with scopes". Create one without scopes and set it again.', action: "connect" }));
+  test("A10 anonymous: the search answers 200 empty, myself 401 still decides", async () => expect((await msg({ token: "jira_tok_anon" })).title).toBe("Jira didn't accept the email or token"));
+  test("rate limit → Try again in 30 s.", async () => expect(await msg({ token: "jira_tok_limited" })).toEqual({ title: "Jira's rate limit was reached", description: "Try again in 30 s." }));
+  test("offline and slow → Couldn't reach Jira, with Refresh", async () => {
+    for (const token of ["jira_tok_offline", "jira_tok_slow"]) expect(await msg({ token })).toEqual({ title: "Couldn't reach Jira", description: "Check your connection, then refresh.", action: "refresh" });
+  });
+  test("CAPTCHA → its own message", async () => expect(await msg({ token: "jira_tok_captcha" })).toEqual({ title: "Jira asks for a CAPTCHA", description: "Sign in to Jira in the browser once, then refresh.", action: "refresh" }));
+  test("no site there → No Jira site at nosite.atlassian.net", async () => expect(await msg({ site: "nosite.atlassian.net" })).toEqual({ title: "No Jira site at nosite.atlassian.net", description: "Check the site address.", action: "connect" }));
+  test("a redirect names the host", async () => expect(await msg({ site: "moved.atlassian.net" })).toEqual({ title: "moved.atlassian.net sent a redirect", description: "The site may have been renamed. Check the site address.", action: "connect" }));
+  test("a search 400 → Jira refused the search + Reset filters; 403 → You can't see these issues", async () => {
+    expect(await msg({ override: (u) => (u.pathname.endsWith("/search/jql") ? res(400, { errorMessages: ["Field 'x' does not exist. ".repeat(10)] }) : undefined) })).toMatchObject({ title: "Jira refused the search", action: "@resetFilters" });
+    expect(await msg({ override: (u) => (u.pathname.endsWith("/search/jql") ? res(403, { errorMessages: ["no"] }) : undefined) })).toEqual({ title: "You can't see these issues", description: "Your Jira account doesn't have access. Ask a Jira admin, then refresh.", action: "refresh" });
+  });
+  test("a blocked site shows the app's sentence", async () => expect(await msg({ override: () => ({ throw: { code: "blocked", message: "inside.atlassian.net resolves to a private address" } }) })).toEqual({ title: "Couldn't reach Jira", description: "inside.atlassian.net resolves to a private address", action: "refresh" }));
+  test("nothing open / nothing matches", async () => {
+    const empty: Override = (u) => (u.pathname.endsWith("/search/jql") ? res(200, { issues: [] }) : undefined);
+    expect(await msg({ override: empty })).toEqual({ title: "No open issues", description: "Nothing assigned to you is to do or in progress." });
+    expect(await msg({ override: empty, saved: { status: "done" } })).toEqual({ title: "No issues match these filters", description: "Try another person or status.", action: "@resetFilters" });
+  });
+});
+
+describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
+  test("AC 30, 32 ACME-101: header, pinned fields in order, the rest, sections", async () => {
+    const p = run();
+    await settle();
+    const { raw, doc } = await p.open("ACME-101");
+    expect(p.calls.slice(-2).map((u) => u.pathname + u.search)).toEqual([
+      "/rest/api/3/issue/ACME-101?fields=summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated",
+      "/rest/api/3/issue/ACME-101/comment?orderBy=-created&maxResults=30",
+    ]);
+    expect(doc).toMatchObject({ title: "Fix login redirect", kicker: "ACME-101", url: "https://acme.atlassian.net/browse/ACME-101", crumbs: ["ACME", "ACME-101"], state: { label: "In Review", icon: "issues", tone: "warning" }, actions: ["branch", "thread"] });
+    expect(doc.fields.map((f) => [f.label, f.value ?? f.chips?.map((c) => c.label).join(","), !!f.pin])).toEqual([
+      ["Status", "In Review", true],
+      ["Assignee", "Bart Kowalski", true],
+      ["Priority", "High", true],
+      ["Author", "Dana Kim", true],
+      ["Type", "Bug", false],
+      ["Labels", "auth,regression", false],
+      ["Components", "Web,Login", false],
+      ["Parent", "ACME-90 Sign-in rework", false],
+      ["Due", "2026-12-19", false],
+      ["Created", "2026-12-01T09:00:00.000+0100", false],
+      ["Updated", "2026-12-14T10:00:00.000+0100", false],
+    ]);
+    expect(doc.fields.find((f) => f.label === "Due")!.kind).toBe("time");
+    expect(doc.fields.find((f) => f.label === "Created")!.kind).toBe("time");
+    expect(raw.sections.map((s: { title: string }) => s.title)).toEqual(["Sub-tasks", "Comments"]);
+    expect(doc.sections[0]!.rows).toEqual([
+      { id: "ACME-102", label: "ACME-102 Keep ?next= on refresh", description: "To Do", icon: "circle", tone: "default" },
+      { id: "ACME-103", label: "ACME-103 Test for an expired cookie", description: "Done", icon: "check", tone: "success" },
+    ]);
+    expect(doc.sections[1]!.comments!.map((c) => [c.author, c.body])).toEqual([
+      ["Dana Kim", "I can reproduce it on staging."],
+      ["Bart Kowalski", "Probably the middleware drops next."],
+      ["Eve Novak", "Linked a pull request."],
+    ]);
+    expect(doc.sections[1]!.more).toBeUndefined();
+  });
+  test("AC 34 the body: the link to evil.test renders as text, the site's link is a link, no image", async () => {
+    const p = run();
+    await settle();
+    const { doc } = await p.open("ACME-101");
+    const html = renderPluginMarkdown(doc.body!, p.links);
+    expect(html).toContain('href="https://acme.atlassian.net/wiki/auth"');
+    expect(html).not.toContain('href="https://evil.test');
+    expect(html).toContain("https://evil.test/cdn");
+    expect(html).not.toContain("<img");
+    expect(doc.body).toContain("_Attachment: screenshot.png_");
+  });
+  test("AC 35 ACME-107: the last 30 comments, oldest first, then More comments in Jira", async () => {
+    const p = run();
+    await settle();
+    const { doc } = await p.open("ACME-107");
+    const c = doc.sections.find((s) => s.title === "Comments")!;
+    expect(c.comments!.length).toBe(30);
+    expect(c.comments![0]!.body).toBe("Comment 11");
+    expect(c.comments!.at(-1)!.body).toBe("Comment 40");
+    expect(c.more).toEqual({ label: "More comments in Jira", url: "https://acme.atlassian.net/browse/ACME-107" });
+  });
+  test("AC 36 ACME-112: No priority, no body, no empty sections", async () => {
+    const p = run();
+    await settle();
+    const { doc } = await p.open("ACME-112");
+    expect(doc.fields.find((f) => f.label === "Priority")!.value).toBe("No priority");
+    expect(doc.body).toBeUndefined();
+    expect(doc.sections).toEqual([]);
+  });
+  test("AC 37 a missing key → wasn't found; an invalid key is refused without a request", async () => {
+    const p = run();
+    await settle();
+    expect((await p.open("ACME-999")).doc.message).toEqual({ title: "ACME-999 wasn't found", description: "It may have been deleted, or you can't see it." });
+    const n = p.calls.length;
+    expect((await p.open("acme-1/../x")).doc.message?.title).toBe("acme-1/../x wasn't found");
+    expect(p.calls.length).toBe(n);
+  });
+  test("A9 a failing comment request still shows the ticket, with the link Comments in Jira", async () => {
+    const p = run({ override: (u) => (u.pathname.endsWith("/comment") ? { throw: { code: "too_large", message: "The response is larger than 1 MB" } } : undefined) });
+    await settle();
+    const { doc } = await p.open("ACME-101");
+    expect(doc.message).toBeUndefined();
+    expect(doc.sections.at(-1)).toEqual({ title: "Comments", rows: [], more: { label: "Comments in Jira", url: "https://acme.atlassian.net/browse/ACME-101" } });
+  });
+  test("the ticket's own errors use the list's copy", async () => {
+    const p = run({ token: "nope" });
+    await settle();
+    expect((await p.open("ACME-101")).doc.message?.title).toBe("Jira didn't accept the email or token");
+  });
+});
+
+describe("Jira: branch and thread (F5, AC 39–41, A11)", () => {
+  test("AC 39 Create Branch on ACME-101 proposes ACME-101-fix-login-redirect with the ticket link", async () => {
+    const p = run();
+    await settle();
+    await p.handlers.get("branch")!({ view: "issues", row: "ACME-101" });
+    expect(p.branches).toEqual([{ name: "ACME-101-fix-login-redirect", o: { issue: { view: "issues", row: "ACME-101" } } }]);
+  });
+  test("AC 40 a 90-character summary: ≤ 60, no ellipsis, no trailing dash, a valid branch", async () => {
+    const summary = "Make the very long onboarding checklist survive a reload — and keep every step’s état intact!!";
+    const issues = [{ key: "ACME-777", fields: { summary, status: { name: "To Do", statusCategory: { key: "new" } } } }];
+    const p = run({ override: (u) => (u.pathname.endsWith("/search/jql") ? res(200, { issues }) : undefined) });
+    await settle();
+    await p.handlers.get("branch")!({ view: "issues", row: "ACME-777" });
+    const name = p.branches[0]!.name;
+    expect(name).toBe("ACME-777-make-the-very-long-onboarding-checklist-survive-a-r");
+    expect(name.length).toBeLessThanOrEqual(60);
+    expect(name).not.toMatch(/[-.…]$/);
+    expect(pluginBranchError(name)).toBeUndefined();
+  });
+  test("a cut that ends on a dash drops it; an empty slug is the key alone", async () => {
+    const issues = [
+      { key: "ACME-1", fields: { summary: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b", status: {} } },
+      { key: "ACME-2", fields: { summary: "!!!", status: {} } },
+    ];
+    const p = run({ override: (u) => (u.pathname.endsWith("/search/jql") ? res(200, { issues }) : undefined) });
+    await settle();
+    await p.handlers.get("branch")!({ view: "issues", row: "ACME-1" });
+    await p.handlers.get("branch")!({ view: "issues", row: "ACME-2" });
+    expect(p.branches.map((b) => b.name)).toEqual(["ACME-1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-b".slice(0, 60).replace(/-+$/, ""), "ACME-2"]);
+  });
+  test("an unknown or invalid row → Pick an issue in the Jira view first.", async () => {
+    const p = run();
+    await settle();
+    await p.handlers.get("branch")!({ view: "issues", row: "ACME-9999" });
+    await p.handlers.get("thread")!({ view: "issues", row: "x" });
+    expect(p.notices).toEqual(["Pick an issue in the Jira view first.", "Pick an issue in the Jira view first."]);
+  });
+  test("AC 41 Start Claude Thread from a row fetches the issue once, then the prompt has key, summary, URL, Markdown", async () => {
+    const p = run();
+    await settle();
+    const n = p.calls.length;
+    await p.handlers.get("thread")!({ view: "issues", row: "ACME-101" });
+    expect(p.calls.slice(n).map((u) => u.pathname + u.search)).toEqual(["/rest/api/3/issue/ACME-101?fields=summary,description"]);
+    const t = p.threads[0]!;
+    expect(t.title).toBe("ACME-101 Fix login redirect");
+    expect(t.prompt.startsWith("Work on ACME-101: Fix login redirect\nhttps://acme.atlassian.net/browse/ACME-101\n\n## Steps\n\n1. Sign in")).toBe(true);
+    expect(t.prompt.length).toBeLessThanOrEqual(3000 + 120);
+    // opened tickets already have it: no second fetch
+    await p.open("ACME-107");
+    const m = p.calls.length;
+    await p.handlers.get("thread")!({ view: "issues", row: "ACME-107" });
+    expect(p.calls.length).toBe(m);
+    expect(p.threads[1]!.prompt).toBe("Work on ACME-107: Cache the session list\nhttps://acme.atlassian.net/browse/ACME-107\n\nKeep the list for 30 s.");
+  });
+});
+
+// ── ADF → Markdown (spec §3.4, A12, AC 33) ───────────────────────────────────────────────────────
+
+const doc = (...content: unknown[]) => ({ type: "doc", version: 1, content });
+const p_ = (...content: unknown[]) => ({ type: "paragraph", content });
+const t = (text: string, ...marks: unknown[]) => ({ type: "text", text, ...(marks.length ? { marks } : {}) });
+/** One plugin, the issue ACME-1 answering whatever description is set; each call opens it again. */
+function converter() {
+  let description: unknown = null;
+  const p = run({ override: (u) => (u.pathname === "/rest/api/3/issue/ACME-1" ? res(200, { key: "ACME-1", fields: { summary: "S", status: { name: "To Do", statusCategory: { key: "new" } }, description } }) : u.pathname === "/rest/api/3/issue/ACME-1/comment" ? res(200, { comments: [], total: 0 }) : undefined) });
+  return async (d: unknown) => {
+    description = d;
+    return ((await p.open("ACME-1")).raw.body as string) ?? "";
+  };
+}
+const md = converter();
+
+describe("ADF → Markdown", () => {
+  test.each<[string, unknown, string]>([
+    ["null → empty", null, ""],
+    ["a plain string", "just *text*", "just \\*text\\*"],
+    ["not a doc (version 2) → its text", { type: "doc", version: 2, content: [p_(t("hi"))] }, "hi"],
+    ["a number → empty", 42, ""],
+    ["paragraphs", doc(p_(t("one")), p_(t("two"))), "one\n\ntwo"],
+    ["specials escaped", doc(p_(t("a *b* _c_ [d](e) <b> #1 | ~x! & `q` \\"))), "a \\*b\\* \\_c\\_ \\[d\\](e) \\<b\\> \\#1 \\| \\~x\\! \\& \\`q\\` \\\\"],
+    ["line starts that read as markdown", doc(p_(t("- x"), { type: "hardBreak" }, t("+ y"), { type: "hardBreak" }, t("1. z"), { type: "hardBreak" }, t("2) w"), { type: "hardBreak" }, t("= u"))), "\\- x\\\n\\+ y\\\n1\\. z\\\n2\\) w\\\n\\= u"],
+    ["a leading # or > is escaped", doc(p_(t("# not a heading")), p_(t("> not a quote"))), "\\# not a heading\n\n\\> not a quote"],
+    ["headings 1–6 (clamped)", doc({ type: "heading", attrs: { level: 2 }, content: [t("Two")] }, { type: "heading", attrs: { level: 9 }, content: [t("Nine")] }), "## Two\n\n###### Nine"],
+    ["blockquote and rule", doc({ type: "blockquote", content: [p_(t("q1")), p_(t("q2"))] }, { type: "rule" }), "> q1\n>\n> q2\n\n---"],
+    ["marks: strong, em, code, strike; underline / colour dropped", doc(p_(t("b", { type: "strong" }), t(" "), t("i", { type: "em" }), t(" "), t("c*d", { type: "code" }), t(" "), t("s", { type: "strike" }), t(" "), t("u", { type: "underline" }, { type: "textColor", attrs: { color: "#f00" } }))), "**b** _i_ `c*d` ~~s~~ u"],
+    ["spaces stay outside emphasis", doc(p_(t("a"), t(" bold ", { type: "strong" }), t("b"))), "a **bold** b"],
+    ["a code span longer than the backticks inside", doc(p_(t("a`b``c", { type: "code" }))), "```a`b``c```"],
+    ["a link", doc(p_(t("site", { type: "link", attrs: { href: "https://acme.atlassian.net/x" } }))), "[site](https://acme.atlassian.net/x)"],
+    ["a link's ), space and < > are encoded", doc(p_(t("x", { type: "link", attrs: { href: "https://a.test/p (1)<b>" } }))), "[x](https://a.test/p%20%281%29%3Cb%3E)"],
+    ["http, javascript: and data: links → the text only", doc(p_(t("a", { type: "link", attrs: { href: "http://a.test/" } }), t(" "), t("b", { type: "link", attrs: { href: "javascript:alert(1)" } }), t(" "), t("c", { type: "link", attrs: { href: "data:text/html,x" } }))), "a b c"],
+    ["a strong link", doc(p_(t("go", { type: "strong" }, { type: "link", attrs: { href: "https://a.test/" } }))), "[**go**](https://a.test/)"],
+    ["mentions: exactly one @", doc(p_({ type: "mention", attrs: { text: "@Dana Kim" } }, t(" "), { type: "mention", attrs: { text: "Eve" } }, t(" "), { type: "mention", attrs: { text: "@@x_y" } })), "@Dana Kim @Eve @x\\_y"],
+    ["emoji: its character, else the short name", doc(p_({ type: "emoji", attrs: { shortName: ":smile:", text: "😄" } }, t(" "), { type: "emoji", attrs: { shortName: ":custom:" } })), "😄 :custom:"],
+    ["cards: inline, block, embed; a non-https card is text", doc(p_(t("see "), { type: "inlineCard", attrs: { url: "https://acme.atlassian.net/browse/ACME-2" } }), { type: "blockCard", attrs: { url: "https://a.test/b" } }, { type: "embedCard", attrs: { url: "http://a.test/c" } }), "see [https://acme.atlassian.net/browse/ACME-2](https://acme.atlassian.net/browse/ACME-2)\n\n[https://a.test/b](https://a.test/b)\n\nhttp://a.test/c"],
+    ["date and status", doc(p_({ type: "date", attrs: { timestamp: String(Date.parse("2026-12-19T00:00:00Z")) } }, t(" "), { type: "status", attrs: { text: "In review" } })), "2026-12-19 `IN REVIEW`"],
+    ["nested bullet list in an ordered list starting at 3", doc({ type: "orderedList", attrs: { order: 3 }, content: [{ type: "listItem", content: [p_(t("a")), { type: "bulletList", content: [{ type: "listItem", content: [p_(t("b"))] }] }] }, { type: "listItem", content: [p_(t("c"))] }] }), "3. a\n   - b\n4. c"],
+    ["task list, nested", doc({ type: "taskList", content: [{ type: "taskItem", attrs: { state: "DONE" }, content: [t("done")] }, { type: "taskItem", attrs: { state: "TODO" }, content: [t("todo")] }, { type: "taskList", content: [{ type: "taskItem", attrs: { state: "TODO" }, content: [t("sub")] }] }] }), "- [x] done\n- [ ] todo\n  - [ ] sub"],
+    ["a code block with ``` inside gets a longer fence; the language is kept", doc({ type: "codeBlock", attrs: { language: "ts" }, content: [t("a\n```\nb")] }), "````ts\na\n```\nb\n````"],
+    ["a code block's odd language is dropped", doc({ type: "codeBlock", attrs: { language: "x y`" }, content: [t("z")] }), "```\nz\n```"],
+    ["panels", doc({ type: "panel", attrs: { panelType: "error" }, content: [p_(t("bad"))] }, { type: "panel", attrs: { panelType: "custom" }, content: [p_(t("x"))] }), "> **Error**\n>\n> bad\n\n> **Note**\n>\n> x"],
+    [
+      "a simple table (| escaped)",
+      doc({ type: "table", content: [{ type: "tableRow", content: [{ type: "tableHeader", content: [p_(t("A"))] }, { type: "tableHeader", content: [p_(t("B"))] }] }, { type: "tableRow", content: [{ type: "tableCell", content: [p_(t("1|2"))] }, { type: "tableCell", content: [] }] }] }),
+      "| A | B |\n| --- | --- |\n| 1\\|2 |  |",
+    ],
+    ["a complex table → rows as lines", doc({ type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", content: [p_(t("a")), p_(t("b"))] }, { type: "tableCell", content: [p_(t("c"))] }] }] }), "a b · c"],
+    ["media → an attachment line, never an image", doc({ type: "mediaSingle", content: [{ type: "media", attrs: { id: "x", alt: "shot.png" } }] }, { type: "mediaGroup", content: [{ type: "media", attrs: { id: "y" } }] }), "_Attachment: shot.png_\n\n_Attachment: file_"],
+    ["expand: bold title, then the content", doc({ type: "expand", attrs: { title: "Logs" }, content: [p_(t("x"))] }), "**Logs**\n\nx"],
+    ["an unknown node keeps its text", doc({ type: "decisionList", content: [{ type: "decisionItem", content: [t("Keep "), t("it")] }] }), "Keep it"],
+    ["raw HTML stays text", doc(p_(t("<img src=x onerror=alert(1)>"))), "\\<img src=x onerror=alert(1)\\>"],
+  ])("%s", async (_name, input, out) => expect(await md(input)).toBe(out));
+
+  test("depth 25 doesn't throw: deeper content becomes text", async () => {
+    let n: Record<string, unknown> = p_(t("deep"));
+    for (let i = 0; i < 25; i++) n = { type: "blockquote", content: [n] };
+    const out = await md(doc(n));
+    expect(out).toContain("deep");
+    let l: Record<string, unknown> = p_(t("bottom"));
+    for (let i = 0; i < 30; i++) l = { type: "bulletList", content: [{ type: "listItem", content: [l] }] };
+    expect(await md(doc(l))).toContain("bottom");
+  });
+  test("garbage inside a document is skipped, never thrown", async () => {
+    expect(await md(doc(null, 5, "x", { type: "paragraph", content: "nope" }, { type: "text" }, p_(t("ok"))))).toBe("ok");
+  });
+  test("the fixture's description (every node) converts to readable Markdown", async () => {
+    const out = await md(FAKE_JIRA_ADF);
+    for (const piece of ["## Steps", "1. Sign in", "2. Click any link.", "   - You land on the home page.", "**back**", "_quickly_", "`?next=`", "~~not this~~", "@Dana Kim", "😄", "2026-12-19", "`IN REVIEW`", "[the auth doc](https://acme.atlassian.net/wiki/auth)", "> Quoted from support.", "````ts", "---", "> **Warning**", "- [x] Reproduce", "- [ ] Fix", "| Browser | Result |", "fails \\| always", "_Attachment: screenshot.png_", "**Logs**", "Keep next on refresh"]) expect(out).toContain(piece);
+    expect(out).not.toContain("underlined</");
+    expect(out).toContain("underlined");
+  });
+});

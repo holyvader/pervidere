@@ -204,7 +204,7 @@ async function open(id) {
   const l = look(i.state.type);
   const fields = [{ label: "Status", value: i.state.name, icon: l.icon, tone: l.tone, pin: true }];
   fields.push(i.assignee ? { label: "Assignee", kind: "person", value: i.assignee.name, pin: true } : { label: "Assignee", value: "Unassigned", pin: true });
-  if (i.priority) fields.push({ label: "Priority", value: i.priorityLabel, pin: true });
+  fields.push({ label: "Priority", value: (i.priority && i.priorityLabel) || "No priority", pin: true });
   if (i.creator) fields.push({ label: "Author", kind: "person", value: i.creator.name, pin: true });
   if (i.labels && i.labels.nodes.length) fields.push({ label: "Labels", kind: "chips", chips: i.labels.nodes.map((x) => ({ label: x.name })) });
   if (i.project) fields.push({ label: "Project", value: i.project.name });

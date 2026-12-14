@@ -17,12 +17,13 @@ const USERS = [
 ];
 const ISSUE = { id: "i1", identifier: "ENG-1", title: "One", url: "https://linear.app/acme/issue/ENG-1", branchName: "eng-1", priority: 0, description: "", state: { name: "Todo", type: "unstarted" }, team: { key: "ENG" } };
 
-function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<string, unknown>) => boolean; createBranch?: () => Promise<unknown> }) {
+function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<string, unknown>) => boolean; createBranch?: () => Promise<unknown>; issue?: Record<string, unknown> }) {
   const notices: string[] = [];
   const states: Record<string, unknown>[] = [];
   const refused: string[] = [];
   const handlers = new Map<string, (arg?: unknown) => unknown>();
   let onFilter: ((v: Record<string, string>) => void) | undefined;
+  let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
   const requests: { filter: unknown }[] = [];
   const rae = {
     net: {
@@ -31,6 +32,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
         requests.push({ filter: variables.filter });
         const data: Record<string, unknown> = { viewer: { id: "me", name: "Bart" }, issues: { nodes: [ISSUE], pageInfo: { hasNextPage: false } } };
         if (variables.people) data.users = { nodes: USERS };
+        if (variables.id) return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { issue: { ...ISSUE, ...opts.issue, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z" } } }) };
         return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data }) };
       },
     },
@@ -46,7 +48,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
       },
       filters: async () => ({ ...(opts.saved ?? {}) }),
       onFilter: (_v: string, f: (v: Record<string, string>) => void) => void (onFilter = f),
-      onOpen: () => {},
+      onOpen: (_v: string, f: (row: string) => Promise<Record<string, unknown>>) => void (onOpen = f),
     },
     commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
     git: { createBranch: opts.createBranch ?? (async () => ({ created: false })) },
@@ -54,7 +56,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
     ui: { notify: (m: string) => void notices.push(m) },
   };
   new Function("rae", src)(rae);
-  return { states, refused, handlers, requests, notices, filter: (v: Record<string, string>) => onFilter!(v) };
+  return { states, refused, handlers, requests, notices, filter: (v: Record<string, string>) => onFilter!(v), open: (row: string) => onOpen!(row) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const valueOf = (state: Record<string, unknown> | undefined, id: string) => (state?.filters as { id: string; value: string }[] | undefined)?.find((f) => f.id === id)?.value;
@@ -110,5 +112,21 @@ describe("Linear: Create Branch refused (fix round 1, bug 1)", () => {
   });
   test("a name the app refused: the plugin says why", async () => {
     expect(await branchWith({ code: "invalid", message: "Branch names can't contain spaces" })).toEqual(["Couldn't create the branch: Branch names can't contain spaces"]);
+  });
+});
+
+describe("Linear: the ticket pins Status, Assignee, Priority, Author (owner feedback; impl review SF1)", () => {
+  const pinned = async (issue: Record<string, unknown>) => {
+    const p = run({ issue });
+    await settle();
+    const doc = await p.open("ENG-1");
+    return (doc.fields as { label: string; value?: string; pin?: boolean }[]).filter((f) => f.pin).map((f) => `${f.label}: ${f.value}`);
+  };
+  test("an issue with no priority still pins Priority, as No priority", async () => {
+    expect(await pinned({ priority: 0, priorityLabel: "No priority", creator: { name: "Dana Kim" } })).toEqual(["Status: Todo", "Assignee: Unassigned", "Priority: No priority", "Author: Dana Kim"]);
+    expect(await pinned({ priority: 0 })).toContain("Priority: No priority");
+  });
+  test("a set priority shows its label", async () => {
+    expect(await pinned({ priority: 2, priorityLabel: "High" })).toContain("Priority: High");
   });
 });

@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Flex, FormField, Input, Modal, Text, textPx } from "@rae/design-system";
+import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, Text, textPx } from "@rae/design-system";
 import { IconLink } from "@rae/design-system/icons";
 import { allowedUrl } from "@rae/schema/plugins";
 import { useRef, useState } from "react";
@@ -73,9 +73,9 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
           </FormField>
         </form>
         {help && (
-          <a href={help} title={help} style={{ fontSize: 12, color: "var(--chakra-colors-accent-fg, inherit)" }} onClick={(e) => (e.preventDefault(), openInBrowser(help))}>
+          <Link href={help} title={help} fontSize={textPx(12)} color="accent.fg" alignSelf="flex-start" onClick={(e) => (e.preventDefault(), openInBrowser(help))}>
             Where do I find this?
-          </a>
+          </Link>
         )}
         <Text fontSize={textPx(12)} color="fg.muted">
           Sent only to {ask.decl.hosts.join(", ")}, in the {ask.decl.header} header.

@@ -159,7 +159,7 @@ export function addAppRoutes(ctx: GraphContext, features: NextFeatures) {
           const n = nodes[id];
           if (!n || n.kind === "serverAction" || n.moduleType === "client") continue;
           // (a plain fetch() is cached by default outside Cache Components)
-          for (const api of (n.dynamicApis ?? []).filter((a) => a !== "fetch()")) {
+          for (const api of (n.next?.dynamicApis ?? []).filter((a) => a !== "fetch()")) {
             if (reasons.length < 6) reasons.push(`${api} in ${n.name} (${where(id)})`);
             mode = "dynamic";
           }
@@ -169,7 +169,7 @@ export function addAppRoutes(ctx: GraphContext, features: NextFeatures) {
       const revalidate = typeof config.revalidate === "number" && config.revalidate > 0 ? config.revalidate : undefined;
       if (revalidate && mode !== "dynamic") reasons.push(`revalidates every ${revalidate}s (ISR)`);
       if (!reasons.length) reasons.push("no request-time data: prerendered at build");
-      info.rendering = { mode, revalidate, reasons };
+      (info.next ??= {}).rendering = { mode, revalidate, reasons };
     }
   }
 
@@ -202,8 +202,8 @@ export function addAppRoutes(ctx: GraphContext, features: NextFeatures) {
       if (config.dynamic || config.revalidate !== undefined) reasons.push("export const dynamic / revalidate don't apply with Cache Components");
 
       if (r.kind === "api") {
-        const cached = declsOf(own!).some((id) => nodes[id]?.cache);
-        info.rendering = { mode: cached ? "static" : "dynamic", reasons: [cached ? `"use cache" handler: prerendered` : "route handlers run on every request unless cached (\"use cache\")", ...reasons] };
+        const cached = declsOf(own!).some((id) => nodes[id]?.next?.cache);
+        (info.next ??= {}).rendering = { mode: cached ? "static" : "dynamic", reasons: [cached ? `"use cache" handler: prerendered` : "route handlers run on every request unless cached (\"use cache\")", ...reasons] };
         continue;
       }
 
@@ -235,13 +235,13 @@ export function addAppRoutes(ctx: GraphContext, features: NextFeatures) {
         const n = nodes[id];
         // server actions run on submit; client components run in the browser (and only render client code)
         if (!n || n.kind === "serverAction" || n.moduleType === "client") continue;
-        if (n.cache) {
+        if (n.next?.cache) {
           // cached: static, and its cacheLife bounds the route's
-          if (n.cache.revalidate !== undefined) revalidate = Math.min(revalidate ?? Infinity, n.cache.revalidate);
-          if (n.cache.expire !== undefined) expire = Math.min(expire ?? Infinity, n.cache.expire);
+          if (n.next.cache.revalidate !== undefined) revalidate = Math.min(revalidate ?? Infinity, n.next.cache.revalidate);
+          if (n.next.cache.expire !== undefined) expire = Math.min(expire ?? Infinity, n.next.cache.expire);
           continue;
         }
-        for (const api of n.dynamicApis ?? []) {
+        for (const api of n.next?.dynamicApis ?? []) {
           const label = api === "fetch (no-store)" ? "fetch()" : api;
           (inside ? covered : blocking).push(`${label} in ${n.name}${inside ? ` — streamed inside ${via}` : " — outside <Suspense>"}`);
         }
@@ -269,7 +269,7 @@ export function addAppRoutes(ctx: GraphContext, features: NextFeatures) {
         reasons.unshift(mode === "ssg" ? `prerendered for generateStaticParams (${dynamicSegs.join(", ")})` : "no request-time data outside cached scopes: prerendered");
       }
       if (revalidate !== undefined && Number.isFinite(revalidate) && mode !== "dynamic") reasons.push(`cached data revalidates every ${seconds(revalidate)}`);
-      info.rendering = {
+      (info.next ??= {}).rendering = {
         mode,
         revalidate: revalidate !== undefined && Number.isFinite(revalidate) ? revalidate : undefined,
         expire: expire !== undefined && Number.isFinite(expire) ? expire : undefined,
@@ -306,7 +306,7 @@ export function addAppRoutes(ctx: GraphContext, features: NextFeatures) {
     if (nextRoleOf(f.absPath, features, ctx.project) !== "middleware") continue;
     const mid = moduleId(f.absPath);
     const matchers = f.matcher ?? [];
-    nodes[mid]!.middleware = { matchers };
+    (nodes[mid]!.next ??= {}).middleware = { matchers };
     const tests = matchers.map((m) => ({ m, re: matcherRegex(m.source) }));
     for (const r of [...routes, ...interceptingAndOthers()]) {
       const samples = samplePaths(r.segs);
@@ -314,7 +314,7 @@ export function addAppRoutes(ctx: GraphContext, features: NextFeatures) {
       const hit = tests.length ? tests.find((t) => t.re && samples.some((p) => t.re!.test(p))) : { m: undefined };
       if (!hit) continue;
       const conditions = hit.m ? [...(hit.m.has ?? []).map((c) => `has ${c}`), ...(hit.m.missing ?? []).map((c) => `missing ${c}`)] : [];
-      nodes[r.id]!.route!.middleware = { id: mid, matcher: hit.m?.source, conditions: conditions.length ? conditions : undefined };
+      (nodes[r.id]!.route!.next ??= {}).middleware = { id: mid, matcher: hit.m?.source, conditions: conditions.length ? conditions : undefined };
       addEdge({ from: mid, to: r.id, kind: "runsBefore" });
     }
   }

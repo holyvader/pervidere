@@ -1,5 +1,5 @@
 {
- "schemaVersion": 3,
+ "schemaVersion": 4,
  "entry": ".",
  "framework": "next-app",
  "frameworks": [
@@ -549,9 +549,6 @@
     "params": [],
     "returnHash": "lhp95x69qdaq"
    },
-   "dynamicApis": [
-    "fetch()"
-   ],
    "apiCalls": [
     {
      "via": "fetch",
@@ -560,6 +557,11 @@
      "line": 2
     }
    ],
+   "next": {
+    "dynamicApis": [
+     "fetch()"
+    ]
+   },
    "libraryCalls": [
     {
      "name": "redirect",
@@ -1076,21 +1078,23 @@
    "lines": 6,
    "role": "middleware",
    "moduleType": "server",
-   "middleware": {
-    "matchers": [
-     {
-      "source": "/dashboard/:path*"
-     },
-     {
-      "source": "/api/:path+",
-      "has": [
-       "header x-key"
-      ],
-      "missing": [
-       "cookie skip=1"
-      ]
-     }
-    ]
+   "next": {
+    "middleware": {
+     "matchers": [
+      {
+       "source": "/dashboard/:path*"
+      },
+      {
+       "source": "/api/:path+",
+       "has": [
+        "header x-key"
+       ],
+       "missing": [
+        "cookie skip=1"
+       ]
+      }
+     ]
+    }
    }
   },
   "proxy.ts#proxy": {
@@ -1182,11 +1186,13 @@
      "page": "app/(marketing)/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "static",
-     "reasons": [
-      "no request-time data: prerendered at build"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "reasons": [
+       "no request-time data: prerendered at build"
+      ]
+     }
     }
    }
   },
@@ -1224,11 +1230,13 @@
      "page": "app/@modal/(.)blog/[slug]/page.tsx"
     },
     "parent": "route:/@modal",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "[slug] without generateStaticParams"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "[slug] without generateStaticParams"
+      ]
+     }
     }
    }
   },
@@ -1251,19 +1259,21 @@
      "POST"
     ],
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "route handlers run on every request by default"
-     ]
-    },
-    "middleware": {
-     "id": "proxy.ts",
-     "matcher": "/api/:path+",
-     "conditions": [
-      "has header x-key",
-      "missing cookie skip=1"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "route handlers run on every request by default"
+      ]
+     },
+     "middleware": {
+      "id": "proxy.ts",
+      "matcher": "/api/:path+",
+      "conditions": [
+       "has header x-key",
+       "missing cookie skip=1"
+      ]
+     }
     }
    }
   },
@@ -1286,11 +1296,13 @@
      "page": "app/blog/[slug]/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "[slug] without generateStaticParams"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "[slug] without generateStaticParams"
+      ]
+     }
     }
    }
   },
@@ -1326,11 +1338,13 @@
      "page": "app/blog/new/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "static",
-     "reasons": [
-      "no request-time data: prerendered at build"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "reasons": [
+       "no request-time data: prerendered at build"
+      ]
+     }
     }
    }
   },
@@ -1349,15 +1363,17 @@
      "page": "app/dashboard/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "static",
-     "reasons": [
-      "no request-time data: prerendered at build"
-     ]
-    },
-    "middleware": {
-     "id": "proxy.ts",
-     "matcher": "/dashboard/:path*"
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "reasons": [
+       "no request-time data: prerendered at build"
+      ]
+     },
+     "middleware": {
+      "id": "proxy.ts",
+      "matcher": "/dashboard/:path*"
+     }
     }
    }
   },
@@ -1378,15 +1394,17 @@
      "page": "app/dashboard/[team]/page.tsx"
     },
     "parent": "route:/dashboard",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "[team] without generateStaticParams"
-     ]
-    },
-    "middleware": {
-     "id": "proxy.ts",
-     "matcher": "/dashboard/:path*"
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "[team] without generateStaticParams"
+      ]
+     },
+     "middleware": {
+      "id": "proxy.ts",
+      "matcher": "/dashboard/:path*"
+     }
     }
    }
   },
@@ -1407,11 +1425,13 @@
      "page": "app/docs/[[...slug]]/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "[[...slug]] without generateStaticParams"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "[[...slug]] without generateStaticParams"
+      ]
+     }
     }
    }
   },
@@ -1432,11 +1452,13 @@
      "page": "app/shop/[...all]/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "[...all] without generateStaticParams"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "[...all] without generateStaticParams"
+      ]
+     }
     }
    }
   }

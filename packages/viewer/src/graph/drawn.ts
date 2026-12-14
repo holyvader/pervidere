@@ -267,7 +267,7 @@ export function routeChain(s: Snapshot, routeId: string): string[] {
   const chain: string[] = [];
   for (let cur: string | undefined = routeId; cur; cur = s.nodes[cur]?.route?.parent) chain.unshift(cur);
   // the middleware runs before all of it
-  const middleware = s.nodes[routeId]?.route?.middleware?.id;
+  const middleware = s.nodes[routeId]?.route?.next?.middleware?.id;
   const ids: string[] = middleware && s.nodes[middleware] ? [middleware] : [];
   for (const r of chain) {
     const info = s.nodes[r]?.route;

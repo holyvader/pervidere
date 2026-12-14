@@ -1,4 +1,4 @@
-import type { Edge, GraphNode, JsxNode, NodeId } from "@rae/schema";
+import type { Edge, GraphNode, JsxNode, NextNodeInfo, NodeId } from "@rae/schema";
 
 /**
  * Files that declare exactly one thing, and export it, collapse into that declaration: the module node
@@ -35,13 +35,10 @@ export function mergeSingleExportModules(nodes: Record<NodeId, GraphNode>, edges
       role: d.role ?? m.role,
       moduleType: m.moduleType ?? d.moduleType,
       directives: union(m.directives, d.directives),
-      dynamicApis: union(m.dynamicApis, d.dynamicApis),
       navigations: m.navigations || d.navigations ? [...(m.navigations ?? []), ...(d.navigations ?? [])] : undefined,
-      invalidates: m.invalidates || d.invalidates ? [...(m.invalidates ?? []), ...(d.invalidates ?? [])] : undefined,
       lines: m.lines,
+      next: mergeNext(m.next, d.next),
       hash: m.hash ?? d.hash, // the whole file: imports and module-level code count as changes too
-      cache: d.cache ?? m.cache,
-      middleware: m.middleware ?? d.middleware,
     };
   }
   if (!renamed.size) return { nodes, edges };
@@ -83,3 +80,14 @@ export function mergeSingleExportModules(nodes: Record<NodeId, GraphNode>, edges
 }
 
 const union = (a?: string[], b?: string[]) => (a || b ? [...new Set([...(a ?? []), ...(b ?? [])])] : undefined);
+
+/** A merged file's Next.js details: the module's and its declaration's together. */
+function mergeNext(m: NextNodeInfo | undefined, d: NextNodeInfo | undefined): NextNodeInfo | undefined {
+  if (!m || !d) return m ?? d;
+  return {
+    dynamicApis: union(m.dynamicApis, d.dynamicApis),
+    cache: d.cache ?? m.cache,
+    invalidates: m.invalidates || d.invalidates ? [...(m.invalidates ?? []), ...(d.invalidates ?? [])] : undefined,
+    middleware: m.middleware ?? d.middleware,
+  };
+}

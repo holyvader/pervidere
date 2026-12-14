@@ -1,5 +1,5 @@
 {
- "schemaVersion": 3,
+ "schemaVersion": 4,
  "entry": ".",
  "framework": "next-app",
  "frameworks": [
@@ -111,9 +111,11 @@
     "params": [],
     "returnHash": "3i09bt7e3fkw5"
    },
-   "dynamicApis": [
-    "cookies()"
-   ],
+   "next": {
+    "dynamicApis": [
+     "cookies()"
+    ]
+   },
    "libraryCalls": [
     {
      "name": "cookies",
@@ -172,9 +174,11 @@
     "params": [],
     "returnHash": "2sdkb799xmict"
    },
-   "dynamicApis": [
-    "cookies()"
-   ],
+   "next": {
+    "dynamicApis": [
+     "cookies()"
+    ]
+   },
    "libraryCalls": [
     {
      "name": "cookies",
@@ -235,9 +239,6 @@
     "params": [],
     "returnHash": "lhp95x69qdaq"
    },
-   "dynamicApis": [
-    "fetch()"
-   ],
    "apiCalls": [
     {
      "via": "fetch",
@@ -246,6 +247,11 @@
      "line": 3
     }
    ],
+   "next": {
+    "dynamicApis": [
+     "fetch()"
+    ]
+   },
    "hooksUsed": [
     {
      "hook": "useEffect",
@@ -418,9 +424,6 @@
     "params": [],
     "returnHash": "1ran3fh318q8l"
    },
-   "dynamicApis": [
-    "fetch()"
-   ],
    "apiCalls": [
     {
      "via": "fetch",
@@ -429,6 +432,11 @@
      "line": 1
     }
    ],
+   "next": {
+    "dynamicApis": [
+     "fetch()"
+    ]
+   },
    "renderTree": [
     {
      "tag": "p",
@@ -558,9 +566,11 @@
     "params": [],
     "returnHash": "2wv81av9y3uv2"
    },
-   "dynamicApis": [
-    "headers()"
-   ],
+   "next": {
+    "dynamicApis": [
+     "headers()"
+    ]
+   },
    "libraryCalls": [
     {
      "name": "headers",
@@ -637,16 +647,18 @@
    "signature": {
     "params": []
    },
-   "invalidates": [
-    {
-     "via": "revalidateTag",
-     "tag": "deals"
-    },
-    {
-     "via": "updateTag",
-     "tag": "stock"
-    }
-   ],
+   "next": {
+    "invalidates": [
+     {
+      "via": "revalidateTag",
+      "tag": "deals"
+     },
+     {
+      "via": "updateTag",
+      "tag": "stock"
+     }
+    ]
+   },
    "libraryCalls": [
     {
      "name": "revalidateTag",
@@ -697,11 +709,13 @@
     "params": [],
     "returnHash": "2jpxwgvy2pxry"
    },
-   "cache": {
-    "variant": "default",
-    "scope": "file",
-    "revalidate": 900,
-    "expire": 31536000
+   "next": {
+    "cache": {
+     "variant": "default",
+     "scope": "file",
+     "revalidate": 900,
+     "expire": 31536000
+    }
    }
   },
   "lib/catalog.ts": {
@@ -741,16 +755,18 @@
     "params": [],
     "returnHash": "181qmt29xpcr9"
    },
-   "cache": {
-    "variant": "default",
-    "scope": "function",
-    "life": "hours",
-    "revalidate": 3600,
-    "expire": 86400,
-    "tags": [
-     "deals",
-     "products"
-    ]
+   "next": {
+    "cache": {
+     "variant": "default",
+     "scope": "function",
+     "life": "hours",
+     "revalidate": 3600,
+     "expire": 86400,
+     "tags": [
+      "deals",
+      "products"
+     ]
+    }
    },
    "libraryCalls": [
     {
@@ -790,15 +806,17 @@
     "params": [],
     "returnHash": "1boa0mpz8nrn0"
    },
-   "cache": {
-    "variant": "remote",
-    "scope": "function",
-    "life": "{ revalidate: 60, expire: 600 }",
-    "revalidate": 60,
-    "expire": 600,
-    "tags": [
-     "stock"
-    ]
+   "next": {
+    "cache": {
+     "variant": "remote",
+     "scope": "function",
+     "life": "{ revalidate: 60, expire: 600 }",
+     "revalidate": 60,
+     "expire": 600,
+     "tags": [
+      "stock"
+     ]
+    }
    },
    "libraryCalls": [
     {
@@ -845,13 +863,15 @@
      "page": "app/account/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "ppr",
-     "reasons": [
-      "static shell prerendered; these stream in:",
-      "cookies() in Who — streamed inside <Suspense> (Account)",
-      "Cache Components is on"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "ppr",
+      "reasons": [
+       "static shell prerendered; these stream in:",
+       "cookies() in Who — streamed inside <Suspense> (Account)",
+       "Cache Components is on"
+      ]
+     }
     }
    }
   },
@@ -870,14 +890,16 @@
      "page": "app/broken/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "blocking": true,
-     "reasons": [
-      "cookies() in Broken — outside <Suspense>",
-      "next build fails: wrap it in <Suspense>, cache it with \"use cache\", or set export const instant = false",
-      "Cache Components is on"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "blocking": true,
+      "reasons": [
+       "cookies() in Broken — outside <Suspense>",
+       "next build fails: wrap it in <Suspense>, cache it with \"use cache\", or set export const instant = false",
+       "Cache Components is on"
+      ]
+     }
     }
    }
   },
@@ -896,12 +918,14 @@
      "page": "app/client/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "static",
-     "reasons": [
-      "no request-time data outside cached scopes: prerendered",
-      "Cache Components is on"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "reasons": [
+       "no request-time data outside cached scopes: prerendered",
+       "Cache Components is on"
+      ]
+     }
     }
    }
   },
@@ -920,15 +944,17 @@
      "page": "app/deals/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "static",
-     "revalidate": 60,
-     "expire": 600,
-     "reasons": [
-      "no request-time data outside cached scopes: prerendered",
-      "cached data revalidates every 1m",
-      "Cache Components is on"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "revalidate": 60,
+      "expire": 600,
+      "reasons": [
+       "no request-time data outside cached scopes: prerendered",
+       "cached data revalidates every 1m",
+       "Cache Components is on"
+      ]
+     }
     }
    }
   },
@@ -948,13 +974,15 @@
      "page": "app/feed/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "ppr",
-     "reasons": [
-      "static shell prerendered; these stream in:",
-      "fetch() in Feed — streamed inside loading.tsx",
-      "Cache Components is on"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "ppr",
+      "reasons": [
+       "static shell prerendered; these stream in:",
+       "fetch() in Feed — streamed inside loading.tsx",
+       "Cache Components is on"
+      ]
+     }
     }
    }
   },
@@ -973,13 +1001,15 @@
      "page": "app/me/page.tsx"
     },
     "parent": "route:/",
-    "rendering": {
-     "mode": "dynamic",
-     "reasons": [
-      "export const instant = false: renders on every request",
-      "headers() in Me — outside <Suspense>",
-      "Cache Components is on"
-     ]
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "export const instant = false: renders on every request",
+       "headers() in Me — outside <Suspense>",
+       "Cache Components is on"
+      ]
+     }
     }
    }
   }

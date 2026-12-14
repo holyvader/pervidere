@@ -425,10 +425,10 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 </span>
               )}
               {!note && !changesOnly && n.kind === "file" && n.children.length > 0 && <span className="rae-tree__note">{n.children.length}</span>}
-              {!note && n.file && node?.fileName && !node.route?.rendering && <span className="rae-tree__note">{node.fileName}</span>}
-              {!note && node?.route?.rendering && (
-                <span className="rae-tree__note" title={node.route.rendering.reasons.join("\n")}>
-                  {renderingLabel(node.route.rendering)}
+              {!note && n.file && node?.fileName && !node.route?.next?.rendering && <span className="rae-tree__note">{node.fileName}</span>}
+              {!note && node?.route?.next?.rendering && (
+                <span className="rae-tree__note" title={node.route.next?.rendering.reasons.join("\n")}>
+                  {renderingLabel(node.route.next?.rendering)}
                 </span>
               )}
             </button>

@@ -153,7 +153,7 @@ describe("invokes", () => {
     const s = await scan(fixture("next-app"), { cache: false, types: false, mergeSingleExport: false });
     expect(edge(s, "invokes", "lib/store.ts#createStore", "lib/store.ts#TodoStore")).toBeDefined();
     expect(edge(s, "invokes", "lib/store.ts", "lib/store.ts#createStore")).toBeDefined();
-    expect(s.schemaVersion).toBe(3);
+    expect(s.schemaVersion).toBe(4);
   });
 });
 
@@ -350,13 +350,13 @@ describe("middleware matching", () => {
       ].join("\n"),
     );
     const s = await scan(root, { cache: false, types: false, mergeSingleExport: false });
-    expect(s.nodes["proxy.ts"]!.middleware!.matchers).toEqual([
+    expect(s.nodes["proxy.ts"]!.next!.middleware!.matchers).toEqual([
       { source: "/dashboard/:path*" },
       { source: "/api/:path+", has: ["header x-key"], missing: ["cookie skip=1"] },
     ]);
     expect(targets(s)).toEqual(["route:/api/data", "route:/dashboard", "route:/dashboard/[team]"]);
-    expect(s.nodes["route:/api/data"]!.route!.middleware).toEqual({ id: "proxy.ts", matcher: "/api/:path+", conditions: ["has header x-key", "missing cookie skip=1"] });
-    expect(s.nodes["route:/"]!.route!.middleware).toBeUndefined();
+    expect(s.nodes["route:/api/data"]!.route!.next!.middleware).toEqual({ id: "proxy.ts", matcher: "/api/:path+", conditions: ["has header x-key", "missing cookie skip=1"] });
+    expect(s.nodes["route:/"]!.route!.next?.middleware).toBeUndefined();
     expect(edge(s, "navigates", "proxy.ts#proxy", "route:/")?.via).toBe("redirect");
     expect(edge(s, "navigates", "proxy.ts#proxy", "route:/dashboard")?.via).toBe("rewrite");
   });
@@ -398,7 +398,7 @@ describe("static / dynamic rendering", () => {
       writeFileSync(join(root, p), t);
     }
     const s = await scan(root, { cache: false, types: false, mergeSingleExport: false });
-    const r = (id: string) => s.nodes[id]!.route!.rendering!;
+    const r = (id: string) => s.nodes[id]!.route!.next!.rendering!;
     expect(r("route:/").mode).toBe("static"); // a server action using cookies() runs on submit: doesn't count
     expect(r("route:/account")).toMatchObject({ mode: "dynamic" });
     expect(r("route:/account").reasons[0]).toContain("cookies() in UserName");
@@ -450,13 +450,13 @@ describe("Cache Components: \"use cache\", cacheLife / cacheTag, invalidation, p
     });
     const s = await scan(root, { cache: false, types: false, mergeSingleExport: false });
     expect(s.next?.cacheComponents).toBe(true);
-    expect(s.nodes["lib/catalog.ts#getDeals"]!.cache).toEqual({ variant: "default", scope: "function", life: "hours", revalidate: 3600, expire: 86400, tags: ["deals", "products"] });
-    expect(s.nodes["lib/catalog.ts#getStock"]!.cache).toMatchObject({ variant: "remote", revalidate: 60, expire: 600, tags: ["stock"] });
-    expect(s.nodes["lib/cached-file.ts#getBanner"]!.cache).toMatchObject({ variant: "default", scope: "file" });
+    expect(s.nodes["lib/catalog.ts#getDeals"]!.next!.cache).toEqual({ variant: "default", scope: "function", life: "hours", revalidate: 3600, expire: 86400, tags: ["deals", "products"] });
+    expect(s.nodes["lib/catalog.ts#getStock"]!.next!.cache).toMatchObject({ variant: "remote", revalidate: 60, expire: 600, tags: ["stock"] });
+    expect(s.nodes["lib/cached-file.ts#getBanner"]!.next!.cache).toMatchObject({ variant: "default", scope: "file" });
     expect(edge(s, "invalidates", "lib/actions.ts#refresh", "lib/catalog.ts#getDeals")?.specifiers).toEqual(["deals"]);
     expect(edge(s, "invalidates", "lib/actions.ts#refresh", "lib/catalog.ts#getStock")).toBeDefined();
 
-    const r = (id: string) => s.nodes[id]!.route!.rendering!;
+    const r = (id: string) => s.nodes[id]!.route!.next!.rendering!;
     expect(r("route:/deals")).toMatchObject({ mode: "static", revalidate: 60, expire: 600 }); // the shortest cacheLife wins
     expect(r("route:/account").mode).toBe("ppr");
     expect(r("route:/account").reasons.join(" ")).toContain("cookies() in Who — streamed inside <Suspense> (Account)");

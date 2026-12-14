@@ -78,8 +78,6 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
         typeParams: d.typeParams,
         extends: d.extends,
         functions: d.functions.length ? d.functions.map(({ pos: _pos, ...fn }) => fn) : undefined,
-        dynamicApis: d.dynamicApis,
-        invalidates: d.invalidates,
         apiCalls: d.apiCalls,
         queries: d.queries,
         invalidatesQueries: d.invalidatesQueries,

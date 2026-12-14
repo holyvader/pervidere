@@ -30,7 +30,7 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
 
 - `frameworks/types.ts` — `FrameworkAdapter`: `detect(probe)` → features (plain data, kept on
   `ProjectInfo.frameworks`), `label` (snapshot `framework`), `snapshot` (snapshot-level fields such as
-  `next`), `roleOf` (a file's role), `decl` (fields on declaration nodes, e.g. `cache`), `boundaries`
+  `next`), `roleOf` (a file's role), `decl` (fields on declaration nodes, e.g. `next.cache`), `boundaries`
   (server / client / shared; first active adapter wins), `graph` (its nodes and edges, after the core's).
 - `frameworks/index.ts` — the registry `ADAPTERS` (order = precedence: next, tanstack-router, react),
   `ADAPTERS_VERSION` (part of `SCAN_VERSION`: bump an adapter's `version` when its output changes).
@@ -47,8 +47,9 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
   `:id`, `*`, `:lang?` (segment kind `optional`); resource routes (no default export) are `api` with
   loader → GET, action → POST; navigation Link/NavLink `to`, navigate(), Form action, fetcher.load/submit;
   `.server` files server, route modules shared),   `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
-  HTTP clients, React Query). React's component model (`ComponentModel` in frameworks/extract.ts: components, hooks, wrappers, factory components, render trees in react/jsx.ts, props parameter, module-level JSX) is `frameworks/react/extract.ts`. Still in the core extractor: navigations.
+  HTTP clients, React Query). React's component model (`ComponentModel` in frameworks/extract.ts: components, hooks, wrappers, factory components, render trees in react/jsx.ts, props parameter, module-level JSX) is `frameworks/react/extract.ts`.
 - Schema v3: a file's role is `role` (`FileRole`; v2 `nextRole`, upgraded by the viewer's `normalizeSnapshot`), the snapshot lists its adapters in `frameworks` (`{ id, name }`), `frameworkName(label)` gives a label in words.
+- Schema v4: Next.js-only details live under `next`: `GraphNode.next` (`NextNodeInfo`: dynamicApis, cache, invalidates, middleware matchers; set only when the Next adapter is active) and `RouteInfo.next` (`NextRouteInfo`: rendering, middleware). v3 had them top-level; `normalizeSnapshot` moves them. A new framework puts its own details under its own key the same way.
 - **Golden snapshots** (`test/golden.test.ts`, JSON in `test/golden/`): whole scans of 12 projects
   covering every framework rule. Any change to what a scan holds fails there. After an intended change:
   `RAE_UPDATE_GOLDEN=1 bun test packages/scanner/test/golden.test.ts` and review the JSON diff.
@@ -92,11 +93,11 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
    is read as written (strings, arrays, `{ source, has, missing }`) onto the module's `middleware`.
    `matcherRegex` (path-to-regexp `:p` `:p?` `:p*` `:p+`, raw `(…)` groups) is tested against
    `samplePaths` of each page / API route (intercepting ones included). Matches get `runsBefore` edges
-   and `route.middleware` (with the matcher and has/missing conditions). No matcher means every route.
+   and `route.next.middleware` (with the matcher and has/missing conditions). No matcher means every route.
    `NextResponse.redirect` / `rewrite(new URL("/x", …))` are navigations. Checks inside the function
    aren't evaluated. **Rendering** (`addRendering`, matches `next build`'s ○ / ● / ƒ): segment config
    (`dynamic`, `revalidate`) of the route's layouts and own file (the innermost wins); dynamic segments
-   need `generateStaticParams` (→ `ssg`); route handlers are dynamic by default; any `dynamicApis`
+   need `generateStaticParams` (→ `ssg`); route handlers are dynamic by default; any `next.dynamicApis`
    (`cookies()`, `headers()`, `draftMode()`, `connection()`, `noStore()`, `fetch … no-store`, a page
    reading `searchParams`) reached from the route's files via renders / invokes / usesHook makes it
    dynamic. Server actions aren't followed. `reasons` say why. Checked against next-shop-demo's
@@ -108,7 +109,7 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
    included, but not its own layout; the root layout is covered by nothing. Outside a boundary it's
    `dynamic` + `blocking` (next build fails) unless `export const instant = false`. Route files are
    entered through their exports; client components and server actions aren't followed; `"use cache"`
-   scopes (`cache` on the node: variant, function or file scope, cacheLife profile or object → seconds,
+   scopes (`next.cache` on the node: variant, function or file scope, cacheLife profile or object → seconds,
    cacheTag) stop the walk and their shortest revalidate / expire becomes the route's. `revalidateTag`
    / `updateTag` → `invalidates` edges to the tagged scopes. Verified against next-shop-demo's build
    (cacheComponents on): 18/18 routes and the 1h/1d and 1m/10m intervals agree. Pages Router isn't
@@ -150,7 +151,7 @@ Found by re-reading real projects with oxc and comparing every use with the snap
 A module whose only declaration is exported (no private helpers, no extra types) is replaced by that
 declaration, **under the module's id** (`app/page.tsx`, not `app/page.tsx#HomePage`), so imports,
 `route.files`, middleware links and render-tree targets keep resolving. The node keeps the file's
-`role`, `moduleType`, directives, dynamicApis, cache, middleware; it gets `file: true` and
+`role`, `moduleType`, directives, `next` (dynamicApis, cache, invalidates, middleware, merged); it gets `file: true` and
 `fileName`. Its `declares` edge goes; edges and ids pointing at the declaration are renamed; duplicates
 collapse. `snapshot.options.mergeSingleExport` records the choice. Assets and missing files never merge.
 The viewer treats `file: true` nodes as files (`isFileNode` / `fileIdOf` in graph/drawn.ts): folder

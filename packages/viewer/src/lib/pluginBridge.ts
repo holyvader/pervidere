@@ -6,7 +6,7 @@ import { useAgent } from "./agent.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
 import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen } from "./pluginHost.ts";
 import { load, stateOf, usePlugins } from "./plugins.ts";
-import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
+import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, withSavedUrls, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { cancelDraft, draftDone, useThreads } from "./threads.ts";
 
@@ -116,6 +116,7 @@ export async function loadSecrets(id: string) {
       saved: Object.fromEntries((b.secrets ?? []).filter((s) => s.set && (text(s.host) || text(s.username))).map((s) => [s.name, { ...(text(s.host) ? { host: text(s.host) } : {}), ...(text(s.username) ? { username: text(s.username) } : {}) }])),
     };
     usePluginUi.setState((s) => ({ secrets: { ...s.secrets, [id]: v } }));
+    restoreTabUrls(id);
     return v;
   } catch {
     return undefined;
@@ -158,9 +159,10 @@ export async function askSecret(info: PluginInfo, decl: PluginSecretDecl): Promi
   const m = info.manifest!;
   if (usePluginUi.getState().secret) return false;
   // a slot / basic secret prefills from the server's state, so it waits for it once (A2)
+  // (always the fresh state for those: the site may have changed in another window, code review N5)
   const known = usePluginUi.getState().secrets[info.id];
   const loading = loadSecrets(info.id);
-  const st = known ?? (decl.userHost || decl.scheme ? await loading : undefined);
+  const st = decl.userHost || decl.scheme ? ((await loading) ?? known) : known;
   if (usePluginUi.getState().secret) return false;
   const saved = st?.set[decl.id] ? st.saved[decl.id] : undefined;
   return new Promise((resolve) => {
@@ -473,7 +475,14 @@ function persistTabs() {
   const dir = root();
   if (!dir) return;
   const all = readSetting<Record<string, Record<string, ViewTabs>>>(TABS_KEY, {});
-  const mine = Object.fromEntries(Object.entries(usePluginViews.getState().tabs).filter(([, t]) => t.tabs.length).map(([k, t]) => [k, savedTabs(t)]));
+  const before = all[dir] ?? {};
+  // a URL not yet allowed on this page (its slot site still loading) stays saved: readTabs checks it again
+  const kept = (u: unknown) => (typeof u === "string" && u.length <= 2048 ? u : undefined);
+  const mine = Object.fromEntries(
+    Object.entries(usePluginViews.getState().tabs)
+      .filter(([, t]) => t.tabs.length)
+      .map(([k, t]) => [k, savedTabs(withSavedUrls(t, before[k], kept))]),
+  );
   writeSetting(TABS_KEY, putCapped(all, dir, Object.keys(mine).length ? mine : undefined, VIEW_LIMITS.savedTabProjects));
 }
 function setTabs(key: string, f: (t: ViewTabs) => ViewTabs) {
@@ -487,6 +496,25 @@ function setDoc(dk: string, d: DocState | undefined) {
     else delete docs[dk];
     return { docs };
   });
+}
+
+/** A plugin's links changed (its saved site loaded): restored tabs that came back without their URL get it, if allowed now. */
+function restoreTabUrls(id: string) {
+  const dir = root();
+  const saved = dir ? readSetting<Record<string, Record<string, unknown>>>(TABS_KEY, {})[dir] : undefined;
+  if (!saved) return;
+  const tabs = usePluginViews.getState().tabs;
+  const next = { ...tabs };
+  let changed = false;
+  for (const [k, vt] of Object.entries(tabs)) {
+    if (splitKey(k).plugin !== id) continue;
+    const links = linksOf(k);
+    const t = withSavedUrls(vt, saved[k], (u) => allowedUrl(u, links));
+    if (t === vt) continue;
+    next[k] = t;
+    changed = true;
+  }
+  if (changed) usePluginViews.setState({ tabs: next });
 }
 
 /** The project on screen changed: its saved tabs come back (headers only; nothing fetches by itself). */

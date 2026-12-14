@@ -419,6 +419,19 @@ export function closeTabs(vt: ViewTabs, rows: readonly string[]): ViewTabs {
 /** What `rae.pluginTabs` keeps of a view's tabs: headers only, at most the cap. */
 export const savedTabs = (vt: ViewTabs): ViewTabs => ({ tabs: vt.tabs.slice(0, VIEW_LIMITS.detailTabs).map(({ row, kicker, title, icon, tone, url }) => ({ row, title, ...(kicker ? { kicker } : {}), ...(icon ? { icon } : {}), ...(tone ? { tone } : {}), ...(url ? { url } : {}) })), shown: vt.shown, recent: vt.recent.slice(-VIEW_LIMITS.detailTabs) });
 
+/**
+ * Tabs without a URL take the one saved for the same row, when `ok` accepts it. A slot plugin's site is
+ * known only once its secrets load, so a restored tab first comes back without its URL (code review N4):
+ * persisting keeps the saved one, and the secrets arriving put it back.
+ */
+export function withSavedUrls(vt: ViewTabs, saved: unknown, ok: (url: unknown) => string | undefined): ViewTabs {
+  if (!isObj(saved) || !Array.isArray(saved.tabs) || vt.tabs.every((t) => t.url)) return vt;
+  const urls = new Map<string, string>();
+  for (const t of saved.tabs) if (isObj(t) && typeof t.row === "string" && ok(t.url)) urls.set(t.row, ok(t.url)!);
+  if (!vt.tabs.some((t) => !t.url && urls.has(t.row))) return vt;
+  return { ...vt, tabs: vt.tabs.map((t) => (t.url || !urls.has(t.row) ? t : { ...t, url: urls.get(t.row)! })) };
+}
+
 /** A saved tabs record read back from storage, checked (it is the user's own data, but may be old). */
 export function readTabs(v: unknown, links: readonly string[]): ViewTabs {
   if (!isObj(v) || !Array.isArray(v.tabs)) return NO_TABS;

@@ -344,6 +344,38 @@ describe("Jira: the saved site on the page (A2, A3, A4, A6, A7)", () => {
     ask.resolve(false);
     expect(await done).toBe(false);
   });
+  test("N5 the key dialog prefills the site saved now, not the page's cached one", async () => {
+    state = [{ name: "api-token", set: true, host: "acme.atlassian.net", username: "bart@acme.test" }];
+    await loadSecrets("j");
+    // changed in another window: the page's copy is old
+    state = [{ name: "api-token", set: true, host: "globex.atlassian.net", username: "bart@globex.test" }];
+    const done = askSecret(J, jm.secrets![0]!);
+    await sleep(5);
+    const ask = usePluginUi.getState().secret!;
+    expect(ask).toMatchObject({ site: "globex.atlassian.net", username: "bart@globex.test" });
+    ask.resolve(false);
+    expect(await done).toBe(false);
+  });
+  test("N4 a restored Jira tab keeps its saved URL until the site loads, then gets it back", async () => {
+    const jk = viewKeyOf("j", "issues");
+    const url = "https://acme.atlassian.net/browse/ACME-101";
+    state = [{ name: "api-token", set: false }];
+    await loadSecrets("j");
+    localStorage.setItem("rae.pluginTabs", JSON.stringify({ "/p/jira": { [jk]: { tabs: [{ row: "ACME-101", title: "Fix login", url }], shown: "ACME-101", recent: ["ACME-101"] } } }));
+    useExplorer.getState().setSnapshot(snap("/p/jira"), "jira.json");
+    expect(usePluginViews.getState().tabs[jk]?.tabs[0]).toEqual({ row: "ACME-101", title: "Fix login" });
+    // the tabs are saved again before the site is known (another tab opens): the URL stays saved
+    openTicket(jk, { row: "ACME-102", title: "Other" });
+    const saved = readSetting<Record<string, Record<string, { tabs: { row: string; url?: string }[] }>>>("rae.pluginTabs", {})["/p/jira"]![jk]!;
+    expect(saved.tabs.find((t) => t.row === "ACME-101")?.url).toBe(url);
+    // the site arrives: the restored tab has its URL again; a URL for another site never comes back
+    state = [{ name: "api-token", set: true, host: "acme.atlassian.net", username: "bart@acme.test" }];
+    await loadSecrets("j");
+    expect(usePluginViews.getState().tabs[jk]?.tabs.find((t) => t.row === "ACME-101")?.url).toBe(url);
+    expect(usePluginViews.getState().tabs[jk]?.tabs.find((t) => t.row === "ACME-102")?.url).toBeUndefined();
+    useExplorer.getState().leavePluginSpace();
+    useExplorer.getState().setSnapshot(snap("/p/one"), "one.json");
+  });
   test("saveSecret sends the site and the email; a refused field comes back for that field", async () => {
     setAnswer = { status: 200, body: { ok: true } };
     expect(await saveSecret(J, "api-token", "jira_tok_test", "i-j", { host: "acme.atlassian.net", username: "bart@acme.test" })).toEqual({});

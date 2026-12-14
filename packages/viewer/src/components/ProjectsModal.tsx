@@ -5,7 +5,7 @@ import { scannedFolders } from "../lib/folders.ts";
 import { projectName, shortPath } from "../lib/paths.ts";
 import { removeProjects, viewKey } from "../lib/projects.ts";
 import { discardThreadsOf, threadsOfProjects } from "../lib/threads.ts";
-import type { ThreadRecord } from "@rae/schema";
+import { frameworkName, type ThreadRecord } from "@rae/schema";
 import { plural } from "../lib/text.ts";
 
 export interface ProjectsModalProps {
@@ -18,7 +18,6 @@ export interface ProjectsModalProps {
   onDeleted: (removed: string[]) => void;
 }
 
-const FRAMEWORK = { "next-app": "Next.js", "next-pages": "Next.js", react: "React" } as const;
 
 /** What a project keeps, in words: "working tree · 2 branches · 1 comparison". */
 function keptOf(list: SnapshotList, dir: string): string {
@@ -138,7 +137,7 @@ export function ProjectsModal({ open, onOpenChange, list, current, onDeleted }: 
                       </Text>
                       {p.framework && (
                         <Badge size="xs" variant="outline">
-                          {FRAMEWORK[p.framework]}
+                          {frameworkName(p.framework)}
                         </Badge>
                       )}
                       {p.dir === current && (

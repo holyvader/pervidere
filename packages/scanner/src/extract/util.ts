@@ -107,3 +107,9 @@ export function memberName(n: N): string | undefined {
 }
 
 export const HOOK_RE = /^use[A-Z0-9]|^use$/;
+
+/** A call's callee name: `f(…)` → f, `a.b.f(…)` → f. */
+export function calleeName(call: N): string | undefined {
+  const c = unwrap(call.callee);
+  return c?.type === "Identifier" ? c.name : c?.type === "MemberExpression" ? c.property?.name : undefined;
+}

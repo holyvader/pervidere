@@ -1,7 +1,21 @@
 {
- "schemaVersion": 2,
+ "schemaVersion": 3,
  "entry": ".",
  "framework": "next-app",
+ "frameworks": [
+  {
+   "id": "next",
+   "name": "Next.js"
+  },
+  {
+   "id": "tanstack-router",
+   "name": "TanStack Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
  "next": {
   "cacheComponents": false
  },
@@ -20,7 +34,7 @@
    },
    "hash": "3em8qprd9ckux",
    "lines": 1,
-   "nextRole": "layout",
+   "role": "layout",
    "moduleType": "server"
   },
   "app/(marketing)/layout.tsx#M": {
@@ -39,7 +53,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "layout",
+   "role": "layout",
    "props": [
     {
      "name": "children",
@@ -98,7 +112,7 @@
    },
    "hash": "xxt1e7dlm1jt",
    "lines": 6,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/(marketing)/page.tsx#Home": {
@@ -117,7 +131,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "props": [
     {
      "name": "slug",
@@ -264,7 +278,7 @@
    },
    "hash": "31okxe0k9ou27",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/@modal/(.)blog/[slug]/page.tsx#Quick": {
@@ -283,7 +297,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "phmhosfatqnb"
@@ -314,7 +328,7 @@
    },
    "hash": "ne6yshmv0u9i",
    "lines": 1,
-   "nextRole": "default",
+   "role": "default",
    "moduleType": "server"
   },
   "app/@modal/default.tsx#D": {
@@ -333,7 +347,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "default",
+   "role": "default",
    "signature": {
     "params": [],
     "returnHash": "3ly0sy5i6gj3n"
@@ -351,7 +365,7 @@
    },
    "hash": "2bmdmgfotcmjy",
    "lines": 2,
-   "nextRole": "route",
+   "role": "route",
    "moduleType": "server"
   },
   "app/api/posts/route.ts#GET": {
@@ -411,7 +425,7 @@
    },
    "hash": "26iqivyl59ifn",
    "lines": 2,
-   "nextRole": "error",
+   "role": "error",
    "directives": [
     "use client"
    ],
@@ -433,7 +447,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "error",
+   "role": "error",
    "signature": {
     "params": [],
     "returnHash": "2205u3mkqflrd"
@@ -464,7 +478,7 @@
    },
    "hash": "v4sxr9ynizli",
    "lines": 1,
-   "nextRole": "loading",
+   "role": "loading",
    "moduleType": "server"
   },
   "app/blog/[slug]/loading.tsx#L": {
@@ -483,7 +497,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "loading",
+   "role": "loading",
    "signature": {
     "params": [],
     "returnHash": "1k44t71etd2ia"
@@ -514,7 +528,7 @@
    },
    "hash": "2aumm1qt9tchg",
    "lines": 2,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/blog/[slug]/page.tsx#Post": {
@@ -534,7 +548,7 @@
     "default"
    ],
    "isAsync": true,
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -595,7 +609,7 @@
    },
    "hash": "ne6yshmv0u9i",
    "lines": 1,
-   "nextRole": "default",
+   "role": "default",
    "moduleType": "server"
   },
   "app/blog/@modal/default.tsx#D": {
@@ -614,7 +628,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "default",
+   "role": "default",
    "signature": {
     "params": [],
     "returnHash": "3ly0sy5i6gj3n"
@@ -632,7 +646,7 @@
    },
    "hash": "1oubqkkzu93c5",
    "lines": 2,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/blog/new/page.tsx#New": {
@@ -651,7 +665,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "96ww7k0tzjj2"
@@ -712,7 +726,7 @@
    },
    "hash": "hzckv6p4kr2v",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/dashboard/[team]/page.tsx#T": {
@@ -731,7 +745,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -762,7 +776,7 @@
    },
    "hash": "3iymbb0wwfq63",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/dashboard/page.tsx#D": {
@@ -781,7 +795,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -812,7 +826,7 @@
    },
    "hash": "2k2iu1netl0pr",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/docs/[[...slug]]/page.tsx#Docs": {
@@ -831,7 +845,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -862,7 +876,7 @@
    },
    "hash": "3mqocq300ywpc",
    "lines": 1,
-   "nextRole": "layout",
+   "role": "layout",
    "moduleType": "server"
   },
   "app/layout.tsx#L": {
@@ -881,7 +895,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "layout",
+   "role": "layout",
    "props": [
     {
      "name": "children",
@@ -940,7 +954,7 @@
    },
    "hash": "x87iff4jys5p",
    "lines": 1,
-   "nextRole": "not-found",
+   "role": "not-found",
    "moduleType": "server"
   },
   "app/not-found.tsx#NF": {
@@ -959,7 +973,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "not-found",
+   "role": "not-found",
    "signature": {
     "params": [],
     "returnHash": "ifgkq8p9kylb"
@@ -990,7 +1004,7 @@
    },
    "hash": "1hfw5lid2kzc5",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/shop/[...all]/page.tsx#All": {
@@ -1009,7 +1023,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -1064,7 +1078,7 @@
    },
    "hash": "2nuchz9kv2yt",
    "lines": 6,
-   "nextRole": "middleware",
+   "role": "middleware",
    "moduleType": "server",
    "middleware": {
     "matchers": [

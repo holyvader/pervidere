@@ -16,8 +16,8 @@ for (const types of [true, false]) {
 
     test("detects framework and next roles", () => {
       expect(s.framework).toBe("next-app");
-      expect(s.nodes["app/page.tsx"]!.nextRole).toBe("page");
-      expect(s.nodes["app/layout.tsx"]!.nextRole).toBe("layout");
+      expect(s.nodes["app/page.tsx"]!.role).toBe("page");
+      expect(s.nodes["app/layout.tsx"]!.role).toBe("layout");
     });
 
     test("classifies node kinds", () => {
@@ -153,7 +153,7 @@ describe("invokes", () => {
     const s = await scan(fixture("next-app"), { cache: false, types: false, mergeSingleExport: false });
     expect(edge(s, "invokes", "lib/store.ts#createStore", "lib/store.ts#TodoStore")).toBeDefined();
     expect(edge(s, "invokes", "lib/store.ts", "lib/store.ts#createStore")).toBeDefined();
-    expect(s.schemaVersion).toBe(2);
+    expect(s.schemaVersion).toBe(3);
   });
 });
 
@@ -474,7 +474,7 @@ describe("merging files that declare one exported thing (default on)", () => {
     expect(s.options?.mergeSingleExport).toBe(true);
     // app/page.tsx declares only HomePage: one node, the file's id
     const page = s.nodes["app/page.tsx"]!;
-    expect(page).toMatchObject({ kind: "component", name: "HomePage", file: true, fileName: "page.tsx", nextRole: "page", moduleType: "server", isAsync: true });
+    expect(page).toMatchObject({ kind: "component", name: "HomePage", file: true, fileName: "page.tsx", role: "page", moduleType: "server", isAsync: true });
     expect(page.moduleId).toBeUndefined();
     expect(s.nodes["app/page.tsx#HomePage"]).toBeUndefined();
     // the route's page is the merged node; its imports and renders start from it

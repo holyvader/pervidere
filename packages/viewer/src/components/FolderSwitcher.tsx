@@ -2,7 +2,7 @@ import { Box, Button, chakra, Flex, Kbd, Popover, Text, textPx } from "@rae/desi
 import { IconChevronDown, IconFolder, IconPlus, IconFolderOpen, IconRescan, IconSearch, IconSettings } from "@rae/design-system/icons";
 import { diffRequestOf, read } from "../lib/projects.ts";
 import { switchTo } from "../lib/openProjects.ts";
-import type { Framework } from "@rae/schema";
+import { frameworkName, type Framework } from "@rae/schema";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { SnapshotList } from "../lib/api.ts";
 import { expandHome, looksLikePath, scannedFolders } from "../lib/folders.ts";
@@ -12,7 +12,6 @@ import { isComparison } from "../lib/diff.ts";
 
 /** "today 14:02", else "3 Nov 14:02": a snapshot's moment, short. */
 
-const FRAMEWORK: Record<Framework, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React" };
 const MOD = typeof navigator !== "undefined" && /Mac|iP(hone|ad)/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
 export interface FolderSwitcherProps {
@@ -268,7 +267,7 @@ function FolderText({ name, path, framework, hint }: { name: string; path?: stri
         </Text>
         {framework && (
           <Text as="span" fontSize={textPx(10.5)} fontWeight="medium" color="fg.muted" px="1" rounded="sm" borderWidth="1px" borderColor="border.emphasized" flexShrink={0}>
-            {FRAMEWORK[framework]}
+            {frameworkName(framework)}
           </Text>
         )}
         {hint && (

@@ -1,7 +1,17 @@
 {
- "schemaVersion": 2,
+ "schemaVersion": 3,
  "entry": ".",
  "framework": "react",
+ "frameworks": [
+  {
+   "id": "tanstack-router",
+   "name": "TanStack Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
  "options": {
   "mergeSingleExport": true
  },

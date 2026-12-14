@@ -58,7 +58,7 @@ export function rendererOf(s: Snapshot, index: GraphIndex, id: string | undefine
   if (!n) return undefined;
   if (n.kind !== "module") return n.id;
   const declared = (index.out.get(n.id) ?? []).filter((e) => e.kind === "declares").map((e) => s.nodes[e.to]).filter((d): d is GraphNode => !!d && d.kind === "component");
-  return (declared.find((d) => d.nextRole) ?? declared.find((d) => d.exported) ?? declared[0])?.id;
+  return (declared.find((d) => d.role) ?? declared.find((d) => d.exported) ?? declared[0])?.id;
 }
 
 /** The entry points to pick from: routes with a page, else the components nothing renders (the biggest first). */

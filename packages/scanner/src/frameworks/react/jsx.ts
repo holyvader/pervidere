@@ -1,6 +1,6 @@
 import type { Condition, JsxProp } from "@rae/schema";
-import type { RawJsxNode, RawRef } from "./types.ts";
-import { containsJsx, isFunction, type N, type SourceText, unwrap, walk } from "./util.ts";
+import type { RawJsxNode, RawRef } from "../../extract/types.ts";
+import { containsJsx, isFunction, type N, type SourceText, unwrap, walk } from "../../extract/util.ts";
 
 const MAP_METHODS = new Set(["map", "flatMap"]);
 const FRAGMENTS = new Set(["Fragment", "React.Fragment"]);

@@ -489,7 +489,7 @@ function TooltipBox({ tip, snapshot, index, n, diffCode = false, onOpenDiff, onP
   if (!tip || !snapshot || !index) return null;
   const meta = KIND_META[n.kind];
   const Icon = meta.icon;
-  const caption = [meta.label, fileNote(n), boundaryOf(n), n.nextRole ? `next ${n.nextRole}` : undefined, n.isAsync ? "async" : undefined].filter(Boolean).join(" · ");
+  const caption = [meta.label, fileNote(n), boundaryOf(n), n.role, n.isAsync ? "async" : undefined].filter(Boolean).join(" · ");
   const { rect } = tip;
   const diff = showsTipDiff(snapshot, n, diffCode);
   const half = diff ? HALF_DIFF : HALF;

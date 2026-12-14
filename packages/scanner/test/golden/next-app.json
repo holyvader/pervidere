@@ -1,7 +1,21 @@
 {
- "schemaVersion": 2,
+ "schemaVersion": 3,
  "entry": ".",
  "framework": "next-app",
+ "frameworks": [
+  {
+   "id": "next",
+   "name": "Next.js"
+  },
+  {
+   "id": "tanstack-router",
+   "name": "TanStack Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
  "next": {
   "cacheComponents": false
  },
@@ -68,7 +82,7 @@
    },
    "hash": "3u4ajwcot38l0",
    "lines": 10,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/dashboard/page.tsx#DashboardPage": {
@@ -87,7 +101,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "props": [
     {
      "name": "searchParams",
@@ -176,7 +190,7 @@
    },
    "hash": "2ltdyre9v463k",
    "lines": 12,
-   "nextRole": "layout",
+   "role": "layout",
    "moduleType": "server"
   },
   "app/layout.tsx#RootLayout": {
@@ -195,7 +209,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "layout",
+   "role": "layout",
    "props": [
     {
      "name": "children",
@@ -288,7 +302,7 @@
    },
    "hash": "1dh9hys6ku0kx",
    "lines": 21,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/page.tsx#HomePage": {
@@ -308,7 +322,7 @@
     "default"
    ],
    "isAsync": true,
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "23y45dac3x9fj"

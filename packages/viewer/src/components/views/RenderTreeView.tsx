@@ -514,7 +514,7 @@ export function RenderTreeView() {
             const isOpen = openKeys.has(r.key);
             const conds = r.node.via === "renders" ? r.node.conditions?.filter((c) => c.kind !== "prop") : undefined;
             // a TanStack route by its id as written (`/_shell/wiki`), its URL beside when it differs
-            const role = el?.nextRole ?? (el?.kind === "serverAction" ? "server action" : el?.kind === "route" && el.route && el.route.url !== el.name ? el.route.url : undefined);
+            const role = el?.role ?? (el?.kind === "serverAction" ? "server action" : el?.kind === "route" && el.route && el.route.url !== el.name ? el.route.url : undefined);
             const side = el && el.kind !== "external" ? boundaryOf(el) : undefined;
             const change = diffOverlay ? changeOf(snapshot, r.node.id) : undefined;
             const badges = snapshot && index ? badgesOf(snapshot, index, r.node.id, filter) : [];

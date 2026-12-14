@@ -108,7 +108,7 @@ export function DetailsPanel() {
   // An exported declaration nothing imports, renders or calls: probably dead code. Unfiltered (the
   // relation filter hides edges, not uses); framework entry points (pages, layouts, routes) aside.
   const unusedExport =
-    !!node.exported && !node.nextRole && !node.route && node.kind !== "module" && node.kind !== "external" && !(index.in.get(node.id) ?? []).some((e) => e.kind !== "declares");
+    !!node.exported && !node.role && !node.route && node.kind !== "module" && node.kind !== "external" && !(index.in.get(node.id) ?? []).some((e) => e.kind !== "declares");
   const fnLike = node.kind === "hook" || node.kind === "function" || node.kind === "serverAction";
   const hasProps = !!(node.props?.length || node.signature?.params.length || node.typeParams?.length);
   // what it doesn't have, said once at the end rather than as sections saying "None"
@@ -159,7 +159,7 @@ export function DetailsPanel() {
           <KindChip kind={node.kind}>{kindWord}</KindChip>
           {indexFolderOf(node) && <TagChip color="fg.muted" mono>index</TagChip>}
           {boundaryOf(node) && <BoundaryChip boundary={boundaryOf(node)!} />}
-          {node.nextRole && <KindChip kind="route">{node.nextRole}</KindChip>}
+          {node.role && <KindChip kind="route">{node.role}</KindChip>}
           {tags.map((t) => (
             <CodeChip key={t} fontFamily="body">
               {t}

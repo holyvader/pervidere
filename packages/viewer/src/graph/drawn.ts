@@ -141,7 +141,7 @@ export function drawnGraph(snapshot: Snapshot, visible: readonly string[], opts:
   }
   for (const id of shown) {
     const n = nodes[id]!;
-    const badges: string[] = n.file ? [n.nextRole, boundaryOf(n)].filter((b) => b !== undefined) : [];
+    const badges: string[] = n.file ? [n.role, boundaryOf(n)].filter((b) => b !== undefined) : [];
     // an index file is named after its folder, with an `index` badge
     if (indexFolderOf(n)) badges.unshift("index");
     // a component's props chip ("2 + 39 props") widens its card like the badges

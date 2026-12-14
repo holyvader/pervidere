@@ -1,7 +1,21 @@
 {
- "schemaVersion": 2,
+ "schemaVersion": 3,
  "entry": ".",
  "framework": "next-app",
+ "frameworks": [
+  {
+   "id": "next",
+   "name": "Next.js"
+  },
+  {
+   "id": "tanstack-router",
+   "name": "TanStack Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
  "next": {
   "cacheComponents": false
  },
@@ -61,7 +75,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "props": [
     {
      "name": "searchParams",
@@ -157,7 +171,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "layout",
+   "role": "layout",
    "props": [
     {
      "name": "children",
@@ -258,7 +272,7 @@
     "default"
    ],
    "isAsync": true,
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "23y45dac3x9fj"

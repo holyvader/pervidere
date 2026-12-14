@@ -136,7 +136,7 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
             </span>
           )}
           {detailed && indexFolderOf(node) && <span className="rae-chip rae-chip--props">index</span>}
-          {detailed && node.nextRole && <span className="rae-badge rae-badge--role">{node.nextRole}</span>}
+          {detailed && node.role && <span className="rae-badge rae-badge--role">{node.role}</span>}
           {detailed && node.moduleType && <span className="rae-chip" data-boundary={node.moduleType}>{node.moduleType}</span>}
           <span className="rae-file__lock" title="Its declarations keep their order: drag the file to move them">
             <IconLock size={13} />
@@ -180,7 +180,7 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
             {renderingLabel(route.rendering)}
           </span>
         )}
-        {detailed && node?.nextRole && <span className="rae-badge rae-badge--role">{node.nextRole}</span>}
+        {detailed && node?.role && <span className="rae-badge rae-badge--role">{node.role}</span>}
         {detailed && node?.moduleType && <span className="rae-chip" data-boundary={node.moduleType}>{node.moduleType}</span>}
       </div>
       )}

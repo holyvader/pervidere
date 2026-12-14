@@ -42,7 +42,8 @@ export interface SecretAsk {
   plugin: string;
   name: string;
   version: string;
-  integrity: string;
+  /** The integrity the user consented to (undefined: no consent, so the save is refused). */
+  integrity: string | undefined;
   decl: PluginSecretDecl;
   links: string[];
   replace: boolean;
@@ -100,11 +101,15 @@ export async function loadSecrets(id: string) {
 }
 
 /** Saves a secret's value (the dialog's Save): the server keeps it; the page never does. */
-export async function saveSecret(info: PluginInfo, name: string, value: string): Promise<{ error?: string; changed?: boolean }> {
-  const r = await postJson("/api/plugins/secrets/set", { id: info.id, integrity: info.integrity, name, value });
+export async function saveSecret(info: PluginInfo, name: string, value: string, integrity: string | undefined): Promise<{ error?: string; changed?: boolean }> {
+  const changed = { error: `${info.manifest?.name ?? info.id} changed since you allowed it. Review it in Settings › Plugins.`, changed: true };
+  // the integrity the user consented to (spec §3, §7.2), never the list's latest: a plugin changed on
+  // disk gets the server's 409
+  if (!integrity) return changed;
+  const r = await postJson("/api/plugins/secrets/set", { id: info.id, integrity, name, value });
   if (r.status === 409) {
     void load();
-    return { error: `${info.manifest?.name ?? info.id} changed since you allowed it. Review it in Settings › Plugins.`, changed: true };
+    return changed;
   }
   if (r.status !== 200) {
     const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
@@ -131,7 +136,7 @@ export function askSecret(info: PluginInfo, decl: PluginSecretDecl): Promise<boo
         plugin: info.id,
         name: m.name,
         version: m.version,
-        integrity: info.integrity,
+        integrity: usePlugins.getState().consents[info.id]?.integrity,
         decl,
         links: linkHostsOf(m),
         replace: set,

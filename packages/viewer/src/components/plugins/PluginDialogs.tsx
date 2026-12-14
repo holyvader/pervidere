@@ -35,7 +35,7 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
     if (secretFieldError(value) || !info) return;
     setBusy(true);
     setError(undefined);
-    const r = await saveSecret(info, ask.decl.id, value);
+    const r = await saveSecret(info, ask.decl.id, value, ask.integrity);
     setBusy(false);
     if (r.error) return setError(r.error);
     ask.resolve(true);

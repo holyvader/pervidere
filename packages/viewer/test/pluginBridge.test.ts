@@ -233,3 +233,37 @@ describe("a ticket that never answers (design D35)", () => {
     }
   });
 });
+
+describe("a key is saved with the integrity the user consented to (impl review SF2)", () => {
+  const { askSecret, saveSecret, usePluginUi } = usePluginUiMod;
+  const realFetch = globalThis.fetch;
+  afterAll(() => void (globalThis.fetch = realFetch));
+  const decl = { id: "api-key", label: "API key", hosts: ["linear.app"], header: "Authorization", format: "{secret}" } as never;
+  const sent: Record<string, unknown>[] = [];
+  const answer = (status: number) =>
+    void (globalThis.fetch = (async (u: string, init?: RequestInit) => {
+      if (String(u) === "/api/plugins/secrets/set") {
+        sent.push(JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify(status === 200 ? { ok: true } : { error: "changed" }), { status });
+      }
+      return new Response(JSON.stringify({ backend: "session", secrets: [] }));
+    }) as typeof fetch);
+  test("the list moved on (plugin changed on disk): Settings' Set… still sends the consented integrity", async () => {
+    answer(409);
+    const changed = { ...A, integrity: "i-a-changed" } as PluginInfo;
+    const done = askSecret(changed, decl);
+    const ask = usePluginUi.getState().secret!;
+    expect(ask.integrity).toBe("i-a");
+    const r = await saveSecret(changed, "api-key", "lin_api_x", ask.integrity);
+    expect(sent.at(-1)).toMatchObject({ id: "a", integrity: "i-a" });
+    expect(r).toMatchObject({ changed: true, error: "A changed since you allowed it. Review it in Settings › Plugins." });
+    ask.resolve(false);
+    expect(await done).toBe(false);
+  });
+  test("no consent: refused without a request", async () => {
+    answer(200);
+    const n = sent.length;
+    expect(await saveSecret(A, "api-key", "lin_api_x", undefined)).toMatchObject({ changed: true });
+    expect(sent.length).toBe(n);
+  });
+});

@@ -127,35 +127,42 @@ function BranchConfirm({ ask }: { ask: BranchAsk }) {
       }
     >
       <Flex direction="column" gap="2" fontSize={textPx(13)}>
-        <Text>{ask.pluginName} wants to create</Text>
-        <Box fontFamily="mono" fontSize={textPx(12)} bg="bg.subtle" borderWidth="1px" borderColor="border" borderRadius="l2" px="2" py="1.5" userSelect="text" wordBreak="break-all" data-branch-name="">
-          {ask.name}
-        </Box>
-        <Text>
-          {ask.from ? (
-            <>
-              from <code>{ask.from}</code>
-              {ask.head && (
+        {ask.refusal ? (
+          // refused before it ran: the design's error copy only, no "wants to create … and switch to it"
+          <Alert status="error">{ask.refusal.text}</Alert>
+        ) : (
+          <>
+            <Text>{ask.pluginName} wants to create</Text>
+            <Box fontFamily="mono" fontSize={textPx(12)} bg="bg.subtle" borderWidth="1px" borderColor="border" borderRadius="l2" px="2" py="1.5" userSelect="text" wordBreak="break-all" data-branch-name="">
+              {ask.name}
+            </Box>
+            <Text>
+              {ask.from ? (
                 <>
-                  {" "}
-                  (<code>{ask.head}</code>)
+                  from <code>{ask.from}</code>
+                  {ask.head && (
+                    <>
+                      {" "}
+                      (<code>{ask.head}</code>)
+                    </>
+                  )}{" "}
+                  and switch to it. Your files don't change.
                 </>
-              )}{" "}
-              and switch to it. Your files don't change.
-            </>
-          ) : (
-            <>
-              from commit <code>{ask.head ?? "HEAD"}</code> and switch to it. Your files don't change.
-            </>
-          )}
-        </Text>
-        {ask.dirty && <Text color="fg.muted">Your uncommitted changes come along.</Text>}
-        {ask.issue && (
-          <Flex align="center" gap="1.5" color="fg.subtle" fontSize={textPx(12)}>
-            <IconLink size={13} /> Linked to {ask.issue.kicker}. The app shows it next to the branch.
-          </Flex>
+              ) : (
+                <>
+                  from commit <code>{ask.head ?? "HEAD"}</code> and switch to it. Your files don't change.
+                </>
+              )}
+            </Text>
+            {ask.dirty && <Text color="fg.muted">Your uncommitted changes come along.</Text>}
+            {ask.issue && (
+              <Flex align="center" gap="1.5" color="fg.subtle" fontSize={textPx(12)}>
+                <IconLink size={13} /> Linked to {ask.issue.kicker}. The app shows it next to the branch.
+              </Flex>
+            )}
+            {error && <Alert status="error">{error.text}</Alert>}
+          </>
         )}
-        {error && <Alert status="error">{error.text}</Alert>}
       </Flex>
     </Modal>
   );

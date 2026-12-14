@@ -128,9 +128,9 @@ describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
     const { ctx } = setup();
     for (const integrity of [undefined, null, 1]) {
       const s = await post(ctx, "/secrets/set", { id: "linear", ...(integrity === undefined ? {} : { integrity }), name: "api-key", value: "lin_api_test" });
-      expect([integrity, s.status, s.body.code]).toEqual([integrity, 400, "invalid"]);
+      expect([integrity, s.status, (s.body as { code?: string }).code]).toEqual([integrity, 400, "invalid"]);
       const f = await post(ctx, "/fetch", { id: "net-hostile", ...(integrity === undefined ? {} : { integrity }), url: "https://echo.test/" });
-      expect([integrity, f.status, f.body.code]).toEqual([integrity, 400, "invalid"]);
+      expect([integrity, f.status, (f.body as { code?: string }).code]).toEqual([integrity, 400, "invalid"]);
     }
     expect(await ctx.secrets.store.get("linear/api-key")).toBe(null);
     expect(ctx.fakeLog!.length).toBe(0);

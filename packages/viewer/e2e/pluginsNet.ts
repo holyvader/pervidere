@@ -344,6 +344,24 @@ n0 = (await linearLog()).filter((e) => e.query === "issue").length;
 await page.locator("[data-ticket-chip]").click();
 check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "F7.17 the chip enters the workspace on ENG-101");
 check((await linearLog()).filter((e) => e.query === "issue").length === n0, "F7.17 no new issue request");
+
+// ── Create Branch again: the branch exists (F5.6; fix round 1, bug 1) ────────────────────────────
+await space().getByRole("button", { name: "Create Branch" }).click();
+check(await until(() => confirm.getByText("A branch named bartek/eng-101-fix-login-redirect already exists.").isVisible(), 5000), "F5.6 a second Create Branch: the dialog says A branch named … already exists.");
+check(await confirm.getByRole("button", { name: "Create branch" }).isDisabled().catch(() => false), "F5.6 … and its Create branch button is off");
+if (await confirm.isVisible()) await confirm.getByRole("button", { name: "Cancel" }).click();
+check(await until(async () => !(await confirm.isVisible())), "F5.6 Cancel closes it");
+check(git("branch", "--show-current") === "bartek/eng-101-fix-login-redirect", "F5.6 git stays on the branch");
+
+// ── A switch made outside the app: the chip follows git status (fix round 1, flaky 1) ────────────
+const chipCount = () => page.locator("[data-ticket-chip]").count();
+git("switch", "-q", "main");
+await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+check(await until(async () => (await chipCount()) === 0, 5000), "F7.17 git switch main in a terminal + focus: the ticket chip goes");
+check(await until(async () => (await space().locator(".rae-pdoc__branch[data-current]").count()) === 0 && (await space().locator(".rae-pdoc__branch").innerText()).includes("was created from this ticket"), 3000), "F7.17 … and the ticket's line says Branch … was created from this ticket (not You're on branch)");
+git("switch", "-q", "bartek/eng-101-fix-login-redirect");
+await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+check(await until(async () => (await chipCount()) === 1, 5000), "F7.17 switched back outside the app: the chip comes back");
 await shot("branch");
 
 // ── Start a Claude thread (design §5) ────────────────────────────────────────────────────────────
@@ -356,6 +374,31 @@ const firstValue = await newThread.locator("textarea").first().inputValue();
 check(titleValue === "ENG-101 Fix login redirect" && ntText.includes("From Linear") && firstValue.startsWith("Work on ENG-101: Fix login redirect\nhttps://linear.app/"), "F6 prefilled: title, From Linear, the prompt");
 await newThread.getByRole("button", { name: "Cancel" }).click();
 await newThread.waitFor({ state: "hidden" }).catch(() => {});
+
+// ── Offline and a Linear that never answers (fix round 1: the fake's lin_api_offline / lin_api_slow) ─
+const saveKey = (value: string) => page.evaluate(async ([integrity, v]) => (await fetch("/api/plugins/secrets/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear", integrity, name: "api-key", value: v }) })).status, [linear.integrity, value] as const);
+const refreshList = async () => {
+  const items = await palette("Linear: Refresh");
+  await items.filter({ hasText: "Linear: Refresh" }).first().click();
+};
+check((await saveKey("lin_api_offline")) === 200, "harness: the key is now lin_api_offline");
+await refreshList();
+check(await until(async () => (await page.getByText("Couldn't reach Linear").count()) > 0 && (await page.getByText("Check your connection, then refresh.").count()) > 0), "D5 offline: Couldn't reach Linear / Check your connection, then refresh.");
+check((await linearLog()).at(-1)?.key === "offline", "harness: the request reached the fake as offline");
+await saveKey("lin_api_test");
+await refreshList();
+check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "back online: the list is back");
+check((await saveKey("lin_api_slow")) === 200, "harness: the key is now lin_api_slow");
+const t0 = Date.now();
+await refreshList();
+await space().locator(".rae-pdoc__toolbar").getByRole("button", { name: "Refresh" }).click();
+check(await until(async () => (await page.getByText("Couldn't reach Linear").count()) > 0, 16000), "D5 Linear never answers: after the request's 10 s the list says Couldn't reach Linear");
+check(Date.now() - t0 >= 9000 && (await linearLog()).slice(-2).every((e) => e.key === "slow"), "harness: it took the proxy's timeout and both requests reached the fake as slow");
+check(await until(() => space().getByText(/Couldn't refresh: Couldn't reach Linear\. Showing what was loaded at/).isVisible(), 6000), "D35 the loaded ticket keeps its content with Couldn't refresh: Couldn't reach Linear. Showing what was loaded at …");
+check(await title().innerText().then((t) => t === "Fix login redirect"), "D35 … the ticket's content stays");
+await saveKey("lin_api_test");
+await refreshList();
+check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "the key works again: the list is back");
 
 // ── The fixtures: refusals from inside (F0.5, F2) ────────────────────────────────────────────────
 await page.keyboard.press("Control+1");

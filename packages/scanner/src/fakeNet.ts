@@ -28,12 +28,18 @@ export interface FakeLogEntry {
   path: string;
   headers: string[];
   userAgent?: string;
-  /** Linear: whether Authorization was a known key ("test", "limited", "nope") or not. */
+  /** Linear: which known key Authorization was (FAKE_LINEAR_KEYS' values), "other" or "none". */
   key?: string;
   /** Linear: which query (issues / issue) and its variables. */
   query?: string;
   variables?: unknown;
 }
+
+/**
+ * The keys the fake Linear understands (the harness's switches): a working one, a rate-limited one,
+ * a refused one, one whose connection fails (offline) and one Linear never answers (slow).
+ */
+export const FAKE_LINEAR_KEYS: Record<string, string> = { lin_api_test: "test", lin_api_limited: "limited", nope: "nope", lin_api_offline: "offline", lin_api_slow: "slow" };
 
 // ── The fake Linear workspace ────────────────────────────────────────────────────────────────────
 
@@ -159,7 +165,13 @@ export function fakeNet() {
       log.push(entry);
       if (host === "api.linear.app") {
         const key = req.headers.authorization;
-        entry.key = key === "lin_api_test" ? "test" : key === "lin_api_limited" ? "limited" : key === "nope" ? "nope" : key ? "other" : "none";
+        entry.key = FAKE_LINEAR_KEYS[key ?? ""] ?? (key ? "other" : "none");
+        // offline: the connection fails (→ "network"); slow: Linear never answers (→ "timeout" when the proxy gives up)
+        if (entry.key === "offline") throw new Error("connect ECONNREFUSED 93.184.216.10:443");
+        if (entry.key === "slow")
+          return new Promise<TransportResponse>((_, fail) => {
+            req.signal.addEventListener("abort", () => fail(new Error("aborted")), { once: true });
+          });
         if (req.method !== "POST" || req.url.pathname !== "/graphql") return json(404, { errors: [{ message: "Not found" }] });
         const r = linear(req.body);
         entry.query = r.entry.query;

@@ -194,6 +194,17 @@ describe("secrets in the pipeline (F3.3–F3.6, A2, A5)", () => {
       expect(sent.authorization).toBe(`Bearer ${v}`);
     }
   });
+  test("fix round 1: the fake Linear's switches — lin_api_offline → network, lin_api_slow → timeout (logged as such)", async () => {
+    const gql = { url: "https://api.linear.app/graphql", method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "query { viewer { id } }" }), secret: "api-key" };
+    const off = world();
+    expect(await codeOf(pluginFetch(plugin, gql, off.deps, async () => "lin_api_offline"))).toBe("network");
+    expect(off.log.map((e) => e.key)).toEqual(["offline"]);
+    const slow = world();
+    const t = Date.now();
+    expect(await codeOf(pluginFetch(plugin, { ...gql, timeoutMs: 200 }, slow.deps, async () => "lin_api_slow"))).toBe("timeout");
+    expect(Date.now() - t).toBeLessThan(1000);
+    expect(slow.log.map((e) => e.key)).toEqual(["slow"]);
+  });
   test("F3.4 a declared network host outside the secret's hosts → denied, nothing sent", async () => {
     const w = world();
     expect(await codeOf(pluginFetch(plugin, { url: "https://hop.test/x", secret: "token" }, w.deps, async () => "abc123"))).toBe("denied");

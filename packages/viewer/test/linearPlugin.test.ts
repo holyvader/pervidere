@@ -1,0 +1,94 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { normalizeView } from "../src/lib/pluginViews.ts";
+
+/*
+ * plugins/linear/main.js run against a fake `rae` whose views.set checks states as the host does
+ * (normalizeView): code review S4 (a saved person no longer offered; an error inside refresh).
+ */
+const src = readFileSync(join(import.meta.dir, "../../../plugins/linear/main.js"), "utf8");
+const manifest = JSON.parse(readFileSync(join(import.meta.dir, "../../../plugins/linear/plugin.json"), "utf8"));
+const ctx = { commands: new Set<string>(manifest.contributes.commands.map((c: { id: string }) => c.id)), links: [...manifest.links, ...manifest.network.hosts] };
+
+const USERS = [
+  { id: "me", name: "Bart", displayName: "bart" },
+  { id: "dana", name: "Dana Kim", displayName: "dana" },
+];
+const ISSUE = { id: "i1", identifier: "ENG-1", title: "One", url: "https://linear.app/acme/issue/ENG-1", branchName: "eng-1", priority: 0, description: "", state: { name: "Todo", type: "unstarted" }, team: { key: "ENG" } };
+
+function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<string, unknown>) => boolean }) {
+  const states: Record<string, unknown>[] = [];
+  const refused: string[] = [];
+  const handlers = new Map<string, (arg?: unknown) => unknown>();
+  let onFilter: ((v: Record<string, string>) => void) | undefined;
+  const requests: { filter: unknown }[] = [];
+  const rae = {
+    net: {
+      fetch: async (_url: string, init: { body: string }) => {
+        const { variables } = JSON.parse(init.body);
+        requests.push({ filter: variables.filter });
+        const data: Record<string, unknown> = { viewer: { id: "me", name: "Bart" }, issues: { nodes: [ISSUE], pageInfo: { hasNextPage: false } } };
+        if (variables.people) data.users = { nodes: USERS };
+        return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data }) };
+      },
+    },
+    secrets: { has: async () => true, request: async () => false },
+    views: {
+      set: async (_view: string, state: Record<string, unknown>) => {
+        const r = normalizeView(state, ctx);
+        if (!r.ok || opts.refuse?.(state)) {
+          refused.push(r.ok ? "refused" : r.error);
+          throw { code: "invalid", message: r.ok ? "refused" : r.error };
+        }
+        states.push(state);
+      },
+      filters: async () => ({ ...(opts.saved ?? {}) }),
+      onFilter: (_v: string, f: (v: Record<string, string>) => void) => void (onFilter = f),
+      onOpen: () => {},
+    },
+    commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
+    git: { createBranch: async () => ({ created: false }) },
+    threads: { start: async () => ({ created: false }) },
+    ui: { notify: () => {} },
+  };
+  new Function("rae", src)(rae);
+  return { states, refused, handlers, requests, filter: (v: Record<string, string>) => onFilter!(v) };
+}
+const settle = () => new Promise((r) => setTimeout(r, 30));
+const valueOf = (state: Record<string, unknown> | undefined, id: string) => (state?.filters as { id: string; value: string }[] | undefined)?.find((f) => f.id === id)?.value;
+
+describe("Linear: saved filters (code review S4)", () => {
+  test("a saved person who isn't offered any more falls back to the default; the view settles", async () => {
+    const p = run({ saved: { assignee: "u:gone", author: "u:dana", status: "started" } });
+    await settle();
+    expect(p.refused).toEqual([]);
+    const last = p.states.at(-1)!;
+    expect(last.busy).toBeFalsy();
+    expect(valueOf(last, "assignee")).toBe("me");
+    expect(valueOf(last, "author")).toBe("u:dana");
+    expect(valueOf(last, "status")).toBe("started");
+    // the shown rows were fetched with the values the chips show
+    expect(p.requests.at(-1)!.filter).toEqual({ assignee: { isMe: { eq: true } }, creator: { id: { eq: "dana" } }, state: { type: { eq: "started" } } });
+  });
+  test("a filter event with a person not offered falls back too", async () => {
+    const p = run({});
+    await settle();
+    p.filter({ assignee: "u:gone", author: "anyone", status: "open" });
+    await settle();
+    expect(p.refused).toEqual([]);
+    expect(valueOf(p.states.at(-1), "assignee")).toBe("me");
+    expect(p.states.at(-1)!.busy).toBeFalsy();
+  });
+  test("an error inside refresh shows a message with Refresh, not a view busy forever", async () => {
+    let once = true;
+    const p = run({ refuse: (s) => !s.busy && !s.message && once && !(once = false) });
+    await settle();
+    const last = p.states.at(-1)!;
+    expect(last.busy).toBeFalsy();
+    expect(last.message).toMatchObject({ action: "refresh" });
+    await p.handlers.get("refresh")!();
+    await settle();
+    expect(p.states.at(-1)!.rows).toHaveLength(1);
+  });
+});

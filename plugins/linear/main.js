@@ -46,6 +46,8 @@ const ISSUE = `query Issue($id: String!) {
 
 let values = { ...DEFAULTS };
 let people = [];
+/** Whether `people` came from Linear yet: before that a saved person can't be checked, so it is kept. */
+let peopleKnown = false;
 let viewerId = null;
 /** identifier → what we know of the issue (list rows and opened tickets): title, url, branchName, description. */
 const known = new Map();
@@ -81,10 +83,13 @@ function filters() {
   ];
 }
 const atDefaults = () => Object.keys(DEFAULTS).every((k) => values[k] === DEFAULTS[k]);
-/** Saved choices that no longer exist fall back to the defaults. */
+/**
+ * Saved or picked choices that aren't offered fall back to the defaults: a person who left, was
+ * deactivated or isn't among the 50 listed any more. Before the people are known, a person is kept.
+ */
 function clean(v) {
   const out = { ...DEFAULTS };
-  for (const f of filters()) if (v && typeof v[f.id] === "string" && (f.options.some((o) => o.id === v[f.id]) || v[f.id].startsWith("u:"))) out[f.id] = v[f.id];
+  for (const f of filters()) if (v && typeof v[f.id] === "string" && (f.options.some((o) => o.id === v[f.id]) || (!peopleKnown && v[f.id].startsWith("u:")))) out[f.id] = v[f.id];
   return out;
 }
 
@@ -162,14 +167,22 @@ async function refresh(withPeople) {
     if (asked !== JSON.stringify(values) && queued) return;
     if (r.message) return void (await show({ ...(people.length ? { filters: filters() } : {}), message: r.message }));
     viewerId = r.data.viewer && r.data.viewer.id;
-    if (r.data.users) people = r.data.users.nodes.slice().sort((a, b) => a.name.localeCompare(b.name));
+    if (r.data.users) {
+      people = r.data.users.nodes.slice().sort((a, b) => a.name.localeCompare(b.name));
+      peopleKnown = true;
+    }
     const before = JSON.stringify(values);
     values = clean(values);
     const nodes = r.data.issues.nodes;
     for (const n of nodes) known.set(n.identifier, { ...(known.get(n.identifier) || {}), identifier: n.identifier, title: n.title, url: n.url, branchName: n.branchName, description: n.description || "" });
-    if (before !== JSON.stringify(values)) queued = { people: false };
+    // a choice fell back: these rows were fetched with the old one, so fetch again before showing any
+    if (before !== JSON.stringify(values)) return void (queued = { people: false });
     if (!nodes.length) await show({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is in progress, to do or in the backlog." } : { title: "No issues match these filters", description: "Try another person or status.", action: "@resetFilters" } });
     else await show({ filters: filters(), rows: rowsOf(nodes, r.data.issues.pageInfo && r.data.issues.pageInfo.hasNextPage) });
+  } catch (e) {
+    // the app refused a state (or anything else broke): never leave the view busy with Refresh off
+    const message = { title: "Couldn't show your issues", description: cut(String((e && e.message) || e), 120), action: "refresh" };
+    await show({ ...(peopleKnown ? { filters: filters() } : {}), message }).catch(() => show({ message }).catch(() => {}));
   } finally {
     running = false;
     if (queued) {

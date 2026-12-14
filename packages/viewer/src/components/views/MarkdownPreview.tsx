@@ -35,12 +35,13 @@ function useLiveText(file: string): string | undefined {
 }
 
 /**
- * A Markdown file rendered, beside its source or instead of it. Links: a heading scrolls there, a
+ * A Markdown file rendered, beside its source or instead of it; its relative images from the
+ * project (the snapshot's version, `sha`). Links: a heading scrolls there, a
  * page opens in the browser, another project file opens in a tab.
  */
-export function MarkdownPreview({ file }: { file: string }) {
+export function MarkdownPreview({ file, root, sha }: { file: string; root: string; sha: string }) {
   const text = useLiveText(file);
-  const html = useMemo(() => (text === undefined ? undefined : renderMarkdown(text)), [text]);
+  const html = useMemo(() => (text === undefined ? undefined : renderMarkdown(text, { root, file, sha })), [text, root, file, sha]);
   const box = useRef<HTMLDivElement>(null);
   const onClick = (e: MouseEvent) => {
     const a = (e.target as HTMLElement).closest("a");

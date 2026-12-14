@@ -51,7 +51,33 @@ md.renderer.rules.heading_open = (tokens, i, opts, _env, self) => {
   return self.renderToken(tokens, i, opts);
 };
 
-export const renderMarkdown = (text: string) => md.render(text);
+/** Where the file is, for its relative images: the project root, the file, the version (a commit sha, or "worktree"). */
+export interface MarkdownSource {
+  root: string;
+  file: string;
+  sha: string;
+}
+
+/** A relative image's URL: the project file's bytes from the server (`/api/code/raw`); others as written. */
+export function imageUrl(src: string, from: MarkdownSource): string {
+  const to = linkTarget(from.file, src);
+  if (to?.kind !== "file") return src;
+  const rev = from.sha === "worktree" ? "" : `&rev=${encodeURIComponent(from.sha)}`;
+  return `/api/code/raw?path=${encodeURIComponent(from.root)}&file=${encodeURIComponent(to.file)}${rev}`;
+}
+
+md.renderer.rules.image = (tokens, i, opts, env, self) => {
+  const token = tokens[i]!;
+  const src = token.attrGet("src");
+  const from = (env as { from?: MarkdownSource } | undefined)?.from;
+  if (typeof src === "string" && src && from) token.attrSet("src", imageUrl(src, from));
+  // (the alt text: the image's own text, as markdown-it's default renderer gives it)
+  token.attrSet("alt", self.renderInlineAsText(token.children ?? [], opts, env));
+  return self.renderToken(tokens, i, opts);
+};
+
+/** The file's text as HTML; `from`: where it is, so its relative images load. */
+export const renderMarkdown = (text: string, from?: MarkdownSource) => md.render(text, { from });
 
 /**
  * Where a link in a Markdown file goes: a heading in it (`#x`), a page outside (http, mailto), or

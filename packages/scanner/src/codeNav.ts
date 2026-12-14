@@ -1358,6 +1358,51 @@ async function projectFiles(root: string): Promise<string[]> {
   return out;
 }
 
+/** The images `/api/code/raw` serves, by extension, with their type. */
+const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon", bmp: "image/bmp" };
+const RAW_MAX = 20 * 1024 * 1024;
+
+/**
+ * A file's bytes, served as is, with the headers that keep it inert: no sniffing, and a sandboxing
+ * CSP (an SVG opened on its own runs no script on the app's origin).
+ */
+export interface RawFile {
+  bytes: Uint8Array;
+  type: string;
+  headers: Record<string, string>;
+}
+
+/**
+ * An image of the project (by extension: png, jpg, gif, webp, avif, svg, ico, bmp), from the working
+ * tree or a commit (`rev`): only inside the project (its real path too), never `.git` or a
+ * credential folder, at most 20 MB.
+ */
+export async function rawImage(root: string, file: string, rev?: string): Promise<RawFile | { status: number; error: string }> {
+  if (!file || isAbsolute(file) || file.includes("\0") || file.split(/[\\/]/).includes("..")) return { status: 400, error: "file must be inside the project" };
+  if (!isOpenableFile(file)) return { status: 403, error: "Not a file the code view opens" };
+  const type = IMAGE_TYPES[file.slice(file.lastIndexOf(".") + 1).toLowerCase()];
+  if (!type) return { status: 415, error: "Not an image" };
+  const headers = { "Content-Type": type, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox", "Cache-Control": "no-cache" };
+  try {
+    let bytes: Uint8Array;
+    if (rev) {
+      const { stdout } = await promisify(execFile)("git", ["show", `${rev}:./${file.split(sep).join("/")}`], { cwd: root, encoding: "buffer", maxBuffer: RAW_MAX + 1 });
+      bytes = stdout;
+    } else {
+      const real = realpathSync(join(root, file));
+      const rel = relative(realpathSync(root), real);
+      if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { status: 403, error: "Outside the project folder" };
+      const st = statSync(real);
+      if (!st.isFile()) return { status: 404, error: "Not a file" };
+      if (st.size > RAW_MAX) return { status: 413, error: "Too large" };
+      bytes = readFileSync(real);
+    }
+    return { bytes, type, headers };
+  } catch {
+    return { status: 404, error: "Not found" };
+  }
+}
+
 const TREE_MAX = 20_000;
 const DIR_MAX = 5_000;
 
@@ -1707,8 +1752,17 @@ export function renameSymbol(root: string, file: string, line: number, col: numb
 }
 
 /** One handler for `/api/code/*` in both servers: an operation at a position, a file's problems, or a search. */
-export async function codeRequest(op: string, q: URLSearchParams, method = "GET", body?: unknown): Promise<{ status: number; body: unknown }> {
+export async function codeRequest(op: string, q: URLSearchParams, method = "GET", body?: unknown): Promise<{ status: number; body: unknown; raw?: RawFile }> {
   const root = q.get("path");
+  if (op === "raw") {
+    // an image of the project, as bytes (the Markdown preview's relative images)
+    const file = q.get("file") ?? "";
+    if (!root) return { status: 400, body: { error: "path is required" } };
+    const rev = q.get("rev");
+    if (rev && !/^[0-9a-f]{40,64}$/.test(rev)) return { status: 400, body: { error: "rev must be a commit sha" } };
+    const r = await rawImage(resolve(root), file, rev ?? undefined);
+    return "error" in r ? { status: r.status, body: { error: r.error } } : { status: 200, body: undefined, raw: r };
+  }
   if (op === "buffer" || op === "save") {
     // the editor's text: a JSON body, POST only
     if (method !== "POST") return { status: 405, body: { error: "POST only" } };

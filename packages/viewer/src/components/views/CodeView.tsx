@@ -301,7 +301,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
           </div>
           <div className="rae-codev__scroll" data-md={mdMode}>
             <Editor snapshot={snapshot} file={active} rev={rev} side={side} focused={focused} />
-            {mdMode && mdMode !== "code" && <MarkdownPreview file={active} />}
+            {mdMode && mdMode !== "code" && <MarkdownPreview file={active} root={snapshot.rootDir} sha={sourceOf(snapshot).sha} />}
           </div>
         </>
       )}

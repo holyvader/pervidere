@@ -22,6 +22,7 @@ const FILES = {
   ".gitignore": "node_modules\n.env\n",
   ".github/workflows/ci.yml": "on: push\n",
   "docker-compose.yaml": "services: {}\n",
+  "docs/diagram.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
   "public/logo.png": new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]),
   "node_modules/x/index.js": "x\n",
   ".explorer/snapshots/index.json": "{}\n",
@@ -46,7 +47,7 @@ describe("every file of the project, for the file tree", () => {
   test("git's files: config, dotfiles, docs and images; then what .gitignore ignores, folders whole", async () => {
     const r = await tree(repo);
     expect(r.status).toBe(200);
-    expect(r.body.files.sort()).toEqual([".github/workflows/ci.yml", ".gitignore", "README.md", "docker-compose.yaml", "public/logo.png", "src/App.tsx"]);
+    expect(r.body.files.sort()).toEqual([".github/workflows/ci.yml", ".gitignore", "README.md", "docker-compose.yaml", "docs/diagram.svg", "public/logo.png", "src/App.tsx"]);
     expect(r.body.ignoredFiles).toEqual([".env"]);
     // node_modules isn't walked; the app's own .explorer is one ignored folder too
     expect(r.body.ignoredDirs.sort()).toEqual([".explorer", "node_modules"]);
@@ -107,5 +108,32 @@ describe("the code view opens any project file", () => {
     put(plain, { ".ssh/id_rsa": "key\n" });
     expect(await gitSource(plain, "worktree", ".ssh/id_rsa")).toHaveProperty("error");
     expect(await gitSource(plain, "worktree", "../repo/README.md")).toHaveProperty("error");
+  });
+});
+
+describe("project images as bytes (the Markdown preview's relative images)", () => {
+  const raw = (path: string, file: string, rev?: string) => codeRequest("raw", new URLSearchParams({ path, file, ...(rev ? { rev } : {}) }));
+  test("an image from the working tree or a commit, typed, inert", async () => {
+    const r = await raw(repo, "public/logo.png");
+    expect(r.status).toBe(200);
+    expect(r.raw!.type).toBe("image/png");
+    expect([...r.raw!.bytes]).toEqual([...(FILES["public/logo.png"] as Uint8Array)]);
+    expect(r.raw!.headers["X-Content-Type-Options"]).toBe("nosniff");
+    const svg = await raw(repo, "docs/diagram.svg");
+    expect(svg.raw!.type).toBe("image/svg+xml");
+    expect(svg.raw!.headers["Content-Security-Policy"]).toContain("sandbox");
+    const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+    expect([...(await raw(repo, "public/logo.png", sha)).raw!.bytes]).toEqual([...(FILES["public/logo.png"] as Uint8Array)]);
+    expect((await raw(join(repo, "public"), "logo.png", sha)).status).toBe(200);
+  });
+
+  test("only images, only inside the project", async () => {
+    expect((await raw(repo, "README.md")).status).toBe(415);
+    expect((await raw(repo, ".env")).status).toBe(415);
+    expect((await raw(repo, "../x.png")).status).toBe(400);
+    expect((await raw(repo, "/etc/x.png")).status).toBe(400);
+    expect((await raw(repo, ".git/x.png")).status).toBe(403);
+    expect((await raw(repo, "nope.png")).status).toBe(404);
+    expect((await raw(repo, "public/logo.png", "HEAD")).status).toBe(400);
   });
 });

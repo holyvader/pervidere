@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { linkTarget, renderMarkdown, slug } from "../src/lib/markdownPreview.ts";
+import { imageUrl, linkTarget, renderMarkdown, slug } from "../src/lib/markdownPreview.ts";
 import { editsAsCode } from "../src/lib/codeFiles.ts";
 
 describe("the Markdown preview", () => {
@@ -21,6 +21,14 @@ describe("the Markdown preview", () => {
     expect(linkTarget("docs/guide.md", "/src/a.ts")).toEqual({ kind: "file", file: "src/a.ts" });
     expect(linkTarget("README.md", "../../etc/passwd")).toBeUndefined();
     expect(linkTarget("README.md", "file:///etc/passwd")).toBeUndefined();
+  });
+
+  test("relative images load from the project (the snapshot's version); others as written", () => {
+    const from = { root: "/p", file: "docs/guide.md", sha: "worktree" };
+    expect(imageUrl("img/a.png", from)).toBe("/api/code/raw?path=%2Fp&file=docs%2Fimg%2Fa.png");
+    expect(imageUrl("../logo.svg", { ...from, sha: "abc" })).toBe("/api/code/raw?path=%2Fp&file=logo.svg&rev=abc");
+    expect(imageUrl("https://x.dev/a.png", from)).toBe("https://x.dev/a.png");
+    expect(renderMarkdown("![The *logo*](../logo.png)", from)).toContain('<img src="/api/code/raw?path=%2Fp&amp;file=logo.png" alt="The logo">');
   });
 
   test("Markdown edits; a file with no language stays read only", () => {

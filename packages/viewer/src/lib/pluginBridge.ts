@@ -119,9 +119,13 @@ export async function saveSecret(info: PluginInfo, name: string, value: string, 
   return {};
 }
 
-export async function forgetSecret(id: string, name: string) {
-  await postJson("/api/plugins/secrets/delete", { id, name });
+/** Forget: the server's error (a keychain delete that failed) comes back for the line to show. */
+export async function forgetSecret(id: string, name: string): Promise<string | undefined> {
+  const r = await postJson("/api/plugins/secrets/delete", { id, name });
   await loadSecrets(id);
+  if (r.status === 200) return undefined;
+  const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
+  return m.startsWith("Couldn't") ? m : `Couldn't forget it: ${m}`;
 }
 
 /** Opens the secret dialog (Settings' Set… / Replace…, or a plugin's `secrets.request`). */
@@ -612,11 +616,15 @@ let restoredFor: string | undefined;
 function restoreSpace() {
   const dir = root();
   if (!dir || restoredFor === dir || !usePlugins.getState().list) return;
+  // decided once the list is in (consents are read at start): enter the saved workspace, or clear it
   restoredFor = dir;
-  const rec = readSetting<Record<string, { view?: unknown }>>(SPACE_KEY, {})[dir];
-  const view = typeof rec?.view === "string" ? rec.view : undefined;
+  const all = readSetting<Record<string, { view?: unknown }>>(SPACE_KEY, {});
+  const rec = all[dir];
+  if (!rec) return;
+  const view = typeof rec.view === "string" ? rec.view : undefined;
   const item = view?.startsWith("plugin:") ? sideViewItem(view.slice(7)) : undefined;
-  if (!item?.decl.tabs) return;
+  // its plugin not enabled, or the view not declaring `tabs` any more: the record is cleared (D60)
+  if (!item?.decl.tabs) return writeSetting(SPACE_KEY, putCapped(all, dir, undefined, VIEW_LIMITS.savedTabProjects));
   useExplorer.getState().enterPluginSpace(view as `plugin:${string}`);
   if (item.running) showFirstTab(item.plugin.id);
 }

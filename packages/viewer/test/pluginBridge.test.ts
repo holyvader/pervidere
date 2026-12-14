@@ -129,6 +129,21 @@ describe("the workspace saved per project (code review S3)", () => {
     ex().leavePluginSpace();
     expect(savedSpace()["/p/b"]).toBeUndefined();
   });
+  test("a saved workspace whose plugin isn't enabled is cleared, built-in views as saved (D60; impl review N2)", () => {
+    const ex = () => useExplorer.getState();
+    const savedSpace = () => readSetting<Record<string, { view?: string }>>("rae.pluginWorkspace", {});
+    ex().setSnapshot(snap("/p/c"), "c.json");
+    ex().enterPluginSpace(`plugin:${key}`);
+    ex().setSnapshot(snap("/p/d"), "d.json");
+    expect(savedSpace()["/p/c"]?.view).toBe(`plugin:${key}`);
+    // plugin a turned off while another project was on screen
+    const consents = usePlugins.getState().consents;
+    usePlugins.setState({ consents: { ...consents, a: { ...consents.a!, on: false } } });
+    ex().setSnapshot(snap("/p/c"), "c.json");
+    expect(ex().pluginSpace).toBe(null);
+    expect(savedSpace()["/p/c"]).toBeUndefined();
+    usePlugins.setState({ consents });
+  });
 });
 
 describe("threads.start (code review S6)", () => {

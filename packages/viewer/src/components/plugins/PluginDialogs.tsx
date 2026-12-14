@@ -1,6 +1,6 @@
 import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, Text, textPx } from "@rae/design-system";
 import { IconLink } from "@rae/design-system/icons";
-import { allowedUrl, siteHostOf, usernameError } from "@rae/schema/plugins";
+import { allowedUrl, productOf, siteHostOf, usernameError } from "@rae/schema/plugins";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { type BranchAsk, createBranchNow, type SecretAsk, saveSecret, usePluginUi } from "../../lib/pluginBridge.ts";
 import { ok } from "../../lib/pluginHost.ts";
@@ -19,9 +19,6 @@ export function PluginDialogs() {
     </>
   );
 }
-
-/** "Jira site" → "Jira" (the app's default site hint names the product). */
-const productOf = (label: string) => label.replace(/\s+(site|address|host)$/i, "") || label;
 
 function SecretDialog({ ask }: { ask: SecretAsk }) {
   const basic = ask.decl.scheme === "basic";
@@ -45,7 +42,7 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
   const siteHost = siteResult && "host" in siteResult ? siteResult.host : undefined;
   const errors = {
     site: siteResult && "error" in siteResult ? siteResult.error : undefined,
-    user: basic ? usernameError(user, userLabel) : undefined,
+    user: basic ? usernameError(user, { label: userLabel, messages: ask.decl.username?.messages }) : undefined,
     value: secretFieldError(value, noun),
   };
   const shown = (k: keyof typeof errors, server?: "host" | "username") => (tried ? errors[k] : undefined) ?? (server && serverField?.field === server ? serverField.text : undefined);

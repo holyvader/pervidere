@@ -71,7 +71,7 @@ describe("siteHostOf (AC 4, A1, design §1's table)", () => {
     ["https://u:p@acme.atlassian.net", "Use just the site's address, like acme.atlassian.net."],
     ["acme.atlassian.net@evil.com", "Use just the site's address, like acme.atlassian.net."],
     ["user@acme.atlassian.net", "Use just the site's address, like acme.atlassian.net."],
-    ["acme.atlassian.net:8443", "Leave out the port. Jira sites don't use one."],
+    ["acme.atlassian.net:8443", "Leave out the port. Jira Cloud sites don't use one."],
     ["10.0.0.1", "Use your site's name, not a number or an IP address."],
     ["1.atlassian.net", "Use your site's name, not a number or an IP address."],
     ["0x1.atlassian.net", "Use your site's name, not a number or an IP address."],
@@ -81,16 +81,29 @@ describe("siteHostOf (AC 4, A1, design §1's table)", () => {
     ["atlassian.net", "Add your site's name before .atlassian.net."],
     ["atlassian.net.", "Add your site's name before .atlassian.net."],
     ["a.b.atlassian.net", "Use your site's own address: one name before .atlassian.net."],
-    ["acme.atlassian.com", "The address must end in .atlassian.net."],
-    ["jira.acme.com", "The address must end in .atlassian.net."],
-    ["acme.atlassian.net.evil.com", "The address must end in .atlassian.net."],
-    ["evil.com/acme.atlassian.net", "The address must end in .atlassian.net."],
-    ["evil.com?acme.atlassian.net", "The address must end in .atlassian.net."],
+    ["acme.atlassian.com", "The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet."],
+    ["jira.acme.com", "The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet."],
+    ["acme.atlassian.net.evil.com", "The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet."],
+    ["evil.com/acme.atlassian.net", "The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet."],
+    ["evil.com?acme.atlassian.net", "The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet."],
     ["acme.atlassian.net..", "That isn't a site address."],
     ["acme .atlassian.net", "That isn't a site address."],
     ["[::1]", "That isn't a site address."],
     ["ac_me.atlassian.net", "That isn't a site address."],
   ])("%p → %p", (input, message) => expect(err(input)).toBe(message));
+  test("a slot without messages keeps the generic sentences (the product from its label)", () => {
+    const plain = { label: "Acme site", suffixes: [".acme.dev"] };
+    expect(siteHostOf("x.acme.dev:8443", plain)).toEqual({ error: "Leave out the port. Acme sites don't use one." });
+    expect(siteHostOf("x.other.dev", plain)).toEqual({ error: "The address must end in .acme.dev." });
+    expect(siteHostOf("", plain)).toEqual({ error: "Enter your Acme site first." });
+  });
+  test("a slot's messages replace only the sentences they name", () => {
+    const own = { label: "Acme site", suffixes: [".acme.dev"], messages: { empty: "Type your Acme address first.", port: "No ports.", suffix: "Only .acme.dev sites." } };
+    expect(siteHostOf("", own)).toEqual({ error: "Type your Acme address first." });
+    expect(siteHostOf("x.acme.dev:1", own)).toEqual({ error: "No ports." });
+    expect(siteHostOf("x.other.dev", own)).toEqual({ error: "Only .acme.dev sites." });
+    expect(siteHostOf("acme", own)).toEqual({ error: "Type the whole address, like acme.acme.dev." });
+  });
   test("whatever it accepts, fitsSlot accepts too (one rule for the dialog and the server)", () => {
     for (const s of ["acme.atlassian.net", "https://X-Y.atlassian.net/x", "acme.atlassian.net."]) {
       const r = siteHostOf(s, SLOT);
@@ -104,13 +117,19 @@ describe("user names (A8)", () => {
     ["bart@acme.test", undefined],
     ["  bart@acme.test ", undefined],
     ["bart", undefined],
-    ["", "Enter your email first."],
-    ["   ", "Enter your email first."],
+    ["", "Enter your Atlassian email first."],
+    ["   ", "Enter your Atlassian email first."],
     ["a:b", "The email can't contain a colon."],
     ["a\nb", "The email can't contain line breaks or control characters."],
     ["a\u007fb", "The email can't contain line breaks or control characters."],
     ["x".repeat(255), "That's longer than 254 characters."],
-  ])("%p → %p", (v, e) => expect(usernameError(v, "Email")).toBe(e));
+  ])("%p → %p", (v, e) => expect(usernameError(v, jira.secrets![0]!.username)).toBe(e));
+  test("without messages the label names it; messages.empty replaces only the empty sentence", () => {
+    expect(usernameError("", { label: "User name" })).toBe("Enter your user name first.");
+    expect(usernameError("", undefined)).toBe("Enter your email first.");
+    expect(usernameError("", { label: "Login", messages: { empty: "Type your login." } })).toBe("Type your login.");
+    expect(usernameError("a:b", { label: "Login", messages: { empty: "Type your login." } })).toBe("The login can't contain a colon.");
+  });
 });
 
 describe("helpers", () => {
@@ -171,6 +190,12 @@ describe("validateManifest: slots and the basic scheme", () => {
     ["basic without a username", (m) => delete m.secrets[0].username, "Secret api-token: scheme basic needs the Authorization header and a username"],
     ["a username without basic", (m) => delete m.secrets[0].scheme, "Secret api-token: username needs scheme basic"],
     ["a username without a label", (m) => (m.secrets[0].username = {}), "Secret api-token: username needs a label (one line, up to 40 characters)"],
+    ["slot messages not an object", (m) => (m.network.userHosts[0].messages = "x"), "Host slot site: messages must be an object of empty, port, suffix"],
+    ["an unknown slot message", (m) => (m.network.userHosts[0].messages = { scheme: "x" }), "Host slot site: messages must be an object of empty, port, suffix"],
+    ["a two-line slot message", (m) => (m.network.userHosts[0].messages = { port: "a\nb" }), "Host slot site: messages.port must be one line up to 160 characters"],
+    ["a long slot message", (m) => (m.network.userHosts[0].messages = { suffix: "x".repeat(161) }), "Host slot site: messages.suffix must be one line up to 160 characters"],
+    ["an unknown username message", (m) => (m.secrets[0].username.messages = { colon: "x" }), "Secret api-token: username messages must be an object of empty"],
+    ["an empty username message", (m) => (m.secrets[0].username.messages = { empty: " " }), "Secret api-token: username messages.empty must be one line up to 160 characters"],
   ])("%s", (_name, f, error) => expect(errorsOf(f)).toContain(error));
   test("a wildcard in network.hosts is still refused", () => expect(errorsOf((m) => (m.network.hosts = ["*.atlassian.net"])).some((e) => e.includes("wildcards come later"))).toBe(true));
   test("hosts and a slot together are fine (a hosts secret next to a slot)", () =>
@@ -470,11 +495,11 @@ describe("/api/plugins/secrets with a slot", () => {
     const base = { id: "jira", integrity: i, name: "api-token", value: "jira_tok_test", host: "acme.atlassian.net", username: "bart@acme.test" };
     const cases: [Record<string, unknown>, number, string][] = [
       [{ ...base, host: undefined }, 400, "Enter your Jira site first."],
-      [{ ...base, host: "evil.com" }, 400, "The address must end in .atlassian.net."],
+      [{ ...base, host: "evil.com" }, 400, "The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet."],
       [{ ...base, host: "acme.atlassian.net." }, 400, "Use just the site's address, like acme.atlassian.net."],
       [{ ...base, host: "ACME.atlassian.net" }, 400, "Use just the site's address, like acme.atlassian.net."],
       [{ ...base, host: "a.b.atlassian.net" }, 400, "Use your site's own address: one name before .atlassian.net."],
-      [{ ...base, username: undefined }, 400, "Enter your email first."],
+      [{ ...base, username: undefined }, 400, "Enter your Atlassian email first."],
       [{ ...base, username: "a:b" }, 400, "The email can't contain a colon."],
       [{ ...base, value: "" }, 400, "Paste the token first."],
       [{ ...base, integrity: "stale" }, 409, ""],

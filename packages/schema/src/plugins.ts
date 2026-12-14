@@ -42,8 +42,26 @@ export interface PluginSecretDecl {
   /** `basic`: the app asks for a user name too and sends `Basic base64(username:secret)` (Jira spec §3.2). */
   scheme?: "basic";
   /** With `scheme: "basic"`: the second field the app draws. */
-  username?: { label: string; hint?: string };
+  username?: { label: string; hint?: string; messages?: PluginUsernameMessages };
 }
+
+/** Sentences a basic scheme's user-name field says instead of the app's generic ones (one line each). */
+export interface PluginUsernameMessages {
+  /** Empty field; default "Enter your <label> first." */
+  empty?: string;
+}
+export const USERNAME_MESSAGE_KEYS = ["empty"] as const;
+
+/** Sentences a host slot says instead of the app's generic ones (one line each); the rest stay generic. */
+export interface PluginSlotMessages {
+  /** Empty field; default "Enter your <label> first." */
+  empty?: string;
+  /** A port; default "Leave out the port. <product> sites don't use one." */
+  port?: string;
+  /** Another suffix; default "The address must end in <suffixes>." */
+  suffix?: string;
+}
+export const SLOT_MESSAGE_KEYS = ["empty", "port", "suffix"] as const;
 
 /** A host the user chooses (typed in the app's own key dialog, saved with the secret): one label + a suffix. */
 export interface PluginHostSlot {
@@ -53,6 +71,7 @@ export interface PluginHostSlot {
   suffixes: string[];
   placeholder?: string;
   hint?: string;
+  messages?: PluginSlotMessages;
 }
 
 export interface PluginViewDecl {
@@ -197,8 +216,8 @@ export function fitsSlot(host: unknown, slot: Pick<PluginHostSlot, "suffixes"> |
   return slot.suffixes.some((s) => s.startsWith(".") && host.length > s.length && host.endsWith(s) && !host.slice(0, -s.length).includes("."));
 }
 
-/** "Jira site" → "Jira": the product a slot's copy names. */
-const productOf = (slot: Pick<PluginHostSlot, "label">) => slot.label.replace(/\s+(site|address|host)$/i, "") || slot.label;
+/** "Jira site" → "Jira": the product a slot's generic copy names. */
+export const productOf = (label: string) => label.replace(/\s+(site|address|host)$/i, "") || label;
 
 /**
  * What people paste for a slot (`https://Acme.atlassian.net/jira/…`, a trailing dot, spaces), as the
@@ -206,12 +225,12 @@ const productOf = (slot: Pick<PluginHostSlot, "label">) => slot.label.replace(/\
  * Steps (A1): trim; `https://` added only without a scheme; WHATWG URL; userinfo, a port or another
  * scheme refused; one trailing dot stripped; `hostPatternError`, then `fitsSlot`.
  */
-export function siteHostOf(input: unknown, slot: Pick<PluginHostSlot, "label" | "suffixes">): { host: string } | { error: string } {
+export function siteHostOf(input: unknown, slot: Pick<PluginHostSlot, "label" | "suffixes" | "messages">): { host: string } | { error: string } {
   const raw = typeof input === "string" ? input.trim() : "";
-  const product = productOf(slot);
+  const own = slot.messages ?? {};
   const suffix = slot.suffixes[0] ?? "";
   const example = `acme${suffix}`;
-  if (!raw) return { error: `Enter your ${slot.label} first.` };
+  if (!raw) return { error: own.empty ?? `Enter your ${slot.label} first.` };
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(raw);
   if (scheme && scheme[1]!.toLowerCase() !== "https") return { error: `Use the https:// address of your ${slot.label}.` };
   let u: { protocol: string; username: string; password: string; port: string; hostname: string };
@@ -222,7 +241,7 @@ export function siteHostOf(input: unknown, slot: Pick<PluginHostSlot, "label" | 
   }
   if (u.protocol !== "https:") return { error: `Use the https:// address of your ${slot.label}.` };
   if (u.username || u.password) return { error: `Use just the site's address, like ${example}.` };
-  if (u.port) return { error: `Leave out the port. ${product} sites don't use one.` };
+  if (u.port) return { error: own.port ?? `Leave out the port. ${productOf(slot.label)} sites don't use one.` };
   const host = u.hostname.endsWith(".") ? u.hostname.slice(0, -1) : u.hostname;
   if (!host || host.startsWith("[")) return { error: "That isn't a site address." };
   const labels = host.split(".");
@@ -235,13 +254,14 @@ export function siteHostOf(input: unknown, slot: Pick<PluginHostSlot, "label" | 
     if (!fitsSlot(host, slot)) return { error: `Use your site's own address: one name before ${suffix}.` };
     return { host };
   }
-  return { error: `The address must end in ${slot.suffixes.join(" or ")}.` };
+  return { error: own.suffix ?? `The address must end in ${slot.suffixes.join(" or ")}.` };
 }
 
 /** Why a basic scheme's user name can't be saved (A8; RFC 7617: no colon), or undefined. Trimmed first. */
-export function usernameError(v: unknown, label = "email"): string | undefined {
+export function usernameError(v: unknown, decl?: { label: string; messages?: PluginUsernameMessages }): string | undefined {
   const s = typeof v === "string" ? v.trim() : "";
-  if (!s) return `Enter your ${label.toLowerCase()} first.`;
+  const label = decl?.label ?? "email";
+  if (!s) return decl?.messages?.empty ?? `Enter your ${label.toLowerCase()} first.`;
   if (hasControlChar(s)) return `The ${label.toLowerCase()} can't contain line breaks or control characters.`;
   if (s.includes(":")) return `The ${label.toLowerCase()} can't contain a colon.`;
   if (s.length > 254) return "That's longer than 254 characters.";

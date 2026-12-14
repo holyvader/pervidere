@@ -7,7 +7,18 @@
   "main": "main.js",
   "permissions": ["network", "secrets", "git:branch", "threads:create"],
   "network": {
-    "userHosts": [{ "id": "site", "label": "Jira site", "suffixes": [".atlassian.net"], "placeholder": "your-team.atlassian.net" }]
+    "userHosts": [
+      {
+        "id": "site",
+        "label": "Jira site",
+        "suffixes": [".atlassian.net"],
+        "placeholder": "your-team.atlassian.net",
+        "messages": {
+          "port": "Leave out the port. Jira Cloud sites don't use one.",
+          "suffix": "The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet."
+        }
+      }
+    ]
   },
   "links": ["id.atlassian.com"],
   "secrets": [
@@ -19,7 +30,7 @@
       "userHost": "site",
       "header": "Authorization",
       "scheme": "basic",
-      "username": { "label": "Email", "hint": "The email of your Atlassian account." }
+      "username": { "label": "Email", "hint": "The email of your Atlassian account.", "messages": { "empty": "Enter your Atlassian email first." } }
     }
   ],
   "contributes": {

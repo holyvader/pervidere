@@ -525,13 +525,15 @@ async function jiraSection() {
   check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "rae-plugin-site")), "A14 focus starts on the site");
   await kd.getByRole("button", { name: "Save" }).click();
   const kdErr = await kd.innerText();
-  check(["Enter your Jira site first.", "Enter your email first.", "Paste the token first."].every((t) => kdErr.includes(t)), "AC 18 empty: one error per field");
+  check(["Enter your Jira site first.", "Enter your Atlassian email first.", "Paste the token first."].every((t) => kdErr.includes(t)), "AC 18 empty: one error per field");
   await kd.locator('input[name="rae-plugin-site"]').fill("https://Acme.atlassian.net/jira/software/projects");
   check(await until(() => kd.getByText("Sent only to acme.atlassian.net, in the Authorization header.").isVisible()), "AC 17 / J2 the destination follows the normalised site");
   check((await kd.locator('input[name="rae-plugin-site"]').inputValue()) === "https://Acme.atlassian.net/jira/software/projects", "J2 the typed text isn't rewritten");
   await shot("jira-key-dialog");
   await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net.evil.com");
-  check(await until(() => kd.getByText("The address must end in .atlassian.net.").isVisible()), "J3 a look-alike site: The address must end in .atlassian.net.");
+  check(await until(() => kd.getByText("The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet.").isVisible()), "J3 a look-alike site: must end in .atlassian.net + Server/DC aren't supported");
+  await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net:8443");
+  check(await until(() => kd.getByText("Leave out the port. Jira Cloud sites don't use one.").isVisible()), "J3 a port: Leave out the port. Jira Cloud sites don't use one.");
   await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net");
   await kd.locator('input[name="rae-plugin-username"]').fill("bart@acme.test");
   await kd.locator('input[name="rae-plugin-secret"]').fill("jira_tok_test");

@@ -4,7 +4,7 @@ import { dirname, join, sep } from "node:path";
 import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
 import { NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, realResolve, realTransport } from "./pluginNet.ts";
-import { allowedUrl, EXTENSION_RE, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, siteHostOf, slotOf, usernameError } from "@rae/schema/plugins";
+import { allowedUrl, EXTENSION_RE, hasControlChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@rae/schema/plugins";
 
 /*
  * Plugins on disk: `<plugins>/<id>/plugin.json` and the files it names. Both servers route
@@ -214,10 +214,13 @@ function validateNet(o: Record<string, unknown>, asked: (p: PluginPermission) =>
       else if (s.header !== "Authorization" || s.username === undefined) errors.push(`Secret ${id}: scheme basic needs the Authorization header and a username`);
     }
     if (s.username !== undefined) {
-      const u = s.username as { label?: unknown; hint?: unknown } | null;
+      const u = s.username as { label?: unknown; hint?: unknown; messages?: unknown } | null;
       if (s.scheme !== "basic") errors.push(`Secret ${id}: username needs scheme basic`);
       if (!u || typeof u !== "object" || Array.isArray(u) || !str(u.label, 40)) errors.push(`Secret ${id}: username needs a label (one line, up to 40 characters)`);
-      else if (u.hint !== undefined && (typeof u.hint !== "string" || u.hint.length > 200)) errors.push(`Secret ${id}: username hint must be text up to 200 characters`);
+      else {
+        if (u.hint !== undefined && (typeof u.hint !== "string" || u.hint.length > 200)) errors.push(`Secret ${id}: username hint must be text up to 200 characters`);
+        validateMessages(u.messages, USERNAME_MESSAGE_KEYS, `Secret ${id}: username messages`, errors);
+      }
     }
   }
 }
@@ -242,7 +245,16 @@ function validateSlots(raw: unknown, slots: Map<string, unknown>, errors: string
     if (!Array.isArray(sx) || !sx.length || sx.length > 2 || !sx.every((v) => typeof v === "string" && v.startsWith(".") && hostPatternError(v.slice(1)) === undefined)) errors.push(`Host slot ${id}: suffixes must be like .example.com`);
     if (s.placeholder !== undefined && !str(s.placeholder, 60)) errors.push(`Host slot ${id}: placeholder must be one line up to 60 characters`);
     if (s.hint !== undefined && (typeof s.hint !== "string" || s.hint.length > 200)) errors.push(`Host slot ${id}: hint must be text up to 200 characters`);
+    validateMessages(s.messages, SLOT_MESSAGE_KEYS, `Host slot ${id}: messages`, errors);
   }
+}
+
+/** A plugin's own validation sentences (slot / username `messages`): known keys, one line each, no control characters. */
+function validateMessages(raw: unknown, keys: readonly string[], what: string, errors: string[]) {
+  if (raw === undefined) return;
+  const o = raw as Record<string, unknown> | null;
+  if (!o || typeof o !== "object" || Array.isArray(o) || Object.keys(o).some((k) => !keys.includes(k))) return void errors.push(`${what} must be an object of ${keys.join(", ")}`);
+  for (const [k, v] of Object.entries(o)) if (!str(v, 160) || hasControlChar(v)) errors.push(`${what}.${k} must be one line up to 160 characters`);
 }
 
 /** A plugin folder's files (A14): lstat walk, links refused, dot entries skipped, depth and size caps. */
@@ -672,7 +684,7 @@ export async function pluginsApi(sub: string, method: string | undefined, params
     }
     const username = typeof b.username === "string" ? b.username.trim() : b.username;
     if (decl.scheme === "basic") {
-      const bad = usernameError(username, decl.username?.label);
+      const bad = usernameError(username, decl.username);
       if (bad) return { status: 400, body: { error: bad, field: "username" } };
     }
     const why = secretValueError(b.value, decl.scheme === "basic" ? "token" : "key");

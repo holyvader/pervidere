@@ -522,9 +522,13 @@ export const pluginsBodyMax = (sub: string) => (sub === "/fetch" ? NET.endpointB
 
 const netFail = (code: NetCode, message: string): Answer => ({ status: NET_STATUS[code], body: { error: message, code } });
 
-/** A plugin by id as on disk now, for a write on its behalf: present, valid, with code, and the integrity the user allowed. */
-function pluginFor(dir: string, id: unknown, integrity: unknown): { info: PluginInfo; m: PluginManifest } | Answer {
+/**
+ * A plugin by id as on disk now, for a write on its behalf: present, valid, with code, and (`consent`
+ * true: /fetch, /secrets/set) the integrity the user allowed, which must be sent (spec §3, §7.2).
+ */
+function pluginFor(dir: string, id: unknown, integrity: unknown, consent: boolean): { info: PluginInfo; m: PluginManifest } | Answer {
   if (typeof id !== "string" || !PLUGIN_ID_RE.test(id)) return fail(400, "A valid plugin id is required");
+  if (consent && typeof integrity !== "string") return netFail("invalid", "The plugin's integrity is required");
   if (!existsSync(dir)) return fail(404, "No such plugin");
   const real = realpathSync(dir);
   try {
@@ -534,7 +538,7 @@ function pluginFor(dir: string, id: unknown, integrity: unknown): { info: Plugin
   }
   const info = readOne(real, id);
   if (!info.manifest || info.errors.length || info.incompatible || !info.hasCode) return netFail("changed", "The plugin is invalid or has no code");
-  if (integrity !== undefined && integrity !== info.integrity) return netFail("changed", "The plugin changed since it was allowed: review it in Settings › Plugins");
+  if (consent && integrity !== info.integrity) return netFail("changed", "The plugin changed since it was allowed: review it in Settings › Plugins");
   return { info, m: info.manifest };
 }
 const isAnswer = (x: unknown): x is Answer => !!x && typeof x === "object" && "status" in x && "body" in x;
@@ -559,7 +563,7 @@ export async function pluginsApi(sub: string, method: string | undefined, params
   if (sub === "/fetch") {
     const bad = post();
     if (bad) return bad;
-    const p = pluginFor(ctx.dir, b.id, b.integrity);
+    const p = pluginFor(ctx.dir, b.id, b.integrity, true);
     if (isAnswer(p)) return p;
     if (!(p.m.permissions ?? []).includes("network")) return netFail("denied", "The plugin doesn't have the network permission");
     const slot = ctx.limiter.take(p.info.id);
@@ -576,22 +580,30 @@ export async function pluginsApi(sub: string, method: string | undefined, params
   }
   if (sub === "/secrets") {
     if (method !== "GET") return fail(405, "GET only");
-    const p = pluginFor(ctx.dir, params.get("id"), undefined);
+    const p = pluginFor(ctx.dir, params.get("id"), undefined, false);
     if (isAnswer(p)) return p;
     const secrets = await ctx.secrets.status(p.info.id, p.m.secrets ?? []);
     return { status: 200, body: { backend: ctx.secrets.backend, secrets } };
   }
-  if (sub === "/secrets/set" || sub === "/secrets/delete") {
+  if (sub === "/secrets/delete") {
+    // Forget works for a plugin that is off, invalid or whose folder is gone (code review S8): ids only
     const bad = post();
     if (bad) return bad;
-    const p = pluginFor(ctx.dir, b.id, sub === "/secrets/set" ? b.integrity : undefined);
+    if (typeof b.id !== "string" || !PLUGIN_ID_RE.test(b.id)) return fail(400, "A valid plugin id is required");
+    if (typeof b.name !== "string" || !SECRET_ID_RE.test(b.name)) return fail(400, "A valid secret name is required");
+    try {
+      await ctx.secrets.forget(b.id, b.name);
+    } catch (e) {
+      return fail(500, `Couldn't forget it: ${(e as Error).message.slice(0, 160)}`);
+    }
+    return { status: 200, body: { ok: true } };
+  }
+  if (sub === "/secrets/set") {
+    const bad = post();
+    if (bad) return bad;
+    const p = pluginFor(ctx.dir, b.id, b.integrity, true);
     if (isAnswer(p)) return p;
     const decl = typeof b.name === "string" ? p.m.secrets?.find((s) => s.id === b.name) : undefined;
-    if (sub === "/secrets/delete") {
-      if (typeof b.name !== "string" || !SECRET_ID_RE.test(b.name)) return fail(400, "A valid secret name is required");
-      await ctx.secrets.forget(p.info.id, b.name);
-      return { status: 200, body: { ok: true } };
-    }
     if (!decl || !(p.m.permissions ?? []).includes("secrets")) return fail(400, "That secret isn't declared by the plugin");
     const why = secretValueError(b.value);
     if (why) return fail(400, why);

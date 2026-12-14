@@ -124,6 +124,30 @@ describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
     expect(JSON.parse(readFileSync(join(root, "plugin-secrets.json"), "utf8"))).toEqual({});
     expect((await post(ctx, "/secrets/delete", { id: "net-hostile", name: "token" })).status).toBe(200);
   });
+  test("code review S1: /fetch and /secrets/set without the integrity → 400 invalid, nothing saved or sent", async () => {
+    const { ctx } = setup();
+    for (const integrity of [undefined, null, 1]) {
+      const s = await post(ctx, "/secrets/set", { id: "linear", ...(integrity === undefined ? {} : { integrity }), name: "api-key", value: "lin_api_test" });
+      expect([integrity, s.status, s.body.code]).toEqual([integrity, 400, "invalid"]);
+      const f = await post(ctx, "/fetch", { id: "net-hostile", ...(integrity === undefined ? {} : { integrity }), url: "https://echo.test/" });
+      expect([integrity, f.status, f.body.code]).toEqual([integrity, 400, "invalid"]);
+    }
+    expect(await ctx.secrets.store.get("linear/api-key")).toBe(null);
+    expect(ctx.fakeLog!.length).toBe(0);
+  });
+  test("code review S8: Forget works when the plugin is invalid or its folder is gone", async () => {
+    const { plugins, root, ctx } = setup();
+    await post(ctx, "/secrets/set", { id: "linear", integrity: await integrity(ctx, "linear"), name: "api-key", value: "lin_api_test" });
+    writeFileSync(join(plugins, "linear/plugin.json"), "{ broken");
+    expect((await post(ctx, "/secrets/delete", { id: "linear", name: "api-key" })).status).toBe(200);
+    expect(await ctx.secrets.store.get("linear/api-key")).toBe(null);
+    await post(ctx, "/secrets/set", { id: "net-hostile", integrity: await integrity(ctx, "net-hostile"), name: "token", value: "abcd1234" });
+    rmSync(join(plugins, "net-hostile"), { recursive: true });
+    expect((await post(ctx, "/secrets/delete", { id: "net-hostile", name: "token" })).status).toBe(200);
+    expect(await ctx.secrets.store.get("net-hostile/token")).toBe(null);
+    expect(JSON.parse(readFileSync(join(root, "plugin-secrets.json"), "utf8"))).toEqual({});
+    for (const body of [{ id: "../x", name: "token" }, { id: "linear", name: "a/b" }, { id: "linear" }]) expect((await post(ctx, "/secrets/delete", body)).status).toBe(400);
+  });
   test("forget clears the cache", async () => {
     const s = new PluginSecrets(memoryStore("fake"), setup().root);
     const d = { id: "k", label: "K", hosts: ["echo.test"], header: "Authorization" };

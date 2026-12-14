@@ -90,7 +90,7 @@ function SecretLines({ info, on }: { info: PluginInfo; on: boolean }) {
               {set ? "Replace…" : "Set…"}
             </Button>
             {set && (
-              <Button size="2xs" variant="ghost" disabled={!on} title={off} onClick={() => void forgetSecret(info.id, d.id)}>
+              <Button size="2xs" variant="ghost" onClick={() => void forgetSecret(info.id, d.id)}>
                 Forget
               </Button>
             )}

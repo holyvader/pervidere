@@ -1,6 +1,7 @@
 import type { Framework, FileRole, FrameworkInfo, Snapshot } from "@rae/schema";
 import { nextAdapter } from "./next/index.ts";
 import { reactAdapter } from "./react/index.ts";
+import { reactRouterAdapter } from "./react-router/index.ts";
 import { tanstackRouterAdapter } from "./tanstack-router/index.ts";
 import type { DetectedFramework, FrameworkAdapter, GraphContext, ProjectContext, ProjectProbe } from "./types.ts";
 
@@ -10,7 +11,7 @@ export type { DetectedFramework, FrameworkAdapter, GraphContext, ProjectContext,
  * The adapters the scanner knows, in order of precedence: for what only one may decide (the label,
  * a file's role, the boundaries) the first active one that has it wins; graph passes run in this order.
  */
-export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter, reactAdapter];
+export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, reactRouterAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter as unknown as FrameworkAdapter, reactAdapter];
 
 const byId = new Map(ADAPTERS.map((a) => [a.id, a]));
 
@@ -43,7 +44,9 @@ export function frameworkLabel(project: Pick<ProjectContext, "frameworks">): Fra
 
 /** The active adapters as the snapshot lists them (`frameworks`). */
 export function frameworkInfos(project: Pick<ProjectContext, "frameworks">): FrameworkInfo[] {
-  return activeAdapters(project).map(({ adapter }) => ({ id: adapter.id, name: adapter.name }));
+  return activeAdapters(project)
+    .filter(({ adapter, features }) => adapter.listed?.(features) !== false)
+    .map(({ adapter }) => ({ id: adapter.id, name: adapter.name }));
 }
 
 /** Snapshot-level fields the active adapters own. */

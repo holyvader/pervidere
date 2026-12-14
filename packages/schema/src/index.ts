@@ -10,7 +10,7 @@ export type NodeId = string;
 export type Framework = "next-app" | "next-pages" | "react" | (string & {});
 
 /** Framework labels in words (a badge's text). */
-const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React" };
+const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix" };
 
 /** A framework label in words: `next-app` → Next.js; an unknown one capitalised (`remix` → Remix). */
 export const frameworkName = (f: Framework): string => FRAMEWORK_NAMES[f] ?? f.charAt(0).toUpperCase() + f.slice(1);
@@ -28,11 +28,11 @@ export type NodeKind = "module" | "component" | "hook" | "serverAction" | "funct
  * How a route segment (an app/ directory) takes part in the URL: `static` (`blog`), `dynamic`
  * (`[slug]`), `catchAll` (`[...slug]`), `optionalCatchAll` (`[[...slug]]`), `group` (`(marketing)`,
  * not in the URL), `slot` (`@modal`, parallel route, not in the URL), `intercept` (`(.)photo`),
- * `root` (app/ itself).
+ * `root` (app/ itself), `optional` (React Router: `:lang?`, `($lang)`, an optional static `edit?`).
  */
-export type SegmentKind = "root" | "static" | "dynamic" | "catchAll" | "optionalCatchAll" | "group" | "slot" | "intercept";
+export type SegmentKind = "root" | "static" | "dynamic" | "catchAll" | "optionalCatchAll" | "group" | "slot" | "intercept" | "optional";
 
-/** A route: a Next.js App Router directory with special files, or a TanStack Router file route (`router: "tanstack"`). */
+/** A route: a Next.js App Router directory with special files, a TanStack Router file route (`router: "tanstack"`), or a React Router / Remix route (`router: "react-router"`, its URL in React Router's syntax: `/concerts/:city`, `/files/*`, `/:lang?/about`). */
 export interface RouteInfo {
   /** Whose route it is: Next.js (default), TanStack Router (`tanstack`: `createFileRoute`, its id as `name`), or another adapter's id. */
   router?: "next" | "tanstack" | (string & {});

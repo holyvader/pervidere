@@ -1,0 +1,2350 @@
+{
+ "schemaVersion": 3,
+ "entry": ".",
+ "framework": "react-router",
+ "frameworks": [
+  {
+   "id": "react-router",
+   "name": "React Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "app/about.tsx": {
+   "id": "app/about.tsx",
+   "kind": "module",
+   "name": "about.tsx",
+   "filePath": "app/about.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3etptyneywp48",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/about.tsx#About": {
+   "id": "app/about.tsx#About",
+   "kind": "component",
+   "name": "About",
+   "filePath": "app/about.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "3awhs4nmkqz38",
+   "moduleId": "app/about.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "n6zlslm4yjys"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/api.items.ts": {
+   "id": "app/api.items.ts",
+   "kind": "module",
+   "name": "api.items.ts",
+   "filePath": "app/api.items.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1n4zn61itnqn0",
+   "lines": 2,
+   "role": "route",
+   "moduleType": "shared"
+  },
+  "app/api.items.ts#action": {
+   "id": "app/api.items.ts#action",
+   "kind": "function",
+   "name": "action",
+   "filePath": "app/api.items.ts",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 2,
+   "hash": "2ltbpxlla6jes",
+   "moduleId": "app/api.items.ts",
+   "exported": true,
+   "exportNames": [
+    "action"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "3jsock8776e4g"
+   },
+   "moduleType": "shared"
+  },
+  "app/api.items.ts#loader": {
+   "id": "app/api.items.ts#loader",
+   "kind": "function",
+   "name": "loader",
+   "filePath": "app/api.items.ts",
+   "loc": {
+    "line": 1,
+    "col": 23
+   },
+   "endLine": 1,
+   "hash": "3af9mgz9z5qs1",
+   "moduleId": "app/api.items.ts",
+   "exported": true,
+   "exportNames": [
+    "loader"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "1ouwekdb3kt56"
+   },
+   "moduleType": "shared"
+  },
+  "app/auth/layout.tsx": {
+   "id": "app/auth/layout.tsx",
+   "kind": "module",
+   "name": "layout.tsx",
+   "filePath": "app/auth/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "ystw89ihyrtk",
+   "lines": 2,
+   "role": "layout",
+   "moduleType": "shared"
+  },
+  "app/auth/layout.tsx#AuthLayout": {
+   "id": "app/auth/layout.tsx#AuthLayout",
+   "kind": "component",
+   "name": "AuthLayout",
+   "filePath": "app/auth/layout.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "c0v3o1bl4zp2",
+   "moduleId": "app/auth/layout.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "signature": {
+    "params": [],
+    "returnHash": "1dk014c3it0zd"
+   },
+   "renderTree": [
+    {
+     "tag": "section",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 47
+     },
+     "children": [
+      {
+       "tag": "Outlet",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 56
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/auth/login.tsx": {
+   "id": "app/auth/login.tsx",
+   "kind": "module",
+   "name": "login.tsx",
+   "filePath": "app/auth/login.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "234ecwk21rztj",
+   "lines": 4,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/auth/login.tsx#action": {
+   "id": "app/auth/login.tsx#action",
+   "kind": "function",
+   "name": "action",
+   "filePath": "app/auth/login.tsx",
+   "loc": {
+    "line": 3,
+    "col": 23
+   },
+   "endLine": 3,
+   "hash": "ep19ff5yaoaf",
+   "moduleId": "app/auth/login.tsx",
+   "exported": true,
+   "exportNames": [
+    "action"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "3tnsl22hjl8wg"
+   },
+   "libraryCalls": [
+    {
+     "name": "redirect",
+     "lib": "ext:react-router",
+     "line": 3
+    }
+   ],
+   "moduleType": "shared",
+   "navigations": [
+    {
+     "via": "redirect",
+     "href": "/dashboard",
+     "route": "route:dashboard-home"
+    }
+   ]
+  },
+  "app/auth/login.tsx#Login": {
+   "id": "app/auth/login.tsx#Login",
+   "kind": "component",
+   "name": "Login",
+   "filePath": "app/auth/login.tsx",
+   "loc": {
+    "line": 4,
+    "col": 25
+   },
+   "endLine": 4,
+   "hash": "3i2ja0aeoybyz",
+   "moduleId": "app/auth/login.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "3ldp0z9tzn6hk"
+   },
+   "renderTree": [
+    {
+     "tag": "Form",
+     "native": false,
+     "targetId": "ext:react-router",
+     "props": [
+      {
+       "name": "method",
+       "value": "\"post\""
+      },
+      {
+       "name": "action",
+       "value": "\"/login\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 42
+     },
+     "children": [
+      {
+       "tag": "button",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 4,
+        "col": 78
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "shared",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/login",
+     "route": "route:auth/login"
+    }
+   ]
+  },
+  "app/auth/register.tsx": {
+   "id": "app/auth/register.tsx",
+   "kind": "module",
+   "name": "register.tsx",
+   "filePath": "app/auth/register.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "dphj2ajv2rdw",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/auth/register.tsx#Register": {
+   "id": "app/auth/register.tsx#Register",
+   "kind": "component",
+   "name": "Register",
+   "filePath": "app/auth/register.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "1edlzk0nn1twv",
+   "moduleId": "app/auth/register.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 45
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/categories.tsx": {
+   "id": "app/categories.tsx",
+   "kind": "module",
+   "name": "categories.tsx",
+   "filePath": "app/categories.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "208q4nq53jezk",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/categories.tsx#Categories": {
+   "id": "app/categories.tsx#Categories",
+   "kind": "component",
+   "name": "Categories",
+   "filePath": "app/categories.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "15b9okiezsrt1",
+   "moduleId": "app/categories.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 47
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/components/Button.client.tsx": {
+   "id": "app/components/Button.client.tsx",
+   "kind": "module",
+   "name": "Button.client.tsx",
+   "filePath": "app/components/Button.client.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2k4v5e48aep0",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/components/Button.client.tsx#Button": {
+   "id": "app/components/Button.client.tsx#Button",
+   "kind": "component",
+   "name": "Button",
+   "filePath": "app/components/Button.client.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "2jzjhkw6q6y41",
+   "moduleId": "app/components/Button.client.tsx",
+   "exported": true,
+   "exportNames": [
+    "Button"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1q7afd64n2ggv"
+   },
+   "renderTree": [
+    {
+     "tag": "button",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 35
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/concerts/city.tsx": {
+   "id": "app/concerts/city.tsx",
+   "kind": "module",
+   "name": "city.tsx",
+   "filePath": "app/concerts/city.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "32if7zhp3zb5h",
+   "lines": 2,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/concerts/city.tsx#City": {
+   "id": "app/concerts/city.tsx#City",
+   "kind": "component",
+   "name": "City",
+   "filePath": "app/concerts/city.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "s7f2u8gcohy9",
+   "moduleId": "app/concerts/city.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "1g8no2fumq8bv"
+   },
+   "renderTree": [
+    {
+     "tag": "h1",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/concerts/city.tsx#loader": {
+   "id": "app/concerts/city.tsx#loader",
+   "kind": "function",
+   "name": "loader",
+   "filePath": "app/concerts/city.tsx",
+   "loc": {
+    "line": 1,
+    "col": 23
+   },
+   "endLine": 1,
+   "hash": "2cosyedv8viyb",
+   "moduleId": "app/concerts/city.tsx",
+   "exported": true,
+   "exportNames": [
+    "loader"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "{ params }",
+      "type": "{ params: { city: string } }",
+      "written": "{ params: { city: string } }",
+      "optional": false
+     }
+    ],
+    "returnHash": "2gwoalqc2ka5b"
+   },
+   "moduleType": "shared"
+  },
+  "app/concerts/home.tsx": {
+   "id": "app/concerts/home.tsx",
+   "kind": "module",
+   "name": "home.tsx",
+   "filePath": "app/concerts/home.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3udygkso8gulb",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/concerts/home.tsx#Concerts": {
+   "id": "app/concerts/home.tsx#Concerts",
+   "kind": "component",
+   "name": "Concerts",
+   "filePath": "app/concerts/home.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2500ygkmd2ll5",
+   "moduleId": "app/concerts/home.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "1beq433unnxjc"
+   },
+   "renderTree": [
+    {
+     "tag": "ul",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 45
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/concerts/trending.tsx": {
+   "id": "app/concerts/trending.tsx",
+   "kind": "module",
+   "name": "trending.tsx",
+   "filePath": "app/concerts/trending.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3lr7xy78yrzgj",
+   "lines": 2,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/concerts/trending.tsx#Trending": {
+   "id": "app/concerts/trending.tsx#Trending",
+   "kind": "component",
+   "name": "Trending",
+   "filePath": "app/concerts/trending.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "2q35uz3ysxz0v",
+   "moduleId": "app/concerts/trending.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "qphtyiu4rnzp"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useFetcher",
+     "targetId": "ext:react-router",
+     "args": [],
+     "assignedTo": "fetcher",
+     "loc": {
+      "line": 2,
+      "col": 54
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "button",
+     "native": true,
+     "props": [
+      {
+       "name": "onClick",
+       "value": "() => fetcher.load(\"/api/items\")"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 75
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/items",
+     "route": "route:api.items"
+    }
+   ]
+  },
+  "app/dashboard-home.tsx": {
+   "id": "app/dashboard-home.tsx",
+   "kind": "module",
+   "name": "dashboard-home.tsx",
+   "filePath": "app/dashboard-home.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1uhzwmg18lmh9",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/dashboard-home.tsx#DashboardHome": {
+   "id": "app/dashboard-home.tsx#DashboardHome",
+   "kind": "component",
+   "name": "DashboardHome",
+   "filePath": "app/dashboard-home.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "26jdzpi7dweji",
+   "moduleId": "app/dashboard-home.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 50
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/dashboard-settings.tsx": {
+   "id": "app/dashboard-settings.tsx",
+   "kind": "module",
+   "name": "dashboard-settings.tsx",
+   "filePath": "app/dashboard-settings.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2oipovqgdkjdp",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/dashboard-settings.tsx#Settings": {
+   "id": "app/dashboard-settings.tsx#Settings",
+   "kind": "component",
+   "name": "Settings",
+   "filePath": "app/dashboard-settings.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "3x9vdwfz3o7g",
+   "moduleId": "app/dashboard-settings.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 45
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/dashboard.tsx": {
+   "id": "app/dashboard.tsx",
+   "kind": "module",
+   "name": "dashboard.tsx",
+   "filePath": "app/dashboard.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2y27jizmskk0i",
+   "lines": 2,
+   "role": "layout",
+   "moduleType": "shared"
+  },
+  "app/dashboard.tsx#Dashboard": {
+   "id": "app/dashboard.tsx#Dashboard",
+   "kind": "component",
+   "name": "Dashboard",
+   "filePath": "app/dashboard.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "2dsvlpqhn453r",
+   "moduleId": "app/dashboard.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "signature": {
+    "params": [],
+    "returnHash": "31rmqgcpyzubd"
+   },
+   "renderTree": [
+    {
+     "tag": "div",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 46
+     },
+     "children": [
+      {
+       "tag": "NavLink",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [
+        {
+         "name": "to",
+         "value": "\"/dashboard\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 51
+       },
+       "children": []
+      },
+      {
+       "tag": "Outlet",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 90
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "shared",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/dashboard",
+     "route": "route:dashboard-home"
+    }
+   ]
+  },
+  "app/files.tsx": {
+   "id": "app/files.tsx",
+   "kind": "module",
+   "name": "files.tsx",
+   "filePath": "app/files.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "qc1e4m8w1yah",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/files.tsx#Files": {
+   "id": "app/files.tsx#Files",
+   "kind": "component",
+   "name": "Files",
+   "filePath": "app/files.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2076iezgoopb1",
+   "moduleId": "app/files.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/fs/blog._index.tsx": {
+   "id": "app/fs/blog._index.tsx",
+   "kind": "module",
+   "name": "blog._index.tsx",
+   "filePath": "app/fs/blog._index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "14ze2n9zk7j3v",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/fs/blog._index.tsx#BlogIndex": {
+   "id": "app/fs/blog._index.tsx#BlogIndex",
+   "kind": "component",
+   "name": "BlogIndex",
+   "filePath": "app/fs/blog._index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "23em6f9ov0s19",
+   "moduleId": "app/fs/blog._index.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 46
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/fs/blog.$slug.tsx": {
+   "id": "app/fs/blog.$slug.tsx",
+   "kind": "module",
+   "name": "blog.$slug.tsx",
+   "filePath": "app/fs/blog.$slug.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "r9odotc523o",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/fs/blog.$slug.tsx#Post": {
+   "id": "app/fs/blog.$slug.tsx#Post",
+   "kind": "component",
+   "name": "Post",
+   "filePath": "app/fs/blog.$slug.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "1gec4uw05zb09",
+   "moduleId": "app/fs/blog.$slug.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "1fcgznoa6me30"
+   },
+   "renderTree": [
+    {
+     "tag": "article",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/fs/blog.tsx": {
+   "id": "app/fs/blog.tsx",
+   "kind": "module",
+   "name": "blog.tsx",
+   "filePath": "app/fs/blog.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "33eevyme77v40",
+   "lines": 2,
+   "role": "layout",
+   "moduleType": "shared"
+  },
+  "app/fs/blog.tsx#Blog": {
+   "id": "app/fs/blog.tsx#Blog",
+   "kind": "component",
+   "name": "Blog",
+   "filePath": "app/fs/blog.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "xn36hddbgn38",
+   "moduleId": "app/fs/blog.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "signature": {
+    "params": [],
+    "returnHash": "25zja3b18dzwx"
+   },
+   "renderTree": [
+    {
+     "tag": "Outlet",
+     "native": false,
+     "targetId": "ext:react-router",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/home.tsx": {
+   "id": "app/home.tsx",
+   "kind": "module",
+   "name": "home.tsx",
+   "filePath": "app/home.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3tebgtmdo6ngx",
+   "lines": 2,
+   "role": "page",
+   "moduleType": "shared"
+  },
+  "app/home.tsx#Home": {
+   "id": "app/home.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "app/home.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "19ij10uxhqs99",
+   "moduleId": "app/home.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "2zd3w795kox9l"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useNavigate",
+     "targetId": "ext:react-router",
+     "args": [],
+     "assignedTo": "navigate",
+     "loc": {
+      "line": 2,
+      "col": 51
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 73
+     },
+     "children": [
+      {
+       "tag": "Link",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [
+        {
+         "name": "to",
+         "value": "\"/about\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 79
+       },
+       "children": []
+      },
+      {
+       "tag": "Link",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [
+        {
+         "name": "to",
+         "value": "`/concerts/${\"x\"}`"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 109
+       },
+       "children": []
+      },
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "onClick",
+         "value": "() => navigate(\"/dashboard/settings\")"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 150
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "shared",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/about",
+     "route": "route:about"
+    },
+    {
+     "via": "link",
+     "href": "/concerts/[…]",
+     "route": "route:concerts/city"
+    },
+    {
+     "via": "push",
+     "href": "/dashboard/settings",
+     "route": "route:dashboard-settings"
+    }
+   ]
+  },
+  "app/root.tsx": {
+   "id": "app/root.tsx",
+   "kind": "module",
+   "name": "root.tsx",
+   "filePath": "app/root.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1pto9p0zpiks3",
+   "lines": 4,
+   "role": "layout",
+   "moduleType": "shared"
+  },
+  "app/root.tsx#App": {
+   "id": "app/root.tsx#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "app/root.tsx",
+   "loc": {
+    "line": 3,
+    "col": 25
+   },
+   "endLine": 3,
+   "hash": "1ms9lxk7mldmp",
+   "moduleId": "app/root.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "signature": {
+    "params": [],
+    "returnHash": "25zja3b18dzwx"
+   },
+   "renderTree": [
+    {
+     "tag": "Outlet",
+     "native": false,
+     "targetId": "ext:react-router",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 40
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/root.tsx#ErrorBoundary": {
+   "id": "app/root.tsx#ErrorBoundary",
+   "kind": "component",
+   "name": "ErrorBoundary",
+   "filePath": "app/root.tsx",
+   "loc": {
+    "line": 4,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "184vrjzw3278u",
+   "moduleId": "app/root.tsx",
+   "exported": true,
+   "exportNames": [
+    "ErrorBoundary"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3qebszqw294ig"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/root.tsx#Layout": {
+   "id": "app/root.tsx#Layout",
+   "kind": "component",
+   "name": "Layout",
+   "filePath": "app/root.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "rnu2rdelq458",
+   "moduleId": "app/root.tsx",
+   "exported": true,
+   "exportNames": [
+    "Layout"
+   ],
+   "props": [
+    {
+     "name": "children",
+     "type": "unknown",
+     "optional": false,
+     "written": "unknown"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ children }",
+      "type": "{ children: unknown }",
+      "written": "{ children: unknown }",
+      "optional": false
+     }
+    ],
+    "returnHash": "1p113yitqdt6f"
+   },
+   "renderTree": [
+    {
+     "tag": "html",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 70
+     },
+     "children": [
+      {
+       "tag": "head",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 76
+       },
+       "children": [
+        {
+         "tag": "Links",
+         "native": false,
+         "targetId": "ext:react-router",
+         "props": [],
+         "conditions": [],
+         "loc": {
+          "line": 2,
+          "col": 82
+         },
+         "children": []
+        }
+       ]
+      },
+      {
+       "tag": "body",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 98
+       },
+       "children": [
+        {
+         "tag": "{children}",
+         "native": true,
+         "props": [],
+         "conditions": [],
+         "loc": {
+          "line": 2,
+          "col": 105
+         },
+         "children": [],
+         "slot": "children"
+        },
+        {
+         "tag": "Scripts",
+         "native": false,
+         "targetId": "ext:react-router",
+         "props": [],
+         "conditions": [],
+         "loc": {
+          "line": 2,
+          "col": 123
+         },
+         "children": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "moduleType": "shared"
+  },
+  "app/routes.ts": {
+   "id": "app/routes.ts",
+   "kind": "module",
+   "name": "routes.ts",
+   "filePath": "app/routes.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1ds0k0l68xtpp",
+   "lines": 13,
+   "moduleType": "client"
+  },
+  "app/secret.ts": {
+   "id": "app/secret.ts",
+   "kind": "module",
+   "name": "secret.ts",
+   "filePath": "app/secret.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3iyfsjw4lumiu",
+   "lines": 1,
+   "moduleType": "server"
+  },
+  "app/session.server.ts": {
+   "id": "app/session.server.ts",
+   "kind": "module",
+   "name": "session.server.ts",
+   "filePath": "app/session.server.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2kluck9vrrp5g",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "app/session.server.ts#session": {
+   "id": "app/session.server.ts#session",
+   "kind": "function",
+   "name": "session",
+   "filePath": "app/session.server.ts",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 2,
+   "hash": "3d9gszgijwyx0",
+   "moduleId": "app/session.server.ts",
+   "exported": true,
+   "exportNames": [
+    "session"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "7grjxnmw077"
+   },
+   "moduleType": "server"
+  },
+  "ext:@react-router/dev/routes": {
+   "id": "ext:@react-router/dev/routes",
+   "kind": "external",
+   "name": "@react-router/dev/routes",
+   "filePath": "@react-router/dev/routes"
+  },
+  "ext:@react-router/fs-routes": {
+   "id": "ext:@react-router/fs-routes",
+   "kind": "external",
+   "name": "@react-router/fs-routes",
+   "filePath": "@react-router/fs-routes"
+  },
+  "ext:react-router": {
+   "id": "ext:react-router",
+   "kind": "external",
+   "name": "react-router",
+   "filePath": "react-router"
+  },
+  "route:about": {
+   "id": "route:about",
+   "kind": "route",
+   "name": "/about",
+   "filePath": "app/about.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/about",
+    "segment": "about",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/about.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:api.items": {
+   "id": "route:api.items",
+   "kind": "route",
+   "name": "/api/items",
+   "filePath": "app/api.items.ts",
+   "route": {
+    "router": "react-router",
+    "url": "/api/items",
+    "segment": "items",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "app/api.items.ts"
+    },
+    "methods": [
+     "GET",
+     "POST"
+    ],
+    "parent": "route:root"
+   }
+  },
+  "route:auth/layout": {
+   "id": "route:auth/layout",
+   "kind": "route",
+   "name": "/ (layout)",
+   "filePath": "app/auth/layout.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/",
+    "segment": "layout",
+    "segmentKind": "group",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "app/auth/layout.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:auth/login": {
+   "id": "route:auth/login",
+   "kind": "route",
+   "name": "/login",
+   "filePath": "app/auth/login.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/login",
+    "segment": "login",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/auth/login.tsx"
+    },
+    "parent": "route:auth/layout"
+   }
+  },
+  "route:auth/register": {
+   "id": "route:auth/register",
+   "kind": "route",
+   "name": "/register",
+   "filePath": "app/auth/register.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/register",
+    "segment": "register",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/auth/register.tsx"
+    },
+    "parent": "route:auth/layout"
+   }
+  },
+  "route:categories": {
+   "id": "route:categories",
+   "kind": "route",
+   "name": "/:lang?/categories",
+   "filePath": "app/categories.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/:lang?/categories",
+    "segment": "categories",
+    "segmentKind": "static",
+    "params": [
+     "lang"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/categories.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:concerts/city": {
+   "id": "route:concerts/city",
+   "kind": "route",
+   "name": "/concerts/:city",
+   "filePath": "app/concerts/city.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/concerts/:city",
+    "segment": ":city",
+    "segmentKind": "dynamic",
+    "params": [
+     "city"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/concerts/city.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:concerts/home": {
+   "id": "route:concerts/home",
+   "kind": "route",
+   "name": "/concerts",
+   "filePath": "app/concerts/home.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/concerts",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/concerts/home.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:concerts/trending": {
+   "id": "route:concerts/trending",
+   "kind": "route",
+   "name": "/concerts/trending",
+   "filePath": "app/concerts/trending.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/concerts/trending",
+    "segment": "trending",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/concerts/trending.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:dashboard": {
+   "id": "route:dashboard",
+   "kind": "route",
+   "name": "/dashboard",
+   "filePath": "app/dashboard.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/dashboard",
+    "segment": "dashboard",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "app/dashboard.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:dashboard-home": {
+   "id": "route:dashboard-home",
+   "kind": "route",
+   "name": "/dashboard",
+   "filePath": "app/dashboard-home.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/dashboard",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/dashboard-home.tsx"
+    },
+    "parent": "route:dashboard"
+   }
+  },
+  "route:dashboard-settings": {
+   "id": "route:dashboard-settings",
+   "kind": "route",
+   "name": "/dashboard/settings",
+   "filePath": "app/dashboard-settings.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/dashboard/settings",
+    "segment": "settings",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/dashboard-settings.tsx"
+    },
+    "parent": "route:dashboard"
+   }
+  },
+  "route:files": {
+   "id": "route:files",
+   "kind": "route",
+   "name": "/files/*",
+   "filePath": "app/files.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/files/*",
+    "segment": "*",
+    "segmentKind": "catchAll",
+    "params": [
+     "*"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/files.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:fs/blog": {
+   "id": "route:fs/blog",
+   "kind": "route",
+   "name": "/blog",
+   "filePath": "app/fs/blog.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/blog",
+    "segment": "blog",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "app/fs/blog.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:fs/blog._index": {
+   "id": "route:fs/blog._index",
+   "kind": "route",
+   "name": "/blog",
+   "filePath": "app/fs/blog._index.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/blog",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/fs/blog._index.tsx"
+    },
+    "parent": "route:fs/blog"
+   }
+  },
+  "route:fs/blog.$slug": {
+   "id": "route:fs/blog.$slug",
+   "kind": "route",
+   "name": "/blog/:slug",
+   "filePath": "app/fs/blog.$slug.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/blog/:slug",
+    "segment": ":slug",
+    "segmentKind": "dynamic",
+    "params": [
+     "slug"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/fs/blog.$slug.tsx"
+    },
+    "parent": "route:fs/blog"
+   }
+  },
+  "route:home": {
+   "id": "route:home",
+   "kind": "route",
+   "name": "/",
+   "filePath": "app/home.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/home.tsx"
+    },
+    "parent": "route:root"
+   }
+  },
+  "route:root": {
+   "id": "route:root",
+   "kind": "route",
+   "name": "root",
+   "filePath": "app/root.tsx",
+   "route": {
+    "router": "react-router",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "app/root.tsx"
+    }
+   }
+  }
+ },
+ "edges": [
+  {
+   "from": "app/about.tsx",
+   "to": "app/about.tsx#About",
+   "kind": "declares"
+  },
+  {
+   "from": "app/api.items.ts",
+   "to": "app/api.items.ts#loader",
+   "kind": "declares"
+  },
+  {
+   "from": "app/api.items.ts",
+   "to": "app/api.items.ts#action",
+   "kind": "declares"
+  },
+  {
+   "from": "app/auth/layout.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "app/auth/layout.tsx",
+   "to": "app/auth/layout.tsx#AuthLayout",
+   "kind": "declares"
+  },
+  {
+   "from": "app/auth/layout.tsx#AuthLayout",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "app/auth/login.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Form",
+    "redirect"
+   ]
+  },
+  {
+   "from": "app/auth/login.tsx",
+   "to": "app/session.server.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "session"
+   ]
+  },
+  {
+   "from": "app/auth/login.tsx",
+   "to": "app/auth/login.tsx#action",
+   "kind": "declares"
+  },
+  {
+   "from": "app/auth/login.tsx#action",
+   "to": "app/session.server.ts#session",
+   "kind": "invokes",
+   "line": 3
+  },
+  {
+   "from": "app/auth/login.tsx",
+   "to": "app/auth/login.tsx#Login",
+   "kind": "declares"
+  },
+  {
+   "from": "app/auth/login.tsx#Login",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Form"
+   ]
+  },
+  {
+   "from": "app/auth/register.tsx",
+   "to": "app/auth/register.tsx#Register",
+   "kind": "declares"
+  },
+  {
+   "from": "app/categories.tsx",
+   "to": "app/categories.tsx#Categories",
+   "kind": "declares"
+  },
+  {
+   "from": "app/components/Button.client.tsx",
+   "to": "app/components/Button.client.tsx#Button",
+   "kind": "declares"
+  },
+  {
+   "from": "app/concerts/city.tsx",
+   "to": "app/concerts/city.tsx#loader",
+   "kind": "declares"
+  },
+  {
+   "from": "app/concerts/city.tsx",
+   "to": "app/concerts/city.tsx#City",
+   "kind": "declares"
+  },
+  {
+   "from": "app/concerts/home.tsx",
+   "to": "app/concerts/home.tsx#Concerts",
+   "kind": "declares"
+  },
+  {
+   "from": "app/concerts/trending.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useFetcher"
+   ]
+  },
+  {
+   "from": "app/concerts/trending.tsx",
+   "to": "app/concerts/trending.tsx#Trending",
+   "kind": "declares"
+  },
+  {
+   "from": "app/concerts/trending.tsx#Trending",
+   "to": "ext:react-router",
+   "kind": "usesHook",
+   "specifiers": [
+    "useFetcher"
+   ],
+   "line": 2
+  },
+  {
+   "from": "app/dashboard-home.tsx",
+   "to": "app/dashboard-home.tsx#DashboardHome",
+   "kind": "declares"
+  },
+  {
+   "from": "app/dashboard-settings.tsx",
+   "to": "app/dashboard-settings.tsx#Settings",
+   "kind": "declares"
+  },
+  {
+   "from": "app/dashboard.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "NavLink",
+    "Outlet"
+   ]
+  },
+  {
+   "from": "app/dashboard.tsx",
+   "to": "app/dashboard.tsx#Dashboard",
+   "kind": "declares"
+  },
+  {
+   "from": "app/dashboard.tsx#Dashboard",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "NavLink",
+    "Outlet"
+   ],
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "app/files.tsx",
+   "to": "app/files.tsx#Files",
+   "kind": "declares"
+  },
+  {
+   "from": "app/fs/blog.$slug.tsx",
+   "to": "app/fs/blog.$slug.tsx#Post",
+   "kind": "declares"
+  },
+  {
+   "from": "app/fs/blog._index.tsx",
+   "to": "app/fs/blog._index.tsx#BlogIndex",
+   "kind": "declares"
+  },
+  {
+   "from": "app/fs/blog.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "app/fs/blog.tsx",
+   "to": "app/fs/blog.tsx#Blog",
+   "kind": "declares"
+  },
+  {
+   "from": "app/fs/blog.tsx#Blog",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "app/home.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Link",
+    "useNavigate"
+   ]
+  },
+  {
+   "from": "app/home.tsx",
+   "to": "app/home.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "app/home.tsx#Home",
+   "to": "ext:react-router",
+   "kind": "usesHook",
+   "specifiers": [
+    "useNavigate"
+   ],
+   "line": 2
+  },
+  {
+   "from": "app/home.tsx#Home",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Link"
+   ],
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "app/root.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Links",
+    "Outlet",
+    "Scripts"
+   ]
+  },
+  {
+   "from": "app/root.tsx",
+   "to": "app/root.tsx#Layout",
+   "kind": "declares"
+  },
+  {
+   "from": "app/root.tsx#Layout",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Links",
+    "Scripts"
+   ],
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "app/root.tsx",
+   "to": "app/root.tsx#App",
+   "kind": "declares"
+  },
+  {
+   "from": "app/root.tsx#App",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "app/root.tsx",
+   "to": "app/root.tsx#ErrorBoundary",
+   "kind": "declares"
+  },
+  {
+   "from": "app/routes.ts",
+   "to": "ext:@react-router/dev/routes",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "RouteConfig",
+    "route",
+    "index",
+    "layout",
+    "prefix"
+   ]
+  },
+  {
+   "from": "app/routes.ts",
+   "to": "ext:@react-router/fs-routes",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "flatRoutes"
+   ]
+  },
+  {
+   "from": "app/session.server.ts",
+   "to": "app/secret.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "secret"
+   ]
+  },
+  {
+   "from": "app/session.server.ts",
+   "to": "app/session.server.ts#session",
+   "kind": "declares"
+  },
+  {
+   "from": "app/session.server.ts#session",
+   "to": "app/secret.ts",
+   "kind": "invokes",
+   "line": 2
+  },
+  {
+   "from": "route:root",
+   "to": "app/root.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:home",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:home",
+   "to": "app/home.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:about",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:about",
+   "to": "app/about.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:auth/layout",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:auth/layout",
+   "to": "app/auth/layout.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:auth/layout",
+   "to": "route:auth/login",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:auth/login",
+   "to": "app/auth/login.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:auth/layout",
+   "to": "route:auth/register",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:auth/register",
+   "to": "app/auth/register.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:concerts/home",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:concerts/home",
+   "to": "app/concerts/home.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:concerts/city",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:concerts/city",
+   "to": "app/concerts/city.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:concerts/trending",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:concerts/trending",
+   "to": "app/concerts/trending.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:dashboard",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:dashboard",
+   "to": "app/dashboard.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:dashboard",
+   "to": "route:dashboard-home",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:dashboard-home",
+   "to": "app/dashboard-home.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:dashboard",
+   "to": "route:dashboard-settings",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:dashboard-settings",
+   "to": "app/dashboard-settings.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:categories",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:categories",
+   "to": "app/categories.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:files",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:files",
+   "to": "app/files.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:api.items",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:api.items",
+   "to": "app/api.items.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:root",
+   "to": "route:fs/blog",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:fs/blog",
+   "to": "app/fs/blog.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:fs/blog",
+   "to": "route:fs/blog.$slug",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:fs/blog.$slug",
+   "to": "app/fs/blog.$slug.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:fs/blog",
+   "to": "route:fs/blog._index",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:fs/blog._index",
+   "to": "app/fs/blog._index.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "app/auth/login.tsx#action",
+   "to": "route:dashboard-home",
+   "kind": "navigates",
+   "href": "/dashboard",
+   "via": "redirect"
+  },
+  {
+   "from": "app/auth/login.tsx#Login",
+   "to": "route:auth/login",
+   "kind": "fetches",
+   "href": "/login",
+   "via": "fetch"
+  },
+  {
+   "from": "app/concerts/trending.tsx#Trending",
+   "to": "route:api.items",
+   "kind": "fetches",
+   "href": "/api/items",
+   "via": "fetch"
+  },
+  {
+   "from": "app/dashboard.tsx#Dashboard",
+   "to": "route:dashboard-home",
+   "kind": "navigates",
+   "href": "/dashboard",
+   "via": "link"
+  },
+  {
+   "from": "app/home.tsx#Home",
+   "to": "route:about",
+   "kind": "navigates",
+   "href": "/about",
+   "via": "link"
+  },
+  {
+   "from": "app/home.tsx#Home",
+   "to": "route:concerts/city",
+   "kind": "navigates",
+   "href": "/concerts/[…]",
+   "via": "link"
+  },
+  {
+   "from": "app/home.tsx#Home",
+   "to": "route:dashboard-settings",
+   "kind": "navigates",
+   "href": "/dashboard/settings",
+   "via": "push"
+  }
+ ]
+}

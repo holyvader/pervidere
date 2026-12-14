@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Snapshot } from "@rae/schema";
 import { scan } from "../src/scan.ts";
+import { REACT_ROUTER_PROJECTS } from "./reactRouterFixtures.ts";
 import { TANSTACK_FILES } from "./tanstack.test.ts";
 
 /*
@@ -96,6 +97,7 @@ export const GOLDEN_PROJECTS: Record<string, Record<string, string>> = {
     "src/trpc.ts": `export const trpc = {} as any;`,
   },
   tanstack: TANSTACK_FILES,
+  ...REACT_ROUTER_PROJECTS,
 };
 
 /** What a scan holds, without what changes from run to run (times, folders) or by version (refresh.test checks scanVersion). */

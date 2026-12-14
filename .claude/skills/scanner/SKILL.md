@@ -41,7 +41,12 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
 - Adapters today: `next/` (project detection, roles, App Router routes + navigations, rendering,
   Cache Components, middleware matchers, "use cache" + invalidations, boundaries; extraction of
   segment config, matchers, request-time APIs, cacheLife/cacheTag), `tanstack-router/` (file routes),
-  `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
+  `react-router/` (React Router v7 framework mode + Remix v2: `app/routes.ts` read as written into
+  `FileExtract.routeConfig` (route / index / layout / prefix / flatRoutes()), else flat routes of app/routes;
+  route ids `route:<module path under app/ without ext>`, `route:root`; URLs in React Router syntax
+  `:id`, `*`, `:lang?` (segment kind `optional`); resource routes (no default export) are `api` with
+  loader → GET, action → POST; navigation Link/NavLink `to`, navigate(), Form action, fetcher.load/submit;
+  `.server` files server, route modules shared),   `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
   HTTP clients, React Query). React's component model (`ComponentModel` in frameworks/extract.ts: components, hooks, wrappers, factory components, render trees in react/jsx.ts, props parameter, module-level JSX) is `frameworks/react/extract.ts`. Still in the core extractor: navigations.
 - Schema v3: a file's role is `role` (`FileRole`; v2 `nextRole`, upgraded by the viewer's `normalizeSnapshot`), the snapshot lists its adapters in `frameworks` (`{ id, name }`), `frameworkName(label)` gives a label in words.
 - **Golden snapshots** (`test/golden.test.ts`, JSON in `test/golden/`): whole scans of 12 projects

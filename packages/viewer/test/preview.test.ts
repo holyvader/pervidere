@@ -69,6 +69,23 @@ describe("live preview matching", () => {
     expect(routeParams("/posts/$postId", "/posts/7")).toEqual([["postId", "7"]]);
     expect(routeParams("/about", "/about")).toEqual([]);
   });
+
+  test("React Router patterns: :param, * splat, optional segments", () => {
+    expect(routeMatches("/concerts/:city", "/concerts/slc")).toBe(true);
+    expect(routeMatches("/concerts/:city", "/concerts")).toBe(false);
+    expect(routeMatches("/files/*", "/files/a/b")).toBe(true);
+    expect(routeMatches("/files/*", "/files")).toBe(true);
+    expect(routeMatches("/:lang?/categories", "/categories")).toBe(true);
+    expect(routeMatches("/:lang?/categories", "/en/categories")).toBe(true);
+    expect(routeMatches("/:lang?/categories", "/en/fr/categories")).toBe(false);
+    expect(routeMatches("/users/:id/edit?", "/users/7")).toBe(true);
+    expect(routeMatches("/users/:id/edit?", "/users/7/edit")).toBe(true);
+    expect(routeMatches("/users/:id/edit?", "/users/7/view")).toBe(false);
+    expect(routeParams("/concerts/:city", "/concerts/slc")).toEqual([["city", "slc"]]);
+    expect(routeParams("/files/*", "/files/a/b")).toEqual([["*", "a/b"]]);
+    expect(routeParams("/:lang?/categories", "/en/categories")).toEqual([["lang", "en"]]);
+    expect(routeParams("/:lang?/categories", "/categories")).toEqual([]);
+  });
 });
 
 // A Next app: app/ (layout) → (shop) group → products/[id] and products/new pages.

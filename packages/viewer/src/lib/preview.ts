@@ -86,19 +86,31 @@ function sitesIn(s: Snapshot, file: string | undefined, owner: string | undefine
   return out;
 }
 
-/** A route pattern (`/blog/[slug]`, `/docs/[...all]`, `/[[...opt]]`) holding a pathname. */
+/**
+ * A route pattern holding a pathname: Next.js (`/blog/[slug]`, `/docs/[...all]`, `/[[...opt]]`),
+ * TanStack Router (`/docs/$id`, `/files/$`) or React Router (`/concerts/:city`, `/files/*`, an optional
+ * `:lang?` or `edit?`).
+ */
 export function routeMatches(pattern: string, pathname: string): boolean {
   const want = pattern.split("/").filter(Boolean);
   const have = pathname.split("/").filter(Boolean);
-  for (let i = 0; i < want.length; i++) {
+  const from = (i: number, j: number): boolean => {
+    if (i === want.length) return j === have.length;
     const w = want[i]!;
-    if (/^\[\[\.\.\..+\]\]$/.test(w)) return true;
-    if (/^\[\.\.\..+\]$/.test(w)) return have.length > i;
-    if (i >= have.length) return false;
-    if (/^\[.+\]$/.test(w) || /^\$/.test(w)) continue;
-    if (decodeURIComponent(have[i]!) !== w) return false;
-  }
-  return want.length === have.length;
+    if (/^\[\[\.\.\..+\]\]$/.test(w) || w === "*") return true;
+    if (/^\[\.\.\..+\]$/.test(w)) return have.length > j;
+    // React Router: an optional segment may be left out
+    if (w.endsWith("?") && w.length > 1) {
+      if (from(i + 1, j)) return true;
+      const base = w.slice(0, -1);
+      if (j >= have.length || (!base.startsWith(":") && decodeURIComponent(have[j]!) !== base)) return false;
+      return from(i + 1, j + 1);
+    }
+    if (j >= have.length) return false;
+    if (!(/^\[.+\]$/.test(w) || /^\$/.test(w) || /^:/.test(w)) && decodeURIComponent(have[j]!) !== w) return false;
+    return from(i + 1, j + 1);
+  };
+  return from(0, 0);
 }
 
 /** The files of the route on screen and of the routes around it (layouts, templates…). */
@@ -191,7 +203,9 @@ function specificity(pattern: string): number[] {
   return pattern
     .split("/")
     .filter(Boolean)
-    .map((w) => (/^\[\[\.\.\..+\]\]$/.test(w) ? 0 : /^\[\.\.\..+\]$/.test(w) || w === "$" ? 1 : /^\[.+\]$/.test(w) || w.startsWith("$") ? 2 : 3));
+    .map((w) =>
+      /^\[\[\.\.\..+\]\]$/.test(w) ? 0 : /^\[\.\.\..+\]$/.test(w) || w === "$" || w === "*" ? 1 : w.endsWith("?") ? 1.5 : /^\[.+\]$/.test(w) || w.startsWith("$") || w.startsWith(":") ? 2 : 3,
+    );
 }
 
 function moreSpecific(a: number[], b: number[]): boolean {
@@ -238,10 +252,10 @@ export const isLocaleParam = (name: string) => LOCALE_NAME.test(name);
 /** A value a locale parameter could have: `en`, `pt-BR`, `zh_Hant`. */
 const looksLikeLocale = (v: string) => /^[a-z]{2,3}([-_][a-z0-9]{2,4})?$/i.test(v);
 
-/** A segment's single parameter (`[lang]`, `$lang`), none for catch-alls and static ones. */
+/** A segment's single parameter (`[lang]`, `$lang`, `:lang`, `:lang?`), none for catch-alls and static ones. */
 function paramOf(seg: string): string | undefined {
-  if (/^\[\[?\.\.\./.test(seg) || seg === "$") return undefined;
-  return /^\[(.+)\]$/.exec(seg)?.[1] ?? /^\$(.+)$/.exec(seg)?.[1];
+  if (/^\[\[?\.\.\./.test(seg) || seg === "$" || seg === "*") return undefined;
+  return /^\[(.+)\]$/.exec(seg)?.[1] ?? /^\$(.+)$/.exec(seg)?.[1] ?? /^:(.+?)\??$/.exec(seg)?.[1];
 }
 
 /**
@@ -328,7 +342,7 @@ export function resolveRoute(s: Snapshot, pathname: string, ctx: RouteContext = 
   const params: RouteParam[] = [];
   for (const w of url.split("/").filter(Boolean)) {
     const rest = /^\[\[?\.\.\.(.+?)\]\]?$/.exec(w);
-    const name = rest ? rest[1]! : w === "$" ? "_splat" : paramOf(w);
+    const name = rest ? rest[1]! : w === "$" ? "_splat" : w === "*" ? "*" : paramOf(w);
     if (!name) continue;
     if (best.hidden.includes(name)) {
       const set = ctx.hidden?.[name];
@@ -363,9 +377,24 @@ export function routeChain(s: Snapshot, route: GraphNode): GraphNode[] {
   return out;
 }
 
+/**
+ * React Router's optional segments (`/:lang?/about`) decided for a pathname: each kept (without its
+ * `?`) or left out, the first way that takes the pathname. Other patterns as they are.
+ */
+function withOptionals(pattern: string, pathname: string): string {
+  const segs = pattern.split("/").filter(Boolean);
+  const opt = segs.flatMap((w, i) => (w.endsWith("?") && w.length > 1 ? [i] : []));
+  if (!opt.length || opt.length > 6) return pattern;
+  for (let mask = (1 << opt.length) - 1; mask >= 0; mask--) {
+    const cand = "/" + segs.flatMap((w, i) => { const k = opt.indexOf(i); return k < 0 ? [w] : mask & (1 << k) ? [w.slice(0, -1)] : []; }).join("/");
+    if (routeMatches(cand, pathname)) return cand;
+  }
+  return pattern;
+}
+
 /** A pattern's parameters with their values in a pathname (`/blog/[slug]`, `/blog/hi` → slug = hi). */
 export function routeParams(pattern: string, pathname: string): [string, string][] {
-  const want = pattern.split("/").filter(Boolean);
+  const want = withOptionals(pattern, pathname).split("/").filter(Boolean);
   const have = pathname.split("/").filter(Boolean).map((p) => {
     try {
       return decodeURIComponent(p);
@@ -377,11 +406,11 @@ export function routeParams(pattern: string, pathname: string): [string, string]
   for (let i = 0; i < want.length; i++) {
     const w = want[i]!;
     const rest = /^\[\[?\.\.\.(.+?)\]\]?$/.exec(w);
-    if (rest || w === "$") {
-      out.push([rest ? rest[1]! : "_splat", have.slice(i).join("/")]);
+    if (rest || w === "$" || w === "*") {
+      out.push([rest ? rest[1]! : w === "*" ? "*" : "_splat", have.slice(i).join("/")]);
       break;
     }
-    const one = /^\[(.+)\]$/.exec(w) ?? /^\$(.+)$/.exec(w);
+    const one = /^\[(.+)\]$/.exec(w) ?? /^\$(.+)$/.exec(w) ?? /^:(.+?)\??$/.exec(w);
     if (one && have[i] !== undefined) out.push([one[1]!, have[i]!]);
   }
   return out;
@@ -398,7 +427,8 @@ export function pageComponent(s: Snapshot, route: GraphNode): GraphNode | undefi
 
 /**
  * A route's crumb: its folders below the enclosing route's as written (`(shop)/products/[id]`: folders
- * without special files are no routes of their own), the root as `/`; TanStack: its id below the parent's.
+ * without special files are no routes of their own), the root as `/`; TanStack: its id below the parent's;
+ * React Router: its URL below the parent's.
  */
 export function routeLabel(s: Snapshot, route: GraphNode): string {
   const r = route.route;
@@ -410,6 +440,12 @@ export function routeLabel(s: Snapshot, route: GraphNode): string {
     const above = parent && parent.name !== "__root" ? parent.name.replace(/\/$/, "") : "";
     const rest = own.startsWith(above) ? own.slice(above.length).replace(/^\/+/, "") : own;
     return rest || (route.name.endsWith("/") ? "index" : route.name);
+  }
+  // React Router: its URL below its parent's, an index route as "index", a pathless one by its name
+  if (r.router === "react-router") {
+    const above = parent?.route?.url ?? "/";
+    const rest = (r.url.startsWith(above) ? r.url.slice(above.length) : r.url).replace(/^\/+/, "");
+    return rest || (r.segmentKind === "group" ? r.segment || route.name : "index");
   }
   if (parent && route.filePath.startsWith(`${parent.filePath}/`)) return route.filePath.slice(parent.filePath.length + 1);
   return r.segment || route.name;

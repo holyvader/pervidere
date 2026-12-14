@@ -3,10 +3,9 @@ import { IconBranch, IconOpen, IconRescan, IconUser } from "@rae/design-system/i
 import type { BranchIssue } from "@rae/schema/plugins";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage, usePlugins } from "../../lib/plugins.ts";
-import { branchIssue, closeTickets, fetchDoc, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
+import { branchIssue, closeTickets, fetchDoc, linkHostsFor, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
 import { renderPluginMarkdown } from "../../lib/pluginMarkdown.ts";
 import { type Detail, type DetailField, docKey, type DocState, type TabHead, usePluginViews } from "../../lib/pluginViews.ts";
-import { linkHostsOf } from "@rae/schema/plugins";
 import { useExplorer } from "../../store.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
 import { hostOf, openInBrowser, relTime } from "../../lib/pluginLinks.ts";
@@ -137,7 +136,9 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
   const scroll = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
-  const links = useMemo(() => linkHostsOf(m), [m]);
+  // its saved site joins the links as soon as it is saved (A4)
+  const secrets = usePluginUi((s) => s.secrets);
+  const links = useMemo(() => linkHostsFor(item.plugin, secrets), [item.plugin, secrets]);
   const doc: Detail | undefined = d?.doc;
   const loading = d?.status === "loading";
   const loaded = !!doc && !doc.message;

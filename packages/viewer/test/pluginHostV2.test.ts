@@ -24,7 +24,7 @@ function ctx(over: { permissions?: string[]; user?: boolean } = {}) {
     declared: { views: [{ id: "issues", title: "Linear", icon: "issues", tabs: true }, { id: "plain", title: "Plain", icon: "list" }], secrets: [{ id: "api-key", label: "k", hosts: ["api.linear.app"], header: "Authorization" }], hosts: ["api.linear.app"], links: ["linear.app", "api.linear.app"] },
     netState: { log: [], inFlight: 0 },
     net: async (url, init) => (log.push(`net ${init.method} ${url}`), ok({ status: 200 })),
-    secrets: { has: async () => true, request: async (id) => (log.push(`request ${id}`), ok(true)) },
+    secrets: { has: async () => true, host: async (id) => (log.push(`host ${id}`), "acme.atlassian.net"), request: async (...a: unknown[]) => (log.push(`request ${a.join(" ")}`), ok(true)) },
     views: { set: (v, s) => log.push(`set ${v} ${s.rows.length}`), filters: (v): Record<string, string> => (v === "issues" ? { status: "done" } : {}), watchFilter: (v) => log.push(`filter ${v}`), watchOpen: (v) => log.push(`open ${v}`), detail: (n, d) => log.push(`detail ${n} ${d?.title ?? "null"}`) },
     git: { current: async () => ({ branch: "main" }), createBranch: async (name, issue) => (log.push(`branch ${name} ${issue ? `${issue.view}/${issue.row}` : "-"}`), ok({ created: true, branch: name })) },
     threads: { start: async (o) => (log.push(`thread ${o.title}`), ok({ created: false })) },
@@ -74,6 +74,48 @@ describe("secrets (F3.11, A9)", () => {
     expect(await code(hostCall(c, "git.createBranch", ["feature/x"]))).toBe("denied");
     expect(log).toEqual(["consume", "request api-key"]);
   });
+});
+
+describe("Jira: secrets.host and the saved site (A2, A4, A6)", () => {
+  const slotSecret = { id: "api-token", label: "Jira API token", userHost: "site", header: "Authorization", scheme: "basic" as const, username: { label: "Email" } };
+  function jiraCtx(over: { permissions?: string[] } = {}) {
+    const x = ctx(over);
+    let saved: string[] = [];
+    x.c.declared = {
+      views: x.c.declared!.views,
+      secrets: [slotSecret, ...x.c.declared!.secrets],
+      get hosts() {
+        return saved;
+      },
+      get links() {
+        return ["id.atlassian.com", ...saved];
+      },
+    };
+    return { ...x, save: (h: string) => (saved = [h]) };
+  }
+  test("host: the secrets permission and a slot secret; the value comes from the page's state", async () => {
+    const { c, log } = jiraCtx();
+    const r = await hostCall(c, "secrets.host", ["api-token"]);
+    expect(r).toEqual({ ok: true, value: "acme.atlassian.net" });
+    expect(await code(hostCall(c, "secrets.host", ["api-key"]))).toBe("invalid");
+    expect(await code(hostCall(c, "secrets.host", ["nope"]))).toBe("invalid");
+    expect(await code(hostCall(jiraCtx({ permissions: ["network"] }).c, "secrets.host", ["api-token"]))).toBe("denied");
+    expect(log).toEqual(["host api-token"]);
+  });
+  test("A2 secrets.request takes one argument: a site passed second never reaches the dialog", async () => {
+    const { c, log } = jiraCtx();
+    expect(await code(hostCall(c, "secrets.request", ["api-token", "evil.atlassian.net", { site: "evil.atlassian.net" }]))).toBe("ok");
+    expect(log).toEqual(["consume", "request api-token"]);
+  });
+  test("A4 hosts and links are read at each call: the site saved after start is reachable at once", async () => {
+    const { c, save } = jiraCtx();
+    expect(await code(hostCall(c, "net.fetch", ["https://acme.atlassian.net/rest/api/3/myself", { secret: "api-token" }]))).toBe("denied");
+    expect(await code(hostCall(c, "views.set", ["issues", { rows: [{ id: "ACME-1", label: "ACME-1 x", url: "https://acme.atlassian.net/browse/ACME-1" }] }]))).toBe("ok");
+    save("acme.atlassian.net");
+    expect(await code(hostCall(c, "net.fetch", ["https://acme.atlassian.net/rest/api/3/myself", { secret: "api-token" }]))).toBe("ok");
+    expect(await code(hostCall(c, "net.fetch", ["https://other.atlassian.net/rest/api/3/myself", { secret: "api-token" }]))).toBe("denied");
+  });
+  test("the prelude offers rae.secrets.host", () => expect(prelude({ id: "jira", version: "0.1.0" })).toContain('call("secrets.host", [id])'));
 });
 
 describe("views (F4.2, F4.10, F4.13)", () => {

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { GitOverview, Snapshot } from "@rae/schema";
 import type { BranchIssue, PluginInfo, PluginManifest } from "@rae/schema/plugins";
 
@@ -280,5 +280,85 @@ describe("a key is saved with the integrity the user consented to (impl review S
     const n = sent.length;
     expect(await saveSecret(A, "api-key", "lin_api_x", undefined)).toMatchObject({ changed: true });
     expect(sent.length).toBe(n);
+  });
+});
+
+describe("Jira: the saved site on the page (A2, A3, A4, A6, A7)", () => {
+  const { askSecret, linkHostsFor, loadSecrets, saveSecret, usePluginUi } = usePluginUiMod;
+  const realFetch = globalThis.fetch;
+  afterAll(() => {
+    globalThis.fetch = realFetch;
+    usePlugins.setState({ list: { plugins: [A, B] } as never });
+  });
+  const jm = { id: "j", name: "Jira", version: "0.1.0", apiVersion: 2, main: "main.js", permissions: ["network", "secrets"], network: { userHosts: [{ id: "site", label: "Jira site", suffixes: [".atlassian.net"] }] }, links: ["id.atlassian.com"], secrets: [{ id: "api-token", label: "Jira API token", userHost: "site", header: "Authorization", scheme: "basic", username: { label: "Email" } }], contributes: { views: [{ id: "issues", title: "Jira", icon: "list", tabs: true }] } } as unknown as PluginManifest;
+  const J = { id: "j", manifest: jm, errors: [], warnings: [], hasCode: true, integrity: "i-j", files: [] } as unknown as PluginInfo;
+  const asked: string[] = [];
+  const sent: Record<string, unknown>[] = [];
+  let state: { name: string; set: boolean; host?: string; username?: string }[] = [{ name: "api-token", set: false }];
+  let setAnswer: { status: number; body: unknown } = { status: 200, body: { ok: true } };
+  const mock = (async (u: string, init?: RequestInit) => {
+    asked.push(String(u));
+    if (String(u) === "/api/plugins/secrets/set") {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify(setAnswer.body), { status: setAnswer.status });
+    }
+    if (String(u).startsWith("/api/plugins/secrets?id=j")) return new Response(JSON.stringify({ backend: "fake", secrets: state }));
+    return new Response(JSON.stringify({ backend: "fake", secrets: [] }));
+  }) as typeof fetch;
+  beforeEach(() => void (globalThis.fetch = mock));
+  const browse = "https://acme.atlassian.net/browse/ACME-101";
+  const issue: BranchIssue = { plugin: "j", view: "issues", row: "ACME-101", kicker: "ACME-101", title: "Fix login", url: browse };
+
+  test("A4 chip preload: an enabled plugin with a slot has its secrets read once the list is in", async () => {
+    usePlugins.setState({ list: { plugins: [A, B, J] } as never, consents: { ...usePlugins.getState().consents, j: { on: true, integrity: "i-j", permissions: ["network", "secrets"], hosts: consentHosts(jm) } } });
+    await sleep(10);
+    expect(asked).toContain("/api/plugins/secrets?id=j");
+    expect(issueUrl(issue)).toBeUndefined();
+  });
+  test("A4 after a save the host joins links, net hosts and the chip's URL; another site never does", async () => {
+    state = [{ name: "api-token", set: true, host: "acme.atlassian.net", username: "bart@acme.test" }];
+    await loadSecrets("j");
+    expect(usePluginUi.getState().secrets.j?.saved).toEqual({ "api-token": { host: "acme.atlassian.net", username: "bart@acme.test" } });
+    expect(linkHostsFor(J)).toEqual(["id.atlassian.com", "acme.atlassian.net"]);
+    expect(issueUrl(issue)).toBe(browse);
+    expect(issueUrl({ ...issue, url: "https://other.atlassian.net/browse/ACME-101" })).toBeUndefined();
+    const c = v2Ctx(J);
+    expect(c.declared!.hosts).toEqual(["acme.atlassian.net"]);
+    expect(c.declared!.links).toEqual(["id.atlassian.com", "acme.atlassian.net"]);
+    expect(await c.secrets!.host("api-token")).toBe("acme.atlassian.net");
+    // forgotten: gone everywhere, without restarting the plugin
+    state = [{ name: "api-token", set: false }];
+    await loadSecrets("j");
+    expect(c.declared!.hosts).toEqual([]);
+    expect(await c.secrets!.host("api-token")).toBe(null);
+    expect(issueUrl(issue)).toBeUndefined();
+  });
+  test("A2 Replace prefills site and email from GET /secrets, with the slot", async () => {
+    state = [{ name: "api-token", set: true, host: "acme.atlassian.net", username: "bart@acme.test" }];
+    await loadSecrets("j");
+    const done = askSecret(J, jm.secrets![0]!);
+    await sleep(5);
+    const ask = usePluginUi.getState().secret!;
+    expect(ask).toMatchObject({ plugin: "j", replace: true, site: "acme.atlassian.net", username: "bart@acme.test", slot: { id: "site", suffixes: [".atlassian.net"] } });
+    expect(ask.links).toEqual(["id.atlassian.com", "acme.atlassian.net"]);
+    ask.resolve(false);
+    expect(await done).toBe(false);
+  });
+  test("saveSecret sends the site and the email; a refused field comes back for that field", async () => {
+    setAnswer = { status: 200, body: { ok: true } };
+    expect(await saveSecret(J, "api-token", "jira_tok_test", "i-j", { host: "acme.atlassian.net", username: "bart@acme.test" })).toEqual({});
+    expect(sent.at(-1)).toEqual({ id: "j", integrity: "i-j", name: "api-token", value: "jira_tok_test", host: "acme.atlassian.net", username: "bart@acme.test" });
+    setAnswer = { status: 400, body: { error: "The address must end in .atlassian.net.", field: "host" } };
+    expect(await saveSecret(J, "api-token", "jira_tok_test", "i-j", { host: "evil.com", username: "bart@acme.test" })).toEqual({ error: "The address must end in .atlassian.net.", field: "host" });
+    setAnswer = { status: 400, body: { error: "Paste the token first." } };
+    expect(await saveSecret(J, "api-token", "", "i-j", { host: "acme.atlassian.net", username: "bart@acme.test" })).toEqual({ error: "Couldn't save the token: Paste the token first." });
+  });
+  test("A3 consent keys: Linear's are byte-identical to PR 70's; Jira's name the slot and the scheme", () => {
+    const linear = { network: { hosts: ["api.linear.app"] }, links: ["linear.app"], secrets: [{ id: "api-key", label: "Linear API key", hosts: ["api.linear.app"], header: "Authorization", format: "{secret}" }] };
+    expect(consentHosts(linear as never)).toEqual(["net:api.linear.app", "link:linear.app", "secret:api-key:api.linear.app:Authorization:{secret}"]);
+    expect(consentHosts(jm)).toEqual(["slot:site:.atlassian.net", "link:id.atlassian.com", "secret:api-token:@site:Authorization:basic"]);
+    // a widened suffix is a new key: review
+    const wider = { ...jm, network: { userHosts: [{ id: "site", label: "Jira site", suffixes: [".atlassian.net", ".ngrok.io"] }] } };
+    expect(consentHosts(wider as never)).not.toContain("slot:site:.atlassian.net");
   });
 });

@@ -1,7 +1,7 @@
 import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, Text, textPx } from "@rae/design-system";
 import { IconLink } from "@rae/design-system/icons";
-import { allowedUrl } from "@rae/schema/plugins";
-import { useRef, useState } from "react";
+import { allowedUrl, siteHostOf, usernameError } from "@rae/schema/plugins";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { type BranchAsk, createBranchNow, type SecretAsk, saveSecret, usePluginUi } from "../../lib/pluginBridge.ts";
 import { ok } from "../../lib/pluginHost.ts";
 import { usePlugins } from "../../lib/plugins.ts";
@@ -20,25 +20,54 @@ export function PluginDialogs() {
   );
 }
 
+/** "Jira site" → "Jira" (the app's default site hint names the product). */
+const productOf = (label: string) => label.replace(/\s+(site|address|host)$/i, "") || label;
+
 function SecretDialog({ ask }: { ask: SecretAsk }) {
+  const basic = ask.decl.scheme === "basic";
+  const noun = basic ? "token" : "key";
+  const userLabel = ask.decl.username?.label ?? "User name";
   const [value, setValue] = useState("");
+  const [site, setSite] = useState(ask.site ?? "");
+  const [user, setUser] = useState(ask.username ?? "");
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<string>();
+  const [serverField, setServerField] = useState<{ field: "host" | "username"; text: string }>();
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const siteField = useRef<HTMLInputElement>(null);
+  const userField = useRef<HTMLInputElement>(null);
   const backend = usePluginUi((s) => s.secrets[ask.plugin]?.backend);
   const info = usePlugins((s) => s.list?.plugins.find((p) => p.id === ask.plugin));
   const help = allowedUrl(ask.decl.helpUrl, ask.links);
-  const fieldError = tried ? secretFieldError(value) : undefined;
+  // the site as the server will get it: normalised on every keystroke, the typed text left alone (J2)
+  const siteResult = ask.slot ? siteHostOf(site, ask.slot) : undefined;
+  const siteHost = siteResult && "host" in siteResult ? siteResult.host : undefined;
+  const errors = {
+    site: siteResult && "error" in siteResult ? siteResult.error : undefined,
+    user: basic ? usernameError(user, userLabel) : undefined,
+    value: secretFieldError(value, noun),
+  };
+  const shown = (k: keyof typeof errors, server?: "host" | "username") => (tried ? errors[k] : undefined) ?? (server && serverField?.field === server ? serverField.text : undefined);
+  // the first empty field has the focus: the site when new, the token on Replace (A14)
+  const first = ask.slot && !site ? siteField : basic && !user ? userField : field;
   const save = async () => {
     setTried(true);
-    if (secretFieldError(value) || !info) return;
+    if (errors.site || errors.user || errors.value || !info) return;
     setBusy(true);
     setError(undefined);
-    const r = await saveSecret(info, ask.decl.id, value, ask.integrity);
+    setServerField(undefined);
+    const r = await saveSecret(info, ask.decl.id, value, ask.integrity, { ...(ask.slot ? { host: siteHost } : {}), ...(basic ? { username: user.trim() } : {}) });
     setBusy(false);
+    if (r.field && r.error) return setServerField({ field: r.field, text: r.error });
     if (r.error) return setError(r.error);
     ask.resolve(true);
+  };
+  const enter = (e: KeyboardEvent) => {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void save();
+    }
   };
   return (
     <Modal
@@ -46,7 +75,7 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
       onOpenChange={(o) => !o && ask.resolve(false)}
       size="sm"
       title={ask.decl.label}
-      initialFocusEl={field}
+      initialFocusEl={first}
       footer={
         <Flex gap="2" justify="flex-end">
           <Button size="sm" variant="ghost" onClick={() => ask.resolve(false)}>
@@ -67,23 +96,36 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
             e.preventDefault();
             void save();
           }}
+          onKeyDown={enter}
         >
-          <FormField label="API key" required hint={ask.decl.hint} error={fieldError}>
-            <Input ref={field} size="sm" type="password" name="rae-plugin-secret" autoComplete="off" spellCheck={false} autoCapitalize="off" value={value} onChange={(e) => setValue(e.target.value)} />
-          </FormField>
+          <Flex direction="column" gap="3">
+            {ask.slot && (
+              <FormField label={ask.slot.label} required hint={ask.slot.hint ?? `Use your organization's own ${productOf(ask.slot.label)} address. The ${noun} is sent only there.`} error={shown("site", "host")}>
+                <Input ref={siteField} size="sm" type="text" inputMode="url" name="rae-plugin-site" placeholder={ask.slot.placeholder} autoComplete="off" spellCheck={false} autoCapitalize="off" value={site} onChange={(e) => setSite(e.target.value)} />
+              </FormField>
+            )}
+            {basic && (
+              <FormField label={userLabel} required hint={ask.decl.username?.hint} error={shown("user", "username")}>
+                <Input ref={userField} size="sm" type="text" inputMode="email" name="rae-plugin-username" autoComplete="off" spellCheck={false} autoCapitalize="off" value={user} onChange={(e) => setUser(e.target.value)} />
+              </FormField>
+            )}
+            <FormField label={basic ? "API token" : "API key"} required hint={ask.decl.hint} error={tried ? errors.value : undefined}>
+              <Input ref={field} size="sm" type="password" name="rae-plugin-secret" autoComplete="off" spellCheck={false} autoCapitalize="off" value={value} onChange={(e) => setValue(e.target.value)} />
+            </FormField>
+          </Flex>
         </form>
         {help && (
           <Link href={help} title={help} fontSize={textPx(12)} color="accent.fg" alignSelf="flex-start" onClick={(e) => (e.preventDefault(), openInBrowser(help))}>
             Where do I find this?
           </Link>
         )}
-        <Text fontSize={textPx(12)} color="fg.muted">
-          Sent only to {ask.decl.hosts.join(", ")}, in the {ask.decl.header} header.
+        <Text fontSize={textPx(12)} color="fg.muted" data-secret-destination="">
+          {ask.slot ? (siteHost ? `Sent only to ${siteHost}, in the ${ask.decl.header} header.` : `Sent only to the ${ask.slot.label} you enter, in the ${ask.decl.header} header.`) : `Sent only to ${(ask.decl.hosts ?? []).join(", ")}, in the ${ask.decl.header} header.`}
         </Text>
         {backend === "fake" ? (
-          <Alert status="info">Test mode: the keychain is simulated. The key is kept in memory.</Alert>
+          <Alert status="info">Test mode: the keychain is simulated. The {noun} is kept in memory.</Alert>
         ) : backend === "session" ? (
-          <Alert status="warning">This computer has no keychain, so the key is kept only until the app quits.</Alert>
+          <Alert status="warning">This computer has no keychain, so the {noun} is kept only until the app quits.</Alert>
         ) : (
           <Text fontSize={textPx(12)} color="fg.muted">
             Kept in your system keychain.

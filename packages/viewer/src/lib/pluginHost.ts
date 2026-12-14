@@ -69,7 +69,7 @@ var rae = Object.freeze({
   }),
   storage: Object.freeze({ get: function (k) { return call("storage.get", [k]); }, set: function (k, v) { return call("storage.set", [k, v]); } }),
   net: Object.freeze({ fetch: function (url, init) { return call("net.fetch", [url, init === undefined ? {} : init]); } }),
-  secrets: Object.freeze({ has: function (id) { return call("secrets.has", [id]); }, request: function (id) { return call("secrets.request", [id]); } }),
+  secrets: Object.freeze({ has: function (id) { return call("secrets.has", [id]); }, host: function (id) { return call("secrets.host", [id]); }, request: function (id) { return call("secrets.request", [id]); } }),
   views: Object.freeze({
     set: function (id, state) { return call("views.set", [id, state]); },
     filters: function (id) { return call("views.filters", [id]); },
@@ -227,7 +227,7 @@ export interface HostCtx {
   netState?: { log: number[]; inFlight: number };
   stop?: (reason: string) => void;
   net?: (url: string, init: NetInit) => Promise<CallResult>;
-  secrets?: { has: (id: string) => Promise<boolean>; request: (id: string) => Promise<CallResult> };
+  secrets?: { has: (id: string) => Promise<boolean>; host: (id: string) => Promise<string | null>; request: (id: string) => Promise<CallResult> };
   views?: { set: (view: string, state: ViewState) => void; filters: (view: string) => Record<string, string>; watchFilter: (view: string) => void; watchOpen: (view: string) => void; detail: (n: number, doc: Detail | null, error?: string) => void };
   git?: { current: () => Promise<unknown>; createBranch: (name: string, issue?: { view: string; row: string }) => Promise<CallResult> };
   threads?: { start: (o: { title: string; prompt: string }) => Promise<CallResult> };
@@ -320,7 +320,7 @@ export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallRe
   }
 }
 
-const V2 = new Set(["net.fetch", "secrets.has", "secrets.request", "views.set", "views.filters", "views.onFilter", "views.onOpen", "views.detail", "git.current", "git.createBranch", "threads.start"]);
+const V2 = new Set(["net.fetch", "secrets.has", "secrets.host", "secrets.request", "views.set", "views.filters", "views.onFilter", "views.onOpen", "views.detail", "git.current", "git.createBranch", "threads.start"]);
 /** Any call from a worker: v1 methods answer at once, v2 ones may answer later (network, dialogs). */
 export function hostCall(ctx: HostCtx, method: unknown, args: unknown): CallResult | Promise<CallResult> {
   if (typeof method === "string" && V2.has(method) && Array.isArray(args)) return handleV2(ctx, method, args, (p) => ctx.plugin.permissions.includes(p));
@@ -394,9 +394,16 @@ function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: Plugin
       if (!secret(args[0])) return no("invalid", "That secret isn't declared in plugin.json");
       return ctx.secrets.has(args[0] as string).then((v) => ok(v));
     }
+    case "secrets.host": {
+      // the site the user saved with a slot secret (Jira A6): the plugin builds its URLs from it; never the email
+      if (!can("secrets") || !ctx.secrets) return no("denied", "Needs the secrets permission");
+      if (!secret(args[0])?.userHost) return no("invalid", "That secret has no site (userHost) in plugin.json");
+      return ctx.secrets.host(args[0] as string).then((v) => ok(v));
+    }
     case "secrets.request": {
       if (!can("secrets") || !ctx.secrets) return no("denied", "Needs the secrets permission");
       if (!secret(args[0])) return no("invalid", "That secret isn't declared in plugin.json");
+      // one argument only: a plugin can't prefill the site or the email (A2)
       return dialog() ?? ctx.secrets.request(args[0] as string);
     }
     case "views.set": {

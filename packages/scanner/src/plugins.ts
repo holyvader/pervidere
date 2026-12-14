@@ -667,12 +667,12 @@ export async function pluginsApi(sub: string, method: string | undefined, params
     if (decl.scheme !== "basic" && b.username !== undefined) return fail(400, "This secret has no user name");
     if (slot && !fitsSlot(b.host, slot)) {
       const r = siteHostOf(b.host, slot);
-      return fail(400, "error" in r ? r.error : `Use just the site's address, like ${r.host}.`);
+      return { status: 400, body: { error: "error" in r ? r.error : `Use just the site's address, like ${r.host}.`, field: "host" } };
     }
     const username = typeof b.username === "string" ? b.username.trim() : b.username;
     if (decl.scheme === "basic") {
       const bad = usernameError(username, decl.username?.label);
-      if (bad) return fail(400, bad);
+      if (bad) return { status: 400, body: { error: bad, field: "username" } };
     }
     const why = secretValueError(b.value, decl.scheme === "basic" ? "token" : "key");
     if (why) return fail(400, why);

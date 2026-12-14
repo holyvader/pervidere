@@ -159,6 +159,12 @@ declare const URL: new (s: string) => { protocol: string; username: string; pass
 
 /** Any control character (C0 or DEL): no header injection, no line breaks. */
 export const hasControlChar = (s: string) => [...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
+/**
+ * Text that can hide or reorder itself on screen: any control character (C0, DEL, C1), any format
+ * character (bidi overrides and isolates, zero-width spaces and joiners, the BOM), and the line and
+ * paragraph separators. Refused in the manifest text the key dialog shows (labels, hints, messages).
+ */
+export const hasHiddenChar = (s: string) => /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(s);
 
 // ── Host patterns (spec §7.3 with A4: exact hosts only) ─────────────────────────────────────────
 

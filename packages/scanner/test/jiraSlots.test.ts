@@ -197,6 +197,22 @@ describe("validateManifest: slots and the basic scheme", () => {
     ["an unknown username message", (m) => (m.secrets[0].username.messages = { colon: "x" }), "Secret api-token: username messages must be an object of empty"],
     ["an empty username message", (m) => (m.secrets[0].username.messages = { empty: " " }), "Secret api-token: username messages.empty must be one line up to 160 characters"],
   ])("%s", (_name, f, error) => expect(errorsOf(f)).toContain(error));
+  // re-check 1: text that hides or reorders itself (bidi overrides, zero-width, C1, line/paragraph separators, tabs)
+  const hidden: [string, string][] = [["RLO", "\u202e"], ["LRI", "\u2066"], ["zero-width space", "\u200b"], ["zero-width joiner", "\u200d"], ["BOM", "\ufeff"], ["C1 NEL", "\u0085"], ["C1 CSI", "\u009b"], ["line separator", "\u2028"], ["paragraph separator", "\u2029"], ["tab", "\t"]];
+  test.each(hidden)("a slot message, label, placeholder and hint with a %s are refused", (_name, c) => {
+    expect(errorsOf((m) => (m.network.userHosts[0].messages = { suffix: `evil${c}text` }))).toContain("Host slot site: messages.suffix must be one line up to 160 characters");
+    expect(errorsOf((m) => (m.secrets[0].username.messages = { empty: `a${c}b` }))).toContain("Secret api-token: username messages.empty must be one line up to 160 characters");
+    expect(errorsOf((m) => (m.network.userHosts[0].label = `Jira${c} site`))).toContain("Host slot site: label is required");
+    expect(errorsOf((m) => (m.network.userHosts[0].placeholder = `your${c}site`))).toContain("Host slot site: placeholder must be one line up to 60 characters");
+    expect(errorsOf((m) => (m.network.userHosts[0].hint = `a${c}b`))).toContain("Host slot site: hint must be text up to 200 characters");
+    expect(errorsOf((m) => (m.secrets[0].label = `Jira${c} token`))).toContain("Secret api-token: label is required (one line, up to 40 characters)");
+    expect(errorsOf((m) => (m.secrets[0].hint = `a${c}b`))).toContain("Secret api-token: hint must be text up to 200 characters");
+    expect(errorsOf((m) => (m.secrets[0].username.label = `E${c}mail`))).toContain("Secret api-token: username needs a label (one line, up to 40 characters)");
+    expect(errorsOf((m) => (m.secrets[0].username.hint = `a${c}b`))).toContain("Secret api-token: username hint must be text up to 200 characters");
+  });
+  test("accents, CJK, emoji and the shipped plugins' own text stay valid", () => {
+    expect(errorsOf((m) => ((m.network.userHosts[0].messages = { suffix: "Zażółć — 日本語 ✓ 😀" }), (m.secrets[0].hint = "Créez un jeton « sans portée ».")))).toEqual([]);
+  });
   test("a wildcard in network.hosts is still refused", () => expect(errorsOf((m) => (m.network.hosts = ["*.atlassian.net"])).some((e) => e.includes("wildcards come later"))).toBe(true));
   test("hosts and a slot together are fine (a hosts secret next to a slot)", () =>
     expect(
@@ -313,6 +329,35 @@ describe("PluginSecrets with slots", () => {
     await t.forget("jira", "api-token");
     expect(await late).toBe(null);
     expect(await t.valueFor("jira", tok, jira)).toBe(null);
+  });
+  test("impl review S1 two saves at once: the keychain pair and the index host come from the same save", async () => {
+    const d = dataDir();
+    const store = memoryStore("fake");
+    // a keychain that applies each write when it answers, and answers the first write last
+    let calls = 0;
+    const racy = {
+      ...store,
+      set: async (name: string, v: string) => {
+        const wait = calls++ === 0 ? 30 : 1;
+        await new Promise((r) => setTimeout(r, wait));
+        await store.set(name, v);
+      },
+    };
+    const s = new PluginSecrets(racy, d);
+    await Promise.all([
+      s.set("jira", tok, "jira_tok_a", { host: "acme.atlassian.net", username: "bart@acme.test" }),
+      s.set("jira", tok, "jira_tok_b", { host: "globex.atlassian.net", username: "bart@globex.test" }),
+    ]);
+    const host = s.savedHost("jira", tok, jira);
+    const pair = await store.get("jira/api-token");
+    expect({ host, pair }).toEqual({ host: "globex.atlassian.net", pair: "bart@globex.test:jira_tok_b" });
+    // and a fresh process (no cache) reads the same pair
+    expect(await new PluginSecrets(store, d).valueFor("jira", tok, jira)).toBe("bart@globex.test:jira_tok_b");
+    // a forget queued behind a save runs after it
+    calls = 0;
+    await Promise.all([s.set("jira", tok, "jira_tok_c", { host: "acme.atlassian.net", username: "bart@acme.test" }), s.forget("jira", "api-token")]);
+    expect(await store.get("jira/api-token")).toBe(null);
+    expect(s.savedHosts("jira", jira)).toEqual({});
   });
   test("A5 the index write failing after the keychain write leaves not set, and the old host unreachable", async () => {
     const d = dataDir();
@@ -525,8 +570,8 @@ describe("/api/plugins/secrets with a slot", () => {
     const browse = "https://acme.atlassian.net/browse/ACME-101";
     expect(isPluginLink(plugins, browse, ctx.secrets)).toBe(false);
     expect((await post(ctx, "/fetch", { id: "jira", integrity: i, url: "https://acme.atlassian.net/rest/api/3/myself", secret: "api-token" })).status).toBe(403);
-    // the username is trimmed
-    const saved = await post(ctx, "/secrets/set", { id: "jira", integrity: i, name: "api-token", value: "jira_tok_test", host: "acme.atlassian.net", username: " bart@acme.test " });
+    // the username and the token are trimmed (impl review N5)
+    const saved = await post(ctx, "/secrets/set", { id: "jira", integrity: i, name: "api-token", value: " jira_tok_test\n", host: "acme.atlassian.net", username: " bart@acme.test " });
     expect(saved.status).toBe(200);
     const st = await pluginsApi("/secrets", "GET", q("id=jira"), ctx);
     expect(st.body).toEqual({ backend: "fake", secrets: [{ name: "api-token", set: true, host: "acme.atlassian.net", username: "bart@acme.test" }] });

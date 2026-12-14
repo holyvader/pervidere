@@ -112,6 +112,18 @@ export class PluginSecrets {
   private bump(name: string) {
     this.gen.set(name, (this.gen.get(name) ?? 0) + 1);
   }
+  /** set / forget of one name run one after another, so the keychain's value and the index's host always come from the same save (impl review S1). */
+  private chain = new Map<string, Promise<unknown>>();
+  private serial<T>(name: string, run: () => Promise<T>): Promise<T> {
+    const prev = this.chain.get(name) ?? Promise.resolve();
+    const next = prev.then(run, run);
+    const tail = next.catch(() => {});
+    this.chain.set(name, tail);
+    void tail.then(() => {
+      if (this.chain.get(name) === tail) this.chain.delete(name);
+    });
+    return next;
+  }
   readonly indexFile: string;
   constructor(
     readonly store: SecretStore,
@@ -192,8 +204,11 @@ export class PluginSecrets {
    * Order (Jira A5): the index entry goes first, then the keychain, then the new entry, so a failure at
    * any step leaves "not set", never a new token under an old host.
    */
-  async set(plugin: string, decl: PluginSecretDecl, value: string, extra: { host?: string; username?: string } = {}): Promise<void> {
+  set(plugin: string, decl: PluginSecretDecl, value: string, extra: { host?: string; username?: string } = {}): Promise<void> {
     const name = `${plugin}/${decl.id}`;
+    return this.serial(name, () => this.setNow(name, decl, value, extra));
+  }
+  private async setNow(name: string, decl: PluginSecretDecl, value: string, extra: { host?: string; username?: string }): Promise<void> {
     this.bump(name);
     this.cache.delete(name);
     const ix = this.readIndex();
@@ -210,8 +225,11 @@ export class PluginSecrets {
       this.bump(name);
     }
   }
-  async forget(plugin: string, secret: string): Promise<void> {
+  forget(plugin: string, secret: string): Promise<void> {
     const name = `${plugin}/${secret}`;
+    return this.serial(name, () => this.forgetNow(name));
+  }
+  private async forgetNow(name: string): Promise<void> {
     this.bump(name);
     this.cache.delete(name);
     // the keychain first: a delete that fails is an error the user sees (the key stays saved), never

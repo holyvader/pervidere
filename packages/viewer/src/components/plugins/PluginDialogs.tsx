@@ -43,18 +43,25 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
   const errors = {
     site: siteResult && "error" in siteResult ? siteResult.error : undefined,
     user: basic ? usernameError(user, { label: userLabel, messages: ask.decl.username?.messages }) : undefined,
-    value: secretFieldError(value, noun),
+    value: secretFieldError(value.trim(), noun),
   };
   const shown = (k: keyof typeof errors, server?: "host" | "username") => (tried ? errors[k] : undefined) ?? (server && serverField?.field === server ? serverField.text : undefined);
   // the first empty field has the focus: the site when new, the token on Replace (A14)
   const first = ask.slot && !site ? siteField : basic && !user ? userField : field;
+  // one save at a time: Enter can fire again while the keychain answers (impl review S1); a ref, so two
+  // events before the next render can't both pass
+  const saving = useRef(false);
   const save = async () => {
+    if (saving.current) return;
     setTried(true);
     if (errors.site || errors.user || errors.value || !info) return;
+    saving.current = true;
     setBusy(true);
     setError(undefined);
     setServerField(undefined);
-    const r = await saveSecret(info, ask.decl.id, value, ask.integrity, { ...(ask.slot ? { host: siteHost } : {}), ...(basic ? { username: user.trim() } : {}) });
+    const r = await saveSecret(info, ask.decl.id, value.trim(), ask.integrity, { ...(ask.slot ? { host: siteHost } : {}), ...(basic ? { username: user.trim() } : {}) }).finally(() => {
+      saving.current = false;
+    });
     setBusy(false);
     if (r.field && r.error) return setServerField({ field: r.field, text: r.error });
     if (r.error) return setError(r.error);

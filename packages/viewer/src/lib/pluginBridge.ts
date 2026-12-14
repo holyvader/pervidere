@@ -110,12 +110,15 @@ export async function loadSecrets(id: string) {
     const b = (await res.json()) as { backend?: SecretBackend; secrets?: { name: string; set: boolean; host?: unknown; username?: unknown }[] };
     if (!res.ok || !b.backend) return undefined;
     const text = (x: unknown) => (typeof x === "string" && x ? x : undefined);
+    const before = usePluginUi.getState().secrets[id]?.saved;
     const v: SecretsState = {
       backend: b.backend,
       set: Object.fromEntries((b.secrets ?? []).map((s) => [s.name, s.set])),
       saved: Object.fromEntries((b.secrets ?? []).filter((s) => s.set && (text(s.host) || text(s.username))).map((s) => [s.name, { ...(text(s.host) ? { host: text(s.host) } : {}), ...(text(s.username) ? { username: text(s.username) } : {}) }])),
     };
     usePluginUi.setState((s) => ({ secrets: { ...s.secrets, [id]: v } }));
+    // a slot site replaced or forgotten: the old site's tickets go (their keys mean other issues on the new one, impl review N2)
+    if (before && Object.entries(before).some(([name, b]) => b.host && b.host !== v.saved[name]?.host)) dropPluginTabs(id);
     restoreTabUrls(id);
     return v;
   } catch {
@@ -501,6 +504,27 @@ function setDoc(dk: string, d: DocState | undefined) {
     else delete docs[dk];
     return { docs };
   });
+}
+
+/** Closes every ticket tab of a plugin, drops its documents and forgets its answers still on the way. */
+function dropPluginTabs(id: string) {
+  for (const [n, p] of pending) {
+    if (p.plugin !== id) continue;
+    clearTimeout(p.timer);
+    pending.delete(n);
+  }
+  const { tabs, docs } = usePluginViews.getState();
+  const keys = Object.keys(tabs).filter((k) => splitKey(k).plugin === id);
+  const dks = Object.keys(docs).filter((dk) => keys.some((k) => dk.startsWith(`${k}|`)));
+  if (!keys.length && !dks.length) return;
+  usePluginViews.setState((s) => {
+    const nextTabs = { ...s.tabs };
+    for (const k of keys) delete nextTabs[k];
+    const nextDocs = { ...s.docs };
+    for (const dk of dks) delete nextDocs[dk];
+    return { tabs: nextTabs, docs: nextDocs };
+  });
+  persistTabs();
 }
 
 /** A plugin's links changed (its saved site loaded): restored tabs that came back without their URL get it, if allowed now. */

@@ -378,6 +378,27 @@ describe("Jira: the saved site on the page (A2, A3, A4, A6, A7)", () => {
     useExplorer.getState().leavePluginSpace();
     useExplorer.getState().setSnapshot(snap("/p/one"), "one.json");
   });
+  test("impl review N2 another site (Replace…) or Forget closes the old site's ticket tabs and drops their documents", async () => {
+    const jk = viewKeyOf("j", "issues");
+    state = [{ name: "api-token", set: true, host: "acme.atlassian.net", username: "bart@acme.test" }];
+    await loadSecrets("j");
+    usePluginViews.setState((s) => ({ tabs: { ...s.tabs, [jk]: { tabs: [{ row: "ACME-101", title: "Fix login", url: browse }], shown: "ACME-101", recent: ["ACME-101"] } }, docs: { ...s.docs, [docKey(jk, "ACME-101")]: { status: "loaded", doc: doc("Fix login", browse) } } }));
+    const linearTabs = usePluginViews.getState().tabs[key];
+    // the same site again (a new token): the tabs stay
+    await loadSecrets("j");
+    expect(usePluginViews.getState().tabs[jk]?.tabs.length).toBe(1);
+    // another site: gone, and nothing re-fetches ACME-101 from the new site
+    state = [{ name: "api-token", set: true, host: "globex.atlassian.net", username: "bart@globex.test" }];
+    await loadSecrets("j");
+    expect(usePluginViews.getState().tabs[jk]?.tabs ?? []).toEqual([]);
+    expect(usePluginViews.getState().docs[docKey(jk, "ACME-101")]).toBeUndefined();
+    expect(usePluginViews.getState().tabs[key]).toBe(linearTabs);
+    // Forget does the same
+    usePluginViews.setState((s) => ({ tabs: { ...s.tabs, [jk]: { tabs: [{ row: "GLX-1", title: "x" }], shown: "GLX-1", recent: ["GLX-1"] } } }));
+    state = [{ name: "api-token", set: false }];
+    await loadSecrets("j");
+    expect(usePluginViews.getState().tabs[jk]?.tabs ?? []).toEqual([]);
+  });
   test("saveSecret sends the site and the email; a refused field comes back for that field", async () => {
     setAnswer = { status: 200, body: { ok: true } };
     expect(await saveSecret(J, "api-token", "jira_tok_test", "i-j", { host: "acme.atlassian.net", username: "bart@acme.test" })).toEqual({});

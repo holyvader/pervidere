@@ -159,10 +159,10 @@ describe("validateManifest (F1, A18)", () => {
     expect(errorsOf({ main: "main.ts" })).toContain("main");
   });
   test("a newer apiVersion is incompatible, not an error; unknown keys are warnings", () => {
-    const r = validateManifest({ ...base, apiVersion: 99, extra: 1, contributes: { views: [] } }, "x");
+    const r = validateManifest({ ...base, apiVersion: 99, extra: 1, contributes: { panels: [] } }, "x");
     expect(r.errors).toEqual([]);
     expect(r.incompatible).toBe(true);
-    expect(r.warnings).toEqual(['Unknown key "extra" ignored', 'Unknown contribution "views" ignored']);
+    expect(r.warnings).toEqual(['Unknown key "extra" ignored', 'Unknown contribution "panels" ignored']);
   });
   test("permissions: known ones only, and only with main", () => {
     expect(errorsOf({ main: "m.js", permissions: ["editor:read", "fs:write"] })).toContain('Unknown permission "fs:write"');

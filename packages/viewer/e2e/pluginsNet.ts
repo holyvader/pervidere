@@ -197,6 +197,7 @@ const keyDialog = page.getByRole("dialog", { name: "Linear API key" });
 await keyDialog.waitFor({ timeout: 5000 });
 const keyText = await keyDialog.innerText();
 check(keyText.includes("Asked by Linear 0.1.0") && keyText.includes("Sent only to api.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
+check((await keyDialog.locator("input").count()) === 1 && (await keyDialog.getByText("API key", { exact: true }).count()) === 1 && !keyText.includes("Email") && !keyText.includes("site you enter"), "AC 21 / J20 Linear's dialog keeps one field, API key (no site, no email)");
 await keyDialog.getByRole("button", { name: "Save" }).click();
 check(await until(() => keyDialog.getByText("Paste the key first.").isVisible()), "design §3 empty → Paste the key first.");
 await keyDialog.locator('input[type="password"]').fill("lin_api_test");
@@ -528,6 +529,7 @@ async function jiraSection() {
   await kd.locator('input[name="rae-plugin-site"]').fill("https://Acme.atlassian.net/jira/software/projects");
   check(await until(() => kd.getByText("Sent only to acme.atlassian.net, in the Authorization header.").isVisible()), "AC 17 / J2 the destination follows the normalised site");
   check((await kd.locator('input[name="rae-plugin-site"]').inputValue()) === "https://Acme.atlassian.net/jira/software/projects", "J2 the typed text isn't rewritten");
+  await shot("jira-key-dialog");
   await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net.evil.com");
   check(await until(() => kd.getByText("The address must end in .atlassian.net.").isVisible()), "J3 a look-alike site: The address must end in .atlassian.net.");
   await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net");

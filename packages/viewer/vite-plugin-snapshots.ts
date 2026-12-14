@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
-import { gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
+import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
@@ -16,7 +16,7 @@ import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
-import { PLUGINS_BODY_MAX, pluginsDirFor, pluginsRequest } from "../scanner/src/plugins.ts";
+import { pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
 import { prepareBranchRun, removeBranchRun } from "../scanner/src/branchRun.ts";
 import { removeTrees } from "../scanner/src/git.ts";
@@ -117,6 +117,8 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
   void sweepForks(threadsCtx).catch(() => {});
   void sweepThreads(threadsCtx).catch(() => {});
   const pluginsDir = resolve(repoRoot, pluginsDirFor(dirname(dir)));
+  // network (RAE_FAKE_NET=1: the fake world) and secrets (no Bun.secrets under Node: kept for this run, A15)
+  const pluginsCtx = pluginsContext(pluginsDir, dirname(dir));
   const libraryBusy = (body: unknown) => {
     const p = (body as { path?: unknown } | undefined)?.path;
     return typeof p === "string" ? agentRunning(p, { config: true }) : agentRunning();
@@ -277,6 +279,21 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           } catch (e) {
             return json(res, 400, { error: (e as Error).message });
           }
+        }
+        // a plugin's Create branch and its ticket link (scanner/src/gitBranch.ts), as the desktop server
+        if (url.pathname === "/branch" || url.pathname === "/branch-issue") {
+          let body: unknown;
+          if (req.method === "POST") {
+            try {
+              body = JSON.parse(await readBody(req, GIT_BRANCH_BODY_MAX));
+            } catch (e) {
+              if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+              body = undefined;
+            }
+          }
+          const r = await gitBranchRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, threadsCtx);
+          res.setHeader("Cache-Control", "no-store");
+          return json(res, r.status, r.body);
         }
         // the Changes view: the working tree against HEAD or the base branch (read only)
         if (url.pathname === "/status") {
@@ -614,13 +631,14 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         if (req.method === "POST") {
           // capped before parsing (A15)
           try {
-            body = JSON.parse(await readBody(req, PLUGINS_BODY_MAX));
+            body = JSON.parse(await readBody(req, pluginsBodyMax(url.pathname)));
           } catch (e) {
+            res.setHeader("Cache-Control", "no-store");
             if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
             body = undefined;
           }
         }
-        const r = pluginsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, { dir: pluginsDir }, req.headers["content-type"] ?? "", body);
+        const r = await pluginsApi(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, pluginsCtx, req.headers["content-type"] ?? "", body);
         res.setHeader("Cache-Control", "no-store");
         return json(res, r.status, r.body);
       });

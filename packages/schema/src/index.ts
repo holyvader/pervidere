@@ -777,6 +777,8 @@ export interface GitOverview {
   /** Local and remote-tracking branches, most recent first. */
   branches: GitBranch[];
   error?: string;
+  /** Local branches created from a plugin ticket (`git config branch.<name>.raeissue`), by branch name. */
+  issues?: Record<string, import("./plugins.ts").BranchIssue>;
 }
 
 export interface GitRepo {

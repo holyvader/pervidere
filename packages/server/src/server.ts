@@ -11,7 +11,7 @@ import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirS
 import { arch, homedir, release, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { gitFetch, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
+import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
 import { closeCodeNav, codeRequest } from "@rae/scanner/code-nav";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@rae/scanner/scripts";
 import { runScanJob, type ScanEvent } from "@rae/scanner/job";
@@ -33,7 +33,7 @@ import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
-import { PLUGINS_BODY_MAX, pluginsDirFor, pluginsRequest } from "@rae/scanner/plugins";
+import { pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
 
 const { values } = parseArgs({
   options: {
@@ -88,6 +88,8 @@ const treesDir = join(dirname(snapshotsDir), "trees");
 const STORAGE_MAX = 32 * 1024 * 1024;
 // Plugins: user-level folders next to the snapshots (RAE_PLUGINS_DIR overrides; scanner/src/plugins.ts)
 const pluginsDir = resolve(pluginsDirFor(dirname(snapshotsDir)));
+// network (RAE_FAKE_NET=1: the fake world), the keychain (Bun.secrets; RAE_FAKE_KEYCHAIN=1: memory)
+const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir));
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
 void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
@@ -408,6 +410,22 @@ async function api(req: Request, url: URL): Promise<Response> {
     log(`git ${path.endsWith("fetch") ? "fetch" : "pull"}: ${body.path}`);
     return json(path.endsWith("fetch") ? await gitFetch(resolve(body.path)) : await gitPull(resolve(body.path)));
   }
+  // a plugin's Create branch (a new branch at HEAD, switched to) and its ticket link (scanner/src/gitBranch.ts)
+  if (path === "/api/git/branch" || path === "/api/git/branch-issue") {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, GIT_BRANCH_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await gitBranchRequest(path.slice("/api/git".length), req.method, req.headers.get("content-type") ?? "", body, threadsCtx);
+    if (req.method === "POST") log(`git ${path}: ${r.status}`);
+    return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
+  }
   // the Changes view: the working tree against HEAD or the base branch (read only)
   if (path === "/api/git/status") {
     const q = url.searchParams.get("path");
@@ -693,15 +711,15 @@ async function api(req: Request, url: URL): Promise<Response> {
     let body: unknown;
     if (req.method === "POST") {
       // capped before parsing (A15)
-      const text = await readCapped(req, PLUGINS_BODY_MAX);
-      if (text === null) return json({ error: "Request body too large" }, 413);
+      const text = await readCapped(req, pluginsBodyMax(path.slice("/api/plugins".length)));
+      if (text === null) return Response.json({ error: "Request body too large" }, { status: 413, headers: { "Cache-Control": "no-store" } });
       try {
         body = JSON.parse(text);
       } catch {
         body = undefined;
       }
     }
-    const r = pluginsRequest(path.slice("/api/plugins".length), req.method, url.searchParams, { dir: pluginsDir }, req.headers.get("content-type") ?? "", body);
+    const r = await pluginsApi(path.slice("/api/plugins".length), req.method, url.searchParams, pluginsCtx, req.headers.get("content-type") ?? "", body);
     if (req.method === "POST") log(`plugins ${path}: ${r.status}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }

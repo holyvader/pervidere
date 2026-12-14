@@ -1,5 +1,5 @@
 import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@rae/design-system";
-import { IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconPlugin, IconRescan, IconWarning } from "@rae/design-system/icons";
+import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconKey, IconPlugin, IconRescan, IconServer, IconWarning } from "@rae/design-system/icons";
 import type { PluginInfo, PluginPermission } from "@rae/schema/plugins";
 import { useEffect, useRef, useState } from "react";
 import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
@@ -16,6 +16,11 @@ import { useExplorer } from "../../store.ts";
 const PERMISSION_TEXT: Record<PluginPermission, { chip: string; line: string; hint: string; icon: typeof IconFile }> = {
   "editor:read": { chip: "Reads the editor", line: "Read the file open in the editor", hint: "Its path, language, selection and text.", icon: IconFile },
   "editor:write": { chip: "Edits the editor", line: "Change the text in the editor", hint: "Only when you run one of its commands. You save; it never writes to disk.", icon: IconEdit },
+  network: { chip: "Network", line: "Connect to these sites", hint: "Through the app, over HTTPS. It can reach nothing else.", icon: IconServer },
+  secrets: { chip: "Uses a saved key", line: "Use a saved key", hint: "Kept in your system keychain. The plugin's code never sees it.", icon: IconKey },
+  "git:read": { chip: "Reads the branch", line: "See which branch is checked out", hint: "The branch's name and whether there are uncommitted changes.", icon: IconBranch },
+  "git:branch": { chip: "Creates branches", line: "Create a branch and switch to it", hint: "Only when you run one of its commands, and the app asks you first.", icon: IconBranch },
+  "threads:create": { chip: "Starts Claude threads", line: "Start a Claude thread", hint: "Opens the New thread dialog filled in. You decide whether to create it.", icon: IconAgent },
 };
 
 const STATE_TEXT: Record<string, { text: string; dot?: DotState; color: string }> = {

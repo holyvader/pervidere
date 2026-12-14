@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsc, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
-import { EXTENSION_RE, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, type PluginFile, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission } from "@rae/schema/plugins";
+import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
+import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
+import { NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, realResolve, realTransport } from "./pluginNet.ts";
+import { EXTENSION_RE, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE } from "@rae/schema/plugins";
 
 /*
  * Plugins on disk: `<plugins>/<id>/plugin.json` and the files it names. Both servers route
@@ -38,7 +41,7 @@ export function validateManifest(v: unknown, folder: string): { manifest?: Plugi
   const warnings: string[] = [];
   if (!v || typeof v !== "object" || Array.isArray(v)) return { errors: ["plugin.json isn't an object"], warnings };
   const o = v as Record<string, unknown>;
-  const known = new Set(["$schema", "id", "name", "version", "apiVersion", "description", "author", "main", "permissions", "contributes"]);
+  const known = new Set(["$schema", "id", "name", "version", "apiVersion", "description", "author", "main", "permissions", "contributes", "network", "links", "secrets"]);
   for (const k of Object.keys(o)) if (!known.has(k)) warnings.push(`Unknown key "${k}" ignored`);
   if (typeof o.id !== "string" || !PLUGIN_ID_RE.test(o.id)) errors.push(`The id ${JSON.stringify(o.id ?? null).slice(0, 70)} isn't a valid plugin id (lowercase letters, digits, dashes)`);
   else if (o.id !== folder) errors.push(`The id "${o.id}" doesn't match its folder "${folder}"`);
@@ -58,6 +61,8 @@ export function validateManifest(v: unknown, folder: string): { manifest?: Plugi
       for (const p of perms) if (!PLUGIN_PERMISSIONS.includes(p as PluginPermission)) errors.push(`Unknown permission ${JSON.stringify(p).slice(0, 40)}`);
     }
   }
+  const asked = (p: PluginPermission) => Array.isArray(perms) && perms.includes(p);
+  validateNet(o, asked, errors);
   const c = o.contributes;
   const ids = new Set<string>();
   const list = (key: string, max: number): Record<string, unknown>[] => {
@@ -77,7 +82,7 @@ export function validateManifest(v: unknown, folder: string): { manifest?: Plugi
   if (c !== undefined) {
     if (!c || typeof c !== "object" || Array.isArray(c)) errors.push("contributes must be an object");
     else {
-      const knownC = new Set(["themes", "languages", "snippets", "commands", "menus", "statusItems"]);
+      const knownC = new Set(["themes", "languages", "snippets", "commands", "menus", "statusItems", "views"]);
       for (const k of Object.keys(c)) if (!knownC.has(k)) warnings.push(`Unknown contribution "${k}" ignored`);
       for (const t of list("themes", 20)) {
         itemId("theme", t.id);
@@ -101,6 +106,7 @@ export function validateManifest(v: unknown, folder: string): { manifest?: Plugi
       for (const cmd of commands) {
         itemId("command", cmd.id);
         if (!str(cmd.title, 60)) errors.push(`Command ${String(cmd.id)}: title is required (up to 60 characters)`);
+        if (cmd.icon !== undefined && !PLUGIN_ICONS.includes(cmd.icon as PluginIcon)) errors.push(`Command ${String(cmd.id)}: the icon ${JSON.stringify(cmd.icon).slice(0, 30)} isn't one of the app's icons`);
       }
       const declared = (id: unknown) => typeof id === "string" && ids.has(`command:${id}`);
       const menus = (c as Record<string, unknown>).menus;
@@ -123,10 +129,78 @@ export function validateManifest(v: unknown, folder: string): { manifest?: Plugi
         itemId("status item", s.id);
         if (s.command !== undefined && !declared(s.command)) errors.push(`Status item ${String(s.id)} names a command that isn't declared`);
       }
+      const views = list("views", 2);
+      if (views.length && o.main === undefined) errors.push("views need main (code)");
+      let tabsView: string | undefined;
+      for (const v of views) {
+        itemId("view", v.id);
+        if (!str(v.title, 30)) errors.push(`View ${String(v.id)}: title is required (one line, up to 30 characters)`);
+        if (!PLUGIN_ICONS.includes(v.icon as PluginIcon)) errors.push(`View ${String(v.id)}: the icon ${JSON.stringify(v.icon ?? null).slice(0, 30)} isn't one of the app's icons`);
+        if (v.toolbar !== undefined && (!Array.isArray(v.toolbar) || v.toolbar.length > 3 || !v.toolbar.every(declared))) errors.push(`View ${String(v.id)}: toolbar must list at most 3 declared commands`);
+        if (v.tabs !== undefined && typeof v.tabs !== "boolean") errors.push(`View ${String(v.id)}: tabs must be true or false`);
+        if (v.tabs === true) {
+          if (tabsView) {
+            warnings.push(`View ${String(v.id)}: only one view per plugin can use tabs (${tabsView} does), so tabs is ignored`);
+            delete v.tabs;
+          } else tabsView = String(v.id);
+        }
+      }
     }
   }
   if (errors.length) return { errors, warnings };
   return { manifest: o as unknown as PluginManifest, errors, warnings, ...(typeof o.apiVersion === "number" && o.apiVersion > PLUGIN_API_VERSION ? { incompatible: true } : {}) };
+}
+
+const SECRET_HEADER = /^X-[A-Za-z0-9-]{1,40}$/;
+const PRINTABLE = /^[\x20-\x7e]*$/;
+
+/** `network`, `links` and `secrets` (spec §7.1 with A1, A2, A4): exact hosts, each secret's hosts within the network's. */
+function validateNet(o: Record<string, unknown>, asked: (p: PluginPermission) => boolean, errors: string[]) {
+  const hostList = (what: string, raw: unknown): string[] => {
+    if (!Array.isArray(raw) || !raw.length) return (errors.push(`${what} must list 1–8 host names`), []);
+    if (raw.length > 8) errors.push(`${what}: at most 8 hosts`);
+    const out: string[] = [];
+    for (const h of raw.slice(0, 8)) {
+      const e = hostPatternError(h);
+      if (e) errors.push(`${what}: ${e}`);
+      else out.push(h as string);
+    }
+    return out;
+  };
+  let hosts: string[] = [];
+  if (o.network !== undefined) {
+    const n = o.network as { hosts?: unknown } | null;
+    if (!n || typeof n !== "object" || Array.isArray(n)) errors.push("network must be an object with hosts");
+    else hosts = hostList("network.hosts", n.hosts);
+    if (!asked("network")) errors.push("network.hosts needs the network permission");
+  } else if (asked("network")) errors.push("The network permission needs network.hosts");
+  if (o.links !== undefined) hostList("links", o.links);
+  if (o.secrets === undefined) {
+    if (asked("secrets")) errors.push("The secrets permission needs secrets declared");
+    return;
+  }
+  if (!Array.isArray(o.secrets)) return void errors.push("secrets must be a list");
+  if (!asked("secrets")) errors.push("secrets need the secrets permission");
+  if (!asked("network")) errors.push("secrets need the network permission");
+  if (o.secrets.length > 4) errors.push("secrets: at most 4");
+  const seen = new Set<string>();
+  for (const raw of o.secrets.slice(0, 4)) {
+    const s = raw as Record<string, unknown> | null;
+    if (!s || typeof s !== "object" || Array.isArray(s)) {
+      errors.push("A secrets entry isn't an object");
+      continue;
+    }
+    const id = typeof s.id === "string" ? s.id : "";
+    if (!SECRET_ID_RE.test(id)) errors.push(`A secret id ${JSON.stringify(s.id ?? null).slice(0, 40)} isn't valid (lowercase letters, digits, dashes; no / or .)`);
+    else if (seen.has(id)) errors.push(`The secret id "${id}" is declared twice`);
+    seen.add(id);
+    if (!str(s.label, 40)) errors.push(`Secret ${id}: label is required (one line, up to 40 characters)`);
+    if (s.hint !== undefined && (typeof s.hint !== "string" || s.hint.length > 200)) errors.push(`Secret ${id}: hint must be text up to 200 characters`);
+    if (s.helpUrl !== undefined && (typeof s.helpUrl !== "string" || s.helpUrl.length > 200 || !/^https:\/\//.test(s.helpUrl))) errors.push(`Secret ${id}: helpUrl must be an https URL up to 200 characters`);
+    for (const h of hostList(`Secret ${id}: hosts`, s.hosts)) if (!hosts.includes(h)) errors.push(`Secret ${id}: ${h} isn't one of network.hosts`);
+    if (typeof s.header !== "string" || (s.header !== "Authorization" && !SECRET_HEADER.test(s.header))) errors.push(`Secret ${id}: header must be Authorization or X-…`);
+    if (s.format !== undefined && (typeof s.format !== "string" || s.format.length > 40 || !PRINTABLE.test(s.format) || s.format.split("{secret}").length !== 2)) errors.push(`Secret ${id}: format must be up to 40 printable characters with {secret} once`);
+  }
 }
 
 /** A plugin folder's files (A14): lstat walk, links refused, dot entries skipped, depth and size caps. */
@@ -422,4 +496,114 @@ export function pluginsRequest(sub: string, method: string | undefined, params: 
     }
   }
   return fail(404, "Not found");
+}
+
+// ── Host API v2: network, secrets, the fake world (spec F2, F3, F0; §7.2) ────────────────────────
+
+export interface PluginsApiCtx extends PluginsCtx {
+  secrets: PluginSecrets;
+  net: NetDeps;
+  limiter: NetLimiter;
+  /** RAE_FAKE_NET=1: the fake world's request log. */
+  fakeLog?: FakeLogEntry[];
+  test?: { net?: true; keychain?: true };
+}
+
+/** What both servers build once: the keychain, the network (real, or the fake world with RAE_FAKE_NET=1). */
+export function pluginsContext(dir: string, dataDir: string, env: Record<string, string | undefined> = process.env): PluginsApiCtx {
+  const store = selectStore(env);
+  const fake = fakeNetOn(env) ? fakeNet() : undefined;
+  const test = { ...(fake ? { net: true as const } : {}), ...(store.backend === "fake" ? { keychain: true as const } : {}) };
+  return { dir, secrets: new PluginSecrets(store, dataDir), net: fake?.deps ?? { resolve: realResolve, transport: realTransport() }, limiter: new NetLimiter(), fakeLog: fake?.log, ...(Object.keys(test).length ? { test } : {}) };
+}
+
+/** The body cap per route (A15 / §7.2): the servers read capped before parsing. */
+export const pluginsBodyMax = (sub: string) => (sub === "/fetch" ? NET.endpointBytes : sub === "/secrets/set" ? 8 * 1024 : sub === "/secrets/delete" ? 4 * 1024 : PLUGINS_BODY_MAX);
+
+const netFail = (code: NetCode, message: string): Answer => ({ status: NET_STATUS[code], body: { error: message, code } });
+
+/** A plugin by id as on disk now, for a write on its behalf: present, valid, with code, and the integrity the user allowed. */
+function pluginFor(dir: string, id: unknown, integrity: unknown): { info: PluginInfo; m: PluginManifest } | Answer {
+  if (typeof id !== "string" || !PLUGIN_ID_RE.test(id)) return fail(400, "A valid plugin id is required");
+  if (!existsSync(dir)) return fail(404, "No such plugin");
+  const real = realpathSync(dir);
+  try {
+    lstatSync(join(real, id));
+  } catch {
+    return fail(404, "No such plugin");
+  }
+  const info = readOne(real, id);
+  if (!info.manifest || info.errors.length || info.incompatible || !info.hasCode) return netFail("changed", "The plugin is invalid or has no code");
+  if (integrity !== undefined && integrity !== info.integrity) return netFail("changed", "The plugin changed since it was allowed: review it in Settings › Plugins");
+  return { info, m: info.manifest };
+}
+const isAnswer = (x: unknown): x is Answer => !!x && typeof x === "object" && "status" in x && "body" in x;
+
+/**
+ * Every /api/plugins route both servers serve: the v1 routes (`pluginsRequest`) and /fetch,
+ * /secrets, /secrets/set, /secrets/delete, /fake-net/log. Answers `Cache-Control: no-store` (the servers add it).
+ */
+export async function pluginsApi(sub: string, method: string | undefined, params: URLSearchParams, ctx: PluginsApiCtx, contentType = "", body?: unknown): Promise<Answer> {
+  const post = () => {
+    if (method !== "POST") return fail(405, "POST only");
+    if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+    if (body === undefined || body === null || typeof body !== "object") return fail(400, "Invalid JSON body");
+    return undefined;
+  };
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (sub === "/fake-net/log") {
+    if (!ctx.fakeLog) return fail(404, "Not found");
+    if (method !== "GET") return fail(405, "GET only");
+    return { status: 200, body: { log: ctx.fakeLog } };
+  }
+  if (sub === "/fetch") {
+    const bad = post();
+    if (bad) return bad;
+    const p = pluginFor(ctx.dir, b.id, b.integrity);
+    if (isAnswer(p)) return p;
+    if (!(p.m.permissions ?? []).includes("network")) return netFail("denied", "The plugin doesn't have the network permission");
+    const slot = ctx.limiter.take(p.info.id);
+    if ("busy" in slot) return netFail("busy", slot.busy);
+    try {
+      const r = await pluginFetch({ id: p.info.id, manifest: p.m }, b, ctx.net, (decl) => ctx.secrets.valueFor(p.info.id, decl));
+      return { status: 200, body: r };
+    } catch (e) {
+      if (e instanceof NetError) return netFail(e.code, e.message);
+      return netFail("network", (e as Error).message.slice(0, 200));
+    } finally {
+      slot.done();
+    }
+  }
+  if (sub === "/secrets") {
+    if (method !== "GET") return fail(405, "GET only");
+    const p = pluginFor(ctx.dir, params.get("id"), undefined);
+    if (isAnswer(p)) return p;
+    const secrets = await ctx.secrets.status(p.info.id, p.m.secrets ?? []);
+    return { status: 200, body: { backend: ctx.secrets.backend, secrets } };
+  }
+  if (sub === "/secrets/set" || sub === "/secrets/delete") {
+    const bad = post();
+    if (bad) return bad;
+    const p = pluginFor(ctx.dir, b.id, sub === "/secrets/set" ? b.integrity : undefined);
+    if (isAnswer(p)) return p;
+    const decl = typeof b.name === "string" ? p.m.secrets?.find((s) => s.id === b.name) : undefined;
+    if (sub === "/secrets/delete") {
+      if (typeof b.name !== "string" || !SECRET_ID_RE.test(b.name)) return fail(400, "A valid secret name is required");
+      await ctx.secrets.forget(p.info.id, b.name);
+      return { status: 200, body: { ok: true } };
+    }
+    if (!decl || !(p.m.permissions ?? []).includes("secrets")) return fail(400, "That secret isn't declared by the plugin");
+    const why = secretValueError(b.value);
+    if (why) return fail(400, why);
+    try {
+      await ctx.secrets.set(p.info.id, decl, b.value as string);
+    } catch (e) {
+      return fail(500, `Couldn't save it to the keychain: ${(e as Error).message.slice(0, 160)}`);
+    }
+    return { status: 200, body: { ok: true, backend: ctx.secrets.backend } };
+  }
+  const r = pluginsRequest(sub, method, params, ctx, contentType, body);
+  if ((sub === "" || sub === "/") && r.status === 200 && ctx.test) return { status: 200, body: { ...(r.body as PluginList), test: ctx.test } };
+  if (sub === "/remove" && r.status === 200 && typeof b.id === "string") await ctx.secrets.forgetAll(b.id).catch(() => {});
+  return r;
 }

@@ -39,10 +39,18 @@ usePlugins.setState({
 const snap = (rootDir: string) => ({ schemaVersion: 4, createdAt: "2026-12-14T00:00:00.000Z", rootDir, framework: "react", stats: { files: 0, durationMs: 1, phases: {}, cacheHits: 0, types: false }, nodes: {}, edges: [] }) as unknown as Snapshot;
 const opens: { id: string; view: string; row: string; n: number }[] = [];
 const filters: { id: string; view: string; values: Record<string, string> }[] = [];
+const realIo = { ...bridgeIo };
 bridgeIo.sendOpen = (id, view, row, n) => (opens.push({ id, view, row, n }), true);
 bridgeIo.sendFilter = (id, view, values) => void filters.push({ id, view, values });
 useExplorer.getState().setSnapshot(snap("/p/one"), "one.json");
 startBridge();
+// one bun process runs every file: leave the shared stores as other files expect them
+afterAll(() => {
+  Object.assign(bridgeIo, realIo);
+  useExplorer.getState().leavePluginSpace();
+  usePlugins.setState({ list: undefined, consents: {}, runtime: {} });
+  useAgent.setState({ status: undefined });
+});
 
 const key = viewKeyOf("a", "issues");
 const doc = (title: string, url?: string) => ({ title, crumbs: [], fields: [], sections: [], actions: [], ...(url ? { url } : {}) });

@@ -1,5 +1,6 @@
-import type { ApiCall, ImportType, ParamDef, PropDef, QueryUse, TypeParam, Navigation, MiddlewareMatcher } from "@rae/schema";
+import type { ImportType, ParamDef, PropDef, TypeParam, Navigation } from "@rae/schema";
 import { parseSync } from "oxc-parser";
+import { EXTRACT_HOOKS, type ExtractTools } from "../frameworks/extract.ts";
 import { JsxAnalyzer } from "./jsx.ts";
 import type {
   DeclExtract,
@@ -19,56 +20,6 @@ import { codeHash, containsJsx, HOOK_RE, isFunction, memberName, type N, SourceT
 export type ResolveFn = (fromFile: string, specifier: string) => Resolved;
 
 const WRAPPERS = /^(memo|forwardRef|observer|styled|withRouter|connect|cache|unstable_cache)$/;
-
-const ROUTE_ROLES = ["component", "pendingComponent", "errorComponent", "notFoundComponent"] as const;
-
-/**
- * TanStack Router's file route from `Route`'s initializer: `createFileRoute('/a')({ component: A })`,
- * `createLazyFileRoute('/a')({…})`, `createRootRoute({…})`, `createRootRouteWithContext<T>()({…})`.
- */
-function fileRouteOf(init: N): FileExtract["fileRoute"] | undefined {
-  if (init?.type !== "CallExpression") return undefined;
-  const nameOf = (call: N) => {
-    const c = unwrap(call?.callee);
-    return c?.type === "Identifier" ? c.name : undefined;
-  };
-  const outer = unwrap(init.callee);
-  let id: string | undefined;
-  let root = false;
-  let lazy = false;
-  let opts: N | undefined;
-  if (outer?.type === "CallExpression") {
-    const n = nameOf(outer);
-    if (n === "createFileRoute" || n === "createLazyFileRoute") {
-      const a = unwrap(outer.arguments?.[0]);
-      id = a?.type === "Literal" && typeof a.value === "string" ? a.value : a?.type === "TemplateLiteral" && !a.expressions?.length ? a.quasis?.[0]?.value?.cooked : undefined;
-      lazy = n === "createLazyFileRoute";
-      if (id === undefined) return undefined;
-    } else if (n === "createRootRouteWithContext") root = true;
-    else return undefined;
-    opts = unwrap(init.arguments?.[0]);
-  } else if (nameOf(init) === "createRootRoute") {
-    root = true;
-    opts = unwrap(init.arguments?.[0]);
-  } else return undefined;
-  const components: NonNullable<FileExtract["fileRoute"]>["components"] = {};
-  let wrapper: string | undefined;
-  if (opts?.type === "ObjectExpression")
-    for (const p of opts.properties ?? []) {
-      if (p.type !== "Property") continue;
-      const key = (p.key?.name ?? p.key?.value) as (typeof ROUTE_ROLES)[number];
-      if (!ROUTE_ROLES.includes(key)) continue;
-      const v = unwrap(p.value);
-      if (v?.type === "Identifier") components[key] = v.name;
-      // a higher-order component: `withViewHeader(WikiView, …)` — WikiView is the page, withViewHeader around it
-      else if (v?.type === "CallExpression" && unwrap(v.callee)?.type === "Identifier") {
-        const inner = (v.arguments ?? []).map(unwrap).find((a: N) => a?.type === "Identifier" && /^[A-Z]/.test(a.name));
-        if (inner) components[key] = inner.name;
-        if (key === "component") wrapper = unwrap(v.callee).name;
-      }
-    }
-  return { id: root ? "__root__" : id!, root, lazy, components, wrapper };
-}
 
 /** `Object.assign(…)`. */
 function isObjectAssign(call: N): boolean {
@@ -109,6 +60,7 @@ export const lineCount = (text: string) => (text ? text.split("\n").length - (te
 
 export function extractFile(absPath: string, text: string, stamp: string, resolve: ResolveFn): FileExtract {
   const src = new SourceText(text);
+  const tools: ExtractTools = { src };
   const result = parseSync(absPath, text, { lang: langOf(absPath), preserveParens: false });
   const program = result.program as N;
   const errors = result.errors.slice(0, 5).map((e) => e.message);
@@ -247,188 +199,6 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
    * may be another repo, another language. And `queryOptions` / `useQuery` / `useMutation` (their
    * keys), `invalidateQueries` / `refetchQueries` / `resetQueries` (theirs).
    */
-  const dataCallsIn = (root: N) => {
-    const apiCalls: ApiCall[] = [];
-    const queries: QueryUse[] = [];
-    const invalidates: string[][] = [];
-    const lineOf = (n: N) => src.loc(n.start).line;
-    // a URL / path as written; template parts `[…]`; anything computed: `[…]`
-    const urlOf = (e: N): string | undefined => {
-      const x = unwrap(e);
-      if (x?.type === "Literal" && typeof x.value === "string") return x.value.replace(/[?#].*$/, "");
-      if (x?.type === "TemplateLiteral") return x.quasis.map((q: N) => q.value?.cooked ?? "").join("[…]").replace(/[?#].*$/, "");
-      if (x?.type === "BinaryExpression" && x.operator === "+") return `${urlOf(x.left) ?? "[…]"}${urlOf(x.right) ?? "[…]"}`;
-      return undefined;
-    };
-    const looksLikePath = (p: string | undefined) => !!p && (p.startsWith("/") || /^https?:\/\//.test(p) || p.startsWith("[…]/"));
-    // the member chain under a call's callee: root identifier and the segments after it
-    const chainOf = (e: N): { root?: string; segs: string[] } => {
-      const segs: string[] = [];
-      let cur = unwrap(e);
-      while (cur?.type === "MemberExpression") {
-        const p = unwrap(cur.property);
-        if (!cur.computed && p?.type === "Identifier") segs.unshift(p.name);
-        else if (p?.type === "Literal" && typeof p.value === "string") segs.unshift(p.value);
-        else segs.unshift("[…]");
-        cur = unwrap(cur.object);
-      }
-      return { root: cur?.type === "Identifier" ? cur.name : undefined, segs };
-    };
-    const keyOf = (e: N): string[] | undefined => {
-      const x = unwrap(e);
-      if (x?.type !== "ArrayExpression") return undefined;
-      return x.elements.map((el: N) => {
-        const v = unwrap(el);
-        if (v?.type === "Literal" && (typeof v.value === "string" || typeof v.value === "number")) return String(v.value);
-        return `{${src.slice(v, 40)}}`;
-      });
-    };
-    const prop = (obj: N, name: string) => (unwrap(obj)?.type === "ObjectExpression" ? unwrap(obj).properties.find((p: N) => p.type === "Property" && memberName(p.key) === name)?.value : undefined);
-    const HTTP = /^(get|post|put|patch|delete|head|options)$/i;
-    const CLIENT = /^(axios|ky|api|client|http|request|fetcher|\w*(Api|Client|Http|Service))$/;
-    const QUERY = /^(queryOptions|infiniteQueryOptions|useQuery|useSuspenseQuery|useInfiniteQuery|useSuspenseInfiniteQuery|useQueries|prefetchQuery|fetchQuery|ensureQueryData)$/;
-    const MUTATION = /^(useMutation|mutationOptions)$/;
-    const INVALIDATE = /^(invalidateQueries|refetchQueries|resetQueries|removeQueries)$/;
-    walk(root, (n) => {
-      if (n.type !== "CallExpression") return;
-      const callee = unwrap(n.callee);
-      const name = callee?.type === "MemberExpression" ? memberName(callee.property) : callee?.name;
-      const arg = n.arguments?.[0];
-      if (!name) return;
-      // fetch(url, { method })
-      if (callee?.type === "Identifier" && name === "fetch") {
-        const method = urlOf(prop(n.arguments?.[1], "method"))?.toUpperCase() ?? "GET";
-        apiCalls.push({ via: "fetch", method, path: urlOf(arg) ?? "[…]", line: lineOf(n) });
-        return;
-      }
-      if (callee?.type === "MemberExpression") {
-        const { root: client, segs } = chainOf(callee.object);
-        // a typed RPC client (Hono): api.users[':id'].$get(…)
-        if (/^\$(get|post|put|patch|delete)$/.test(name) && client) {
-          const path = "/" + segs.filter((s) => s !== "index").join("/");
-          apiCalls.push({ via: "rpc", method: name.slice(1).toUpperCase(), path, client, line: lineOf(n) });
-          return;
-        }
-        // tRPC: trpc.user.byId.useQuery() / .query() / .mutate()
-        if (client && /^(trpc|api)$/.test(client) && segs.length && /^(useQuery|useSuspenseQuery|useInfiniteQuery|useMutation|query|mutate|mutateAsync|fetch|prefetch)$/.test(name) && !segs.some((s) => s.startsWith("$"))) {
-          if (client === "trpc" || segs.length >= 2) {
-            apiCalls.push({ via: "trpc", method: /mutat/i.test(name) ? "MUTATION" : "QUERY", path: segs.join("."), client, line: lineOf(n) });
-            return;
-          }
-        }
-        // an HTTP client: axios.get('/x'), api.post(`/x/${id}`)
-        if (HTTP.test(name) && client && !segs.length && CLIENT.test(client)) {
-          const path = urlOf(arg);
-          if (looksLikePath(path)) {
-            apiCalls.push({ via: "http", method: name.toUpperCase(), path: path!, client, line: lineOf(n) });
-            return;
-          }
-        }
-      }
-      // React Query
-      if (QUERY.test(name)) {
-        const key = keyOf(prop(arg, "queryKey"));
-        if (key) queries.push({ kind: "query", key, line: lineOf(n) });
-      } else if (MUTATION.test(name)) {
-        queries.push({ kind: "mutation", key: keyOf(prop(arg, "mutationKey")), line: lineOf(n) });
-      } else if (INVALIDATE.test(name)) {
-        const key = keyOf(prop(arg, "queryKey")) ?? keyOf(arg);
-        if (key) invalidates.push(key);
-      }
-    });
-    return { apiCalls, queries, invalidates };
-  };
-
-  /**
-   * `export const config = { matcher: "/a/:path*" | ["/a", { source, has, missing }] }` → the
-   * matchers as written. String literals only: anything computed is left out.
-   */
-  const matcherOf = (decl: N): MiddlewareMatcher[] | undefined => {
-    if (decl?.type !== "VariableDeclaration") return undefined;
-    const d = decl.declarations.find((x: N) => x.id?.name === "config");
-    const init = unwrap(d?.init);
-    if (init?.type !== "ObjectExpression") return undefined;
-    const prop = init.properties.find((p: N) => p.type === "Property" && memberName(p.key) === "matcher");
-    if (!prop) return [];
-    const str = (n: N) => (n?.type === "Literal" && typeof n.value === "string" ? n.value : undefined);
-    const conditions = (n: N): string[] | undefined => {
-      if (n?.type !== "ArrayExpression") return undefined;
-      const out = n.elements
-        .filter((e: N) => e?.type === "ObjectExpression")
-        .map((e: N) => {
-          const get = (k: string) => str(e.properties.find((p: N) => memberName(p.key) === k)?.value);
-          const value = get("value");
-          return [get("type"), get("key")].filter(Boolean).join(" ") + (value ? `=${value}` : "");
-        });
-      return out.length ? out : undefined;
-    };
-    const entry = (e: N): MiddlewareMatcher | undefined => {
-      const s = str(e);
-      if (s) return { source: s };
-      if (e?.type !== "ObjectExpression") return undefined;
-      const get = (k: string) => e.properties.find((p: N) => p.type === "Property" && memberName(p.key) === k)?.value;
-      const source = str(get("source"));
-      if (!source) return undefined;
-      return { source, has: conditions(get("has")), missing: conditions(get("missing")) };
-    };
-    const v = unwrap(prop.value);
-    const list = v?.type === "ArrayExpression" ? v.elements.map(entry) : [entry(v)];
-    return list.filter((x: MiddlewareMatcher | undefined): x is MiddlewareMatcher => !!x);
-  };
-
-  /** `export const dynamic = "force-dynamic"`, `export const revalidate = 60 | 0 | false`. */
-  const segmentConfigOf = (decl: N): { dynamic?: string; revalidate?: number | false; instant?: boolean } | undefined => {
-    if (decl?.type !== "VariableDeclaration") return undefined;
-    const out: { dynamic?: string; revalidate?: number | false; instant?: boolean } = {};
-    for (const d of decl.declarations) {
-      const v = unwrap(d.init);
-      if (d.id?.name === "dynamic" && v?.type === "Literal" && typeof v.value === "string") out.dynamic = v.value;
-      if (d.id?.name === "revalidate" && v?.type === "Literal" && (typeof v.value === "number" || v.value === false)) out.revalidate = v.value;
-      if (d.id?.name === "instant" && v?.type === "Literal" && typeof v.value === "boolean") out.instant = v.value;
-    }
-    return Object.keys(out).length ? out : undefined;
-  };
-
-  /**
-   * Request-time APIs called in a body: `cookies()`, `headers()`, `draftMode()`, `connection()`,
-   * `noStore()` / `unstable_noStore()`, `fetch(…, { cache: "no-store" })` or `{ next: { revalidate: 0 } }`.
-   */
-  const DYNAMIC_CALLS = new Set(["cookies", "headers", "draftMode", "connection", "noStore", "unstable_noStore"]);
-  const dynamicApisIn = (root: N): string[] => {
-    const found: string[] = [];
-    walk(root, (n) => {
-      if (n.type !== "CallExpression") return;
-      const callee = unwrap(n.callee);
-      if (callee?.type === "Identifier" && DYNAMIC_CALLS.has(callee.name)) found.push(`${callee.name}()`);
-      else if (callee?.type === "Identifier" && callee.name === "fetch") {
-        const opts = unwrap(n.arguments?.[1]);
-        const text = opts ? src.slice(opts, 300) : "";
-        if (/cache:\s*["']no-store["']/.test(text) || /revalidate:\s*0\b/.test(text)) found.push("fetch (no-store)");
-        // any uncached fetch is request-time data under Cache Components
-        else found.push("fetch()");
-      }
-    });
-    return found;
-  };
-
-  /** cacheLife("hours" | { … }), cacheTag("a", "b") and revalidateTag / updateTag("x") calls in a body. */
-  const cacheCallsIn = (root: N) => {
-    let life: string | undefined;
-    const tags: string[] = [];
-    const invalidates: { via: "revalidateTag" | "updateTag"; tag: string }[] = [];
-    walk(root, (n) => {
-      if (n.type !== "CallExpression") return;
-      const callee = unwrap(n.callee);
-      const name = (callee?.type === "Identifier" ? callee.name : undefined)?.replace(/^unstable_/, "");
-      const strs = (n.arguments ?? []).map((a: N) => unwrap(a)).filter((a: N) => a?.type === "Literal" && typeof a.value === "string").map((a: N) => a.value as string);
-      if (name === "cacheLife" && n.arguments?.[0]) life = strs[0] ?? src.slice(n.arguments[0], 120);
-      else if (name === "cacheTag") tags.push(...strs);
-      else if (name === "revalidateTag" || name === "expireTag") strs.slice(0, 1).forEach((tag: string) => invalidates.push({ via: "revalidateTag", tag }));
-      else if (name === "updateTag") strs.slice(0, 1).forEach((tag: string) => invalidates.push({ via: "updateTag", tag }));
-    });
-    return { life, tags: [...new Set(tags)], invalidates };
-  };
-
   const declNames = (decl: N): string[] => {
     if (!decl) return [];
     if (decl.id?.type === "Identifier") return [decl.id.name];
@@ -471,10 +241,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           }
         } else if (stmt.declaration) {
           for (const name of declNames(stmt.declaration)) out.exports.push({ exported: name, local: name });
-          const matcher = matcherOf(stmt.declaration);
-          if (matcher) out.matcher = matcher;
-          const config = segmentConfigOf(stmt.declaration);
-          if (config) out.segmentConfig = { ...out.segmentConfig, ...config };
+          for (const h of EXTRACT_HOOKS) h.exportedDecl?.(stmt.declaration, out, tools);
           collectDecl(stmt.declaration);
         } else {
           for (const s of stmt.specifiers) {
@@ -565,14 +332,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
             const callee = call?.type === "CallExpression" ? unwrap(call.callee) : undefined;
             if (callee?.type === "Identifier") (out.madeBy ??= {})[d.id.name] = callee.name;
           }
-          // TanStack Router: the file's route (not a declaration of its own)
-          if (d.id.name === "Route") {
-            const route = fileRouteOf(unwrap(d.init));
-            if (route) {
-              out.fileRoute = route;
-              continue;
-            }
-          }
+          // an adapter's (TanStack Router's file `Route`): not a declaration of its own
+          if (EXTRACT_HOOKS.some((h) => h.moduleVar?.(d.id.name, d.init, out, tools))) continue;
           const init = unwrap(d.init);
           if (isFunction(init)) {
             candidates.push({ local: d.id.name, fn: init, nameNode: d.id, wrapped: false });
@@ -790,18 +551,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     collectBody(body, decl, c.fn?.params);
     const navs = navigationsIn(body);
     if (navs.length) decl.navigations = navs;
-    const data = dataCallsIn(body);
-    if (data.apiCalls.length) decl.apiCalls = data.apiCalls;
-    if (data.queries.length) decl.queries = data.queries;
-    if (data.invalidates.length) decl.invalidatesQueries = data.invalidates;
-    const dyn = dynamicApisIn(body);
-    const cache = cacheCallsIn(body);
-    if (cache.life) decl.cacheLife = cache.life;
-    if (cache.tags.length) decl.cacheTags = cache.tags;
-    if (cache.invalidates.length) decl.invalidates = cache.invalidates;
-    // a page reading `searchParams` renders per request
-    if (c.fn?.params[0] && /\bsearchParams\b/.test(src.slice(c.fn.params[0], 400))) dyn.push("searchParams");
-    if (dyn.length) decl.dynamicApis = [...new Set(dyn)];
+    for (const h of EXTRACT_HOOKS) h.declBody?.(body, c.fn, decl, tools);
     if (c.cls) decl.functions = classMethods(c.cls);
     return decl;
   }

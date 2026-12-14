@@ -1,0 +1,793 @@
+{
+ "schemaVersion": 2,
+ "entry": ".",
+ "framework": "react",
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@tanstack/react-query": {
+   "id": "ext:@tanstack/react-query",
+   "kind": "external",
+   "name": "@tanstack/react-query",
+   "filePath": "@tanstack/react-query"
+  },
+  "ext:axios": {
+   "id": "ext:axios",
+   "kind": "external",
+   "name": "axios",
+   "filePath": "axios"
+  },
+  "ext:react": {
+   "id": "ext:react",
+   "kind": "external",
+   "name": "react",
+   "filePath": "react"
+  },
+  "ext:react-dom/client": {
+   "id": "ext:react-dom/client",
+   "kind": "external",
+   "name": "react-dom/client",
+   "filePath": "react-dom/client"
+  },
+  "src/App.tsx": {
+   "id": "src/App.tsx",
+   "kind": "module",
+   "name": "App.tsx",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1jumlpbn0c80s",
+   "lines": 10,
+   "moduleType": "client"
+  },
+  "src/App.tsx#App": {
+   "id": "src/App.tsx#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 6,
+    "col": 17
+   },
+   "endLine": 10,
+   "hash": "1jebgkr8i8167",
+   "moduleId": "src/App.tsx",
+   "exported": true,
+   "exportNames": [
+    "App"
+   ],
+   "props": [
+    {
+     "name": "admin",
+     "type": "boolean",
+     "optional": true,
+     "written": "boolean"
+    },
+    {
+     "name": "items",
+     "type": "string[]",
+     "optional": false,
+     "written": "string[]"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ admin, items }",
+      "type": "{ admin?: boolean; items: string[] }",
+      "written": "{ admin?: boolean; items: string[] }",
+      "optional": false
+     }
+    ],
+    "returnHash": "2u7wrs7xx5ruu"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useContext",
+     "targetId": "ext:react",
+     "args": [
+      "Theme"
+     ],
+     "assignedTo": "theme",
+     "loc": {
+      "line": 7,
+      "col": 17
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "Theme.Provider",
+     "native": false,
+     "props": [
+      {
+       "name": "value",
+       "value": "theme"
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "early-return",
+       "expr": "!items.length"
+      }
+     ],
+     "loc": {
+      "line": 9,
+      "col": 10
+     },
+     "children": [
+      {
+       "tag": "Suspense",
+       "native": false,
+       "targetId": "ext:react",
+       "props": [
+        {
+         "name": "fallback",
+         "value": "null"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "ternary-true",
+         "expr": "admin"
+        }
+       ],
+       "loc": {
+        "line": 9,
+        "col": 49
+       },
+       "children": [
+        {
+         "tag": "Settings",
+         "native": false,
+         "targetId": "src/Settings.tsx#Settings",
+         "props": [],
+         "conditions": [
+          {
+           "kind": "suspense",
+           "expr": "null"
+          }
+         ],
+         "loc": {
+          "line": 9,
+          "col": 75
+         },
+         "children": []
+        }
+       ]
+      },
+      {
+       "tag": "Users",
+       "native": false,
+       "targetId": "src/Users.tsx#Users",
+       "props": [],
+       "conditions": [
+        {
+         "kind": "ternary-false",
+         "expr": "admin"
+        }
+       ],
+       "loc": {
+        "line": 9,
+        "col": 101
+       },
+       "children": []
+      },
+      {
+       "tag": "Box",
+       "native": false,
+       "targetId": "src/App.tsx#Box",
+       "props": [
+        {
+         "name": "key",
+         "value": "i"
+        },
+        {
+         "name": "label",
+         "value": "i"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "map",
+         "expr": "items.map((i) => …)"
+        }
+       ],
+       "loc": {
+        "line": 9,
+        "col": 129
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/App.tsx#Box": {
+   "id": "src/App.tsx#Box",
+   "kind": "component",
+   "name": "Box",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 5,
+    "col": 7
+   },
+   "endLine": 5,
+   "hash": "273hlvsh1041n",
+   "moduleId": "src/App.tsx",
+   "exported": false,
+   "props": [
+    {
+     "name": "label",
+     "optional": false
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ label }",
+      "optional": false
+     },
+     {
+      "name": "ref",
+      "optional": false
+     }
+    ],
+    "returnHash": "biamy4e5ucbn"
+   },
+   "renderTree": [
+    {
+     "tag": "div",
+     "native": true,
+     "props": [
+      {
+       "name": "ref",
+       "value": "ref"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 102
+     },
+     "children": [
+      {
+       "tag": "{label}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 5,
+        "col": 118
+       },
+       "children": [],
+       "slot": "label"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/main.tsx": {
+   "id": "src/main.tsx",
+   "kind": "module",
+   "name": "main.tsx",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2urir3tv0i96r",
+   "lines": 3,
+   "renderTree": [
+    {
+     "tag": "App",
+     "native": false,
+     "targetId": "src/App.tsx#App",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 34
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Settings.tsx": {
+   "id": "src/Settings.tsx",
+   "kind": "module",
+   "name": "Settings.tsx",
+   "filePath": "src/Settings.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "319d0d79wsz5x",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/Settings.tsx#Settings": {
+   "id": "src/Settings.tsx#Settings",
+   "kind": "component",
+   "name": "Settings",
+   "filePath": "src/Settings.tsx",
+   "loc": {
+    "line": 2,
+    "col": 22
+   },
+   "endLine": 2,
+   "hash": "1585l6kaveks0",
+   "moduleId": "src/Settings.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "section",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 89
+     },
+     "children": [
+      {
+       "tag": "{title}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 99
+       },
+       "children": [],
+       "slot": "title"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/trpc.ts": {
+   "id": "src/trpc.ts",
+   "kind": "module",
+   "name": "trpc.ts",
+   "filePath": "src/trpc.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3mbgipnrbkc4z",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/Users.tsx": {
+   "id": "src/Users.tsx",
+   "kind": "module",
+   "name": "Users.tsx",
+   "filePath": "src/Users.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3mxawj3xsvtu4",
+   "lines": 11,
+   "moduleType": "client"
+  },
+  "src/Users.tsx#Users": {
+   "id": "src/Users.tsx#Users",
+   "kind": "component",
+   "name": "Users",
+   "filePath": "src/Users.tsx",
+   "loc": {
+    "line": 5,
+    "col": 17
+   },
+   "endLine": 11,
+   "hash": "3g3man2kgu1v9",
+   "moduleId": "src/Users.tsx",
+   "exported": true,
+   "exportNames": [
+    "Users"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "26dqq902gtway"
+   },
+   "dynamicApis": [
+    "fetch()"
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "POST",
+     "path": "/api/users",
+     "line": 8
+    },
+    {
+     "via": "trpc",
+     "method": "QUERY",
+     "path": "user.byId",
+     "client": "trpc",
+     "line": 9
+    }
+   ],
+   "queries": [
+    {
+     "kind": "mutation",
+     "line": 8
+    }
+   ],
+   "invalidatesQueries": [
+    [
+     "users"
+    ]
+   ],
+   "hooksUsed": [
+    {
+     "hook": "useUsers",
+     "targetId": "src/Users.tsx#useUsers",
+     "args": [],
+     "assignedTo": "q",
+     "loc": {
+      "line": 6,
+      "col": 13
+     }
+    },
+    {
+     "hook": "useQueryClient",
+     "targetId": "ext:@tanstack/react-query",
+     "args": [],
+     "assignedTo": "qc",
+     "loc": {
+      "line": 7,
+      "col": 14
+     }
+    },
+    {
+     "hook": "useMutation",
+     "targetId": "ext:@tanstack/react-query",
+     "args": [
+      "{ mutationFn: () => fetch(\"/api/users\", { method: \"POST\" }), onSuccess: () => q…"
+     ],
+     "assignedTo": "m",
+     "loc": {
+      "line": 8,
+      "col": 13
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "ul",
+     "native": true,
+     "props": [
+      {
+       "name": "onClick",
+       "value": "() => m.mutate()"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 10,
+      "col": 10
+     },
+     "children": [
+      {
+       "tag": "li",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "ternary-true",
+         "expr": "q.data"
+        }
+       ],
+       "loc": {
+        "line": 10,
+        "col": 51
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Users.tsx#useUsers": {
+   "id": "src/Users.tsx#useUsers",
+   "kind": "hook",
+   "name": "useUsers",
+   "filePath": "src/Users.tsx",
+   "loc": {
+    "line": 4,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "1znyw681ovj6l",
+   "moduleId": "src/Users.tsx",
+   "exported": true,
+   "exportNames": [
+    "useUsers"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3jy0dttav8ec4"
+   },
+   "apiCalls": [
+    {
+     "via": "http",
+     "method": "GET",
+     "path": "/api/users",
+     "client": "axios",
+     "line": 4
+    }
+   ],
+   "queries": [
+    {
+     "kind": "query",
+     "key": [
+      "users"
+     ],
+     "line": 4
+    }
+   ],
+   "hooksUsed": [
+    {
+     "hook": "useQuery",
+     "targetId": "ext:@tanstack/react-query",
+     "args": [
+      "{ queryKey: [\"users\"], queryFn: () => axios.get(\"/api/users\") }"
+     ],
+     "loc": {
+      "line": 4,
+      "col": 37
+     }
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "axios.get",
+     "lib": "ext:axios",
+     "line": 4
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/App.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "lazy",
+    "Suspense",
+    "memo",
+    "forwardRef",
+    "createContext",
+    "useContext"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/Users.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Users"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/Settings.tsx",
+   "kind": "imports",
+   "importType": "lazy",
+   "specifiers": [
+    "default as Settings"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/App.tsx#Box",
+   "kind": "declares"
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/App.tsx#App",
+   "kind": "declares"
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "ext:react",
+   "kind": "usesHook",
+   "specifiers": [
+    "useContext"
+   ],
+   "line": 7
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "ext:react",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "early-return",
+     "expr": "!items.length"
+    },
+    {
+     "kind": "ternary-true",
+     "expr": "admin"
+    }
+   ],
+   "specifiers": [
+    "Suspense"
+   ]
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/Settings.tsx#Settings",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "early-return",
+     "expr": "!items.length"
+    },
+    {
+     "kind": "ternary-true",
+     "expr": "admin"
+    },
+    {
+     "kind": "suspense",
+     "expr": "null"
+    }
+   ]
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/Users.tsx#Users",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "early-return",
+     "expr": "!items.length"
+    },
+    {
+     "kind": "ternary-false",
+     "expr": "admin"
+    }
+   ]
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/App.tsx#Box",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "early-return",
+     "expr": "!items.length"
+    },
+    {
+     "kind": "map",
+     "expr": "items.map((i) => …)"
+    }
+   ]
+  },
+  {
+   "from": "src/Settings.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Component"
+   ]
+  },
+  {
+   "from": "src/Settings.tsx",
+   "to": "src/Settings.tsx#Settings",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "ext:@tanstack/react-query",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useQuery",
+    "useMutation",
+    "useQueryClient"
+   ]
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "ext:axios",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as axios"
+   ]
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "src/trpc.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "trpc"
+   ]
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "src/Users.tsx#useUsers",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Users.tsx#useUsers",
+   "to": "ext:@tanstack/react-query",
+   "kind": "usesHook",
+   "specifiers": [
+    "useQuery"
+   ],
+   "line": 4
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "src/Users.tsx#Users",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Users.tsx#Users",
+   "to": "src/Users.tsx#useUsers",
+   "kind": "usesHook",
+   "specifiers": [
+    "useUsers"
+   ],
+   "line": 6
+  },
+  {
+   "from": "src/Users.tsx#Users",
+   "to": "ext:@tanstack/react-query",
+   "kind": "usesHook",
+   "specifiers": [
+    "useQueryClient",
+    "useMutation"
+   ],
+   "line": 7
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:react-dom/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRoot"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/App.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "App"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/App.tsx#App",
+   "kind": "renders"
+  }
+ ]
+}

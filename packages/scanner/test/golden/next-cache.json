@@ -1,0 +1,1245 @@
+{
+ "schemaVersion": 2,
+ "entry": ".",
+ "framework": "next-app",
+ "next": {
+  "cacheComponents": true
+ },
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "app/account/page.tsx": {
+   "id": "app/account/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/account/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ml9y7q9ud6ma",
+   "lines": 4,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/account/page.tsx#Account": {
+   "id": "app/account/page.tsx#Account",
+   "kind": "component",
+   "name": "Account",
+   "filePath": "app/account/page.tsx",
+   "loc": {
+    "line": 4,
+    "col": 25
+   },
+   "endLine": 4,
+   "hash": "12xzpuk60k15p",
+   "moduleId": "app/account/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "165rwxd7kbb4i"
+   },
+   "renderTree": [
+    {
+     "tag": "Suspense",
+     "native": false,
+     "targetId": "ext:react",
+     "props": [
+      {
+       "name": "fallback",
+       "value": "null"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 44
+     },
+     "children": [
+      {
+       "tag": "Who",
+       "native": false,
+       "targetId": "app/account/page.tsx#Who",
+       "props": [],
+       "conditions": [
+        {
+         "kind": "suspense",
+         "expr": "null"
+        }
+       ],
+       "loc": {
+        "line": 4,
+        "col": 70
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/account/page.tsx#Who": {
+   "id": "app/account/page.tsx#Who",
+   "kind": "component",
+   "name": "Who",
+   "filePath": "app/account/page.tsx",
+   "loc": {
+    "line": 3,
+    "col": 16
+   },
+   "endLine": 3,
+   "hash": "bxgwzheec2jq",
+   "moduleId": "app/account/page.tsx",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "3i09bt7e3fkw5"
+   },
+   "dynamicApis": [
+    "cookies()"
+   ],
+   "libraryCalls": [
+    {
+     "name": "cookies",
+     "lib": "ext:next/headers",
+     "line": 3
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 31
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/broken/page.tsx": {
+   "id": "app/broken/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/broken/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "4yup2y2scf28",
+   "lines": 2,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/broken/page.tsx#Broken": {
+   "id": "app/broken/page.tsx#Broken",
+   "kind": "component",
+   "name": "Broken",
+   "filePath": "app/broken/page.tsx",
+   "loc": {
+    "line": 2,
+    "col": 31
+   },
+   "endLine": 2,
+   "hash": "1vcr6liy8iw5o",
+   "moduleId": "app/broken/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "2sdkb799xmict"
+   },
+   "dynamicApis": [
+    "cookies()"
+   ],
+   "libraryCalls": [
+    {
+     "name": "cookies",
+     "lib": "ext:next/headers",
+     "line": 2
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 49
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/client/page.tsx": {
+   "id": "app/client/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/client/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ezuybn0ogot9",
+   "lines": 3,
+   "nextRole": "page",
+   "directives": [
+    "use client"
+   ],
+   "moduleType": "client"
+  },
+  "app/client/page.tsx#C": {
+   "id": "app/client/page.tsx#C",
+   "kind": "component",
+   "name": "C",
+   "filePath": "app/client/page.tsx",
+   "loc": {
+    "line": 3,
+    "col": 25
+   },
+   "endLine": 3,
+   "hash": "2xhljyqv5qrvh",
+   "moduleId": "app/client/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "dynamicApis": [
+    "fetch()"
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "/api/x",
+     "line": 3
+    }
+   ],
+   "hooksUsed": [
+    {
+     "hook": "useEffect",
+     "targetId": "ext:react",
+     "args": [
+      "() => { fetch(\"/api/x\"); }",
+      "[]"
+     ],
+     "loc": {
+      "line": 3,
+      "col": 31
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 81
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/x"
+    }
+   ]
+  },
+  "app/deals/page.tsx": {
+   "id": "app/deals/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/deals/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3b1k3wsxotwt7",
+   "lines": 2,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/deals/page.tsx#Deals": {
+   "id": "app/deals/page.tsx#Deals",
+   "kind": "component",
+   "name": "Deals",
+   "filePath": "app/deals/page.tsx",
+   "loc": {
+    "line": 2,
+    "col": 31
+   },
+   "endLine": 2,
+   "hash": "1gz80759j3auw",
+   "moduleId": "app/deals/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 84
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/feed/loading.tsx": {
+   "id": "app/feed/loading.tsx",
+   "kind": "module",
+   "name": "loading.tsx",
+   "filePath": "app/feed/loading.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "v4sxr9ynizli",
+   "lines": 1,
+   "nextRole": "loading",
+   "moduleType": "server"
+  },
+  "app/feed/loading.tsx#L": {
+   "id": "app/feed/loading.tsx#L",
+   "kind": "component",
+   "name": "L",
+   "filePath": "app/feed/loading.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "31wcpcfmn6s7c",
+   "moduleId": "app/feed/loading.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "loading",
+   "signature": {
+    "params": [],
+    "returnHash": "1k44t71etd2ia"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 38
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/feed/page.tsx": {
+   "id": "app/feed/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/feed/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1zwu2fyznq8y8",
+   "lines": 1,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/feed/page.tsx#Feed": {
+   "id": "app/feed/page.tsx#Feed",
+   "kind": "component",
+   "name": "Feed",
+   "filePath": "app/feed/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 31
+   },
+   "endLine": 1,
+   "hash": "3etrefawdsmac",
+   "moduleId": "app/feed/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "1ran3fh318q8l"
+   },
+   "dynamicApis": [
+    "fetch()"
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "https://x.dev/feed",
+     "line": 1
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 92
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/layout.tsx": {
+   "id": "app/layout.tsx",
+   "kind": "module",
+   "name": "layout.tsx",
+   "filePath": "app/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3mqocq300ywpc",
+   "lines": 1,
+   "nextRole": "layout",
+   "moduleType": "server"
+  },
+  "app/layout.tsx#L": {
+   "id": "app/layout.tsx#L",
+   "kind": "component",
+   "name": "L",
+   "filePath": "app/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2to28zd8fq68n",
+   "moduleId": "app/layout.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "layout",
+   "props": [
+    {
+     "name": "children",
+     "type": "unknown",
+     "optional": false,
+     "written": "unknown"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ children }",
+      "type": "{ children: unknown }",
+      "written": "{ children: unknown }",
+      "optional": false
+     }
+    ],
+    "returnHash": "nykfcx4ffme0"
+   },
+   "renderTree": [
+    {
+     "tag": "html",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 73
+     },
+     "children": [
+      {
+       "tag": "{children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 80
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/me/page.tsx": {
+   "id": "app/me/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/me/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3ctlmt54afitt",
+   "lines": 3,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/me/page.tsx#Me": {
+   "id": "app/me/page.tsx#Me",
+   "kind": "component",
+   "name": "Me",
+   "filePath": "app/me/page.tsx",
+   "loc": {
+    "line": 3,
+    "col": 31
+   },
+   "endLine": 3,
+   "hash": "1zi9uafouaxgu",
+   "moduleId": "app/me/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "2wv81av9y3uv2"
+   },
+   "dynamicApis": [
+    "headers()"
+   ],
+   "libraryCalls": [
+    {
+     "name": "headers",
+     "lib": "ext:next/headers",
+     "line": 3
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 45
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "ext:next/cache": {
+   "id": "ext:next/cache",
+   "kind": "external",
+   "name": "next/cache",
+   "filePath": "next/cache"
+  },
+  "ext:next/headers": {
+   "id": "ext:next/headers",
+   "kind": "external",
+   "name": "next/headers",
+   "filePath": "next/headers"
+  },
+  "ext:react": {
+   "id": "ext:react",
+   "kind": "external",
+   "name": "react",
+   "filePath": "react"
+  },
+  "lib/actions.ts": {
+   "id": "lib/actions.ts",
+   "kind": "module",
+   "name": "actions.ts",
+   "filePath": "lib/actions.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2dtlgebioqgf1",
+   "lines": 3,
+   "directives": [
+    "use server"
+   ],
+   "moduleType": "server"
+  },
+  "lib/actions.ts#refresh": {
+   "id": "lib/actions.ts#refresh",
+   "kind": "serverAction",
+   "name": "refresh",
+   "filePath": "lib/actions.ts",
+   "loc": {
+    "line": 3,
+    "col": 23
+   },
+   "endLine": 3,
+   "hash": "3jcqy02f9nehq",
+   "moduleId": "lib/actions.ts",
+   "exported": true,
+   "exportNames": [
+    "refresh"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": []
+   },
+   "invalidates": [
+    {
+     "via": "revalidateTag",
+     "tag": "deals"
+    },
+    {
+     "via": "updateTag",
+     "tag": "stock"
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "revalidateTag",
+     "lib": "ext:next/cache",
+     "line": 3
+    },
+    {
+     "name": "updateTag",
+     "lib": "ext:next/cache",
+     "line": 3
+    }
+   ],
+   "moduleType": "server"
+  },
+  "lib/cached-file.ts": {
+   "id": "lib/cached-file.ts",
+   "kind": "module",
+   "name": "cached-file.ts",
+   "filePath": "lib/cached-file.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "fck9r6m257xr",
+   "lines": 2,
+   "directives": [
+    "use cache"
+   ]
+  },
+  "lib/cached-file.ts#getBanner": {
+   "id": "lib/cached-file.ts#getBanner",
+   "kind": "function",
+   "name": "getBanner",
+   "filePath": "lib/cached-file.ts",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 2,
+   "hash": "1k24vz5vn3g7p",
+   "moduleId": "lib/cached-file.ts",
+   "exported": true,
+   "exportNames": [
+    "getBanner"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "2jpxwgvy2pxry"
+   },
+   "cache": {
+    "variant": "default",
+    "scope": "file",
+    "revalidate": 900,
+    "expire": 31536000
+   }
+  },
+  "lib/catalog.ts": {
+   "id": "lib/catalog.ts",
+   "kind": "module",
+   "name": "catalog.ts",
+   "filePath": "lib/catalog.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "185zv5lgjumx4",
+   "lines": 3,
+   "moduleType": "server"
+  },
+  "lib/catalog.ts#getDeals": {
+   "id": "lib/catalog.ts#getDeals",
+   "kind": "function",
+   "name": "getDeals",
+   "filePath": "lib/catalog.ts",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 2,
+   "hash": "krsex3mzt4p",
+   "moduleId": "lib/catalog.ts",
+   "exported": true,
+   "exportNames": [
+    "getDeals"
+   ],
+   "isAsync": true,
+   "directives": [
+    "use cache"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "181qmt29xpcr9"
+   },
+   "cache": {
+    "variant": "default",
+    "scope": "function",
+    "life": "hours",
+    "revalidate": 3600,
+    "expire": 86400,
+    "tags": [
+     "deals",
+     "products"
+    ]
+   },
+   "libraryCalls": [
+    {
+     "name": "cacheLife",
+     "lib": "ext:next/cache",
+     "line": 2
+    },
+    {
+     "name": "cacheTag",
+     "lib": "ext:next/cache",
+     "line": 2
+    }
+   ],
+   "moduleType": "server"
+  },
+  "lib/catalog.ts#getStock": {
+   "id": "lib/catalog.ts#getStock",
+   "kind": "function",
+   "name": "getStock",
+   "filePath": "lib/catalog.ts",
+   "loc": {
+    "line": 3,
+    "col": 23
+   },
+   "endLine": 3,
+   "hash": "15rpyj58zoloy",
+   "moduleId": "lib/catalog.ts",
+   "exported": true,
+   "exportNames": [
+    "getStock"
+   ],
+   "isAsync": true,
+   "directives": [
+    "use cache: remote"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1boa0mpz8nrn0"
+   },
+   "cache": {
+    "variant": "remote",
+    "scope": "function",
+    "life": "{ revalidate: 60, expire: 600 }",
+    "revalidate": 60,
+    "expire": 600,
+    "tags": [
+     "stock"
+    ]
+   },
+   "libraryCalls": [
+    {
+     "name": "cacheLife",
+     "lib": "ext:next/cache",
+     "line": 3
+    },
+    {
+     "name": "cacheTag",
+     "lib": "ext:next/cache",
+     "line": 3
+    }
+   ],
+   "moduleType": "server"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "app",
+   "route": {
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "app/layout.tsx"
+    }
+   }
+  },
+  "route:/account": {
+   "id": "route:/account",
+   "kind": "route",
+   "name": "/account",
+   "filePath": "app/account",
+   "route": {
+    "url": "/account",
+    "segment": "account",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/account/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "ppr",
+     "reasons": [
+      "static shell prerendered; these stream in:",
+      "cookies() in Who — streamed inside <Suspense> (Account)",
+      "Cache Components is on"
+     ]
+    }
+   }
+  },
+  "route:/broken": {
+   "id": "route:/broken",
+   "kind": "route",
+   "name": "/broken",
+   "filePath": "app/broken",
+   "route": {
+    "url": "/broken",
+    "segment": "broken",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/broken/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "dynamic",
+     "blocking": true,
+     "reasons": [
+      "cookies() in Broken — outside <Suspense>",
+      "next build fails: wrap it in <Suspense>, cache it with \"use cache\", or set export const instant = false",
+      "Cache Components is on"
+     ]
+    }
+   }
+  },
+  "route:/client": {
+   "id": "route:/client",
+   "kind": "route",
+   "name": "/client",
+   "filePath": "app/client",
+   "route": {
+    "url": "/client",
+    "segment": "client",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/client/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "static",
+     "reasons": [
+      "no request-time data outside cached scopes: prerendered",
+      "Cache Components is on"
+     ]
+    }
+   }
+  },
+  "route:/deals": {
+   "id": "route:/deals",
+   "kind": "route",
+   "name": "/deals",
+   "filePath": "app/deals",
+   "route": {
+    "url": "/deals",
+    "segment": "deals",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/deals/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "static",
+     "revalidate": 60,
+     "expire": 600,
+     "reasons": [
+      "no request-time data outside cached scopes: prerendered",
+      "cached data revalidates every 1m",
+      "Cache Components is on"
+     ]
+    }
+   }
+  },
+  "route:/feed": {
+   "id": "route:/feed",
+   "kind": "route",
+   "name": "/feed",
+   "filePath": "app/feed",
+   "route": {
+    "url": "/feed",
+    "segment": "feed",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "loading": "app/feed/loading.tsx",
+     "page": "app/feed/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "ppr",
+     "reasons": [
+      "static shell prerendered; these stream in:",
+      "fetch() in Feed — streamed inside loading.tsx",
+      "Cache Components is on"
+     ]
+    }
+   }
+  },
+  "route:/me": {
+   "id": "route:/me",
+   "kind": "route",
+   "name": "/me",
+   "filePath": "app/me",
+   "route": {
+    "url": "/me",
+    "segment": "me",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/me/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "dynamic",
+     "reasons": [
+      "export const instant = false: renders on every request",
+      "headers() in Me — outside <Suspense>",
+      "Cache Components is on"
+     ]
+    }
+   }
+  }
+ },
+ "edges": [
+  {
+   "from": "app/account/page.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Suspense"
+   ]
+  },
+  {
+   "from": "app/account/page.tsx",
+   "to": "ext:next/headers",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "cookies"
+   ]
+  },
+  {
+   "from": "app/account/page.tsx",
+   "to": "app/account/page.tsx#Who",
+   "kind": "declares"
+  },
+  {
+   "from": "app/account/page.tsx",
+   "to": "app/account/page.tsx#Account",
+   "kind": "declares"
+  },
+  {
+   "from": "app/account/page.tsx#Account",
+   "to": "ext:react",
+   "kind": "renders",
+   "specifiers": [
+    "Suspense"
+   ]
+  },
+  {
+   "from": "app/account/page.tsx#Account",
+   "to": "app/account/page.tsx#Who",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "suspense",
+     "expr": "null"
+    }
+   ]
+  },
+  {
+   "from": "app/broken/page.tsx",
+   "to": "ext:next/headers",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "cookies"
+   ]
+  },
+  {
+   "from": "app/broken/page.tsx",
+   "to": "app/broken/page.tsx#Broken",
+   "kind": "declares"
+  },
+  {
+   "from": "app/client/page.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useEffect"
+   ]
+  },
+  {
+   "from": "app/client/page.tsx",
+   "to": "app/client/page.tsx#C",
+   "kind": "declares"
+  },
+  {
+   "from": "app/client/page.tsx#C",
+   "to": "ext:react",
+   "kind": "usesHook",
+   "specifiers": [
+    "useEffect"
+   ],
+   "line": 3
+  },
+  {
+   "from": "app/deals/page.tsx",
+   "to": "lib/catalog.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "getDeals",
+    "getStock"
+   ]
+  },
+  {
+   "from": "app/deals/page.tsx",
+   "to": "app/deals/page.tsx#Deals",
+   "kind": "declares"
+  },
+  {
+   "from": "app/deals/page.tsx#Deals",
+   "to": "lib/catalog.ts#getDeals",
+   "kind": "invokes",
+   "line": 2
+  },
+  {
+   "from": "app/deals/page.tsx#Deals",
+   "to": "lib/catalog.ts#getStock",
+   "kind": "invokes",
+   "line": 2
+  },
+  {
+   "from": "app/feed/loading.tsx",
+   "to": "app/feed/loading.tsx#L",
+   "kind": "declares"
+  },
+  {
+   "from": "app/feed/page.tsx",
+   "to": "app/feed/page.tsx#Feed",
+   "kind": "declares"
+  },
+  {
+   "from": "app/layout.tsx",
+   "to": "app/layout.tsx#L",
+   "kind": "declares"
+  },
+  {
+   "from": "app/me/page.tsx",
+   "to": "ext:next/headers",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "headers"
+   ]
+  },
+  {
+   "from": "app/me/page.tsx",
+   "to": "app/me/page.tsx#Me",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/actions.ts",
+   "to": "ext:next/cache",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "revalidateTag",
+    "updateTag"
+   ]
+  },
+  {
+   "from": "lib/actions.ts",
+   "to": "lib/actions.ts#refresh",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/cached-file.ts",
+   "to": "lib/cached-file.ts#getBanner",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/catalog.ts",
+   "to": "ext:next/cache",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "cacheLife",
+    "cacheTag"
+   ]
+  },
+  {
+   "from": "lib/catalog.ts",
+   "to": "lib/catalog.ts#getDeals",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/catalog.ts",
+   "to": "lib/catalog.ts#getStock",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/actions.ts#refresh",
+   "to": "lib/catalog.ts#getDeals",
+   "kind": "invalidates",
+   "specifiers": [
+    "deals"
+   ]
+  },
+  {
+   "from": "lib/actions.ts#refresh",
+   "to": "lib/catalog.ts#getStock",
+   "kind": "invalidates",
+   "specifiers": [
+    "stock"
+   ]
+  },
+  {
+   "from": "route:/",
+   "to": "app/layout.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/account",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/account",
+   "to": "app/account/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/broken",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/broken",
+   "to": "app/broken/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/client",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/client",
+   "to": "app/client/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/deals",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/deals",
+   "to": "app/deals/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/feed",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/feed",
+   "to": "app/feed/loading.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/feed",
+   "to": "app/feed/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/me",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/me",
+   "to": "app/me/page.tsx",
+   "kind": "routeFile"
+  }
+ ]
+}

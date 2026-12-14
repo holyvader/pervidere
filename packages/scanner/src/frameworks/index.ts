@@ -1,0 +1,64 @@
+import type { Framework, NextRole, Snapshot } from "@rae/schema";
+import { nextAdapter } from "./next/index.ts";
+import { reactAdapter } from "./react/index.ts";
+import { tanstackRouterAdapter } from "./tanstack-router/index.ts";
+import type { DetectedFramework, FrameworkAdapter, GraphContext, ProjectContext, ProjectProbe } from "./types.ts";
+
+export type { DetectedFramework, FrameworkAdapter, GraphContext, ProjectContext, ProjectProbe } from "./types.ts";
+
+/**
+ * The adapters the scanner knows, in order of precedence: for what only one may decide (the label,
+ * a file's role, the boundaries) the first active one that has it wins; graph passes run in this order.
+ */
+export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter, reactAdapter];
+
+const byId = new Map(ADAPTERS.map((a) => [a.id, a]));
+
+/** The adapters' versions, part of SCAN_VERSION: a changed adapter makes projects be read again. */
+export const ADAPTERS_VERSION = ADAPTERS.map((a) => `${a.id}@${a.version}`).join(",");
+
+/** Which adapters a project uses, with what each found. */
+export function detectFrameworks(probe: ProjectProbe): DetectedFramework[] {
+  const out: DetectedFramework[] = [];
+  for (const a of ADAPTERS) {
+    const features = a.detect(probe);
+    if (features) out.push({ id: a.id, features });
+  }
+  return out;
+}
+
+/** The active adapters, each with its features. */
+export function activeAdapters(project: Pick<ProjectContext, "frameworks">): { adapter: FrameworkAdapter; features: Record<string, unknown> }[] {
+  return project.frameworks.flatMap((d) => {
+    const adapter = byId.get(d.id);
+    return adapter ? [{ adapter, features: d.features }] : [];
+  });
+}
+
+/** The snapshot's `framework` label: the first active adapter's that has one. */
+export function frameworkLabel(project: Pick<ProjectContext, "frameworks">): Framework {
+  for (const { adapter, features } of activeAdapters(project)) if (adapter.label) return adapter.label(features);
+  return "react";
+}
+
+/** Snapshot-level fields the active adapters own. */
+export function snapshotFields(project: Pick<ProjectContext, "frameworks">): Partial<Pick<Snapshot, "next">> {
+  return Object.assign({}, ...activeAdapters(project).map(({ adapter, features }) => adapter.snapshot?.(features) ?? {}));
+}
+
+/** A file's role: the first active adapter that answers. */
+export function roleOf(absPath: string, project: ProjectContext): NextRole | undefined {
+  for (const { adapter, features } of activeAdapters(project)) {
+    const r = adapter.roleOf?.(absPath, features, project);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+/** Boundaries (the first adapter that has them), then every adapter's graph pass, in order. */
+export function runGraphPasses(ctx: GraphContext) {
+  const active = activeAdapters(ctx.project);
+  const b = active.find(({ adapter }) => adapter.boundaries);
+  b?.adapter.boundaries!(ctx, b.features);
+  for (const { adapter, features } of active) adapter.graph?.(ctx, features);
+}

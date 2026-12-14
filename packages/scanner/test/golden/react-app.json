@@ -1,0 +1,700 @@
+{
+ "schemaVersion": 2,
+ "entry": ".",
+ "framework": "react",
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:react": {
+   "id": "ext:react",
+   "kind": "external",
+   "name": "react",
+   "filePath": "react"
+  },
+  "ext:react-dom/client": {
+   "id": "ext:react-dom/client",
+   "kind": "external",
+   "name": "react-dom/client",
+   "filePath": "react-dom/client"
+  },
+  "src/App.tsx": {
+   "id": "src/App.tsx",
+   "kind": "module",
+   "name": "App.tsx",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1uf649ea75jti",
+   "lines": 27,
+   "moduleType": "client"
+  },
+  "src/App.tsx#App": {
+   "id": "src/App.tsx#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 6,
+    "col": 17
+   },
+   "endLine": 27,
+   "hash": "pa3gl72vgzrp",
+   "moduleId": "src/App.tsx",
+   "exported": true,
+   "exportNames": [
+    "App"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2vundfavn0ft7"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useState",
+     "targetId": "ext:react",
+     "args": [
+      "\"home\""
+     ],
+     "assignedTo": "[view, setView]",
+     "loc": {
+      "line": 7,
+      "col": 27
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "div",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 22,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "Button",
+       "native": false,
+       "targetId": "src/components/Button.tsx#Button",
+       "props": [
+        {
+         "name": "label",
+         "value": "\"Toggle\""
+        },
+        {
+         "name": "onClick",
+         "value": "() => setView(view === \"home\" ? \"settings\" : \"home\")"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 23,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "p",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "switch-case",
+         "expr": "view === \"home\""
+        }
+       ],
+       "loc": {
+        "line": 11,
+        "col": 14
+       },
+       "children": []
+      },
+      {
+       "tag": "Suspense",
+       "native": false,
+       "targetId": "ext:react",
+       "props": [
+        {
+         "name": "fallback",
+         "value": "null"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "switch-case",
+         "expr": "view === \"settings\""
+        }
+       ],
+       "loc": {
+        "line": 15,
+        "col": 9
+       },
+       "children": [
+        {
+         "tag": "Settings",
+         "native": false,
+         "targetId": "src/components/Settings.tsx#Settings",
+         "props": [],
+         "conditions": [
+          {
+           "kind": "suspense",
+           "expr": "null"
+          }
+         ],
+         "loc": {
+          "line": 16,
+          "col": 11
+         },
+         "children": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/components/Button.tsx": {
+   "id": "src/components/Button.tsx",
+   "kind": "module",
+   "name": "Button.tsx",
+   "filePath": "src/components/Button.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3gia7wtk8r3mo",
+   "lines": 11,
+   "moduleType": "client"
+  },
+  "src/components/Button.tsx#Button": {
+   "id": "src/components/Button.tsx#Button",
+   "kind": "component",
+   "name": "Button",
+   "filePath": "src/components/Button.tsx",
+   "loc": {
+    "line": 7,
+    "col": 14
+   },
+   "endLine": 11,
+   "hash": "2khgjf9x7m1aq",
+   "moduleId": "src/components/Button.tsx",
+   "exported": true,
+   "exportNames": [
+    "Button"
+   ],
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "optional": false,
+     "written": "string"
+    },
+    {
+     "name": "onClick",
+     "type": "() => void",
+     "optional": true,
+     "written": "() => void"
+    },
+    {
+     "name": "variant",
+     "type": "\"primary\" | \"ghost\"",
+     "optional": true,
+     "written": "\"primary\" | \"ghost\"",
+     "default": "\"primary\""
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ label, onClick, variant = \"primary\" }",
+      "type": "ButtonProps",
+      "written": "ButtonProps",
+      "optional": false
+     }
+    ],
+    "returnHash": "2z8p51xbw309p"
+   },
+   "typeRefs": {
+    "ButtonProps": "src/components/Button.tsx#ButtonProps"
+   },
+   "renderTree": [
+    {
+     "tag": "button",
+     "native": true,
+     "props": [
+      {
+       "name": "className",
+       "value": "variant"
+      },
+      {
+       "name": "onClick",
+       "value": "onClick"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 8,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "{label}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 9,
+        "col": 6
+       },
+       "children": [],
+       "slot": "label"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/components/Button.tsx#ButtonProps": {
+   "id": "src/components/Button.tsx#ButtonProps",
+   "kind": "type",
+   "name": "ButtonProps",
+   "filePath": "src/components/Button.tsx",
+   "loc": {
+    "line": 1,
+    "col": 18
+   },
+   "endLine": 5,
+   "hash": "12gr4qfdin4di",
+   "moduleId": "src/components/Button.tsx",
+   "exported": true,
+   "exportNames": [
+    "ButtonProps"
+   ],
+   "typeText": "interface ButtonProps {\n  label: string;\n  onClick?: () => void;\n  variant?: \"primary\" | \"ghost\";\n}",
+   "typeKind": "interface",
+   "moduleType": "client"
+  },
+  "src/components/IconButton.tsx": {
+   "id": "src/components/IconButton.tsx",
+   "kind": "module",
+   "name": "IconButton.tsx",
+   "filePath": "src/components/IconButton.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "g21l91qtdvoq",
+   "lines": 13,
+   "moduleType": "client"
+  },
+  "src/components/IconButton.tsx#IconButton": {
+   "id": "src/components/IconButton.tsx#IconButton",
+   "kind": "component",
+   "name": "IconButton",
+   "filePath": "src/components/IconButton.tsx",
+   "loc": {
+    "line": 9,
+    "col": 14
+   },
+   "endLine": 13,
+   "hash": "2sqyomfmr12z2",
+   "moduleId": "src/components/IconButton.tsx",
+   "exported": true,
+   "exportNames": [
+    "IconButton"
+   ],
+   "props": [
+    {
+     "name": "icon",
+     "type": "string",
+     "optional": false,
+     "written": "string"
+    },
+    {
+     "name": "tone",
+     "type": "\"neutral\" | \"danger\"",
+     "optional": true,
+     "written": "\"neutral\" | \"danger\"",
+     "default": "\"neutral\""
+    },
+    {
+     "name": "...rest",
+     "optional": true
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ icon, tone = \"neutral\", ...rest }",
+      "type": "IconButtonProps",
+      "written": "IconButtonProps",
+      "optional": false
+     }
+    ],
+    "returnHash": "38223byyuugad"
+   },
+   "typeRefs": {
+    "IconButtonProps": "src/components/IconButton.tsx#IconButtonProps"
+   },
+   "renderTree": [
+    {
+     "tag": "button",
+     "native": true,
+     "props": [
+      {
+       "name": "data-tone",
+       "value": "tone"
+      },
+      {
+       "name": "...rest",
+       "isSpread": true
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 10,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "{icon}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 11,
+        "col": 6
+       },
+       "children": [],
+       "slot": "icon"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/components/IconButton.tsx#IconButtonProps": {
+   "id": "src/components/IconButton.tsx#IconButtonProps",
+   "kind": "type",
+   "name": "IconButtonProps",
+   "filePath": "src/components/IconButton.tsx",
+   "loc": {
+    "line": 3,
+    "col": 18
+   },
+   "endLine": 6,
+   "hash": "2tuk889fw1v0l",
+   "moduleId": "src/components/IconButton.tsx",
+   "exported": true,
+   "exportNames": [
+    "IconButtonProps"
+   ],
+   "typeText": "interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {\n  icon: string;\n  tone?: \"neutral\" | \"danger\";\n}",
+   "typeKind": "interface",
+   "extends": [
+    "ButtonHTMLAttributes<HTMLButtonElement>"
+   ],
+   "typeRefs": {
+    "ButtonHTMLAttributes": "ext:react"
+   },
+   "moduleType": "client"
+  },
+  "src/components/Settings.tsx": {
+   "id": "src/components/Settings.tsx",
+   "kind": "module",
+   "name": "Settings.tsx",
+   "filePath": "src/components/Settings.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1dffos8pv3s3y",
+   "lines": 9,
+   "moduleType": "client"
+  },
+  "src/components/Settings.tsx#Settings": {
+   "id": "src/components/Settings.tsx#Settings",
+   "kind": "component",
+   "name": "Settings",
+   "filePath": "src/components/Settings.tsx",
+   "loc": {
+    "line": 3,
+    "col": 25
+   },
+   "endLine": 9,
+   "hash": "144wreaona2yp",
+   "moduleId": "src/components/Settings.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2trdk1ege7l5b"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useState",
+     "targetId": "ext:react",
+     "args": [
+      "false"
+     ],
+     "assignedTo": "[dark, setDark]",
+     "loc": {
+      "line": 4,
+      "col": 27
+     }
+    },
+    {
+     "hook": "useEffect",
+     "targetId": "ext:react",
+     "args": [
+      "() => { document.body.dataset.theme = dark ? \"dark\" : \"light\"; }",
+      "[dark]"
+     ],
+     "loc": {
+      "line": 5,
+      "col": 3
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "label",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 8,
+      "col": 10
+     },
+     "children": [
+      {
+       "tag": "input",
+       "native": true,
+       "props": [
+        {
+         "name": "type",
+         "value": "\"checkbox\""
+        },
+        {
+         "name": "checked",
+         "value": "dark"
+        },
+        {
+         "name": "onChange",
+         "value": "() => setDark(!dark)"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 8,
+        "col": 17
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/main.tsx": {
+   "id": "src/main.tsx",
+   "kind": "module",
+   "name": "main.tsx",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "41g1pneuhbdj",
+   "lines": 4,
+   "renderTree": [
+    {
+     "tag": "App",
+     "native": false,
+     "targetId": "src/App.tsx#App",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 53
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/App.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "lazy",
+    "Suspense",
+    "useState"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/components/Button.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Button"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/components/Settings.tsx",
+   "kind": "imports",
+   "importType": "lazy",
+   "specifiers": [
+    "default as Settings"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/App.tsx#App",
+   "kind": "declares"
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "ext:react",
+   "kind": "usesHook",
+   "specifiers": [
+    "useState"
+   ],
+   "line": 7
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/components/Button.tsx#Button",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "ext:react",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "switch-case",
+     "expr": "view === \"settings\""
+    }
+   ],
+   "specifiers": [
+    "Suspense"
+   ]
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/components/Settings.tsx#Settings",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "switch-case",
+     "expr": "view === \"settings\""
+    },
+    {
+     "kind": "suspense",
+     "expr": "null"
+    }
+   ]
+  },
+  {
+   "from": "src/components/Button.tsx",
+   "to": "src/components/Button.tsx#ButtonProps",
+   "kind": "declares"
+  },
+  {
+   "from": "src/components/Button.tsx",
+   "to": "src/components/Button.tsx#Button",
+   "kind": "declares"
+  },
+  {
+   "from": "src/components/Button.tsx#Button",
+   "to": "src/components/Button.tsx#ButtonProps",
+   "kind": "usesType"
+  },
+  {
+   "from": "src/components/IconButton.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "ButtonHTMLAttributes"
+   ]
+  },
+  {
+   "from": "src/components/IconButton.tsx",
+   "to": "src/components/IconButton.tsx#IconButtonProps",
+   "kind": "declares"
+  },
+  {
+   "from": "src/components/IconButton.tsx",
+   "to": "src/components/IconButton.tsx#IconButton",
+   "kind": "declares"
+  },
+  {
+   "from": "src/components/IconButton.tsx#IconButton",
+   "to": "src/components/IconButton.tsx#IconButtonProps",
+   "kind": "usesType"
+  },
+  {
+   "from": "src/components/Settings.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useEffect",
+    "useState"
+   ]
+  },
+  {
+   "from": "src/components/Settings.tsx",
+   "to": "src/components/Settings.tsx#Settings",
+   "kind": "declares"
+  },
+  {
+   "from": "src/components/Settings.tsx#Settings",
+   "to": "ext:react",
+   "kind": "usesHook",
+   "specifiers": [
+    "useState",
+    "useEffect"
+   ],
+   "line": 4
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:react-dom/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRoot"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/App.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "App"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/App.tsx#App",
+   "kind": "renders"
+  }
+ ]
+}

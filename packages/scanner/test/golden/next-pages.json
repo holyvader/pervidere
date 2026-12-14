@@ -1,0 +1,475 @@
+{
+ "schemaVersion": 2,
+ "entry": ".",
+ "framework": "next-pages",
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "components/Chart.tsx": {
+   "id": "components/Chart.tsx",
+   "kind": "module",
+   "name": "Chart.tsx",
+   "filePath": "components/Chart.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "14mt1lylswr25",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "components/Chart.tsx#Chart": {
+   "id": "components/Chart.tsx#Chart",
+   "kind": "component",
+   "name": "Chart",
+   "filePath": "components/Chart.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "fg2yg3e8p7g3",
+   "moduleId": "components/Chart.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2etxkswscbjoe"
+   },
+   "renderTree": [
+    {
+     "tag": "svg",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "ext:next/dynamic": {
+   "id": "ext:next/dynamic",
+   "kind": "external",
+   "name": "next/dynamic",
+   "filePath": "next/dynamic"
+  },
+  "ext:next/link": {
+   "id": "ext:next/link",
+   "kind": "external",
+   "name": "next/link",
+   "filePath": "next/link"
+  },
+  "middleware.ts": {
+   "id": "middleware.ts",
+   "kind": "module",
+   "name": "middleware.ts",
+   "filePath": "middleware.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1dsijfcqyh349",
+   "lines": 1,
+   "nextRole": "middleware",
+   "moduleType": "server"
+  },
+  "middleware.ts#middleware": {
+   "id": "middleware.ts#middleware",
+   "kind": "function",
+   "name": "middleware",
+   "filePath": "middleware.ts",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "2y4icdjlfnbvm",
+   "moduleId": "middleware.ts",
+   "exported": true,
+   "exportNames": [
+    "middleware"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "server"
+  },
+  "pages/_app.tsx": {
+   "id": "pages/_app.tsx",
+   "kind": "module",
+   "name": "_app.tsx",
+   "filePath": "pages/_app.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2nmwadygqhqes",
+   "lines": 1,
+   "nextRole": "layout",
+   "moduleType": "client"
+  },
+  "pages/_app.tsx#App": {
+   "id": "pages/_app.tsx#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "pages/_app.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "1jrn64sxbuu2z",
+   "moduleId": "pages/_app.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "layout",
+   "props": [
+    {
+     "name": "Component",
+     "type": "() => unknown",
+     "optional": false,
+     "written": "() => unknown"
+    },
+    {
+     "name": "pageProps",
+     "type": "object",
+     "optional": false,
+     "written": "object"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ Component, pageProps }",
+      "type": "{ Component: () => unknown; pageProps: object }",
+      "written": "{ Component: () => unknown; pageProps: object }",
+      "optional": false
+     }
+    ],
+    "returnHash": "1g91cad4y7nl5"
+   },
+   "renderTree": [
+    {
+     "tag": "Component",
+     "native": false,
+     "props": [
+      {
+       "name": "...pageProps",
+       "isSpread": true
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 113
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "pages/404.tsx": {
+   "id": "pages/404.tsx",
+   "kind": "module",
+   "name": "404.tsx",
+   "filePath": "pages/404.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2lmp9c8dmaa7q",
+   "lines": 1,
+   "nextRole": "error",
+   "moduleType": "client"
+  },
+  "pages/404.tsx#NF": {
+   "id": "pages/404.tsx#NF",
+   "kind": "component",
+   "name": "NF",
+   "filePath": "pages/404.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "lmfdlx34yp8z",
+   "moduleId": "pages/404.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "error",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 39
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "pages/about.tsx": {
+   "id": "pages/about.tsx",
+   "kind": "module",
+   "name": "about.tsx",
+   "filePath": "pages/about.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "6u60rz31k55m",
+   "lines": 1,
+   "nextRole": "page",
+   "moduleType": "client"
+  },
+  "pages/about.tsx#About": {
+   "id": "pages/about.tsx#About",
+   "kind": "component",
+   "name": "About",
+   "filePath": "pages/about.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2lo5lc9wi66n0",
+   "moduleId": "pages/about.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "pages/api/hello.ts": {
+   "id": "pages/api/hello.ts",
+   "kind": "module",
+   "name": "hello.ts",
+   "filePath": "pages/api/hello.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "39nruxjfrsr8z",
+   "lines": 1,
+   "nextRole": "api",
+   "moduleType": "server"
+  },
+  "pages/api/hello.ts#handler": {
+   "id": "pages/api/hello.ts#handler",
+   "kind": "function",
+   "name": "handler",
+   "filePath": "pages/api/hello.ts",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "xb3cbt1i8mm5",
+   "moduleId": "pages/api/hello.ts",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "api",
+   "signature": {
+    "params": [],
+    "returnHash": "3ly0sy5i6gj3n"
+   },
+   "moduleType": "server"
+  },
+  "pages/index.tsx": {
+   "id": "pages/index.tsx",
+   "kind": "module",
+   "name": "index.tsx",
+   "filePath": "pages/index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3notmx4b29j9y",
+   "lines": 4,
+   "nextRole": "page",
+   "moduleType": "client"
+  },
+  "pages/index.tsx#Home": {
+   "id": "pages/index.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "pages/index.tsx",
+   "loc": {
+    "line": 4,
+    "col": 25
+   },
+   "endLine": 4,
+   "hash": "g6qytfp2i60i",
+   "moduleId": "pages/index.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "22qd1bihil8d3"
+   },
+   "renderTree": [
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 41
+     },
+     "children": [
+      {
+       "tag": "Link",
+       "native": false,
+       "targetId": "ext:next/link",
+       "props": [
+        {
+         "name": "href",
+         "value": "\"/about\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 4,
+        "col": 47
+       },
+       "children": []
+      },
+      {
+       "tag": "Chart",
+       "native": false,
+       "targetId": "components/Chart.tsx#Chart",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 4,
+        "col": 79
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "components/Chart.tsx",
+   "to": "components/Chart.tsx#Chart",
+   "kind": "declares"
+  },
+  {
+   "from": "middleware.ts",
+   "to": "middleware.ts#middleware",
+   "kind": "declares"
+  },
+  {
+   "from": "pages/404.tsx",
+   "to": "pages/404.tsx#NF",
+   "kind": "declares"
+  },
+  {
+   "from": "pages/_app.tsx",
+   "to": "pages/_app.tsx#App",
+   "kind": "declares"
+  },
+  {
+   "from": "pages/about.tsx",
+   "to": "pages/about.tsx#About",
+   "kind": "declares"
+  },
+  {
+   "from": "pages/api/hello.ts",
+   "to": "pages/api/hello.ts#handler",
+   "kind": "declares"
+  },
+  {
+   "from": "pages/index.tsx",
+   "to": "ext:next/link",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Link"
+   ]
+  },
+  {
+   "from": "pages/index.tsx",
+   "to": "ext:next/dynamic",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as dynamic"
+   ]
+  },
+  {
+   "from": "pages/index.tsx",
+   "to": "components/Chart.tsx",
+   "kind": "imports",
+   "importType": "next-dynamic",
+   "specifiers": [
+    "default as Chart"
+   ]
+  },
+  {
+   "from": "pages/index.tsx",
+   "to": "pages/index.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "pages/index.tsx#Home",
+   "to": "ext:next/link",
+   "kind": "renders",
+   "specifiers": [
+    "default"
+   ]
+  },
+  {
+   "from": "pages/index.tsx#Home",
+   "to": "components/Chart.tsx#Chart",
+   "kind": "renders"
+  }
+ ]
+}

@@ -108,10 +108,11 @@ export function isBlockedAddress(ip: string): boolean {
   const embedded = () => v4Blocked(g[6]! * 65536 + g[7]!);
   if (zero(0, 6)) return true; // ::/96 (incl. :: and ::1, IPv4-compatible)
   if (zero(0, 5) && g[5] === 0xffff) return embedded(); // ::ffff:0:0/96
+  if (zero(0, 4) && g[4] === 0xffff && g[5] === 0) return embedded(); // ::ffff:0:0:0/96 (IPv4-translated)
   if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return embedded(); // 64:ff9b::/96
   if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return true; // 64:ff9b:1::/48
   if (g[0] === 0x100 && zero(1, 4)) return true; // 100::/64
-  if (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8)) return true; // Teredo 2001::/32, 2001:db8::/32
+  if (g[0] === 0x2001 && (g[1]! < 0x200 || g[1] === 0xdb8)) return true; // 2001::/23 (IETF protocol assignments, Teredo, ORCHID), 2001:db8::/32
   if (g[0] === 0x2002) return true; // 6to4
   if ((g[0]! & 0xfe00) === 0xfc00) return true; // fc00::/7
   if ((g[0]! & 0xffc0) === 0xfe80) return true; // fe80::/10
@@ -235,7 +236,8 @@ export async function pluginFetch(plugin: FetchPlugin, raw: unknown, deps: NetDe
     if (name in a.headers) return no("invalid", `The ${name} header is the secret's: the plugin can't set it too`);
     const value = await secretOf(s);
     if (value === null) return no("no_secret", `${s.label} isn't set`);
-    const headerValue = (s.format ?? "{secret}").replace("{secret}", value);
+    // a function replacement: `$&`, `$'`, `` $` `` and `$$` in a token are kept as they are
+    const headerValue = (s.format ?? "{secret}").replace("{secret}", () => value);
     headers[name] = headerValue;
     forms = secretForms(value, headerValue);
   }

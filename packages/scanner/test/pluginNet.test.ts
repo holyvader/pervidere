@@ -74,7 +74,7 @@ describe("links (A1)", () => {
 });
 
 describe("IP ranges (§7.3 + A6)", () => {
-  test.each(["0.1.2.3", "10.0.0.5", "100.64.0.1", "100.127.255.255", "127.0.0.1", "169.254.169.254", "172.16.0.1", "172.31.255.255", "192.0.0.1", "192.0.2.1", "192.88.99.1", "192.168.1.1", "198.18.0.1", "198.19.255.255", "198.51.100.1", "203.0.113.9", "224.0.0.1", "239.1.1.1", "240.0.0.1", "255.255.255.255", "::", "::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:7f00:1", "64:ff9b::a00:1", "64:ff9b::7f00:1", "::127.0.0.1", "::7f00:1", "2002:c000:0201::1", "2001::1", "2001:0:4136:e378::1", "64:ff9b:1::1", "100::1", "2001:db8::1", "fc00::1", "fd12:3456::1", "fe80::1", "fe80::1%eth0", "ff02::1", "not-an-ip", "1.2.3", "::ffff:999.1.1.1"])("blocked %p", (ip) => {
+  test.each(["0.1.2.3", "10.0.0.5", "100.64.0.1", "100.127.255.255", "127.0.0.1", "169.254.169.254", "172.16.0.1", "172.31.255.255", "192.0.0.1", "192.0.2.1", "192.88.99.1", "192.168.1.1", "198.18.0.1", "198.19.255.255", "198.51.100.1", "203.0.113.9", "224.0.0.1", "239.1.1.1", "240.0.0.1", "255.255.255.255", "::", "::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:7f00:1", "64:ff9b::a00:1", "64:ff9b::7f00:1", "::127.0.0.1", "::7f00:1", "2002:c000:0201::1", "2001::1", "2001:0:4136:e378::1", "64:ff9b:1::1", "100::1", "2001:db8::1", "fc00::1", "fd12:3456::1", "fe80::1", "fe80::1%eth0", "ff02::1", "not-an-ip", "1.2.3", "::ffff:999.1.1.1", "::ffff:0:7f00:1", "::ffff:0:a00:1", "2001:10::1", "2001:20::1", "2001:1ff::1"])("blocked %p", (ip) => {
     expect(isBlockedAddress(ip)).toBe(true);
   });
   test.each(["93.184.216.10", "8.8.8.8", "172.32.0.1", "100.128.0.1", "198.20.0.1", "::ffff:93.184.216.10", "64:ff9b::808:808", "2606:4700::1111", "2a00:1450:4001::1"])("allowed %p", (ip) => {
@@ -184,6 +184,15 @@ describe("secrets in the pipeline (F3.3–F3.6, A2, A5)", () => {
     expect(r.status).toBe(200);
     const e = await pluginFetch(plugin, { url: "https://echo.test/", secret: "token" }, world().deps, async () => "abc123");
     expect(JSON.parse(e.body).headers.authorization).toBe("[secret]");
+  });
+  test("code review S2: `$` patterns in the value are sent as they are (no replace() specials)", async () => {
+    for (const v of ["ab$'cd$&ef", "x$`y", "p$$q", "$1$<n>"]) {
+      const w = fakeNet();
+      let sent: Record<string, string> = {};
+      const deps: NetDeps = { resolve: w.deps.resolve, transport: (r) => ((sent = r.headers), w.deps.transport(r)) };
+      await pluginFetch(plugin, { url: "https://echo.test/", secret: "token" }, deps, async () => v);
+      expect(sent.authorization).toBe(`Bearer ${v}`);
+    }
   });
   test("F3.4 a declared network host outside the secret's hosts → denied, nothing sent", async () => {
     const w = world();

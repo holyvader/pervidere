@@ -9,10 +9,11 @@ import { editorLanguage } from "./editorThemes.ts";
 import { userBusy } from "./followClaude.ts";
 import { type ActiveEditor, allowNotice, type EditorAdapter, invokeCommand, LIMITS, noticeTiming, sendEvent, startPlugin, statusDelay, stopPlugin } from "./pluginHost.ts";
 import { assignLanguages, languageEvents, type LanguageInput, setPluginLanguages } from "./pluginLanguages.ts";
-import { type Consent, type Consents, dropTimers, langKey, PARSING_CLEAR_MS, PARSING_KEY, pluginLanguageInputs, pluginState, type PluginStateName, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
+import { type Consent, type Consents, consentHosts, dropTimers, langKey, PARSING_CLEAR_MS, PARSING_KEY, pluginLanguageInputs, pluginState, type PluginStateName, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { onLeave } from "./storage.ts";
 import { parseSnippets, setPluginSnippets, type SnippetDef } from "./pluginSnippets.ts";
+import { forgetRuntime, shownTicketArg, startBridge, v2Ctx } from "./pluginBridge.ts";
 
 /*
  * Plugins in the viewer (F1–F8): the list from /api/plugins, the user's consents (`rae.plugins`),
@@ -231,6 +232,7 @@ async function start(info: PluginInfo) {
         editorChanged();
       },
       storage: storageOf(info.id),
+      ...v2Ctx(info),
     },
     onRunning: () => set((s) => ({ runtime: { ...s.runtime, [info.id]: { status: "running" } } })),
     onFailed: (reason) => markFailed(info, reason),
@@ -251,6 +253,7 @@ function markFailed(info: PluginInfo, reason: string) {
 
 function stopRuntime(id: string) {
   stopPlugin(id);
+  forgetRuntime(id);
   dropTimers(statusTimers, id);
   watching.delete(id);
   startedFor.delete(id);
@@ -353,7 +356,7 @@ export function setOn(id: string, on: boolean, shown?: PluginInfo): boolean {
   }
   const seen = shown ?? info;
   if (!seen.manifest || seen.integrity !== info.integrity) return false;
-  const consent: Consent = { on: true, integrity: seen.integrity, permissions: [...(seen.manifest.permissions ?? [])] };
+  const consent: Consent = { on: true, integrity: seen.integrity, permissions: [...(seen.manifest.permissions ?? [])], hosts: consentHosts(seen.manifest) };
   failedOnce.delete(id);
   set((s) => ({ runtime: Object.fromEntries(Object.entries(s.runtime).filter(([k]) => k !== id)) }));
   saveConsents({ ...c, [id]: consent });
@@ -422,7 +425,7 @@ export function resume() {
 export function pluginCommands(): { id: string; label: string; detail: string; run: () => void }[] {
   return plugins()
     .filter(running)
-    .flatMap((p) => (p.manifest!.contributes?.commands ?? []).map((c) => ({ id: `plugin.${p.id}.${c.id}`, label: `${p.manifest!.name}: ${c.title}`, detail: "plugin", run: () => invokeCommand(p.id, c.id, true) })));
+    .flatMap((p) => (p.manifest!.contributes?.commands ?? []).map((c) => ({ id: `plugin.${p.id}.${c.id}`, label: `${p.manifest!.name}: ${c.title}`, detail: "plugin", run: () => invokeCommand(p.id, c.id, true, shownTicketArg(p.id)) })));
 }
 
 /** The running plugins' editor menu entries that apply to a file (D11). */
@@ -476,6 +479,7 @@ onLeave(() => {
 /** Called once from main.tsx (A3): the crash-loop checks, then the list once the app is idle. */
 export function startPlugins() {
   if (loaded) return;
+  startBridge();
   if (shouldPauseCode(readSetting<unknown>(STARTING_KEY, null))) {
     set({ paused: true });
     appNotify("Plugins with code were paused because the app closed while starting them.");

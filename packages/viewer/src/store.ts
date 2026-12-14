@@ -86,7 +86,14 @@ export interface ScanState {
 
 /** The diff view: nothing marked, the overlay (colours, ghosts), or the overlay plus the selection's changed lines. */
 export type DiffMode = "off" | "overlay" | "code";
-export type TreeView = "project" | "diff" | "search";
+export type TreeView = "project" | "diff" | "search" | `plugin:${string}`;
+/** The plugin workspace (design §18): a `tabs` plugin view replacing the main area, and what to go back to. */
+export interface PluginSpace {
+  /** `plugin:<pluginId>/<viewId>` */
+  view: `plugin:${string}`;
+  back: { treeView: TreeView; treeOpen: boolean };
+}
+export const isPluginTreeView = (v: TreeView): v is `plugin:${string}` => v.startsWith("plugin:");
 /** What fills the middle: the diagram, or one entry point's render tree — as a stack (an icicle) or as a tree. */
 export type ViewMode = "diagram" | "calls" | "tree" | "code" | "preview";
 /** The views that can sit beside the main one. */
@@ -166,6 +173,8 @@ interface ExplorerState {
   treeWidth: number;
   /** What the left panel shows, picked in its activity bar: the project's files, or the diff's changes. */
   treeView: TreeView;
+  /** The plugin workspace, while a `tabs` plugin view replaces the main area (never named "workspace": lib/workspace.ts is the comparisons'). */
+  pluginSpace: PluginSpace | null;
   /** The main view (the toolbar's View menu): the diagram or the render stack. */
   viewMode: ViewMode;
   /** A second view shown beside the main one (VS Code's editor groups across views): Code or the live preview. */
@@ -299,6 +308,10 @@ interface ExplorerState {
   /** Shows that view on the left (opening the panel); the diff view turns the diagram's diff overlay on. */
   setTreeView: (view: TreeView) => void;
   setViewMode: (mode: ViewMode) => void;
+  /** Enters the plugin workspace for a `tabs` view (another one switches; `back` stays the built-in state). */
+  enterPluginSpace: (view: `plugin:${string}`) => void;
+  /** Leaves it: the side panel goes back to what it was (unless the caller shows another view next). */
+  leavePluginSpace: (restore?: boolean) => void;
   /** Shows a view beside the main one (`undefined` closes it); the main view moves off it when it's the same. */
   setBeside: (view: BesideView | undefined) => void;
   /** Goes to a place in the render stack (an entry point, a block zoomed into): a step Back returns from. */
@@ -426,6 +439,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     treeOpen: readSetting(KEYS.treeOpen, true),
     treeWidth: readSetting(KEYS.treeWidth, TREE_WIDTH),
     treeView: "project",
+    pluginSpace: null,
     // a view no longer offered (the ledger, 0.1.38) reads as the diagram
     // the render stack (until 0.1.41) became the call tree; a view no longer offered reads as the diagram
     beside: ((b) => (b === "code" || b === "preview" ? b : undefined))(readSetting<string | null>(KEYS.beside, null)),
@@ -474,7 +488,10 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       if (get().snapshot?.rootDir !== snapshot.rootDir) set({ stackPlace: { path: [] }, stackPast: [], stackFuture: [] });
       // a comparison opens on its changes; back on a plain project, its files
       const comparing = isComparison(snapshot);
-      if (comparing !== (!!get().snapshot && isComparison(get().snapshot!))) set({ treeView: comparing ? "diff" : "project" });
+      if (comparing !== (!!get().snapshot && isComparison(get().snapshot!))) {
+        if (get().pluginSpace) get().leavePluginSpace(false);
+        set({ treeView: comparing ? "diff" : "project" });
+      }
       set({
         snapshot,
         snapshotName: name,
@@ -764,11 +781,27 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     inspect: (id) => set({ inspectedId: id }),
 
     setTreeOpen: (open) => {
-      writeSetting(KEYS.treeOpen, open);
+      // in the plugin workspace the fold is the workspace's own (the outside value comes back on leave)
+      if (!get().pluginSpace) writeSetting(KEYS.treeOpen, open);
       set({ treeOpen: open });
     },
 
+    enterPluginSpace: (view) => {
+      const s = get();
+      const back = s.pluginSpace?.back ?? { treeView: s.treeView, treeOpen: s.treeOpen };
+      set({ pluginSpace: { view, back }, treeView: view });
+      if (!get().treeOpen) set({ treeOpen: true });
+    },
+    leavePluginSpace: (restore = true) => {
+      const ps = get().pluginSpace;
+      if (!ps) return;
+      set({ pluginSpace: null, ...(restore ? { treeView: ps.back.treeView, treeOpen: ps.back.treeOpen } : { treeOpen: ps.back.treeOpen }) });
+      if (!restore && isPluginTreeView(get().treeView)) set({ treeView: ps.back.treeView });
+    },
+
     setViewMode: (mode) => {
+      // anything that asks for a built-in view leaves the plugin workspace (design §18), even the same mode
+      get().leavePluginSpace();
       const from = get().viewMode;
       writeSetting(KEYS.viewMode, mode);
       set({ viewMode: mode });
@@ -792,6 +825,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       if (isStackView(mode)) set((s) => ({ stackPlace: { ...s.stackPlace, shown: s.inspectedId ?? s.selectedId } }));
     },
     setBeside: (view) => {
+      get().leavePluginSpace();
       const { viewMode } = get();
       writeSetting(KEYS.beside, view ?? null);
       set({ beside: view });
@@ -839,6 +873,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     },
 
     setTreeView: (view) => {
+      if (!isPluginTreeView(view)) get().leavePluginSpace(false);
       set({ treeView: view });
       if (!get().treeOpen) get().setTreeOpen(true);
       if (view === "diff" && get().snapshot && isComparison(get().snapshot!) && !get().diffOverlay) get().setDiffMode("overlay");

@@ -1,11 +1,14 @@
 import { openSearch } from "./codeEditor.ts";
-import { type TreeView, useExplorer } from "../store.ts";
+import { isPluginTreeView, type TreeView, useExplorer } from "../store.ts";
 
 /* The side panel's views (the activity bar, ⌘⇧E / ⌘⇧F / ⌃⇧G): picking one, and the Search view's field. */
 
 /** Shows a side view; its own icon (or key) again folds the side panel away. Search focuses its field. */
-export function pickSideView(v: TreeView) {
+export function pickSideView(v: TreeView, workspace = false) {
   const s = useExplorer.getState();
+  // a plugin's `tabs` view (design §18): enters the plugin workspace; its item again leaves it
+  if (workspace && isPluginTreeView(v)) return s.pluginSpace?.view === v ? s.leavePluginSpace() : s.enterPluginSpace(v);
+  if (s.pluginSpace) s.leavePluginSpace(false);
   if (v === s.treeView && s.treeOpen) return s.setTreeOpen(false);
   s.setTreeView(v);
   if (v === "search") focusSideSearch();

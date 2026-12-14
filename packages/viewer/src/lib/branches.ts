@@ -1,5 +1,5 @@
 import type { SelectOption } from "@rae/design-system";
-import type { GitOverview } from "@rae/schema";
+import type { GitOverview, GitRepo } from "@rae/schema";
 
 /** A branch name's kind of work: `feat/login` → `feat/`, `origin/fix/x` → `fix/` (none for `main`). */
 export const branchPrefix = (name: string, remote?: boolean): string | undefined => {
@@ -83,3 +83,14 @@ export const remoteLabel = (url: string) =>
     .replace(/^[^@/]+@/, "")
     .replace(/^([^/:]+):(?!\d)/, "$1/")
     .replace(/\.git$/, "");
+
+/**
+ * Whether git status (asked on focus, on writes and every few seconds) shows another checkout than
+ * the toolbar's overview (asked per snapshot): a `git switch` made in a terminal changes no file, so
+ * no rescan follows; the toolbar asks again when this is true. Unknown on either side: not moved.
+ */
+export function checkoutMoved(shown: GitRepo | null | undefined, status: GitRepo | null | undefined): boolean {
+  if (shown === undefined || status === undefined) return false;
+  if (!shown || !status) return shown !== status;
+  return shown.branch !== status.branch || shown.head !== status.head;
+}

@@ -10,7 +10,8 @@ import { fetchGit, fetchGitRequests, gitAction, type ScanSettings } from "../../
 import { RevertDialog } from "./RevertDialog.tsx";
 import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
-import { branchOptions, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
+import { branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
+import { useGitStatus } from "../../lib/gitStatus.ts";
 import { openView, read, type View } from "../../lib/projects.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
@@ -61,9 +62,19 @@ export function GitControls() {
   const [loaded, setLoaded] = useState<{ dir: string; git: GitOverview }>();
   const git = loaded?.dir === dir ? loaded?.git : undefined;
   const gitTick = usePluginUi((s) => s.gitTick);
+  // git status of this project (refreshed on focus and every few seconds): a checkout made outside
+  // the app shows there first, and the chips follow it (fix round 1)
+  const statusRepo = useGitStatus((s) => (dir && s.dir === dir && s.status ? s.status.repo : undefined));
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    if (git && checkoutMoved(git.repo, statusRepo)) setMoved((n) => n + 1);
+    // only a new status asks again (an overview that still disagrees waits for the next one)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusRepo?.branch, statusRepo?.head, statusRepo === null]);
 
-  // the open project's repo, asked again with each snapshot (the branch may have changed) and after
-  // the app changed the branch (a plugin's Create branch, an unlinked ticket)
+  // the open project's repo, asked again with each snapshot (the branch may have changed), after
+  // the app changed the branch (a plugin's Create branch, an unlinked ticket) and after git status
+  // showed another checkout
   useEffect(() => {
     if (!dir) return;
     let live = true;
@@ -73,7 +84,7 @@ export function GitControls() {
     return () => {
       live = false;
     };
-  }, [dir, snapshotName, gitTick]);
+  }, [dir, snapshotName, gitTick, moved]);
   useEffect(() => {
     if (loaded) setGitOverview(loaded.dir, loaded.git);
   }, [loaded]);

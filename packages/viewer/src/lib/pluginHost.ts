@@ -70,7 +70,7 @@ var rae = Object.freeze({
   }),
   storage: Object.freeze({ get: function (k) { return call("storage.get", [k]); }, set: function (k, v) { return call("storage.set", [k, v]); } }),
   net: Object.freeze({ fetch: function (url, init) { return call("net.fetch", [url, init === undefined ? {} : init]); } }),
-  secrets: Object.freeze({ has: function (id) { return call("secrets.has", [id]); }, host: function (id) { return call("secrets.host", [id]); }, request: function (id) { return call("secrets.request", [id]); }, onDidChange: function (l) { secretListeners.push(l); return call("secrets.onDidChange", []); } }),
+  secrets: Object.freeze({ has: function (id) { return call("secrets.has", [id]); }, host: function (id) { return call("secrets.host", [id]); }, request: function (id) { return call("secrets.request", [id]); }, onDidChange: function (l) { var p = call("secrets.onDidChange", []); p.then(function () { secretListeners.push(l); }, function () {}); return p; } }),
   views: Object.freeze({
     set: function (id, state) { return call("views.set", [id, state]); },
     filters: function (id) { return call("views.filters", [id]); },

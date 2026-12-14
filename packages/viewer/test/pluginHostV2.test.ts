@@ -74,6 +74,35 @@ describe("secrets (F3.11, A9)", () => {
     expect(p).toContain('call("secrets.onDidChange", [])');
     expect(p).toContain('m.name === "secrets"');
   });
+  test("impl review N6 a refused onDidChange is no unhandled rejection in the worker, and its listener never runs", async () => {
+    const fake: Record<string, any> = {};
+    new Function("self", prelude({ id: "x", version: "1" }))(fake);
+    const port: Record<string, any> = {
+      postMessage: (m: { t: string; n: number; method: string }) => {
+        if (m.t !== "call") return;
+        const allowed = m.method !== "secrets.onDidChange";
+        queueMicrotask(() => port.onmessage({ data: allowed ? { t: "result", n: m.n, ok: true } : { t: "result", n: m.n, ok: false, error: { code: "denied", message: "Needs the secrets permission" } } }));
+      },
+    };
+    fake.onmessage({ ports: [port] });
+    const unhandled: unknown[] = [];
+    const on = (e: unknown) => void unhandled.push(e);
+    process.on("unhandledRejection", on);
+    try {
+      let heard = 0;
+      // the plugin doesn't catch it
+      void fake.rae.secrets.onDidChange(() => void heard++);
+      await new Promise((r) => setTimeout(r, 10));
+      expect(unhandled).toEqual([]);
+      // a plugin that awaits still sees the refusal
+      await expect(fake.rae.secrets.onDidChange(() => void heard++)).rejects.toMatchObject({ code: "denied" });
+      port.onmessage({ data: { t: "event", name: "secrets", data: { name: "api-key" } } });
+      await new Promise((r) => setTimeout(r, 5));
+      expect(heard).toBe(0);
+    } finally {
+      process.off("unhandledRejection", on);
+    }
+  });
   test("request only inside a user's command; the first dialog consumes the window", async () => {
     expect(await code(hostCall(ctx({ user: false }).c, "secrets.request", ["api-key"]))).toBe("denied");
     const { c, log } = ctx();

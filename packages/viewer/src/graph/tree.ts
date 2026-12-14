@@ -21,10 +21,16 @@ export interface TreeNode {
   id?: string;
   /** A declaration standing for its whole file (merged scan): it sits where the file would, and its path matches. */
   file?: boolean;
+  /** A project file the scan didn't model (a README, `.gitignore`, a YAML config, an image): no `id`, opened by its path. */
+  plain?: boolean;
   children: TreeNode[];
 }
 
-export function buildTree(s: Snapshot, filter: LibraryFilter): TreeNode[] {
+/** The key of a file row the scan didn't model (`plain`): its path. */
+export const plainFileKey = (path: string) => `file:${path}`;
+
+/** `files`: every file of the project (lib/projectFiles.ts); those the scan didn't model are listed too, as `plain` rows. */
+export function buildTree(s: Snapshot, filter: LibraryFilter, files?: readonly string[]): TreeNode[] {
   const root: TreeNode = { key: "dir:", kind: "folder", name: "", path: "", children: [] };
   const folders = new Map<string, TreeNode>([["", root]]);
   const folderFor = (dir: string): TreeNode => {
@@ -49,6 +55,8 @@ export function buildTree(s: Snapshot, filter: LibraryFilter): TreeNode[] {
       declsOf.set(n.moduleId, list);
     }
   }
+  // the files listed (a file with its declarations, or merged into one), so a plain row isn't added twice
+  const listed = new Set<string>();
   for (const n of Object.values(s.nodes)) {
     // (a stylesheet or JSON file the Code view opens is listed whatever the diagram's asset setting)
     if ((n.kind !== "module" && !n.file) || (isFiltered(n, filter) && !(n.asset && opensInCode(n)))) continue;
@@ -57,8 +65,16 @@ export function buildTree(s: Snapshot, filter: LibraryFilter): TreeNode[] {
     const slash = n.filePath.lastIndexOf("/");
     const parent = slash < 0 ? root : folderFor(n.filePath.slice(0, slash));
     const decls = (declsOf.get(n.id) ?? []).sort((a, b) => (s.nodes[a.id!]?.loc?.line ?? 0) - (s.nodes[b.id!]?.loc?.line ?? 0));
+    listed.add(n.filePath);
     if (n.file) parent.children.push({ key: n.id, kind: "decl", name: n.name, path: n.filePath, id: n.id, file: true, children: [] });
     else parent.children.push({ key: n.id, kind: "file", name: n.name, path: n.filePath, id: n.id, children: decls });
+  }
+  for (const f of files ?? []) {
+    if (listed.has(f) || !insideProject(f)) continue;
+    listed.add(f);
+    const slash = f.lastIndexOf("/");
+    const parent = slash < 0 ? root : folderFor(f.slice(0, slash));
+    parent.children.push({ key: plainFileKey(f), kind: "file", name: f.slice(slash + 1), path: f, plain: true, children: [] });
   }
 
   const compress = (node: TreeNode): TreeNode => {

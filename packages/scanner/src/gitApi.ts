@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@rae/schema";
 import { type HostTool, listViaGh, listViaGlab, remoteRepo, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolStatus } from "./hostCli.ts";
@@ -269,36 +269,61 @@ export function parseDiffRequest(raw: unknown): ScanDiffRequest | undefined {
 /** Most of a file sent for a code diff (bigger ones are cut, and say so). */
 const SOURCE_MAX = 2 * 1024 * 1024;
 
-/**
- * A file's text at a commit (`git show <sha>:<path>`), or in the working tree (`sha` = "worktree"),
- * for the viewer's code diff and code view. Outside a repository, the working tree only. `file` is relative to the scanned folder `dir` (it may climb out of it,
- * like a workspace package's `../../packages/ui/x.tsx`) but must stay inside the repo.
- */
-/** What the code view and code diff read from the working tree: source and style files, nothing hidden. */
+/** Source-like files, nothing hidden: what quick open lists of a plugin language's files the project doesn't import. */
 const READABLE = /\.(?:[cm]?[jt]sx?|json|css|scss|sass|less|svg|md|mdx|vue|svelte|astro|graphql|gql)$/i;
 /** A hidden file or folder on the way (`.env`, `.ssh/`); `.` and `..` are left to the containment check. */
 const HIDDEN_SEGMENT = /(?:^|[\\/])\.(?!\.?(?:[\\/]|$))/;
-
 /**
- * A working-tree file under `root`, read only if it is a source file (`READABLE`), no folder on the
- * way is hidden (`.ssh`, `.env`…), and its real path (symlinks resolved) stays inside `root`'s.
+ * Folders the code view never reads in, whatever the file: git's own store, and credential folders
+ * (a project scanned from the home folder). Everything else in the project opens, as an IDE's would.
  */
+const NEVER_READ = new Set([".git", ".ssh", ".gnupg", ".aws"]);
+
 /** Whether the code view may read this working-tree file at all (its extension, no hidden folder). */
 export const isReadableSource = (file: string): boolean => READABLE.test(file) && !HIDDEN_SEGMENT.test(file);
+/** Whether the code view may open this project file (any file, dotfiles too, but nothing in `NEVER_READ`). */
+export const isOpenableFile = (file: string): boolean => !!file && !file.split(/[\\/]/).some((part) => NEVER_READ.has(part));
 
-function readWorktree(root: string, file: string): { text: string; truncated?: boolean; missing?: boolean } | { error: string } {
-  if (!isReadableSource(file)) return { error: "Not a source file" };
+/** How much of a file is looked at to tell binary from text (git's own rule: a NUL byte in it). */
+const BINARY_SNIFF = 8000;
+export const looksBinary = (bytes: Uint8Array): boolean => bytes.subarray(0, BINARY_SNIFF).includes(0);
+
+export type SourceRead = { text: string; truncated?: boolean; missing?: boolean; binary?: boolean; size?: number };
+
+/**
+ * A working-tree file under `root`, read only if no folder on the way is one never read (`.git`,
+ * `.ssh`…), and its real path (symlinks resolved) stays inside `root`'s. A binary file (an image, a
+ * font) isn't sent: `binary` and its size; a long one only its first `SOURCE_MAX`.
+ */
+function readWorktree(root: string, file: string): SourceRead | { error: string } {
+  if (!isOpenableFile(file)) return { error: "Not a file the code view opens" };
   const abs = resolve(root, file);
   if (!existsSync(abs)) return { text: "", missing: true };
   const realRoot = realpathSync(root);
   const real = realpathSync(abs);
   const rel = relative(realRoot, real);
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { error: "Outside the project folder" };
-  const text = readFileSync(real, "utf8");
-  return text.length > SOURCE_MAX ? { text: text.slice(0, SOURCE_MAX), truncated: true } : { text };
+  const st = statSync(real);
+  if (!st.isFile()) return { error: "Not a file" };
+  const fd = openSync(real, "r");
+  try {
+    const buf = Buffer.alloc(Math.min(st.size, SOURCE_MAX));
+    const n = readSync(fd, buf, 0, buf.length, 0);
+    const bytes = buf.subarray(0, n);
+    if (looksBinary(bytes)) return { text: "", binary: true, size: st.size };
+    const text = bytes.toString("utf8");
+    return st.size > SOURCE_MAX ? { text, truncated: true } : { text };
+  } finally {
+    closeSync(fd);
+  }
 }
 
-export async function gitSource(dir: string, sha: string, file: string): Promise<{ text: string; truncated?: boolean; missing?: boolean } | { error: string }> {
+/**
+ * A file's text at a commit (`git show <sha>:<path>`), or in the working tree (`sha` = "worktree"),
+ * for the viewer's code diff and code view. Outside a repository, the working tree only. `file` is relative to the scanned folder `dir` (it may climb out of it,
+ * like a workspace package's `../../packages/ui/x.tsx`) but must stay inside the repo.
+ */
+export async function gitSource(dir: string, sha: string, file: string): Promise<SourceRead | { error: string }> {
   if (sha !== "worktree" && !/^[0-9a-f]{40,64}$/.test(sha)) return { error: "Not a commit sha" };
   if (!file || file.includes("\0") || isAbsolute(file)) return { error: "Invalid file" };
   // (only the repo's folder is needed: found on disk, no git process, so a file opens at once)
@@ -326,6 +351,8 @@ export async function gitSource(dir: string, sha: string, file: string): Promise
         throw e;
       });
       if (text === "\0missing") return { text: "", missing: true };
+      if (!isOpenableFile(rel)) return { error: "Not a file the code view opens" };
+      if (text.slice(0, BINARY_SNIFF).includes("\0")) return { text: "", binary: true, size: Buffer.byteLength(text) };
     }
     return text.length > SOURCE_MAX ? { text: text.slice(0, SOURCE_MAX), truncated: true } : { text };
   } catch (e) {

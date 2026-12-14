@@ -36,6 +36,7 @@ import { keyHint } from "../../lib/keymap.ts";
 import { copyText, groups, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
+import { editsAsCode } from "../../lib/codeFiles.ts";
 import { pluginMenuEntries } from "../../lib/plugins.ts";
 import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtensions, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
@@ -48,7 +49,7 @@ import { useExplorer } from "../../store.ts";
 import { ReadOnlyBadge, type ReadOnlyWhy } from "./ReadOnlyBadge.tsx";
 
 
-type Source = { key: string; text?: string; truncated?: boolean; missing?: boolean; error?: string; cached?: boolean };
+type Source = { key: string; text?: string; truncated?: boolean; missing?: boolean; binary?: boolean; size?: number; error?: string; cached?: boolean };
 
 /** The files read lately (root|sha|file → what the server sent), the last used last; a few dozen kept, none over 1 MB. */
 const readCache = new Map<string, Omit<Source, "key">>();
@@ -88,7 +89,7 @@ function useSource(snapshot: Snapshot, file: string | undefined, rev: string | u
     fetchSource(snapshot.rootDir, sha, file)
       .then((r) => {
         const cur = shownRef.current;
-        const same = !!cur && cur.key === key && !cur.error && cur.text === r.text && !!cur.truncated === !!r.truncated && !!cur.missing === !!r.missing;
+        const same = !!cur && cur.key === key && !cur.error && cur.text === r.text && !!cur.truncated === !!r.truncated && !!cur.missing === !!r.missing && !!cur.binary === !!r.binary;
         remember(cacheKey, same ? (readCache.get(cacheKey) ?? r) : r);
         if (!live) return;
         // the text shown (from the cache) is the disk's, and the editor's too: kept as it is, nothing
@@ -130,9 +131,10 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const original = useOriginal(snapshot, file, loaded?.text);
   const marks = useDiffMarks(snapshot, file, loaded?.text);
   const followScroll = useCodeFollow((s) => s.scrollTo === file);
-  const editable = checkerAnswers(snapshot);
-  // a plugin language on or off: `data-rae-lang` follows (F5)
+  // a plugin language on or off: `data-rae-lang` follows (F5), and whether the file edits
   useLanguagesVersion();
+  // (a file with no language here, a README or `.gitignore`: shown as text, read only)
+  const editable = checkerAnswers(snapshot) && editsAsCode(file);
 
   // one view per editor group
   useEffect(() => {
@@ -155,7 +157,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     let f = session.files.get(skey);
     const text = loaded?.text;
     const twin = session.files.get(stateKey(side === "left" ? "right" : "left", key));
-    if (!f && (text !== undefined || twin)) {
+    if (!f && !loaded?.binary && (text !== undefined || twin)) {
       // (stylesheets: read only for now)
       const readOnly = !editable || !!loaded?.truncated;
       // indentation: the project formatter's when known, else asked and set when it answers
@@ -379,7 +381,9 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
         ? `Couldn't read ${file}: ${loaded.error}`
         : loaded.missing
           ? `${file} isn't there in the ${sourceOf(snapshot).label}.`
-          : undefined
+          : loaded.binary
+            ? `${file} is a binary file (${formatBytes(loaded.size ?? 0)}): it can't be shown as text.`
+            : undefined
     : undefined;
   return (
     <div className="rae-codev__code" data-rae-lang={editorLanguage(file)} data-readonly={!editable || undefined} aria-label={`Code of ${file}`}>
@@ -397,6 +401,8 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   );
 }
 
+
+const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 /** Which original each file's editor state is diffed against (undefined: not a diff). */
 const merged = new WeakMap<object, string | undefined>();

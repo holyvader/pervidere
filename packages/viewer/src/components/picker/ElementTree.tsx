@@ -2,11 +2,12 @@ import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, 
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { buildTree, changesTree, openKeys, type TreeNode, visibleRows } from "../../graph/tree.ts";
-import { isStyleFile } from "../../lib/codeFiles.ts";
+import { editsAsCode, isStyleFile } from "../../lib/codeFiles.ts";
+import { useProjectFiles } from "../../lib/projectFiles.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
 import type { NodeKind } from "@rae/schema";
-import { KIND_META, nodeIcon, renderingLabel } from "../../lib/kinds.tsx";
+import { KIND_META, nodeIcon, plainFileIcon, renderingLabel } from "../../lib/kinds.tsx";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { setDragGhost, TREE_DRAG_TYPE } from "../../lib/treeDrag.ts";
 import "./picker.css";
@@ -130,14 +131,16 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const fileChanges = useMemo(() => new Map((changesOnly && snapshot?.diff?.files.map((f) => [f.path, f])) || []), [changesOnly, snapshot]);
   // a plugin language on or off changes which files open in Code (A17)
   const languages = useLanguagesVersion();
+  // the Files section lists every file of the project, the ones the scan didn't model too (a README, `.gitignore`)
+  const projectFiles = useProjectFiles(mode === "browse" && section === "files" ? snapshot : undefined)?.files;
   const roots = useMemo(() => {
     if (!snapshot || languages < 0) return [];
-    const built = buildTree(snapshot, filter.libraries);
+    const built = buildTree(snapshot, filter.libraries, projectFiles);
     const all = !section ? built : section === "files" ? built.filter((n) => n.kind !== "routes" && n.kind !== "libraries") : (built.find((n) => n.kind === section)?.children ?? []);
     if (!changesOnly || !snapshot.diff) return all;
     const d = snapshot.diff;
     return changesTree(all, (n) => !!n.id && (!!d.nodes[n.id] || ((n.kind === "file" || !!n.file) && fileChanges.has(n.path))));
-  }, [snapshot, filter, changesOnly, fileChanges, section, languages]);
+  }, [snapshot, filter, changesOnly, fileChanges, section, languages, projectFiles]);
   // the changes view starts with everything open (it's short); the full tree closed
   const [open, setOpen] = useState<Set<string>>(() => (changesOnly ? openKeys(roots) : new Set()));
   // rows closed by hand while filtering (a filter opens everything holding a match); a new filter starts over
@@ -310,7 +313,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
         {rows.map((r, i) => {
           const n = r.node;
           const node = n.id ? snapshot?.nodes[n.id] : undefined;
-          const Icon = n.kind === "folder" ? IconFolder : n.kind === "libraries" || n.kind === "package" ? IconLibrary : n.kind === "routes" ? KIND_META.route.icon : nodeIcon(node);
+          const Icon = n.kind === "folder" ? IconFolder : n.kind === "libraries" || n.kind === "package" ? IconLibrary : n.kind === "routes" ? KIND_META.route.icon : n.plain ? plainFileIcon(n.path) : nodeIcon(node);
           const tick = mode === "toggle" ? tickOf?.(n) : null;
           const note = inactive?.(n);
           const change = diffShown && n.id ? changeOf(snapshot, n.id) : undefined;
@@ -368,7 +371,8 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 })
               }
               onKeyDown={(e) => onRowKey(e, i)}
-              title={note && mode === "browse" ? `${n.path || n.name} — ${note}` : n.path || n.name}
+              data-plain={n.plain ? "" : undefined}
+              title={note && mode === "browse" ? `${n.path || n.name} — ${note}` : n.plain ? `${n.path} — not part of the scan: opens in Code${editsAsCode(n.path) ? "" : ", read only"}` : n.path || n.name}
             >
               <span
                 aria-hidden

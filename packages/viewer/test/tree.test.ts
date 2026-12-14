@@ -22,6 +22,19 @@ describe("libraries in the tree", () => {
   });
 });
 
+describe("every project file in the tree", () => {
+  test("files the scan didn't model are plain rows by their path, dotfiles too; a scanned file once", () => {
+    const s = snap([mod("src/a.ts")]);
+    const tree = buildTree(s, filter, ["src/a.ts", "README.md", ".gitignore", "src/notes.yml", "../outside.txt"]);
+    expect(names(tree)).toEqual([{ src: ["a.ts", "notes.yml"] }, ".gitignore", "README.md"]);
+    expect(tree.find((n) => n.name === ".gitignore")).toMatchObject({ kind: "file", key: "file:.gitignore", path: ".gitignore", plain: true });
+    expect(tree[0]!.children.find((n) => n.name === "a.ts")).toMatchObject({ id: "src/a.ts" });
+    expect(tree[0]!.children.find((n) => n.name === "a.ts")!.plain).toBeUndefined();
+    // the changes view keeps only changed elements: plain rows have none
+    expect(changesTree(tree, (n) => !!n.id)).toHaveLength(1);
+  });
+});
+
 describe("the changes tree", () => {
   test("only what changed, with the folders down to it, single-folder chains merged", () => {
     const s = snap([mod("src/lib/a.ts"), mod("src/lib/b.ts"), mod("src/ui/c.tsx"), mod("README.md")]);

@@ -1358,6 +1358,39 @@ async function projectFiles(root: string): Promise<string[]> {
   return out;
 }
 
+const TREE_MAX = 20_000;
+
+/**
+ * Every file of the project for the file tree: git's (tracked and untracked; what .gitignore ignores
+ * left out, so node_modules and build output usually), or a commit's (`rev`); outside a repository, a
+ * walk past the usual build folders (`SKIP_DIRS`), dotfiles listed. Never `.git` itself, nor the
+ * app's own `.explorer` (snapshots, caches).
+ */
+export async function treeFiles(root: string, rev?: string): Promise<{ files: string[]; truncated?: boolean; ignored: "gitignore" | "folders" }> {
+  const cap = (files: string[], ignored: "gitignore" | "folders") => ({ files: files.slice(0, TREE_MAX), ...(files.length > TREE_MAX ? { truncated: true } : {}), ignored });
+  try {
+    const args = rev ? ["ls-tree", "-r", "--name-only", "-z", rev] : ["ls-files", "-co", "--exclude-standard", "-z"];
+    const { stdout } = await promisify(execFile)("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 });
+    // (deleted but still tracked: listed by ls-files, gone from the disk)
+    const files = [...new Set(stdout.split("\0").filter(Boolean))].filter((f) => !f.startsWith(".explorer/") && (rev || existsSync(join(root, f))));
+    if (files.length || rev) return cap(files, "gitignore");
+  } catch {
+    // not a repo: walk it
+  }
+  const out: string[] = [];
+  const walk = (dir: string, rel: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (out.length > TREE_MAX) return;
+      const path = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        if (!SKIP_DIRS.has(e.name)) walk(join(dir, e.name), path);
+      } else if (e.isFile()) out.push(path);
+    }
+  };
+  walk(root, "");
+  return cap(out, "folders");
+}
+
 export interface SearchOptions {
   regex?: boolean;
   caseSensitive?: boolean;
@@ -1672,6 +1705,18 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     // only files the code view can then read (gitApi's list): others would open as empty tabs
     const all = (await projectFiles(resolve(root))).filter((f) => ext.some((e) => f.toLowerCase().endsWith(e)) && isReadableSource(f));
     return { status: 200, body: { files: all.slice(0, FILES_LIST_MAX), ...(all.length > FILES_LIST_MAX ? { truncated: true } : {}) } };
+  }
+  if (op === "tree") {
+    // every file of the project, for the file tree (scanned or not): the working tree's, or a commit's (`rev`)
+    if (!root) return { status: 400, body: { error: "path is required" } };
+    const rev = q.get("rev");
+    if (rev && !/^[0-9a-f]{40,64}$/.test(rev)) return { status: 400, body: { error: "rev must be a commit sha" } };
+    try {
+      if (!statSync(resolve(root)).isDirectory()) throw new Error();
+    } catch {
+      return { status: 400, body: { error: `Not a folder: ${root}` } };
+    }
+    return { status: 200, body: await treeFiles(resolve(root), rev ?? undefined) };
   }
   if (op === "problems") {
     // (answered on the buffer when there is one: problems while typing)

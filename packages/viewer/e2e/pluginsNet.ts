@@ -273,12 +273,18 @@ const link = space().locator("a.rae-pdoc__link").first();
 check((await link.innerText()).includes("Open in browser") && (await link.innerText()).includes("linear.app"), "F7.15 the link line reads Open in browser + linear.app");
 await link.click();
 check((await page.evaluate(() => (window as any).__opened as string[])).some((u) => u.startsWith("https://linear.app/acme/issue/ENG-101")), "F7.15 the link opens the ticket in a new browser tab (window.open), the app stays");
+// (a short window, so the fake ticket is taller than its scroll area)
+await page.setViewportSize({ width: 1500, height: 560 });
+await page.waitForTimeout(300);
 await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 400));
-check(await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 1)), "F7.15 scrolled: the compact bar shows");
+const stuckShown = await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 1));
+if (!stuckShown) console.log("DEBUG", await space().locator(".rae-pdoc__scroll").evaluate((el) => JSON.stringify({ top: el.scrollTop, h: el.scrollHeight, ch: el.clientHeight, s: el.querySelector(".rae-pdoc__fields + div")?.getBoundingClientRect().top, r: el.getBoundingClientRect().top })));
+check(stuckShown, "F7.15 scrolled: the compact bar shows");
 const stuck = await space().locator(".rae-pdoc__stuck").innerText();
 check(["Status", "In Progress", "Assignee", "Bart", "Priority", "High", "Author", "Dana Kim"].every((t) => stuck.includes(t)) && !stuck.includes("Labels") && !stuck.includes("Fix login redirect"), "F7.15 it holds Status, Assignee, Priority, Author only");
 await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
 check(await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 0)), "F7.15 back at the top: it's gone");
+await page.setViewportSize({ width: 1500, height: 920 });
 await shot("ticket");
 
 // tabs and restore (F7.14)

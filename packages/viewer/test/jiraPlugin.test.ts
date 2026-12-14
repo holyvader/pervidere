@@ -53,11 +53,12 @@ function run(opts: Opts = {}) {
   let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
   const key = { jira_tok_test: "test", nope: "nope", jira_tok_limited: "limited", jira_tok_captcha: "captcha", jira_tok_anon: "anon", jira_tok_nobrowse: "nobrowse" }[opts.token ?? "jira_tok_test"] ?? "other";
   const net = { inFlight: 0, peak: 0, busy: 0 };
-  const answer = async (url: string, init: { secret?: string; method?: string }): Promise<Res> => {
+  // `at`: the saved site when the request was sent (the host checks it then; the answer may come after a switch)
+  const answer = async (url: string, init: { secret?: string; method?: string }, at: string | null): Promise<Res> => {
     const u = new URL(url);
     calls.push(u);
     if (init.secret !== "api-token" || (init.method ?? "GET") !== "GET") throw { code: "invalid", message: "the plugin must send GET with its secret" };
-    if (u.hostname !== site) throw { code: "denied", message: `Not an allowed site: ${u.hostname}` };
+    if (u.hostname !== at) throw { code: "denied", message: `Not an allowed site: ${u.hostname}` };
     const o = opts.override?.(u);
     if (o && "throw" in o) throw o.throw;
     if (o) return o;
@@ -77,9 +78,10 @@ function run(opts: Opts = {}) {
         }
         net.inFlight++;
         net.peak = Math.max(net.peak, net.inFlight);
+        const at = site;
         try {
           await new Promise((r) => setTimeout(r, opts.delay ?? 0));
-          return await answer(url, init);
+          return await answer(url, init, at);
         } finally {
           net.inFlight--;
         }
@@ -230,6 +232,27 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     await p.handlers.get("branch")!({ row: "ACME-101" });
     expect(p.branches).toEqual([]);
     expect(p.notices).toEqual(["Pick an issue in the Jira view first."]);
+  });
+  test("impl review N4 a list still loading from the old site when a ticket opens on the new one: its rows are dropped, never shown with the new site's URLs", async () => {
+    const globex = (u: URL) => {
+      if (u.hostname !== "globex.atlassian.net") return undefined;
+      if (u.pathname === "/rest/api/3/myself") return res(200, { accountId: "acc-zed", displayName: "Zed Ito" });
+      if (u.pathname === "/rest/api/3/users/search") return res(200, []);
+      if (u.pathname === "/rest/api/3/search/jql") return res(200, { issues: [{ key: "GLX-1", fields: { summary: "Globex thing", status: { name: "To Do", statusCategory: { key: "new" } } } }] });
+      return undefined;
+    };
+    const p = run({ override: globex, delay: 20 });
+    await settle(100);
+    void p.handlers.get("refresh")!();
+    await settle(5);
+    p.switchSite("globex.atlassian.net");
+    // opening a ticket reads the site: the refresh in flight was asked of acme
+    await p.open("GLX-1").catch(() => undefined);
+    await settle(200);
+    const urls = p.states.flatMap((st) => (st.rows ?? []).flatMap((g: { children?: { label: string; url?: string }[] }) => (g.children ?? []).map((c) => `${c.label.split(" ")[0]} ${c.url}`)));
+    expect(urls.filter((u) => u.startsWith("ACME-") && u.includes("globex"))).toEqual([]);
+    expect(childLabels(p.last())).toEqual(["GLX-1 Globex thing"]);
+    expect(p.refused).toEqual([]);
   });
   test("fix round 1 a secret change from anywhere (Settings › Forget, Set…, Replace…) refreshes the view", async () => {
     const p = run();
@@ -540,6 +563,32 @@ describe("ADF → Markdown", () => {
     expect(html).toContain("---");
     const link = renderPluginMarkdown(await md(doc(p_(t("q", { type: "link", attrs: { href: "https://a.test/x?q=\\" } })))), ["a.test"]);
     expect(link).toMatch(/<a [^>]*href="https:\/\/a\.test\/x\?q=%5C"[^>]*>q<\/a>/);
+  });
+
+  test("impl review N3 a | inside a code span, a status or a link in a table cell keeps the row's cells", async () => {
+    const cell = (...c: unknown[]) => ({ type: "tableCell", content: [p_(...c)] });
+    const row = (...c: unknown[]) => ({ type: "tableRow", content: c });
+    const out = await md(
+      doc({
+        type: "table",
+        content: [
+          row(cell(t("A")), cell(t("B"))),
+          row(cell(t("x|y", { type: "code" })), cell(t("z"))),
+          row(cell({ type: "status", attrs: { text: "a|b" } }), cell(t("w"))),
+          row(cell(t("q", { type: "link", attrs: { href: "https://a.test/?a|b" } })), cell({ type: "inlineCard", attrs: { url: "https://a.test/|c" } })),
+        ],
+      }),
+    );
+    const html = renderPluginMarkdown(out, ["a.test"]);
+    const rows = [...html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => [...m[1]!.matchAll(/<t[dh]>([\s\S]*?)<\/t[dh]>/g)].map((c) => c[1]));
+    expect(rows).toEqual([
+      ["A", "B"],
+      ["<code>x|y</code>", "z"],
+      ["<code>A|B</code>", "w"],
+      [expect.stringMatching(/^<a [^>]*href="https:\/\/a\.test\/\?a%7Cb"[^>]*>q<\/a>$/), expect.stringMatching(/^<a [^>]*href="https:\/\/a\.test\/%7Cc"/)],
+    ]);
+    // outside a table a code span stays as it was
+    expect(await md(doc(p_(t("x|y", { type: "code" }))))).toBe("`x|y`");
   });
 
   test("depth 25 doesn't throw: deeper content becomes text", async () => {

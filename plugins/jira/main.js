@@ -60,7 +60,7 @@ const catOf = (status) => {
   return CATS[k] ? k : "new";
 };
 const look = (status) => CATS[catOf(status)];
-const browse = (key) => `https://${site}/browse/${key}`;
+const browse = (key, at = site) => `https://${at}/browse/${key}`;
 
 // ── JQL (spec §3.3) ──────────────────────────────────────────────────────────────────────────────
 
@@ -141,10 +141,12 @@ function release() {
 
 /** One GET on the saved site: `{ res, body }` or `{ fail }` (the app's error code). */
 async function get(path) {
-  if (!site) return { fail: { code: "no_secret" } };
+  // the site as it was asked for: a site change while waiting for a slot never sends this request elsewhere
+  const at = site;
+  if (!at) return { fail: { code: "no_secret" } };
   await slot();
   try {
-    const res = await rae.net.fetch(`https://${site}${path}`, { secret: SECRET });
+    const res = await rae.net.fetch(`https://${at}${path}`, { secret: SECRET });
     let body;
     try {
       body = JSON.parse(res.body);
@@ -234,7 +236,11 @@ async function refresh(full) {
     const all = full || !me;
     await show({ ...last, busy: true });
     const { jql, bounded } = jqlOf(values);
+    const from = site;
     const [mine, listed, found] = await Promise.all([all ? get("/rest/api/3/myself") : null, all ? get("/rest/api/3/users/search?maxResults=100") : null, get(searchPath(jql))]);
+    // the site changed meanwhile (a ticket opened after Replace…): these answers are the old site's, so they
+    // are dropped and the list is fetched again from the new one (impl review N4)
+    if (site !== from) return void (queued = { full: true });
     if (asked !== JSON.stringify(values) && queued) return;
     // "Reset filters" needs the filter strip, so a refused search always shows it
     const withFilters = (m) => ({ ...(peopleKnown || m.action === "@resetFilters" ? { filters: filters() } : {}), message: m });
@@ -319,7 +325,7 @@ function safeHref(href) {
   try {
     const u = new URL(href);
     if (u.protocol !== "https:") return null;
-    return u.href.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/</g, "%3C").replace(/>/g, "%3E").replace(/\\/g, "%5C");
+    return u.href.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/</g, "%3C").replace(/>/g, "%3E").replace(/\\/g, "%5C").replace(/\|/g, "%7C");
   } catch {
     return null;
   }
@@ -330,10 +336,12 @@ const link = (text, href) => {
 };
 /** The longest run of backticks in `s`, so a fence or code span is longer than anything inside. */
 const ticks = (s) => Math.max(0, ...(String(s).match(/`+/g) || []).map((m) => m.length));
+/** Set while a simple table's cells are written: a | there would end the cell, even inside a code span (impl review N3). */
+let inCell = false;
 function codeSpan(s) {
   const t = "`".repeat(ticks(s) + 1);
   const pad = /^`|`$/.test(s) || /^ .* $/.test(s) ? " " : "";
-  return `${t}${pad}${s}${pad}${t}`;
+  return `${t}${pad}${inCell ? s.replace(/\|/g, "\\|") : s}${pad}${t}`;
 }
 
 function inline(nodes, d) {
@@ -475,7 +483,13 @@ function table(n, d) {
   if (simple) {
     const width = Math.max(...cells.map((r) => r.length));
     const line = (r) => `| ${Array.from({ length: width }, (_, i) => (r[i] ? inline(list(r[i].content)[0] ? list(r[i].content)[0].content : [], d + 3).replace(/\\?\n/g, " ") : "")).join(" | ")} |`;
-    return [line(cells[0]), `|${" --- |".repeat(width)}`, ...cells.slice(1).map(line)].join("\n");
+    const was = inCell;
+    inCell = true;
+    try {
+      return [line(cells[0]), `|${" --- |".repeat(width)}`, ...cells.slice(1).map(line)].join("\n");
+    } finally {
+      inCell = was;
+    }
   }
   return cells.map((r) => esc(r.map((c) => textOf(c, 0).replace(/\s+/g, " ").trim()).join(" · "))).join("\n\n");
 }
@@ -504,13 +518,15 @@ async function open(key) {
   if (!KEY_RE.test(key)) return { title: key, kicker: key.slice(0, 40), message: { title: `${key.slice(0, 40)} wasn't found`, description: "It may have been deleted, or you can't see it." } };
   await readSite();
   if (!site) return { title: key, kicker: key, message: connect() };
+  const at = site;
   const [r, c] = await Promise.all([get(`/rest/api/3/issue/${key}?fields=${ISSUE_FIELDS}`), get(`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=30`)]);
   const m = messageOf(r, key);
   if (m) return { title: key, kicker: key, message: m };
   const f = r.body.fields || {};
-  const url = browse(key);
+  // the URLs of the site that answered; only the current site's issues are remembered
+  const url = browse(key, at);
   const body = markdownOf(f.description, key);
-  known.set(key, { key, summary: f.summary || "", url, description: body });
+  if (site === at) known.set(key, { key, summary: f.summary || "", url, description: body });
   const l = look(f.status);
   const statusName = (f.status && f.status.name) || l.name;
   const fields = [{ label: "Status", value: statusName, icon: l.icon, tone: l.tone, pin: true }];

@@ -44,6 +44,17 @@ export interface ThreadDraft {
 /** Told how a plugin's draft ended (created or not), once. */
 export const draftDone: { fn?: (created: boolean) => void } = {};
 export const useThreads = create<ThreadsState>(() => ({ byProject: {}, self: {}, creating: false }));
+/**
+ * Ends the New thread dialog: closed, the plugin's draft (if any) told `created`. Also when the dialog
+ * can't be drawn any more (the Claude panel closed or its thread strip went), so a plugin never waits forever.
+ */
+export function endDraft(created: boolean) {
+  if (useThreads.getState().creating) useThreads.setState({ creating: false });
+  const done = draftDone.fn;
+  draftDone.fn = undefined;
+  done?.(created);
+}
+export const cancelDraft = () => endDraft(false);
 
 const ACTIVE_KEY = "rae.threadsActive";
 

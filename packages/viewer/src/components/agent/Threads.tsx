@@ -4,7 +4,7 @@ import type { ThreadRecord, ThreadState } from "@rae/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { MODE_LABEL, stopAgent, useAgent } from "../../lib/agent.ts";
 import { readAi } from "../../lib/aiSettings.ts";
-import { createThread, draftDone, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
+import { cancelDraft, createThread, endDraft, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import "../tabs.css";
 import { useWheelScrollX } from "../../lib/wheelScroll.ts";
@@ -78,6 +78,12 @@ export function ThreadStrip() {
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [key?.thread]);
+  // the dialog is drawn here only: with no project on screen an open one ends (code review S6; the
+  // panel closing or Claude going away is handled in lib/pluginBridge.ts, not an unmount: StrictMode)
+  const noKey = !key;
+  useEffect(() => {
+    if (noKey && useThreads.getState().creating) cancelDraft();
+  }, [noKey, creating]);
   if (!key) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const tabs = [...(strip.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
@@ -141,12 +147,7 @@ export function ThreadStrip() {
       {creating && (
         <NewThread
           draft={typeof creating === "object" ? creating : undefined}
-          onClose={(created) => {
-            useThreads.setState({ creating: false });
-            const done = draftDone.fn;
-            draftDone.fn = undefined;
-            done?.(created === true);
-          }}
+          onClose={(created) => endDraft(created === true)}
         />
       )}
       <DiscardConfirm rec={discarding} onDone={() => setDiscarding(undefined)} />

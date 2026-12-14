@@ -3,7 +3,7 @@ import { IconBranch, IconOpen, IconRescan, IconUser } from "@rae/design-system/i
 import type { BranchIssue } from "@rae/schema/plugins";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage, usePlugins } from "../../lib/plugins.ts";
-import { closeTickets, fetchDoc, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
+import { branchIssue, closeTickets, fetchDoc, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
 import { renderPluginMarkdown } from "../../lib/pluginMarkdown.ts";
 import { type Detail, type DetailField, docKey, type DocState, type TabHead, usePluginViews } from "../../lib/pluginViews.ts";
 import { linkHostsOf } from "@rae/schema/plugins";
@@ -54,7 +54,7 @@ function Workspace({ viewKey, item }: { viewKey: string; item: SideViewItem }) {
   const git = usePluginUi((s) => s.git);
   const { plugin, view } = splitKey(viewKey);
   const current = git?.overview.repo?.branch;
-  const currentIssue = current ? git?.overview.issues?.[current] : undefined;
+  const currentIssue = branchIssue(git?.overview, current);
   const menuEntries = (t: TabHead): MenuEntry[] => {
     const out: MenuEntry[] = [
       { type: "item", value: "close", label: "Close", onSelect: () => closeTickets(viewKey, [t.row]) },

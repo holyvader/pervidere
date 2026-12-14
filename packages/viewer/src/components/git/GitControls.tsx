@@ -1,7 +1,7 @@
 import { Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
 import { IconArrowDown, IconBranch, IconChevronDown, IconDiff, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
 import type { BranchIssue } from "@rae/schema/plugins";
-import { openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
+import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@rae/schema";
@@ -84,7 +84,7 @@ export function GitControls() {
   return (
     <>
       <BranchChip dir={dir} git={git} shown={shown} onRepo={(g) => setLoaded({ dir, git: g })} />
-      {shown?.kind === "worktree" && git.repo.branch && git.issues?.[git.repo.branch] && <TicketChip dir={dir} branch={git.repo.branch} issue={git.issues[git.repo.branch]!} />}
+      {shown?.kind === "worktree" && git.repo.branch && branchIssue(git, git.repo.branch) && <TicketChip dir={dir} branch={git.repo.branch} issue={branchIssue(git, git.repo.branch)!} />}
       <ComparePanel git={git} repo={git.repo} comparing={isComparison(snapshot)} onCompare={(diff) => void read(dir, { diff })} onStop={leaveWorkspace} />
     </>
   );
@@ -102,14 +102,16 @@ function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue
   const item = sideViewItem(key);
   const name = item?.plugin.manifest?.name ?? issue.plugin;
   const on = !!item?.decl.tabs;
-  const host = issue.url ? new URL(issue.url).hostname : undefined;
-  const open = () => (on ? openTicket(key, { row: issue.row, kicker: issue.kicker, title: issue.title, ...(issue.url ? { url: issue.url } : {}) }) : issue.url && openInBrowser(issue.url));
+  // read back from git config (other tools can write it): opened only to the plugin's own hosts (A1)
+  const url = issueUrl(issue);
+  const host = url ? new URL(url).hostname : undefined;
+  const open = () => (on ? openTicket(key, { row: issue.row, kicker: issue.kicker, title: issue.title, ...(url ? { url } : {}) }) : url && openInBrowser(url));
   const entries: MenuEntry[] = [
     ...(on ? [{ type: "item" as const, value: "open", label: "Open ticket", onSelect: open }] : []),
-    ...(issue.url
+    ...(url
       ? [
-          { type: "item" as const, value: "browser", label: `Open in browser (${host})`, onSelect: () => openInBrowser(issue.url!) },
-          { type: "item" as const, value: "copy", label: "Copy link", onSelect: () => void navigator.clipboard?.writeText(issue.url!) },
+          { type: "item" as const, value: "browser", label: `Open in browser (${host})`, onSelect: () => openInBrowser(url) },
+          { type: "item" as const, value: "copy", label: "Copy link", onSelect: () => void navigator.clipboard?.writeText(url) },
         ]
       : []),
     { type: "separator" },
@@ -123,8 +125,8 @@ function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue
         color={on ? "fg" : "fg.subtle"}
         data-ticket-chip=""
         aria-label={`Ticket for this branch: ${issue.kicker} ${issue.title} (${name})`}
-        title={`${issue.kicker} ${issue.title} · ${name}\nThis branch was created from it. Click to open${issue.url ? `; ⌥-click opens ${host}` : ""}.${on ? "" : ` ${name} is off.`}`}
-        onClick={(e) => (e.altKey && issue.url ? openInBrowser(issue.url) : open())}
+        title={`${issue.kicker} ${issue.title} · ${name}\nThis branch was created from it. Click to open${url ? `; ⌥-click opens ${host}` : ""}.${on ? "" : ` ${name} is off.`}`}
+        onClick={(e) => (e.altKey && url ? openInBrowser(url) : open())}
         onContextMenu={(e) => {
           e.preventDefault();
           setMenu({ x: e.clientX, y: e.clientY });

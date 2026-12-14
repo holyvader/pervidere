@@ -39,7 +39,8 @@ export function branchIssueOf(v: unknown): BranchIssue | undefined {
 
 /** Every local branch's ticket link, from one `git config --get-regexp`; bad entries dropped. */
 export async function readBranchIssues(root: string): Promise<Record<string, BranchIssue>> {
-  const out: Record<string, BranchIssue> = {};
+  // no prototype: a branch named `__proto__` or `constructor` is a plain key (code review N4)
+  const out: Record<string, BranchIssue> = Object.create(null);
   let text = "";
   try {
     text = await git(root, ["config", "--local", "--get-regexp", "^branch\\..*\\.raeissue$"]);
@@ -76,13 +77,15 @@ async function repoFor(ctx: ThreadsCtx, path: unknown): Promise<{ root: string; 
 }
 const isAnswer = (x: unknown): x is Answer => !!x && typeof x === "object" && "status" in x;
 
-/** A merge, rebase, cherry-pick or bisect in progress, by the files git leaves in its folder. */
+/** A merge, rebase, cherry-pick, revert or bisect in progress, by the files git leaves in its folder. */
 async function operationIn(repo: string): Promise<string | undefined> {
   const d = (await git(repo, ["rev-parse", "--git-dir"])).trim();
   const dir = isAbsolute(d) ? d : join(repo, d);
   if (existsSync(join(dir, "rebase-merge")) || existsSync(join(dir, "rebase-apply"))) return "rebase";
   if (existsSync(join(dir, "MERGE_HEAD"))) return "merge";
   if (existsSync(join(dir, "CHERRY_PICK_HEAD"))) return "cherry-pick";
+  if (existsSync(join(dir, "REVERT_HEAD"))) return "revert";
+  if (existsSync(join(dir, "sequencer"))) return "cherry-pick or revert"; // a multi-commit one between picks
   if (existsSync(join(dir, "BISECT_LOG"))) return "bisect";
   return undefined;
 }

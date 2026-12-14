@@ -55,6 +55,13 @@ describe("gitCreateBranch", () => {
     rmSync(join(dir, ".git", "MERGE_HEAD"));
     mkdirSync(join(dir, ".git", "rebase-merge"));
     expect((await gitCreateBranch(ctx(), dir, "ok-name")).body).toMatchObject({ error: "A rebase is in progress. Finish it first." });
+    rmSync(join(dir, ".git", "rebase-merge"), { recursive: true });
+    // code review N5: a revert, and a multi-commit cherry-pick/revert between picks
+    writeFileSync(join(dir, ".git", "REVERT_HEAD"), g(dir, "rev-parse", "HEAD"));
+    expect((await gitCreateBranch(ctx(), dir, "ok-name")).body).toMatchObject({ code: "busy", error: "A revert is in progress. Finish it first." });
+    rmSync(join(dir, ".git", "REVERT_HEAD"));
+    mkdirSync(join(dir, ".git", "sequencer"));
+    expect((await gitCreateBranch(ctx(), dir, "ok-name")).body).toMatchObject({ code: "busy" });
     expect(state(dir)).toBe(s0);
   });
   test("a thread's own tree is refused", async () => {
@@ -95,6 +102,16 @@ describe("the ticket link (F5.7)", () => {
     g(dir, "config", "branch.main.raeissue", "{not json");
     g(dir, "config", "branch.x.raeissue", JSON.stringify({ ...issue, url: "http://linear.app/x" }));
     expect(await readBranchIssues(dir)).toEqual({});
+  });
+  test("code review N4: branches named __proto__ / constructor are plain keys", async () => {
+    const dir = repo();
+    await gitCreateBranch(ctx(), dir, "constructor", issue);
+    g(dir, "config", "branch.__proto__.raeissue", JSON.stringify({ ...issue, row: "ENG-2", kicker: "ENG-2" }));
+    const out = await readBranchIssues(dir);
+    expect(Object.getPrototypeOf(out)).toBe(null);
+    expect(Object.keys(out).sort()).toEqual(["__proto__", "constructor"]);
+    expect(out["__proto__"]?.row).toBe("ENG-2");
+    expect(out["toString"]).toBeUndefined();
   });
   test("unlink; validation", async () => {
     const dir = repo();

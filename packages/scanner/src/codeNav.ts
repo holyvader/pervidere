@@ -8,7 +8,7 @@ import { getNameOfDeclaration } from "typescript/ast/utils";
 import { API, type Project, type Signature as TsSignature, SignatureKind, TypeFlags, type Snapshot as TsSnapshot, type Symbol as TsSymbol, SymbolFlags, type Type as TsType, TypeFormatFlags } from "typescript/async";
 import { type CompletionGroup, rankCompletions } from "@rae/schema/match";
 import { formatterFor, formatText } from "./formatter.ts";
-import { isReadableSource } from "./gitApi.ts";
+import { isOpenableFile, isReadableSource } from "./gitApi.ts";
 import { legacyConfigLayer } from "./tsconfigCompat.ts";
 import { tsgoPath } from "./types/tsgo.ts";
 
@@ -1358,6 +1358,145 @@ async function projectFiles(root: string): Promise<string[]> {
   return out;
 }
 
+/** The images `/api/code/raw` serves, by extension, with their type. */
+const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon", bmp: "image/bmp" };
+const RAW_MAX = 20 * 1024 * 1024;
+
+/**
+ * A file's bytes, served as is, with the headers that keep it inert: no sniffing, and a sandboxing
+ * CSP (an SVG opened on its own runs no script on the app's origin).
+ */
+export interface RawFile {
+  bytes: Uint8Array;
+  type: string;
+  headers: Record<string, string>;
+}
+
+/**
+ * An image of the project (by extension: png, jpg, gif, webp, avif, svg, ico, bmp), from the working
+ * tree or a commit (`rev`): only inside the project (its real path too), never `.git` or a
+ * credential folder, at most 20 MB.
+ */
+export async function rawImage(root: string, file: string, rev?: string): Promise<RawFile | { status: number; error: string }> {
+  if (!file || isAbsolute(file) || file.includes("\0") || file.split(/[\\/]/).includes("..")) return { status: 400, error: "file must be inside the project" };
+  if (!isOpenableFile(file)) return { status: 403, error: "Not a file the code view opens" };
+  const type = IMAGE_TYPES[file.slice(file.lastIndexOf(".") + 1).toLowerCase()];
+  if (!type) return { status: 415, error: "Not an image" };
+  const headers = { "Content-Type": type, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox", "Cache-Control": "no-cache" };
+  try {
+    let bytes: Uint8Array;
+    if (rev) {
+      const { stdout } = await promisify(execFile)("git", ["show", `${rev}:./${file.split(sep).join("/")}`], { cwd: root, encoding: "buffer", maxBuffer: RAW_MAX + 1 });
+      bytes = stdout;
+    } else {
+      const real = realpathSync(join(root, file));
+      const rel = relative(realpathSync(root), real);
+      if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { status: 403, error: "Outside the project folder" };
+      const st = statSync(real);
+      if (!st.isFile()) return { status: 404, error: "Not a file" };
+      if (st.size > RAW_MAX) return { status: 413, error: "Too large" };
+      bytes = readFileSync(real);
+    }
+    return { bytes, type, headers };
+  } catch {
+    return { status: 404, error: "Not found" };
+  }
+}
+
+const TREE_MAX = 20_000;
+const DIR_MAX = 5_000;
+
+export interface TreeFiles {
+  files: string[];
+  /** Files .gitignore ignores (listed one by one where git does: not inside an ignored folder). */
+  ignoredFiles: string[];
+  /** Ignored folders (node_modules, .next, the app's own .explorer), listed whole: their contents load when opened (`/api/code/dir`). */
+  ignoredDirs: string[];
+  truncated?: boolean;
+}
+
+/**
+ * Every file of the project for the file tree: git's (tracked and untracked), then what .gitignore
+ * ignores (files, and folders whole: node_modules isn't walked); or a commit's (`rev`); outside a
+ * repository, a walk past the usual build folders (`SKIP_DIRS`, listed whole as ignored), dotfiles
+ * listed. Never `.git` itself; the app's own `.explorer` is an ignored folder.
+ */
+export async function treeFiles(root: string, rev?: string): Promise<TreeFiles> {
+  const run = async (args: string[]) => (await promisify(execFile)("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 })).stdout.split("\0").filter(Boolean);
+  const explorer = !rev && existsSync(join(root, ".explorer")) ? [".explorer"] : [];
+  const done = (files: string[], ignoredFiles: string[], ignoredDirs: string[]): TreeFiles => ({
+    files: files.slice(0, TREE_MAX),
+    ignoredFiles: ignoredFiles.slice(0, TREE_MAX),
+    ignoredDirs: [...new Set([...ignoredDirs, ...explorer])],
+    ...(files.length > TREE_MAX || ignoredFiles.length > TREE_MAX ? { truncated: true } : {}),
+  });
+  const own = (f: string) => !f.startsWith(".explorer/") && f !== ".explorer/";
+  try {
+    if (rev) return done((await run(["ls-tree", "-r", "--name-only", "-z", rev])).filter(own), [], []);
+    // (deleted but still tracked: listed by ls-files, gone from the disk)
+    const files = [...new Set(await run(["ls-files", "-co", "--exclude-standard", "-z"]))].filter((f) => own(f) && existsSync(join(root, f)));
+    if (files.length) {
+      const ignored = (await run(["ls-files", "-oi", "--exclude-standard", "--directory", "-z"]).catch(() => [] as string[])).filter(own);
+      return done(
+        files,
+        ignored.filter((f) => !f.endsWith("/")),
+        ignored.filter((f) => f.endsWith("/")).map((f) => f.slice(0, -1)),
+      );
+    }
+  } catch {
+    // not a repo: walk it
+  }
+  const out: string[] = [];
+  const skipped: string[] = [];
+  const walk = (dir: string, rel: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (out.length > TREE_MAX) return;
+      const path = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        if (e.name === ".git") continue;
+        if (SKIP_DIRS.has(e.name)) skipped.push(path);
+        else walk(join(dir, e.name), path);
+      } else if (e.isFile()) out.push(path);
+    }
+  };
+  walk(root, "");
+  return done(out, [], skipped);
+}
+
+/**
+ * One level of a project folder (an ignored one the tree opens: node_modules, build output): its
+ * files and folders by name. Only inside the project (its real path too), never `.git` or a
+ * credential folder.
+ */
+export function listDir(root: string, dir: string): { files: string[]; dirs: string[]; truncated?: boolean } | { error: string } {
+  if (!dir || isAbsolute(dir) || dir.split(/[\\/]/).includes("..")) return { error: "dir must be a folder inside the project" };
+  if (!isOpenableFile(dir)) return { error: "Not a folder the tree opens" };
+  try {
+    const realRoot = realpathSync(root);
+    const real = realpathSync(join(root, dir));
+    const rel = relative(realRoot, real);
+    if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { error: "Outside the project folder" };
+    const files: string[] = [];
+    const dirs: string[] = [];
+    const entries = readdirSync(real, { withFileTypes: true });
+    for (const e of entries.slice(0, DIR_MAX)) {
+      if (e.name === ".git") continue;
+      // (a link: what it points to, when that's a folder)
+      const isDir = e.isDirectory() || (e.isSymbolicLink() && (() => {
+        try {
+          return statSync(join(real, e.name)).isDirectory();
+        } catch {
+          return false;
+        }
+      })());
+      (isDir ? dirs : files).push(e.name);
+    }
+    return { files: files.sort(), dirs: dirs.sort(), ...(entries.length > DIR_MAX ? { truncated: true } : {}) };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
 export interface SearchOptions {
   regex?: boolean;
   caseSensitive?: boolean;
@@ -1613,8 +1752,17 @@ export function renameSymbol(root: string, file: string, line: number, col: numb
 }
 
 /** One handler for `/api/code/*` in both servers: an operation at a position, a file's problems, or a search. */
-export async function codeRequest(op: string, q: URLSearchParams, method = "GET", body?: unknown): Promise<{ status: number; body: unknown }> {
+export async function codeRequest(op: string, q: URLSearchParams, method = "GET", body?: unknown): Promise<{ status: number; body: unknown; raw?: RawFile }> {
   const root = q.get("path");
+  if (op === "raw") {
+    // an image of the project, as bytes (the Markdown preview's relative images)
+    const file = q.get("file") ?? "";
+    if (!root) return { status: 400, body: { error: "path is required" } };
+    const rev = q.get("rev");
+    if (rev && !/^[0-9a-f]{40,64}$/.test(rev)) return { status: 400, body: { error: "rev must be a commit sha" } };
+    const r = await rawImage(resolve(root), file, rev ?? undefined);
+    return "error" in r ? { status: r.status, body: { error: r.error } } : { status: 200, body: undefined, raw: r };
+  }
   if (op === "buffer" || op === "save") {
     // the editor's text: a JSON body, POST only
     if (method !== "POST") return { status: 405, body: { error: "POST only" } };
@@ -1672,6 +1820,23 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     // only files the code view can then read (gitApi's list): others would open as empty tabs
     const all = (await projectFiles(resolve(root))).filter((f) => ext.some((e) => f.toLowerCase().endsWith(e)) && isReadableSource(f));
     return { status: 200, body: { files: all.slice(0, FILES_LIST_MAX), ...(all.length > FILES_LIST_MAX ? { truncated: true } : {}) } };
+  }
+  if (op === "tree") {
+    // every file of the project, for the file tree (scanned or not): the working tree's, or a commit's (`rev`)
+    if (!root) return { status: 400, body: { error: "path is required" } };
+    const rev = q.get("rev");
+    if (rev && !/^[0-9a-f]{40,64}$/.test(rev)) return { status: 400, body: { error: "rev must be a commit sha" } };
+    try {
+      if (!statSync(resolve(root)).isDirectory()) throw new Error();
+    } catch {
+      return { status: 400, body: { error: `Not a folder: ${root}` } };
+    }
+    return { status: 200, body: await treeFiles(resolve(root), rev ?? undefined) };
+  }
+  if (op === "dir") {
+    if (!root) return { status: 400, body: { error: "path is required" } };
+    const r = listDir(resolve(root), q.get("dir") ?? "");
+    return { status: "error" in r ? 400 : 200, body: r };
   }
   if (op === "problems") {
     // (answered on the buffer when there is one: problems while typing)

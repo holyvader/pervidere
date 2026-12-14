@@ -98,7 +98,7 @@ export async function fetchGit(path: string): Promise<GitOverview> {
 }
 
 /** A file's text at a commit (`sha`), or in the working tree (`"worktree"`), for the code diff. `file` is relative to `dir` (the scanned folder). */
-export async function fetchSource(dir: string, sha: string, file: string): Promise<{ text: string; truncated?: boolean; missing?: boolean }> {
+export async function fetchSource(dir: string, sha: string, file: string): Promise<{ text: string; truncated?: boolean; missing?: boolean; binary?: boolean; size?: number }> {
   const res = await fetch(`/api/git/source?path=${encodeURIComponent(dir)}&sha=${encodeURIComponent(sha)}&file=${encodeURIComponent(file)}`);
   const data = await res.json();
   if (!res.ok || data.error) throw new Error(data.error ?? `Couldn't read ${file}`);

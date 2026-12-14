@@ -2,6 +2,7 @@ import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { less } from "@codemirror/lang-less";
+import { markdown } from "@codemirror/lang-markdown";
 import { sass } from "@codemirror/lang-sass";
 import { HighlightStyle, type LanguageSupport } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
@@ -36,6 +37,14 @@ const GROUPS = [
   { name: "punct", tags: [t.punctuation, t.bracket, t.separator, t.operator, t.angleBracket, t.derefOperator], style: { color: col("--rae-ed-punct", syn("punct")), ...face("punct") } },
   { name: "comment", tags: [t.comment, t.lineComment, t.blockComment, t.docComment], style: { color: col("--rae-ed-comment", syn("comment")), ...face("comment", "normal", "italic") } },
   { name: "invalid", tags: [t.invalid], style: { color: "var(--chakra-colors-diff-removed-fg)" } },
+  // Markdown: headings in the keywords' colour, bold; emphasis as written; links and code as literals; quotes as comments
+  { name: "heading", tags: [t.heading, t.heading1, t.heading2, t.heading3, t.heading4, t.heading5, t.heading6], style: { color: col("--rae-ed-keyword", syn("keyword")), fontWeight: "700" } },
+  { name: "strong", tags: [t.strong], style: { fontWeight: "700" } },
+  { name: "emphasis", tags: [t.emphasis], style: { fontStyle: "italic" } },
+  { name: "strike", tags: [t.strikethrough], style: { textDecoration: "line-through" } },
+  { name: "link", tags: [t.link, t.url], style: { color: col("--rae-ed-string", "--rae-ed-literal", syn("literal")), textDecoration: "underline" } },
+  { name: "code", tags: [t.monospace], style: { color: col("--rae-ed-number", "--rae-ed-literal", syn("literal")) } },
+  { name: "quote", tags: [t.quote, t.contentSeparator], style: { color: col("--rae-ed-comment", syn("comment")) } },
 ];
 
 /** The editor's code colours. */
@@ -59,5 +68,6 @@ export function language(file: string): LanguageSupport | Extension {
   if (ext === "scss") return sass();
   if (ext === "sass") return sass({ indented: true });
   if (ext === "less") return less();
+  if (ext === "md" || ext === "mdx" || ext === "markdown") return markdown();
   return pluginLanguageFor(file)?.support ?? [];
 }

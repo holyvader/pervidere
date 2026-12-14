@@ -270,6 +270,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path.startsWith("/api/code/")) {
     const body = req.method === "POST" ? await req.json().catch(() => undefined) : undefined;
     const r = await codeRequest(path.slice("/api/code/".length), url.searchParams, req.method, body);
+    if (r.raw) return new Response(new Uint8Array(r.raw.bytes), { status: 200, headers: r.raw.headers });
     return json(r.body, r.status);
   }
 

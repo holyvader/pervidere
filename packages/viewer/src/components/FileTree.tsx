@@ -2,12 +2,12 @@ import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Panel, PanelBar, Text
 import { IconFilter, IconLocate, IconPanelClose } from "@rae/design-system/icons";
 import { isComparison } from "../lib/diff.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { TreeNode } from "../graph/tree.ts";
+import { plainFileKey, type TreeNode } from "../graph/tree.ts";
 import { relationFilterOf, TREE_WIDTH, useExplorer } from "../store.ts";
 import { withContents } from "../graph/folder.ts";
 import { ChangesList } from "./ChangesList.tsx";
 import { followInView } from "./views/follow.ts";
-import { fileNodeId, openInCodeBeside, openNodeInCode, useCodeEditor } from "../lib/codeEditor.ts";
+import { fileNodeId, openInCodeBeside, openNodeInCode, openPlainFile, useCodeEditor } from "../lib/codeEditor.ts";
 import { useTreeReveal } from "../lib/treeReveal.ts";
 import { hasCallTree } from "../graph/callTree.ts";
 import { ElementTree } from "./picker/ElementTree.tsx";
@@ -37,13 +37,14 @@ export function FileTree() {
   // "Select opened file" (IntelliJ's crosshair): the Code view's open file, else the element shown
   const openedId = useMemo(() => {
     if (!snapshot) return undefined;
-    if (viewMode === "code") return activeFile ? fileNodeId(snapshot, activeFile) : undefined;
+    if (viewMode === "code") return activeFile ? (fileNodeId(snapshot, activeFile) ?? plainFileKey(activeFile)) : undefined;
     return selection;
   }, [snapshot, viewMode, activeFile, selection]);
   const [located, setLocated] = useState<{ id: string; n: number; for?: string; view: string }>();
   // the row marked: the one just located, until the selection or the view moves on
   const locatedNow = located && located.for === selection && located.view === viewMode ? located : undefined;
-  const selectedId = locatedNow?.id ?? selection;
+  // (a file the scan didn't model has no element to select: its row is marked while it's the open file)
+  const selectedId = locatedNow?.id ?? (openedId?.startsWith("file:") ? openedId : selection);
   const inputRef = useRef<HTMLInputElement>(null);
   const routesInput = useRef<HTMLInputElement>(null);
   const librariesInput = useRef<HTMLInputElement>(null);
@@ -110,6 +111,8 @@ export function FileTree() {
   // a row: its details (on the diagram, as the main view → selected and centred there; else shown in the details)
   const activate = useCallback(
     (n: TreeNode) => {
+      // a file the scan didn't model: its code (read only when the Code view has no language for it)
+      if (n.plain) return void openPlainFile(n.path);
       if (!n.id && n.kind !== "folder") return; // the Routes / Libraries groups only open
       const id = n.id ?? n.key;
       // the render stack as the main view: go there in it first (the place left keeps its details)

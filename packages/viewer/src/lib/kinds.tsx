@@ -2,6 +2,7 @@ import type { GraphNode, NodeKind } from "@rae/schema";
 import {
   IconComponent,
   IconExternal,
+  IconFile,
   IconFunction,
   IconHook,
   IconJsonFile,
@@ -12,7 +13,15 @@ import {
   IconType,
   type Icon,
 } from "@rae/design-system/icons";
-import { isJsonFile, isStyleFile } from "./codeFiles.ts";
+import { isJsonFile, isScriptFile, isStyleFile } from "./codeFiles.ts";
+
+/** A file the scan didn't model (a plain file-tree row): a script, JSON or stylesheet by its own icon, anything else a page. */
+export function plainFileIcon(file: string): Icon {
+  if (isJsonFile(file)) return IconJsonFile;
+  if (isStyleFile(file)) return IconStyleFile;
+  if (isScriptFile(file)) return IconModule;
+  return IconFile;
+}
 
 /** A node's icon: its kind's, but a JSON file and a stylesheet each have their own. */
 export function nodeIcon(n: Pick<GraphNode, "kind" | "filePath"> | undefined): Icon {

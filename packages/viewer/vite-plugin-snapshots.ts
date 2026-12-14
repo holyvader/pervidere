@@ -208,6 +208,10 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           }
         }
         const r = await codeRequest(url.pathname.slice(1), url.searchParams, req.method, body);
+        if (r.raw) {
+          res.writeHead(200, r.raw.headers);
+          return void res.end(r.raw.bytes);
+        }
         json(res, r.status, r.body);
       });
 

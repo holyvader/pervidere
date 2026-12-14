@@ -492,6 +492,16 @@ export function openNodeInCode(id: NodeId, line?: number) {
   if (pos) openCode(line ? { file: pos.file, line } : pos);
 }
 
+/**
+ * A project file the scan didn't model (a file-tree row with no element: a README, `.gitignore`, a
+ * YAML config): opened in the Code beside, else in the Code view (switched to: no other view shows it).
+ */
+export function openPlainFile(file: string) {
+  const st = useExplorer.getState();
+  if (st.viewMode !== "code" && !codeBeside()) st.setViewMode("code");
+  openCode({ file, line: 1 });
+}
+
 /** Code sits beside another view (store `beside`): what's picked elsewhere opens there too. */
 export const codeBeside = () => {
   const st = useExplorer.getState();

@@ -33,7 +33,9 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   through the injectable `ca`) and asserts success on the pinned address and `ERR_TLS_CERT_ALTNAME_INVALID`
   for another name — that proves the name went out as SNI.
   Plugin secrets live in the OS keychain through `Bun.secrets` (service `dev.rae.explorer.plugins`,
-  `<plugin>/<secret>`), with a 0600 index of names/bindings in `<data>/plugin-secrets.json`; on a
+  `<plugin>/<secret>`; a basic secret's value is `username:token`), with a 0600 index of names/bindings
+  (and a slot secret's one saved host) in `<data>/plugin-secrets.json`; `PluginSecrets.savedHost` is the
+  one validity rule for `/fetch`'s hosts, `GET /secrets`, `isPluginLink` (`/api/open`) and the value; on a
   keychain platform error they are kept for the session only. `RAE_FAKE_NET=1` / `RAE_FAKE_KEYCHAIN=1`
   (exactly "1") switch both to fakes, also in the packaged app (the Plugins page says so).
   The menu is its own (app, Edit, Window; Develop → Web Inspector ⌥⌘I only from source): Electron's

@@ -25,6 +25,13 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   window stays on the sidecar (127.0.0.1) and the loading page, only http(s) links open in the browser.
   `will-navigate` pins the main frame only, so plugin code must never run in a document, only in the
   worker inside the plugin's sandboxed iframe (viewer lib/pluginHost.ts).
+- Plugin network (`/api/plugins/fetch`, scanner/src/pluginNet.ts) resolves once, blocks private /
+  loopback / link-local / mapped addresses, pins the checked address for the socket (the name stays
+  for SNI and Host) and never follows redirects; checked under Bun and Node (test/pluginTransport).
+  Plugin secrets live in the OS keychain through `Bun.secrets` (service `dev.rae.explorer.plugins`,
+  `<plugin>/<secret>`), with a 0600 index of names/bindings in `<data>/plugin-secrets.json`; on a
+  keychain platform error they are kept for the session only. `RAE_FAKE_NET=1` / `RAE_FAKE_KEYCHAIN=1`
+  (exactly "1") switch both to fakes, also in the packaged app (the Plugins page says so).
   The menu is its own (app, Edit, Window; Develop → Web Inspector ⌥⌘I only from source): Electron's
   default menu has Toggle Developer Tools and zoom shortcuts that would take ⌘+ / ⌘- from the diagram.
 - `packages/desktop/package.ts` — `@electron/packager`: `React App Explorer.app` (bundle id

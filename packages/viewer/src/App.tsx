@@ -38,6 +38,8 @@ import { onWorkspaceEscape } from "./lib/leaveWorkspace.ts";
 import { startOutdatedCheck } from "./lib/outdated.ts";
 import { ActivityBar } from "./components/ActivityBar.tsx";
 import { FileTree } from "./components/FileTree.tsx";
+import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
+import { PluginDialogs } from "./components/plugins/PluginDialogs.tsx";
 import { LibrariesModal } from "./components/LibrariesModal.tsx";
 import { ScanModal } from "./components/ScanModal.tsx";
 import { read, registerProjectHost } from "./lib/projects.ts";
@@ -66,6 +68,10 @@ export function App() {
   const snapshot = useExplorer((s) => s.snapshot);
   const visible = useExplorer((s) => s.visible);
   const viewMode = useExplorer((s) => s.viewMode);
+  const pluginSpace = useExplorer((s) => s.pluginSpace);
+  // mounted on first entry, then kept (hidden) so going back in is instant
+  const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
+  if (pluginSpace && !pluginSpaceMounted) setPluginSpaceMounted(true);
   const agentOpen = useAgent((s) => s.open);
   // the live preview, once shown, is kept (hidden under the other views) while the same project is open
   // a second view beside the main one (Code ⇄ live preview), sharing the width by a sash
@@ -314,12 +320,14 @@ export function App() {
           <ErrorBoundary area="Project tree" kind="panel" resetKeys={[snapshot]} recovery={RECOVERY.files}>
             <FileTree />
           </ErrorBoundary>
-          <Flex flex="1" direction="column" minW="0">
+          {/* the plugin workspace (design §18) draws over the main column, which stays mounted: hidden + inert */}
+          <Box flex="1" minW="0" position="relative" display="flex">
+          <Flex flex="1" direction="column" minW="0" style={pluginSpace ? { visibility: "hidden" } : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined}>
           {/* the diagram's editor tab strip and breadcrumb (the other views draw their own, over the canvas) */}
           {snapshot && !loading && viewMode === "diagram" && !split && <DiagramHeader />}
           <Box flex="1" position="relative" minW="0" minH="0" bg="canvas.bg" overflow="hidden">
-            <ScanProgress />
-            <Notice />
+            {!pluginSpace && <ScanProgress />}
+            {!pluginSpace && <Notice />}
             {loading ? (
               <Flex h="full" align="center" justify="center" data-loading-screen="">
                 <Spinner />
@@ -439,12 +447,23 @@ export function App() {
           )}
           <BreakpointMenu />
           </Flex>
+          {snapshot && !loading && pluginSpaceMounted && (
+            <Box position="absolute" inset="0" display={pluginSpace ? "flex" : "none"}>
+              <ErrorBoundary area="Plugin workspace" kind="view" resetKeys={[pluginSpace?.view]} recovery={RECOVERY.panel}>
+                <PluginWorkspace />
+              </ErrorBoundary>
+              {/* the window's messages stay over the workspace, as over any view */}
+              {pluginSpace && <ScanProgress />}
+              {pluginSpace && <Notice />}
+            </Box>
+          )}
+          </Box>
           {/* the secondary sidebar: Details, or Claude in its place (its tabs, SidebarTabs) */}
           {agentOpen ? (
             <ErrorBoundary area="Claude panel" kind="panel" recovery={RECOVERY.agent}>
               <AgentPanel />
             </ErrorBoundary>
-          ) : (
+          ) : pluginSpace ? null : (
             <ErrorBoundary area="Details" kind="panel" resetKeys={[snapshot]} recovery={RECOVERY.details}>
               <DetailsPanel />
             </ErrorBoundary>
@@ -464,6 +483,7 @@ export function App() {
       <LoopEditorDialog />
       <ConfirmExpansion />
       <DeleteFileDialog />
+      <PluginDialogs />
     </ReactFlowProvider>
   );
 }

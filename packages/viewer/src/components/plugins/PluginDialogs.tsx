@@ -1,0 +1,161 @@
+import { Alert, Box, Button, Flex, FormField, Input, Modal, Text, textPx } from "@rae/design-system";
+import { IconLink } from "@rae/design-system/icons";
+import { allowedUrl } from "@rae/schema/plugins";
+import { useRef, useState } from "react";
+import { type BranchAsk, createBranchNow, type SecretAsk, saveSecret, usePluginUi } from "../../lib/pluginBridge.ts";
+import { ok } from "../../lib/pluginHost.ts";
+import { usePlugins } from "../../lib/plugins.ts";
+import { openInBrowser, secretFieldError } from "../../lib/pluginLinks.ts";
+
+/* The dialogs plugins open (design §3, §4): the secret entry and "Create branch?". One at a time each. */
+
+export function PluginDialogs() {
+  const secret = usePluginUi((s) => s.secret);
+  const branch = usePluginUi((s) => s.branch);
+  return (
+    <>
+      {secret && <SecretDialog key={`${secret.plugin}/${secret.decl.id}`} ask={secret} />}
+      {branch && <BranchConfirm key={branch.name} ask={branch} />}
+    </>
+  );
+}
+
+function SecretDialog({ ask }: { ask: SecretAsk }) {
+  const [value, setValue] = useState("");
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const backend = usePluginUi((s) => s.secrets[ask.plugin]?.backend);
+  const info = usePlugins((s) => s.list?.plugins.find((p) => p.id === ask.plugin));
+  const help = allowedUrl(ask.decl.helpUrl, ask.links);
+  const fieldError = tried ? secretFieldError(value) : undefined;
+  const save = async () => {
+    setTried(true);
+    if (secretFieldError(value) || !info) return;
+    setBusy(true);
+    setError(undefined);
+    const r = await saveSecret(info, ask.decl.id, value);
+    setBusy(false);
+    if (r.error) return setError(r.error);
+    ask.resolve(true);
+  };
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && ask.resolve(false)}
+      size="sm"
+      title={ask.decl.label}
+      initialFocusEl={field}
+      footer={
+        <Flex gap="2" justify="flex-end">
+          <Button size="sm" variant="ghost" onClick={() => ask.resolve(false)}>
+            Cancel
+          </Button>
+          <Button size="sm" colorPalette="accent" loading={busy} loadingText="Saving…" onClick={() => void save()}>
+            {ask.replace ? "Replace" : "Save"}
+          </Button>
+        </Flex>
+      }
+    >
+      <Flex direction="column" gap="3">
+        <Text fontSize={textPx(11.5)} color="fg.subtle" mt="-2">
+          Asked by {ask.name} {ask.version}
+        </Text>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <FormField label="API key" required hint={ask.decl.hint} error={fieldError}>
+            <Input ref={field} size="sm" type="password" name="rae-plugin-secret" autoComplete="off" spellCheck={false} autoCapitalize="off" value={value} onChange={(e) => setValue(e.target.value)} />
+          </FormField>
+        </form>
+        {help && (
+          <a href={help} title={help} style={{ fontSize: 12, color: "var(--chakra-colors-accent-fg, inherit)" }} onClick={(e) => (e.preventDefault(), openInBrowser(help))}>
+            Where do I find this?
+          </a>
+        )}
+        <Text fontSize={textPx(12)} color="fg.muted">
+          Sent only to {ask.decl.hosts.join(", ")}, in the {ask.decl.header} header.
+        </Text>
+        {backend === "fake" ? (
+          <Alert status="info">Test mode: the keychain is simulated. The key is kept in memory.</Alert>
+        ) : backend === "session" ? (
+          <Alert status="warning">This computer has no keychain, so the key is kept only until the app quits.</Alert>
+        ) : (
+          <Text fontSize={textPx(12)} color="fg.muted">
+            Kept in your system keychain.
+          </Text>
+        )}
+        {error && <Alert status="error">{error}</Alert>}
+      </Flex>
+    </Modal>
+  );
+}
+
+function BranchConfirm({ ask }: { ask: BranchAsk }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ text: string; retry?: boolean }>();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const create = async () => {
+    setBusy(true);
+    setError(undefined);
+    const r = await createBranchNow(ask);
+    setBusy(false);
+    if (r.error) setError({ text: r.error, retry: r.retry });
+  };
+  const close = () => ask.resolve(ok({ created: false }));
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && close()}
+      size="sm"
+      title="Create branch?"
+      initialFocusEl={cancel}
+      footer={
+        <Flex gap="2" justify="flex-end">
+          <Button ref={cancel} size="sm" variant="ghost" onClick={close}>
+            Cancel
+          </Button>
+          <Button size="sm" colorPalette="accent" loading={busy} loadingText="Creating…" disabled={!!error && !error.retry} onClick={() => void create()}>
+            Create branch
+          </Button>
+        </Flex>
+      }
+    >
+      <Flex direction="column" gap="2" fontSize={textPx(13)}>
+        <Text>{ask.pluginName} wants to create</Text>
+        <Box fontFamily="mono" fontSize={textPx(12)} bg="bg.subtle" borderWidth="1px" borderColor="border" borderRadius="l2" px="2" py="1.5" userSelect="text" wordBreak="break-all" data-branch-name="">
+          {ask.name}
+        </Box>
+        <Text>
+          {ask.from ? (
+            <>
+              from <code>{ask.from}</code>
+              {ask.head && (
+                <>
+                  {" "}
+                  (<code>{ask.head}</code>)
+                </>
+              )}{" "}
+              and switch to it. Your files don't change.
+            </>
+          ) : (
+            <>
+              from commit <code>{ask.head ?? "HEAD"}</code> and switch to it. Your files don't change.
+            </>
+          )}
+        </Text>
+        {ask.dirty && <Text color="fg.muted">Your uncommitted changes come along.</Text>}
+        {ask.issue && (
+          <Flex align="center" gap="1.5" color="fg.subtle" fontSize={textPx(12)}>
+            <IconLink size={13} /> Linked to {ask.issue.kicker}. The app shows it next to the branch.
+          </Flex>
+        )}
+        {error && <Alert status="error">{error.text}</Alert>}
+      </Flex>
+    </Modal>
+  );
+}

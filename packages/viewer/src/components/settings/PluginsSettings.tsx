@@ -1,9 +1,10 @@
 import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@rae/design-system";
-import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconKey, IconPlugin, IconRescan, IconServer, IconWarning } from "@rae/design-system/icons";
-import type { PluginInfo, PluginPermission } from "@rae/schema/plugins";
+import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconKey, IconLink, IconPlugin, IconRescan, IconServer, IconWarning } from "@rae/design-system/icons";
+import type { PluginInfo, PluginManifest, PluginPermission } from "@rae/schema/plugins";
 import { useEffect, useRef, useState } from "react";
 import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
 import { PLUGIN_CHIP_COLOR } from "../../lib/pluginRules.ts";
+import { askSecret, forgetSecret, loadSecrets, usePluginUi } from "../../lib/pluginBridge.ts";
 import { useExplorer } from "../../store.ts";
 
 /*
@@ -48,7 +49,56 @@ function contributionChips(info: PluginInfo): string[] {
     ...(c.menus?.["editor/context"]?.length ? [plural(c.menus["editor/context"].length, "menu entry", "menu entries")] : []),
     ...(c.statusItems?.length ? [plural(c.statusItems.length, "status item")] : []),
     ...(c.snippets?.length ? [plural(c.snippets.length, "snippet file")] : []),
+    ...(c.views?.length ? [plural(c.views.length, "view")] : []),
   ];
+}
+
+/** A permission's chip; network names its site ("Network: api.linear.app", "Network: 3 sites"). */
+function permissionChip(p: PluginPermission, m: PluginManifest): { text: string; title?: string } {
+  const hosts = m.network?.hosts ?? [];
+  if (p === "network") return hosts.length === 1 ? { text: `Network: ${hosts[0]}` } : { text: `Network: ${hosts.length} sites`, title: hosts.join(", ") };
+  return { text: PERMISSION_TEXT[p].chip };
+}
+
+/** One line per declared secret (design §2): its state, Set… / Replace… / Forget. */
+function SecretLines({ info, on }: { info: PluginInfo; on: boolean }) {
+  const m = info.manifest!;
+  const status = usePluginUi((s) => s.secrets[info.id]);
+  const decls = (m.permissions ?? []).includes("secrets") ? (m.secrets ?? []) : [];
+  useEffect(() => {
+    if (decls.length) void loadSecrets(info.id);
+  }, [info.id, info.integrity, decls.length]);
+  if (!decls.length) return null;
+  return (
+    <Box mt="1.5">
+      {decls.map((d) => {
+        const set = !!status?.set[d.id];
+        const off = on ? undefined : `Turn ${m.name} on first`;
+        return (
+          <Flex key={d.id} align="center" gap="1.5" h="22px" fontSize={textPx(12)} data-secret-line={d.id}>
+            <IconKey size={12} />
+            <Text color="fg">{d.label}</Text>
+            {set ? (
+              <Flex align="center" gap="1" color="fg.muted">
+                <StateDot state="done" size={6} /> {status?.backend === "session" ? "Saved · kept until the app quits" : "Saved"}
+              </Flex>
+            ) : (
+              <Text color="fg.subtle">Not set</Text>
+            )}
+            <Box flex="1" />
+            <Button size="2xs" variant="ghost" disabled={!on} title={off} onClick={() => void askSecret(info, d)}>
+              {set ? "Replace…" : "Set…"}
+            </Button>
+            {set && (
+              <Button size="2xs" variant="ghost" disabled={!on} title={off} onClick={() => void forgetSecret(info.id, d.id)}>
+                Forget
+              </Button>
+            )}
+          </Flex>
+        );
+      })}
+    </Box>
+  );
 }
 
 export function PluginsSettings() {
@@ -131,8 +181,11 @@ export function PluginsSettings() {
   ) : list?.truncated ? (
     <Alert status="warning" title="Showing the first 50 plugins. Remove some to see the rest." />
   ) : null;
+  const test = list?.test;
+  const testBanner = test?.net || test?.keychain ? <Alert status="info" title={test.net && test.keychain ? "Test mode: plugin network and keychain are simulated." : test.net ? "Test mode: plugin network is simulated." : "Test mode: the plugin keychain is simulated."} /> : null;
   return (
     <Box px="5" pb="4" onClickCapture={() => fresh && setFresh(undefined)}>
+      {testBanner && <Box mb="2">{testBanner}</Box>}
       <SwitchField checked={masterOff} onCheckedChange={setMasterOff} label="Turn all plugins off" hint="Nothing from any plugin is applied or started." px="0" />
       <Flex align="center" gap="2" mt="2" mb="2">
         <Box flex="1" minW="0">
@@ -322,8 +375,8 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
           {info.hasCode &&
             (perms.length ? (
               perms.map((p) => (
-                <TagChip key={p} color={PLUGIN_CHIP_COLOR.permission}>
-                  {PERMISSION_TEXT[p].chip}
+                <TagChip key={p} color={PLUGIN_CHIP_COLOR.permission} title={permissionChip(p, m!).title}>
+                  {permissionChip(p, m!).text}
                 </TagChip>
               ))
             ) : (
@@ -331,6 +384,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
             ))}
         </Flex>
       )}
+      {info.hasCode && m && <SecretLines info={info} on={on} />}
       <Flex align="flex-start" gap="2" mt="1.5" id={`${id}-msg`}>
         <Box flex="1" minW="0" fontSize={textPx(11.5)}>
           {info.errors.map((e, i) => (
@@ -384,7 +438,12 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
   const consents = usePlugins((s) => s.consents);
   const m = info.manifest!;
   const before = consents[info.id]?.permissions ?? [];
+  const beforeHosts = consents[info.id]?.hosts ?? [];
+  const isNew = (k: string) => review && !beforeHosts.includes(k);
   const perms = m.permissions ?? [];
+  const backend = usePluginUi((s) => s.secrets[info.id]?.backend);
+  const hosts = m.network?.hosts ?? [];
+  const links = m.links ?? [];
   return (
     <Modal
       open
@@ -413,7 +472,7 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
         {m.author ? ` · by ${m.author}` : ""}
       </Text>
       <Text fontSize={textPx(13)} mb="3">
-        Runs its own code, isolated from your files, the network and the rest of the app.
+        {perms.includes("network") ? "Runs its own code, isolated from your files and the rest of the app." : "Runs its own code, isolated from your files, the network and the rest of the app."}
       </Text>
       {perms.length ? (
         <>
@@ -421,7 +480,22 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
             It asks to:
           </Text>
           <Box as="ul" listStyleType="none" m="0" p="0" mb="3">
-            {perms.map((p) => {
+            {perms.includes("network") && (
+              <ConsentRow icon={IconServer} line="Connect to these sites" hint="Through the app, over HTTPS. It can reach nothing else." fresh={review && (!before.includes("network") || hosts.some((h) => isNew(`net:${h}`)))} mono={hosts} />
+            )}
+            {links.length > 0 && <ConsentRow icon={IconLink} line={links.length === 1 ? `Opens links to ${links[0]} in your browser` : "Opens links to these sites in your browser"} hint="Only when you open one of its links." fresh={links.some((h) => isNew(`link:${h}`))} mono={links.length > 1 ? links : []} />}
+            {perms.includes("secrets") &&
+              (m.secrets ?? []).map((d) => (
+                <ConsentRow
+                  key={d.id}
+                  icon={IconKey}
+                  line={`Send your ${d.label} to ${d.hosts.join(", ")} (${d.header} header)`}
+                  hint={backend === "session" ? "Kept until the app quits: this computer has no keychain. The plugin's code never sees it." : "Kept in your system keychain. The plugin's code never sees it."}
+                  fresh={isNew(`secret:${d.id}:${d.hosts.join(",")}:${d.header}:${d.format ?? "{secret}"}`)}
+                  mono={[]}
+                />
+              ))}
+            {perms.filter((p) => p !== "network" && p !== "secrets").map((p) => {
               const t = PERMISSION_TEXT[p];
               const Icon = t.icon;
               return (
@@ -450,9 +524,37 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
           It asks for no permissions.
         </Text>
       )}
+      {perms.includes("network") && perms.includes("editor:read") && (
+        <Box mb="3">
+          <Alert status="warning" title="It can send what it reads from the editor to these sites." />
+        </Box>
+      )}
       <Text fontSize={textPx(11.5)} color="fg.subtle">
         It can always add its commands, menu entries and status items, and show short notices.
       </Text>
     </Modal>
+  );
+}
+
+function ConsentRow({ icon: Icon, line, hint, fresh, mono }: { icon: typeof IconFile; line: string; hint: string; fresh: boolean; mono: string[] }) {
+  return (
+    <Box as="li" display="flex" gap="2" alignItems="flex-start" mb="1.5">
+      <Box as="span" mt="0.5" display="inline-flex">
+        <Icon size={14} />
+      </Box>
+      <Box>
+        <Text fontSize={textPx(12.5)}>
+          {line} {fresh && <TagChip color={PLUGIN_CHIP_COLOR.newPermission}>New</TagChip>}
+        </Text>
+        {mono.map((h) => (
+          <Text key={h} fontSize={textPx(12)} fontFamily="mono">
+            {h}
+          </Text>
+        ))}
+        <Text fontSize={textPx(11.5)} color="fg.subtle">
+          {hint}
+        </Text>
+      </Box>
+    </Box>
   );
 }

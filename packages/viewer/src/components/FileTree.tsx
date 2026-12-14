@@ -3,7 +3,10 @@ import { IconFilter, IconLocate, IconPanelClose } from "@rae/design-system/icons
 import { isComparison } from "../lib/diff.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { plainFileKey, type TreeNode } from "../graph/tree.ts";
-import { relationFilterOf, TREE_WIDTH, useExplorer } from "../store.ts";
+import { isPluginTreeView, relationFilterOf, TREE_WIDTH, useExplorer } from "../store.ts";
+import { sideViewItem } from "../lib/pluginBridge.ts";
+import { usePlugins } from "../lib/plugins.ts";
+import { PluginSidePanel } from "./plugins/PluginView.tsx";
 import { withContents } from "../graph/folder.ts";
 import { ChangesList } from "./ChangesList.tsx";
 import { followInView } from "./views/follow.ts";
@@ -54,6 +57,8 @@ export function FileTree() {
   const [filtering, setFiltering] = useState(false);
   // the activity bar's pick: Project (the whole tree) or Diff (a comparison's changes, file by file)
   const view = useExplorer((s) => s.treeView);
+  usePlugins((s) => s.runtime);
+  usePlugins((s) => s.list);
   const comparing = !!snapshot && isComparison(snapshot);
   const showChanges = view === "diff" && comparing;
   // rows picked to add together (⌘ / ⇧-click), then added at once from the bar at the foot (or ⏎)
@@ -136,6 +141,14 @@ export function FileTree() {
   );
 
   if (!snapshot) return null;
+  // a plugin's side view (design §1): its own bar, filters and rows
+  const pluginItem = isPluginTreeView(view) ? sideViewItem(view.slice("plugin:".length)) : undefined;
+  if (pluginItem)
+    return (
+      <Panel resize={{ width, onWidthChange: setTreeWidth, min: 200, max: 560, defaultWidth: TREE_WIDTH, side: "left" }} collapse={{ collapsed: !open, strip: null, width: 0 }} display="flex" flexDirection="column" overflowY="hidden">
+        <PluginSidePanel key={pluginItem.key} item={pluginItem} />
+      </Panel>
+    );
   return (
     <Panel
       resize={{ width, onWidthChange: setTreeWidth, min: 200, max: 560, defaultWidth: TREE_WIDTH, side: "left" }}

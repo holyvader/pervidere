@@ -1,5 +1,9 @@
-import { Box, Button, chakra, Flex, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
-import { IconArrowDown, IconBranch, IconChevronDown, IconDiff, IconRescan, IconSearch } from "@rae/design-system/icons";
+import { Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
+import { IconArrowDown, IconBranch, IconChevronDown, IconDiff, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
+import type { BranchIssue } from "@rae/schema/plugins";
+import { openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
+import { usePlugins } from "../../lib/plugins.ts";
+import { openInBrowser } from "../../lib/pluginLinks.ts";
 import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@rae/schema";
 import { useEffect, useMemo, useState } from "react";
 import { fetchGit, fetchGitRequests, gitAction, type ScanSettings } from "../../lib/api.ts";
@@ -56,8 +60,10 @@ export function GitControls() {
   const dir = snapshot?.rootDir;
   const [loaded, setLoaded] = useState<{ dir: string; git: GitOverview }>();
   const git = loaded?.dir === dir ? loaded?.git : undefined;
+  const gitTick = usePluginUi((s) => s.gitTick);
 
-  // the open project's repo, asked again with each snapshot (the branch may have changed)
+  // the open project's repo, asked again with each snapshot (the branch may have changed) and after
+  // the app changed the branch (a plugin's Create branch, an unlinked ticket)
   useEffect(() => {
     if (!dir) return;
     let live = true;
@@ -67,7 +73,10 @@ export function GitControls() {
     return () => {
       live = false;
     };
-  }, [dir, snapshotName]);
+  }, [dir, snapshotName, gitTick]);
+  useEffect(() => {
+    if (loaded) setGitOverview(loaded.dir, loaded.git);
+  }, [loaded]);
 
   if (!dir || !git?.repo) return null;
   // what's on screen: a comparison, a branch's newest commit, or the working tree
@@ -75,7 +84,62 @@ export function GitControls() {
   return (
     <>
       <BranchChip dir={dir} git={git} shown={shown} onRepo={(g) => setLoaded({ dir, git: g })} />
+      {shown?.kind === "worktree" && git.repo.branch && git.issues?.[git.repo.branch] && <TicketChip dir={dir} branch={git.repo.branch} issue={git.issues[git.repo.branch]!} />}
       <ComparePanel git={git} repo={git.repo} comparing={isComparison(snapshot)} onCompare={(diff) => void read(dir, { diff })} onStop={leaveWorkspace} />
+    </>
+  );
+}
+
+/**
+ * The ticket the checked-out branch was created from (design §17): click opens it in the plugin
+ * workspace, ⌥-click in the browser; its menu also copies the link or unlinks it.
+ */
+function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue: BranchIssue }) {
+  const [menu, setMenu] = useState<{ x: number; y: number }>();
+  usePlugins((s) => s.runtime);
+  usePlugins((s) => s.list);
+  const key = `${issue.plugin}/${issue.view}`;
+  const item = sideViewItem(key);
+  const name = item?.plugin.manifest?.name ?? issue.plugin;
+  const on = !!item?.decl.tabs;
+  const host = issue.url ? new URL(issue.url).hostname : undefined;
+  const open = () => (on ? openTicket(key, { row: issue.row, kicker: issue.kicker, title: issue.title, ...(issue.url ? { url: issue.url } : {}) }) : issue.url && openInBrowser(issue.url));
+  const entries: MenuEntry[] = [
+    ...(on ? [{ type: "item" as const, value: "open", label: "Open ticket", onSelect: open }] : []),
+    ...(issue.url
+      ? [
+          { type: "item" as const, value: "browser", label: `Open in browser (${host})`, onSelect: () => openInBrowser(issue.url!) },
+          { type: "item" as const, value: "copy", label: "Copy link", onSelect: () => void navigator.clipboard?.writeText(issue.url!) },
+        ]
+      : []),
+    { type: "separator" },
+    { type: "item", value: "unlink", label: "Unlink from this branch", onSelect: () => void unlinkBranch(dir, branch) },
+  ];
+  return (
+    <>
+      <Button
+        size="xs"
+        variant="outline"
+        color={on ? "fg" : "fg.subtle"}
+        data-ticket-chip=""
+        aria-label={`Ticket for this branch: ${issue.kicker} ${issue.title} (${name})`}
+        title={`${issue.kicker} ${issue.title} · ${name}\nThis branch was created from it. Click to open${issue.url ? `; ⌥-click opens ${host}` : ""}.${on ? "" : ` ${name} is off.`}`}
+        onClick={(e) => (e.altKey && issue.url ? openInBrowser(issue.url) : open())}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
+        onKeyDown={(e) => {
+          if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
+            e.preventDefault();
+            const r = e.currentTarget.getBoundingClientRect();
+            setMenu({ x: r.left, y: r.bottom });
+          }
+        }}
+      >
+        <IconIssues size={14} /> <chakra.span fontFamily="mono">{issue.kicker}</chakra.span>
+      </Button>
+      <ContextMenu at={menu ?? null} onClose={() => setMenu(undefined)} entries={entries} title={`${issue.kicker} ${issue.title}`} />
     </>
   );
 }

@@ -4,7 +4,7 @@ import { dirname, join, sep } from "node:path";
 import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
 import { NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, realResolve, realTransport } from "./pluginNet.ts";
-import { EXTENSION_RE, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE } from "@rae/schema/plugins";
+import { allowedUrl, EXTENSION_RE, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE } from "@rae/schema/plugins";
 
 /*
  * Plugins on disk: `<plugins>/<id>/plugin.json` and the files it names. Both servers route
@@ -348,6 +348,18 @@ export function readPlugins(dir: string): PluginList {
     }
   }
   return out;
+}
+
+/**
+ * Whether `href` is a link an installed, valid plugin may open (review A1: its `links` or
+ * `network.hosts`, https only): the desktop app's `/api/open` hands those to the system browser.
+ */
+export function isPluginLink(dir: string, href: string): boolean {
+  try {
+    return readPlugins(dir).plugins.some((p) => !!p.manifest && !p.errors.length && !!allowedUrl(href, linkHostsOf(p.manifest)));
+  } catch {
+    return false;
+  }
 }
 
 type Answer = { status: number; body: unknown };

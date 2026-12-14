@@ -1,7 +1,13 @@
 /* Small helpers the plugin UI shares (no React): links to the browser, focus, times, the secret field's rules. */
 
-/** A plugin's link (already checked against its sites, A1): a new browser tab; the desktop shell sends it to the system browser. */
-export const openInBrowser = (url: string) => void window.open(url, "_blank", "noopener,noreferrer");
+import { useExplorer } from "../store.ts";
+import { openRequestPage } from "./openPage.ts";
+
+/**
+ * A plugin's link (already checked against its sites, A1) through `openPage` (review A1): a new
+ * browser tab (`noopener,noreferrer`); in the desktop app the server hands it to the system browser.
+ */
+export const openInBrowser = (url: string) => void openRequestPage(url).catch((e: Error) => useExplorer.getState().notify(e.message));
 
 /** Moves focus to the shown ticket's title once it is drawn. */
 export function focusTicketTitle() {

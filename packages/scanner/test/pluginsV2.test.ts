@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readPlugins, validateManifest } from "../src/plugins.ts";
+import { isPluginLink, readPlugins, validateManifest } from "../src/plugins.ts";
 
 /* Manifest v2 (spec F1.1, F1.2 with review A1, A2, A4; design D48/D62 `tabs`). */
 
@@ -48,5 +48,18 @@ describe("validateManifest v2", () => {
     expect(r.errors).toEqual([]);
     expect(r.warnings.join()).toContain("only one view per plugin can use tabs");
     expect(r.manifest!.contributes!.views![1]!.tabs).toBeUndefined();
+  });
+});
+
+describe("plugin links the desktop app opens (review A1, impl review N4)", () => {
+  test("only https links to an installed plugin's links / network hosts", () => {
+    const dir = join(repo, "plugins");
+    expect(isPluginLink(dir, "https://linear.app/acme/issue/ENG-1")).toBe(true);
+    expect(isPluginLink(dir, "https://api.linear.app/graphql")).toBe(true);
+    expect(isPluginLink(dir, "http://linear.app/acme")).toBe(false);
+    expect(isPluginLink(dir, "https://linear.app:8443/x")).toBe(false);
+    expect(isPluginLink(dir, "https://evil.example/linear.app")).toBe(false);
+    expect(isPluginLink(dir, "file:///etc/passwd")).toBe(false);
+    expect(isPluginLink(join(repo, "no-such-dir"), "https://linear.app/x")).toBe(false);
   });
 });

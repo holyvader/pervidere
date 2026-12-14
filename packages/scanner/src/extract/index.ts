@@ -1,35 +1,20 @@
 import type { ImportType, ParamDef, PropDef, TypeParam, Navigation } from "@rae/schema";
 import { parseSync } from "oxc-parser";
-import { EXTRACT_HOOKS, type ExtractTools } from "../frameworks/extract.ts";
-import { JsxAnalyzer } from "./jsx.ts";
+import { COMPONENT_MODEL, type DeclCandidate, EXTRACT_HOOKS, type ExtractTools } from "../frameworks/extract.ts";
 import type {
   DeclExtract,
-  DeclKind,
   ExportRecord,
   FileExtract,
   ImportName,
   ImportRecord,
   RawFn,
   RawHook,
-  RawJsxNode,
   RawRef,
   Resolved,
 } from "./types.ts";
-import { codeHash, containsJsx, HOOK_RE, isFunction, memberName, type N, SourceText, unwrap, walk } from "./util.ts";
+import { codeHash, isFunction, memberName, type N, SourceText, unwrap, walk } from "./util.ts";
 
 export type ResolveFn = (fromFile: string, specifier: string) => Resolved;
-
-const WRAPPERS = /^(memo|forwardRef|observer|styled|withRouter|connect|cache|unstable_cache)$/;
-
-/** `Object.assign(…)`. */
-function isObjectAssign(call: N): boolean {
-  const callee = unwrap(call?.callee);
-  return callee?.type === "MemberExpression" && unwrap(callee.object)?.name === "Object" && callee.property?.name === "assign";
-}
-
-/** A function argument that renders JSX (`createPolymorphicWrapper('Button', (props, ref) => <MantineButton …/>)`). */
-const jsxFunctionArg = (call: N): N | undefined => (call?.arguments ?? []).map(unwrap).find((a: N) => isFunction(a) && containsJsx(a.body));
-const COMPONENT_BASES = /^(React\.)?(Component|PureComponent)$/;
 
 function langOf(path: string): "ts" | "tsx" | "jsx" {
   if (path.endsWith(".tsx")) return "tsx";
@@ -37,17 +22,7 @@ function langOf(path: string): "ts" | "tsx" | "jsx" {
   return "jsx";
 }
 
-interface Candidate {
-  local: string;
-  fn?: N; // function node
-  cls?: N; // class node
-  /** An object constant with functions in it (`const api = { get: async () => … }`): its members' code is its. */
-  obj?: N;
-  /** A component a factory makes (`const Stack = wrapComponent(MantineStack)`, `` styled.div`…` ``): the call. */
-  factory?: N;
-  nameNode?: N;
-  wrapped: boolean;
-}
+type Candidate = DeclCandidate;
 
 interface TypeMember {
   name: string;
@@ -61,6 +36,7 @@ export const lineCount = (text: string) => (text ? text.split("\n").length - (te
 export function extractFile(absPath: string, text: string, stamp: string, resolve: ResolveFn): FileExtract {
   const src = new SourceText(text);
   const tools: ExtractTools = { src };
+  const ui = COMPONENT_MODEL.session(src);
   const result = parseSync(absPath, text, { lang: langOf(absPath), preserveParens: false });
   const program = result.program as N;
   const errors = result.errors.slice(0, 5).map((e) => e.message);
@@ -263,7 +239,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         } else if (inner?.type === "Identifier") {
           out.exports.push({ exported: "default", local: inner.name });
         } else if (inner?.type === "CallExpression") {
-          const wrapped = unwrapWrapperCall(inner);
+          const wrapped = ui.unwrapWrapper(inner);
           if (wrapped?.type === "Identifier") {
             out.exports.push({ exported: "default", local: wrapped.name });
           } else if (isFunction(wrapped)) {
@@ -277,40 +253,6 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       default:
         collectDecl(stmt);
     }
-  }
-
-  /**
-   * Whether `const Name = factory(…)` makes a component: a PascalCase name (not ALL_CAPS), and a
-   * component-making callee (`wrapComponent`, `createComponent`, `styled`), or `Object.assign` onto
-   * a component (`Button = Object.assign(ButtonRoot, { Group })`) — also onto one a call makes
-   * (`Menu = Object.assign(wrapComponent(MantineMenu), { Item })`) — or any call handed a function
-   * that renders JSX (`createPolymorphicWrapper('Button', (props, ref) => <MantineButton …/>)`).
-   * `Object.keys(…)`, `createContext()`, `z.object()` and the like don't.
-   */
-  function isFactoryComponent(name: string, call: N): boolean {
-    if (!/^[A-Z][a-z0-9]*[a-z]/.test(name)) return false;
-    const callee = unwrap(call.callee);
-    if (isObjectAssign(call)) {
-      const arg = unwrap(call.arguments?.[0]);
-      return (arg?.type === "Identifier" && /^[A-Z][a-z]/.test(arg.name)) || isFunction(arg) || (arg?.type === "CallExpression" && isFactoryComponent(name, arg));
-    }
-    if (/component|styled|^wrap/i.test(calleeName(call) ?? "") && !(callee?.type === "MemberExpression" && unwrap(callee.object)?.name === "Object")) return true;
-    if (jsxFunctionArg(call)) return true;
-    // a wrapper around a function that renders JSX (`forwardRef(memo((p) => <X />))`)
-    const wrapped = unwrapWrapperCall(call);
-    return isFunction(wrapped) && containsJsx(wrapped.body);
-  }
-
-  function unwrapWrapperCall(call: N): N | undefined {
-    let cur = call;
-    while (cur?.type === "CallExpression") {
-      const callee = unwrap(cur.callee);
-      const name = callee?.type === "MemberExpression" ? callee.property?.name : callee?.name;
-      if (!name || !WRAPPERS.test(name)) return undefined;
-      cur = unwrap(cur.arguments?.[0]);
-      // connect(mapState)(Component) → callee is itself a call; handled by loop on callee below
-    }
-    return cur;
   }
 
   function collectDecl(decl: N) {
@@ -340,11 +282,11 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           } else if (init?.type === "ClassExpression") {
             candidates.push({ local: d.id.name, cls: init, nameNode: d.id, wrapped: false });
           } else if (init?.type === "CallExpression") {
-            const wrapped = unwrapWrapperCall(init);
+            const wrapped = ui.unwrapWrapper(init);
             if (wrapped?.type === "Identifier") out.aliases[d.id.name] = wrapped.name;
             else if (isFunction(wrapped)) candidates.push({ local: d.id.name, fn: wrapped, nameNode: d.id, wrapped: true });
-            else if (isFactoryComponent(d.id.name, init)) candidates.push({ local: d.id.name, factory: init, nameNode: d.id, wrapped: false });
-          } else if (init?.type === "TaggedTemplateExpression" && /^[A-Z]/.test(d.id.name)) {
+            else if (ui.isFactory(d.id.name, init)) candidates.push({ local: d.id.name, factory: init, nameNode: d.id, wrapped: false });
+          } else if (init?.type === "TaggedTemplateExpression" && ui.isFactory(d.id.name, init)) {
             // const Title = styled.h1`…`
             candidates.push({ local: d.id.name, factory: init, nameNode: d.id, wrapped: false });
           } else if (init?.type === "ObjectExpression" && init.properties.some((p: N) => p.type === "Property" && (p.method || isFunction(unwrap(p.value))))) {
@@ -435,7 +377,6 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
   });
 
   // ---- analyze decl candidates ------------------------------------------------------------
-  const jsx = new JsxAnalyzer(src);
   for (const c of candidates) declarationNodes.add(c.fn ?? c.cls ?? c.obj ?? c.factory);
   for (const c of candidates) {
     const decl = analyzeCandidate(c);
@@ -452,64 +393,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       }
     }
     const isAsync = !!c.fn?.async;
-    let kind: DeclKind;
-    let tree: DeclExtract["renderTree"] = [];
-    let renders: RawRef[] = [];
-
-    const isClassComponent = c.cls && COMPONENT_BASES.test(src.slice(c.cls.superClass ?? null));
-    if (c.factory) kind = "component";
-    else if (c.obj) kind = "function";
-    else if (directives.includes("use server") || (fileUseServer && isAsync)) kind = "serverAction";
-    else if (HOOK_RE.test(c.local)) kind = "hook";
-    else if (isClassComponent || (c.fn && (c.wrapped || containsJsx(c.fn.body)) && /^[A-Z]|^default$/.test(c.local))) kind = "component";
-    else if (c.fn && containsJsx(c.fn.body)) kind = "component";
-    else kind = "function";
-
-    if (kind === "component" && (c.cls || c.fn)) {
-      const r = c.cls ? jsx.analyzeClass(c.cls) : jsx.analyzeFunction(c.fn);
-      tree = r.tree;
-      renders = r.renders;
-    }
-    // A factory-made component renders what it wraps (`wrapComponent(MantineStack)`), through
-    // `Object.assign(…)` and nested calls; a function it's handed that renders JSX is its render
-    // (`createPolymorphicWrapper('Button', (props, ref) => <MantineButton …/>)`), its props too.
-    let factoryFn: N | undefined;
-    let wrappedElement: RawJsxNode | undefined;
-    if (c.factory?.type === "CallExpression") {
-      const visit = (call: N, depth: number) => {
-        if (depth > 4) return;
-        const inner = isObjectAssign(call) ? [unwrap(call.arguments?.[0])] : (call.arguments ?? []).map(unwrap);
-        const arg = inner[0];
-        // what it wraps is also its one element (`wrapComponent(MantineAppShell)` reads as `<MantineAppShell />`):
-        // the views name it by that tag, not by its package or file
-        const asElement = (tag: string, ref: { local: string; member?: string }) => {
-          if (!wrappedElement) wrappedElement = { tag, native: false, ref, props: [], conditions: [], loc: src.loc(arg.start), children: [] };
-        };
-        if (arg?.type === "Identifier" && /^[A-Z]/.test(arg.name)) {
-          renders.push({ local: arg.name, conditions: [] });
-          asElement(arg.name, { local: arg.name });
-        } else if (arg?.type === "MemberExpression" && !arg.computed && unwrap(arg.object)?.type === "Identifier") {
-          renders.push({ local: unwrap(arg.object).name, member: arg.property.name, conditions: [] });
-          asElement(`${unwrap(arg.object).name}.${arg.property.name}`, { local: unwrap(arg.object).name, member: arg.property.name });
-        }
-        for (const a of inner) {
-          if (!factoryFn && isFunction(a) && containsJsx(a.body)) factoryFn = a;
-          else if (a?.type === "CallExpression") visit(a, depth + 1);
-        }
-      };
-      visit(c.factory, 0);
-      if (factoryFn) {
-        const r = jsx.analyzeFunction(factoryFn);
-        tree = r.tree;
-        for (const ref of r.renders) if (!renders.some((x) => x.local === ref.local && x.member === ref.member)) renders.push(ref);
-      }
-      else if (wrappedElement) tree = [wrappedElement];
-    }
-    // JSX the tree doesn't reach — in the component's own helpers and callbacks (`const row = (x) => <Row …/>`,
-    // `renderItem={() => <Item/>}`), or an object constant's members — still renders.
-    for (const ref of jsxRefsIn(c.fn?.body ?? c.cls?.body ?? c.obj)) {
-      if (!renders.some((r) => r.local === ref.local && r.member === ref.member)) renders.push({ ...ref, conditions: [] });
-    }
+    const kind = ui.classify(c, directives, fileUseServer);
+    const { tree, renders, propsParam } = ui.render(c, kind);
 
     const params: ParamDef[] = c.fn ? c.fn.params.map(paramDef) : [];
     const decl: DeclExtract = {
@@ -529,8 +414,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       renderTree: tree,
       directives,
     };
-    if (kind === "component" && c.fn?.params[0]) decl.props = propsOf(c.fn.params[0]);
-    else if (factoryFn?.params?.[0]) decl.props = propsOf(factoryFn.params[0]);
+    if (propsParam) decl.props = propsOf(propsParam);
     if (c.cls) {
       // its methods' parameter and return types (the call tree writes a method's signature with them)
       const parts = (c.cls.body?.body ?? []).flatMap((m: N) => {
@@ -655,9 +539,10 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
             if (d.id?.type !== "Identifier" || !d.init) continue;
             const init = unwrap(d.init);
             if (isFunction(init)) decl.functions.push(innerFn(d.id.name, init, d.id));
-            else if (init?.type === "CallExpression" && /^(useCallback|useMemo|useEvent|useEffectEvent)$/.test(calleeName(init) ?? "")) {
-              const fn = unwrap(init.arguments?.[0]);
-              if (isFunction(fn) && calleeName(init) !== "useMemo") decl.functions.push(innerFn(d.id.name, fn, d.id));
+            else {
+              // a function a hook holds (`useCallback(fn)`)
+              const fn = ui.innerFunction(init);
+              if (fn) decl.functions.push(innerFn(d.id.name, fn, d.id));
             }
           }
         }
@@ -707,7 +592,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         }
         if (!local) return;
         const fnName = member ?? local;
-        if (HOOK_RE.test(fnName)) {
+        if (ui.isHook(fnName)) {
           decl.hooks.push(hookUsage(n, local, member, anc));
         } else {
           const at = methodOf(anc);
@@ -805,7 +690,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           local = unwrap(callee.object).name;
           member = callee.property.name;
         }
-        if (!local || HOOK_RE.test(member ?? local)) return;
+        if (!local || ui.isHook(member ?? local)) return;
         const key = `${local}.${member ?? ""}`;
         if (seen.has(key)) return;
         seen.add(key);
@@ -843,24 +728,6 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       default:
         return false;
     }
-  }
-
-  /** Every component tag (`<Foo>`, `<Lib.Foo>`) anywhere under `node`, nested functions included. */
-  function jsxRefsIn(node: N): RawRef[] {
-    const refs: RawRef[] = [];
-    if (!node) return refs;
-    walk(node, (n) => {
-      if (n.type !== "JSXOpeningElement") return;
-      const name = n.name;
-      if (name?.type === "JSXIdentifier" && /^[A-Z]/.test(name.name)) refs.push({ local: name.name });
-      else if (name?.type === "JSXMemberExpression" && name.object?.type === "JSXIdentifier") refs.push({ local: name.object.name, member: name.property.name });
-    });
-    return refs.filter((r, i) => refs.findIndex((o) => o.local === r.local && o.member === r.member) === i);
-  }
-
-  function calleeName(call: N): string | undefined {
-    const c = unwrap(call.callee);
-    return c?.type === "Identifier" ? c.name : c?.type === "MemberExpression" ? c.property?.name : undefined;
   }
 
   function innerFn(name: string, fn: N, nameNode: N): RawFn {
@@ -938,7 +805,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     ...program.body.filter((st: N) => st.type === "ExportNamedDeclaration" && st.declaration?.type === "VariableDeclaration").map((st: N) => st.declaration),
   ];
   if (looseJsx.length) {
-    const r = jsx.analyzeLoose(looseJsx, (n) => declarationNodes.has(n));
+    const r = ui.loose(looseJsx, (n) => declarationNodes.has(n));
     if (r.tree.length) {
       out.moduleTree = r.tree;
       out.moduleRenders = r.renders;

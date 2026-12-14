@@ -1,7 +1,8 @@
-import type { DeclExtract, FileExtract } from "../extract/types.ts";
+import type { DeclExtract, DeclKind, FileExtract, RawJsxNode, RawRef } from "../extract/types.ts";
 import type { N, SourceText } from "../extract/util.ts";
 import { dataExtract } from "./data/extract.ts";
 import { nextExtract } from "./next/extract.ts";
+import { reactComponents } from "./react/extract.ts";
 import { tanstackRouterExtract } from "./tanstack-router/extract.ts";
 
 /*
@@ -27,3 +28,51 @@ export interface ExtractHooks {
 
 /** In a fixed order (decl fields are filled in it). */
 export const EXTRACT_HOOKS: ExtractHooks[] = [dataExtract, nextExtract, tanstackRouterExtract];
+
+/** Something at module level that may be a declaration: a function, a class, an object of functions, or a component a factory makes. */
+export interface DeclCandidate {
+  local: string;
+  fn?: N;
+  cls?: N;
+  /** An object constant with functions in it (`const api = { get: async () => … }`): its members' code is its. */
+  obj?: N;
+  /** A component a factory makes (`const Stack = wrapComponent(MantineStack)`, `` styled.div`…` ``): the call. */
+  factory?: N;
+  nameNode?: N;
+  /** Its function came out of a wrapper call (`memo(…)`, `forwardRef(…)`). */
+  wrapped: boolean;
+}
+
+/**
+ * How a UI framework's components show in plain JS / TS: which declarations are components and hooks,
+ * what wraps a component, what a component renders (its render tree), where its props are. One model
+ * reads a file (React for JS / TS today; a Vue or Svelte adapter brings its own for its files).
+ */
+export interface ComponentModel {
+  id: string;
+  /** Per file: `src` is the file's text. */
+  session(src: SourceText): ComponentSession;
+}
+
+export interface ComponentSession {
+  /** A wrapper call (`memo(forwardRef(fn))`) → what it wraps (a function or an identifier); undefined if it isn't one. */
+  unwrapWrapper(call: N): N | undefined;
+  /** Whether `const <name> = <init>` (a call or tagged template that isn't a wrapper) makes a component. */
+  isFactory(name: string, init: N): boolean;
+  /** A candidate's kind. `fileUseServer`: the file starts with "use server". */
+  classify(c: DeclCandidate, directives: string[], fileUseServer: boolean): DeclKind;
+  /**
+   * What a candidate renders: its render tree, the components it renders (its helpers' and callbacks'
+   * JSX too), and the parameter holding its props.
+   */
+  render(c: DeclCandidate, kind: DeclKind): { tree: RawJsxNode[]; renders: RawRef[]; propsParam?: N };
+  /** Whether a call by this name is a hook (`useState`, `store.useX`). */
+  isHook(name: string): boolean;
+  /** `const f = useCallback(fn)` → fn: a function of the body (undefined if `init` isn't one). */
+  innerFunction(init: N): N | undefined;
+  /** Elements rendered by module-level code (`createRoot(…).render(<App />)`); `isDecl` skips declarations' own nodes. */
+  loose(stmts: N[], isDecl: (n: N) => boolean): { tree: RawJsxNode[]; renders: RawRef[] };
+}
+
+/** The component model for JS / TS files. */
+export const COMPONENT_MODEL: ComponentModel = reactComponents;

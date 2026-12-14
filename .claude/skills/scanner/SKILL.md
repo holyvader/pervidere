@@ -14,13 +14,38 @@ discoverProject (project.ts)      dir → glob source files │ file → single 
   → collectFiles (collect.ts)     BFS over local imports; small batches inline, else Bun Worker pool (workers/extract.worker.ts)
       → extractFile (extract/)    oxc-parser AST → FileExtract (imports/exports/decls/JSX/hooks/calls) + oxc-resolver
   → applyTypes (types/tsgo.ts)    TypeScript 7 Go checker over async IPC — only for types, at offsets oxc found
-  → buildGraph (graph.ts)         cross-file symbol linking → nodes + edges, server/client propagation
+  → buildGraph (graph.ts)         cross-file symbol linking → nodes + edges, then the framework adapters'
+                                  passes (frameworks/: boundaries, routes, rendering, middleware…)
   → mergeSingleExportModules      (merge.ts, default on; --no-merge / mergeSingleExport: false) files declaring
                                   exactly one thing, exported, collapse into it
   → writeSnapshot (scan.ts)       <root>/.explorer/snapshots/<ISO>.json + index.json
 ```
 
 Incremental cache: `<root>/.explorer/cache/extract-v<EXTRACT_VERSION>.json`, keyed by mtime+size. Types are re-queried when `typesKey` changes (own stamp + direct deps' stamps).
+
+## Framework adapters (`src/frameworks/`)
+
+Everything framework-specific sits behind an adapter, so the core (discovery, parsing, linking, types,
+diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new adapter folder:
+
+- `frameworks/types.ts` — `FrameworkAdapter`: `detect(probe)` → features (plain data, kept on
+  `ProjectInfo.frameworks`), `label` (snapshot `framework`), `snapshot` (snapshot-level fields such as
+  `next`), `roleOf` (a file's role), `decl` (fields on declaration nodes, e.g. `cache`), `boundaries`
+  (server / client / shared; first active adapter wins), `graph` (its nodes and edges, after the core's).
+- `frameworks/index.ts` — the registry `ADAPTERS` (order = precedence: next, tanstack-router, react),
+  `ADAPTERS_VERSION` (part of `SCAN_VERSION`: bump an adapter's `version` when its output changes).
+- `frameworks/extract.ts` — `EXTRACT_HOOKS`, the adapters' parts of per-file extraction, called by
+  `extract/index.ts` (`exportedDecl`, `moduleVar` (true = claimed, not a declaration), `declBody`).
+  They run for every file in the worker threads, whatever the project: cheap, synchronous, plain data.
+  Changing what they extract still bumps `EXTRACT_VERSION`.
+- Adapters today: `next/` (project detection, roles, App Router routes + navigations, rendering,
+  Cache Components, middleware matchers, "use cache" + invalidations, boundaries; extraction of
+  segment config, matchers, request-time APIs, cacheLife/cacheTag), `tanstack-router/` (file routes),
+  `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
+  HTTP clients, React Query). Still in the core extractor: React components / hooks / JSX, navigations.
+- **Golden snapshots** (`test/golden.test.ts`, JSON in `test/golden/`): whole scans of 12 projects
+  covering every framework rule. Any change to what a scan holds fails there. After an intended change:
+  `RAE_UPDATE_GOLDEN=1 bun test packages/scanner/test/golden.test.ts` and review the JSON diff.
 
 ## Key files
 - `packages/schema/src/index.ts` is the snapshot contract shared with the viewer. Bump `SCHEMA_VERSION` on breaking changes.
@@ -48,7 +73,7 @@ Incremental cache: `<root>/.explorer/cache/extract-v<EXTRACT_VERSION>.json`, key
    imports) and `usesType` edges to type nodes. The tsgo pass skips `type` declarations.
    Generics: `typeParams` (`{ name, constraint?, default? }`, as written) on types and functions;
    interfaces also keep `extends` (as written), and their extends clauses count as type references.
-6. **Next.js App Router routes** (graph.ts `addRoutes`): one `route` node per app/ directory with
+6. **Next.js App Router routes** (frameworks/next/routes.ts `addAppRoutes`): one `route` node per app/ directory with
    special files. The id is `route:/<dir under app>` (groups and slots stay distinct) and the name is
    the URL (groups and slots also show their segment). `RouteInfo` holds the URL, segment kind,
    params, kind (page / api / segment), files by role, API methods and the parent route. Edges:
@@ -104,7 +129,7 @@ Incremental cache: `<root>/.explorer/cache/extract-v<EXTRACT_VERSION>.json`, key
 Found by re-reading real projects with oxc and comparing every use with the snapshot (Nov 2026); each is a test:
 - **Declarations** are functions, classes, functions wrapped in `memo` / `forwardRef` / `cache` / `unstable_cache` (WRAPPERS), **object constants with functions in them** (`const api = { get: async () => … }`, kind function: their members' code is theirs), and **factory-made components**: a PascalCase (not ALL_CAPS) constant from a component-making callee (`wrapComponent`, `createComponent`, `styled`) or `Object.assign(Root, { … })` — also onto a component a call makes (`Menu = Object.assign(wrapComponent(MantineMenu), { Item })`) — or any call handed a function rendering JSX (`createPolymorphicWrapper('Button', (props, ref) => <MantineButton …/>)`, `forwardRef(memo(…))`), or a tagged template (`` styled.div`…` ``) — `Object.keys(…)`, `createContext()` aren't. A factory component renders what it wraps, through `Object.assign` and nested calls; a JSX-rendering function it's handed is its render tree and gives its props. (Missing these made `<Button>` resolve to its file: noesis's design system, 124 → 23 file-resolved JSX elements, the rest contexts' Providers.)
 - **Watching** (`src/watch.ts`, export `@rae/scanner/watch`): one native recursive `fs.watch` per project (`followProject` shares it between viewers), batched (quiet 400 ms, at most 3 s), filtered by `affectsScan` to what a scan reads differently — sources outside DEFAULT_EXCLUDE's folders, not tests / stories / `.d.ts` / `*.config.*`, plus `package.json`, `tsconfig*.json`, `next.config.*`. Change it with DEFAULT_EXCLUDE. Bump `EXTRACT_VERSION` (cache.ts) whenever extraction changes, or unchanged files keep their old extract.
-- **TanStack Router file routes** (`fileRouteOf` in extract/index.ts → `FileExtract.fileRoute`, `addFileRoutes` in graph.ts): `export const Route = createFileRoute('/_shell/wiki')({ component, pendingComponent, errorComponent, notFoundComponent })`, `createLazyFileRoute`, `createRootRoute…` become route nodes `route:<id>` (`route:__root__`), `router: "tanstack"`, name = the id as written, URL without pathless `_x` / `(group)` segments, `$param`s as params, parent = longest id prefix (else the root). Its component is `files.layout` when routes sit under it, else `files.page` (component ids, not modules: merge.ts remaps them); `component: withHOC(Page)` → page = Page, `route.wrapper` = withHOC.
+- **TanStack Router file routes** (`fileRouteOf` in frameworks/tanstack-router/extract.ts → `FileExtract.fileRoute`, `addFileRoutes` in frameworks/tanstack-router/index.ts): `export const Route = createFileRoute('/_shell/wiki')({ component, pendingComponent, errorComponent, notFoundComponent })`, `createLazyFileRoute`, `createRootRoute…` become route nodes `route:<id>` (`route:__root__`), `router: "tanstack"`, name = the id as written, URL without pathless `_x` / `(group)` segments, `$param`s as params, parent = longest id prefix (else the root). Its component is `files.layout` when routes sit under it, else `files.page` (component ids, not modules: merge.ts remaps them); `component: withHOC(Page)` → page = Page, `route.wrapper` = withHOC.
 - **Calls into libraries** are kept on the node (`libraryCalls`: name, package node, line), not as edges (the diagram stays as it was). A hook on a module-level constant a library's function made (`route = getRouteApi(…)`; `route.useParams()`: `FileExtract.madeBy`) resolves to that library.
 - **API calls and React Query** (`dataCallsIn` in extract/index.ts → node `apiCalls`, `queries`, `invalidatesQueries`; schema `ApiCall`, `QueryUse`): `fetch(url, { method })`, a typed RPC client's chain (`api.users[':id'].$get(…)`, Hono: segments = path), an HTTP client's method by its name (`axios|ky|api|client|http|…Api|…Client|…Service` `.get('/x')`, a path-like string), tRPC procedures (`trpc.a.b.useQuery()`). **An API call is a leaf: the API may be another repo or language, so nothing behind it is followed** (the user's rule). Query keys as written (`{expr}` for computed parts); `invalidateQueries` / `refetchQueries` / `resetQueries` keys (a key matches every query it prefixes).
 - **A factory component's wrapped component is its render tree's one element** (`wrapComponent(MantineAppShell)` → `<MantineAppShell>`), so views name it by tag.

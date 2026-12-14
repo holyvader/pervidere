@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hasControlChar, type PluginSecretDecl, type SecretBackend } from "@rae/schema/plugins";
+import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, type SecretBackend, slotOf } from "@rae/schema/plugins";
 
 /*
  * Plugin secrets (spec F3, §3.3, review A2, A10, A15). The value goes from the app's own dialog to
@@ -12,7 +12,10 @@ import { hasControlChar, type PluginSecretDecl, type SecretBackend } from "@rae/
  *             the dev server under Node). Only ERR_SECRETS_PLATFORM_ERROR switches os → session (A10)
  *   fake    — RAE_FAKE_KEYCHAIN=1 (exactly "1"): memory, reported as fake
  * Next to it `<data>/plugin-secrets.json` (mode 0600) keeps, per entry, the declaration it was saved
- * for ({hosts, header, format}); a declaration that differs makes the secret "not set" (A2).
+ * for ({hosts, header, format}; a slot secret also {slot}, and its one host is the one the user typed;
+ * a basic secret {scheme: "basic"} with format "basic"); a declaration that differs makes the secret
+ * "not set" (A2). An entry written before slots existed has neither field and stays valid (Jira A7).
+ * A basic secret's keychain value is `username:token`, split at the first colon.
  */
 
 export const KEYCHAIN_SERVICE = "dev.rae.explorer.plugins";
@@ -70,17 +73,36 @@ export function selectStore(env: Record<string, string | undefined> = process.en
   return memoryStore("session");
 }
 
-/** Why a value can't be saved, or undefined (1–4,096 characters, no control characters: no header injection). */
-export function secretValueError(v: unknown): string | undefined {
-  if (typeof v !== "string" || !v.length) return "Paste the key first.";
+/** Why a value can't be saved, or undefined (1–4,096 characters, no control characters: no header injection). `noun`: "token" for a basic secret. */
+export function secretValueError(v: unknown, noun = "key"): string | undefined {
+  if (typeof v !== "string" || !v.length) return `Paste the ${noun} first.`;
   if (v.length > SECRET_MAX) return "That's longer than 4,096 characters.";
-  if (hasControlChar(v)) return "The key can't contain line breaks or control characters.";
+  if (hasControlChar(v)) return `The ${noun} can't contain line breaks or control characters.`;
   return undefined;
 }
 
-type Binding = { hosts: string[]; header: string; format: string };
-const bindingOf = (d: PluginSecretDecl): Binding => ({ hosts: [...d.hosts].sort(), header: d.header, format: d.format ?? "{secret}" });
-const sameBinding = (a: Binding | undefined, b: Binding) => !!a && a.header === b.header && a.format === b.format && a.hosts.length === b.hosts.length && a.hosts.every((h, i) => h === [...b.hosts].sort()[i]);
+type Binding = { hosts: string[]; header: string; format: string; slot?: string; scheme?: string };
+/** What an index entry records for a declaration (and, for a slot secret, the host the user typed). */
+const bindingOf = (d: PluginSecretDecl, host?: string): Binding => ({
+  hosts: d.userHost ? (host ? [host] : []) : [...(d.hosts ?? [])].sort(),
+  header: d.header,
+  format: d.scheme ?? d.format ?? "{secret}",
+  ...(d.userHost ? { slot: d.userHost } : {}),
+  ...(d.scheme ? { scheme: d.scheme } : {}),
+});
+type SlotManifest = Pick<PluginManifest, "network"> | undefined;
+/**
+ * The one validity rule (Jira A5): the entry equals the declaration as it is now (header, format or
+ * scheme, slot; absent fields equal absent ones, A7) and, for a slot secret, holds exactly one host
+ * that still fits the slot as declared now. Returns the saved host ("" for a hosts secret), else undefined.
+ */
+function validBinding(a: Binding | undefined, d: PluginSecretDecl, m: SlotManifest): string | undefined {
+  if (!a || typeof a !== "object" || !Array.isArray(a.hosts)) return undefined;
+  const want = bindingOf(d);
+  if (a.header !== want.header || a.format !== want.format || a.slot !== want.slot || a.scheme !== want.scheme) return undefined;
+  if (d.userHost) return a.hosts.length === 1 && fitsSlot(a.hosts[0], slotOf(m, d)) ? a.hosts[0] : undefined;
+  return a.hosts.length === want.hosts.length && a.hosts.every((h, i) => h === want.hosts[i]) ? "" : undefined;
+}
 
 /** The secrets of every plugin: the store, the index of what each was saved for, a value cache. */
 export class PluginSecrets {
@@ -103,7 +125,8 @@ export class PluginSecrets {
       return {};
     }
   }
-  private writeIndex(ix: Record<string, Binding>) {
+  /** (protected: a test fails it to prove the save order, A5) */
+  protected writeIndex(ix: Record<string, Binding>) {
     const tmp = `${this.indexFile}.tmp`;
     writeFileSync(tmp, JSON.stringify(ix, null, 1), { mode: 0o600 });
     chmodSync(tmp, 0o600);
@@ -113,23 +136,53 @@ export class PluginSecrets {
     if (!this.cache.has(name)) this.cache.set(name, await this.store.get(name));
     return this.cache.get(name)!;
   }
-  /** The value for a plugin's declared secret, only if it was saved for this very declaration (A2). */
-  async valueFor(plugin: string, decl: PluginSecretDecl): Promise<string | null> {
+  /** The value for a plugin's declared secret, only if it was saved for this very declaration (A2, Jira A5). `m`: the manifest as now (its slots). */
+  async valueFor(plugin: string, decl: PluginSecretDecl, m?: SlotManifest): Promise<string | null> {
     const name = `${plugin}/${decl.id}`;
-    if (!sameBinding(this.readIndex()[name], bindingOf(decl))) return null;
+    if (validBinding(this.readIndex()[name], decl, m) === undefined) return null;
     return this.read(name);
   }
-  async status(plugin: string, decls: readonly PluginSecretDecl[]): Promise<{ name: string; set: boolean }[]> {
-    const out: { name: string; set: boolean }[] = [];
-    for (const d of decls) out.push({ name: d.id, set: (await this.valueFor(plugin, d)) !== null });
+  /** A slot secret's saved host, if its binding is valid now (the only source for /fetch, /secrets, links: A5), else null. */
+  savedHost(plugin: string, decl: PluginSecretDecl, m: SlotManifest): string | null {
+    if (!decl.userHost) return null;
+    return validBinding(this.readIndex()[`${plugin}/${decl.id}`], decl, m) || null;
+  }
+  /** Every slot secret's saved host, by secret id. */
+  savedHosts(plugin: string, m: Pick<PluginManifest, "network" | "secrets"> | undefined): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const d of m?.secrets ?? []) {
+      const h = this.savedHost(plugin, d, m);
+      if (h) out[d.id] = h;
+    }
     return out;
   }
-  async set(plugin: string, decl: PluginSecretDecl, value: string): Promise<void> {
+  async status(plugin: string, decls: readonly PluginSecretDecl[], m?: SlotManifest): Promise<{ name: string; set: boolean; host?: string; username?: string }[]> {
+    const out: { name: string; set: boolean; host?: string; username?: string }[] = [];
+    for (const d of decls) {
+      const v = await this.valueFor(plugin, d, m);
+      const host = v !== null ? this.savedHost(plugin, d, m) : null;
+      const at = d.scheme === "basic" && v !== null ? v.indexOf(":") : -1;
+      out.push({ name: d.id, set: v !== null && (d.scheme !== "basic" || at > 0), ...(host ? { host } : {}), ...(at > 0 ? { username: v!.slice(0, at) } : {}) });
+    }
+    return out;
+  }
+  /**
+   * Saves a value (with the host the user typed for a slot secret and the user name for a basic one).
+   * Order (Jira A5): the index entry goes first, then the keychain, then the new entry, so a failure at
+   * any step leaves "not set", never a new token under an old host.
+   */
+  async set(plugin: string, decl: PluginSecretDecl, value: string, extra: { host?: string; username?: string } = {}): Promise<void> {
     const name = `${plugin}/${decl.id}`;
     this.cache.delete(name);
-    await this.store.set(name, value);
-    this.writeIndex({ ...this.readIndex(), [name]: bindingOf(decl) });
-    this.cache.set(name, value);
+    const ix = this.readIndex();
+    if (name in ix) {
+      delete ix[name];
+      this.writeIndex(ix);
+    }
+    const stored = decl.scheme === "basic" ? `${extra.username ?? ""}:${value}` : value;
+    await this.store.set(name, stored);
+    this.writeIndex({ ...this.readIndex(), [name]: bindingOf(decl, extra.host) });
+    this.cache.set(name, stored);
   }
   async forget(plugin: string, secret: string): Promise<void> {
     const name = `${plugin}/${secret}`;

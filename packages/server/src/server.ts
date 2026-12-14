@@ -290,7 +290,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     // or the app's own dev server (Live preview's "Open in browser"): http(s) on this machine only
     const local = (url.protocol === "http:" || url.protocol === "https:") && ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname);
     // …or a link an installed plugin may open (review A1: its `links` / `network.hosts`, https only)
-    if (!isRequestUrl(url.href) && !local && !isPluginLink(pluginsDir, url.href)) return json({ error: "Not a pull / merge request link" }, 400);
+    if (!isRequestUrl(url.href) && !local && !isPluginLink(pluginsDir, url.href, pluginsCtx.secrets)) return json({ error: "Not a pull / merge request link" }, 400);
     // no control characters or quotes in what goes to the OS (the URL is otherwise percent-encoded)
     // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
     if (/[\u0000-\u001f\u007f"]/.test(url.href)) return json({ error: "Invalid characters in the link" }, 400);

@@ -2,7 +2,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import type { LookupFunction } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
-import { anyHost, hasControlChar, type PluginManifest, type PluginSecretDecl } from "@rae/schema/plugins";
+import { anyHost, hasControlChar, type PluginManifest, type PluginSecretDecl, secretHostsOf } from "@rae/schema/plugins";
 
 /*
  * Plugin network requests (spec F2, §7.3, review A3–A6): `rae.net.fetch` reaches the server, which
@@ -126,7 +126,7 @@ const TOKEN = /^[a-z0-9!#$%&'*+.^_`|~-]+$/;
 /** A request header a plugin may set (§7.3 step 3). */
 export const allowedRequestHeader = (name: string) => ["accept", "accept-language", "content-type"].includes(name) || (name.startsWith("x-") && !name.startsWith("x-forwarded-") && name !== "x-real-ip" && name !== "x-http-method-override");
 /** A response header handed back (§7.3 step 9). */
-export const returnedHeader = (name: string) => ["content-type", "retry-after", "link", "etag", "last-modified", "x-request-id", "x-complexity"].includes(name) || name.startsWith("x-ratelimit-") || name.startsWith("x-rate-limit-");
+export const returnedHeader = (name: string) => ["content-type", "retry-after", "link", "etag", "last-modified", "x-request-id", "x-complexity", "x-seraph-loginreason"].includes(name) || name.startsWith("x-ratelimit-") || name.startsWith("x-rate-limit-");
 export const okContentType = (ct: string | undefined) => !!ct && /^(application\/(json|[a-z0-9.+-]+\+json)|text\/[a-z0-9.+-]+)\s*(;|$)/i.test(ct.trim());
 
 // ── Scrubbing (A5, best effort) ──────────────────────────────────────────────────────────────────
@@ -148,11 +148,21 @@ export function secretForms(value: string, headerValue?: string): string[] {
 }
 export const scrub = (text: string, forms: readonly string[]) => forms.reduce((t, f) => t.split(f).join("[secret]"), text);
 
+/** `Basic base64(utf8(username:token))` (Jira spec §6.3). */
+export const basicHeader = (pair: string) => `Basic ${b64(pair)}`;
+/**
+ * A basic secret's forms (review A8): the token alone, the pair, the Basic payload and the header value,
+ * each raw, JSON-escaped, URL-encoded and base64'd. The user name alone is not scrubbed (Jira returns it).
+ */
+export const basicForms = (token: string, pair: string, headerValue: string) => [...new Set([...secretForms(token), ...secretForms(pair, headerValue)])].sort((a, b) => b.length - a.length);
+
 // ── The pipeline ─────────────────────────────────────────────────────────────────────────────────
 
 export interface FetchPlugin {
   id: string;
   manifest: Pick<PluginManifest, "network" | "secrets">;
+  /** The hosts saved for its slot secrets and still valid (keychain savedHosts), by secret id. */
+  savedHosts?: Record<string, string>;
 }
 /** A declared secret's value, if saved for this declaration (A2), else null. */
 export type SecretLookup = (decl: PluginSecretDecl) => Promise<string | null>;
@@ -223,7 +233,8 @@ const withTimeout = <T,>(p: Promise<T>, signal: AbortSignal): Promise<T> =>
 /** One plugin request, all the way (spec §7.3). Throws NetError; returns the upstream status inside a result. */
 export async function pluginFetch(plugin: FetchPlugin, raw: unknown, deps: NetDeps, secretOf: SecretLookup): Promise<NetResult> {
   const a = args(raw, plugin);
-  const hosts = plugin.manifest.network?.hosts ?? [];
+  // the effective hosts: the declared ones + the hosts the user saved for its slots (Jira F1.3)
+  const hosts = [...(plugin.manifest.network?.hosts ?? []), ...Object.values(plugin.savedHosts ?? {})];
   const url = checkUrl(a.url, hosts);
   const host = url.hostname;
   const headers: Record<string, string> = { ...a.headers, "user-agent": `react-app-explorer-plugin/${plugin.id}`, "accept-encoding": "gzip, br" };
@@ -231,15 +242,24 @@ export async function pluginFetch(plugin: FetchPlugin, raw: unknown, deps: NetDe
   let forms: string[] = [];
   if (a.secret) {
     const s = a.secret;
-    if (!anyHost(s.hosts, host)) return no("denied", `${s.label} isn't sent to ${host}`);
+    if (!anyHost(secretHostsOf(s, plugin.savedHosts?.[s.id]), host)) return no("denied", `${s.label} isn't sent to ${host}`);
     const name = s.header.toLowerCase();
     if (name in a.headers) return no("invalid", `The ${name} header is the secret's: the plugin can't set it too`);
     const value = await secretOf(s);
     if (value === null) return no("no_secret", `${s.label} isn't set`);
-    // a function replacement: `$&`, `$'`, `` $` `` and `$$` in a token are kept as they are
-    const headerValue = (s.format ?? "{secret}").replace("{secret}", () => value);
-    headers[name] = headerValue;
-    forms = secretForms(value, headerValue);
+    if (s.scheme === "basic") {
+      // the keychain holds `username:token`; split at the first colon (a user name has none, A8)
+      const at = value.indexOf(":");
+      if (at <= 0) return no("no_secret", `${s.label} isn't set`);
+      const headerValue = basicHeader(value);
+      headers[name] = headerValue;
+      forms = basicForms(value.slice(at + 1), value, headerValue);
+    } else {
+      // a function replacement: `$&`, `$'`, `` $` `` and `$$` in a token are kept as they are
+      const headerValue = (s.format ?? "{secret}").replace("{secret}", () => value);
+      headers[name] = headerValue;
+      forms = secretForms(value, headerValue);
+    }
   }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), a.timeoutMs);

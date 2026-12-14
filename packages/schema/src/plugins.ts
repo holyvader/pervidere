@@ -31,12 +31,28 @@ export interface PluginSecretDecl {
   label: string;
   hint?: string;
   helpUrl?: string;
-  /** Exact host names (each one of `network.hosts`) the secret may be sent to. */
-  hosts: string[];
+  /** Exact host names (each one of `network.hosts`) the secret may be sent to. Exactly one of `hosts` / `userHost`. */
+  hosts?: string[];
+  /** A `network.userHosts` slot id: the secret goes only to the host the user typed with it (Jira spec §3.1). */
+  userHost?: string;
   /** `Authorization` or `X-…`. */
   header: string;
-  /** Contains `{secret}` once; default `{secret}`. */
+  /** Contains `{secret}` once; default `{secret}`. Not with `scheme`. */
   format?: string;
+  /** `basic`: the app asks for a user name too and sends `Basic base64(username:secret)` (Jira spec §3.2). */
+  scheme?: "basic";
+  /** With `scheme: "basic"`: the second field the app draws. */
+  username?: { label: string; hint?: string };
+}
+
+/** A host the user chooses (typed in the app's own key dialog, saved with the secret): one label + a suffix. */
+export interface PluginHostSlot {
+  id: string;
+  label: string;
+  /** 1–2 entries like `.atlassian.net` (a leading dot, ≥ 2 labels after it). */
+  suffixes: string[];
+  placeholder?: string;
+  hint?: string;
 }
 
 export interface PluginViewDecl {
@@ -59,8 +75,8 @@ export interface PluginManifest {
   /** A relative path to a .js file: makes it a code plugin. */
   main?: string;
   permissions?: PluginPermission[];
-  /** With the `network` permission: the exact hosts it may reach through the app. */
-  network?: { hosts: string[] };
+  /** With the `network` permission: the exact hosts it may reach through the app, and/or one host slot the user fills. */
+  network?: { hosts?: string[]; userHosts?: PluginHostSlot[] };
   /** Hosts its links (row urls, help links) may open in the browser; no permission (A1). */
   links?: string[];
   secrets?: PluginSecretDecl[];
@@ -160,8 +176,77 @@ export function allowedUrl(raw: unknown, hosts: readonly string[], max = 2048): 
   }
 }
 
-/** The hosts a plugin's links may open: `links` + `network.hosts`. */
-export const linkHostsOf = (m: Pick<PluginManifest, "links" | "network"> | undefined): string[] => [...(m?.links ?? []), ...(m?.network?.hosts ?? [])];
+/** The hosts a plugin's links may open: `links` + `network.hosts` (+ `saved`: the hosts the user saved for its slots). */
+export const linkHostsOf = (m: Pick<PluginManifest, "links" | "network"> | undefined, saved: readonly string[] = []): string[] => [...(m?.links ?? []), ...(m?.network?.hosts ?? []), ...saved];
+
+// ── Host slots and the basic scheme (Jira spec §3.1–§3.2, review A1, A3, A8) ─────────────────────
+
+/** The hosts a secret may go to: its declared `hosts`, or the one host saved for its slot (none before a save). */
+export const secretHostsOf = (d: Pick<PluginSecretDecl, "hosts" | "userHost">, savedHost?: string | null): string[] => (d.userHost ? (savedHost ? [savedHost] : []) : (d.hosts ?? []));
+
+/** The slot a secret names, as declared now. */
+export const slotOf = (m: Pick<PluginManifest, "network"> | undefined, d: Pick<PluginSecretDecl, "userHost">): PluginHostSlot | undefined => (d.userHost ? m?.network?.userHosts?.find((s) => s.id === d.userHost) : undefined);
+
+/**
+ * Whether an already-bare, lower-case host fits a slot: a valid exact host that is exactly one label +
+ * one of the suffixes (`acme.atlassian.net`; not `atlassian.net`, `a.b.atlassian.net`,
+ * `acme.atlassian.net.evil.com`, `acme.atlassian.net.`). The server checks only this (A1).
+ */
+export function fitsSlot(host: unknown, slot: Pick<PluginHostSlot, "suffixes"> | undefined): host is string {
+  if (typeof host !== "string" || !slot || hostPatternError(host) !== undefined) return false;
+  return slot.suffixes.some((s) => s.startsWith(".") && host.length > s.length && host.endsWith(s) && !host.slice(0, -s.length).includes("."));
+}
+
+/** "Jira site" → "Jira": the product a slot's copy names. */
+const productOf = (slot: Pick<PluginHostSlot, "label">) => slot.label.replace(/\s+(site|address|host)$/i, "") || slot.label;
+
+/**
+ * What people paste for a slot (`https://Acme.atlassian.net/jira/…`, a trailing dot, spaces), as the
+ * bare lower-case host, or one sentence saying what's wrong (design §1's table; first failing rule wins).
+ * Steps (A1): trim; `https://` added only without a scheme; WHATWG URL; userinfo, a port or another
+ * scheme refused; one trailing dot stripped; `hostPatternError`, then `fitsSlot`.
+ */
+export function siteHostOf(input: unknown, slot: Pick<PluginHostSlot, "label" | "suffixes">): { host: string } | { error: string } {
+  const raw = typeof input === "string" ? input.trim() : "";
+  const product = productOf(slot);
+  const suffix = slot.suffixes[0] ?? "";
+  const example = `acme${suffix}`;
+  if (!raw) return { error: `Enter your ${slot.label} first.` };
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(raw);
+  if (scheme && scheme[1]!.toLowerCase() !== "https") return { error: `Use the https:// address of your ${slot.label}.` };
+  let u: { protocol: string; username: string; password: string; port: string; hostname: string };
+  try {
+    u = new URL(scheme ? raw : `https://${raw}`);
+  } catch {
+    return { error: "That isn't a site address." };
+  }
+  if (u.protocol !== "https:") return { error: `Use the https:// address of your ${slot.label}.` };
+  if (u.username || u.password) return { error: `Use just the site's address, like ${example}.` };
+  if (u.port) return { error: `Leave out the port. ${product} sites don't use one.` };
+  const host = u.hostname.endsWith(".") ? u.hostname.slice(0, -1) : u.hostname;
+  if (!host || host.startsWith("[")) return { error: "That isn't a site address." };
+  const labels = host.split(".");
+  if (/^[0-9.]+$/.test(host) || labels.some((l) => /^[0-9]+$/.test(l) || /^0x[0-9a-f]*$/.test(l))) return { error: "Use your site's name, not a number or an IP address." };
+  if (labels.some((l) => l.startsWith("xn--"))) return { error: "Use the site's address as shown in your browser." };
+  if (labels.length < 2) return { error: `Type the whole address, like ${example}.` };
+  if (slot.suffixes.some((s) => host === s.slice(1))) return { error: `Add your site's name before ${suffix}.` };
+  if (hostPatternError(host) !== undefined) return { error: "That isn't a site address." };
+  if (slot.suffixes.some((s) => host.endsWith(s))) {
+    if (!fitsSlot(host, slot)) return { error: `Use your site's own address: one name before ${suffix}.` };
+    return { host };
+  }
+  return { error: `The address must end in ${slot.suffixes.join(" or ")}.` };
+}
+
+/** Why a basic scheme's user name can't be saved (A8; RFC 7617: no colon), or undefined. Trimmed first. */
+export function usernameError(v: unknown, label = "email"): string | undefined {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s) return `Enter your ${label.toLowerCase()} first.`;
+  if (hasControlChar(s)) return `The ${label.toLowerCase()} can't contain line breaks or control characters.`;
+  if (s.includes(":")) return `The ${label.toLowerCase()} can't contain a colon.`;
+  if (s.length > 254) return "That's longer than 254 characters.";
+  return undefined;
+}
 
 // ── Branch names a plugin may create (spec §3.4) ─────────────────────────────────────────────────
 

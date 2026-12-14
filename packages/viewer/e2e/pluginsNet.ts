@@ -3,7 +3,7 @@
  * driven by the harness: RAE_FAKE_NET=1 (a fake Linear world behind the real proxy and its checks),
  * RAE_FAKE_KEYCHAIN=1 (an in-memory keychain), RAE_FAKE_AGENT=1. It sets everything up itself: a copy
  * of packages/fixtures/next-app in a temp folder made a git repo, the fixtures in
- * packages/fixtures/plugins-net plus plugins/linear copied to `<tmp>/plugins` (__ORIGIN__ filled in),
+ * packages/fixtures/plugins-net plus plugins/linear and plugins/jira copied to `<tmp>/plugins` (__ORIGIN__ filled in),
  * a scan, and a dev server on PORT (default 5199) — stopped at the end by its PID (process group).
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/pluginsNet.ts [outDir]
  * KEEP=1 leaves the server and the folder for a look afterwards.
@@ -42,6 +42,7 @@ const copy = (from: string, to: string) => {
 };
 copy(join(repo, "packages/fixtures/plugins-net"), pluginsDir);
 copy(join(repo, "plugins/linear"), join(pluginsDir, "linear"));
+copy(join(repo, "plugins/jira"), join(pluginsDir, "jira"));
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
@@ -83,7 +84,7 @@ const fail = (msg: string) => {
 const ok = (msg: string) => console.log(`✓ ${msg}`);
 const check = (cond: unknown, msg: string) => (cond ? ok(msg) : fail(msg));
 
-type LogEntry = { host: string; method: string; headers: string[]; userAgent?: string; key?: string; query?: string; variables?: Record<string, any> };
+type LogEntry = { host: string; method: string; path: string; headers: string[]; userAgent?: string; key?: string; query?: string; variables?: Record<string, any>; emailOk?: boolean; jql?: string };
 const netLog = async () => ((await (await fetch(`${url}api/plugins/fake-net/log`)).json()) as { log: LogEntry[] }).log;
 const linearLog = async () => (await netLog()).filter((e) => e.host === "api.linear.app");
 
@@ -92,7 +93,7 @@ type Info = { id: string; errors: string[]; integrity: string; manifest?: { netw
 const list = (await (await fetch(`${url}api/plugins`)).json()) as { plugins: Info[]; test?: { net?: boolean; keychain?: boolean } };
 check(list.test?.net === true && list.test?.keychain === true, "F0 both flags set exactly to 1: the list says test mode for net and keychain");
 const byId = new Map(list.plugins.map((p) => [p.id, p]));
-check(["linear", "net-hostile", "no-net"].every((id) => byId.get(id)?.errors.length === 0), "F1 linear, net-hostile and no-net are valid");
+check(["linear", "net-hostile", "no-net", "jira"].every((id) => byId.get(id)?.errors.length === 0), "F1 linear, net-hostile, no-net and jira are valid");
 const linear = byId.get("linear")!;
 const forged = await fetch(`${url}api/plugins/fetch`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "null" }, body: JSON.stringify({ id: "linear", integrity: linear.integrity, url: "https://api.linear.app/graphql" }) });
 check(forged.status === 403, "F2.11 /api/plugins/fetch with Origin: null → 403");
@@ -452,6 +453,8 @@ check(await until(() => probes.locator(".rae-pview__row", { hasText: "<img src=x
 await probes.locator(".rae-pview__row", { hasText: "Second probe" }).click();
 check(await until(async () => (await notices()).some((t) => t.includes("ran row-b b"))), "F4 a row's command runs with {view, row}");
 
+await jiraSection();
+
 // ── Turned off (F4.6) ────────────────────────────────────────────────────────────────────────────
 await linearItem().click();
 await until(() => space().isVisible());
@@ -468,3 +471,226 @@ await browser.close();
 if (failures) console.error(`\n${failures} failed\n${serverLog.split("\n").slice(-20).join("\n")}`);
 else console.log("\nAll plugin network checks passed");
 process.exit(failures ? 1 : 0);
+
+// ── Jira (Jira spec F0–F5, review A1–A15, design J1–J22), with Linear still on beside it ──────────
+async function jiraSection() {
+  const jira = byId.get("jira")!;
+  const jiraLog = async () => (await netLog()).filter((e) => e.host.endsWith(".atlassian.net"));
+  const jiraItem = () => page.getByRole("tab", { name: "Jira · Jira" });
+  const jtree = () => page.getByRole("tree", { name: "Jira" });
+  const jrow = (text: string) => jtree().locator(".rae-pview__row", { hasText: text });
+  const jchip = (label: string) => page.getByRole("group", { name: "Jira filters" }).locator(".rae-pview__chip", { hasText: `${label}:` });
+  const saveJira = (value: string, host = "acme.atlassian.net", username = "bart@acme.test") =>
+    page.evaluate(async ([integrity, v, h, u]) => (await fetch("/api/plugins/secrets/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "jira", integrity, name: "api-token", value: v, host: h, username: u }) })).status, [jira.integrity, value, host, username] as const);
+  const refreshJira = async () => {
+    const items = await palette("Jira: Refresh");
+    await items.filter({ hasText: "Jira: Refresh" }).first().click();
+  };
+
+  // Settings › Plugins and the consent (J5, J6, A3)
+  await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+  await row("Jira").waitFor({ timeout: 8000 });
+  const jiraRow = await row("Jira").innerText();
+  check(["Network: a site you choose", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Jira API token", "Not set"].every((t) => jiraRow.includes(t)), "J6 Jira's row: Network: a site you choose, its secret line Not set");
+  check(!(await row("Linear").innerText()).includes("Needs review") && (await row("Linear").innerText()).includes("Network: api.linear.app"), "A3 / J20 Linear's row is unchanged after the upgrade (no review asked)");
+  await row("Jira").getByRole("switch", { name: "Turn Jira on" }).or(row("Jira").getByRole("checkbox", { name: "Turn Jira on" })).click({ force: true });
+  const allow = page.getByRole("dialog", { name: "Allow Jira" });
+  await allow.waitFor({ timeout: 5000 });
+  const allowText = await allow.innerText();
+  check(
+    ["Connect to a site you choose, ending in .atlassian.net", "You type it with your token. Through the app, over HTTPS. It can reach nothing else.", "Opens links to id.atlassian.com and your site in your browser", "Send your Jira API token and email to the Jira site you choose (Authorization header)", "The plugin's code never sees them."].every((t) => allowText.includes(t)) && !allowText.includes("Connect to these sites"),
+    "J5 / A3 the consent: the slot row, links + your site, the secret line; no fixed-sites row",
+  );
+  await allow.getByRole("button", { name: "Allow and turn on" }).click();
+  await page.keyboard.press("Escape");
+  await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+
+  // two workspace plugins; Connect Jira (J17, D61)
+  check(await until(() => jiraItem().isVisible()), "D61 the activity bar has Jira · Jira");
+  check(await linearItem().isVisible(), "D61 … and Linear · Linear still");
+  await jiraItem().click();
+  check(await until(() => page.getByText("Connect Jira").isVisible()), "AC 22 no site, no token: Connect Jira");
+  check(await page.getByText("Enter your Jira site, email and an API token.").isVisible(), "AC 22 … Enter your Jira site, email and an API token.");
+  check((await jiraLog()).length === 0, "AC 9 no request before a save");
+
+  // the key dialog (J1–J4, AC 16–18)
+  await space().getByRole("button", { name: "Set API Token" }).or(page.getByRole("button", { name: "Set API Token" })).first().click();
+  const kd = page.getByRole("dialog", { name: "Jira API token" });
+  await kd.waitFor({ timeout: 5000 });
+  const names = await kd.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).name));
+  check(names.join(",") === "rae-plugin-site,rae-plugin-username,rae-plugin-secret", `AC 16 / A14 fields in order: site, email, token (${names.join(",")})`);
+  const kdText = await kd.innerText();
+  check(["Asked by Jira 0.1.0", "Jira site", "Email", "API token", "Use your organization's own Jira address. The token is sent only there.", "The email of your Atlassian account.", "Where do I find this?", "Sent only to the Jira site you enter, in the Authorization header.", "The token is kept in memory."].every((t) => kdText.includes(t)), "J1 / J2 labels, hints, help link and the destination before a site");
+  check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "rae-plugin-site")), "A14 focus starts on the site");
+  await kd.getByRole("button", { name: "Save" }).click();
+  const kdErr = await kd.innerText();
+  check(["Enter your Jira site first.", "Enter your email first.", "Paste the token first."].every((t) => kdErr.includes(t)), "AC 18 empty: one error per field");
+  await kd.locator('input[name="rae-plugin-site"]').fill("https://Acme.atlassian.net/jira/software/projects");
+  check(await until(() => kd.getByText("Sent only to acme.atlassian.net, in the Authorization header.").isVisible()), "AC 17 / J2 the destination follows the normalised site");
+  check((await kd.locator('input[name="rae-plugin-site"]').inputValue()) === "https://Acme.atlassian.net/jira/software/projects", "J2 the typed text isn't rewritten");
+  await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net.evil.com");
+  check(await until(() => kd.getByText("The address must end in .atlassian.net.").isVisible()), "J3 a look-alike site: The address must end in .atlassian.net.");
+  await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net");
+  await kd.locator('input[name="rae-plugin-username"]').fill("bart@acme.test");
+  await kd.locator('input[name="rae-plugin-secret"]').fill("jira_tok_test");
+  check((await jiraLog()).length === 0, "AC 18 nothing was sent while the fields were wrong");
+  await kd.locator('input[name="rae-plugin-secret"]').press("Enter");
+  check(await until(() => jrow("ACME-101 Fix login redirect").isVisible()), "AC 23 Enter saves; the list shows ACME-101 Fix login redirect");
+
+  // the list (AC 23–24, J7–J9)
+  let log = await jiraLog();
+  check(log.length >= 3 && log.every((e) => e.host === "acme.atlassian.net" && e.method === "GET" && e.key === "test" && e.emailOk === true && e.headers.includes("authorization") && e.userAgent === "react-app-explorer-plugin/jira"), "AC 7 every request: GET to the saved site, the Basic header added by the server (key test, email ok)");
+  check(log.some((e) => e.jql === "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC" && e.path.includes("maxResults=50") && e.path.includes("fields=summary%2Cstatus") === false && e.path.includes("fields=summary,status,issuetype,priority,project,assignee,reporter")), "AC 24 the default JQL, maxResults=50 and the list fields");
+  check(!log.some((e) => e.path.startsWith("/rest/api/3/search?")), "A15 the removed /rest/api/3/search is never called");
+  check(!requests.some((r) => r.includes("atlassian.net")), "the page itself never contacts atlassian.net");
+  check((await jrow("In Progress · 2").isVisible()) && (await jrow("To Do · 2").isVisible()), "J7 groups In Progress · 2 and To Do · 2");
+  check((await jrow("ACME-101 Fix login redirect").innerText()).includes("In Review"), "J8 the row's description is the status name (In Review)");
+  const jchips = await page.getByRole("group", { name: "Jira filters" }).locator(".rae-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
+  check(jchips === "Assignee: Me|Author: Anyone|Status: Open", `AC 25 the filter strip: ${jchips}`);
+  let n0 = (await jiraLog()).length;
+  await jchip("Status").click();
+  await page.getByRole("option", { name: "Done", exact: true }).click();
+  check(await until(() => jrow("ACME-120 Old login page").isVisible()), "AC 25 Status → Done shows ACME-120");
+  log = (await jiraLog()).slice(n0);
+  check(log.length === 1 && log[0]!.jql === "assignee = currentUser() AND statusCategory = Done ORDER BY updated DESC", "AC 25 a filter pick: one search, statusCategory = Done");
+  await jchip("Assignee").click();
+  const people = await page.getByRole("option").allInnerTexts();
+  check(people.includes("Dana Kim") && people.includes("Eve Novak") && !people.some((t) => /Bart|Automation|Former/.test(t)), "AC 26 People: Dana and Eve only");
+  await page.getByRole("option", { name: "Anyone", exact: true }).click();
+  await until(() => jrow("ACME-120").isVisible());
+  await jchip("Status").click();
+  await page.getByRole("option", { name: "Any status", exact: true }).click();
+  check(await until(() => jrow("Issues updated in the last year").isVisible()), "AC 25 / J9 Anyone + Anyone + Any status: the last-year row");
+  check((await jiraLog()).at(-1)?.jql === "updated >= -365d ORDER BY updated DESC", "AC 25 … and the bounded JQL");
+  await page.getByRole("group", { name: "Jira filters" }).waitFor();
+  await jchip("Assignee").click();
+  await page.getByRole("option", { name: "Me", exact: true }).click();
+  await until(() => jrow("ACME-120").isVisible());
+  await jchip("Status").click();
+  await page.getByRole("option", { name: "Open", exact: true }).click();
+  await until(async () => !(await jrow("ACME-120").isVisible()) && (await jrow("ACME-101").isVisible()));
+  await page.waitForTimeout(600);
+
+  // the ticket (AC 30–35, J13–J16)
+  n0 = (await jiraLog()).length;
+  await jrow("ACME-101 Fix login redirect").click();
+  check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "AC 30 ACME-101 opens in a ticket tab");
+  await page.waitForTimeout(300);
+  log = (await jiraLog()).slice(n0);
+  check(log.length === 2 && log.some((e) => e.path.startsWith("/rest/api/3/issue/ACME-101?fields=")) && log.some((e) => e.path === "/rest/api/3/issue/ACME-101/comment?orderBy=-created&maxResults=30"), "A9 two requests: the issue and its comments");
+  const jdoc = await space().innerText();
+  const want = ["ACME-101", "In Review", "Bart Kowalski", "High", "Dana Kim", "Bug", "auth", "regression", "Web", "ACME-90 Sign-in rework", "Steps", "Sub-tasks · 2", "Comments · 3", "ACME-102 Keep ?next= on refresh", "I can reproduce it on staging.", "Attachment: screenshot.png", "IN REVIEW"];
+  const gone = want.filter((t) => !jdoc.toLowerCase().includes(t.toLowerCase()));
+  check(!gone.length, `AC 30 / J13 / J14 fields, description, sub-tasks and comments${gone.length ? ` (missing ${gone.join(", ")})` : ""}`);
+  check(jdoc.indexOf("Status") < jdoc.indexOf("Assignee") && jdoc.indexOf("Assignee") < jdoc.indexOf("Priority") && jdoc.indexOf("Priority") < jdoc.indexOf("Author") && jdoc.indexOf("Author") < jdoc.indexOf("Type"), "AC 30 Status, Assignee, Priority, Author, then Type");
+  check((await space().locator('.rae-pdoc__md a[href="https://acme.atlassian.net/wiki/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[href*="evil.test"]').count()) === 0 && jdoc.includes("https://evil.test/cdn"), "AC 34 the site's link is a link; evil.test is text");
+  check((await space().locator(".rae-pdoc__md img").count()) === 0, "AC 34 no image");
+  const jlink = space().locator("a.rae-pdoc__link").first();
+  check((await jlink.innerText()).includes("Open in browser") && (await jlink.innerText()).includes("acme.atlassian.net"), "AC 32 the link line: Open in browser + acme.atlassian.net");
+  await jlink.click();
+  check((await page.evaluate(() => (window as any).__opened as string[])).includes("https://acme.atlassian.net/browse/ACME-101"), "AC 32 Open in browser targets https://acme.atlassian.net/browse/ACME-101");
+  await page.setViewportSize({ width: 1500, height: 560 });
+  await page.waitForTimeout(300);
+  await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 500));
+  check(await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 1)), "AC 31 scrolled: the compact bar shows");
+  const jstuck = await space().locator(".rae-pdoc__stuck").innerText();
+  check(["Status", "In Review", "Assignee", "Bart Kowalski", "Priority", "High", "Author", "Dana Kim"].every((t) => jstuck.includes(t)) && !jstuck.includes("Labels"), "AC 31 it holds Status, Assignee, Priority, Author only");
+  await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
+  await page.setViewportSize({ width: 1500, height: 920 });
+  await shot("jira-ticket");
+  await jrow("ACME-107 Cache the session list").click();
+  check(await until(() => title().innerText().then((t) => t === "Cache the session list")), "ACME-107 opens");
+  check(await until(() => space().getByText("More comments in Jira").isVisible()) && (await space().innerText()).toLowerCase().includes("comments · 30"), "AC 35 ACME-107: 30 comments and More comments in Jira");
+  await jrow("ACME-112 Empty state for search").click();
+  check(await until(() => title().innerText().then((t) => t === "Empty state for search")), "ACME-112 opens");
+  const d112 = await space().innerText();
+  check(d112.includes("No priority") && d112.includes("No description.") && !/sub-tasks|comments/i.test(d112), "AC 36 ACME-112: No priority, No description., no empty sections");
+  await tab("ACME-101").click();
+  await until(() => title().innerText().then((t) => t === "Fix login redirect"));
+
+  // branch + chip (AC 39, J18, A4)
+  await space().getByRole("button", { name: "Create Branch" }).click();
+  const jconfirm = page.getByRole("dialog", { name: "Create branch?" });
+  await jconfirm.waitFor({ timeout: 5000 });
+  const jcText = await jconfirm.innerText();
+  check(jcText.includes("Jira wants to create") && jcText.includes("ACME-101-fix-login-redirect") && jcText.includes("Linked to ACME-101. The app shows it next to the branch."), "AC 39 Create branch? proposes ACME-101-fix-login-redirect, linked to ACME-101");
+  await jconfirm.getByRole("button", { name: "Create branch" }).click();
+  check(await until(() => Promise.resolve(git("branch", "--show-current") === "ACME-101-fix-login-redirect")), "AC 39 git is on ACME-101-fix-login-redirect");
+  check(await until(async () => (await page.locator("[data-ticket-chip]").innerText().catch(() => "")).includes("ACME-101")), "AC 39 the toolbar chip reads ACME-101");
+  check(JSON.parse(git("config", "--get", "branch.ACME-101-fix-login-redirect.raeissue")).url === "https://acme.atlassian.net/browse/ACME-101", "AC 39 the link stores the /browse/ URL");
+  await open();
+  check(await until(() => page.locator("[data-ticket-chip]").isVisible()), "A4 after a reload the chip is back");
+  check(await until(async () => ((await page.locator("[data-ticket-chip]").getAttribute("title")) ?? "").includes("⌥-click opens acme.atlassian.net")), "A4 … and knows its link before the workspace opens (preload)");
+  await page.locator("[data-ticket-chip]").click({ modifiers: ["Alt"] });
+  check(await until(async () => (await page.evaluate(() => (window as any).__opened as string[])).includes("https://acme.atlassian.net/browse/ACME-101")), "A4 ⌥-click opens https://acme.atlassian.net/browse/ACME-101");
+
+  // the thread (AC 41, design §8)
+  if (!(await space().isVisible())) await jiraItem().click();
+  await until(() => title().innerText().then((t) => t === "Fix login redirect"));
+  await space().getByRole("button", { name: "Start Claude Thread" }).click();
+  const jthread = page.getByRole("dialog", { name: /New thread/ });
+  check(await until(() => jthread.isVisible()), "F5.2 the New thread dialog opens");
+  const jtTitle = await jthread.locator("input").first().inputValue();
+  const jtFirst = await jthread.locator("textarea").first().inputValue();
+  check(jtTitle === "ACME-101 Fix login redirect" && (await jthread.innerText()).includes("From Jira") && jtFirst.startsWith("Work on ACME-101: Fix login redirect\nhttps://acme.atlassian.net/browse/ACME-101\n\n## Steps"), "AC 41 prefilled: title, From Jira, key + summary + URL + the Markdown description");
+  await jthread.getByRole("button", { name: "Cancel" }).click();
+  await jthread.waitFor({ state: "hidden" }).catch(() => {});
+
+  // Settings line and Replace (J6, J4, AC 19)
+  await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+  await row("Jira").waitFor({ timeout: 5000 });
+  check(await until(async () => /Saved\s*·\s*bart@acme\.test at acme\.atlassian\.net/.test(await row("Jira").innerText())), "J6 the secret line: Saved · bart@acme.test at acme.atlassian.net");
+  await row("Jira").getByRole("button", { name: "Replace…" }).click();
+  const rd = page.getByRole("dialog", { name: "Jira API token" });
+  await rd.waitFor({ timeout: 5000 });
+  check((await rd.locator('input[name="rae-plugin-site"]').inputValue()) === "acme.atlassian.net" && (await rd.locator('input[name="rae-plugin-username"]').inputValue()) === "bart@acme.test" && (await rd.locator('input[name="rae-plugin-secret"]').inputValue()) === "", "AC 19 Replace prefills site and email, the token stays empty");
+  check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "rae-plugin-secret")), "A14 Replace: focus on the token");
+  check(await rd.getByRole("button", { name: "Replace" }).isVisible(), "Replace: the button says Replace");
+  await rd.getByRole("button", { name: "Cancel" }).click();
+  await page.keyboard.press("Escape");
+  await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+
+  // errors (AC 28, A10, J15)
+  if (!(await space().isVisible())) await jiraItem().click();
+  const says = async (token: string, text: string, host?: string) => {
+    check((await saveJira(token, host)) === 200, `harness: saved ${token}${host ? ` at ${host}` : ""}`);
+    await refreshJira();
+    return until(() => page.getByText(text, { exact: false }).first().isVisible());
+  };
+  check(await says("nope", "Jira didn't accept the email or token"), "AC 28 a bad token: Jira didn't accept the email or token");
+  check(await says("jira_tok_anon", "Jira didn't accept the email or token"), "A10 bad credentials treated as anonymous (search 200 empty): still the auth message");
+  check(await says("jira_tok_limited", "Try again in 30 s."), "AC 28 rate limited: Try again in 30 s.");
+  check(await says("jira_tok_captcha", "Jira asks for a CAPTCHA"), "AC 28 CAPTCHA: Jira asks for a CAPTCHA");
+  check(await says("jira_tok_offline", "Couldn't reach Jira"), "AC 28 offline: Couldn't reach Jira");
+  check(await says("jira_tok_test", "ACME-101 Fix login redirect"), "back to the working token: the list is back");
+  // another site goes through the dialog (the page learns the new site from the save, as a user does it)
+  const viaDialog = async (siteText: string, text: string) => {
+    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+    await row("Jira").waitFor({ timeout: 5000 });
+    await row("Jira").getByRole("button", { name: "Replace…" }).click();
+    const d = page.getByRole("dialog", { name: "Jira API token" });
+    await d.waitFor({ timeout: 5000 });
+    await d.locator('input[name="rae-plugin-site"]').fill(siteText);
+    await d.locator('input[name="rae-plugin-secret"]').fill("jira_tok_test");
+    await d.getByRole("button", { name: "Replace" }).click();
+    await d.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    if (!(await space().isVisible())) await jiraItem().click();
+    await refreshJira();
+    return until(() => page.getByText(text, { exact: false }).first().isVisible());
+  };
+  check(await viaDialog("nosite.atlassian.net", "No Jira site at nosite.atlassian.net"), "AC 28 a wrong site: No Jira site at nosite.atlassian.net");
+  check(await viaDialog("https://moved.atlassian.net/", "moved.atlassian.net sent a redirect"), "AC 12 a moved site: moved.atlassian.net sent a redirect");
+  check(await viaDialog("inside.atlassian.net", "resolves to a private address"), "AC 12 inside.atlassian.net is refused before transport (private address)");
+  check(!(await jiraLog()).some((e) => e.host === "inside.atlassian.net"), "AC 12 … the fake never saw it");
+  check(await viaDialog("acme.atlassian.net", "ACME-101 Fix login redirect"), "back on acme.atlassian.net: the list is back");
+
+  // Linear beside it (J20, D61)
+  await linearItem().click();
+  check(await until(() => title().innerText().then((t) => t === "Fix login redirect" || t === "Empty state for search")), "D61 Linear's workspace still opens its own ticket next to Jira");
+  check(await until(() => page.getByRole("tree", { name: "Linear" }).locator(".rae-pview__row", { hasText: "ENG-101" }).isVisible()), "J20 Linear's list still works next to Jira");
+  check((await space().locator(".rae-pspace__tab", { hasText: "ENG-" }).count()) > 0 && (await space().locator(".rae-pspace__tab", { hasText: "ACME-" }).count()) === 0, "D61 each plugin keeps its own tabs");
+  await page.keyboard.press("Control+1");
+  await until(async () => !(await space().isVisible()));
+}

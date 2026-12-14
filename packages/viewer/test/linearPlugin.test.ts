@@ -17,7 +17,8 @@ const USERS = [
 ];
 const ISSUE = { id: "i1", identifier: "ENG-1", title: "One", url: "https://linear.app/acme/issue/ENG-1", branchName: "eng-1", priority: 0, description: "", state: { name: "Todo", type: "unstarted" }, team: { key: "ENG" } };
 
-function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<string, unknown>) => boolean }) {
+function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<string, unknown>) => boolean; createBranch?: () => Promise<unknown> }) {
+  const notices: string[] = [];
   const states: Record<string, unknown>[] = [];
   const refused: string[] = [];
   const handlers = new Map<string, (arg?: unknown) => unknown>();
@@ -48,12 +49,12 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
       onOpen: () => {},
     },
     commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
-    git: { createBranch: async () => ({ created: false }) },
+    git: { createBranch: opts.createBranch ?? (async () => ({ created: false })) },
     threads: { start: async () => ({ created: false }) },
-    ui: { notify: () => {} },
+    ui: { notify: (m: string) => void notices.push(m) },
   };
   new Function("rae", src)(rae);
-  return { states, refused, handlers, requests, filter: (v: Record<string, string>) => onFilter!(v) };
+  return { states, refused, handlers, requests, notices, filter: (v: Record<string, string>) => onFilter!(v) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const valueOf = (state: Record<string, unknown> | undefined, id: string) => (state?.filters as { id: string; value: string }[] | undefined)?.find((f) => f.id === id)?.value;
@@ -90,5 +91,24 @@ describe("Linear: saved filters (code review S4)", () => {
     await p.handlers.get("refresh")!();
     await settle();
     expect(p.states.at(-1)!.rows).toHaveLength(1);
+  });
+});
+
+describe("Linear: Create Branch refused (fix round 1, bug 1)", () => {
+  const branchWith = async (error: { code: string; message: string }) => {
+    const p = run({ createBranch: () => Promise.reject(error) });
+    await settle();
+    const before = p.states.length;
+    // the handler settles (no rejection lost in the sandbox) and the list isn't refreshed
+    await expect(Promise.resolve(p.handlers.get("branch")!({ view: "issues", row: "ENG-1" }))).resolves.toBeUndefined();
+    expect(p.states.length).toBe(before);
+    return p.notices;
+  };
+  test("refusals the app shows itself (exists, busy): no second notice", async () => {
+    expect(await branchWith({ code: "exists", message: "A branch named eng-1 already exists." })).toEqual([]);
+    expect(await branchWith({ code: "busy", message: "This project isn't in git." })).toEqual([]);
+  });
+  test("a name the app refused: the plugin says why", async () => {
+    expect(await branchWith({ code: "invalid", message: "Branch names can't contain spaces" })).toEqual(["Couldn't create the branch: Branch names can't contain spaces"]);
   });
 });

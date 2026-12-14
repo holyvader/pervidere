@@ -24,6 +24,8 @@ const { useAgent } = await import("../src/lib/agent.ts");
 const { useThreads } = await import("../src/lib/threads.ts");
 const { readSetting } = await import("../src/lib/settings.ts");
 const { useExplorer } = await import("../src/store.ts");
+const usePluginUiMod = await import("../src/lib/pluginBridge.ts");
+const { LIMITS } = await import("../src/lib/pluginHost.ts");
 
 const manifest = (id: string, links: string[]): PluginManifest =>
   ({ id, name: id.toUpperCase(), version: "1.0.0", apiVersion: 2, main: "main.js", permissions: ["threads"], links, contributes: { views: [{ id: "issues", title: "Issues", icon: "issues", tabs: true }] } }) as unknown as PluginManifest;
@@ -167,5 +169,67 @@ describe("branch ↔ ticket links read back from git (code review S7, N4)", () =
     expect(branchIssue(o, "main")?.row).toBe("WEB-1");
     const p = JSON.parse('{"issues":{"__proto__":{"plugin":"a","view":"issues","row":"X","kicker":"X","title":"t"}}}') as GitOverview;
     expect(branchIssue(p, "__proto__")?.row).toBe("X");
+  });
+});
+
+describe("refusals of a user's git / thread action are shown (fix round 1, bug 1)", () => {
+  const { usePluginUi } = usePluginUiMod;
+  const realFetch = globalThis.fetch;
+  afterAll(() => void (globalThis.fetch = realFetch));
+  const answerGit = (overview: unknown) =>
+    void (globalThis.fetch = (async (u: string) => {
+      if (String(u).startsWith("/api/git?")) return new Response(JSON.stringify(overview));
+      throw new Error(`unexpected ${u}`);
+    }) as typeof fetch);
+  const within = <T,>(p: Promise<T>, ms = 300) => Promise.race([p, sleep(ms).then(() => "pending" as const)]);
+  const repo = { root: "/p/one", branch: "main", head: "0123456789abcdef", dirty: false };
+
+  test("the branch exists: the Create branch? dialog opens with the error; closing it tells the plugin exists", async () => {
+    useExplorer.getState().setSnapshot(snap("/p/one"), "one.json");
+    answerGit({ repo, branches: [{ name: "eng-1-fix", remote: false }] });
+    const p = v2Ctx(A).git!.createBranch("eng-1-fix");
+    await sleep(10);
+    const ask = usePluginUi.getState().branch;
+    expect(ask?.name).toBe("eng-1-fix");
+    expect(ask?.refusal).toEqual({ code: "exists", text: "A branch named eng-1-fix already exists." });
+    ask!.resolve({ ok: true, value: { created: false } });
+    expect(await within(p)).toEqual({ ok: false, error: { code: "exists", message: "A branch named eng-1-fix already exists." } });
+    expect(usePluginUi.getState().branch).toBeUndefined();
+  });
+  test("not in git: the dialog says so", async () => {
+    answerGit({ repo: null, branches: [] });
+    const p = v2Ctx(A).git!.createBranch("eng-1-fix");
+    await sleep(10);
+    expect(usePluginUi.getState().branch?.refusal).toEqual({ code: "busy", text: "This project isn't in git." });
+    usePluginUi.getState().branch!.resolve({ ok: true, value: { created: false } });
+    expect(await within(p)).toEqual({ ok: false, error: { code: "busy", message: "This project isn't in git." } });
+  });
+  test("a new name: the dialog has no refusal", async () => {
+    answerGit({ repo, branches: [{ name: "main", remote: false }, { name: "origin/eng-1-fix", remote: true }] });
+    const p = v2Ctx(A).git!.createBranch("eng-1-fix");
+    await sleep(10);
+    expect(usePluginUi.getState().branch?.refusal).toBeUndefined();
+    usePluginUi.getState().branch!.resolve({ ok: true, value: { created: false } });
+    expect(await within(p)).toEqual({ ok: true, value: { created: false } });
+  });
+  test("Claude Code isn't available: the app's notice says so", async () => {
+    useExplorer.getState().notify(undefined);
+    useAgent.setState({ status: { claude: null, error: "not found" } as never });
+    expect(await within(v2Ctx(A).threads!.start({ title: "WEB-1", prompt: "Fix it" }))).toEqual({ ok: false, error: { code: "busy", message: "Claude isn't available" } });
+    expect(useExplorer.getState().notice).toBe("Claude Code isn't available, so A can't start a thread.");
+  });
+});
+
+describe("a ticket that never answers (design D35)", () => {
+  test("after LIMITS.detailMs the tab shows the app's didn't answer message", async () => {
+    const was = LIMITS.detailMs;
+    (LIMITS as { detailMs: number }).detailMs = 40;
+    try {
+      openTicket(key, { row: "WEB-9", title: "Slow one" });
+      await sleep(80);
+      expect(usePluginViews.getState().docs[docKey(key, "WEB-9")]?.doc?.message).toEqual({ title: "A didn't answer", description: "Try Refresh. If it keeps happening, check Settings › Plugins." });
+    } finally {
+      (LIMITS as { detailMs: number }).detailMs = was;
+    }
   });
 });

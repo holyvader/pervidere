@@ -57,6 +57,11 @@ export interface BranchAsk {
   head?: string;
   dirty?: boolean;
   issue?: BranchIssue;
+  /**
+   * Refused before anything ran (the branch exists, the project isn't in git): the dialog still opens
+   * and shows it (design §4), so a user's click never ends in silence; closing it tells the plugin.
+   */
+  refusal?: { code: "exists" | "busy"; text: string };
   resolve: (r: CallResult) => void;
 }
 interface PluginUi {
@@ -234,6 +239,15 @@ function applyView(key: string, state: ViewState) {
   else go();
 }
 
+/**
+ * A user's git / thread action refused before any dialog could open: the app's notice says so (every
+ * plugin gets it, whether or not it handles the rejection), and the plugin hears the code.
+ */
+function refuse(code: "busy", message: string, shown = message): CallResult {
+  useExplorer.getState().notify(shown);
+  return no(code, message);
+}
+
 /** The v2 part of a plugin's HostCtx (lib/plugins.ts start()). */
 export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "secrets" | "views" | "git" | "threads"> {
   const m = info.manifest as PluginManifest;
@@ -281,7 +295,8 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
       },
       createBranch: async (name, issue) => {
         const dir = root();
-        if (!dir) return no("busy", "No project is open");
+        if (!dir) return refuse("busy", "No project is open");
+        // the open dialog is on screen: the click is answered by it
         if (usePluginUi.getState().branch) return no("busy", "A dialog is already open");
         let g: GitOverview | undefined;
         try {
@@ -289,8 +304,8 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
         } catch {
           g = undefined;
         }
-        if (g && !g.repo) return no("busy", "This project isn't in git.");
-        if (g?.branches.some((b) => !b.remote && b.name === name)) return no("exists", `A branch named ${name} already exists.`);
+        const refusal: BranchAsk["refusal"] =
+          g && !g.repo ? { code: "busy", text: "This project isn't in git." } : g?.branches.some((b) => !b.remote && b.name === name) ? { code: "exists", text: `A branch named ${name} already exists.` } : undefined;
         const link = issue ? issueFor(id, issue.view, issue.row) : undefined;
         return new Promise<CallResult>((resolve) => {
           usePluginUi.setState({
@@ -303,9 +318,10 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
               head: g?.repo?.head.slice(0, 7),
               dirty: g?.repo?.dirty,
               issue: link,
+              ...(refusal ? { refusal } : {}),
               resolve: (r) => {
                 usePluginUi.setState({ branch: undefined });
-                resolve(r);
+                resolve(refusal && r.ok ? no(refusal.code, refusal.text) : r);
               },
             },
           });
@@ -315,10 +331,10 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
     threads: {
       start: async ({ title, prompt }) => {
         if (useThreads.getState().creating) return no("busy", "The New thread dialog is already open");
-        if (!root()) return no("busy", "No project is open");
+        if (!root()) return refuse("busy", "No project is open");
         // the dialog lives in the Claude panel's thread strip, drawn only when Claude Code is found
         if (!useAgent.getState().status) await useAgent.getState().checkStatus();
-        if (!useAgent.getState().status?.claude) return no("busy", "Claude isn't available");
+        if (!useAgent.getState().status?.claude) return refuse("busy", "Claude isn't available", `Claude Code isn't available, so ${m.name} can't start a thread.`);
         if (useThreads.getState().creating) return no("busy", "The New thread dialog is already open");
         const a = useAgent.getState();
         if (!a.open) a.setOpen(true);

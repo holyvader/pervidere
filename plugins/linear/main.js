@@ -234,14 +234,27 @@ rae.commands.register("branch", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
   const name = i.branchName || cut(`${i.identifier}-${slug(i.title)}`.toLowerCase(), 60);
-  const r = await rae.git.createBranch(name, { issue: { view: VIEW, row: i.identifier } });
+  let r;
+  try {
+    r = await rae.git.createBranch(name, { issue: { view: VIEW, row: i.identifier } });
+  } catch (e) {
+    // the app shows its own refusals ("already exists", "isn't in git", a dialog already open);
+    // a name it refused is ours to explain
+    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't create the branch: ${e.message || e.code}`, 200));
+    return;
+  }
   if (r && r.created) await refresh(false);
 });
 rae.commands.register("thread", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
   const prompt = `Work on ${i.identifier}: ${i.title}\n${i.url}\n\n${(i.description || "").slice(0, 3000)}`;
-  await rae.threads.start({ title: cut(`${i.identifier} ${i.title}`, 120), prompt });
+  try {
+    await rae.threads.start({ title: cut(`${i.identifier} ${i.title}`, 120), prompt });
+  } catch (e) {
+    // "Claude isn't available" and a dialog already open are shown by the app
+    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't start the thread: ${e.message || e.code}`, 200));
+  }
 });
 
 rae.views.onFilter(VIEW, (v) => {

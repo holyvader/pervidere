@@ -97,7 +97,8 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
 
 function BranchConfirm({ ask }: { ask: BranchAsk }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ text: string; retry?: boolean }>();
+  // refused before it ran (the branch exists, not in git): shown at once, Create stays off (design §4)
+  const [error, setError] = useState<{ text: string; retry?: boolean } | undefined>(ask.refusal && { text: ask.refusal.text });
   const cancel = useRef<HTMLButtonElement>(null);
   const create = async () => {
     setBusy(true);

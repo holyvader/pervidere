@@ -1,6 +1,5 @@
 {
  "schemaVersion": 2,
- "scanVersion": "2.32.1",
  "entry": ".",
  "framework": "next-pages",
  "options": {

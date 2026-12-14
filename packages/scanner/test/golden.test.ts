@@ -98,9 +98,9 @@ export const GOLDEN_PROJECTS: Record<string, Record<string, string>> = {
   tanstack: TANSTACK_FILES,
 };
 
-/** What a scan holds, without what changes from run to run (times, folders). */
+/** What a scan holds, without what changes from run to run (times, folders) or by version (refresh.test checks scanVersion). */
 export function normalize(s: Snapshot): unknown {
-  const { createdAt: _c, rootDir: _r, stats: _s, ...rest } = s;
+  const { createdAt: _c, rootDir: _r, stats: _s, scanVersion: _v, ...rest } = s;
   const nodes = Object.fromEntries(
     Object.entries(s.nodes)
       .sort(([a], [b]) => a.localeCompare(b))
@@ -128,9 +128,8 @@ function compare(name: string, s: Snapshot) {
     writeFileSync(path, text);
     return;
   }
-  // compare parsed (a readable diff on failure), then the text (key order too)
+  // parsed: key order doesn't matter to readers, and a failure shows a readable diff
   expect(JSON.parse(text)).toEqual(JSON.parse(readFileSync(path, "utf8")));
-  expect(text).toBe(readFileSync(path, "utf8"));
 }
 
 describe("golden snapshots", () => {

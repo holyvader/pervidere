@@ -1,18 +1,18 @@
 import { existsSync, readFileSync, statSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import type { Framework, NextRole } from "@rae/schema";
+import type { Framework } from "@rae/schema";
+import { detectFrameworks, frameworkLabel, type DetectedFramework } from "./frameworks/index.ts";
 
 export interface ProjectInfo {
   rootDir: string;
   entry: string;
   /** Files to start the scan from. */
   initialFiles: string[];
+  /** The snapshot's label (`next-app`, `next-pages`, `react`): see frameworks/. */
   framework: Framework;
+  /** The framework adapters active in the project, with what each found (plain data). */
+  frameworks: DetectedFramework[];
   tsconfig?: string;
-  appDir?: string;
-  pagesDir?: string;
-  /** Next.js: `cacheComponents: true` (or the older experimental `dynamicIO` / `useCache`) in next.config. */
-  cacheComponents?: boolean;
 }
 
 const DEFAULT_EXCLUDE = [
@@ -72,10 +72,18 @@ export async function discoverProject(
   const pkg = pkgPath ? readJson(pkgPath) : undefined;
   const deps = { ...(pkg?.dependencies as object), ...(pkg?.devDependencies as object) } as Record<string, string>;
 
-  const appDir = [join(rootDir, "app"), join(rootDir, "src/app")].find((d) => existsSync(d));
-  const pagesDir = [join(rootDir, "pages"), join(rootDir, "src/pages")].find((d) => existsSync(d));
-  const isNext = !!deps.next || existsSync(join(rootDir, "next.config.js")) || existsSync(join(rootDir, "next.config.ts")) || existsSync(join(rootDir, "next.config.mjs"));
-  const framework: Framework = isNext && appDir ? "next-app" : isNext && pagesDir ? "next-pages" : "react";
+  const frameworks = detectFrameworks({
+    rootDir,
+    deps,
+    exists: (rel) => existsSync(join(rootDir, rel)),
+    readText: (rel) => {
+      try {
+        return readFileSync(join(rootDir, rel), "utf8");
+      } catch {
+        return undefined;
+      }
+    },
+  });
 
   let initialFiles: string[];
   if (isFile) {
@@ -97,50 +105,8 @@ export async function discoverProject(
     rootDir,
     entry: isFile ? relative(rootDir, abs) : ".",
     initialFiles,
-    framework: isNext && appDir ? "next-app" : framework,
+    framework: frameworkLabel({ frameworks }),
+    frameworks,
     tsconfig,
-    appDir: isNext ? appDir : undefined,
-    cacheComponents: isNext ? readCacheComponents(rootDir) : undefined,
-    pagesDir: isNext ? pagesDir : undefined,
   };
-}
-
-const APP_ROLES: Record<string, NextRole> = {
-  page: "page",
-  layout: "layout",
-  template: "template",
-  loading: "loading",
-  error: "error",
-  "global-error": "error",
-  "not-found": "not-found",
-  route: "route",
-  default: "default",
-};
-
-export function nextRoleOf(absPath: string, info: ProjectInfo): NextRole | undefined {
-  const base = absPath.slice(absPath.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
-  if (info.appDir && absPath.startsWith(info.appDir + "/")) return APP_ROLES[base];
-  if (info.pagesDir && absPath.startsWith(info.pagesDir + "/")) {
-    const rel = absPath.slice(info.pagesDir.length + 1);
-    if (rel.startsWith("api/")) return "api";
-    if (base === "_app" || base === "_document") return "layout";
-    if (base === "_error" || base === "404" || base === "500") return "error";
-    return "page";
-  }
-  if (info.appDir || info.pagesDir) {
-    const rel = relative(info.rootDir, absPath);
-    if (/^(src\/)?(middleware|proxy)\.[jt]s$/.test(rel)) return "middleware";
-  }
-  return undefined;
-}
-
-/** Whether next.config turns on Cache Components (read as text: the config is code, not data). */
-function readCacheComponents(rootDir: string): boolean {
-  for (const name of ["next.config.ts", "next.config.mjs", "next.config.js", "next.config.mts", "next.config.cjs"]) {
-    const path = join(rootDir, name);
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8").replace(/\/\/.*$/gm, "");
-    return /\b(cacheComponents|dynamicIO|useCache)\s*:\s*true\b/.test(text);
-  }
-  return false;
 }

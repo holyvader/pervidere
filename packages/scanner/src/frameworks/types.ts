@@ -1,0 +1,81 @@
+import type { Edge, Framework, GraphNode, NextRole, NodeId, Snapshot } from "@rae/schema";
+import type { DeclExtract, FileExtract } from "../extract/types.ts";
+
+/*
+ * Framework adapters: what the scanner knows about one framework or library (Next.js, React, TanStack
+ * Router…), behind one interface, so the core (discovery, parsing, symbol linking, types, diffs) stays
+ * framework-free and a new framework is a new adapter. Adapters are trusted, first-party code: they run
+ * in the scan (server side, CLI included), never in the viewer's plugin sandbox.
+ *
+ * Phase 1 covers discovery and the graph (roles, routes, boundaries, rendering, middleware, cache).
+ * Per-file extraction (JSX, hooks, directives, request-time APIs) still lives in extract/ and moves
+ * behind hooks of its own later.
+ */
+
+/** What an adapter may look at to tell whether a project uses its framework. */
+export interface ProjectProbe {
+  rootDir: string;
+  /** dependencies + devDependencies of the project's package.json. */
+  deps: Record<string, string>;
+  /** Whether a path (relative to rootDir) exists. */
+  exists(rel: string): boolean;
+  /** A file's text (relative to rootDir), or undefined. */
+  readText(rel: string): string | undefined;
+}
+
+/** An adapter found active in a project, with what it found (plain data: it travels with the scan). */
+export interface DetectedFramework {
+  id: string;
+  features: Record<string, unknown>;
+}
+
+/** The project as the graph passes see it. */
+export interface ProjectContext {
+  rootDir: string;
+  frameworks: DetectedFramework[];
+}
+
+/** A local binding resolved through imports to a node. */
+export interface RefTarget {
+  id: NodeId;
+  importedName?: string;
+}
+
+/** What graph passes work on: the extracts, the nodes and edges built so far, and the core's linking helpers. */
+export interface GraphContext {
+  files: Map<string, FileExtract>;
+  project: ProjectContext;
+  nodes: Record<NodeId, GraphNode>;
+  edges: Edge[];
+  /** Adds an edge, merging it into one with the same key (kind, from, to, import type by default). */
+  addEdge(e: Edge, mergeKey?: string): void;
+  rel(absPath: string): string;
+  moduleId(absPath: string): NodeId;
+  declId(absPath: string, local: string): NodeId;
+  /** A local binding of a file (`Foo`, `ns.member`) → the node it stands for. */
+  resolveRef(f: FileExtract, local: string, member?: string): RefTarget | undefined;
+  /** The role a file plays for the active frameworks (page, layout, middleware…). */
+  roleOf(absPath: string): NextRole | undefined;
+}
+
+export interface FrameworkAdapter<F extends Record<string, unknown> = Record<string, unknown>> {
+  id: string;
+  /** Shown to people (badges, settings). */
+  name: string;
+  /** Bump when what the adapter adds to a snapshot changes: it is part of SCAN_VERSION (projects read again). */
+  version: number;
+  /** Whether the project uses it, and what it found (folders, settings). Undefined: not active. */
+  detect(probe: ProjectProbe): F | undefined;
+  /** The snapshot's `framework` label, when this adapter is the first active one that has one. */
+  label?(features: F): Framework;
+  /** Snapshot-level fields it owns (`next: { cacheComponents }`). */
+  snapshot?(features: F): Partial<Pick<Snapshot, "next">>;
+  /** The role a file plays (page, layout, middleware…). The first active adapter that answers wins. */
+  roleOf?(absPath: string, features: F, project: ProjectContext): NextRole | undefined;
+  /** Fills a declaration's node with fields it owns (a "use cache" scope). Not called for module nodes. */
+  decl?(node: GraphNode, d: DeclExtract, f: FileExtract, features: F): void;
+  /** Server / client / shared for every file. The first active adapter that has it decides. */
+  boundaries?(ctx: GraphContext, features: F): void;
+  /** Its own nodes and edges (routes, middleware, invalidations), after the core's edges and the boundaries. */
+  graph?(ctx: GraphContext, features: F): void;
+}

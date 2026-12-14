@@ -8,6 +8,7 @@ import { buildGraph } from "./graph.ts";
 import { mergeSingleExportModules } from "./merge.ts";
 import { SCAN_VERSION } from "./version.ts";
 import { discoverProject } from "./project.ts";
+import { snapshotFields } from "./frameworks/index.ts";
 import { applyTypes } from "./types/tsgo.ts";
 
 export interface ScanOptions {
@@ -59,7 +60,7 @@ function toSnapshot(scan: Omit<StructureScan, "snapshot">, createdAt: string, ty
     rootDir: scan.info.rootDir,
     entry: scan.info.entry,
     framework: scan.info.framework,
-    next: scan.info.framework === "next-app" ? { cacheComponents: !!scan.info.cacheComponents } : undefined,
+    next: snapshotFields(scan.info).next,
     stats: {
       files: scan.files.size,
       durationMs: Math.round(performance.now() - scan.t0),

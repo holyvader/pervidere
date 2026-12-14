@@ -26,7 +26,7 @@ describe("scanVersion", () => {
   test("snapshots and their index entries record how they were built", async () => {
     const s = await scan(proj, { types: false, cache: false });
     expect(s.scanVersion).toBe(SCAN_VERSION);
-    expect(SCAN_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(SCAN_VERSION).toMatch(/^\d+\.\d+\.\d+\+[a-z-]+@\d+(,[a-z-]+@\d+)*$/);
     const file = writeSnapshot({ ...s, createdAt: "1999-01-01T00:00:00.000Z" }, out).split("/").at(-1)!;
     expect(read(file).scanVersion).toBe(SCAN_VERSION);
     const index = JSON.parse(readFileSync(join(out, "index.json"), "utf8")) as { file: string; scanVersion?: string }[];

@@ -624,7 +624,8 @@ export async function pluginsApi(sub: string, method: string | undefined, params
     const slot = ctx.limiter.take(p.info.id);
     if ("busy" in slot) return netFail("busy", slot.busy);
     try {
-      const r = await pluginFetch({ id: p.info.id, manifest: p.m, savedHosts: ctx.secrets.savedHosts(p.info.id, p.m) }, b, ctx.net, (decl) => ctx.secrets.valueFor(p.info.id, decl, p.m));
+      const savedHosts = ctx.secrets.savedHosts(p.info.id, p.m);
+      const r = await pluginFetch({ id: p.info.id, manifest: p.m, savedHosts }, b, ctx.net, (decl) => ctx.secrets.valueForRequest(p.info.id, decl, p.m, savedHosts[decl.id]));
       return { status: 200, body: r };
     } catch (e) {
       if (e instanceof NetError) return netFail(e.code, e.message);

@@ -107,6 +107,11 @@ function validBinding(a: Binding | undefined, d: PluginSecretDecl, m: SlotManife
 /** The secrets of every plugin: the store, the index of what each was saved for, a value cache. */
 export class PluginSecrets {
   private cache = new Map<string, string | null>();
+  /** Bumped by set / forget (before and after the store call): a read that saw another generation doesn't cache (code review S2). */
+  private gen = new Map<string, number>();
+  private bump(name: string) {
+    this.gen.set(name, (this.gen.get(name) ?? 0) + 1);
+  }
   readonly indexFile: string;
   constructor(
     readonly store: SecretStore,
@@ -133,14 +138,30 @@ export class PluginSecrets {
     renameSync(tmp, this.indexFile);
   }
   private async read(name: string): Promise<string | null> {
-    if (!this.cache.has(name)) this.cache.set(name, await this.store.get(name));
-    return this.cache.get(name)!;
+    if (this.cache.has(name)) return this.cache.get(name)!;
+    const g = this.gen.get(name) ?? 0;
+    const v = await this.store.get(name);
+    // a save or forget ran while the keychain answered: this value may be the old one, so it is
+    // neither cached nor returned (the old token must never go to the new site); read again
+    if ((this.gen.get(name) ?? 0) !== g) return this.read(name);
+    this.cache.set(name, v);
+    return v;
   }
   /** The value for a plugin's declared secret, only if it was saved for this very declaration (A2, Jira A5). `m`: the manifest as now (its slots). */
   async valueFor(plugin: string, decl: PluginSecretDecl, m?: SlotManifest): Promise<string | null> {
     const name = `${plugin}/${decl.id}`;
     if (validBinding(this.readIndex()[name], decl, m) === undefined) return null;
     return this.read(name);
+  }
+  /**
+   * valueFor for a request already checked against `checkedHost` (the slot's saved host it was routed
+   * by, undefined for a fixed-host secret): if a save moved the slot to another host while the keychain
+   * answered, null (not set), so the new pair never goes to the old site either (code review S2).
+   */
+  async valueForRequest(plugin: string, decl: PluginSecretDecl, m: SlotManifest | undefined, checkedHost: string | undefined): Promise<string | null> {
+    const v = await this.valueFor(plugin, decl, m);
+    if (!decl.userHost) return v;
+    return m && this.savedHost(plugin, decl, m) === (checkedHost ?? null) ? v : null;
   }
   /** A slot secret's saved host, if its binding is valid now (the only source for /fetch, /secrets, links: A5), else null. */
   savedHost(plugin: string, decl: PluginSecretDecl, m: SlotManifest): string | null {
@@ -173,6 +194,7 @@ export class PluginSecrets {
    */
   async set(plugin: string, decl: PluginSecretDecl, value: string, extra: { host?: string; username?: string } = {}): Promise<void> {
     const name = `${plugin}/${decl.id}`;
+    this.bump(name);
     this.cache.delete(name);
     const ix = this.readIndex();
     if (name in ix) {
@@ -180,16 +202,25 @@ export class PluginSecrets {
       this.writeIndex(ix);
     }
     const stored = decl.scheme === "basic" ? `${extra.username ?? ""}:${value}` : value;
-    await this.store.set(name, stored);
-    this.writeIndex({ ...this.readIndex(), [name]: bindingOf(decl, extra.host) });
-    this.cache.set(name, stored);
+    try {
+      await this.store.set(name, stored);
+      this.writeIndex({ ...this.readIndex(), [name]: bindingOf(decl, extra.host) });
+      this.cache.set(name, stored);
+    } finally {
+      this.bump(name);
+    }
   }
   async forget(plugin: string, secret: string): Promise<void> {
     const name = `${plugin}/${secret}`;
+    this.bump(name);
     this.cache.delete(name);
     // the keychain first: a delete that fails is an error the user sees (the key stays saved), never
     // an entry left behind under a "Not set" line (impl review N3)
-    await this.store.delete(name);
+    try {
+      await this.store.delete(name);
+    } finally {
+      this.bump(name);
+    }
     const ix = this.readIndex();
     if (name in ix) {
       delete ix[name];

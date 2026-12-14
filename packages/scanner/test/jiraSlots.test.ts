@@ -243,6 +243,52 @@ describe("PluginSecrets with slots", () => {
       expect(await s.valueFor("jira", tok, jira)).toBe(null);
     }
   });
+  test("S2 a keychain read still in flight during a save never puts the old pair back in the cache", async () => {
+    const d = dataDir();
+    const store = memoryStore("fake");
+    await new PluginSecrets(store, d).set("jira", tok, "jira_tok_old", { host: "acme.atlassian.net", username: "bart@acme.test" });
+    // a slow keychain: the first get reads the value now and answers only when let go
+    let letGo!: () => void;
+    const gate = new Promise<void>((r) => (letGo = r));
+    let slow = true;
+    const slowStore = {
+      ...store,
+      get: async (name: string) => {
+        const v = await store.get(name);
+        if (slow) {
+          slow = false;
+          await gate;
+        }
+        return v;
+      },
+    };
+    const s = new PluginSecrets(slowStore, d);
+    const inFlight = s.valueFor("jira", tok, jira);
+    await new Promise((r) => setTimeout(r, 5));
+    await s.set("jira", tok, "jira_tok_new", { host: "globex.atlassian.net", username: "bart@globex.test" });
+    letGo();
+    expect(await inFlight).toBe("bart@globex.test:jira_tok_new");
+    expect(await s.valueFor("jira", tok, jira)).toBe("bart@globex.test:jira_tok_new");
+    expect(s.savedHost("jira", tok, jira)).toBe("globex.atlassian.net");
+    // a request routed by the old host gets nothing if the site moved while the keychain answered
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const u = new PluginSecrets({ ...store, get: async (name: string) => store.get(name).then(async (v) => (await held, v)) }, d);
+    const routed = u.valueForRequest("jira", tok, jira, "globex.atlassian.net");
+    await new Promise((r) => setTimeout(r, 5));
+    await u.set("jira", tok, "jira_tok_third", { host: "initech.atlassian.net", username: "bart@initech.test" });
+    release();
+    expect(await routed).toBe(null);
+    expect(await u.valueForRequest("jira", tok, jira, "initech.atlassian.net")).toBe("bart@initech.test:jira_tok_third");
+    expect(await u.valueForRequest("linear", linearDecl, undefined, undefined)).toBe(null);
+    // and a forget while a read is in flight leaves nothing cached
+    const t = new PluginSecrets({ ...store, get: async (name: string) => store.get(name).then(async (v) => (await new Promise((r) => setTimeout(r, 20)), v)) }, d);
+    const late = t.valueFor("jira", tok, jira);
+    await new Promise((r) => setTimeout(r, 5));
+    await t.forget("jira", "api-token");
+    expect(await late).toBe(null);
+    expect(await t.valueFor("jira", tok, jira)).toBe(null);
+  });
   test("A5 the index write failing after the keychain write leaves not set, and the old host unreachable", async () => {
     const d = dataDir();
     let fail = false;

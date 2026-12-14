@@ -1,7 +1,21 @@
 {
- "schemaVersion": 2,
+ "schemaVersion": 3,
  "entry": ".",
  "framework": "next-app",
+ "frameworks": [
+  {
+   "id": "next",
+   "name": "Next.js"
+  },
+  {
+   "id": "tanstack-router",
+   "name": "TanStack Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
  "next": {
   "cacheComponents": false
  },
@@ -20,7 +34,7 @@
    },
    "hash": "2peq8iu4onkcp",
    "lines": 2,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/account/page.tsx#Account": {
@@ -39,7 +53,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "1n4gztc2d0vkq"
@@ -71,7 +85,7 @@
    },
    "hash": "2unv2pf4kdypu",
    "lines": 2,
-   "nextRole": "layout",
+   "role": "layout",
    "moduleType": "server"
   },
   "app/admin/layout.tsx#A": {
@@ -90,7 +104,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "layout",
+   "role": "layout",
    "props": [
     {
      "name": "children",
@@ -149,7 +163,7 @@
    },
    "hash": "1ljkidbddgtba",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/admin/page.tsx#Admin": {
@@ -168,7 +182,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -199,7 +213,7 @@
    },
    "hash": "12635flcxg3d5",
    "lines": 2,
-   "nextRole": "route",
+   "role": "route",
    "moduleType": "server"
   },
   "app/api/feed/route.ts#GET": {
@@ -235,7 +249,7 @@
    },
    "hash": "27tir4xqfpi69",
    "lines": 1,
-   "nextRole": "route",
+   "role": "route",
    "moduleType": "server"
   },
   "app/api/me/route.ts#GET": {
@@ -271,7 +285,7 @@
    },
    "hash": "3mqocq300ywpc",
    "lines": 1,
-   "nextRole": "layout",
+   "role": "layout",
    "moduleType": "server"
   },
   "app/layout.tsx#L": {
@@ -290,7 +304,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "layout",
+   "role": "layout",
    "props": [
     {
      "name": "children",
@@ -349,7 +363,7 @@
    },
    "hash": "1oouq6zr74d5h",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/live/page.tsx#Live": {
@@ -369,7 +383,7 @@
     "default"
    ],
    "isAsync": true,
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "1ran3fh318q8l"
@@ -411,7 +425,7 @@
    },
    "hash": "1i598mdivbnku",
    "lines": 2,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/news/page.tsx#News": {
@@ -431,7 +445,7 @@
     "default"
    ],
    "isAsync": true,
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "1ran3fh318q8l"
@@ -473,7 +487,7 @@
    },
    "hash": "2vb9rd1iw7lm1",
    "lines": 2,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/page.tsx#Home": {
@@ -492,7 +506,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "2cyhdc7yxyls1"
@@ -524,7 +538,7 @@
    },
    "hash": "2qwh1ms5ndcjg",
    "lines": 2,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/posts/[slug]/page.tsx#generateStaticParams": {
@@ -565,7 +579,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -596,7 +610,7 @@
    },
    "hash": "2afuoyjd8ifuo",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "server"
   },
   "app/search/page.tsx#Search": {
@@ -616,7 +630,7 @@
     "default"
    ],
    "isAsync": true,
-   "nextRole": "page",
+   "role": "page",
    "props": [
     {
      "name": "searchParams",

@@ -32,7 +32,7 @@ export function mergeSingleExportModules(nodes: Record<NodeId, GraphNode>, edges
       moduleId: undefined,
       file: true,
       fileName: m.name,
-      nextRole: d.nextRole ?? m.nextRole,
+      role: d.role ?? m.role,
       moduleType: m.moduleType ?? d.moduleType,
       directives: union(m.directives, d.directives),
       dynamicApis: union(m.dynamicApis, d.dynamicApis),

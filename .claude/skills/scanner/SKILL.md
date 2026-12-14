@@ -42,7 +42,8 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
   Cache Components, middleware matchers, "use cache" + invalidations, boundaries; extraction of
   segment config, matchers, request-time APIs, cacheLife/cacheTag), `tanstack-router/` (file routes),
   `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
-  HTTP clients, React Query). Still in the core extractor: React components / hooks / JSX, navigations.
+  HTTP clients, React Query). React's component model (`ComponentModel` in frameworks/extract.ts: components, hooks, wrappers, factory components, render trees in react/jsx.ts, props parameter, module-level JSX) is `frameworks/react/extract.ts`. Still in the core extractor: navigations.
+- Schema v3: a file's role is `role` (`FileRole`; v2 `nextRole`, upgraded by the viewer's `normalizeSnapshot`), the snapshot lists its adapters in `frameworks` (`{ id, name }`), `frameworkName(label)` gives a label in words.
 - **Golden snapshots** (`test/golden.test.ts`, JSON in `test/golden/`): whole scans of 12 projects
   covering every framework rule. Any change to what a scan holds fails there. After an intended change:
   `RAE_UPDATE_GOLDEN=1 bun test packages/scanner/test/golden.test.ts` and review the JSON diff.
@@ -144,7 +145,7 @@ Found by re-reading real projects with oxc and comparing every use with the snap
 A module whose only declaration is exported (no private helpers, no extra types) is replaced by that
 declaration, **under the module's id** (`app/page.tsx`, not `app/page.tsx#HomePage`), so imports,
 `route.files`, middleware links and render-tree targets keep resolving. The node keeps the file's
-`nextRole`, `moduleType`, directives, dynamicApis, cache, middleware; it gets `file: true` and
+`role`, `moduleType`, directives, dynamicApis, cache, middleware; it gets `file: true` and
 `fileName`. Its `declares` edge goes; edges and ids pointing at the declaration are renamed; duplicates
 collapse. `snapshot.options.mergeSingleExport` records the choice. Assets and missing files never merge.
 The viewer treats `file: true` nodes as files (`isFileNode` / `fileIdOf` in graph/drawn.ts): folder
@@ -214,7 +215,8 @@ the head's snapshot with `snapshot.diff` (`SnapshotDiff` in schema).
 - **New condition kind**: add to `ConditionKind` (schema) → push in `JsxAnalyzer` → `formatCondition` / `CONDITION_LABEL` in `packages/viewer/src/lib/conditions.ts` → test.
 - Relations: `imports`, `declares`, `renders`, `usesHook`, `invokes` (calls, `new`, handler references, module-level calls), `invokesAction` (invokes a server action). Schema v1 called the last two `calls`/`callsAction`; the viewer upgrades old snapshots in `normalizeSnapshot`.
 - **New edge kind**: add to `EdgeKind` → `addEdge` in graph.ts → viewer `EDGE_GROUP_OF`, `CHILD_KINDS` (relations.ts), `edgeLook` (components/canvas/edges.ts).
-- **New Next.js file convention**: `APP_ROLES` / `nextRoleOf` in project.ts.
+- **New Next.js file convention**: `APP_ROLES` / `nextRoleOf` in frameworks/next/project.ts.
+- **New framework**: a folder in `frameworks/` with a `FrameworkAdapter` (and, for its files' extraction, `ExtractHooks` in `EXTRACT_HOOKS`); register it in `ADAPTERS`; add a golden project for it.
 
 ## Verify
 ```bash

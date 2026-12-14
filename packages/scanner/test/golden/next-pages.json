@@ -1,7 +1,21 @@
 {
- "schemaVersion": 2,
+ "schemaVersion": 3,
  "entry": ".",
  "framework": "next-pages",
+ "frameworks": [
+  {
+   "id": "next",
+   "name": "Next.js"
+  },
+  {
+   "id": "tanstack-router",
+   "name": "TanStack Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
  "options": {
   "mergeSingleExport": false
  },
@@ -77,7 +91,7 @@
    },
    "hash": "1dsijfcqyh349",
    "lines": 1,
-   "nextRole": "middleware",
+   "role": "middleware",
    "moduleType": "server"
   },
   "middleware.ts#middleware": {
@@ -112,7 +126,7 @@
    },
    "hash": "2nmwadygqhqes",
    "lines": 1,
-   "nextRole": "layout",
+   "role": "layout",
    "moduleType": "client"
   },
   "pages/_app.tsx#App": {
@@ -131,7 +145,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "layout",
+   "role": "layout",
    "props": [
     {
      "name": "Component",
@@ -188,7 +202,7 @@
    },
    "hash": "2lmp9c8dmaa7q",
    "lines": 1,
-   "nextRole": "error",
+   "role": "error",
    "moduleType": "client"
   },
   "pages/404.tsx#NF": {
@@ -207,7 +221,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "error",
+   "role": "error",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -238,7 +252,7 @@
    },
    "hash": "6u60rz31k55m",
    "lines": 1,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "client"
   },
   "pages/about.tsx#About": {
@@ -257,7 +271,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "lhp95x69qdaq"
@@ -288,7 +302,7 @@
    },
    "hash": "39nruxjfrsr8z",
    "lines": 1,
-   "nextRole": "api",
+   "role": "api",
    "moduleType": "server"
   },
   "pages/api/hello.ts#handler": {
@@ -307,7 +321,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "api",
+   "role": "api",
    "signature": {
     "params": [],
     "returnHash": "3ly0sy5i6gj3n"
@@ -325,7 +339,7 @@
    },
    "hash": "3notmx4b29j9y",
    "lines": 4,
-   "nextRole": "page",
+   "role": "page",
    "moduleType": "client"
   },
   "pages/index.tsx#Home": {
@@ -344,7 +358,7 @@
    "exportNames": [
     "default"
    ],
-   "nextRole": "page",
+   "role": "page",
    "signature": {
     "params": [],
     "returnHash": "22qd1bihil8d3"

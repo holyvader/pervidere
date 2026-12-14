@@ -2,11 +2,18 @@
  * Snapshot format produced by @rae/scanner and consumed by @rae/viewer.
  * The app is stored as a normalized graph (id-keyed nodes + edges); trees are derived on demand.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type NodeId = string;
 
-export type Framework = "next-app" | "next-pages" | "react";
+/** The project's main framework, as the first adapter that labels it says (`next-app`, `next-pages`, `react`…). */
+export type Framework = "next-app" | "next-pages" | "react" | (string & {});
+
+/** Framework labels in words (a badge's text). */
+const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React" };
+
+/** A framework label in words: `next-app` → Next.js; an unknown one capitalised (`remix` → Remix). */
+export const frameworkName = (f: Framework): string => FRAMEWORK_NAMES[f] ?? f.charAt(0).toUpperCase() + f.slice(1);
 
 /** A generic type parameter: `T`, its constraint (`extends …`) and default (`= …`), as written. */
 export interface TypeParam {
@@ -27,8 +34,8 @@ export type SegmentKind = "root" | "static" | "dynamic" | "catchAll" | "optional
 
 /** A route: a Next.js App Router directory with special files, or a TanStack Router file route (`router: "tanstack"`). */
 export interface RouteInfo {
-  /** Whose route it is: Next.js (default) or TanStack Router (`createFileRoute`, its id as `name`). */
-  router?: "next" | "tanstack";
+  /** Whose route it is: Next.js (default), TanStack Router (`tanstack`: `createFileRoute`, its id as `name`), or another adapter's id. */
+  router?: "next" | "tanstack" | (string & {});
   /** The URL pattern (`/blog/[slug]`); groups and slots don't appear in it. */
   url: string;
   /** This directory's segment as written (`[slug]`, `(app)`, `@modal`), "" for app/ itself. */
@@ -118,7 +125,8 @@ export interface QueryUse {
 
 export type ModuleType = "server" | "client" | "shared";
 
-export type NextRole =
+/** The role a file plays for its framework (a route module, a layout, the middleware…). */
+export type FileRole =
   | "page"
   | "layout"
   | "template"
@@ -129,6 +137,17 @@ export type NextRole =
   | "middleware"
   | "default"
   | "api";
+
+/** @deprecated Schema v2 name of FileRole. */
+export type NextRole = FileRole;
+
+/** A framework adapter that read the project (frameworks/ in the scanner): its id and name. */
+export interface FrameworkInfo {
+  /** `next`, `react`, `tanstack-router`… */
+  id: string;
+  /** As people say it: `Next.js`, `React`, `TanStack Router`. */
+  name: string;
+}
 
 export interface Loc {
   line: number;
@@ -287,7 +306,8 @@ export interface GraphNode {
   lines?: number;
   hash?: string;
   moduleType?: ModuleType;
-  nextRole?: NextRole;
+  /** The role the file plays for its framework (page, layout, middleware…); a file's default export shares it. Schema v2: `nextRole`. */
+  role?: FileRole;
   /**
    * A declaration standing for its whole file: the file declared only it (and exported it), and the
    * scan merged the two (`mergeSingleExport`). Its id is the file's; `fileName` is the file's name.
@@ -388,6 +408,8 @@ export interface Snapshot {
   rootDir: string;
   entry: string;
   framework: Framework;
+  /** The framework adapters that read it, in precedence order (absent before schema v3). */
+  frameworks?: FrameworkInfo[];
   /** Next.js settings that change how routes render (`cacheComponents` in next.config). */
   next?: { cacheComponents?: boolean };
   stats: ScanStats;

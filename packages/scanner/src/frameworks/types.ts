@@ -1,4 +1,4 @@
-import type { Edge, Framework, GraphNode, NextRole, NodeId, Snapshot } from "@rae/schema";
+import type { Edge, Framework, GraphNode, FileRole, NodeId, Snapshot } from "@rae/schema";
 import type { DeclExtract, FileExtract } from "../extract/types.ts";
 
 /*
@@ -55,7 +55,7 @@ export interface GraphContext {
   /** A local binding of a file (`Foo`, `ns.member`) → the node it stands for. */
   resolveRef(f: FileExtract, local: string, member?: string): RefTarget | undefined;
   /** The role a file plays for the active frameworks (page, layout, middleware…). */
-  roleOf(absPath: string): NextRole | undefined;
+  roleOf(absPath: string): FileRole | undefined;
 }
 
 export interface FrameworkAdapter<F extends Record<string, unknown> = Record<string, unknown>> {
@@ -71,7 +71,7 @@ export interface FrameworkAdapter<F extends Record<string, unknown> = Record<str
   /** Snapshot-level fields it owns (`next: { cacheComponents }`). */
   snapshot?(features: F): Partial<Pick<Snapshot, "next">>;
   /** The role a file plays (page, layout, middleware…). The first active adapter that answers wins. */
-  roleOf?(absPath: string, features: F, project: ProjectContext): NextRole | undefined;
+  roleOf?(absPath: string, features: F, project: ProjectContext): FileRole | undefined;
   /** Fills a declaration's node with fields it owns (a "use cache" scope). Not called for module nodes. */
   decl?(node: GraphNode, d: DeclExtract, f: FileExtract, features: F): void;
   /** Server / client / shared for every file. The first active adapter that has it decides. */

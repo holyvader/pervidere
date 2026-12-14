@@ -67,5 +67,5 @@ function fingerprint(n: GraphNode): string {
   }
   // old snapshots without hashes: what's recorded about the declaration
   const source = n.hash ?? JSON.stringify([n.props, n.signature, n.typeText, n.renderTree?.length, n.hooksUsed?.length]);
-  return JSON.stringify([n.kind, source, n.moduleType, n.nextRole, n.exported, n.missing]);
+  return JSON.stringify([n.kind, source, n.moduleType, n.role, n.exported, n.missing]);
 }

@@ -38,7 +38,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       loc: { line: 1, col: 1 },
       hash: f.hash,
       lines: f.lines,
-      nextRole: roleOf(f.absPath, info),
+      role: roleOf(f.absPath, info),
       directives: f.directives.length ? f.directives : undefined,
     };
     const exportNamesByLocal = new Map<string, string[]>();
@@ -70,7 +70,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
         exportNames,
         isAsync: d.isAsync || undefined,
         directives: d.directives.length ? d.directives : undefined,
-        nextRole: exportNames?.includes("default") ? nodes[id]!.nextRole : undefined,
+        role: exportNames?.includes("default") ? nodes[id]!.role : undefined,
         props: d.props,
         signature: d.kind === "type" ? undefined : { params: d.params, returnType: d.returnType, returnWritten: d.returnWritten, returnHash: d.returnHash },
         typeText: d.typeText,

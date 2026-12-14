@@ -1,4 +1,4 @@
-import type { Framework, NextRole, Snapshot } from "@rae/schema";
+import type { Framework, FileRole, FrameworkInfo, Snapshot } from "@rae/schema";
 import { nextAdapter } from "./next/index.ts";
 import { reactAdapter } from "./react/index.ts";
 import { tanstackRouterAdapter } from "./tanstack-router/index.ts";
@@ -41,13 +41,18 @@ export function frameworkLabel(project: Pick<ProjectContext, "frameworks">): Fra
   return "react";
 }
 
+/** The active adapters as the snapshot lists them (`frameworks`). */
+export function frameworkInfos(project: Pick<ProjectContext, "frameworks">): FrameworkInfo[] {
+  return activeAdapters(project).map(({ adapter }) => ({ id: adapter.id, name: adapter.name }));
+}
+
 /** Snapshot-level fields the active adapters own. */
 export function snapshotFields(project: Pick<ProjectContext, "frameworks">): Partial<Pick<Snapshot, "next">> {
   return Object.assign({}, ...activeAdapters(project).map(({ adapter, features }) => adapter.snapshot?.(features) ?? {}));
 }
 
 /** A file's role: the first active adapter that answers. */
-export function roleOf(absPath: string, project: ProjectContext): NextRole | undefined {
+export function roleOf(absPath: string, project: ProjectContext): FileRole | undefined {
   for (const { adapter, features } of activeAdapters(project)) {
     const r = adapter.roleOf?.(absPath, features, project);
     if (r) return r;

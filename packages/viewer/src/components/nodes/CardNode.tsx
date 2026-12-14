@@ -145,7 +145,7 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
   const what = node.route ? routeCaption(node.route) : (node.kind === "type" && node.typeKind && node.typeKind !== "type" ? node.typeKind : meta.label).toLowerCase();
   // a declaration standing for its file (merged scan) wears the file's badges: Next.js role, server / client
   const fileBadges = !!node.file;
-  const extras = [fileNote(node), node.cache ? `cached${node.cache.revalidate ? ` ${duration(node.cache.revalidate)}` : ""}` : undefined, fileBadges ? undefined : node.nextRole, node.isAsync && !node.cache ? "async" : undefined].filter(Boolean);
+  const extras = [fileNote(node), node.cache ? `cached${node.cache.revalidate ? ` ${duration(node.cache.revalidate)}` : ""}` : undefined, fileBadges ? undefined : node.role, node.isAsync && !node.cache ? "async" : undefined].filter(Boolean);
   const moduleType = boundaryOf(node);
   const boundary = !fileBadges && moduleType && element.parent === null && moduleType !== "server" ? moduleType : undefined;
   // a component's props, as a chip: how many (own + inherited); the node tooltip lists them
@@ -191,7 +191,7 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
             </div>
           )}
         </div>
-        {full && ((fileBadges && (node.nextRole || moduleType)) || props || isIndex || data.big || data.review) && (
+        {full && ((fileBadges && (node.role || moduleType)) || props || isIndex || data.big || data.review) && (
           <span className="rae-card__badges">
             {data.review && <ReviewBadge id={element.id} {...data.review} />}
             {data.big && (
@@ -209,7 +209,7 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
                 {propsChipLabel(props)}
               </span>
             )}
-            {fileBadges && node.nextRole && <span className="rae-badge rae-badge--role">{node.nextRole}</span>}
+            {fileBadges && node.role && <span className="rae-badge rae-badge--role">{node.role}</span>}
             {fileBadges && moduleType && (
               <span className="rae-chip" data-boundary={moduleType}>
                 {moduleType}

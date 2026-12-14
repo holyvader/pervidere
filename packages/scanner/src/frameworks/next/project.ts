@@ -1,5 +1,5 @@
 import { join, relative } from "node:path";
-import type { NextRole } from "@rae/schema";
+import type { FileRole } from "@rae/schema";
 import type { ProjectContext, ProjectProbe } from "../types.ts";
 
 /** What the Next.js adapter finds in a project. */
@@ -38,7 +38,7 @@ function readCacheComponents(p: ProjectProbe): boolean {
   return false;
 }
 
-const APP_ROLES: Record<string, NextRole> = {
+const APP_ROLES: Record<string, FileRole> = {
   page: "page",
   layout: "layout",
   template: "template",
@@ -51,7 +51,7 @@ const APP_ROLES: Record<string, NextRole> = {
 };
 
 /** The role a file plays in a Next.js project: an App / Pages Router special file, or the middleware. */
-export function nextRoleOf(absPath: string, f: NextFeatures, project: Pick<ProjectContext, "rootDir">): NextRole | undefined {
+export function nextRoleOf(absPath: string, f: NextFeatures, project: Pick<ProjectContext, "rootDir">): FileRole | undefined {
   const base = absPath.slice(absPath.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
   if (f.appDir && absPath.startsWith(f.appDir + "/")) return APP_ROLES[base];
   if (f.pagesDir && absPath.startsWith(f.pagesDir + "/")) {

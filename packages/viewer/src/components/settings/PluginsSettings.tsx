@@ -64,6 +64,7 @@ function permissionChip(p: PluginPermission, m: PluginManifest): { text: string;
 function SecretLines({ info, on }: { info: PluginInfo; on: boolean }) {
   const m = info.manifest!;
   const status = usePluginUi((s) => s.secrets[info.id]);
+  const [forgetError, setForgetError] = useState<Record<string, string | undefined>>({});
   const decls = (m.permissions ?? []).includes("secrets") ? (m.secrets ?? []) : [];
   useEffect(() => {
     if (decls.length) void loadSecrets(info.id);
@@ -75,26 +76,33 @@ function SecretLines({ info, on }: { info: PluginInfo; on: boolean }) {
         const set = !!status?.set[d.id];
         const off = on ? undefined : `Turn ${m.name} on first`;
         return (
-          <Flex key={d.id} align="center" gap="1.5" h="22px" fontSize={textPx(12)} data-secret-line={d.id}>
-            <IconKey size={12} />
-            <Text color="fg">{d.label}</Text>
-            {set ? (
-              <Flex align="center" gap="1" color="fg.muted">
-                <StateDot state="done" size={6} /> {status?.backend === "session" ? "Saved · kept until the app quits" : "Saved"}
-              </Flex>
-            ) : (
-              <Text color="fg.subtle">Not set</Text>
-            )}
-            <Box flex="1" />
-            <Button size="2xs" variant="ghost" disabled={!on} title={off} onClick={() => void askSecret(info, d)}>
-              {set ? "Replace…" : "Set…"}
-            </Button>
-            {set && (
-              <Button size="2xs" variant="ghost" onClick={() => void forgetSecret(info.id, d.id)}>
-                Forget
+          <Box key={d.id}>
+            <Flex align="center" gap="1.5" h="22px" fontSize={textPx(12)} data-secret-line={d.id}>
+              <IconKey size={12} />
+              <Text color="fg">{d.label}</Text>
+              {set ? (
+                <Flex align="center" gap="1" color="fg.muted">
+                  <StateDot state="done" size={6} /> {status?.backend === "session" ? "Saved · kept until the app quits" : "Saved"}
+                </Flex>
+              ) : (
+                <Text color="fg.subtle">Not set</Text>
+              )}
+              <Box flex="1" />
+              <Button size="2xs" variant="ghost" disabled={!on} title={off} onClick={() => void askSecret(info, d)}>
+                {set ? "Replace…" : "Set…"}
               </Button>
+              {set && (
+                <Button size="2xs" variant="ghost" onClick={() => void forgetSecret(info.id, d.id).then((e) => setForgetError((x) => ({ ...x, [d.id]: e })))}>
+                  Forget
+                </Button>
+              )}
+            </Flex>
+            {forgetError[d.id] && (
+              <Text fontSize={textPx(11.5)} color="red.fg" role="alert">
+                {forgetError[d.id]}
+              </Text>
             )}
-          </Flex>
+          </Box>
         );
       })}
     </Box>

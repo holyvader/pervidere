@@ -134,12 +134,14 @@ export class PluginSecrets {
   async forget(plugin: string, secret: string): Promise<void> {
     const name = `${plugin}/${secret}`;
     this.cache.delete(name);
+    // the keychain first: a delete that fails is an error the user sees (the key stays saved), never
+    // an entry left behind under a "Not set" line (impl review N3)
+    await this.store.delete(name);
     const ix = this.readIndex();
     if (name in ix) {
       delete ix[name];
       this.writeIndex(ix);
     }
-    await this.store.delete(name).catch(() => {});
   }
   /** Removing a plugin forgets every secret it saved. */
   async forgetAll(plugin: string): Promise<void> {

@@ -148,6 +148,14 @@ describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
     expect(JSON.parse(readFileSync(join(root, "plugin-secrets.json"), "utf8"))).toEqual({});
     for (const body of [{ id: "../x", name: "token" }, { id: "linear", name: "a/b" }, { id: "linear" }]) expect((await post(ctx, "/secrets/delete", body)).status).toBe(400);
   });
+  test("a keychain delete that fails is an error, and the key stays saved (impl review N3)", async () => {
+    const store = memoryStore("fake");
+    const s = new PluginSecrets({ ...store, delete: async () => Promise.reject(new Error("User interaction is not allowed.")) }, setup().root);
+    const d = { id: "k", label: "K", hosts: ["echo.test"], header: "Authorization" };
+    await s.set("p", d, "v1");
+    await expect(s.forget("p", "k")).rejects.toThrow("User interaction is not allowed.");
+    expect(await s.valueFor("p", d)).toBe("v1");
+  });
   test("forget clears the cache", async () => {
     const s = new PluginSecrets(memoryStore("fake"), setup().root);
     const d = { id: "k", label: "K", hosts: ["echo.test"], header: "Authorization" };

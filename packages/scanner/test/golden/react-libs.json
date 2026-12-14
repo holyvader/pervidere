@@ -4,10 +4,6 @@
  "framework": "react",
  "frameworks": [
   {
-   "id": "tanstack-router",
-   "name": "TanStack Router"
-  },
-  {
    "id": "react",
    "name": "React"
   }

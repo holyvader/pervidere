@@ -66,6 +66,8 @@ export interface FrameworkAdapter<F extends Record<string, unknown> = Record<str
   version: number;
   /** Whether the project uses it, and what it found (folders, settings). Undefined: not active. */
   detect(probe: ProjectProbe): F | undefined;
+  /** Whether the snapshot lists it in `frameworks` (default yes): an adapter active everywhere lists itself only where the project declares it. */
+  listed?(features: F): boolean;
   /** The snapshot's `framework` label, when this adapter is the first active one that has one. */
   label?(features: F): Framework;
   /** Snapshot-level fields it owns (`next: { cacheComponents }`). */

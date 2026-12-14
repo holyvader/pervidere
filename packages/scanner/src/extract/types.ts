@@ -170,6 +170,12 @@ export interface FileExtract {
     /** `component: withViewHeader(WikiView)`: the higher-order component around it (WikiView is the component). */
     wrapper?: string;
   };
+  /**
+   * React Router's route config (`app/routes.ts`, a file importing `@react-router/dev/routes`): the
+   * routes as written, module files relative to the app directory. `flat`: `flatRoutes()` adds the
+   * file-named routes of its folder there.
+   */
+  routeConfig?: RouteConfigEntry[];
   /** local alias → decl local (e.g. `const Memo = memo(Stats)`). */
   aliases: Record<string, string>;
   /** Module-level constants a call makes, by the function called (`route` ← `getRouteApi`, `Route` ← `createFileRoute`): a hook on them (`route.useParams()`) is that function's library's. */
@@ -178,3 +184,8 @@ export interface FileExtract {
   /** Key of the inputs used for type info (own stamp + direct deps); set by the types pass. */
   typesKey?: string;
 }
+
+/** One entry of a React Router route config (see FileExtract.routeConfig). */
+export type RouteConfigEntry =
+  | { kind: "route" | "index" | "layout"; path?: string; file: string; id?: string; children?: RouteConfigEntry[] }
+  | { kind: "flat"; rootDirectory?: string; ignored?: string[] };

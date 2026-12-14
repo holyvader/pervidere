@@ -7,11 +7,12 @@ import type { FrameworkAdapter, GraphContext } from "../types.ts";
  * Always active: a route is wherever a file route is found (a monorepo may keep the dependency in a
  * package below the folder scanned).
  */
-export const tanstackRouterAdapter: FrameworkAdapter = {
+export const tanstackRouterAdapter: FrameworkAdapter<{ declared: boolean }> = {
   id: "tanstack-router",
   name: "TanStack Router",
   version: 1,
-  detect: () => ({}),
+  detect: (p) => ({ declared: Object.keys(p.deps).some((d) => /^@tanstack\/(react-|solid-)?(router|start)$/.test(d)) }),
+  listed: (f) => !!f.declared,
   graph: (ctx) => addFileRoutes(ctx),
 };
 

@@ -8,10 +8,6 @@
    "name": "Next.js"
   },
   {
-   "id": "tanstack-router",
-   "name": "TanStack Router"
-  },
-  {
    "id": "react",
    "name": "React"
   }

@@ -40,6 +40,20 @@ let running = false;
 let queued = null;
 let last = { rows: [] };
 
+/** The saved site, as the app says now. Another site (Replace…, Forget) drops what the old one taught us: its people, me, issues. */
+async function readSite() {
+  const next = await rae.secrets.host(SECRET);
+  if (next !== site) {
+    people = [];
+    peopleKnown = false;
+    me = null;
+    known.clear();
+    last = { rows: [] };
+  }
+  site = next;
+  return site;
+}
+
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const catOf = (status) => {
   const k = status && status.statusCategory && status.statusCategory.key;
@@ -91,8 +105,9 @@ function clean(v) {
 }
 
 /** People to filter by: active Atlassian accounts (not apps, not inactive), plus anyone seen on loaded issues, minus me; ≤ 50 (J10). */
-function mergePeople(listed, issues) {
-  const by = new Map(people.map((p) => [p.accountId, p]));
+function mergePeople(listed, issues, fresh) {
+  // a full refresh rebuilds the list (people who left the site go); a filter pick only adds who it saw
+  const by = new Map(fresh ? [] : people.map((p) => [p.accountId, p]));
   const add = (u) => {
     if (u && typeof u.accountId === "string" && ACCOUNT_RE.test(u.accountId) && typeof u.displayName === "string" && u.displayName && (!me || u.accountId !== me.accountId)) by.set(u.accountId, { accountId: u.accountId, displayName: u.displayName });
   };
@@ -109,9 +124,25 @@ function mergePeople(listed, issues) {
 const connect = () => ({ title: "Connect Jira", description: "Enter your Jira site, email and an API token.", action: "connect" });
 const unreachable = { title: "Couldn't reach Jira", description: "Check your connection, then refresh.", action: "refresh" };
 
+/** The app refuses a 5th request in flight with "busy": the plugin keeps 3 at most, the rest wait in order. */
+const MAX_IN_FLIGHT = 3;
+let inFlight = 0;
+const waiting = [];
+async function slot() {
+  if (inFlight >= MAX_IN_FLIGHT) await new Promise((r) => waiting.push(r));
+  else inFlight++;
+}
+function release() {
+  const next = waiting.shift();
+  // the freed slot passes straight to the next waiter, so the count stays right
+  if (next) next();
+  else inFlight--;
+}
+
 /** One GET on the saved site: `{ res, body }` or `{ fail }` (the app's error code). */
 async function get(path) {
   if (!site) return { fail: { code: "no_secret" } };
+  await slot();
   try {
     const res = await rae.net.fetch(`https://${site}${path}`, { secret: SECRET });
     let body;
@@ -123,9 +154,12 @@ async function get(path) {
     return { res, body };
   } catch (e) {
     return { fail: e || { code: "network" } };
+  } finally {
+    release();
   }
 }
 
+const isKey = (where) => where !== "myself" && where !== "search";
 /** A reply as a view message, or null when it is fine. `where`: myself, search or issue (its key). */
 function messageOf(r, where) {
   if (r.fail) {
@@ -134,7 +168,8 @@ function messageOf(r, where) {
     if (code === "redirect") return { title: `${site} sent a redirect`, description: "The site may have been renamed. Check the site address.", action: "connect" };
     if (code === "network" || code === "timeout") return unreachable;
     if (code === "denied" || code === "blocked") return { title: "Couldn't reach Jira", description: cut(String(r.fail.message || code), 120), action: "refresh" };
-    return { title: "Couldn't load your issues", description: cut(String(r.fail.message || code), 120), action: "refresh" };
+    if (code === "busy") return isKey(where) ? { title: `Couldn't load ${where}`, description: "Jira is busy. Try again in a moment.", action: "refresh" } : { title: "Jira is busy", description: "Try again in a moment.", action: "refresh" };
+    return { title: isKey(where) ? `Couldn't load ${where}` : "Couldn't load your issues", description: cut(String(r.fail.message || code), 120), action: "refresh" };
   }
   const { res, body } = r;
   if (res.status === 401) return { title: "Jira didn't accept the email or token", description: 'The token may be wrong, expired (they last up to a year) or made "with scopes". Create one without scopes and set it again.', action: "connect" };
@@ -150,7 +185,7 @@ function messageOf(r, where) {
     return { title: "Jira refused the search", description: cut(first, 120), action: "@resetFilters" };
   }
   if (where !== "myself" && where !== "search" && res.status === 404) return { title: `${where} wasn't found`, description: "It may have been deleted, or you can't see it." };
-  if (res.status < 200 || res.status >= 300 || !body || typeof body !== "object") return { title: "Couldn't load your issues", description: cut((body && Array.isArray(body.errorMessages) && body.errorMessages[0]) || `Jira answered ${res.status}`, 120), action: "refresh" };
+  if (res.status < 200 || res.status >= 300 || !body || typeof body !== "object") return { title: isKey(where) ? `Couldn't load ${where}` : "Couldn't load your issues", description: cut((body && Array.isArray(body.errorMessages) && body.errorMessages[0]) || `Jira answered ${res.status}`, 120), action: "refresh" };
   return null;
 }
 
@@ -193,7 +228,7 @@ async function refresh(full) {
   }
   running = true;
   try {
-    site = await rae.secrets.host(SECRET);
+    await readSite();
     if (!site || !(await rae.secrets.has(SECRET))) return void (await show({ message: connect() }));
     const asked = JSON.stringify(values);
     const all = full || !me;
@@ -213,7 +248,7 @@ async function refresh(full) {
     const issues = (Array.isArray(found.body.issues) ? found.body.issues : []).filter((i) => i && typeof i.key === "string" && KEY_RE.test(i.key) && i.fields && typeof i.fields === "object");
     // users/search may be refused (no "Browse users and groups"): people then come from the issues, silently
     const ok = listed && !listed.fail && listed.res.status === 200 && Array.isArray(listed.body);
-    mergePeople(ok ? listed.body : [], issues);
+    mergePeople(ok ? listed.body : [], issues, all);
     if (all) peopleKnown = true;
     const before = JSON.stringify(values);
     values = clean(values);
@@ -245,11 +280,18 @@ const list = (x) => (Array.isArray(x) ? x : []);
 const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 /** Markdown's specials, escaped wherever text goes (raw HTML stays text in the app anyway). */
 const esc = (s) => String(s).replace(/[\\`*_[\]<>!~|#&]/g, "\\$&");
-/** A line that would read as a list, a heading underline or a numbered item: its first marker escaped. */
+/** A line that would read as a list, a rule, a heading underline or a numbered item: its first marker escaped. */
 const guardLines = (s) =>
   s
     .split("\n")
-    .map((l) => l.replace(/^\s+/, "").replace(/^([-+=])(?=\s|$)/, "\\$1").replace(/^(\d+)([.)])(?=\s|$)/, "$1\\$2"))
+    .map((l) =>
+      l
+        .replace(/^\s+/, "")
+        // a line of only - = _ (and spaces) is a rule or a setext underline: `---`, `===`, `- - -`
+        .replace(/^([-=_])(?=[-=_\s]*$)/, "\\$1")
+        .replace(/^([-+=])(?=\s|$)/, "\\$1")
+        .replace(/^(\d+)([.)])(?=\s|$)/, "$1\\$2"),
+    )
     .join("\n");
 
 /** The text of a node and everything in it (unknown nodes, the depth cap, a broken document). */
@@ -271,13 +313,13 @@ function dateOf(ts) {
   const t = new Date(Number(ts));
   return Number.isNaN(t.getTime()) ? "" : t.toISOString().slice(0, 10);
 }
-/** An https href, percent-encoded so it can't break out of `(…)`; anything else → null (text only). */
+/** An https href, percent-encoded so it can't break out of `(…)` (a trailing `\` would escape the `)`); anything else → null (text only). */
 function safeHref(href) {
   if (typeof href !== "string" || href.length > 2048) return null;
   try {
     const u = new URL(href);
     if (u.protocol !== "https:") return null;
-    return u.href.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/</g, "%3C").replace(/>/g, "%3E");
+    return u.href.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/</g, "%3C").replace(/>/g, "%3E").replace(/\\/g, "%5C");
   } catch {
     return null;
   }
@@ -460,7 +502,7 @@ const ok2xx = (r) => r && !r.fail && r.res.status >= 200 && r.res.status < 300 &
 
 async function open(key) {
   if (!KEY_RE.test(key)) return { title: key, kicker: key.slice(0, 40), message: { title: `${key.slice(0, 40)} wasn't found`, description: "It may have been deleted, or you can't see it." } };
-  site = await rae.secrets.host(SECRET);
+  await readSite();
   if (!site) return { title: key, kicker: key, message: connect() };
   const [r, c] = await Promise.all([get(`/rest/api/3/issue/${key}?fields=${ISSUE_FIELDS}`), get(`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=30`)]);
   const m = messageOf(r, key);
@@ -542,7 +584,7 @@ rae.commands.register("thread", async (arg) => {
   if (!i) return pick();
   // picked from the list without being opened: fetch the issue once for its description
   if (i.description === undefined) {
-    site = await rae.secrets.host(SECRET);
+    await readSite();
     const r = await get(`/rest/api/3/issue/${i.key}?fields=summary,description`);
     i.description = ok2xx(r) && isObj(r.body.fields) ? markdownOf(r.body.fields.description, i.key) : "";
     if (ok2xx(r) && isObj(r.body.fields) && typeof r.body.fields.summary === "string") i.summary = r.body.fields.summary;

@@ -24,12 +24,23 @@ interface Opts {
   saved?: Record<string, string>;
   override?: Override;
   createBranch?: (name: string, o: unknown) => Promise<unknown>;
+  /** How long each answer takes (ms); requests overlap while they wait. */
+  delay?: number;
 }
+/** The host's limit (LIMITS.netConcurrent, NET.concurrent): a 5th request in flight is refused with busy. */
+const NET_CONCURRENT = 4;
 const res = (status: number, body: unknown, headers: Record<string, string> = {}): Res => ({ status, ok: status >= 200 && status < 300, headers, body: typeof body === "string" ? body : JSON.stringify(body) });
 
 function run(opts: Opts = {}) {
-  const site = opts.site === undefined ? "acme.atlassian.net" : opts.site;
+  let site = opts.site === undefined ? "acme.atlassian.net" : opts.site;
   const links = ["id.atlassian.com", ...(site ? [site] : [])];
+  let saveAnswer = false;
+  /** The user saves another site in the key dialog (Replace…): the next request() says saved. */
+  const switchSite = (next: string) => {
+    site = next;
+    links.splice(1, links.length, next);
+    saveAnswer = true;
+  };
   const states: Record<string, any>[] = [];
   const refused: string[] = [];
   const calls: URL[] = [];
@@ -40,25 +51,40 @@ function run(opts: Opts = {}) {
   let onFilter: ((v: Record<string, string>) => void) | undefined;
   let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
   const key = { jira_tok_test: "test", nope: "nope", jira_tok_limited: "limited", jira_tok_captcha: "captcha", jira_tok_anon: "anon", jira_tok_nobrowse: "nobrowse" }[opts.token ?? "jira_tok_test"] ?? "other";
+  const net = { inFlight: 0, peak: 0, busy: 0 };
+  const answer = async (url: string, init: { secret?: string; method?: string }): Promise<Res> => {
+    const u = new URL(url);
+    calls.push(u);
+    if (init.secret !== "api-token" || (init.method ?? "GET") !== "GET") throw { code: "invalid", message: "the plugin must send GET with its secret" };
+    if (u.hostname !== site) throw { code: "denied", message: `Not an allowed site: ${u.hostname}` };
+    const o = opts.override?.(u);
+    if (o && "throw" in o) throw o.throw;
+    if (o) return o;
+    if (opts.token === "jira_tok_offline") throw { code: "network", message: "Couldn't reach acme.atlassian.net: connect ECONNREFUSED" };
+    if (opts.token === "jira_tok_slow") throw { code: "timeout", message: "The request timed out" };
+    if (site === "moved.atlassian.net") throw { code: "redirect", message: "moved.atlassian.net answered with a redirect (302)" };
+    if (site === "nosite.atlassian.net") return res(404, "<html>Site not found</html>", { "content-type": "text/html" });
+    const a = fakeJira(u.pathname, u.searchParams, key, true);
+    return res(a.status, a.body, a.headers ?? {});
+  };
   const rae = {
     net: {
       fetch: async (url: string, init: { secret?: string; method?: string }) => {
-        const u = new URL(url);
-        calls.push(u);
-        if (init.secret !== "api-token" || (init.method ?? "GET") !== "GET") throw { code: "invalid", message: "the plugin must send GET with its secret" };
-        if (u.hostname !== site) throw { code: "denied", message: `Not an allowed site: ${u.hostname}` };
-        const o = opts.override?.(u);
-        if (o && "throw" in o) throw o.throw;
-        if (o) return o;
-        if (opts.token === "jira_tok_offline") throw { code: "network", message: "Couldn't reach acme.atlassian.net: connect ECONNREFUSED" };
-        if (opts.token === "jira_tok_slow") throw { code: "timeout", message: "The request timed out" };
-        if (site === "moved.atlassian.net") throw { code: "redirect", message: "moved.atlassian.net answered with a redirect (302)" };
-        if (site === "nosite.atlassian.net") return res(404, "<html>Site not found</html>", { "content-type": "text/html" });
-        const a = fakeJira(u.pathname, u.searchParams, key, true);
-        return res(a.status, a.body, a.headers ?? {});
+        if (net.inFlight >= NET_CONCURRENT) {
+          net.busy++;
+          throw { code: "busy", message: "Too many requests at once: wait a moment" };
+        }
+        net.inFlight++;
+        net.peak = Math.max(net.peak, net.inFlight);
+        try {
+          await new Promise((r) => setTimeout(r, opts.delay ?? 0));
+          return await answer(url, init);
+        } finally {
+          net.inFlight--;
+        }
       },
     },
-    secrets: { has: async () => site !== null, host: async () => site, request: async () => false },
+    secrets: { has: async () => site !== null, host: async () => site, request: async () => saveAnswer },
     views: {
       set: async (_view: string, state: Record<string, unknown>) => {
         const r = normalizeView(state, { commands, links });
@@ -84,7 +110,7 @@ function run(opts: Opts = {}) {
     if (!r.ok) throw new Error(`refused: ${r.error}`);
     return { raw: d as Record<string, any>, doc: r.value };
   };
-  return { states, refused, calls, notices, branches, threads, handlers, links, filter: (v: Record<string, string>) => onFilter!(v), open, last: () => states.at(-1)! };
+  return { states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, filter: (v: Record<string, string>) => onFilter!(v), open, last: () => states.at(-1)! };
 }
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const jqls = (calls: URL[]) => calls.filter((u) => u.pathname === "/rest/api/3/search/jql").map((u) => u.searchParams.get("jql"));
@@ -177,6 +203,31 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     await settle();
     expect(q.last().message).toBeUndefined();
     expect(q.last().filters[0].options.filter((o: { group?: string }) => o.group === "People").map((o: { label: string }) => o.label)).toEqual(["Dana Kim"]);
+  });
+  test("S3 another site (Replace…): the old site's people, saved person and known issues go", async () => {
+    const globex = (u: URL) => {
+      if (u.hostname !== "globex.atlassian.net") return undefined;
+      if (u.pathname === "/rest/api/3/myself") return res(200, { accountId: "acc-zed", displayName: "Zed Ito" });
+      if (u.pathname === "/rest/api/3/users/search") return res(200, [{ accountId: "acc-yan", displayName: "Yan Li", accountType: "atlassian", active: true }]);
+      if (u.pathname === "/rest/api/3/search/jql") return res(200, { issues: [{ key: "GLX-1", fields: { summary: "Globex thing", status: { name: "To Do", statusCategory: { key: "new" } }, reporter: { accountId: "acc-xi", displayName: "Xi Wu" } } }] });
+      return undefined;
+    };
+    const p = run({ saved: { assignee: "u:acc-dana" }, override: globex });
+    await settle();
+    expect(valueOf(p.last(), "assignee")).toBe("u:acc-dana");
+    p.switchSite("globex.atlassian.net");
+    await p.handlers.get("connect")!();
+    await settle(60);
+    const st = p.last();
+    expect(p.refused).toEqual([]);
+    expect(st.filters[0].options.filter((o: { group?: string }) => o.group === "People").map((o: { label: string }) => o.label)).toEqual(["Xi Wu", "Yan Li"]);
+    expect(valueOf(st, "assignee")).toBe("me");
+    expect(jqls(p.calls).at(-1)).toBe("assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC");
+    expect(childLabels(st)).toEqual(["GLX-1 Globex thing"]);
+    // ACME-101 was the old site's: Branch / Thread no longer know it
+    await p.handlers.get("branch")!({ row: "ACME-101" });
+    expect(p.branches).toEqual([]);
+    expect(p.notices).toEqual(["Pick an issue in the Jira view first."]);
   });
   test("AC 27 a saved person outside the pattern or not offered falls back; no JQL injection", async () => {
     const p = run({ saved: { assignee: 'u:" OR project = X', author: "u:acc-gone", status: "done" } });
@@ -312,6 +363,29 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(doc.message).toBeUndefined();
     expect(doc.sections.at(-1)).toEqual({ title: "Comments", rows: [], more: { label: "Comments in Jira", url: "https://acme.atlassian.net/browse/ACME-101" } });
   });
+  test("S1 a ticket opened during the start-up refresh: never more than the host's 4 in flight, nothing refused busy", async () => {
+    // start-up refresh (myself + users + search) and the restored tab's open (issue + comments) at once: 5 GETs
+    const p = run({ delay: 20 });
+    const { doc } = await p.open("ACME-107");
+    await settle(150);
+    expect(p.net.busy).toBe(0);
+    expect(p.net.peak).toBeLessThanOrEqual(3);
+    expect(doc.message).toBeUndefined();
+    expect(doc.sections.find((x: { title: string }) => x.title === "Comments")?.comments?.length).toBe(30);
+    expect(p.last().message).toBeUndefined();
+    expect(labels(p.last().rows)).toEqual(["In Progress · 2", "To Do · 2"]);
+    expect(p.calls.length).toBe(5);
+  });
+  test("S1, N6 busy from the app: the list says Jira is busy, a ticket names itself", async () => {
+    const busy = { throw: { code: "busy", message: "Too many requests: wait a moment" } };
+    const p = run({ override: (u) => (u.pathname.startsWith("/rest/api/3/issue/") || u.pathname === "/rest/api/3/search/jql" ? busy : undefined) });
+    await settle();
+    expect(p.last().message).toEqual({ title: "Jira is busy", description: "Try again in a moment.", action: "refresh" });
+    expect((await p.open("ACME-101")).doc.message).toEqual({ title: "Couldn't load ACME-101", description: "Jira is busy. Try again in a moment.", action: "refresh" });
+    const q = run({ override: (u) => (u.pathname.startsWith("/rest/api/3/issue/") ? { throw: { code: "too_large", message: "The answer is too large" } } : undefined) });
+    await settle();
+    expect((await q.open("ACME-101")).doc.message?.title).toBe("Couldn't load ACME-101");
+  });
   test("the ticket's own errors use the list's copy", async () => {
     const p = run({ token: "nope" });
     await settle();
@@ -429,7 +503,18 @@ describe("ADF → Markdown", () => {
     ["expand: bold title, then the content", doc({ type: "expand", attrs: { title: "Logs" }, content: [p_(t("x"))] }), "**Logs**\n\nx"],
     ["an unknown node keeps its text", doc({ type: "decisionList", content: [{ type: "decisionItem", content: [t("Keep "), t("it")] }] }), "Keep it"],
     ["raw HTML stays text", doc(p_(t("<img src=x onerror=alert(1)>"))), "\\<img src=x onerror=alert(1)\\>"],
+    ["N2 a paragraph of --- / === / - - - is text, not a rule", doc(p_(t("---")), p_(t("===")), p_(t("- - -"))), "\\---\n\n\\===\n\n\\- - -"],
+    ["N2 --- or === after a hard break isn't a heading underline", doc(p_(t("foo"), { type: "hardBreak" }, t("---")), p_(t("bar"), { type: "hardBreak" }, t("==="))), "foo\\\n\\---\n\nbar\\\n\\==="],
+    ["N3 a trailing backslash in a link's query is encoded", doc(p_(t("q", { type: "link", attrs: { href: "https://a.test/x?q=\\" } }))), "[q](https://a.test/x?q=%5C)"],
   ])("%s", async (_name, input, out) => expect(await md(input)).toBe(out));
+
+  test("N2, N3 rendered by the app: no rule, no heading; the backslash link stays a link", async () => {
+    const html = renderPluginMarkdown(await md(doc(p_(t("---")), p_(t("foo"), { type: "hardBreak" }, t("---")), p_(t("bar"), { type: "hardBreak" }, t("===")))), ["a.test"]);
+    expect(html).not.toMatch(/<hr|<h1|<h2/);
+    expect(html).toContain("---");
+    const link = renderPluginMarkdown(await md(doc(p_(t("q", { type: "link", attrs: { href: "https://a.test/x?q=\\" } })))), ["a.test"]);
+    expect(link).toMatch(/<a [^>]*href="https:\/\/a\.test\/x\?q=%5C"[^>]*>q<\/a>/);
+  });
 
   test("depth 25 doesn't throw: deeper content becomes text", async () => {
     let n: Record<string, unknown> = p_(t("deep"));

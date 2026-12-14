@@ -2,6 +2,9 @@
 .rae-status { min-width: 0; font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
 .rae-status__left { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow: hidden; }
 .rae-status__right { flex-shrink: 0; display: flex; align-items: center; gap: 2px; }
+/* in a plugin workspace (D54): the view's items go; the left slot still takes the free width */
+.rae-status__left[hidden] { visibility: hidden; }
+.rae-status__right[hidden] { display: none; }
 .rae-status__divider { width: 1px; height: 16px; margin: 0 4px; background: var(--chakra-colors-border); flex-shrink: 0; }
 .rae-status__text { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0 6px; white-space: nowrap; }
 .rae-status__text svg { flex-shrink: 0; }

@@ -21,7 +21,7 @@ import { readBesideRatio } from "./lib/pane.ts";
 import { BottomPanel } from "./components/panel/BottomPanel.tsx";
 import { BreakpointMenu } from "./components/debug/BreakpointMenu.tsx";
 import { togglePanel } from "./lib/panel.ts";
-import { showSideView } from "./lib/sideViews.ts";
+import { rememberMainFocus, showSideView } from "./lib/sideViews.ts";
 import { isMac, keyHint } from "./lib/keymap.ts";
 import { Watermark } from "./components/views/Watermark.tsx";
 
@@ -322,7 +322,7 @@ export function App() {
           </ErrorBoundary>
           {/* the plugin workspace (design §18) draws over the main column, which stays mounted: hidden + inert */}
           <Box flex="1" minW="0" position="relative" display="flex">
-          <Flex flex="1" direction="column" minW="0" style={pluginSpace ? { visibility: "hidden" } : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined}>
+          <Flex flex="1" direction="column" minW="0" style={pluginSpace ? { visibility: "hidden" } : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined} onFocus={(e) => rememberMainFocus(e.target)}>
           {/* the diagram's editor tab strip and breadcrumb (the other views draw their own, over the canvas) */}
           {snapshot && !loading && viewMode === "diagram" && !split && <DiagramHeader />}
           <Box flex="1" position="relative" minW="0" minH="0" bg="canvas.bg" overflow="hidden">
@@ -448,7 +448,8 @@ export function App() {
           <BreakpointMenu />
           </Flex>
           {snapshot && !loading && pluginSpaceMounted && (
-            <Box position="absolute" inset="0" display={pluginSpace ? "flex" : "none"}>
+            // hidden, not display:none, after leaving: the ticket keeps its scroll (D58)
+            <Box position="absolute" inset="0" display="flex" style={pluginSpace ? undefined : { visibility: "hidden" }} inert={!pluginSpace || undefined} aria-hidden={pluginSpace ? undefined : true}>
               <ErrorBoundary area="Plugin workspace" kind="view" resetKeys={[pluginSpace?.view]} recovery={RECOVERY.panel}>
                 <PluginWorkspace />
               </ErrorBoundary>

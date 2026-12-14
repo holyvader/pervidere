@@ -39,7 +39,11 @@ export function PluginWorkspace() {
   // the plugins' list, consents and runtimes decide whether the view runs
   usePlugins((s) => s.runtime);
   usePlugins((s) => s.list);
-  const key = space?.view.slice("plugin:".length);
+  // kept (hidden by App) after leaving, on the last entered view, so the ticket's scroll stays (D58)
+  const [last, setLast] = useState<string>();
+  const entered = space?.view.slice("plugin:".length);
+  if (entered && entered !== last) setLast(entered);
+  const key = entered ?? last;
   const item = key ? sideViewItem(key) : undefined;
   if (!key || !item) return null;
   return <Workspace viewKey={key} item={item} />;

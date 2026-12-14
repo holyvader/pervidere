@@ -309,6 +309,33 @@ await tab("ENG-112").click();
 await tab("ENG-101").click();
 check((await linearLog()).filter((e) => e.query === "issue").length === issuesBefore + 1, "F7.14 back and forth between loaded tabs: none");
 
+// the status bar in the workspace (D54): the hidden view's counts and tools go
+const statusText = () => page.getByRole("toolbar", { name: "Status bar" }).innerText();
+check(!/\d files · [\d,]+ elements/.test(await statusText()), "D54 inside the workspace the status bar has no file / element counts (fix round 2)");
+// the ticket keeps its scroll across leave / enter (D58: the workspace stays mounted, hidden)
+await page.setViewportSize({ width: 1500, height: 560 });
+await page.waitForTimeout(300);
+await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 300));
+// focus in the main view before entering: leaving by the item puts it back (design §18)
+await linearItem().click();
+await until(async () => !(await space().isVisible()));
+await page.evaluate(() => {
+  // the main column: the first child of the box the (now hidden) workspace layer sits in
+  const main = document.querySelector("section.rae-pspace")?.closest("[aria-hidden]")?.parentElement?.firstElementChild;
+  const b = [...(main?.querySelectorAll<HTMLElement>("button, [tabindex='0'], input") ?? [])].find((e) => e.offsetParent && !e.closest("[inert]"));
+  b?.setAttribute("data-e2e-focus", "");
+  b?.focus();
+});
+check(/\d files · [\d,]+ elements/.test(await statusText()), "D54 out of the workspace the counts are back");
+await linearItem().click();
+check(await until(() => title().isVisible()), "D58 entered again");
+check(await until(() => space().locator(".rae-pdoc__scroll").evaluate((el) => Math.abs(el.scrollTop - 300) < 2)), "D58 the ticket kept its scroll position across leave / enter (fix round 2)");
+await linearItem().click();
+check(await until(() => page.evaluate(() => !!document.activeElement?.hasAttribute("data-e2e-focus"))), "design §18 leaving by the item: focus goes back to the main view's last focused element (fix round 2)");
+await page.setViewportSize({ width: 1500, height: 920 });
+await linearItem().click();
+await until(() => title().isVisible());
+
 // leaving and coming back (design §18)
 await page.keyboard.press("Control+1");
 check(await until(async () => !(await space().isVisible())), "F7.18 Ctrl+1 leaves the workspace");
@@ -349,6 +376,7 @@ check((await linearLog()).filter((e) => e.query === "issue").length === n0, "F7.
 await space().getByRole("button", { name: "Create Branch" }).click();
 check(await until(() => confirm.getByText("A branch named bartek/eng-101-fix-login-redirect already exists.").isVisible(), 5000), "F5.6 a second Create Branch: the dialog says A branch named … already exists.");
 check(await confirm.getByRole("button", { name: "Create branch" }).isDisabled().catch(() => false), "F5.6 … and its Create branch button is off");
+check(!(await confirm.innerText()).includes("wants to create"), "F5.6 … with the error copy only, no \"wants to create … and switch to it\" (fix round 2)");
 if (await confirm.isVisible()) await confirm.getByRole("button", { name: "Cancel" }).click();
 check(await until(async () => !(await confirm.isVisible())), "F5.6 Cancel closes it");
 check(git("branch", "--show-current") === "bartek/eng-101-fix-login-redirect", "F5.6 git stays on the branch");

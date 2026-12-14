@@ -56,17 +56,19 @@ export function ToolIcon({ pressed, ...props }: { label: string; icon: ReactNode
 }
 
 export function StatusBar() {
+  // in a plugin workspace (design D54) the hidden view's items go: its slots stay mounted, not shown
+  const inSpace = useExplorer((s) => !!s.pluginSpace);
   return (
     <Flex role="toolbar" aria-label="Status bar" className="rae-status" align="center" gap="1" h="24px" px="1.5" flexShrink={0} bg="panel.bg" borderTopWidth="1px" borderColor="border">
       <ScriptsChips />
       <ProblemsChip />
       <ClaudeActivity />
       <ParkedChip />
-      <Box className="rae-status__divider" />
-      <div className="rae-status__left" ref={(el) => void useSlots.setState({ left: el })} />
-      <div className="rae-status__right" ref={(el) => void useSlots.setState({ right: el })} />
+      {!inSpace && <Box className="rae-status__divider" />}
+      <div className="rae-status__left" hidden={inSpace} ref={(el) => void useSlots.setState({ left: el })} />
+      <div className="rae-status__right" hidden={inSpace} ref={(el) => void useSlots.setState({ right: el })} />
       <PluginStatusItems />
-      <ProjectStats />
+      {!inSpace && <ProjectStats />}
     </Flex>
   );
 }

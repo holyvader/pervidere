@@ -595,6 +595,8 @@ export type LoopNode =
       writes?: string;
       /** The parallel group this step is a branch of (x, y are then relative to the group). */
       group?: string;
+      /** A branch that edits the project in its own copy (a git worktree), merged back when the group ends (version 3). */
+      tree?: true;
       x: number;
       y: number;
     }
@@ -612,8 +614,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, or 2 when the graph has a parallel group (the lowest version that can hold it). */
-  version: 1 | 2;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy (the lowest version that can hold it). */
+  version: 1 | 2 | 3;
   /** = the file name. */
   name: string;
   description?: string;
@@ -673,13 +675,53 @@ export interface AgentHistory {
   past: AgentConversationRecord[];
 }
 
+/** One writer of a fork (scanner/src/forks.ts): its branch and, once the fork is closed, what became of its work. */
+export interface ForkLane {
+  lane: string;
+  label?: string;
+  branch: string;
+  /** "handoff": only its handoff file comes back (its edits die with its copy). */
+  carry: "all" | "handoff";
+  writes?: string;
+  outcome?: "merged" | "unchanged" | "conflict" | "kept" | "discarded" | "lost";
+  /** Project-relative files it changed (at most 200). */
+  files?: string[];
+  /** Repo-relative files it changed outside the project (a subfolder project: they land in the repo too). */
+  outside?: string[];
+  conflicts?: string[];
+  /** Whose changes it clashed with: earlier steps' labels, or "your changes". */
+  with?: string;
+  /** Its work as a commit (conflict / kept). */
+  sha?: string;
+  handoffMissing?: boolean;
+  /** Its copy is gone (an open fork listed after a crash). */
+  missing?: boolean;
+}
+/** A loop's parallel step whose branches edit: one base, a copy per writer (POST /api/threads/fork, /fork/finish, GET /forks). */
+export interface ForkRecord {
+  id: string;
+  rootDir: string;
+  thread: string;
+  group: string;
+  loop?: string;
+  createdAt: string;
+  /** The snapshot commit every copy started from (the host's uncommitted files included). */
+  base: string;
+  handoff?: string;
+  state: "open" | "closed";
+  closedBy?: "merge" | "keep" | "discard";
+  /** When it was closed (a closed fork is listed for a day after). */
+  closedAt?: string;
+  lanes: ForkLane[];
+}
+
 /** GET /api/agent: whether Claude Code can be started here. */
 export interface AgentStatus {
   /** The `claude` executable used, or null when none was found (see `error`). */
   claude: string | null;
   error?: string;
   /** The turns running now: the project and the thread of each (several threads may work at once). */
-  running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string }[];
+  running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string; /** A writer lane's fork. */ fork?: string }[];
   /** The most turns that may run at once. */
   limit?: number;
   /** The fake agent answers (RAE_FAKE_AGENT=1, for tests): no Claude Code is started. */

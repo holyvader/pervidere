@@ -97,4 +97,27 @@ describe("both servers answer /api/threads alike (F2.1.h)", () => {
     const list = await both(`/api/threads?path=${encodeURIComponent(project)}`);
     expect((list.desktop.body.threads as unknown[]).length).toBe(1);
   }, 20000);
+
+  test("F1.12 the fork routes answer alike: unknown project 400, lists, bad bodies, finish 404, the cap 413, a cross-site Origin 403", async () => {
+    const q = `?path=${encodeURIComponent(project)}`;
+    const cases: [string, RequestInit | undefined, number][] = [
+      ["/api/threads/fork", json({ path: project, group: "build", lanes: [{ lane: "dev-a" }] }), 400],
+      ["/api/threads/fork", json({ path: project, group: "build", lanes: [{ lane: "../x" }] }), 400],
+      ["/api/threads/fork", json({ path: project, group: "build", lanes: [] }, "text/plain"), 415],
+      [`/api/threads/forks${q}`, undefined, 200],
+      ["/api/threads/forks", json({}), 405],
+      ["/api/threads/fork/finish", json({ path: project, id: "abcd1234", action: "merge" }), 404],
+      ["/api/threads/fork/finish", json({ path: project, id: "abcd1234", action: "explode" }), 400],
+      ["/api/threads/fork", json({ path: project, group: "g", lanes: [{ lane: "a" }], pad: "a".repeat(200 * 1024) }), 413],
+      ["/api/threads/fork", { ...json({ path: project, group: "g", lanes: [{ lane: "a" }] }), headers: { "Content-Type": "application/json", Origin: "https://evil.example" } }, 403],
+    ];
+    for (const [path, init, status] of cases) {
+      const r = await both(path, init);
+      expect([path, r.desktop.status]).toEqual([path, status]);
+      expect([path, r.vite.status]).toEqual([path, status]);
+    }
+    const list = await both(`/api/threads/forks${q}`);
+    expect(list.vite.body).toEqual({ forks: [] });
+    expect(list.vite.body).toEqual(list.desktop.body);
+  }, 20000);
 });

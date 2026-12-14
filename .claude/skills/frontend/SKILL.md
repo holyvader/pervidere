@@ -100,6 +100,10 @@ e2e/agent.ts            the Claude panel end to end against the fake agent (sets
                         server with RAE_FAKE_AGENT=1; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/agent.ts [outDir]`)
 e2e/loops.ts            loop graphs end to end against the fake agent (own fixture copy and dev server on port 5197;
                         both templates; `PW_CHROMIUM_PATH=… bun run e2e:loops [outDir]` in packages/viewer)
+e2e/parallel.ts         parallel groups (own server on 5241)
+e2e/writers.ts          parallel writers: a worktree per branch, merged back, the finish card, Parallel developers
+                        (own server on 5243; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/writers.ts [outDir]`;
+                        the fake's [[put]] / [[setline]] / [[rm]] edit a writer's copy)
 ```
 
 ## Import rules (lint-enforced)

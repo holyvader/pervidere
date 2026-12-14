@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
@@ -23,6 +23,9 @@ import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anth
  *   [[barrier <n> [ms]]]           waits until n fake turns of this process are at a barrier at once: `fake-barrier met <n>`;
  *                                  alone for ms (default 5000, at most 60000): `fake-barrier timeout <k>/<n>` (proves overlap)
  *   [[stamp]]                      `fake-stamp {"start", "now", "active"}` (active = fake turns running now)
+ *   [[put <relpath> <text…>]]      a Write: the file's whole content becomes the text + newline
+ *   [[setline <relpath> <n> <text…>]]  an Edit of line n of an existing file (`fake-error no such line` when it has none)
+ *   [[rm <relpath>]]               removes a regular file (as an Edit tool would: hooks, the folder rule)
  *
  * `turn=N` acts only when the prompt's `Round N of` / `Iteration N of` / `Review round N` marker says N (none = 1);
  * `step=<label>` only when the prompt's `step "<label>"` marker (a loop graph step's prompt) names that label:
@@ -175,11 +178,13 @@ export function whereOf(o: Options): { cwd: string; worktree: boolean; branch: s
 }
 
 /** The settings a turn ran with, as `[[settings]]` reports them. */
-export function settingsOf(o: Options): { model: string | null; permissionMode: string | null; effort: string | null; instructions: string } {
+export function settingsOf(o: Options): { model: string | null; permissionMode: string | null; effort: string | null; instructions: string; blockWritesOutsideWorkingDirectories?: true } {
   const sp = o.systemPrompt;
   const append = sp && typeof sp === "object" && "append" in sp ? (sp.append ?? "") : "";
   const at = append.indexOf(INSTRUCTIONS_MARK);
-  return { model: o.model ?? null, permissionMode: o.permissionMode ?? null, effort: (o.effort as string | undefined) ?? null, instructions: at < 0 ? "" : append.slice(at + INSTRUCTIONS_MARK.length).trim() };
+  // a writer lane's non-hook guard (A3), reported only when set
+  const block = typeof o.settings === "object" && (o.settings as { blockWritesOutsideWorkingDirectories?: boolean }).blockWritesOutsideWorkingDirectories === true;
+  return { model: o.model ?? null, permissionMode: o.permissionMode ?? null, effort: (o.effort as string | undefined) ?? null, instructions: at < 0 ? "" : append.slice(at + INSTRUCTIONS_MARK.length).trim(), ...(block ? { blockWritesOutsideWorkingDirectories: true as const } : {}) };
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -234,7 +239,7 @@ async function* turnOf(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
     if (signal?.aborted) throw new Error("Aborted");
     if (d.turn !== undefined && d.turn !== turn) continue;
     if (d.step !== undefined && d.step !== step) continue;
-    if (d.name === "write") {
+    if (d.name === "write" || d.name === "put" || d.name === "setline" || d.name === "rm") {
       const rel = d.args[0] ?? "";
       // an absolute path (RAE_FAKE_AGENT=1 only): the hooks judge it like Claude Code's, but the fake
       // itself never writes outside its folder (S4 end to end: an isolated thread's lane aiming at the main checkout)
@@ -242,11 +247,45 @@ async function* turnOf(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
         yield text((last = "fake-error bad path"));
         continue;
       }
-      const id = `fake-${randomUUID()}`;
       const abs = isAbsolute(rel) ? rel : join(cwd, rel);
-      yield toolUse(id, "Edit", { file_path: abs, old_string: "", new_string: "// fake edit" });
+      // what the edit does, checked before any tool call (a missing line writes nothing)
+      let change: (() => void) | undefined;
+      const tool = d.name === "put" ? "Write" : "Edit";
+      if (d.name === "write") change = () => (mkdirSync(dirname(abs), { recursive: true }), appendFileSync(abs, `// fake edit ${++edits}\n`));
+      else if (d.name === "put") change = () => (mkdirSync(dirname(abs), { recursive: true }), writeFileSync(abs, `${d.args.slice(1).join(" ")}\n`));
+      else if (d.name === "setline") {
+        const n = Number(d.args[1]);
+        let lines: string[] | undefined;
+        try {
+          lines = lstatSync(abs).isFile() ? readFileSync(abs, "utf8").split("\n") : undefined;
+        } catch {
+          lines = undefined;
+        }
+        if (!lines || !Number.isInteger(n) || n < 1 || n > lines.length - (lines.at(-1) === "" ? 1 : 0)) {
+          yield text((last = "fake-error no such line"));
+          continue;
+        }
+        const out = lines;
+        out[n - 1] = d.args.slice(2).join(" ");
+        change = () => writeFileSync(abs, out.join("\n"));
+      } else {
+        let file = false;
+        try {
+          file = lstatSync(abs).isFile();
+        } catch {
+          file = false;
+        }
+        if (!file) {
+          yield text((last = "fake-error no such file"));
+          continue;
+        }
+        change = () => unlinkSync(abs);
+      }
+      const id = `fake-${randomUUID()}`;
+      const input = { file_path: abs, old_string: "", new_string: "// fake edit" };
+      yield toolUse(id, tool, input);
       // as Claude Code: PreToolUse hooks decide before the permission mode does
-      const denied = await preToolUse(o, "Edit", { file_path: abs, old_string: "", new_string: "// fake edit" }, id, sessionId, cwd, signal);
+      const denied = await preToolUse(o, tool, input, id, sessionId, cwd, signal);
       if (denied) {
         yield toolResult(id, true);
         yield text((last = `fake-edit denied: ${denied}`));
@@ -258,17 +297,16 @@ async function* turnOf(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
         yield text((last = "fake-edit denied: outside the folder"));
         continue;
       }
-      if (editsAsk && (await ask("Edit", { file_path: abs, old_string: "", new_string: "// fake edit" }, id)).behavior !== "allow") {
+      if (editsAsk && (await ask(tool, input, id)).behavior !== "allow") {
         yield toolResult(id, true);
         yield text((last = "fake-edit denied"));
         continue;
       }
-      mkdirSync(dirname(abs), { recursive: true });
-      appendFileSync(abs, `// fake edit ${++edits}\n`);
+      change();
       for (const matcher of o.hooks?.PostToolUse ?? []) {
-        if (matcher.matcher && !new RegExp(`^(${matcher.matcher})$`).test("Edit")) continue;
+        if (matcher.matcher && !new RegExp(`^(${matcher.matcher})$`).test(tool)) continue;
         for (const hook of matcher.hooks as HookCallback[])
-          await hook({ hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: abs }, tool_response: {}, tool_use_id: id, session_id: sessionId, transcript_path: "", cwd } as never, id, { signal: signal ?? new AbortController().signal });
+          await hook({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: abs }, tool_response: {}, tool_use_id: id, session_id: sessionId, transcript_path: "", cwd } as never, id, { signal: signal ?? new AbortController().signal });
       }
       yield toolResult(id);
     } else if (d.name === "bash") {

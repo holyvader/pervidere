@@ -102,7 +102,7 @@ describe("templates", () => {
     for (const g of [ip, rl]) expect((g.nodes.find((n) => n.id === "setup") as { instructions: string }).instructions).toContain("git rev-parse --git-path info/exclude");
     for (const r of TEMPLATE_ROLES) expect("status" in parseSave({ path: "/p", kind: "agent", create: true, name: r.name, description: r.description, prompt: r.prompt, ...(r.model ? { model: r.model } : {}) })).toBe(false);
     expect(TEMPLATE_ROLES.find((r) => r.name === "inventor")!.model).toBe("fable");
-    expect(TEMPLATE_ROLES).toHaveLength(10);
+    expect(TEMPLATE_ROLES).toHaveLength(11);
   });
   test("F11.3 / F6.5: the idea pipeline with rounds: the first test fails, a fix, the checks pass", () => {
     const g = make("idea-pipeline");
@@ -147,5 +147,33 @@ describe("templates", () => {
     });
     expect(saved).toEqual(["designer"]);
     expect(failed).toEqual([{ name: "tester", message: "Claude is working: try again when it's done" }]);
+  });
+});
+
+describe("Parallel developers (F6, D13)", () => {
+  test("F6.1 validates with its roles, version 3, two writers, step count = the summary's; F6.3 resolver listed when missing", () => {
+    const g = make("parallel-devs");
+    expect(validateLoop(g, { ...ctx, agents: [...(ctx.agents ?? []), "resolver"] })).toEqual([]);
+    expect(typeof parseLoop(g)).toBe("object");
+    expect(g.version).toBe(3);
+    expect(branchesOf(g, "build").map((b) => [b.id, b.tree, b.writes])).toEqual([
+      ["developer-a", true, "dev-a.md"],
+      ["developer-b", true, "dev-b.md"],
+    ]);
+    expect(TEMPLATES.find((t) => t.id === "parallel-devs")!.summary).toStartWith(`${stepsOf(g)} steps: `);
+    expect(TEMPLATES.map((t) => t.id).indexOf("parallel-devs")).toBe(TEMPLATES.map((t) => t.id).indexOf("idea-pipeline") + 1);
+    expect(missingRoles(g, builtins)).toContain("resolver");
+    expect(missingRoles(g, [...builtins, "resolver"])).not.toContain("resolver");
+    const resolver = TEMPLATE_ROLES.find((r) => r.name === "resolver")!;
+    expect(resolver.prompt).toContain("never `<base>...<branch>`");
+    // the group's only "fails" connection is the merge's: its writers aren't asked for a verdict
+    const dev = g.nodes.find((n) => n.id === "developer-a") as Extract<LoopGraph["nodes"][number], { kind: "agent" }>;
+    expect(stepPrompt(g, dev, { visit: 1, task: "t", taken: {}, notes: [], written: [], changed: [] })).not.toContain("VERDICT");
+  });
+  test("arrangeLoop places every node without overlap", () => {
+    const g = make("parallel-devs");
+    const top = g.nodes.filter((n) => !(n.kind === "agent" && n.group));
+    const key = (n: { x: number; y: number }) => `${n.x},${n.y}`;
+    expect(new Set(top.map(key)).size).toBe(top.length);
   });
 });

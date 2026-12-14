@@ -1,4 +1,4 @@
-import type { AgentConversationRecord, AgentEvent, AgentHistory, AgentMode, AgentStatus, AgentTodo } from "@rae/schema";
+import type { AgentConversationRecord, AgentEvent, AgentHistory, AgentMode, AgentStatus, AgentTodo, ForkLane } from "@rae/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { fetchSnapshot, readNdjson } from "./api.ts";
@@ -43,6 +43,8 @@ export interface AgentTurn {
   lane?: string;
   /** The one path a lane's edit tools may write (project-relative). */
   scope?: string;
+  /** A writer lane's fork: it runs in its own copy of the project (lib/forks.ts). */
+  fork?: string;
 }
 
 /**
@@ -231,7 +233,24 @@ export type AgentItem =
   /** A loop graph's checkpoint: waits for the owner's Approve / Request changes (components/agent/CheckpointCard.tsx). */
   | { kind: "checkpoint"; id: string; step: string; text: string; state: "waiting" | "approved" | "changes" | "skipped"; reply?: string }
   /** A loop graph's parallel group (components/agent/ParallelBlock.tsx): one row per branch, each lane's transcript in `lanes` (`<id>/<branch>`). `outside`: project files changed outside the handoff folder meanwhile (A8). */
-  | { kind: "parallel"; id: string; step: string; round: number; max: number; lanes: string[]; state: "running" | "done"; outside?: string[] };
+  | {
+      kind: "parallel";
+      id: string;
+      step: string;
+      round: number;
+      max: number;
+      lanes: string[];
+      state: "running" | "done";
+      outside?: string[];
+      /** Its writers' fork (lib/forks.ts): while the server holds it open, the block's finish card shows. */
+      fork?: string;
+      /** The merge call runs (the footer and the pill say so). */
+      merging?: boolean;
+      /** Why the fork is still open: stopped, a step broke, or the server's refusal of the merge. */
+      forkReason?: string;
+      /** The server's note after a finish (a branch left as it was…). */
+      forkNote?: string;
+    };
 
 /** How a parallel step stands (its row's status word). */
 export type LaneState = "queued" | "working" | "approved" | "changes" | "finished" | "failed" | "stopped";
@@ -250,6 +269,14 @@ export interface Lane {
   file?: string;
   /** The first line of an error result. */
   error?: string;
+  /** A writer: it edits its own copy (a worktree), merged when the group ends. */
+  tree?: boolean;
+  /** Its copy is being made (before the fork exists). */
+  preparing?: boolean;
+  /** How many files it changed in its copy (A9: never the thread's changes). */
+  copyFiles?: number;
+  /** What became of its copy (the fork's lane once closed) and the fork's base (A4). */
+  merge?: { outcome: NonNullable<ForkLane["outcome"]>; files?: string[]; conflicts?: string[]; with?: string; branch: string; base: string };
 }
 
 export type LoopPhase = "work" | "check" | "wait" | "approved" | "passed" | "failed" | "max" | "stopped";
@@ -854,6 +881,8 @@ export interface LaneTurn {
   /** null: a new session. */
   resume?: string | null;
   scope?: string;
+  /** A writer's fork: the turn runs in the lane's own copy. */
+  fork?: string;
   /** Each file the lane's turn changed (never a lane item: a watcher sees every sibling's writes, A8). */
   onFile?: (path: string) => void;
 }
@@ -902,6 +931,7 @@ export async function sendLane(key: { root: string; thread: string }, prompt: st
         ...(ai.instructions ? { instructions: ai.instructions } : {}),
         ...(skillsOff.length ? { skillsOff } : {}),
         ...(o.scope ? { scope: o.scope } : {}),
+        ...(o.fork ? { fork: o.fork } : {}),
       },
       (e) => {
         if (e.type === "delta") {
@@ -1057,7 +1087,7 @@ export function keptHistory(current: AgentConversationRecord | undefined, past: 
 }
 /** A kept item back: a question that waited can't be answered any more, a running tool didn't finish. */
 const settledItem = (it: AgentItem): AgentItem =>
-  it.kind === "permission" && it.state === "waiting" ? { ...it, state: "denied" } : it.kind === "checkpoint" && it.state === "waiting" ? { ...it, state: "skipped" } : it.kind === "tool" && it.status === "running" ? { ...it, status: "failed" } : it.kind === "parallel" && it.state === "running" ? { ...it, state: "done" } : it;
+  it.kind === "permission" && it.state === "waiting" ? { ...it, state: "denied" } : it.kind === "checkpoint" && it.state === "waiting" ? { ...it, state: "skipped" } : it.kind === "tool" && it.status === "running" ? { ...it, status: "failed" } : it.kind === "parallel" && (it.state === "running" || it.merging) ? { ...it, state: "done", merging: undefined } : it;
 
 /** A kept conversation back in the panel. A question that was waiting when it was saved can't be answered any more: denied. */
 export function fromRecord(r: AgentConversationRecord) {
@@ -1111,6 +1141,8 @@ export function saveNow(keepalive = false) {
 }
 /** The page is going away: streams that end now were cut, not failed. */
 let unloading = false;
+/** Whether the page is going away (a parallel step's card then says it was reloaded). */
+export const pageUnloading = () => unloading;
 // a reload (or the window closing) right after a turn: what's waiting is saved on the way out
 if (typeof window !== "undefined")
   for (const ev of ["pagehide", "beforeunload"])

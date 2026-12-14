@@ -37,6 +37,7 @@
     "./fake-agent": "./src/fakeAgent.ts",
     "./branch-run": "./src/branchRun.ts",
     "./threads": "./src/threads.ts",
+    "./forks": "./src/forks.ts",
     "./plugins": "./src/plugins.ts"
   }
 }

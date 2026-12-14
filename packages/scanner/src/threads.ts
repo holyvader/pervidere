@@ -6,6 +6,7 @@ import type { ThreadRecord } from "@rae/schema";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, isBranchName } from "./git.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
+import { FORK_OPEN_TEXT, forkStarting, forksRequest, openForkOf } from "./forks.ts";
 
 export type { ThreadRecord };
 
@@ -39,7 +40,28 @@ export interface ThreadsCtx {
 export const MAX_THREADS = 12;
 export const THREAD_ID = /^[a-z0-9]{4,32}$/;
 const MARKER = ".rae-thread";
-const NOHOOKS = ["-c", "core.hooksPath=/dev/null"];
+export const NOHOOKS = ["-c", "core.hooksPath=/dev/null"];
+/** `git apply` that the user's `apply.whitespace` (error, fix…) never changes or refuses (code review S2). */
+export const APPLY = [...NOHOOKS, "-c", "apply.whitespace=nowarn", "apply"];
+
+/**
+ * The patch from `a` to `b`, made with plumbing and every prefix and colour spelled out, so no user config
+ * (diff.noprefix, diff.mnemonicPrefix, color.diff=always, diff.external, diff.renames) changes it (S2).
+ */
+export const patchBetween = (repo: string, a: string, b: string) => git(repo, ["-c", "color.ui=never", "diff-tree", "-r", "-p", "--binary", "--full-index", "--no-color", "--no-ext-diff", "--no-renames", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", a, b], undefined, 300_000);
+
+/**
+ * A worktree's work as a commit: its HEAD, or a commit on it holding what is left uncommitted. Always
+ * captured and compared by tree, never by `git status`, which `status.showUntrackedFiles=no` blinds to new
+ * files (code review B1).
+ */
+export async function captureTree(tree: string, message: string): Promise<{ head: string; result: string }> {
+  const head = (await git(tree, ["rev-parse", "HEAD"])).trim();
+  const sha = await worktreeCommit(tree, message);
+  const same = (await git(tree, ["rev-parse", `${sha}^{tree}`])).trim() === (await git(tree, ["rev-parse", `${head}^{tree}`])).trim();
+  return { head, result: same ? head : sha };
+}
+export const MARKER_NAME = MARKER;
 
 /**
  * Where thread worktrees go: RAE_THREADS_DIR, else the app's data (desktop) or, in dev, a folder of the
@@ -47,14 +69,14 @@ const NOHOOKS = ["-c", "core.hooksPath=/dev/null"];
  */
 export const threadsRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.RAE_THREADS_DIR || (desktop ? join(dataDir, "threads") : join(tmpdir(), "rae-threads", hash20(real(dataDir))));
 
-const real = (p: string) => {
+export const real = (p: string) => {
   try {
     return realpathSync(p);
   } catch {
     return p;
   }
 };
-const hash20 = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 20);
+export const hash20 = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 20);
 /** Whether `rel` (a `relative()` result) stays inside: a parent segment, not a name like `..foo`, leaves. */
 export const relInside = (rel: string) => rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !rel.startsWith("../") && !isAbsolute(rel));
 const inside = (root: string, p: string) => relInside(relative(root, p));
@@ -122,7 +144,7 @@ export function findThread(ctx: ThreadsCtx, root: string, id: string): ThreadRec
   return readRecords(ctx, root).find((t) => t.id === id);
 }
 
-interface Marker {
+export interface Marker {
   /** The data folder whose records the thread is in (S1): only that server's sweep may remove it. */
   dataDir?: string;
   commonDir: string;
@@ -131,8 +153,11 @@ interface Marker {
   branch: string;
   base: string;
   id: string;
+  /** A parallel step's own copy (forks.ts): the fork's id and the lane. Never a thread (A11). */
+  fork?: string;
+  lane?: string;
 }
-const readMarker = (folder: string): Marker | undefined => {
+export const readMarker = (folder: string): Marker | undefined => {
   try {
     return JSON.parse(readFileSync(join(folder, MARKER), "utf8")) as Marker;
   } catch {
@@ -148,12 +173,23 @@ export function resolveThread(ctx: ThreadsCtx, path: string): { rootDir: string;
   const parts = relative(root, p).split(sep);
   if (parts.length < 3 || parts[2] !== "tree" || !THREAD_ID.test(parts[1]!)) return undefined;
   const m = readMarker(join(root, parts[0]!, parts[1]!));
-  return m && m.id === parts[1] ? { rootDir: m.rootDir, id: m.id } : undefined;
+  return m && m.id === parts[1] && !m.fork ? { rootDir: m.rootDir, id: m.id } : undefined;
+}
+
+/** A path inside a parallel step's own copy → its marker (A11); anything else: undefined. */
+export function resolveLaneTree(ctx: ThreadsCtx, path: string): Marker | undefined {
+  const root = real(ctx.threadsRoot);
+  const p = real(path);
+  if (!inside(root, p) || p === root) return undefined;
+  const parts = relative(root, p).split(sep);
+  if (parts.length < 3 || parts[2] !== "tree" || !THREAD_ID.test(parts[1]!)) return undefined;
+  const m = readMarker(join(root, parts[0]!, parts[1]!));
+  return m && m.id === parts[1] && m.fork ? m : undefined;
 }
 
 // ── Create ──────────────────────────────────────────────────────────────────────────────────────
 
-const newId = () => [...randomBytes(12)].map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+export const newId = () => [...randomBytes(12)].map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 export const slugOf = (title: string) =>
   title
     .toLowerCase()
@@ -163,7 +199,7 @@ export const slugOf = (title: string) =>
     .replace(/-+$/, "") || "thread";
 export const validTitle = (t: unknown): t is string => typeof t === "string" && t.trim().length >= 1 && t.length <= 120 && ![...t].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
@@ -178,6 +214,7 @@ export async function createThread(ctx: ThreadsCtx, path: string, title: string,
   const rootDir = real(path);
   if (!existsSync(rootDir) || !statSync(rootDir).isDirectory()) throw new HttpError(400, `Not a folder: ${path}`);
   if (resolveThread(ctx, rootDir)) throw new HttpError(400, "A thread's own folder can't have threads of its own");
+  if (resolveLaneTree(ctx, rootDir)) throw new HttpError(400, "This folder is a parallel step's own copy");
   if (ctx.knownRoot && !ctx.knownRoot(rootDir)) throw new HttpError(400, `Not a project the app has read: ${path}`);
   const full = (l: ThreadRecord[]) => l.filter((t) => !t.archived).length >= MAX_THREADS;
   const limit = () => new HttpError(409, `At most ${MAX_THREADS} threads per project: finish one first`);
@@ -254,7 +291,7 @@ export async function createThread(ctx: ThreadsCtx, path: string, title: string,
 // ── Finish and remove ───────────────────────────────────────────────────────────────────────────
 
 /** Whether git lists `tree` as a worktree of the repo at `commonDir` (real paths on both sides: A30). */
-async function listedWorktrees(repo: string): Promise<{ path: string; branch?: string }[] | undefined> {
+export async function listedWorktrees(repo: string): Promise<{ path: string; branch?: string }[] | undefined> {
   try {
     const out = await git(repo, ["worktree", "list", "--porcelain"]);
     return out
@@ -263,6 +300,16 @@ async function listedWorktrees(repo: string): Promise<{ path: string; branch?: s
       .filter((w) => w.path);
   } catch {
     return undefined;
+  }
+}
+
+/** Whether `tree` is still a git working tree of its own (its `.git` there and git resolving it to this folder). */
+export async function isWorkingTree(tree: string): Promise<boolean> {
+  if (!existsSync(join(tree, ".git"))) return false;
+  try {
+    return real((await git(tree, ["rev-parse", "--show-toplevel"])).trim()) === real(tree);
+  } catch {
+    return false;
   }
 }
 
@@ -281,7 +328,16 @@ export async function removeTree(ctx: ThreadsCtx, folder: string): Promise<boole
   const listed = existsSync(m.repo) ? await listedWorktrees(m.repo) : undefined;
   if (listed?.some((w) => w.path === real(tree))) {
     await git(m.repo, [...NOHOOKS, "worktree", "unlock", tree]).catch(() => {});
-    await git(m.repo, [...NOHOOKS, "worktree", "remove", "--force", tree]);
+    try {
+      await git(m.repo, [...NOHOOKS, "worktree", "remove", "--force", tree]);
+    } catch (e) {
+      // git refuses a listed tree whose `.git` file is gone ("validation failed"), at every try, the
+      // start-up sweep's too: such a tree holds no git state of its own, so its folder goes and git
+      // forgets it (impl review SF2). A tree that is still a working tree keeps git's refusal.
+      if (await isWorkingTree(tree)) throw e;
+      rmSync(tree, { recursive: true, force: true });
+      await git(m.repo, [...NOHOOKS, "worktree", "prune"]).catch(() => {});
+    }
   } else rmSync(tree, { recursive: true, force: true });
   rmSync(join(f, MARKER), { force: true });
   try {
@@ -291,6 +347,9 @@ export async function removeTree(ctx: ThreadsCtx, folder: string): Promise<boole
   }
   return true;
 }
+
+/** The files a failed `git apply --check` names (its "patch failed: f:3" / "error: f: …" lines). */
+export const applyConflicts = (msg: string) => [...new Set([...msg.matchAll(/(?:patch failed|error): ([^:\n]+?)(?::\d+)?(?::|$)/gm)].map((x) => x[1]!.trim()).filter((x) => !x.startsWith("patch")))];
 
 /** Threads being finished (`<root>\n<id>`): one finish at a time, and no turn meanwhile (S2). */
 const finishing = new Set<string>();
@@ -303,6 +362,7 @@ export async function finishThread(ctx: ThreadsCtx, path: string, id: string, ac
   if (finishing.has(k)) throw new HttpError(409, "This thread is being finished already");
   // the check and the mark in one step (no await between): a turn's resolveTurn sees it from here on
   if (ctx.running?.(root, id)) throw new HttpError(409, "Claude is working in this thread: stop it first");
+  if (openForkOf(ctx, root, id)) throw new HttpError(409, FORK_OPEN_TEXT);
   finishing.add(k);
   try {
     return await finishOnce(ctx, root, id, action);
@@ -315,6 +375,8 @@ async function finishOnce(ctx: ThreadsCtx, root: string, id: string, action: "ap
   const rec = readRecords(ctx, root).find((t) => t.id === id);
   if (!rec || !rec.isolated || !rec.tree || !rec.branch || !rec.dir) throw new HttpError(404, "No such isolated thread in this project");
   if (rec.archived && rec.archived !== "lost") throw new HttpError(409, "That thread is finished already");
+  // before the first await: a fork of this thread's folder being made now has no record yet (code review S3)
+  if (forkStarting(rec.dir)) throw new HttpError(409, "Parallel steps are starting in this thread: try again");
   if (ctx.running?.(root, id)) throw new HttpError(409, "Claude is working in this thread: stop it first");
   if (action === "apply" && ctx.workingIn?.(root)) throw new HttpError(409, "Claude is working in your project: wait for it before applying");
   const folder = dirname(rec.tree);
@@ -329,28 +391,24 @@ async function finishOnce(ctx: ThreadsCtx, root: string, id: string, action: "ap
   if (!lost) await stopRunsIn(real(rec.tree));
   // capture: the tree as a commit (no ref moved, no hook), its parent the tree's HEAD (A26)
   let head = rec.tip ?? rec.base!;
-  let sha: string | undefined;
-  if (!lost) {
-    head = (await git(rec.tree, ["rev-parse", "HEAD"])).trim();
-    const dirty = (await git(rec.tree, ["status", "--porcelain"])).trim();
-    if (dirty) sha = await worktreeCommit(rec.tree, rec.title);
-  }
-  const result = sha ?? head;
+  let result = head;
+  if (!lost) ({ head, result } = await captureTree(rec.tree, rec.title));
   if (action === "apply") {
     if (lost) throw new HttpError(409, "The thread's folder is missing: nothing to apply");
-    if (result !== rec.base) {
+    // by tree: a commit and its revert change nothing, and an empty patch never applies (code review S1)
+    if ((await git(m.repo, ["rev-parse", `${result}^{tree}`])).trim() !== (await git(m.repo, ["rev-parse", `${rec.base!}^{tree}`])).trim()) {
       const patch = join(ctx.dataDir, `thread-${id}-${randomUUID()}.patch`);
       mkdirSync(ctx.dataDir, { recursive: true });
-      writeFileSync(patch, await git(m.repo, ["diff", "--binary", rec.base!, result]));
+      writeFileSync(patch, await patchBetween(m.repo, rec.base!, result));
       try {
         try {
-          await git(m.repo, ["apply", "--check", patch]);
+          await git(m.repo, [...APPLY, "--check", patch]);
         } catch (e) {
           const msg = (e as Error).message;
-          const conflicts = [...new Set([...msg.matchAll(/(?:patch failed|error): ([^:\n]+?)(?::\d+)?(?::|$)/gm)].map((x) => x[1]!.trim()).filter((x) => !x.startsWith("patch")))];
+          const conflicts = applyConflicts(msg);
           throw new HttpError(409, "These files didn't apply: keep the thread as a branch instead?", { conflicts });
         }
-        await git(m.repo, [...NOHOOKS, "apply", patch]);
+        await git(m.repo, [...APPLY, patch]);
       } finally {
         rmSync(patch, { force: true });
       }
@@ -470,6 +528,7 @@ export async function threadsRequest(subPath: string, method: string, query: URL
       const list = readRecords(ctx, root).map((t) => (t.isolated && !t.archived && t.tree && !existsSync(t.tree) ? { ...t, archived: "lost" as const } : t));
       return { status: 200, body: { threads: [mainOf(root), ...list], limit: MAX_THREADS, ...(self ? { self } : {}) } };
     }
+    if (sub === "/fork" || sub === "/fork/finish" || sub === "/forks") return await forksRequest(sub, method, query, contentType, body, ctx);
     if (method !== "POST") return { status: 405, body: { error: "GET or POST only" } };
     if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
     const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;

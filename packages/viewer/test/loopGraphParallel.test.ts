@@ -141,7 +141,7 @@ describe("validation (F1.10)", () => {
   });
   test("P2 a branch that would edit project files", () => {
     const g = ok();
-    expect(msgs({ ...g, nodes: g.nodes.map((n) => (n.id === "a" ? { ...n, readOnly: false } : n)) })).toEqual([["a", "A parallel step can't edit project files: make it read only or give it a file to write."]]);
+    expect(msgs({ ...g, nodes: g.nodes.map((n) => (n.id === "a" ? { ...n, readOnly: false } : n)) })).toEqual([["a", "A parallel step can't edit project files: make it read only, give it a file to write, or let it edit its own copy."]]);
   });
   test("P3 two branches writing one file: both marked", () => {
     const g = ok();

@@ -1,0 +1,936 @@
+{
+ "schemaVersion": 2,
+ "scanVersion": "2.32.1",
+ "entry": ".",
+ "framework": "react",
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@tanstack/react-router": {
+   "id": "ext:@tanstack/react-router",
+   "kind": "external",
+   "name": "@tanstack/react-router",
+   "filePath": "@tanstack/react-router"
+  },
+  "ext:react-dom/client": {
+   "id": "ext:react-dom/client",
+   "kind": "external",
+   "name": "react-dom/client",
+   "filePath": "react-dom/client"
+  },
+  "route:__root__": {
+   "id": "route:__root__",
+   "kind": "route",
+   "name": "__root",
+   "filePath": "src/routes/__root.tsx",
+   "route": {
+    "router": "tanstack",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/Root.tsx#Root"
+    }
+   }
+  },
+  "route:/_shell": {
+   "id": "route:/_shell",
+   "kind": "route",
+   "name": "/_shell",
+   "filePath": "src/routes/_shell.tsx",
+   "route": {
+    "router": "tanstack",
+    "url": "/",
+    "segment": "_shell",
+    "segmentKind": "group",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/Shell.tsx#Shell"
+    },
+    "parent": "route:__root__"
+   }
+  },
+  "route:/_shell/": {
+   "id": "route:/_shell/",
+   "kind": "route",
+   "name": "/_shell/",
+   "filePath": "src/routes/_shell/index.tsx",
+   "route": {
+    "router": "tanstack",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/Home.tsx#Home"
+    },
+    "parent": "route:/_shell"
+   }
+  },
+  "route:/_shell/docs/$docId": {
+   "id": "route:/_shell/docs/$docId",
+   "kind": "route",
+   "name": "/_shell/docs/$docId",
+   "filePath": "src/routes/_shell/docs/$docId.tsx",
+   "route": {
+    "router": "tanstack",
+    "url": "/docs/$docId",
+    "segment": "$docId",
+    "segmentKind": "dynamic",
+    "params": [
+     "docId"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/Doc.tsx#Doc"
+    },
+    "parent": "route:/_shell"
+   }
+  },
+  "route:/_shell/wiki": {
+   "id": "route:/_shell/wiki",
+   "kind": "route",
+   "name": "/_shell/wiki",
+   "filePath": "src/routes/_shell/wiki.tsx",
+   "route": {
+    "router": "tanstack",
+    "url": "/wiki",
+    "segment": "wiki",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/Wiki.tsx#Wiki"
+    },
+    "parent": "route:/_shell",
+    "wrapper": "src/withHeader.tsx#withHeader"
+   }
+  },
+  "src/Doc.tsx": {
+   "id": "src/Doc.tsx",
+   "kind": "module",
+   "name": "Doc.tsx",
+   "filePath": "src/Doc.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "187s6h6k8dkii",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/Doc.tsx#Doc": {
+   "id": "src/Doc.tsx#Doc",
+   "kind": "component",
+   "name": "Doc",
+   "filePath": "src/Doc.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "1q0chnq6iuz1v",
+   "moduleId": "src/Doc.tsx",
+   "exported": true,
+   "exportNames": [
+    "Doc"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "et4t9i4s02hu"
+   },
+   "renderTree": [
+    {
+     "tag": "div",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 32
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Home.tsx": {
+   "id": "src/Home.tsx",
+   "kind": "module",
+   "name": "Home.tsx",
+   "filePath": "src/Home.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3b39i6pqhka2c",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/Home.tsx#Home": {
+   "id": "src/Home.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "src/Home.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "3baz8mb21xyse",
+   "moduleId": "src/Home.tsx",
+   "exported": true,
+   "exportNames": [
+    "Home"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1g8no2fumq8bv"
+   },
+   "renderTree": [
+    {
+     "tag": "h1",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/main.tsx": {
+   "id": "src/main.tsx",
+   "kind": "module",
+   "name": "main.tsx",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3sc6b6jf5cq1w",
+   "lines": 4,
+   "renderTree": [
+    {
+     "tag": "RouterProvider",
+     "native": false,
+     "targetId": "ext:@tanstack/react-router",
+     "props": [
+      {
+       "name": "router",
+       "value": "router"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 34
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Panel.tsx": {
+   "id": "src/Panel.tsx",
+   "kind": "module",
+   "name": "Panel.tsx",
+   "filePath": "src/Panel.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "37uwe20iu7mg0",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/Panel.tsx#Panel": {
+   "id": "src/Panel.tsx#Panel",
+   "kind": "component",
+   "name": "Panel",
+   "filePath": "src/Panel.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "3kmbqenhwroi5",
+   "moduleId": "src/Panel.tsx",
+   "exported": true,
+   "exportNames": [
+    "Panel"
+   ],
+   "props": [
+    {
+     "name": "children",
+     "type": "unknown",
+     "optional": false,
+     "written": "unknown"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ children }",
+      "type": "{ children: unknown }",
+      "written": "{ children: unknown }",
+      "optional": false
+     }
+    ],
+    "returnHash": "37o68p3lcp60c"
+   },
+   "renderTree": [
+    {
+     "tag": "section",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 69
+     },
+     "children": [
+      {
+       "tag": "{children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 79
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Root.tsx": {
+   "id": "src/Root.tsx",
+   "kind": "module",
+   "name": "Root.tsx",
+   "filePath": "src/Root.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "phk4u8gtpdeg",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/Root.tsx#Root": {
+   "id": "src/Root.tsx#Root",
+   "kind": "component",
+   "name": "Root",
+   "filePath": "src/Root.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "103rbv34y6hu7",
+   "moduleId": "src/Root.tsx",
+   "exported": true,
+   "exportNames": [
+    "Root"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "jcqb4e4vz2p4"
+   },
+   "renderTree": [
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 33
+     },
+     "children": [
+      {
+       "tag": "Outlet",
+       "native": false,
+       "targetId": "ext:@tanstack/react-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 39
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/router.ts": {
+   "id": "src/router.ts",
+   "kind": "module",
+   "name": "router.ts",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "egjegw48jhdl",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/routes/__root.tsx": {
+   "id": "src/routes/__root.tsx",
+   "kind": "module",
+   "name": "__root.tsx",
+   "filePath": "src/routes/__root.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "19wbru1616esw",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/routes/_shell.tsx": {
+   "id": "src/routes/_shell.tsx",
+   "kind": "module",
+   "name": "_shell.tsx",
+   "filePath": "src/routes/_shell.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3r3irig24yvhn",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/routes/_shell/docs/$docId.tsx": {
+   "id": "src/routes/_shell/docs/$docId.tsx",
+   "kind": "module",
+   "name": "$docId.tsx",
+   "filePath": "src/routes/_shell/docs/$docId.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "cet6j4ez9r3e",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/routes/_shell/index.tsx": {
+   "id": "src/routes/_shell/index.tsx",
+   "kind": "module",
+   "name": "index.tsx",
+   "filePath": "src/routes/_shell/index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2217syf6dy1e",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/routes/_shell/wiki.tsx": {
+   "id": "src/routes/_shell/wiki.tsx",
+   "kind": "module",
+   "name": "wiki.tsx",
+   "filePath": "src/routes/_shell/wiki.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "ehz4p8bfwi4c",
+   "lines": 4,
+   "moduleType": "client"
+  },
+  "src/Shell.tsx": {
+   "id": "src/Shell.tsx",
+   "kind": "module",
+   "name": "Shell.tsx",
+   "filePath": "src/Shell.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2vaegjft6b6ry",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/Shell.tsx#Shell": {
+   "id": "src/Shell.tsx#Shell",
+   "kind": "component",
+   "name": "Shell",
+   "filePath": "src/Shell.tsx",
+   "loc": {
+    "line": 3,
+    "col": 17
+   },
+   "endLine": 3,
+   "hash": "1njz2lkosg9h3",
+   "moduleId": "src/Shell.tsx",
+   "exported": true,
+   "exportNames": [
+    "Shell"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3czxtt7uupwv3"
+   },
+   "renderTree": [
+    {
+     "tag": "Panel",
+     "native": false,
+     "targetId": "src/Panel.tsx#Panel",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 34
+     },
+     "children": [
+      {
+       "tag": "Outlet",
+       "native": false,
+       "targetId": "ext:@tanstack/react-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 3,
+        "col": 41
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Wiki.tsx": {
+   "id": "src/Wiki.tsx",
+   "kind": "module",
+   "name": "Wiki.tsx",
+   "filePath": "src/Wiki.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2gm14oqax852c",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/Wiki.tsx#Wiki": {
+   "id": "src/Wiki.tsx#Wiki",
+   "kind": "component",
+   "name": "Wiki",
+   "filePath": "src/Wiki.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "su10td6urr53",
+   "moduleId": "src/Wiki.tsx",
+   "exported": true,
+   "exportNames": [
+    "Wiki"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1fcgznoa6me30"
+   },
+   "renderTree": [
+    {
+     "tag": "article",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/withHeader.tsx": {
+   "id": "src/withHeader.tsx",
+   "kind": "module",
+   "name": "withHeader.tsx",
+   "filePath": "src/withHeader.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "slt4241cove3",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/withHeader.tsx#withHeader": {
+   "id": "src/withHeader.tsx#withHeader",
+   "kind": "component",
+   "name": "withHeader",
+   "filePath": "src/withHeader.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "1ciwg1bpf3joa",
+   "moduleId": "src/withHeader.tsx",
+   "exported": true,
+   "exportNames": [
+    "withHeader"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "C",
+      "type": "() => unknown",
+      "written": "() => unknown",
+      "optional": false
+     }
+    ],
+    "returnHash": "3kny6h751gxuj"
+   },
+   "renderTree": [
+    {
+     "tag": "header",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "render-prop",
+       "expr": "() => …"
+      }
+     ],
+     "loc": {
+      "line": 1,
+      "col": 83
+     },
+     "children": [
+      {
+       "tag": "C",
+       "native": false,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 91
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/Doc.tsx",
+   "to": "src/Doc.tsx#Doc",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Home.tsx",
+   "to": "src/Home.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Panel.tsx",
+   "to": "src/Panel.tsx#Panel",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Root.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/Root.tsx",
+   "to": "src/Root.tsx#Root",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Root.tsx#Root",
+   "to": "ext:@tanstack/react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/Shell.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/Shell.tsx",
+   "to": "src/Panel.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Panel"
+   ]
+  },
+  {
+   "from": "src/Shell.tsx",
+   "to": "src/Shell.tsx#Shell",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Shell.tsx#Shell",
+   "to": "src/Panel.tsx#Panel",
+   "kind": "renders"
+  },
+  {
+   "from": "src/Shell.tsx#Shell",
+   "to": "ext:@tanstack/react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/Wiki.tsx",
+   "to": "src/Wiki.tsx#Wiki",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:react-dom/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRoot"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "RouterProvider"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/router.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "router"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/router.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "renders"
+  },
+  {
+   "from": "src/routes/__root.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRootRouteWithContext"
+   ]
+  },
+  {
+   "from": "src/routes/__root.tsx",
+   "to": "src/Root.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Root"
+   ]
+  },
+  {
+   "from": "src/routes/__root.tsx",
+   "to": "src/Root.tsx#Root",
+   "kind": "renders"
+  },
+  {
+   "from": "src/routes/_shell.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createFileRoute"
+   ]
+  },
+  {
+   "from": "src/routes/_shell.tsx",
+   "to": "src/Shell.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Shell"
+   ]
+  },
+  {
+   "from": "src/routes/_shell.tsx",
+   "to": "src/Shell.tsx#Shell",
+   "kind": "renders"
+  },
+  {
+   "from": "src/routes/_shell/docs/$docId.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createFileRoute"
+   ]
+  },
+  {
+   "from": "src/routes/_shell/docs/$docId.tsx",
+   "to": "src/Doc.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Doc"
+   ]
+  },
+  {
+   "from": "src/routes/_shell/docs/$docId.tsx",
+   "to": "src/Doc.tsx#Doc",
+   "kind": "renders"
+  },
+  {
+   "from": "src/routes/_shell/index.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createFileRoute"
+   ]
+  },
+  {
+   "from": "src/routes/_shell/index.tsx",
+   "to": "src/Home.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Home"
+   ]
+  },
+  {
+   "from": "src/routes/_shell/index.tsx",
+   "to": "src/Home.tsx#Home",
+   "kind": "renders"
+  },
+  {
+   "from": "src/routes/_shell/wiki.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createFileRoute"
+   ]
+  },
+  {
+   "from": "src/routes/_shell/wiki.tsx",
+   "to": "src/Wiki.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Wiki"
+   ]
+  },
+  {
+   "from": "src/routes/_shell/wiki.tsx",
+   "to": "src/withHeader.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "withHeader"
+   ]
+  },
+  {
+   "from": "src/routes/_shell/wiki.tsx",
+   "to": "src/withHeader.tsx#withHeader",
+   "kind": "renders"
+  },
+  {
+   "from": "src/routes/_shell/wiki.tsx",
+   "to": "src/Wiki.tsx#Wiki",
+   "kind": "renders"
+  },
+  {
+   "from": "src/withHeader.tsx",
+   "to": "src/withHeader.tsx#withHeader",
+   "kind": "declares"
+  },
+  {
+   "from": "route:__root__",
+   "to": "src/routes/__root.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:__root__",
+   "to": "route:/_shell",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/_shell",
+   "to": "src/routes/_shell.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/_shell",
+   "to": "route:/_shell/",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/_shell/",
+   "to": "src/routes/_shell/index.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/_shell",
+   "to": "route:/_shell/docs/$docId",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/_shell/docs/$docId",
+   "to": "src/routes/_shell/docs/$docId.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/_shell",
+   "to": "route:/_shell/wiki",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/_shell/wiki",
+   "to": "src/routes/_shell/wiki.tsx",
+   "kind": "routeFile"
+  }
+ ]
+}

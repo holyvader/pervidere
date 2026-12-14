@@ -1,0 +1,1396 @@
+{
+ "schemaVersion": 2,
+ "scanVersion": "2.32.1",
+ "entry": ".",
+ "framework": "next-app",
+ "next": {
+  "cacheComponents": false
+ },
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "app/account/page.tsx": {
+   "id": "app/account/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/account/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2peq8iu4onkcp",
+   "lines": 2,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/account/page.tsx#Account": {
+   "id": "app/account/page.tsx#Account",
+   "kind": "component",
+   "name": "Account",
+   "filePath": "app/account/page.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "20jcvakkq73g1",
+   "moduleId": "app/account/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "1n4gztc2d0vkq"
+   },
+   "renderTree": [
+    {
+     "tag": "Greeting",
+     "native": false,
+     "targetId": "components/Greeting.tsx#Greeting",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 44
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/admin/layout.tsx": {
+   "id": "app/admin/layout.tsx",
+   "kind": "module",
+   "name": "layout.tsx",
+   "filePath": "app/admin/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2unv2pf4kdypu",
+   "lines": 2,
+   "nextRole": "layout",
+   "moduleType": "server"
+  },
+  "app/admin/layout.tsx#A": {
+   "id": "app/admin/layout.tsx#A",
+   "kind": "component",
+   "name": "A",
+   "filePath": "app/admin/layout.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "th7j3cgav090",
+   "moduleId": "app/admin/layout.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "layout",
+   "props": [
+    {
+     "name": "children",
+     "type": "unknown",
+     "optional": false,
+     "written": "unknown"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ children }",
+      "type": "{ children: unknown }",
+      "written": "{ children: unknown }",
+      "optional": false
+     }
+    ],
+    "returnHash": "tcwt0copd6v1"
+   },
+   "renderTree": [
+    {
+     "tag": "div",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 73
+     },
+     "children": [
+      {
+       "tag": "{children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 79
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/admin/page.tsx": {
+   "id": "app/admin/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/admin/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1ljkidbddgtba",
+   "lines": 1,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/admin/page.tsx#Admin": {
+   "id": "app/admin/page.tsx#Admin",
+   "kind": "component",
+   "name": "Admin",
+   "filePath": "app/admin/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "1qvvc9446fxu9",
+   "moduleId": "app/admin/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/api/feed/route.ts": {
+   "id": "app/api/feed/route.ts",
+   "kind": "module",
+   "name": "route.ts",
+   "filePath": "app/api/feed/route.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "12635flcxg3d5",
+   "lines": 2,
+   "nextRole": "route",
+   "moduleType": "server"
+  },
+  "app/api/feed/route.ts#GET": {
+   "id": "app/api/feed/route.ts#GET",
+   "kind": "function",
+   "name": "GET",
+   "filePath": "app/api/feed/route.ts",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "1a5tcbewvxatg",
+   "moduleId": "app/api/feed/route.ts",
+   "exported": true,
+   "exportNames": [
+    "GET"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1ouwekdb3kt56"
+   },
+   "moduleType": "server"
+  },
+  "app/api/me/route.ts": {
+   "id": "app/api/me/route.ts",
+   "kind": "module",
+   "name": "route.ts",
+   "filePath": "app/api/me/route.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "27tir4xqfpi69",
+   "lines": 1,
+   "nextRole": "route",
+   "moduleType": "server"
+  },
+  "app/api/me/route.ts#GET": {
+   "id": "app/api/me/route.ts#GET",
+   "kind": "function",
+   "name": "GET",
+   "filePath": "app/api/me/route.ts",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "aljrnuj0qs58",
+   "moduleId": "app/api/me/route.ts",
+   "exported": true,
+   "exportNames": [
+    "GET"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3jsock8776e4g"
+   },
+   "moduleType": "server"
+  },
+  "app/layout.tsx": {
+   "id": "app/layout.tsx",
+   "kind": "module",
+   "name": "layout.tsx",
+   "filePath": "app/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3mqocq300ywpc",
+   "lines": 1,
+   "nextRole": "layout",
+   "moduleType": "server"
+  },
+  "app/layout.tsx#L": {
+   "id": "app/layout.tsx#L",
+   "kind": "component",
+   "name": "L",
+   "filePath": "app/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2to28zd8fq68n",
+   "moduleId": "app/layout.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "layout",
+   "props": [
+    {
+     "name": "children",
+     "type": "unknown",
+     "optional": false,
+     "written": "unknown"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ children }",
+      "type": "{ children: unknown }",
+      "written": "{ children: unknown }",
+      "optional": false
+     }
+    ],
+    "returnHash": "nykfcx4ffme0"
+   },
+   "renderTree": [
+    {
+     "tag": "html",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 73
+     },
+     "children": [
+      {
+       "tag": "{children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 80
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/live/page.tsx": {
+   "id": "app/live/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/live/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1oouq6zr74d5h",
+   "lines": 1,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/live/page.tsx#Live": {
+   "id": "app/live/page.tsx#Live",
+   "kind": "component",
+   "name": "Live",
+   "filePath": "app/live/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 31
+   },
+   "endLine": 1,
+   "hash": "9o9qua8fp81u",
+   "moduleId": "app/live/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "1ran3fh318q8l"
+   },
+   "dynamicApis": [
+    "fetch (no-store)"
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "https://x.dev/live",
+     "line": 1
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 115
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/news/page.tsx": {
+   "id": "app/news/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/news/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1i598mdivbnku",
+   "lines": 2,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/news/page.tsx#News": {
+   "id": "app/news/page.tsx#News",
+   "kind": "component",
+   "name": "News",
+   "filePath": "app/news/page.tsx",
+   "loc": {
+    "line": 2,
+    "col": 31
+   },
+   "endLine": 2,
+   "hash": "1m2f0rwu5pdto",
+   "moduleId": "app/news/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "1ran3fh318q8l"
+   },
+   "dynamicApis": [
+    "fetch()"
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "https://x.dev/news",
+     "line": 2
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 92
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/page.tsx": {
+   "id": "app/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2vb9rd1iw7lm1",
+   "lines": 2,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/page.tsx#Home": {
+   "id": "app/page.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "app/page.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "1gpxt2y5rw6f3",
+   "moduleId": "app/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "2cyhdc7yxyls1"
+   },
+   "renderTree": [
+    {
+     "tag": "Buy",
+     "native": false,
+     "targetId": "components/Buy.tsx#Buy",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/posts/[slug]/page.tsx": {
+   "id": "app/posts/[slug]/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/posts/[slug]/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2qwh1ms5ndcjg",
+   "lines": 2,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/posts/[slug]/page.tsx#generateStaticParams": {
+   "id": "app/posts/[slug]/page.tsx#generateStaticParams",
+   "kind": "function",
+   "name": "generateStaticParams",
+   "filePath": "app/posts/[slug]/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "3n0gt2ayl94nt",
+   "moduleId": "app/posts/[slug]/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "generateStaticParams"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1glcqtz7gwouh"
+   },
+   "moduleType": "server"
+  },
+  "app/posts/[slug]/page.tsx#Post": {
+   "id": "app/posts/[slug]/page.tsx#Post",
+   "kind": "component",
+   "name": "Post",
+   "filePath": "app/posts/[slug]/page.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "vif72xnsthw2",
+   "moduleId": "app/posts/[slug]/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/search/page.tsx": {
+   "id": "app/search/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/search/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2afuoyjd8ifuo",
+   "lines": 1,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/search/page.tsx#Search": {
+   "id": "app/search/page.tsx#Search",
+   "kind": "component",
+   "name": "Search",
+   "filePath": "app/search/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 31
+   },
+   "endLine": 1,
+   "hash": "asshc977epud",
+   "moduleId": "app/search/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "nextRole": "page",
+   "props": [
+    {
+     "name": "searchParams",
+     "type": "Promise<{ q?: string }>",
+     "optional": false,
+     "written": "Promise<{ q?: string }>"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ searchParams }",
+      "type": "{ searchParams: Promise<{ q?: string }> }",
+      "written": "{ searchParams: Promise<{ q?: string }> }",
+      "optional": false
+     }
+    ],
+    "returnHash": "2zw3zjdsaers6"
+   },
+   "dynamicApis": [
+    "searchParams"
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 142
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "components/Buy.tsx": {
+   "id": "components/Buy.tsx",
+   "kind": "module",
+   "name": "Buy.tsx",
+   "filePath": "components/Buy.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "ocmzvooxp5qx",
+   "lines": 4,
+   "directives": [
+    "use client"
+   ],
+   "moduleType": "client"
+  },
+  "components/Buy.tsx#Buy": {
+   "id": "components/Buy.tsx#Buy",
+   "kind": "component",
+   "name": "Buy",
+   "filePath": "components/Buy.tsx",
+   "loc": {
+    "line": 4,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "124rxgsbyk9o5",
+   "moduleId": "components/Buy.tsx",
+   "exported": true,
+   "exportNames": [
+    "Buy"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2iizubzodxerf"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useState",
+     "targetId": "ext:react",
+     "args": [
+      "0"
+     ],
+     "assignedTo": "[n, setN]",
+     "loc": {
+      "line": 4,
+      "col": 43
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "button",
+     "native": true,
+     "props": [
+      {
+       "name": "onClick",
+       "value": "() => { setN(n + 1); order(); }"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 63
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "components/Greeting.tsx": {
+   "id": "components/Greeting.tsx",
+   "kind": "module",
+   "name": "Greeting.tsx",
+   "filePath": "components/Greeting.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "29s7dqbsgss63",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "components/Greeting.tsx#Greeting": {
+   "id": "components/Greeting.tsx#Greeting",
+   "kind": "component",
+   "name": "Greeting",
+   "filePath": "components/Greeting.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "3iawbfose1rd8",
+   "moduleId": "components/Greeting.tsx",
+   "exported": true,
+   "exportNames": [
+    "Greeting"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2a7eou8pxq3bb"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 37
+     },
+     "children": [
+      {
+       "tag": "UserName",
+       "native": false,
+       "targetId": "components/UserName.tsx#UserName",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 43
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "components/UserName.tsx": {
+   "id": "components/UserName.tsx",
+   "kind": "module",
+   "name": "UserName.tsx",
+   "filePath": "components/UserName.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3eez9fhlcyun2",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "components/UserName.tsx#UserName": {
+   "id": "components/UserName.tsx#UserName",
+   "kind": "component",
+   "name": "UserName",
+   "filePath": "components/UserName.tsx",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 2,
+   "hash": "2qgf92hyboc8l",
+   "moduleId": "components/UserName.tsx",
+   "exported": true,
+   "exportNames": [
+    "UserName"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "3vzkynrueshid"
+   },
+   "dynamicApis": [
+    "cookies()"
+   ],
+   "libraryCalls": [
+    {
+     "name": "cookies",
+     "lib": "ext:next/headers",
+     "line": 2
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "b",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 43
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "server"
+  },
+  "ext:next/headers": {
+   "id": "ext:next/headers",
+   "kind": "external",
+   "name": "next/headers",
+   "filePath": "next/headers"
+  },
+  "ext:react": {
+   "id": "ext:react",
+   "kind": "external",
+   "name": "react",
+   "filePath": "react"
+  },
+  "lib/actions.ts": {
+   "id": "lib/actions.ts",
+   "kind": "module",
+   "name": "actions.ts",
+   "filePath": "lib/actions.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "rlbxp02pfdmr",
+   "lines": 3,
+   "directives": [
+    "use server"
+   ],
+   "moduleType": "server"
+  },
+  "lib/actions.ts#order": {
+   "id": "lib/actions.ts#order",
+   "kind": "serverAction",
+   "name": "order",
+   "filePath": "lib/actions.ts",
+   "loc": {
+    "line": 3,
+    "col": 23
+   },
+   "endLine": 3,
+   "hash": "1ux5yopm2ohw",
+   "moduleId": "lib/actions.ts",
+   "exported": true,
+   "exportNames": [
+    "order"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": []
+   },
+   "dynamicApis": [
+    "cookies()"
+   ],
+   "libraryCalls": [
+    {
+     "name": "cookies",
+     "lib": "ext:next/headers",
+     "line": 3
+    }
+   ],
+   "moduleType": "server"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "app",
+   "route": {
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "layout": "app/layout.tsx",
+     "page": "app/page.tsx"
+    },
+    "rendering": {
+     "mode": "static",
+     "reasons": [
+      "no request-time data: prerendered at build"
+     ]
+    }
+   }
+  },
+  "route:/account": {
+   "id": "route:/account",
+   "kind": "route",
+   "name": "/account",
+   "filePath": "app/account",
+   "route": {
+    "url": "/account",
+    "segment": "account",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/account/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "dynamic",
+     "reasons": [
+      "cookies() in UserName (components/UserName.tsx)"
+     ]
+    }
+   }
+  },
+  "route:/admin": {
+   "id": "route:/admin",
+   "kind": "route",
+   "name": "/admin",
+   "filePath": "app/admin",
+   "route": {
+    "url": "/admin",
+    "segment": "admin",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "layout": "app/admin/layout.tsx",
+     "page": "app/admin/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "dynamic",
+     "reasons": [
+      "export const dynamic = \"force-dynamic\""
+     ]
+    }
+   }
+  },
+  "route:/api/feed": {
+   "id": "route:/api/feed",
+   "kind": "route",
+   "name": "/api/feed",
+   "filePath": "app/api/feed",
+   "route": {
+    "url": "/api/feed",
+    "segment": "feed",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "app/api/feed/route.ts"
+    },
+    "methods": [
+     "GET"
+    ],
+    "parent": "route:/",
+    "rendering": {
+     "mode": "static",
+     "reasons": [
+      "export const dynamic = \"force-static\""
+     ]
+    }
+   }
+  },
+  "route:/api/me": {
+   "id": "route:/api/me",
+   "kind": "route",
+   "name": "/api/me",
+   "filePath": "app/api/me",
+   "route": {
+    "url": "/api/me",
+    "segment": "me",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "app/api/me/route.ts"
+    },
+    "methods": [
+     "GET"
+    ],
+    "parent": "route:/",
+    "rendering": {
+     "mode": "dynamic",
+     "reasons": [
+      "route handlers run on every request by default"
+     ]
+    }
+   }
+  },
+  "route:/live": {
+   "id": "route:/live",
+   "kind": "route",
+   "name": "/live",
+   "filePath": "app/live",
+   "route": {
+    "url": "/live",
+    "segment": "live",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/live/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "dynamic",
+     "reasons": [
+      "fetch (no-store) in Live (app/live/page.tsx)"
+     ]
+    }
+   }
+  },
+  "route:/news": {
+   "id": "route:/news",
+   "kind": "route",
+   "name": "/news",
+   "filePath": "app/news",
+   "route": {
+    "url": "/news",
+    "segment": "news",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/news/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "static",
+     "revalidate": 60,
+     "reasons": [
+      "revalidates every 60s (ISR)"
+     ]
+    }
+   }
+  },
+  "route:/posts/[slug]": {
+   "id": "route:/posts/[slug]",
+   "kind": "route",
+   "name": "/posts/[slug]",
+   "filePath": "app/posts/[slug]",
+   "route": {
+    "url": "/posts/[slug]",
+    "segment": "[slug]",
+    "segmentKind": "dynamic",
+    "params": [
+     "slug"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/posts/[slug]/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "ssg",
+     "reasons": [
+      "prerendered for generateStaticParams ([slug])"
+     ]
+    }
+   }
+  },
+  "route:/search": {
+   "id": "route:/search",
+   "kind": "route",
+   "name": "/search",
+   "filePath": "app/search",
+   "route": {
+    "url": "/search",
+    "segment": "search",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/search/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "dynamic",
+     "reasons": [
+      "searchParams in Search (app/search/page.tsx)"
+     ]
+    }
+   }
+  }
+ },
+ "edges": [
+  {
+   "from": "app/account/page.tsx",
+   "to": "components/Greeting.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Greeting"
+   ]
+  },
+  {
+   "from": "app/account/page.tsx",
+   "to": "app/account/page.tsx#Account",
+   "kind": "declares"
+  },
+  {
+   "from": "app/account/page.tsx#Account",
+   "to": "components/Greeting.tsx#Greeting",
+   "kind": "renders"
+  },
+  {
+   "from": "app/admin/layout.tsx",
+   "to": "app/admin/layout.tsx#A",
+   "kind": "declares"
+  },
+  {
+   "from": "app/admin/page.tsx",
+   "to": "app/admin/page.tsx#Admin",
+   "kind": "declares"
+  },
+  {
+   "from": "app/api/feed/route.ts",
+   "to": "app/api/feed/route.ts#GET",
+   "kind": "declares"
+  },
+  {
+   "from": "app/api/me/route.ts",
+   "to": "app/api/me/route.ts#GET",
+   "kind": "declares"
+  },
+  {
+   "from": "app/layout.tsx",
+   "to": "app/layout.tsx#L",
+   "kind": "declares"
+  },
+  {
+   "from": "app/live/page.tsx",
+   "to": "app/live/page.tsx#Live",
+   "kind": "declares"
+  },
+  {
+   "from": "app/news/page.tsx",
+   "to": "app/news/page.tsx#News",
+   "kind": "declares"
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "components/Buy.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Buy"
+   ]
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "app/page.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "app/page.tsx#Home",
+   "to": "components/Buy.tsx#Buy",
+   "kind": "renders"
+  },
+  {
+   "from": "app/posts/[slug]/page.tsx",
+   "to": "app/posts/[slug]/page.tsx#generateStaticParams",
+   "kind": "declares"
+  },
+  {
+   "from": "app/posts/[slug]/page.tsx",
+   "to": "app/posts/[slug]/page.tsx#Post",
+   "kind": "declares"
+  },
+  {
+   "from": "app/search/page.tsx",
+   "to": "app/search/page.tsx#Search",
+   "kind": "declares"
+  },
+  {
+   "from": "components/Buy.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useState"
+   ]
+  },
+  {
+   "from": "components/Buy.tsx",
+   "to": "lib/actions.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "order"
+   ]
+  },
+  {
+   "from": "components/Buy.tsx",
+   "to": "components/Buy.tsx#Buy",
+   "kind": "declares"
+  },
+  {
+   "from": "components/Buy.tsx#Buy",
+   "to": "ext:react",
+   "kind": "usesHook",
+   "specifiers": [
+    "useState"
+   ],
+   "line": 4
+  },
+  {
+   "from": "components/Buy.tsx#Buy",
+   "to": "lib/actions.ts#order",
+   "kind": "invokesAction",
+   "line": 4
+  },
+  {
+   "from": "components/Greeting.tsx",
+   "to": "components/UserName.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "UserName"
+   ]
+  },
+  {
+   "from": "components/Greeting.tsx",
+   "to": "components/Greeting.tsx#Greeting",
+   "kind": "declares"
+  },
+  {
+   "from": "components/Greeting.tsx#Greeting",
+   "to": "components/UserName.tsx#UserName",
+   "kind": "renders"
+  },
+  {
+   "from": "components/UserName.tsx",
+   "to": "ext:next/headers",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "cookies"
+   ]
+  },
+  {
+   "from": "components/UserName.tsx",
+   "to": "components/UserName.tsx#UserName",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/actions.ts",
+   "to": "ext:next/headers",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "cookies"
+   ]
+  },
+  {
+   "from": "lib/actions.ts",
+   "to": "lib/actions.ts#order",
+   "kind": "declares"
+  },
+  {
+   "from": "route:/",
+   "to": "app/layout.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "app/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/account",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/account",
+   "to": "app/account/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/admin",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/admin",
+   "to": "app/admin/layout.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/admin",
+   "to": "app/admin/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/api/feed",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/api/feed",
+   "to": "app/api/feed/route.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/api/me",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/api/me",
+   "to": "app/api/me/route.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/live",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/live",
+   "to": "app/live/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/news",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/news",
+   "to": "app/news/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/posts/[slug]",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/posts/[slug]",
+   "to": "app/posts/[slug]/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/search",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/search",
+   "to": "app/search/page.tsx",
+   "kind": "routeFile"
+  }
+ ]
+}

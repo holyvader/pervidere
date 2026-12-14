@@ -1,0 +1,2079 @@
+{
+ "schemaVersion": 2,
+ "scanVersion": "2.32.1",
+ "entry": ".",
+ "framework": "next-app",
+ "next": {
+  "cacheComponents": false
+ },
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "app/actions/todos.ts": {
+   "id": "app/actions/todos.ts",
+   "kind": "module",
+   "name": "todos.ts",
+   "filePath": "app/actions/todos.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2dw7ryfgtebd4",
+   "lines": 9,
+   "directives": [
+    "use server"
+   ],
+   "moduleType": "server"
+  },
+  "app/actions/todos.ts#addTodo": {
+   "id": "app/actions/todos.ts#addTodo",
+   "kind": "serverAction",
+   "name": "addTodo",
+   "filePath": "app/actions/todos.ts",
+   "loc": {
+    "line": 5,
+    "col": 23
+   },
+   "endLine": 9,
+   "hash": "5it42gwie9ia",
+   "moduleId": "app/actions/todos.ts",
+   "exported": true,
+   "exportNames": [
+    "addTodo"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "formData",
+      "type": "FormData",
+      "written": "FormData",
+      "optional": false
+     }
+    ],
+    "returnType": "Promise<{ ok: boolean }>",
+    "returnWritten": "Promise<{ ok: boolean }>",
+    "returnHash": "1rbne0j49jblv"
+   },
+   "moduleType": "server"
+  },
+  "app/dashboard/page.tsx": {
+   "id": "app/dashboard/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/dashboard/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3u4ajwcot38l0",
+   "lines": 10,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/dashboard/page.tsx#DashboardPage": {
+   "id": "app/dashboard/page.tsx#DashboardPage",
+   "kind": "component",
+   "name": "DashboardPage",
+   "filePath": "app/dashboard/page.tsx",
+   "loc": {
+    "line": 7,
+    "col": 25
+   },
+   "endLine": 10,
+   "hash": "a1q2gadzbhlq",
+   "moduleId": "app/dashboard/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "page",
+   "props": [
+    {
+     "name": "searchParams",
+     "type": "{ tab?: string }",
+     "optional": false,
+     "written": "{ tab?: string }"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ searchParams }",
+      "type": "{ searchParams: { tab?: string } }",
+      "written": "{ searchParams: { tab?: string } }",
+      "optional": false
+     }
+    ],
+    "returnHash": "lxfjl5ck5n04"
+   },
+   "dynamicApis": [
+    "searchParams"
+   ],
+   "renderTree": [
+    {
+     "tag": "section",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 9,
+      "col": 10
+     },
+     "children": [
+      {
+       "tag": "Chart",
+       "native": false,
+       "targetId": "components/Chart.tsx#Chart",
+       "props": [
+        {
+         "name": "points",
+         "value": "[1, 2, 3]"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "ternary-true",
+         "expr": "tab === \"chart\""
+        }
+       ],
+       "loc": {
+        "line": 9,
+        "col": 38
+       },
+       "children": []
+      },
+      {
+       "tag": "Stats",
+       "native": false,
+       "targetId": "components/Stats.tsx#Stats",
+       "props": [],
+       "conditions": [
+        {
+         "kind": "ternary-false",
+         "expr": "tab === \"chart\""
+        }
+       ],
+       "loc": {
+        "line": 9,
+        "col": 69
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/layout.tsx": {
+   "id": "app/layout.tsx",
+   "kind": "module",
+   "name": "layout.tsx",
+   "filePath": "app/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ltdyre9v463k",
+   "lines": 12,
+   "nextRole": "layout",
+   "moduleType": "server"
+  },
+  "app/layout.tsx#RootLayout": {
+   "id": "app/layout.tsx#RootLayout",
+   "kind": "component",
+   "name": "RootLayout",
+   "filePath": "app/layout.tsx",
+   "loc": {
+    "line": 3,
+    "col": 25
+   },
+   "endLine": 12,
+   "hash": "2eohsg7kbejzb",
+   "moduleId": "app/layout.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "nextRole": "layout",
+   "props": [
+    {
+     "name": "children",
+     "type": "React.ReactNode",
+     "optional": false,
+     "written": "React.ReactNode"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ children }",
+      "type": "{ children: React.ReactNode }",
+      "written": "{ children: React.ReactNode }",
+      "optional": false
+     }
+    ],
+    "returnHash": "1igc5to5ekc8c"
+   },
+   "renderTree": [
+    {
+     "tag": "html",
+     "native": true,
+     "props": [
+      {
+       "name": "lang",
+       "value": "\"en\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "body",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 6,
+        "col": 7
+       },
+       "children": [
+        {
+         "tag": "Header",
+         "native": false,
+         "targetId": "components/Header.tsx#Header",
+         "props": [
+          {
+           "name": "title",
+           "value": "\"Fixture\""
+          }
+         ],
+         "conditions": [],
+         "loc": {
+          "line": 7,
+          "col": 9
+         },
+         "children": []
+        },
+        {
+         "tag": "{children}",
+         "native": true,
+         "props": [],
+         "conditions": [],
+         "loc": {
+          "line": 8,
+          "col": 10
+         },
+         "children": [],
+         "slot": "children"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/page.tsx": {
+   "id": "app/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1dh9hys6ku0kx",
+   "lines": 21,
+   "nextRole": "page",
+   "moduleType": "server"
+  },
+  "app/page.tsx#HomePage": {
+   "id": "app/page.tsx#HomePage",
+   "kind": "component",
+   "name": "HomePage",
+   "filePath": "app/page.tsx",
+   "loc": {
+    "line": 6,
+    "col": 31
+   },
+   "endLine": 21,
+   "hash": "2hq6wdibxycqv",
+   "moduleId": "app/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "nextRole": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "23y45dac3x9fj"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [
+      {
+       "name": "className",
+       "value": "\"empty\""
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "!user"
+      }
+     ],
+     "loc": {
+      "line": 9,
+      "col": 12
+     },
+     "children": []
+    },
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "early-return",
+       "expr": "!user"
+      }
+     ],
+     "loc": {
+      "line": 12,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "h1",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 13,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "a",
+       "native": true,
+       "props": [
+        {
+         "name": "href",
+         "value": "\"/dashboard\""
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "and",
+         "expr": "user.isAdmin"
+        }
+       ],
+       "loc": {
+        "line": 14,
+        "col": 24
+       },
+       "children": []
+      },
+      {
+       "tag": "Suspense",
+       "native": false,
+       "targetId": "ext:react",
+       "props": [
+        {
+         "name": "fallback",
+         "value": "<span>Loading…</span>"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 15,
+        "col": 7
+       },
+       "children": [
+        {
+         "tag": "span",
+         "native": true,
+         "props": [],
+         "conditions": [
+          {
+           "kind": "prop",
+           "expr": "fallback"
+          }
+         ],
+         "loc": {
+          "line": 15,
+          "col": 27
+         },
+         "children": []
+        },
+        {
+         "tag": "TodoList",
+         "native": false,
+         "targetId": "components/TodoList.tsx#TodoList",
+         "props": [
+          {
+           "name": "userId",
+           "value": "user.id"
+          }
+         ],
+         "conditions": [
+          {
+           "kind": "suspense",
+           "expr": "<span>Loading…</span>"
+          }
+         ],
+         "loc": {
+          "line": 16,
+          "col": 9
+         },
+         "children": []
+        }
+       ]
+      },
+      {
+       "tag": "AddTodoForm",
+       "native": false,
+       "targetId": "components/AddTodoForm.tsx#AddTodoForm",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 18,
+        "col": 7
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "server",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/dashboard",
+     "route": "route:/dashboard"
+    }
+   ]
+  },
+  "components/AddTodoForm.tsx": {
+   "id": "components/AddTodoForm.tsx",
+   "kind": "module",
+   "name": "AddTodoForm.tsx",
+   "filePath": "components/AddTodoForm.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2tbsjanolmyq8",
+   "lines": 19,
+   "directives": [
+    "use client"
+   ],
+   "moduleType": "client"
+  },
+  "components/AddTodoForm.tsx#AddTodoForm": {
+   "id": "components/AddTodoForm.tsx#AddTodoForm",
+   "kind": "component",
+   "name": "AddTodoForm",
+   "filePath": "components/AddTodoForm.tsx",
+   "loc": {
+    "line": 6,
+    "col": 17
+   },
+   "endLine": 19,
+   "hash": "3fmdih992rbfn",
+   "moduleId": "components/AddTodoForm.tsx",
+   "exported": true,
+   "exportNames": [
+    "AddTodoForm"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2offgrohfjwtd"
+   },
+   "functions": [
+    {
+     "name": "submit",
+     "isAsync": true,
+     "params": [
+      {
+       "name": "formData",
+       "type": "FormData",
+       "written": "FormData",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 8,
+      "col": 18
+     }
+    }
+   ],
+   "hooksUsed": [
+    {
+     "hook": "useToggle",
+     "targetId": "hooks/useToggle.ts#useToggle",
+     "args": [
+      "false"
+     ],
+     "assignedTo": "{ on, toggle }",
+     "loc": {
+      "line": 7,
+      "col": 26
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "form",
+     "native": true,
+     "props": [
+      {
+       "name": "action",
+       "value": "submit"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 13,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "input",
+       "native": true,
+       "props": [
+        {
+         "name": "name",
+         "value": "\"title\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 14,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "type",
+         "value": "\"submit\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 15,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "span",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "ternary-true",
+         "expr": "on"
+        }
+       ],
+       "loc": {
+        "line": 16,
+        "col": 13
+       },
+       "children": []
+      },
+      {
+       "tag": "span",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "ternary-false",
+         "expr": "on"
+        }
+       ],
+       "loc": {
+        "line": 16,
+        "col": 35
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "components/Chart.tsx": {
+   "id": "components/Chart.tsx",
+   "kind": "module",
+   "name": "Chart.tsx",
+   "filePath": "components/Chart.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "21knfvlxipock",
+   "lines": 11,
+   "directives": [
+    "use client"
+   ],
+   "moduleType": "client"
+  },
+  "components/Chart.tsx#Chart": {
+   "id": "components/Chart.tsx#Chart",
+   "kind": "component",
+   "name": "Chart",
+   "filePath": "components/Chart.tsx",
+   "loc": {
+    "line": 3,
+    "col": 25
+   },
+   "endLine": 11,
+   "hash": "2vhp3aou9ghke",
+   "moduleId": "components/Chart.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "props": [
+    {
+     "name": "points",
+     "type": "number[]",
+     "optional": false,
+     "written": "number[]"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ points }",
+      "type": "{ points: number[] }",
+      "written": "{ points: number[] }",
+      "optional": false
+     }
+    ],
+    "returnHash": "2xfvoniijsr1d"
+   },
+   "renderTree": [
+    {
+     "tag": "svg",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "circle",
+       "native": true,
+       "props": [
+        {
+         "name": "key",
+         "value": "i"
+        },
+        {
+         "name": "cx",
+         "value": "i * 10"
+        },
+        {
+         "name": "cy",
+         "value": "p"
+        },
+        {
+         "name": "r",
+         "value": "2"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "map",
+         "expr": "points.map((p, i) => …)"
+        }
+       ],
+       "loc": {
+        "line": 7,
+        "col": 9
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "components/Header.tsx": {
+   "id": "components/Header.tsx",
+   "kind": "module",
+   "name": "Header.tsx",
+   "filePath": "components/Header.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1pqsag1xzvfid",
+   "lines": 12,
+   "moduleType": "server"
+  },
+  "components/Header.tsx#Header": {
+   "id": "components/Header.tsx#Header",
+   "kind": "component",
+   "name": "Header",
+   "filePath": "components/Header.tsx",
+   "loc": {
+    "line": 5,
+    "col": 17
+   },
+   "endLine": 12,
+   "hash": "29sw5hz8nb65z",
+   "moduleId": "components/Header.tsx",
+   "exported": true,
+   "exportNames": [
+    "Header"
+   ],
+   "props": [
+    {
+     "name": "title",
+     "type": "string",
+     "optional": false,
+     "written": "string"
+    },
+    {
+     "name": "subtitle",
+     "type": "string",
+     "optional": true,
+     "written": "string",
+     "default": "\"sub\""
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ title, subtitle = \"sub\" }",
+      "type": "HeaderProps",
+      "written": "HeaderProps",
+      "optional": false
+     }
+    ],
+    "returnHash": "oc986hk9qdei"
+   },
+   "typeRefs": {
+    "HeaderProps": "components/Header.tsx#HeaderProps"
+   },
+   "libraryCalls": [
+    {
+     "name": "default",
+     "lib": "ext:clsx",
+     "line": 7
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "header",
+     "native": true,
+     "props": [
+      {
+       "name": "className",
+       "value": "clsx(\"header\")"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 7,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "h1",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 8,
+        "col": 7
+       },
+       "children": [
+        {
+         "tag": "{title}",
+         "native": true,
+         "props": [],
+         "conditions": [],
+         "loc": {
+          "line": 8,
+          "col": 12
+         },
+         "children": [],
+         "slot": "title"
+        }
+       ]
+      },
+      {
+       "tag": "h2",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "ternary-true",
+         "expr": "subtitle"
+        }
+       ],
+       "loc": {
+        "line": 9,
+        "col": 19
+       },
+       "children": [
+        {
+         "tag": "{subtitle}",
+         "native": true,
+         "props": [],
+         "conditions": [],
+         "loc": {
+          "line": 9,
+          "col": 24
+         },
+         "children": [],
+         "slot": "subtitle"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "components/Header.tsx#HeaderProps": {
+   "id": "components/Header.tsx#HeaderProps",
+   "kind": "type",
+   "name": "HeaderProps",
+   "filePath": "components/Header.tsx",
+   "loc": {
+    "line": 3,
+    "col": 6
+   },
+   "endLine": 3,
+   "hash": "1aayenax8eur6",
+   "moduleId": "components/Header.tsx",
+   "exported": false,
+   "typeText": "type HeaderProps = { title: string; subtitle?: string };",
+   "typeKind": "type",
+   "moduleType": "server"
+  },
+  "components/Stats.tsx": {
+   "id": "components/Stats.tsx",
+   "kind": "module",
+   "name": "Stats.tsx",
+   "filePath": "components/Stats.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3edzc6vttu12d",
+   "lines": 9,
+   "directives": [
+    "use client"
+   ],
+   "moduleType": "client"
+  },
+  "components/Stats.tsx#Stats": {
+   "id": "components/Stats.tsx#Stats",
+   "kind": "component",
+   "name": "Stats",
+   "filePath": "components/Stats.tsx",
+   "loc": {
+    "line": 5,
+    "col": 10
+   },
+   "endLine": 7,
+   "hash": "1o6lqg2abh9ov",
+   "moduleId": "components/Stats.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "axjg1gy7ant7"
+   },
+   "renderTree": [
+    {
+     "tag": "div",
+     "native": true,
+     "props": [
+      {
+       "name": "className",
+       "value": "\"stats\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 6,
+      "col": 10
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "components/TodoItem.tsx": {
+   "id": "components/TodoItem.tsx",
+   "kind": "module",
+   "name": "TodoItem.tsx",
+   "filePath": "components/TodoItem.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "bf2s5gihc8iy",
+   "lines": 16,
+   "directives": [
+    "use client"
+   ],
+   "moduleType": "client"
+  },
+  "components/TodoItem.tsx#TodoItem": {
+   "id": "components/TodoItem.tsx#TodoItem",
+   "kind": "component",
+   "name": "TodoItem",
+   "filePath": "components/TodoItem.tsx",
+   "loc": {
+    "line": 7,
+    "col": 17
+   },
+   "endLine": 16,
+   "hash": "gz23za00dazn",
+   "moduleId": "components/TodoItem.tsx",
+   "exported": true,
+   "exportNames": [
+    "TodoItem"
+   ],
+   "props": [
+    {
+     "name": "todo",
+     "type": "Todo",
+     "optional": false,
+     "written": "Todo"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ todo }",
+      "type": "{ todo: Todo }",
+      "written": "{ todo: Todo }",
+      "optional": false
+     }
+    ],
+    "returnHash": "1p6ahxjy59hfu"
+   },
+   "functions": [
+    {
+     "name": "toggle",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "next",
+       "type": "boolean",
+       "written": "boolean",
+       "optional": false
+      }
+     ],
+     "returnType": "void",
+     "loc": {
+      "line": 9,
+      "col": 9
+     }
+    }
+   ],
+   "typeRefs": {
+    "Todo": "lib/data.ts#Todo"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useState",
+     "targetId": "ext:react",
+     "args": [
+      "todo.done"
+     ],
+     "assignedTo": "[done, setDone]",
+     "loc": {
+      "line": 8,
+      "col": 27
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "li",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 11,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "input",
+       "native": true,
+       "props": [
+        {
+         "name": "type",
+         "value": "\"checkbox\""
+        },
+        {
+         "name": "checked",
+         "value": "done"
+        },
+        {
+         "name": "onChange",
+         "value": "(e) => toggle(e.target.checked)"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 12,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "span",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 13,
+        "col": 7
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "components/TodoList.tsx": {
+   "id": "components/TodoList.tsx",
+   "kind": "module",
+   "name": "TodoList.tsx",
+   "filePath": "components/TodoList.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2gxfa99l5oay7",
+   "lines": 14,
+   "moduleType": "server"
+  },
+  "components/TodoList.tsx#TodoList": {
+   "id": "components/TodoList.tsx#TodoList",
+   "kind": "component",
+   "name": "TodoList",
+   "filePath": "components/TodoList.tsx",
+   "loc": {
+    "line": 4,
+    "col": 23
+   },
+   "endLine": 14,
+   "hash": "mszuky9hs8qo",
+   "moduleId": "components/TodoList.tsx",
+   "exported": true,
+   "exportNames": [
+    "TodoList"
+   ],
+   "isAsync": true,
+   "props": [
+    {
+     "name": "userId",
+     "type": "string",
+     "optional": false,
+     "written": "string"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ userId }",
+      "type": "{ userId: string }",
+      "written": "{ userId: string }",
+      "optional": false
+     }
+    ],
+    "returnHash": "3qtzwq29n9kve"
+   },
+   "renderTree": [
+    {
+     "tag": "ul",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 7,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "li",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "and",
+         "expr": "todos.length === 0"
+        }
+       ],
+       "loc": {
+        "line": 8,
+        "col": 30
+       },
+       "children": []
+      },
+      {
+       "tag": "TodoItem",
+       "native": false,
+       "targetId": "components/TodoItem.tsx#TodoItem",
+       "props": [
+        {
+         "name": "key",
+         "value": "todo.id"
+        },
+        {
+         "name": "todo",
+         "value": "todo"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "map",
+         "expr": "todos.map((todo) => …)"
+        }
+       ],
+       "loc": {
+        "line": 10,
+        "col": 9
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "ext:clsx": {
+   "id": "ext:clsx",
+   "kind": "external",
+   "name": "clsx",
+   "filePath": "clsx"
+  },
+  "ext:next/dynamic": {
+   "id": "ext:next/dynamic",
+   "kind": "external",
+   "name": "next/dynamic",
+   "filePath": "next/dynamic"
+  },
+  "ext:react": {
+   "id": "ext:react",
+   "kind": "external",
+   "name": "react",
+   "filePath": "react"
+  },
+  "ext:server-only": {
+   "id": "ext:server-only",
+   "kind": "external",
+   "name": "server-only",
+   "filePath": "server-only"
+  },
+  "hooks/useToggle.ts": {
+   "id": "hooks/useToggle.ts",
+   "kind": "module",
+   "name": "useToggle.ts",
+   "filePath": "hooks/useToggle.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3pxuxl791lmdo",
+   "lines": 7,
+   "moduleType": "client"
+  },
+  "hooks/useToggle.ts#useToggle": {
+   "id": "hooks/useToggle.ts#useToggle",
+   "kind": "hook",
+   "name": "useToggle",
+   "filePath": "hooks/useToggle.ts",
+   "loc": {
+    "line": 3,
+    "col": 17
+   },
+   "endLine": 7,
+   "hash": "39fbo3g8wyfop",
+   "moduleId": "hooks/useToggle.ts",
+   "exported": true,
+   "exportNames": [
+    "useToggle"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "initial",
+      "type": "boolean",
+      "written": "boolean",
+      "optional": false
+     }
+    ],
+    "returnHash": "1psdnd110i0n5"
+   },
+   "functions": [
+    {
+     "name": "toggle",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 5,
+      "col": 9
+     }
+    }
+   ],
+   "hooksUsed": [
+    {
+     "hook": "useState",
+     "targetId": "ext:react",
+     "args": [
+      "initial"
+     ],
+     "assignedTo": "[on, setOn]",
+     "loc": {
+      "line": 4,
+      "col": 23
+     }
+    },
+    {
+     "hook": "useCallback",
+     "targetId": "ext:react",
+     "args": [
+      "() => setOn((v) => !v)",
+      "[]"
+     ],
+     "assignedTo": "toggle",
+     "loc": {
+      "line": 5,
+      "col": 18
+     }
+    }
+   ],
+   "moduleType": "client"
+  },
+  "lib/data.ts": {
+   "id": "lib/data.ts",
+   "kind": "module",
+   "name": "data.ts",
+   "filePath": "lib/data.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3fpjw7kdueai1",
+   "lines": 14,
+   "moduleType": "server"
+  },
+  "lib/data.ts#db": {
+   "id": "lib/data.ts#db",
+   "kind": "function",
+   "name": "db",
+   "filePath": "lib/data.ts",
+   "loc": {
+    "line": 14,
+    "col": 14
+   },
+   "endLine": 14,
+   "hash": "3j39t88wqt0h1",
+   "moduleId": "lib/data.ts",
+   "exported": true,
+   "exportNames": [
+    "db"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "server"
+  },
+  "lib/data.ts#getTodos": {
+   "id": "lib/data.ts#getTodos",
+   "kind": "function",
+   "name": "getTodos",
+   "filePath": "lib/data.ts",
+   "loc": {
+    "line": 10,
+    "col": 23
+   },
+   "endLine": 12,
+   "hash": "257jzaay2wxo4",
+   "moduleId": "lib/data.ts",
+   "exported": true,
+   "exportNames": [
+    "getTodos"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "userId",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnType": "Promise<Todo[]>",
+    "returnWritten": "Promise<Todo[]>",
+    "returnHash": "1mhfk2ck8kwy0"
+   },
+   "typeRefs": {
+    "Todo": "lib/data.ts#Todo"
+   },
+   "moduleType": "server"
+  },
+  "lib/data.ts#getUser": {
+   "id": "lib/data.ts#getUser",
+   "kind": "function",
+   "name": "getUser",
+   "filePath": "lib/data.ts",
+   "loc": {
+    "line": 6,
+    "col": 23
+   },
+   "endLine": 8,
+   "hash": "3ba8rxznk1lwa",
+   "moduleId": "lib/data.ts",
+   "exported": true,
+   "exportNames": [
+    "getUser"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnType": "Promise<User | null>",
+    "returnWritten": "Promise<User | null>",
+    "returnHash": "1ip3ozeumutuz"
+   },
+   "typeRefs": {
+    "User": "lib/data.ts#User"
+   },
+   "moduleType": "server"
+  },
+  "lib/data.ts#Todo": {
+   "id": "lib/data.ts#Todo",
+   "kind": "type",
+   "name": "Todo",
+   "filePath": "lib/data.ts",
+   "loc": {
+    "line": 4,
+    "col": 18
+   },
+   "endLine": 4,
+   "hash": "3m54od1s7abac",
+   "moduleId": "lib/data.ts",
+   "exported": true,
+   "exportNames": [
+    "Todo"
+   ],
+   "typeText": "interface Todo { id: string; title: string; done: boolean }",
+   "typeKind": "interface",
+   "moduleType": "server"
+  },
+  "lib/data.ts#User": {
+   "id": "lib/data.ts#User",
+   "kind": "type",
+   "name": "User",
+   "filePath": "lib/data.ts",
+   "loc": {
+    "line": 3,
+    "col": 18
+   },
+   "endLine": 3,
+   "hash": "26y1q0it02szy",
+   "moduleId": "lib/data.ts",
+   "exported": true,
+   "exportNames": [
+    "User"
+   ],
+   "typeText": "interface User { id: string; name: string; isAdmin: boolean }",
+   "typeKind": "interface",
+   "moduleType": "server"
+  },
+  "lib/format.ts": {
+   "id": "lib/format.ts",
+   "kind": "module",
+   "name": "format.ts",
+   "filePath": "lib/format.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3bocv98y3xbkd",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "lib/format.ts#formatTitle": {
+   "id": "lib/format.ts#formatTitle",
+   "kind": "function",
+   "name": "formatTitle",
+   "filePath": "lib/format.ts",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 3,
+   "hash": "1u74sxqhgy8qj",
+   "moduleId": "lib/format.ts",
+   "exported": true,
+   "exportNames": [
+    "formatTitle"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "title",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     },
+     {
+      "name": "max",
+      "optional": true,
+      "default": "20"
+     }
+    ],
+    "returnType": "string",
+    "returnWritten": "string",
+    "returnHash": "11w3jlbfb7bfi"
+   },
+   "moduleType": "client"
+  },
+  "lib/store.ts": {
+   "id": "lib/store.ts",
+   "kind": "module",
+   "name": "store.ts",
+   "filePath": "lib/store.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1vhuoyoh1miv1",
+   "lines": 13
+  },
+  "lib/store.ts#createStore": {
+   "id": "lib/store.ts#createStore",
+   "kind": "function",
+   "name": "createStore",
+   "filePath": "lib/store.ts",
+   "loc": {
+    "line": 8,
+    "col": 17
+   },
+   "endLine": 10,
+   "hash": "3s3824zpzjhmw",
+   "moduleId": "lib/store.ts",
+   "exported": true,
+   "exportNames": [
+    "createStore"
+   ],
+   "signature": {
+    "params": [],
+    "returnType": "TodoStore",
+    "returnWritten": "TodoStore",
+    "returnHash": "1gylzcpfdc4sv"
+   },
+   "typeRefs": {
+    "TodoStore": "lib/store.ts#TodoStore"
+   }
+  },
+  "lib/store.ts#TodoStore": {
+   "id": "lib/store.ts#TodoStore",
+   "kind": "function",
+   "name": "TodoStore",
+   "filePath": "lib/store.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 6,
+   "hash": "13xxys6w96va9",
+   "moduleId": "lib/store.ts",
+   "exported": true,
+   "exportNames": [
+    "TodoStore"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "add",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "title",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "returnType": "number",
+     "loc": {
+      "line": 3,
+      "col": 3
+     },
+     "endLine": 5
+    }
+   ]
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "app",
+   "route": {
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "layout": "app/layout.tsx",
+     "page": "app/page.tsx"
+    },
+    "rendering": {
+     "mode": "static",
+     "reasons": [
+      "no request-time data: prerendered at build"
+     ]
+    }
+   }
+  },
+  "route:/dashboard": {
+   "id": "route:/dashboard",
+   "kind": "route",
+   "name": "/dashboard",
+   "filePath": "app/dashboard",
+   "route": {
+    "url": "/dashboard",
+    "segment": "dashboard",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/dashboard/page.tsx"
+    },
+    "parent": "route:/",
+    "rendering": {
+     "mode": "dynamic",
+     "reasons": [
+      "searchParams in DashboardPage (app/dashboard/page.tsx)"
+     ]
+    }
+   }
+  }
+ },
+ "edges": [
+  {
+   "from": "app/actions/todos.ts",
+   "to": "lib/data.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "db"
+   ]
+  },
+  {
+   "from": "app/actions/todos.ts",
+   "to": "app/actions/todos.ts#addTodo",
+   "kind": "declares"
+  },
+  {
+   "from": "app/actions/todos.ts#addTodo",
+   "to": "lib/data.ts#db",
+   "kind": "invokes",
+   "line": 7
+  },
+  {
+   "from": "app/dashboard/page.tsx",
+   "to": "ext:next/dynamic",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as dynamic"
+   ]
+  },
+  {
+   "from": "app/dashboard/page.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "lazy"
+   ]
+  },
+  {
+   "from": "app/dashboard/page.tsx",
+   "to": "components/Chart.tsx",
+   "kind": "imports",
+   "importType": "next-dynamic",
+   "specifiers": [
+    "default as Chart"
+   ]
+  },
+  {
+   "from": "app/dashboard/page.tsx",
+   "to": "components/Stats.tsx",
+   "kind": "imports",
+   "importType": "lazy",
+   "specifiers": [
+    "default as Stats"
+   ]
+  },
+  {
+   "from": "app/dashboard/page.tsx",
+   "to": "app/dashboard/page.tsx#DashboardPage",
+   "kind": "declares"
+  },
+  {
+   "from": "app/dashboard/page.tsx#DashboardPage",
+   "to": "components/Chart.tsx#Chart",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "ternary-true",
+     "expr": "tab === \"chart\""
+    }
+   ]
+  },
+  {
+   "from": "app/dashboard/page.tsx#DashboardPage",
+   "to": "components/Stats.tsx#Stats",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "ternary-false",
+     "expr": "tab === \"chart\""
+    }
+   ]
+  },
+  {
+   "from": "app/layout.tsx",
+   "to": "components/Header.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Header"
+   ]
+  },
+  {
+   "from": "app/layout.tsx",
+   "to": "app/layout.tsx#RootLayout",
+   "kind": "declares"
+  },
+  {
+   "from": "app/layout.tsx#RootLayout",
+   "to": "components/Header.tsx#Header",
+   "kind": "renders"
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Suspense"
+   ]
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "lib/data.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "getUser"
+   ]
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "components/TodoList.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "TodoList"
+   ]
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "components/AddTodoForm.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AddTodoForm"
+   ]
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "app/page.tsx#HomePage",
+   "kind": "declares"
+  },
+  {
+   "from": "app/page.tsx#HomePage",
+   "to": "lib/data.ts#getUser",
+   "kind": "invokes",
+   "line": 7
+  },
+  {
+   "from": "app/page.tsx#HomePage",
+   "to": "ext:react",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "early-return",
+     "expr": "!user"
+    }
+   ],
+   "specifiers": [
+    "Suspense"
+   ]
+  },
+  {
+   "from": "app/page.tsx#HomePage",
+   "to": "components/TodoList.tsx#TodoList",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "early-return",
+     "expr": "!user"
+    },
+    {
+     "kind": "suspense",
+     "expr": "<span>Loading…</span>"
+    }
+   ]
+  },
+  {
+   "from": "app/page.tsx#HomePage",
+   "to": "components/AddTodoForm.tsx#AddTodoForm",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "early-return",
+     "expr": "!user"
+    }
+   ]
+  },
+  {
+   "from": "components/AddTodoForm.tsx",
+   "to": "app/actions/todos.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "addTodo"
+   ]
+  },
+  {
+   "from": "components/AddTodoForm.tsx",
+   "to": "hooks/useToggle.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useToggle"
+   ]
+  },
+  {
+   "from": "components/AddTodoForm.tsx",
+   "to": "components/AddTodoForm.tsx#AddTodoForm",
+   "kind": "declares"
+  },
+  {
+   "from": "components/AddTodoForm.tsx#AddTodoForm",
+   "to": "hooks/useToggle.ts#useToggle",
+   "kind": "usesHook",
+   "specifiers": [
+    "useToggle"
+   ],
+   "line": 7
+  },
+  {
+   "from": "components/AddTodoForm.tsx#AddTodoForm",
+   "to": "app/actions/todos.ts#addTodo",
+   "kind": "invokesAction",
+   "line": 9
+  },
+  {
+   "from": "components/Chart.tsx",
+   "to": "components/Chart.tsx#Chart",
+   "kind": "declares"
+  },
+  {
+   "from": "components/Header.tsx",
+   "to": "ext:clsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as clsx"
+   ]
+  },
+  {
+   "from": "components/Header.tsx",
+   "to": "components/Header.tsx#HeaderProps",
+   "kind": "declares"
+  },
+  {
+   "from": "components/Header.tsx",
+   "to": "components/Header.tsx#Header",
+   "kind": "declares"
+  },
+  {
+   "from": "components/Header.tsx#Header",
+   "to": "components/Header.tsx#HeaderProps",
+   "kind": "usesType"
+  },
+  {
+   "from": "components/Stats.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "memo"
+   ]
+  },
+  {
+   "from": "components/Stats.tsx",
+   "to": "components/Stats.tsx#Stats",
+   "kind": "renders"
+  },
+  {
+   "from": "components/Stats.tsx",
+   "to": "components/Stats.tsx#Stats",
+   "kind": "declares"
+  },
+  {
+   "from": "components/TodoItem.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useState"
+   ]
+  },
+  {
+   "from": "components/TodoItem.tsx",
+   "to": "lib/data.ts",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "Todo"
+   ]
+  },
+  {
+   "from": "components/TodoItem.tsx",
+   "to": "lib/format.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "formatTitle"
+   ]
+  },
+  {
+   "from": "components/TodoItem.tsx",
+   "to": "components/TodoItem.tsx#TodoItem",
+   "kind": "declares"
+  },
+  {
+   "from": "components/TodoItem.tsx#TodoItem",
+   "to": "lib/data.ts#Todo",
+   "kind": "usesType"
+  },
+  {
+   "from": "components/TodoItem.tsx#TodoItem",
+   "to": "ext:react",
+   "kind": "usesHook",
+   "specifiers": [
+    "useState"
+   ],
+   "line": 8
+  },
+  {
+   "from": "components/TodoItem.tsx#TodoItem",
+   "to": "lib/format.ts#formatTitle",
+   "kind": "invokes",
+   "line": 13
+  },
+  {
+   "from": "components/TodoList.tsx",
+   "to": "lib/data.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "getTodos"
+   ]
+  },
+  {
+   "from": "components/TodoList.tsx",
+   "to": "components/TodoItem.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "TodoItem"
+   ]
+  },
+  {
+   "from": "components/TodoList.tsx",
+   "to": "components/TodoList.tsx#TodoList",
+   "kind": "declares"
+  },
+  {
+   "from": "components/TodoList.tsx#TodoList",
+   "to": "lib/data.ts#getTodos",
+   "kind": "invokes",
+   "line": 5
+  },
+  {
+   "from": "components/TodoList.tsx#TodoList",
+   "to": "components/TodoItem.tsx#TodoItem",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "map",
+     "expr": "todos.map((todo) => …)"
+    }
+   ]
+  },
+  {
+   "from": "hooks/useToggle.ts",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useCallback",
+    "useState"
+   ]
+  },
+  {
+   "from": "hooks/useToggle.ts",
+   "to": "hooks/useToggle.ts#useToggle",
+   "kind": "declares"
+  },
+  {
+   "from": "hooks/useToggle.ts#useToggle",
+   "to": "ext:react",
+   "kind": "usesHook",
+   "specifiers": [
+    "useState",
+    "useCallback"
+   ],
+   "line": 4
+  },
+  {
+   "from": "lib/data.ts",
+   "to": "ext:server-only",
+   "kind": "imports",
+   "importType": "static"
+  },
+  {
+   "from": "lib/data.ts",
+   "to": "lib/data.ts#User",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/data.ts",
+   "to": "lib/data.ts#Todo",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/data.ts",
+   "to": "lib/data.ts#getUser",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/data.ts#getUser",
+   "to": "lib/data.ts#User",
+   "kind": "usesType"
+  },
+  {
+   "from": "lib/data.ts",
+   "to": "lib/data.ts#getTodos",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/data.ts#getTodos",
+   "to": "lib/data.ts#Todo",
+   "kind": "usesType"
+  },
+  {
+   "from": "lib/data.ts",
+   "to": "lib/data.ts#db",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/format.ts",
+   "to": "lib/format.ts#formatTitle",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/store.ts",
+   "to": "lib/store.ts#createStore",
+   "kind": "invokes"
+  },
+  {
+   "from": "lib/store.ts",
+   "to": "lib/store.ts#TodoStore",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/store.ts",
+   "to": "lib/store.ts#createStore",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/store.ts#createStore",
+   "to": "lib/store.ts#TodoStore",
+   "kind": "invokes",
+   "line": 9
+  },
+  {
+   "from": "route:/",
+   "to": "app/layout.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "app/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/dashboard",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/dashboard",
+   "to": "app/dashboard/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "app/page.tsx#HomePage",
+   "to": "route:/dashboard",
+   "kind": "navigates",
+   "href": "/dashboard",
+   "via": "link"
+  }
+ ]
+}

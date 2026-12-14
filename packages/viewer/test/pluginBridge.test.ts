@@ -41,7 +41,9 @@ usePlugins.setState({
 const snap = (rootDir: string) => ({ schemaVersion: 4, createdAt: "2026-12-14T00:00:00.000Z", rootDir, framework: "react", stats: { files: 0, durationMs: 1, phases: {}, cacheHits: 0, types: false }, nodes: {}, edges: [] }) as unknown as Snapshot;
 const opens: { id: string; view: string; row: string; n: number }[] = [];
 const filters: { id: string; view: string; values: Record<string, string> }[] = [];
+const secretChanges: string[] = [];
 const realIo = { ...bridgeIo };
+bridgeIo.sendSecrets = (id, name) => void secretChanges.push(`${id}/${name}`);
 bridgeIo.sendOpen = (id, view, row, n) => (opens.push({ id, view, row, n }), true);
 bridgeIo.sendFilter = (id, view, values) => void filters.push({ id, view, values });
 useExplorer.getState().setSnapshot(snap("/p/one"), "one.json");
@@ -284,7 +286,7 @@ describe("a key is saved with the integrity the user consented to (impl review S
 });
 
 describe("Jira: the saved site on the page (A2, A3, A4, A6, A7)", () => {
-  const { askSecret, linkHostsFor, loadSecrets, saveSecret, usePluginUi } = usePluginUiMod;
+  const { askSecret, forgetSecret, linkHostsFor, loadSecrets, saveSecret, usePluginUi } = usePluginUiMod;
   const realFetch = globalThis.fetch;
   afterAll(() => {
     globalThis.fetch = realFetch;
@@ -384,6 +386,24 @@ describe("Jira: the saved site on the page (A2, A3, A4, A6, A7)", () => {
     expect(await saveSecret(J, "api-token", "jira_tok_test", "i-j", { host: "evil.com", username: "bart@acme.test" })).toEqual({ error: "The address must end in .atlassian.net.", field: "host" });
     setAnswer = { status: 400, body: { error: "Paste the token first." } };
     expect(await saveSecret(J, "api-token", "", "i-j", { host: "acme.atlassian.net", username: "bart@acme.test" })).toEqual({ error: "Couldn't save the token: Paste the token first." });
+  });
+  test("fix round 1 every secret change tells the plugin (the view's Set and Settings' Set… / Replace… / Forget alike), after the state is read", async () => {
+    secretChanges.length = 0;
+    let seen: boolean | undefined;
+    bridgeIo.sendSecrets = (id, name) => void (secretChanges.push(`${id}/${name}`), (seen = usePluginUi.getState().secrets[id]?.set[name]));
+    state = [{ name: "api-token", set: true, host: "acme.atlassian.net", username: "bart@acme.test" }];
+    setAnswer = { status: 200, body: { ok: true } };
+    expect(await saveSecret(J, "api-token", "jira_tok_test", "i-j", { host: "acme.atlassian.net", username: "bart@acme.test" })).toEqual({});
+    expect(secretChanges).toEqual(["j/api-token"]);
+    expect(seen).toBe(true);
+    // a refused save changes nothing: no event
+    setAnswer = { status: 400, body: { error: "Paste the token first." } };
+    await saveSecret(J, "api-token", "", "i-j", { host: "acme.atlassian.net", username: "bart@acme.test" });
+    expect(secretChanges).toEqual(["j/api-token"]);
+    state = [{ name: "api-token", set: false }];
+    expect(await forgetSecret("j", "api-token")).toBeUndefined();
+    expect(secretChanges).toEqual(["j/api-token", "j/api-token"]);
+    expect(seen).toBe(false);
   });
   test("A3 consent keys: Linear's are byte-identical to PR 70's; Jira's name the slot and the scheme", () => {
     const linear = { network: { hosts: ["api.linear.app"] }, links: ["linear.app"], secrets: [{ id: "api-key", label: "Linear API key", hosts: ["api.linear.app"], header: "Authorization", format: "{secret}" }] };

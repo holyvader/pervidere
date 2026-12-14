@@ -563,9 +563,9 @@ const issueOf = (arg) => (arg && typeof arg.row === "string" && KEY_RE.test(arg.
 const pick = () => rae.ui.notify("Pick an issue in the Jira view first.");
 
 rae.commands.register("refresh", () => refresh(true));
-rae.commands.register("connect", async () => {
-  if (await rae.secrets.request(SECRET)) await refresh(true);
-});
+// the app sends secrets.onDidChange after every save or forget, from this dialog or Settings › Plugins: one refresh path
+rae.commands.register("connect", () => rae.secrets.request(SECRET));
+rae.secrets.onDidChange(() => refresh(true));
 rae.commands.register("branch", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();

@@ -25,6 +25,8 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
   let onFilter: ((v: Record<string, string>) => void) | undefined;
   let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
   const requests: { filter: unknown }[] = [];
+  let keySet = true;
+  let onSecrets: (() => void) | undefined;
   const rae = {
     net: {
       fetch: async (_url: string, init: { body: string }) => {
@@ -36,7 +38,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
         return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data }) };
       },
     },
-    secrets: { has: async () => true, request: async () => false },
+    secrets: { has: async () => keySet, request: async () => false, onDidChange: (f: () => void) => void (onSecrets = f) },
     views: {
       set: async (_view: string, state: Record<string, unknown>) => {
         const r = normalizeView(state, ctx);
@@ -56,10 +58,26 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
     ui: { notify: (m: string) => void notices.push(m) },
   };
   new Function("rae", src)(rae);
-  return { states, refused, handlers, requests, notices, filter: (v: Record<string, string>) => onFilter!(v), open: (row: string) => onOpen!(row) };
+  return { states, refused, handlers, requests, notices, setKey: (v: boolean) => ((keySet = v), onSecrets?.()), filter: (v: Record<string, string>) => onFilter!(v), open: (row: string) => onOpen!(row) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const valueOf = (state: Record<string, unknown> | undefined, id: string) => (state?.filters as { id: string; value: string }[] | undefined)?.find((f) => f.id === id)?.value;
+
+describe("Linear: a key changed anywhere (fix round 1)", () => {
+  test("Forget in Settings → Connect Linear; Set… → the list again, without Refresh", async () => {
+    const p = run({});
+    await settle();
+    expect(p.states.at(-1)!.message).toBeUndefined();
+    p.setKey(false);
+    await settle();
+    expect((p.states.at(-1)!.message as { title: string }).title).toBe("Connect Linear");
+    const n = p.requests.length;
+    p.setKey(true);
+    await settle();
+    expect(p.states.at(-1)!.message).toBeUndefined();
+    expect(p.requests.length).toBeGreaterThan(n);
+  });
+});
 
 describe("Linear: saved filters (code review S4)", () => {
   test("a saved person who isn't offered any more falls back to the default; the view settles", async () => {

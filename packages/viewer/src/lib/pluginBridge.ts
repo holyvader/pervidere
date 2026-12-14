@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { isPluginTreeView, useExplorer } from "../store.ts";
 import { useAgent } from "./agent.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
-import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen } from "./pluginHost.ts";
+import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen, sendSecrets } from "./pluginHost.ts";
 import { load, stateOf, usePlugins } from "./plugins.ts";
 import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, withSavedUrls, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
 import { readSetting, writeSetting } from "./settings.ts";
@@ -29,7 +29,7 @@ export const splitKey = (key: string) => {
 };
 const root = () => useExplorer.getState().snapshot?.rootDir;
 /** What the bridge sends to a plugin's worker (tests swap these; there is no sandbox under bun). */
-export const bridgeIo = { sendOpen, sendFilter };
+export const bridgeIo = { sendOpen, sendFilter, sendSecrets };
 const infoOf = (id: string) => usePlugins.getState().list?.plugins.find((p) => p.id === id);
 const running = (id: string) => {
   const info = infoOf(id);
@@ -142,6 +142,8 @@ export async function saveSecret(info: PluginInfo, name: string, value: string, 
     return { error: r.status === 500 || m.startsWith("Couldn't") ? m : `Couldn't save the ${noun}: ${m}` };
   }
   await loadSecrets(info.id);
+  // the plugin refreshes on this, whoever saved it (its own Set, or Settings' Set… / Replace…)
+  bridgeIo.sendSecrets(info.id, name);
   return {};
 }
 
@@ -149,7 +151,10 @@ export async function saveSecret(info: PluginInfo, name: string, value: string, 
 export async function forgetSecret(id: string, name: string): Promise<string | undefined> {
   const r = await postJson("/api/plugins/secrets/delete", { id, name });
   await loadSecrets(id);
-  if (r.status === 200) return undefined;
+  if (r.status === 200) {
+    bridgeIo.sendSecrets(id, name);
+    return undefined;
+  }
   const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
   return m.startsWith("Couldn't") ? m : `Couldn't forget it: ${m}`;
 }

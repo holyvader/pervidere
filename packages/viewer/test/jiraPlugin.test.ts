@@ -36,9 +36,10 @@ function run(opts: Opts = {}) {
   const links = ["id.atlassian.com", ...(site ? [site] : [])];
   let saveAnswer = false;
   /** The user saves another site in the key dialog (Replace…): the next request() says saved. */
-  const switchSite = (next: string) => {
+  let onSecrets: (() => void) | undefined;
+  const switchSite = (next: string | null) => {
     site = next;
-    links.splice(1, links.length, next);
+    links.splice(1, links.length, ...(next ? [next] : []));
     saveAnswer = true;
   };
   const states: Record<string, any>[] = [];
@@ -84,7 +85,7 @@ function run(opts: Opts = {}) {
         }
       },
     },
-    secrets: { has: async () => site !== null, host: async () => site, request: async () => saveAnswer },
+    secrets: { has: async () => site !== null, host: async () => site, request: async () => saveAnswer, onDidChange: (f: () => void) => void (onSecrets = f) },
     views: {
       set: async (_view: string, state: Record<string, unknown>) => {
         const r = normalizeView(state, { commands, links });
@@ -110,7 +111,7 @@ function run(opts: Opts = {}) {
     if (!r.ok) throw new Error(`refused: ${r.error}`);
     return { raw: d as Record<string, any>, doc: r.value };
   };
-  return { states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, filter: (v: Record<string, string>) => onFilter!(v), open, last: () => states.at(-1)! };
+  return { states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, secretsChanged: () => onSecrets?.(), filter: (v: Record<string, string>) => onFilter!(v), open, last: () => states.at(-1)! };
 }
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const jqls = (calls: URL[]) => calls.filter((u) => u.pathname === "/rest/api/3/search/jql").map((u) => u.searchParams.get("jql"));
@@ -217,6 +218,7 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     expect(valueOf(p.last(), "assignee")).toBe("u:acc-dana");
     p.switchSite("globex.atlassian.net");
     await p.handlers.get("connect")!();
+    p.secretsChanged();
     await settle(60);
     const st = p.last();
     expect(p.refused).toEqual([]);
@@ -228,6 +230,30 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     await p.handlers.get("branch")!({ row: "ACME-101" });
     expect(p.branches).toEqual([]);
     expect(p.notices).toEqual(["Pick an issue in the Jira view first."]);
+  });
+  test("fix round 1 a secret change from anywhere (Settings › Forget, Set…, Replace…) refreshes the view", async () => {
+    const p = run();
+    await settle();
+    expect(childLabels(p.last())).toContain("ACME-101 Fix login redirect");
+    p.switchSite(null);
+    p.secretsChanged();
+    await settle(60);
+    expect(p.last().message?.title).toBe("Connect Jira");
+    p.switchSite("acme.atlassian.net");
+    p.secretsChanged();
+    await settle(60);
+    expect(p.last().message).toBeUndefined();
+    expect(childLabels(p.last())).toContain("ACME-101 Fix login redirect");
+  });
+  test("fix round 1 the view's own Set API Token refreshes once (through the change event, not twice)", async () => {
+    const p = run({ site: null });
+    await settle();
+    p.switchSite("acme.atlassian.net");
+    const n = p.calls.length;
+    await p.handlers.get("connect")!();
+    p.secretsChanged();
+    await settle(60);
+    expect(p.calls.slice(n).filter((u) => u.pathname === "/rest/api/3/myself").length).toBe(1);
   });
   test("AC 27 a saved person outside the pattern or not offered falls back; no JQL injection", async () => {
     const p = run({ saved: { assignee: 'u:" OR project = X', author: "u:acc-gone", status: "done" } });

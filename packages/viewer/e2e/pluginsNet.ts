@@ -430,6 +430,30 @@ await saveKey("lin_api_test");
 await refreshList();
 check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "the key works again: the list is back");
 
+// ── A key changed in Settings › Plugins refreshes the view, as the view's own Set does (fix round 1) ─
+const settingsKey = async (button: "Forget" | "Set…" | "Replace…", value?: string) => {
+  await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+  await row("Linear").waitFor({ timeout: 5000 });
+  await row("Linear").getByRole("button", { name: button }).click();
+  if (value !== undefined) {
+    const d = page.getByRole("dialog", { name: "Linear API key" });
+    await d.waitFor({ timeout: 5000 });
+    await d.locator('input[type="password"]').fill(value);
+    await d.getByRole("button", { name: button === "Set…" ? "Save" : "Replace" }).click();
+    await d.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+  }
+  await page.keyboard.press("Escape");
+  await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+};
+await settingsKey("Replace…", "nope");
+check(await until(() => page.getByText("Linear didn't accept the key").first().isVisible()), "fix round 1 Settings › Replace… refreshes Linear's view (no Refresh): a bad key says so");
+await settingsKey("Forget");
+check(await until(() => page.getByText("Connect Linear").first().isVisible()), "fix round 1 Settings › Forget: Linear's view says Connect Linear (no Refresh)");
+const nSet = (await linearLog()).length;
+await settingsKey("Set…", "lin_api_test");
+check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "fix round 1 Settings › Set…: Linear's list is back (no Refresh)");
+check(await until(async () => (await linearLog()).slice(nSet).some((e) => e.key === "test")), "fix round 1 … with a request made with the new key");
+
 // ── The fixtures: refusals from inside (F0.5, F2) ────────────────────────────────────────────────
 await page.keyboard.press("Control+1");
 let report = await palette("Net Hostile: Report");
@@ -681,7 +705,23 @@ async function jiraSection() {
     await page.keyboard.press("Escape");
     await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
     if (!(await space().isVisible())) await jiraItem().click();
-    await refreshJira();
+    // no Refresh: the save from Settings refreshes the view itself (fix round 1)
+    return until(() => page.getByText(text, { exact: false }).first().isVisible());
+  };
+  const viaSet = async (siteText: string, text: string) => {
+    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+    await row("Jira").waitFor({ timeout: 5000 });
+    await row("Jira").getByRole("button", { name: "Set…" }).click();
+    const d = page.getByRole("dialog", { name: "Jira API token" });
+    await d.waitFor({ timeout: 5000 });
+    await d.locator('input[name="rae-plugin-site"]').fill(siteText);
+    await d.locator('input[name="rae-plugin-username"]').fill("bart@acme.test");
+    await d.locator('input[name="rae-plugin-secret"]').fill("jira_tok_test");
+    await d.getByRole("button", { name: "Save" }).click();
+    await d.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    if (!(await space().isVisible())) await jiraItem().click();
     return until(() => page.getByText(text, { exact: false }).first().isVisible());
   };
   check(await viaDialog("nosite.atlassian.net", "No Jira site at nosite.atlassian.net"), "AC 28 a wrong site: No Jira site at nosite.atlassian.net");
@@ -689,6 +729,15 @@ async function jiraSection() {
   check(await viaDialog("inside.atlassian.net", "resolves to a private address"), "AC 12 inside.atlassian.net is refused before transport (private address)");
   check(!(await jiraLog()).some((e) => e.host === "inside.atlassian.net"), "AC 12 … the fake never saw it");
   check(await viaDialog("acme.atlassian.net", "ACME-101 Fix login redirect"), "back on acme.atlassian.net: the list is back");
+  // Forget, then Set… in Settings: the view follows without a Refresh (fix round 1)
+  await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+  await row("Jira").waitFor({ timeout: 5000 });
+  await row("Jira").getByRole("button", { name: "Forget" }).click();
+  await page.keyboard.press("Escape");
+  await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+  if (!(await space().isVisible())) await jiraItem().click();
+  check(await until(() => page.getByText("Connect Jira").first().isVisible()), "fix round 1 Settings › Forget: the Jira view says Connect Jira (no Refresh)");
+  check(await viaSet("acme.atlassian.net", "ACME-101 Fix login redirect"), "fix round 1 Settings › Set… after Forget: the Jira list is back (no Refresh)");
 
   // Linear beside it (J20, D61)
   await linearItem().click();

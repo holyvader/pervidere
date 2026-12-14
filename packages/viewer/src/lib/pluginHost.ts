@@ -39,7 +39,7 @@ export const frameAttributes = (id: string): Record<string, string> => ({ sandbo
 export function prelude(plugin: { id: string; version: string }): string {
   return `(function () {
 "use strict";
-var port, n = 0, pending = new Map(), handlers = new Map(), filters = new Map(), opens = new Map(), listeners = [], queue = [];
+var port, n = 0, pending = new Map(), handlers = new Map(), filters = new Map(), opens = new Map(), listeners = [], secretListeners = [], queue = [];
 function send(m) { if (port) port.postMessage(m); else queue.push(m); }
 function call(method, args) { return new Promise(function (ok, no) { var id = ++n; pending.set(id, { ok: ok, no: no }); send({ t: "call", n: id, method: method, args: args }); }); }
 self.onmessage = function (e) {
@@ -50,6 +50,7 @@ self.onmessage = function (e) {
     if (m.t === "result") { var p = pending.get(m.n); if (p) { pending.delete(m.n); m.ok ? p.ok(m.value) : p.no(m.error); } }
     else if (m.t === "invoke") { var h = handlers.get(m.command); Promise.resolve().then(function () { return h && h(m.arg); }).catch(function () {}).then(function () { send({ t: "done", n: m.n }); }); }
     else if (m.t === "event" && m.name === "editor") listeners.forEach(function (l) { try { l(m.data); } catch (_) {} });
+    else if (m.t === "event" && m.name === "secrets") secretListeners.forEach(function (l) { Promise.resolve().then(function () { return l(m.data); }).catch(function () {}); });
     else if (m.t === "filter") { var f = filters.get(m.view); if (f) Promise.resolve().then(function () { return f(m.values); }).catch(function () {}); }
     else if (m.t === "open") { var o = opens.get(m.view); Promise.resolve().then(function () { return o ? o(m.row) : null; }).then(function (d) { return call("views.detail", [m.n, d === undefined ? null : d]); }, function () { return call("views.detail", [m.n, null]); }).catch(function () {}); }
   };
@@ -69,7 +70,7 @@ var rae = Object.freeze({
   }),
   storage: Object.freeze({ get: function (k) { return call("storage.get", [k]); }, set: function (k, v) { return call("storage.set", [k, v]); } }),
   net: Object.freeze({ fetch: function (url, init) { return call("net.fetch", [url, init === undefined ? {} : init]); } }),
-  secrets: Object.freeze({ has: function (id) { return call("secrets.has", [id]); }, host: function (id) { return call("secrets.host", [id]); }, request: function (id) { return call("secrets.request", [id]); } }),
+  secrets: Object.freeze({ has: function (id) { return call("secrets.has", [id]); }, host: function (id) { return call("secrets.host", [id]); }, request: function (id) { return call("secrets.request", [id]); }, onDidChange: function (l) { secretListeners.push(l); return call("secrets.onDidChange", []); } }),
   views: Object.freeze({
     set: function (id, state) { return call("views.set", [id, state]); },
     filters: function (id) { return call("views.filters", [id]); },
@@ -320,7 +321,7 @@ export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallRe
   }
 }
 
-const V2 = new Set(["net.fetch", "secrets.has", "secrets.host", "secrets.request", "views.set", "views.filters", "views.onFilter", "views.onOpen", "views.detail", "git.current", "git.createBranch", "threads.start"]);
+const V2 = new Set(["net.fetch", "secrets.has", "secrets.host", "secrets.request", "secrets.onDidChange", "views.set", "views.filters", "views.onFilter", "views.onOpen", "views.detail", "git.current", "git.createBranch", "threads.start"]);
 /** Any call from a worker: v1 methods answer at once, v2 ones may answer later (network, dialogs). */
 export function hostCall(ctx: HostCtx, method: unknown, args: unknown): CallResult | Promise<CallResult> {
   if (typeof method === "string" && V2.has(method) && Array.isArray(args)) return handleV2(ctx, method, args, (p) => ctx.plugin.permissions.includes(p));
@@ -399,6 +400,11 @@ function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: Plugin
       if (!can("secrets") || !ctx.secrets) return no("denied", "Needs the secrets permission");
       if (!secret(args[0])?.userHost) return no("invalid", "That secret has no site (userHost) in plugin.json");
       return ctx.secrets.host(args[0] as string).then((v) => ok(v));
+    }
+    case "secrets.onDidChange": {
+      // the app tells the worker after every save or forget of one of its secrets (the view's Set and Settings alike)
+      if (!can("secrets") || !ctx.secrets) return no("denied", "Needs the secrets permission");
+      return ok();
     }
     case "secrets.request": {
       if (!can("secrets") || !ctx.secrets) return no("denied", "Needs the secrets permission");
@@ -609,6 +615,11 @@ export function sendOpen(id: string, view: string, row: string, n: number): bool
   const port = sandboxes.get(id)?.port;
   port?.postMessage({ t: "open", view, row, n });
   return !!port;
+}
+
+/** Tells the worker one of its secrets was saved or forgotten (its `secrets.onDidChange` listeners): never the value. */
+export function sendSecrets(id: string, name: string) {
+  sandboxes.get(id)?.port?.postMessage({ t: "event", name: "secrets", data: { id: name } });
 }
 
 /** Sends the worker an editor event (its `onDidChange` listeners). */

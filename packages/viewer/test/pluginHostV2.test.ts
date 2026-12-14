@@ -67,6 +67,13 @@ describe("secrets (F3.11, A9)", () => {
     expect(await code(hostCall(ctx({ permissions: [] }).c, "secrets.has", ["api-key"]))).toBe("denied");
     expect(await code(hostCall(ctx().c, "secrets.get", ["api-key"]))).toBe("unknown");
   });
+  test("fix round 1 onDidChange needs the secrets permission; the prelude passes the secrets event to its listeners", async () => {
+    expect(await code(hostCall(ctx().c, "secrets.onDidChange", []))).toBe("ok");
+    expect(await code(hostCall(ctx({ permissions: [] }).c, "secrets.onDidChange", []))).toBe("denied");
+    const p = prelude({ id: "jira", version: "0.1.0" });
+    expect(p).toContain('call("secrets.onDidChange", [])');
+    expect(p).toContain('m.name === "secrets"');
+  });
   test("request only inside a user's command; the first dialog consumes the window", async () => {
     expect(await code(hostCall(ctx({ user: false }).c, "secrets.request", ["api-key"]))).toBe("denied");
     const { c, log } = ctx();

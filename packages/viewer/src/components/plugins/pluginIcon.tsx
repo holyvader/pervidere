@@ -1,4 +1,4 @@
-import { IconAgent, IconBranch, IconCheck, IconCircle, IconDot, IconError, IconFile, IconFolder, IconIssues, IconKey, IconLink, IconList, IconPlugin, IconRescan, IconTag, IconUser, IconWarning } from "@rae/design-system/icons";
+import { IconAgent, IconBranch, IconCheck, IconCircle, IconDot, IconError, IconFile, IconFolder, IconIssues, IconKanban, IconKey, IconLink, IconList, IconPlugin, IconRescan, IconTag, IconTicket, IconUser, IconWarning } from "@rae/design-system/icons";
 import type { ComponentType, ReactNode } from "react";
 import type { Icon, Tone } from "../../lib/pluginViews.ts";
 
@@ -21,6 +21,8 @@ const ICONS: Record<Icon, ComponentType<{ size?: number }>> = {
   folder: IconFolder,
   file: IconFile,
   plugin: IconPlugin,
+  ticket: IconTicket,
+  kanban: IconKanban,
 };
 
 /** Tones never use blue (blue is selection): design §8. */

@@ -75,3 +75,27 @@
 .rae-pdoc__author strong { font-weight: 600; }
 .rae-pmd__img { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px dashed var(--chakra-colors-border); border-radius: 4px; color: var(--chakra-colors-fg-subtle); font-size: 0.9em; }
 .rae-pmd__url { color: var(--chakra-colors-fg-subtle); font-size: 0.9em; word-break: break-all; }
+
+/* ticket lists (Sub-tasks, linked issues) beside the description when the workspace is wide (Bart 2026-12-15) */
+.rae-pdoc__scroll { container-type: inline-size; container-name: rae-pdoc; }
+.rae-pdoc__grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "aside" "rest"; column-gap: 32px; }
+.rae-pdoc__main { grid-area: main; min-width: 0; }
+.rae-pdoc__aside { grid-area: aside; min-width: 0; }
+.rae-pdoc__rest { grid-area: rest; min-width: 0; }
+@container rae-pdoc (min-width: 900px) {
+  .rae-pdoc__col:has(.rae-pdoc__aside) { max-width: 1120px; }
+  .rae-pdoc__grid:has(.rae-pdoc__aside) { grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); grid-template-areas: "main aside" "rest aside"; grid-template-rows: auto 1fr; }
+  .rae-pdoc__aside { align-self: start; position: sticky; top: 44px; }
+  .rae-pdoc__aside > .rae-pdoc__section:first-child { margin-top: 22px; }
+}
+/* roomier ticket rows inside a ticket than in the side list */
+.rae-pdoc__rows { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
+.rae-pdoc__rows .rae-pview__row { height: auto; min-height: calc(30px * var(--rae-text-scale, 1)); padding: 5px 8px; border-radius: 6px; }
+.rae-pdoc__rows .rae-pview__row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }
+
+/* links in ticket text: a rounded light-magenta badge with an "opens in your browser" mark */
+.rae-pdoc__md a[data-plugin-link] { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 8px; border: 1px solid var(--chakra-colors-pink-muted); border-radius: 999px; background: var(--chakra-colors-pink-subtle); color: var(--chakra-colors-pink-fg); font-size: 0.92em; line-height: 1.6; text-decoration: none; vertical-align: baseline; overflow-wrap: anywhere; }
+.rae-pdoc__md a[data-plugin-link]::after { content: ""; flex-shrink: 0; width: 0.85em; height: 0.85em; background: currentColor; -webkit-mask: var(--rae-ext-icon) center / contain no-repeat; mask: var(--rae-ext-icon) center / contain no-repeat; }
+.rae-pdoc__md a[data-plugin-link]:hover { text-decoration: none; background: var(--chakra-colors-pink-muted); }
+.rae-pdoc__md a[data-plugin-link]:focus-visible { outline: 1.5px solid var(--chakra-colors-pink-focus-ring, var(--chakra-colors-selection-ring)); outline-offset: 1px; }
+.rae-pdoc__md { --rae-ext-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6'/%3E%3Cpath d='M10 14 21 3'/%3E%3Cpath d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3C/svg%3E"); }

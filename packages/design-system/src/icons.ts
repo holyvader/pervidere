@@ -132,6 +132,8 @@ export {
   Link as IconLink,
   User as IconUser,
   Tag as IconTag,
+  Ticket as IconTicket,
+  SquareKanban as IconKanban,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

@@ -40,6 +40,6 @@
       { "id": "branch", "title": "Create Branch", "icon": "branch" },
       { "id": "thread", "title": "Start Claude Thread", "icon": "agent" }
     ],
-    "views": [{ "id": "issues", "title": "Jira", "icon": "list", "toolbar": ["refresh"], "tabs": true }]
+    "views": [{ "id": "issues", "title": "Jira", "icon": "ticket", "toolbar": ["refresh"], "tabs": true }]
   }
 }

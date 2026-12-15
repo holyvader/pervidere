@@ -117,8 +117,8 @@ function run(opts: Opts = {}) {
 }
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const jqls = (calls: URL[]) => calls.filter((u) => u.pathname === "/rest/api/3/search/jql").map((u) => u.searchParams.get("jql"));
-const labels = (rows: { label: string; children?: unknown[] }[]) => rows.map((r) => r.label);
-const childLabels = (state: Record<string, any>) => state.rows.flatMap((g: { children?: { label: string }[] }) => (g.children ?? []).map((c) => c.label));
+const labels = (rows: { label: string; badge?: string; children?: unknown[] }[]) => rows.map((r) => (r.badge ? `${r.label} · ${r.badge}` : r.label));
+const childLabels = (state: Record<string, any>) => state.rows.flatMap((g: { children?: { label: string; kicker?: string }[] }) => (g.children ?? []).map((c) => (c.kicker ? `${c.kicker} ${c.label}` : c.label)));
 const valueOf = (state: Record<string, any>, id: string) => state.filters?.find((f: { id: string }) => f.id === id)?.value;
 
 describe("Jira: the list (F3, AC 22–29)", () => {
@@ -139,12 +139,12 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     expect(search.searchParams.get("fields")).toBe("summary,status,issuetype,priority,project,assignee,reporter");
     expect(p.calls.some((u) => u.pathname === "/rest/api/3/search")).toBe(false);
     const st = p.last();
-    expect(labels(st.rows)).toEqual(["In Progress · 2", "To Do · 2"]);
-    expect(st.rows[0]).toMatchObject({ icon: "issues", tone: "warning", expanded: true });
-    expect(st.rows[1]).toMatchObject({ icon: "circle", tone: "default" });
-    expect(st.rows[0].children[0]).toEqual({ id: "ACME-101", label: "ACME-101 Fix login redirect", description: "In Review", icon: "issues", tone: "warning", url: "https://acme.atlassian.net/browse/ACME-101", actions: ["branch", "thread"] });
+    // design B: no project chosen → one section per project, two-line issue rows (key + status, then the title)
+    expect(labels(st.rows)).toEqual(["ACME · Acme Web · 4"]);
+    expect(st.rows[0]).toMatchObject({ section: true, expanded: true });
+    expect(st.rows[0].children[0]).toEqual({ id: "ACME-101", kicker: "ACME-101", label: "Fix login redirect", description: "In Review", icon: "issues", tone: "warning", url: "https://acme.atlassian.net/browse/ACME-101", actions: ["branch", "thread"] });
     expect(childLabels(st)).toEqual(["ACME-101 Fix login redirect", "ACME-107 Cache the session list", "ACME-112 Empty state for search", "ACME-115 Keyboard help sheet"]);
-    expect(st.rows[1].children[1].description).toBe("Selected for Development");
+    expect(st.rows[0].children[3]).toMatchObject({ icon: "circle", tone: "default", description: "Selected for Development" });
     expect(st.filters.map((f: { id: string; value: string }) => [f.id, f.value])).toEqual([
       ["project", "any"],
       ["assignee", "me"],
@@ -189,7 +189,7 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     ];
     const p = run({ override: (u) => (u.pathname === "/rest/api/3/search/jql" ? res(200, { issues }) : undefined) });
     await settle();
-    expect(labels(p.last().rows)).toEqual(["To Do · 2"]);
+    expect(labels(p.last().rows)).toEqual(["Other · 2"]);
     expect(p.last().rows[0].children.map((c: { id: string; icon: string }) => [c.id, c.icon])).toEqual([
       ["ACME-1", "circle"],
       ["ACME-2", "circle"],
@@ -423,7 +423,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(doc.message).toBeUndefined();
     expect(doc.sections.find((x: { title: string }) => x.title === "Comments")?.comments?.length).toBe(30);
     expect(p.last().message).toBeUndefined();
-    expect(labels(p.last().rows)).toEqual(["In Progress · 2", "To Do · 2"]);
+    expect(labels(p.last().rows)).toEqual(["ACME · Acme Web · 4"]);
     expect(p.calls.length).toBe(8);
   });
   test("S1, N6 busy from the app: the list says Jira is busy, a ticket names itself", async () => {
@@ -664,6 +664,9 @@ describe("Jira: projects and their statuses (owner feedback)", () => {
     expect(valueOf(p.last(), "project")).toBe("p:10000");
     expect(valueOf(p.last(), "status")).toBe("s:10004");
     expect(childLabels(p.last())).toEqual(["ACME-107 Cache the session list"]);
+    // design B: with a project chosen the sections are the status categories
+    expect(labels(p.last().rows)).toEqual(["In Progress · 1"]);
+    expect(p.last().rows[0]).toMatchObject({ section: true });
     expect(statusFilter(p.last()).options.slice(5)).toEqual([
       { id: "s:10003", label: "Selected for Development", group: "To Do" },
       { id: "s:10000", label: "To Do", group: "To Do" },

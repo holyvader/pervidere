@@ -14,6 +14,7 @@ export const VIEW_LIMITS = {
   rowLabel: 200,
   rowDescription: 120,
   rowBadge: 12,
+  rowKicker: 24,
   rowActions: 3,
   rowId: 100,
   filters: 4,
@@ -46,6 +47,13 @@ export interface ViewRow {
   icon?: Icon;
   tone?: Tone;
   badge?: string;
+  /**
+   * A short line above the label (an issue key): the row then shows two lines, the kicker and the
+   * description (in the tone's colour) on the first, the label (up to two lines) under it.
+   */
+  kicker?: string;
+  /** A top-level row with children drawn as a section header (a project, a status category). */
+  section?: boolean;
   url?: string;
   command?: string;
   actions: string[];
@@ -190,6 +198,8 @@ export function normalizeView(v: unknown, ctx: NormalizeCtx): Normalized<ViewSta
         if (tone(r.tone)) row.tone = tone(r.tone);
         const b = typeof r.badge === "number" ? String(r.badge) : str(r.badge, VIEW_LIMITS.rowBadge);
         if (b) row.badge = b;
+        const k = str(r.kicker, VIEW_LIMITS.rowKicker);
+        if (k) row.kicker = k;
         const url = allowedUrl(r.url, ctx.links);
         if (url) row.url = url;
         if (r.command !== undefined) {
@@ -203,6 +213,8 @@ export function normalizeView(v: unknown, ctx: NormalizeCtx): Normalized<ViewSta
         }
         if (r.children !== undefined) row.children = rows(r.children, depth + 1);
         if (row.children?.length) row.expanded = r.expanded === true;
+        // a section header: top level, with children
+        if (r.section === true && depth === 1 && row.children?.length) row.section = true;
         return row;
       });
     };

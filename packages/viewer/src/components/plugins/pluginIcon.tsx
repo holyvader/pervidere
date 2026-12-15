@@ -1,6 +1,7 @@
 import { IconAgent, IconBranch, IconCheck, IconCircle, IconDot, IconError, IconFile, IconFolder, IconIssues, IconKanban, IconKey, IconLink, IconList, IconPlugin, IconRescan, IconTag, IconTicket, IconUser, IconWarning } from "@rae/design-system/icons";
 import type { ComponentType, ReactNode } from "react";
 import type { Icon, Tone } from "../../lib/pluginViews.ts";
+import { TONE_COLOR } from "./toneColor.ts";
 
 /** A plugin's icon names (schema PLUGIN_ICONS) → design-system icons (design §7). */
 const ICONS: Record<Icon, ComponentType<{ size?: number }>> = {
@@ -23,15 +24,6 @@ const ICONS: Record<Icon, ComponentType<{ size?: number }>> = {
   plugin: IconPlugin,
   ticket: IconTicket,
   kanban: IconKanban,
-};
-
-/** Tones never use blue (blue is selection): design §8. */
-const TONE_COLOR: Record<Tone, string> = {
-  default: "var(--chakra-colors-fg-muted)",
-  muted: "var(--chakra-colors-fg-subtle)",
-  success: "var(--chakra-colors-diff-added-fg)",
-  warning: "var(--chakra-colors-diff-changed-fg)",
-  danger: "var(--chakra-colors-diff-removed-fg)",
 };
 
 /** `tone={null}`: the surrounding colour (the activity bar). */

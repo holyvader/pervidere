@@ -329,26 +329,33 @@ async function show(state) {
   await rae.views.set(VIEW, state);
 }
 
+/**
+ * The list (design B, Bart 2026-12-15): section headers, each issue on two lines (key and status, then
+ * the summary). No project chosen: a section per project (by name), its issues In Progress, To Do, Done;
+ * a project chosen: a section per status category.
+ */
 function rowsOf(issues, more, bounded) {
-  const groups = new Map();
-  for (const i of issues) {
-    const c = catOf(i.fields.status);
-    if (!groups.has(c)) groups.set(c, []);
-    groups.get(c).push(i);
-  }
+  const issueRow = (i) => {
+    const l = look(i.fields.status);
+    return { id: i.key, kicker: i.key, label: i.fields.summary || i.key, description: (i.fields.status && i.fields.status.name) || l.name, icon: l.icon, tone: l.tone, url: browse(i.key), actions: ["branch", "thread"] };
+  };
+  const byCat = (list) => ORDER.flatMap((c) => list.filter((i) => catOf(i.fields.status) === c));
   const rows = [];
-  for (const c of ORDER) {
-    const list = groups.get(c);
-    if (!list) continue;
-    const l = CATS[c];
-    rows.push({
-      id: "g:" + c,
-      label: `${l.name} · ${list.length}`,
-      icon: l.icon,
-      tone: l.tone,
-      expanded: true,
-      children: list.map((i) => ({ id: i.key, label: `${i.key} ${i.fields.summary || ""}`.trim(), description: (i.fields.status && i.fields.status.name) || l.name, icon: l.icon, tone: l.tone, url: browse(i.key), actions: ["branch", "thread"] })),
-    });
+  if (projectOf(values.project)) {
+    for (const c of ORDER) {
+      const list = issues.filter((i) => catOf(i.fields.status) === c);
+      if (list.length) rows.push({ id: "g:" + c, label: CATS[c].name, badge: String(list.length), section: true, expanded: true, children: list.map(issueRow) });
+    }
+  } else {
+    const groups = new Map();
+    for (const i of issues) {
+      const p = isObj(i.fields.project) ? i.fields.project : {};
+      const id = p.id !== undefined && PROJECT_ID_RE.test(String(p.id)) ? String(p.id) : "none";
+      if (!groups.has(id)) groups.set(id, { name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : "Other", key: typeof p.key === "string" ? p.key : "", list: [] });
+      groups.get(id).list.push(i);
+    }
+    const sorted = [...groups.entries()].sort((a, b) => (a[0] === "none") - (b[0] === "none") || a[1].name.localeCompare(b[1].name));
+    for (const [id, g] of sorted) rows.push({ id: "p:" + id, label: cut(g.key ? `${g.key} · ${g.name}` : g.name, 120), badge: String(g.list.length), section: true, expanded: true, children: byCat(g.list).map(issueRow) });
   }
   if (more) rows.push({ id: "more", label: "Showing the 50 most recently updated", icon: "list", tone: "muted" });
   if (bounded) rows.push({ id: "year", label: "Issues updated in the last year", icon: "list", tone: "muted" });

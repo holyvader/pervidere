@@ -504,7 +504,8 @@ async function jiraSection() {
   const jiraLog = async () => (await netLog()).filter((e) => e.host.endsWith(".atlassian.net"));
   const jiraItem = () => page.getByRole("tab", { name: "Jira · Jira" });
   const jtree = () => page.getByRole("tree", { name: "Jira" });
-  const jrow = (text: string) => jtree().locator(".rae-pview__row", { hasText: text });
+  // design B rows: key + status on one line and the title under it, so match the row's accessible name
+  const jrow = (text: string) => jtree().locator(`.rae-pview__row[aria-label*=${JSON.stringify(text)}]`);
   const jchip = (label: string) => page.getByRole("group", { name: "Jira filters" }).locator(".rae-pview__chip", { hasText: `${label}:` });
   const saveJira = (value: string, host = "acme.atlassian.net", username = "bart@acme.test") =>
     page.evaluate(async ([integrity, v, h, u]) => (await fetch("/api/plugins/secrets/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "jira", integrity, name: "api-token", value: v, host: h, username: u }) })).status, [jira.integrity, value, host, username] as const);
@@ -572,7 +573,12 @@ async function jiraSection() {
   check(log.some((e) => e.jql === "assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC" && e.path.includes("maxResults=50") && e.path.includes("fields=summary%2Cstatus") === false && e.path.includes("fields=summary,status,issuetype,priority,project,assignee,reporter")), "AC 24 the default JQL, maxResults=50 and the list fields");
   check(!log.some((e) => e.path.startsWith("/rest/api/3/search?")), "A15 the removed /rest/api/3/search is never called");
   check(!requests.some((r) => r.includes("atlassian.net")), "the page itself never contacts atlassian.net");
-  check((await jrow("In Progress · 2").isVisible()) && (await jrow("To Do · 2").isVisible()), "J7 groups In Progress · 2 and To Do · 2");
+  check((await jrow("ACME · Acme Web, 4").getAttribute("data-section")) === "true", "design B no project: one section ACME · Acme Web with 4");
+  {
+    const line = jrow("ACME-101 Fix login redirect").locator(".rae-pview__line");
+    const [statusColor, iconColor] = await Promise.all([line.locator(".rae-pview__status").evaluate((e) => getComputedStyle(e).color), line.locator("svg").first().evaluate((e) => getComputedStyle(e).color)]);
+    check(statusColor === iconColor && (await jrow("ACME-101 Fix login redirect").locator(".rae-pview__title2").innerText()) === "Fix login redirect", `design B two lines; the status takes the icon's colour (${statusColor} / ${iconColor})`);
+  }
   check((await jrow("ACME-101 Fix login redirect").innerText()).includes("In Review"), "J8 the row's description is the status name (In Review)");
   const jchips = await page.getByRole("group", { name: "Jira filters" }).locator(".rae-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
   check(jchips === "Project: Any project|Assignee: Me|Author: Anyone|Status: Open", `AC 25 the filter strip: ${jchips}`);
@@ -767,7 +773,7 @@ async function jiraSection() {
   check(await viaDialog("https://moved.atlassian.net/", "moved.atlassian.net sent a redirect"), "AC 12 a moved site: moved.atlassian.net sent a redirect");
   check(await viaDialog("inside.atlassian.net", "resolves to a private address"), "AC 12 inside.atlassian.net is refused before transport (private address)");
   check(!(await jiraLog()).some((e) => e.host === "inside.atlassian.net"), "AC 12 … the fake never saw it");
-  check(await viaDialog("acme.atlassian.net", "ACME-101 Fix login redirect"), "back on acme.atlassian.net: the list is back");
+  check(await viaDialog("acme.atlassian.net", "Fix login redirect"), "back on acme.atlassian.net: the list is back");
   // Forget, then Set… in Settings: the view follows without a Refresh (fix round 1)
   await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
   await row("Jira").waitFor({ timeout: 5000 });
@@ -776,7 +782,7 @@ async function jiraSection() {
   await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
   if (!(await space().isVisible())) await jiraItem().click();
   check(await until(() => page.getByText("Connect Jira").first().isVisible()), "fix round 1 Settings › Forget: the Jira view says Connect Jira (no Refresh)");
-  check(await viaSet("acme.atlassian.net", "ACME-101 Fix login redirect"), "fix round 1 Settings › Set… after Forget: the Jira list is back (no Refresh)");
+  check(await viaSet("acme.atlassian.net", "Fix login redirect"), "fix round 1 Settings › Set… after Forget: the Jira list is back (no Refresh)");
 
   // Linear beside it (J20, D61)
   await linearItem().click();

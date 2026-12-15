@@ -105,3 +105,13 @@
 @container rae-pdoc (min-width: 900px) {
   .rae-pdoc__aside > .rae-pdoc__section:first-child { padding-top: 0; border-top: 0; }
 }
+
+/* design B (Bart 2026-12-15): section headers (a project, a status category) and two-line issue rows */
+.rae-pview__row[data-section] { height: calc(28px * var(--rae-text-scale, 1)); margin-top: -1px; background: var(--chakra-colors-bg-subtle); border-top: 1px solid var(--chakra-colors-border); border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--chakra-colors-fg-muted); }
+.rae-pview__row[data-section] .rae-pview__badge { letter-spacing: 0; font-weight: 500; text-transform: none; }
+.rae-pview__row[data-two] { height: auto; flex-direction: column; align-items: stretch; gap: 3px; padding-top: 7px; padding-bottom: 8px; padding-right: 10px; white-space: normal; }
+.rae-pview__line { display: flex; align-items: center; gap: 6px; min-width: 0; height: calc(18px * var(--rae-text-scale, 1)); font-size: calc(11.5px * var(--rae-text-scale, 1)); white-space: nowrap; }
+.rae-pview__kicker { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
+.rae-pview__status { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-pview__title2 { font-size: calc(13px * var(--rae-text-scale, 1)); line-height: 1.4; color: var(--chakra-colors-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.rae-pview__row[data-two]:hover .rae-pview__actions, .rae-pview__row[data-two][data-focused] .rae-pview__actions { display: inline-flex; }

@@ -36,7 +36,6 @@ import { keyHint } from "../../lib/keymap.ts";
 import { copyText, groups, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
-import { editsAsCode } from "../../lib/codeFiles.ts";
 import { pluginMenuEntries } from "../../lib/plugins.ts";
 import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtensions, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
@@ -133,8 +132,8 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const followScroll = useCodeFollow((s) => s.scrollTo === file);
   // a plugin language on or off: `data-rae-lang` follows (F5), and whether the file edits
   useLanguagesVersion();
-  // (a file with no language here, a README or `.gitignore`: shown as text, read only)
-  const editable = checkerAnswers(snapshot) && editsAsCode(file);
+  // (a file with no language here, `.gitignore` or YAML, edits as plain text; a binary one shows no text)
+  const editable = checkerAnswers(snapshot);
 
   // one view per editor group
   useEffect(() => {

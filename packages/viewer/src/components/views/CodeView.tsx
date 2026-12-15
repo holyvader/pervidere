@@ -44,7 +44,7 @@ import {
 import { changeOf, isComparison, sourceOf } from "../../lib/diff.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
-import { editsAsCode, isMarkdownFile, opensInCode } from "../../lib/codeFiles.ts";
+import { isMarkdownFile, opensInCode } from "../../lib/codeFiles.ts";
 import { markdownModeOf, type MarkdownMode, setMarkdownMode, useMarkdownMode } from "../../lib/markdownPreview.ts";
 import { MarkdownPreview } from "./MarkdownPreview.tsx";
 import { useExplorer } from "../../store.ts";
@@ -289,7 +289,6 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             </span>
             <ContextMenu at={pathMenu ?? null} onClose={() => setPathMenu(undefined)} title={active} entries={pathMenu ? pathMenuEntries(snapshot, active) : []} />
             {!exact && <ReadOnlyBadge why={readOnlyWhy(snapshot, source.label)} />}
-            {exact && !editsAsCode(active) && <ReadOnlyBadge why={NO_LANGUAGE} />}
             <ProblemsCount file={active} />
             <DiffTools snapshot={snapshot} file={active} />
             {dirty[active] && <span className="rae-codev__unsaved">unsaved · {MOD}S</span>}
@@ -316,12 +315,6 @@ const MARKDOWN_MODES: SegmentOption[] = [
   { value: "split", label: "Split", icon: <IconSplit size={13} />, title: "Source and preview side by side" },
   { value: "preview", label: "Preview", icon: <IconPreview size={13} />, title: "The rendered page alone" },
 ];
-
-/** Why a file the Code view has no language for (a README, `.gitignore`, YAML) is shown read only. */
-const NO_LANGUAGE: ReadOnlyWhy = {
-  why: "The Code view has no language for this kind of file: it's shown as plain text, read only.",
-  fix: "To edit it, add a plugin with a language for it (Settings → Plugins), or use another editor.",
-};
 
 /** Why a snapshot's files can't be edited, and how to get to ones that can. */
 function readOnlyWhy(s: Snapshot, label: string): ReadOnlyWhy {

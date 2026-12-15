@@ -139,8 +139,8 @@ describe("helpers", () => {
     expect(secretHostsOf({ userHost: "site" }, null)).toEqual([]);
   });
   test("linkHostsOf adds the saved hosts; without them it is the same as before", () => {
-    expect(linkHostsOf(jira)).toEqual(["id.atlassian.com"]);
-    expect(linkHostsOf(jira, ["acme.atlassian.net"])).toEqual(["id.atlassian.com", "acme.atlassian.net"]);
+    expect(linkHostsOf(jira)).toEqual(["id.atlassian.com", "api.media.atlassian.com"]);
+    expect(linkHostsOf(jira, ["acme.atlassian.net"])).toEqual(["id.atlassian.com", "api.media.atlassian.com", "acme.atlassian.net"]);
   });
   test("the Basic header and every scrub form (A8, AC 11)", () => {
     const pair = "bart@acme.test:jira_tok_test";

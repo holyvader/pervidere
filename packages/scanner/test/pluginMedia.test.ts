@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fakeNet } from "../src/fakeNet.ts";
-import { MEDIA, NetError, NetLimiter, okMediaType, okRange, pluginMedia } from "../src/pluginNet.ts";
+import { MEDIA, NetError, NetLimiter, okMediaType, okRange, pluginMedia, sniffMedia } from "../src/pluginNet.ts";
 
 // Bart (2026-12-15): a ticket's pictures, videos and recordings, streamed through the app with the plugin's secret
 const basic = { id: "api-token", label: "Jira API token", userHost: { suffix: ".atlassian.net" }, header: "Authorization", scheme: "basic" } as const;
@@ -48,11 +48,11 @@ describe("pluginMedia", () => {
     expect(w.log.at(-1)).toMatchObject({ host: "acme.atlassian.net", key: "test", emailOk: true });
     expect(w.log.at(-1)!.headers).toContain("authorization");
   });
-  test("a video seeks: the Range goes to the site and the 206 comes back with its Content-Range", async () => {
+  test("a recording seeks: the Range goes to the site and the 206 comes back with its Content-Range", async () => {
     const w = fakeNet();
-    const m = await pluginMedia(jira, file("10003"), "bytes=1000-1999", w.deps, jiraKey);
+    const m = await pluginMedia(jira, file("10004"), "bytes=1000-1999", w.deps, jiraKey);
     expect(m.status).toBe(206);
-    expect(m.headers).toMatchObject({ "content-type": "video/mp4", "content-range": "bytes 1000-1999/262144", "accept-ranges": "bytes", "content-length": "1000" });
+    expect(m.headers).toMatchObject({ "content-type": "audio/mp4", "content-range": "bytes 1000-1999/65536", "accept-ranges": "bytes", "content-length": "1000" });
     expect(await bytes(m.body)).toBe(1000);
     expect(w.log.at(-1)!.range).toBe("bytes=1000-1999");
   });
@@ -91,5 +91,44 @@ describe("pluginMedia", () => {
     const slots = Array.from({ length: 6 }, () => l.take("jira"));
     expect(slots.every((s) => "done" in s)).toBe(true);
     expect("busy" in l.take("jira")).toBe(true);
+  });
+});
+
+// Bart (2026-12-15): on his real Jira none of the files loaded. The site can send a file on to its media service
+// (a 303 with a signed link) even with ?redirect=false, can label it application/octet-stream, and refuses a narrow Accept.
+describe("Jira's media service", () => {
+  const jiraMedia = { id: "jira", manifest: { network: { hosts: ["api.media.atlassian.com"] }, secrets: [basic] }, savedHosts: { "api-token": "acme.atlassian.net" } } as never;
+  test("a redirect to the media service is followed, without the token", async () => {
+    const w = fakeNet();
+    const m = await pluginMedia(jiraMedia, file("10003"), "bytes=0-99", w.deps, jiraKey);
+    expect(m.status).toBe(206);
+    expect(m.headers).toMatchObject({ "content-type": "video/mp4", "content-range": "bytes 0-99/262144" });
+    expect(await bytes(m.body)).toBe(100);
+    const [site, media] = w.log.slice(-2);
+    expect(site).toMatchObject({ host: "acme.atlassian.net", key: "test" });
+    expect(site!.headers).toContain("authorization");
+    expect(media).toMatchObject({ host: "api.media.atlassian.com", range: "bytes=0-99" });
+    expect(media!.headers).not.toContain("authorization");
+  });
+  test("a redirect to a host the plugin doesn't list is refused", async () => {
+    const w = fakeNet();
+    expect(await code(pluginMedia(jira, file("10003"), undefined, w.deps, jiraKey))).toBe("redirect");
+  });
+  test("a picture sent as application/octet-stream is told by its bytes", async () => {
+    const w = fakeNet();
+    const m = await pluginMedia(jiraMedia, file("10002"), undefined, w.deps, jiraKey);
+    expect(m.headers["content-type"]).toBe("image/png");
+    expect(String(await bytes(m.body))).toBe(m.headers["content-length"]!);
+  });
+  test("an unlabelled file that isn't a picture, video or recording is refused", async () => {
+    expect(sniffMedia(new TextEncoder().encode("<svg xmlns="))).toBeUndefined();
+    expect(sniffMedia(new TextEncoder().encode("%PDF-1.7"))).toBeUndefined();
+    expect(sniffMedia(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(sniffMedia(new TextEncoder().encode("\0\0\0\x20ftypisom"))).toBe("video/mp4");
+  });
+  test("any Accept (a narrow one gets 406 from Jira)", async () => {
+    const w = fakeNet();
+    await bytes((await pluginMedia(jiraMedia, file("10001"), undefined, w.deps, jiraKey)).body);
+    expect(w.log.at(-1)!.headers).toContain("accept");
   });
 });

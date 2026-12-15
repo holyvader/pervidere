@@ -11,6 +11,7 @@ export const FAKE_JIRA_ADDRESSES: Record<string, string[]> = {
   "moved.atlassian.net": ["93.184.216.21"],
   "nosite.atlassian.net": ["93.184.216.22"],
   "inside.atlassian.net": ["10.0.0.7"],
+  "api.media.atlassian.com": ["93.184.216.23"],
 };
 
 export const FAKE_JIRA_EMAIL = "bart@acme.test";

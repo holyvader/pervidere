@@ -212,6 +212,17 @@ export function fakeNet() {
         if (entry.key !== "test") return json(entry.key === "nope" ? 400 : 200, { errors: [{ message: "Authentication required, not authenticated", extensions: { code: "AUTHENTICATION_ERROR" } }] });
         return json(200, r.answer, { "x-complexity": "120", "x-ratelimit-requests-remaining": "2499" });
       }
+      // Jira's media service: the signed link alone, never the site's token
+      if (host === "api.media.atlassian.com") {
+        entry.range = req.headers.range;
+        const m = /^\/file\/([0-9]+)\/binary$/.exec(req.url.pathname);
+        const f = m ? FAKE_JIRA_FILES[m[1]!] : undefined;
+        if (req.headers.authorization) return json(400, { error: "unexpected authorization" });
+        if (req.url.searchParams.get("token") !== "signed") return json(401, { error: "token required" });
+        if (!f) return json(404, { error: "not found" });
+        const r = byRange(fakeFileBytes(m![1]!), f.mimeType, req.headers.range);
+        return { status: r.status, headers: r.headers, body: (async function* () { yield r.body; })(), cancel: () => {} };
+      }
       if (host.endsWith(".atlassian.net")) {
         const b = readBasic(req.headers.authorization);
         entry.key = b.key;
@@ -232,8 +243,10 @@ export function fakeNet() {
           if (!((b.key === "test" || b.key === "nobrowse") && b.emailOk)) return json(401, { errorMessages: ["Client must be authenticated to access this resource."] });
           const f = FAKE_JIRA_FILES[file[1]!];
           if (!f) return json(404, { errorMessages: ["The attachment doesn't exist"] });
-          if (req.url.searchParams.get("redirect") !== "false") return reply(303, { location: `https://api.media.atlassian.com/file/${file[1]}/binary`, "content-type": "text/plain" }, "");
-          const r = byRange(fakeFileBytes(file[1]!), f.mimeType, req.headers.range);
+          // like the real site: without ?redirect=false, and for the video always, a 303 to the media service's signed link
+          if (req.url.searchParams.get("redirect") !== "false" || file[1] === "10003") return reply(303, { location: `https://api.media.atlassian.com/file/${file[1]}/binary?token=signed&client=fake`, "content-type": "text/plain" }, "");
+          // flow.png comes unlabelled (application/octet-stream): the app tells it by its bytes
+          const r = byRange(fakeFileBytes(file[1]!), file[1] === "10002" ? "application/octet-stream" : f.mimeType, req.headers.range);
           return { status: r.status, headers: r.headers, body: (async function* () { yield r.body; })(), cancel: () => {} };
         }
         const a = fakeJira(req.url.pathname, req.url.searchParams, b.key, b.emailOk);

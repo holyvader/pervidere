@@ -493,49 +493,98 @@ export interface MediaResult {
 }
 const nothing = (async function* () {})();
 
+/** Redirects a media request may follow (Jira sends big files on to its media service with a signed link). */
+const MEDIA_HOPS = 3;
+
+/** What a file is by its first bytes, for a site that labels it application/octet-stream. */
+export function sniffMedia(b: Uint8Array): string | undefined {
+  const at = (i: number, ...v: number[]) => v.every((x, k) => b[i + k] === x);
+  const ascii = (i: number, t: string) => [...t].every((c, k) => b[i + k] === c.charCodeAt(0));
+  if (at(0, 0x89, 0x50, 0x4e, 0x47)) return "image/png";
+  if (at(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (ascii(0, "GIF8")) return "image/gif";
+  if (ascii(0, "RIFF") && ascii(8, "WEBP")) return "image/webp";
+  if (ascii(0, "RIFF") && ascii(8, "WAVE")) return "audio/wav";
+  if (ascii(4, "ftyp")) return ascii(8, "M4A ") ? "audio/mp4" : ascii(8, "qt  ") ? "video/quicktime" : ascii(8, "avif") ? "image/avif" : "video/mp4";
+  if (at(0, 0x1a, 0x45, 0xdf, 0xa3)) return "video/webm";
+  if (ascii(0, "OggS")) return "audio/ogg";
+  if (ascii(0, "ID3") || at(0, 0xff, 0xfb)) return "audio/mpeg";
+  if (ascii(0, "fLaC")) return "audio/flac";
+  return undefined;
+}
+const unlabelled = (ct: string | undefined) => !ct || /^\s*(application|binary)\/octet-stream\s*(;|$)/i.test(ct);
+
 export async function pluginMedia(plugin: FetchPlugin, rawUrl: unknown, range: string | undefined, deps: NetDeps, secretOf: SecretLookup): Promise<MediaResult> {
   if (typeof rawUrl !== "string" || !rawUrl || rawUrl.length > NET.urlChars) return no("invalid", `url must be text up to ${NET.urlChars} characters`);
   const hosts = [...(plugin.manifest.network?.hosts ?? []), ...Object.values(plugin.savedHosts ?? {})];
-  const url = checkUrl(rawUrl, hosts);
-  const host = url.hostname;
-  // identity: a range is of the file's own bytes, and the length is the file's
-  const headers: Record<string, string> = { "user-agent": `react-app-explorer-plugin/${plugin.id}`, accept: "image/*, video/*, audio/*", "accept-encoding": "identity" };
+  let url = checkUrl(rawUrl, hosts);
+  // identity: a range is of the file's own bytes, and the length is the file's. Any Accept: Jira answers 406 to a narrow one
+  const base: Record<string, string> = { "user-agent": `react-app-explorer-plugin/${plugin.id}`, accept: "*/*", "accept-encoding": "identity" };
   const r = okRange(range);
-  if (r) headers.range = r;
-  // the plugin's secret for this host, if it has one (the first bound to it)
-  const s = (plugin.manifest.secrets ?? []).find((d) => anyHost(secretHostsOf(d, plugin.savedHosts?.[d.id]), host));
+  if (r) base.range = r;
+  // the plugin's secret for the first host, if it has one (the first bound to it)
+  const first = url.hostname;
+  const auth: Record<string, string> = {};
+  const s = (plugin.manifest.secrets ?? []).find((d) => anyHost(secretHostsOf(d, plugin.savedHosts?.[d.id]), first));
   if (s) {
     const value = await secretOf(s);
     if (value === null) return no("no_secret", `${s.label} isn't set`);
     if (s.scheme === "basic") {
       if (value.indexOf(":") <= 0) return no("no_secret", `${s.label} isn't set`);
-      headers[s.header.toLowerCase()] = basicHeader(value);
-    } else headers[s.header.toLowerCase()] = (s.format ?? "{secret}").replace("{secret}", () => value);
+      auth[s.header.toLowerCase()] = basicHeader(value);
+    } else auth[s.header.toLowerCase()] = (s.format ?? "{secret}").replace("{secret}", () => value);
   }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), MEDIA.headersMs);
   let res: TransportResponse;
   try {
-    const addresses = await withTimeout(
-      deps.resolve(host, ctl.signal).catch((e) => (e instanceof NetError ? Promise.reject(e) : no("network", `Couldn't find ${host}`))),
-      ctl.signal,
-    );
-    if (!addresses.length) return no("network", `Couldn't find ${host}`);
-    if (addresses.some(isBlockedAddress)) return no("blocked", `${host} resolves to a private address`);
-    res = await withTimeout(connectAny((t) => deps.transport(t), connectOrder(addresses), (address) => ({ url, host, address, method: "GET", headers, signal: ctl.signal }), ctl.signal, host), ctl.signal);
+    for (let hop = 0; ; hop++) {
+      const host = url.hostname;
+      const target = url;
+      // the secret goes only to the host it was given for; a redirect elsewhere (a signed link) goes without it
+      const headers = { ...base, ...(host === first ? auth : {}) };
+      const addresses = await withTimeout(
+        deps.resolve(host, ctl.signal).catch((e) => (e instanceof NetError ? Promise.reject(e) : no("network", `Couldn't find ${host}`))),
+        ctl.signal,
+      );
+      if (!addresses.length) return no("network", `Couldn't find ${host}`);
+      if (addresses.some(isBlockedAddress)) return no("blocked", `${host} resolves to a private address`);
+      res = await withTimeout(connectAny((t) => deps.transport(t), connectOrder(addresses), (address) => ({ url: target, host, address, method: "GET", headers, signal: ctl.signal }), ctl.signal, host), ctl.signal);
+      if (res.status < 300 || res.status >= 400) break;
+      res.cancel();
+      // a redirect is followed only to the plugin's own sites (https, exact hosts), a few times
+      const loc = res.headers.location;
+      if (!loc || hop >= MEDIA_HOPS) return no("redirect", `${host} answered with a redirect (${res.status}) the app can't follow`);
+      let next: URL;
+      try {
+        next = new URL(loc, url);
+      } catch {
+        return no("redirect", `${host} answered with a broken redirect`);
+      }
+      try {
+        url = checkUrl(next.href, hosts);
+      } catch {
+        return no("redirect", `${host} redirects to ${next.hostname}, which isn't one of the plugin's sites`);
+      }
+    }
   } finally {
     clearTimeout(timer);
   }
-  if (res.status >= 300 && res.status < 400) {
-    res.cancel();
-    return no("redirect", `${host} answered with a redirect (${res.status}); redirects aren't followed`);
-  }
+  const host = url.hostname;
   // a failed answer (401, 404, 416…) comes back as its status alone
   if (res.status >= 400) {
     res.cancel();
     return { status: res.status, headers: {}, body: nothing, cancel: () => {} };
   }
-  const type = okMediaType(res.headers["content-type"]);
+  const source = res.body[Symbol.asyncIterator]();
+  let head: Uint8Array | undefined;
+  let type = okMediaType(res.headers["content-type"]);
+  if (!type && unlabelled(res.headers["content-type"])) {
+    // a file sent as octet-stream: told by its first bytes
+    const n = await source.next();
+    head = n.done ? undefined : n.value;
+    type = head ? sniffMedia(head) : undefined;
+  }
   if (!type) {
     res.cancel();
     return no("unsupported", `${host} answered with ${res.headers["content-type"] ?? "no content type"}: only pictures, videos and recordings are shown`);
@@ -546,16 +595,22 @@ export async function pluginMedia(plugin: FetchPlugin, rawUrl: unknown, range: s
     if (v && !hasControlChar(v) && v.length < 200) out[k] = v;
   }
   let sent = 0;
-  const source = res.body;
+  const done = res;
   const body = (async function* () {
-    for await (const c of source) {
-      sent += c.length;
+    if (head) {
+      sent += head.length;
+      yield head;
+    }
+    for (;;) {
+      const n = await source.next();
+      if (n.done) return;
+      sent += n.value.length;
       if (sent > MEDIA.maxBytes) {
-        res.cancel();
+        done.cancel();
         return;
       }
-      yield c;
+      yield n.value;
     }
   })();
-  return { status: res.status === 206 ? 206 : 200, headers: out, body, cancel: () => (res.cancel(), ctl.abort()) };
+  return { status: res.status === 206 ? 206 : 200, headers: out, body, cancel: () => (done.cancel(), ctl.abort()) };
 }

@@ -96,7 +96,7 @@
 .rae-pdoc__rows .rae-pview__row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }
 
 /* links in ticket text: a rounded light-magenta badge with an "opens in your browser" mark */
-.rae-pdoc__md a[data-plugin-link] { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 8px; border: 1px solid var(--chakra-colors-pink-muted); border-radius: 999px; background: var(--chakra-colors-pink-subtle); color: var(--chakra-colors-pink-fg); font-size: 0.92em; line-height: 1.6; text-decoration: none; vertical-align: baseline; overflow-wrap: anywhere; }
+.rae-pdoc__md a[data-plugin-link] { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 8px; border: 1px solid var(--chakra-colors-pink-muted); border-radius: 6px; background: var(--chakra-colors-pink-subtle); color: var(--chakra-colors-pink-fg); font-size: 0.92em; line-height: 1.6; text-decoration: none; vertical-align: baseline; overflow-wrap: anywhere; }
 .rae-pdoc__md a[data-plugin-link]::after { content: ""; flex-shrink: 0; width: 0.85em; height: 0.85em; background: currentColor; -webkit-mask: var(--rae-ext-icon) center / contain no-repeat; mask: var(--rae-ext-icon) center / contain no-repeat; }
 .rae-pdoc__md a[data-plugin-link]:hover { text-decoration: none; background: var(--chakra-colors-pink-muted); }
 .rae-pdoc__md a[data-plugin-link]:focus-visible { outline: 1.5px solid var(--chakra-colors-pink-focus-ring, var(--chakra-colors-selection-ring)); outline-offset: 1px; }

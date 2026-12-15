@@ -94,6 +94,15 @@ export const linkHostsFor = (info: PluginInfo | undefined, st?: Record<string, S
 /** What a plugin's `net.fetch` may reach, checked on the page first: `network.hosts` + its saved site. */
 export const netHostsFor = (info: PluginInfo): string[] => [...(info.manifest?.network?.hosts ?? []), ...savedHostsOf(info.id)];
 
+/**
+ * Where the page loads a ticket's picture, video or recording: the app's /api/plugins/media, which adds the
+ * plugin's secret for that site (Bart 2026-12-15). Only the plugin's network hosts and saved site; else undefined.
+ */
+export function mediaSrcFor(info: PluginInfo, url: string): string | undefined {
+  if (!info.integrity || !allowedUrl(url, netHostsFor(info))) return undefined;
+  return `/api/plugins/media?${new URLSearchParams({ id: info.id, integrity: info.integrity, url })}`;
+}
+
 async function postJson(url: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

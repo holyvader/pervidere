@@ -144,6 +144,19 @@ describe("Linear: the ticket pins Status, Assignee, Priority, Author (owner feed
     expect(await pinned({ priority: 0, priorityLabel: "No priority", creator: { name: "Dana Kim" } })).toEqual(["Status: Todo", "Assignee: Unassigned", "Priority: No priority", "Author: Dana Kim"]);
     expect(await pinned({ priority: 0 })).toContain("Priority: No priority");
   });
+  test("design D: a set priority is a badge in its tone (Urgent/High danger, Medium warning, Low muted); No priority is plain", async () => {
+    const prio = async (issue: Record<string, unknown>) => {
+      const p = run({ issue });
+      await settle();
+      const doc = await p.open("ENG-1");
+      const f = (doc.fields as { label: string; badge?: boolean; tone?: string }[]).find((x) => x.label === "Priority")!;
+      return [f.badge ?? false, f.tone ?? null];
+    };
+    expect(await prio({ priority: 1, priorityLabel: "Urgent" })).toEqual([true, "danger"]);
+    expect(await prio({ priority: 3, priorityLabel: "Medium" })).toEqual([true, "warning"]);
+    expect(await prio({ priority: 4, priorityLabel: "Low" })).toEqual([true, "muted"]);
+    expect(await prio({ priority: 0 })).toEqual([false, null]);
+  });
   test("a set priority shows its label", async () => {
     expect(await pinned({ priority: 2, priorityLabel: "High" })).toContain("Priority: High");
   });

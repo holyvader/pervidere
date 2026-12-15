@@ -33,7 +33,8 @@ import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
-import { builtinPluginsDirFor, isPluginLink, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
+import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
+import { webUrl } from "@rae/schema/plugins";
 
 const { values } = parseArgs({
   options: {
@@ -296,8 +297,9 @@ async function api(req: Request, url: URL): Promise<Response> {
     // pull / merge request pages only: never hand arbitrary URLs (file:, other apps' schemes) to the OS
     // or the app's own dev server (Live preview's "Open in browser"): http(s) on this machine only
     const local = (url.protocol === "http:" || url.protocol === "https:") && ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname);
-    // …or a link an installed plugin may open (review A1: its `links` / `network.hosts`, https only)
-    if (!isRequestUrl(url.href) && !local && !isPluginLink(pluginsDir, url.href, pluginsCtx.secrets, builtinPluginsDir)) return json({ error: "Not a pull / merge request link" }, 400);
+    // …or any web link from a plugin's ticket text (Bart 2026-12-15: Jira / Linear content is trusted): http(s)
+    // without a user name or password, like the desktop window's own link handler
+    if (!isRequestUrl(url.href) && !local && !webUrl(url.href)) return json({ error: "Only web links open in the browser" }, 400);
     // no control characters or quotes in what goes to the OS (the URL is otherwise percent-encoded)
     // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
     if (/[\u0000-\u001f\u007f"]/.test(url.href)) return json({ error: "Invalid characters in the link" }, 400);
@@ -308,9 +310,15 @@ async function api(req: Request, url: URL): Promise<Response> {
         : process.platform === "win32"
           ? ["rundll32", "url.dll,FileProtocolHandler", url.href]
           : ["xdg-open", url.href];
-    const p = Bun.spawnSync(cmd, { stdout: "ignore", stderr: "pipe" });
-    if (p.exitCode !== 0) {
-      const err = p.stderr.toString().trim() || `exit ${p.exitCode}`;
+    // a missing opener (no xdg-open) throws: answer with the reason, never an error page
+    let err = "";
+    try {
+      const p = Bun.spawnSync(cmd, { stdout: "ignore", stderr: "pipe" });
+      if (p.exitCode !== 0) err = p.stderr.toString().trim() || `exit ${p.exitCode}`;
+    } catch (e) {
+      err = e instanceof Error ? e.message : String(e);
+    }
+    if (err) {
       log(`open failed: ${err}`);
       return json({ error: `Couldn't open the page: ${err}` }, 500);
     }
@@ -744,7 +752,25 @@ async function api(req: Request, url: URL): Promise<Response> {
         body = undefined;
       }
     }
-    const r = await pluginsApi(path.slice("/api/plugins".length), req.method, url.searchParams, pluginsCtx, req.headers.get("content-type") ?? "", body);
+    const r = await pluginsApi(path.slice("/api/plugins".length), req.method, url.searchParams, pluginsCtx, req.headers.get("content-type") ?? "", body, req.headers.get("range") ?? undefined);
+    // a ticket's picture, video or recording: streamed; it stops when the page stops reading
+    if (r.stream) {
+      const m = r.stream;
+      const it = m.body[Symbol.asyncIterator]();
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(c) {
+          try {
+            const n = await it.next();
+            if (n.done) c.close();
+            else c.enqueue(n.value);
+          } catch {
+            c.error(new Error("The connection broke"));
+          }
+        },
+        cancel: () => m.cancel(),
+      });
+      return new Response(stream, { status: m.status, headers: { ...m.headers, "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" } });
+    }
     // a failed plugin request keeps its reason (host + socket error, never headers or secrets) for the log users send
     if (req.method === "POST") log(`plugins ${path}: ${r.status}${r.status >= 500 && typeof (r.body as { error?: unknown })?.error === "string" ? ` ${(r.body as { error: string }).error}` : ""}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });

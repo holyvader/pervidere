@@ -30,6 +30,9 @@
 .rae-pfilter__group { padding: 6px 10px 2px; }
 .rae-pfilter__opt { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; font-size: calc(12.5px * var(--rae-text-scale, 1)); cursor: pointer; color: var(--chakra-colors-fg); }
 .rae-pfilter__opt[data-active] { background: var(--chakra-colors-bg-muted); }
+/* one line per option: a long project or status name ends in … (its full name is the tooltip) */
+.rae-pfilter__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-pfilter__group { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rae-pfilter__none { padding: 8px 10px; color: var(--chakra-colors-fg-subtle); font-size: calc(12px * var(--rae-text-scale, 1)); }
 
 /* the workspace: a layer over the kept main column */
@@ -59,10 +62,19 @@
 .rae-pdoc__fieldlink { color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); text-decoration: none; }
 .rae-pdoc__fieldlink:hover { text-decoration: underline; }
 .rae-pdoc__host { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); }
-.rae-pdoc__fields { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; margin: 14px 0 0; font-size: calc(13px * var(--rae-text-scale, 1)); }
-@media (min-width: 640px) { .rae-pdoc__fields { grid-template-columns: 96px 1fr 96px 1fr; } }
-.rae-pdoc__fields dt { color: var(--chakra-colors-fg-subtle); font-size: calc(12px * var(--rae-text-scale, 1)); align-self: center; }
-.rae-pdoc__fields dd { margin: 0; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+/* design D (Bart 2026-12-15): title and fields in a tinted band across the whole page; small uppercase labels over bold values */
+.rae-pdoc__band { --rae-band-bg: color-mix(in srgb, var(--chakra-colors-bg-muted) 65%, var(--chakra-colors-panel-bg, var(--chakra-colors-bg))); margin: -20px 0 0; padding: 20px 0 18px; border-image: linear-gradient(var(--rae-band-bg) 0 0) fill 0 / / 0 100vmax; box-shadow: 0 1px 0 100vmax var(--chakra-colors-border); clip-path: inset(0 -100vmax -1px); }
+@media (max-width: 600px) { .rae-pdoc__band { margin-top: -16px; padding-top: 16px; } }
+.rae-pdoc__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 20px; margin: 16px 0 0; font-size: calc(13px * var(--rae-text-scale, 1)); }
+.rae-pdoc__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rae-pdoc__fields dt { color: var(--chakra-colors-fg-subtle); font-size: calc(10.5px * var(--rae-text-scale, 1)); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.rae-pdoc__fields dd { margin: 0; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; font-weight: 600; }
+/* a priority: a small pill in its tone (like variant C, smaller); never blue, blue is selection */
+.rae-pdoc__badge { display: inline-flex; align-items: center; gap: 4px; height: calc(20px * var(--rae-text-scale, 1)); padding: 0 8px; border-radius: 999px; font-size: calc(11.5px * var(--rae-text-scale, 1)); font-weight: 600; line-height: 1; white-space: nowrap; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-emphasized, var(--chakra-colors-bg-muted)); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
+.rae-pdoc__badge[data-tone="danger"] { color: var(--chakra-colors-red-fg); background: var(--chakra-colors-red-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-red-muted); }
+.rae-pdoc__badge[data-tone="warning"] { color: var(--chakra-colors-orange-fg); background: var(--chakra-colors-orange-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-orange-muted); }
+.rae-pdoc__badge[data-tone="success"] { color: var(--chakra-colors-green-fg); background: var(--chakra-colors-green-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-green-muted); }
+.rae-pdoc__badge[data-tone="muted"] { color: var(--chakra-colors-fg-subtle); }
 .rae-pdoc__branch { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: calc(12.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
 .rae-pdoc__branch[data-current] { background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); padding: 6px 10px; border-radius: 8px; }
 .rae-pdoc__branch code { font-family: var(--chakra-fonts-mono); }
@@ -76,18 +88,8 @@
 .rae-pmd__img { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px dashed var(--chakra-colors-border); border-radius: 4px; color: var(--chakra-colors-fg-subtle); font-size: 0.9em; }
 .rae-pmd__url { color: var(--chakra-colors-fg-subtle); font-size: 0.9em; word-break: break-all; }
 
-/* ticket lists (Sub-tasks, linked issues) beside the description when the workspace is wide (Bart 2026-12-15) */
-.rae-pdoc__scroll { container-type: inline-size; container-name: rae-pdoc; }
-.rae-pdoc__grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "aside" "rest"; column-gap: 24px; }
-.rae-pdoc__main { grid-area: main; min-width: 0; }
-.rae-pdoc__aside { grid-area: aside; min-width: 0; }
-.rae-pdoc__rest { grid-area: rest; min-width: 0; }
-@container rae-pdoc (min-width: 900px) {
-  .rae-pdoc__col:has(.rae-pdoc__aside) { max-width: 1120px; }
-  .rae-pdoc__grid:has(.rae-pdoc__aside) { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); grid-template-areas: "main aside" "rest aside"; grid-template-rows: auto 1fr; }
-  .rae-pdoc__aside { align-self: start; position: sticky; top: 44px; padding-left: 24px; border-left: 1px solid var(--chakra-colors-border); }
-  .rae-pdoc__aside > .rae-pdoc__section:first-child { margin-top: 22px; }
-}
+/* the description, then Sub-tasks, linked issues and comments under it (Bart 2026-12-15: below, with a divider) */
+.rae-pdoc__grid { display: flex; flex-direction: column; min-width: 0; }
 /* roomier ticket rows inside a ticket than in the side list */
 .rae-pdoc__rows { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
 .rae-pdoc__rows .rae-pview__row { height: auto; min-height: calc(30px * var(--rae-text-scale, 1)); padding: 5px 8px; border-radius: 6px; }
@@ -101,10 +103,7 @@
 .rae-pdoc__md { --rae-ext-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6'/%3E%3Cpath d='M10 14 21 3'/%3E%3Cpath d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3C/svg%3E"); }
 /* a line between stacked sections (Description, Sub-tasks, Comments…) */
 .rae-pdoc__grid .rae-pdoc__section { padding-top: 18px; border-top: 1px solid var(--chakra-colors-border); }
-.rae-pdoc__main > .rae-pdoc__section:first-child { padding-top: 0; border-top: 0; }
-@container rae-pdoc (min-width: 900px) {
-  .rae-pdoc__aside > .rae-pdoc__section:first-child { padding-top: 0; border-top: 0; }
-}
+.rae-pdoc__grid > .rae-pdoc__section:first-child { padding-top: 0; border-top: 0; }
 
 /* design B (Bart 2026-12-15): section headers (a project, a status category) and two-line issue rows */
 .rae-pview__row[data-section] { height: calc(28px * var(--rae-text-scale, 1)); margin-top: -1px; background: var(--chakra-colors-bg-subtle); border-top: 1px solid var(--chakra-colors-border); border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--chakra-colors-fg-muted); }
@@ -115,3 +114,21 @@
 .rae-pview__status { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rae-pview__title2 { font-size: calc(13px * var(--rae-text-scale, 1)); line-height: 1.4; color: var(--chakra-colors-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .rae-pview__row[data-two]:hover .rae-pview__actions, .rae-pview__row[data-two][data-focused] .rae-pview__actions { display: inline-flex; }
+
+/* a ticket's files (Bart 2026-12-15): pictures as thumbnails, videos and recordings as tiles; a click previews them */
+.rae-pdoc__files { list-style: none; margin: 0; padding: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.rae-pdoc__file { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0 0 8px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-bg-subtle, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.rae-pdoc__file:hover { border-color: var(--chakra-colors-border-emphasized, var(--chakra-colors-border)); background: var(--chakra-colors-bg-muted); }
+.rae-pdoc__file:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: 1px; }
+.rae-pdoc__thumb { display: flex; align-items: center; justify-content: center; height: 96px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-subtle); overflow: hidden; }
+.rae-pdoc__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.rae-pdoc__fname { padding: 0 8px; font-size: calc(12.5px * var(--rae-text-scale, 1)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-pdoc__fmeta { padding: 0 8px; font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+/* a picture in ticket text: shown at its size up to the column, a click previews it */
+.rae-pdoc__md .rae-pmd__pic { display: block; max-width: 100%; margin: 6px 0; padding: 0; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg-muted); cursor: zoom-in; overflow: hidden; line-height: 0; }
+.rae-pdoc__md .rae-pmd__pic img { display: block; max-width: 100%; max-height: 420px; height: auto; }
+.rae-pdoc__md .rae-pmd__pic:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: 1px; }
+/* the preview: the file centred on a dark stage */
+.rae-pmedia { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; background: #0b0b0d; }
+.rae-pmedia img, .rae-pmedia video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.rae-pmedia audio { width: min(560px, 100%); }

@@ -1,12 +1,12 @@
-import { allowedUrl } from "@rae/schema/plugins";
+import { webUrl } from "@rae/schema/plugins";
 import MarkdownIt from "markdown-it";
 
 /*
  * Markdown from a plugin (design §15 "Markdown in plugin mode"): the preview's options (`html: false`,
  * linkify: raw HTML stays text), plus two rules. Images never load: each becomes a placeholder
- * "Image: <alt>" (a link to the image when its host passes the plugin's link rule). Links open in the
- * browser only when their host is in the plugin's `links` / `network.hosts` (A1); any other link is
- * plain text followed by its URL, never clickable. Unit-tested in test/pluginViews.test.ts.
+ * "Image: <alt>" (a link to the image). Every http(s) link opens in the browser (Bart 2026-12-15: the
+ * content of Jira / Linear is trusted); any other link (mailto:, file:, a user name in it) is plain text
+ * followed by its URL, never clickable. Unit-tested in test/pluginViews.test.ts.
  */
 
 const md = new MarkdownIt({ html: false, linkify: true });
@@ -16,12 +16,14 @@ md.renderer.rules.image = (tokens, i, _opts, env) => {
   const t = tokens[i]!;
   const alt = t.children?.map((c) => c.content).join("") || t.content;
   const label = esc(alt ? `Image: ${alt}` : "Image");
-  const url = allowedUrl(t.attrGet("src"), (env as { links?: readonly string[] } | undefined)?.links ?? []);
+  const url = webUrl(t.attrGet("src"));
+  // a picture on the plugin's own site is shown, loaded through the app (Bart 2026-12-15); a click previews it
+  const src = url ? (env as Env | undefined)?.media?.(url) : undefined;
+  if (url && src) return `<button type="button" class="rae-pmd__pic" data-plugin-media="${esc(url)}" data-name="${esc(alt || "Image")}" title="${esc(alt || "Image")}"><img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async"></button>`;
   return url ? `<a class="rae-pmd__img" href="${esc(url)}" data-plugin-link="" title="${esc(url)}">${label}</a>` : `<span class="rae-pmd__img">${label}</span>`;
 };
 
 md.core.ruler.push("plugin_links", (state) => {
-  const links = (state.env as { links: readonly string[] }).links ?? [];
   for (const block of state.tokens) {
     if (block.type !== "inline" || !block.children) continue;
     const kids = block.children;
@@ -30,7 +32,7 @@ md.core.ruler.push("plugin_links", (state) => {
       const t = kids[i]!;
       if (t.type === "link_open") {
         const href = String(t.attrGet("href") ?? "");
-        const url = allowedUrl(href, links);
+        const url = webUrl(href);
         open.push({ blocked: !url, href });
         if (url) {
           t.attrSet("href", url);
@@ -61,5 +63,9 @@ md.renderer.rules.plugin_url = (tokens, i) => {
   return href ? ` <span class="rae-pmd__url">${esc(href)}</span>` : "";
 };
 
-/** A plugin's markdown as HTML that loads nothing and links only to the plugin's own sites. */
-export const renderPluginMarkdown = (text: string, links: readonly string[]) => md.render(text, { links });
+type Env = { links: readonly string[]; media?: (url: string) => string | undefined };
+/**
+ * A plugin's markdown as HTML; its web links open in the browser. Pictures load only when `media` gives
+ * an address for them (the app's own, for the plugin's sites); everything else loads nothing.
+ */
+export const renderPluginMarkdown = (text: string, links: readonly string[], media?: (url: string) => string | undefined) => md.render(text, { links, media } satisfies Env);

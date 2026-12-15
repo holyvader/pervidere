@@ -116,7 +116,10 @@ function run(opts: Opts = {}) {
   return { states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, secretsChanged: () => onSecrets?.(), filter: (v: Record<string, string>) => onFilter!(v), open, last: () => states.at(-1)! };
 }
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
-const jqls = (calls: URL[]) => calls.filter((u) => u.pathname === "/rest/api/3/search/jql").map((u) => u.searchParams.get("jql"));
+const MINE = "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC";
+/** The list's searches (not the one that finds your projects). */
+const jqls = (calls: URL[]) => calls.filter((u) => u.pathname === "/rest/api/3/search/jql" && u.searchParams.get("jql") !== MINE).map((u) => u.searchParams.get("jql"));
+const mineCalls = (calls: URL[]) => calls.filter((u) => u.pathname === "/rest/api/3/search/jql" && u.searchParams.get("jql") === MINE);
 const labels = (rows: { label: string; badge?: string; children?: unknown[] }[]) => rows.map((r) => (r.badge ? `${r.label} · ${r.badge}` : r.label));
 const childLabels = (state: Record<string, any>) => state.rows.flatMap((g: { children?: { label: string; kicker?: string }[] }) => (g.children ?? []).map((c) => (c.kicker ? `${c.kicker} ${c.label}` : c.label)));
 const valueOf = (state: Record<string, any>, id: string) => state.filters?.find((f: { id: string }) => f.id === id)?.value;
@@ -132,7 +135,9 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     const p = run();
     await settle();
     expect(p.refused).toEqual([]);
-    expect(p.calls.map((u) => u.pathname).sort()).toEqual(["/rest/api/3/myself", "/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses", "/rest/api/3/project/search", "/rest/api/3/search/jql", "/rest/api/3/users/search"]);
+    expect(p.calls.map((u) => u.pathname).sort()).toEqual(["/rest/api/3/myself", "/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses", "/rest/api/3/search/jql", "/rest/api/3/search/jql", "/rest/api/3/users/search"]);
+    // your projects: one search for the issues assigned to you now or before, the project field only
+    expect(mineCalls(p.calls).map((u) => [u.searchParams.get("maxResults"), u.searchParams.get("fields")])).toEqual([["100", "project"]]);
     const search = p.calls.find((u) => u.pathname === "/rest/api/3/search/jql")!;
     expect(search.searchParams.get("jql")).toBe("assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC");
     expect(search.searchParams.get("maxResults")).toBe("50");
@@ -338,7 +343,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     await settle();
     const { raw, doc } = await p.open("ACME-101");
     expect(p.calls.slice(-2).map((u) => u.pathname + u.search)).toEqual([
-      "/rest/api/3/issue/ACME-101?fields=summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated",
+      "/rest/api/3/issue/ACME-101?fields=summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated,attachment",
       "/rest/api/3/issue/ACME-101/comment?orderBy=-created&maxResults=30",
     ]);
     expect(doc).toMatchObject({ title: "Fix login redirect", kicker: "ACME-101", url: "https://acme.atlassian.net/browse/ACME-101", crumbs: ["ACME", "ACME-101"], state: { label: "In Review", icon: "issues", tone: "warning" }, actions: ["branch", "thread"] });
@@ -355,30 +360,41 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
       ["Created", "2026-12-01T09:00:00.000+0100", false],
       ["Updated", "2026-12-14T10:00:00.000+0100", false],
     ]);
+    // design D (Bart): the priority is a small pill in its tone; nothing else is
+    expect(doc.fields.find((f) => f.label === "Priority")).toMatchObject({ badge: true, tone: "danger" });
+    expect(doc.fields.filter((f) => f.badge).map((f) => f.label)).toEqual(["Priority"]);
     expect(doc.fields.find((f) => f.label === "Due")!.kind).toBe("time");
     expect(doc.fields.find((f) => f.label === "Created")!.kind).toBe("time");
-    expect(raw.sections.map((s: { title: string }) => s.title)).toEqual(["Sub-tasks", "Comments"]);
-    expect(doc.sections[0]!.rows).toEqual([
+    expect(raw.sections.map((s: { title: string }) => s.title)).toEqual(["Attachments", "Sub-tasks", "Comments"]);
+    // Bart: the ticket's files; pictures, videos and recordings stream from the site itself (no redirect), the rest opens in the browser
+    expect(raw.sections[0].attachments.map((a: { name: string; kind: string; url: string }) => [a.name, a.kind, a.url.replace("https://acme.atlassian.net/rest/api/3/attachment/content/", "")])).toEqual([
+      ["screenshot.png", "image", "10001?redirect=false"],
+      ["flow.png", "image", "10002?redirect=false"],
+      ["repro.mp4", "video", "10003?redirect=false"],
+      ["call.m4a", "audio", "10004?redirect=false"],
+      ["server.log", "file", "10005"],
+    ]);
+    expect(doc.sections[1]!.rows).toEqual([
       { id: "ACME-102", label: "ACME-102 Keep ?next= on refresh", description: "To Do", icon: "circle", tone: "default" },
       { id: "ACME-103", label: "ACME-103 Test for an expired cookie", description: "Done", icon: "check", tone: "success" },
     ]);
-    expect(doc.sections[1]!.comments!.map((c) => [c.author, c.body])).toEqual([
+    expect(doc.sections[2]!.comments!.map((c) => [c.author, c.body])).toEqual([
       ["Dana Kim", "I can reproduce it on staging."],
       ["Bart Kowalski", "Probably the middleware drops next."],
       ["Eve Novak", "Linked a pull request."],
     ]);
-    expect(doc.sections[1]!.more).toBeUndefined();
+    expect(doc.sections[2]!.more).toBeUndefined();
   });
-  test("AC 34 the body: the link to evil.test renders as text, the site's link is a link, no image", async () => {
+  test("AC 34 the body: every web link is a link (Bart: ticket text is trusted), no image", async () => {
     const p = run();
     await settle();
     const { doc } = await p.open("ACME-101");
     const html = renderPluginMarkdown(doc.body!, p.links);
     expect(html).toContain('href="https://acme.atlassian.net/wiki/auth"');
-    expect(html).not.toContain('href="https://evil.test');
-    expect(html).toContain("https://evil.test/cdn");
+    expect(html).toContain('href="https://evil.test/cdn"');
     expect(html).not.toContain("<img");
-    expect(doc.body).toContain("_Attachment: screenshot.png_");
+    // the attached picture shows in place (Bart): its name over the site's own content address
+    expect(doc.body).toContain("![screenshot.png](https://acme.atlassian.net/rest/api/3/attachment/content/10001?redirect=false)");
   });
   test("AC 35 ACME-107: the last 30 comments, oldest first, then More comments in Jira", async () => {
     const p = run();
@@ -707,7 +723,7 @@ describe("Jira: projects and their statuses (owner feedback)", () => {
     await settle();
     expect(count(p, "/rest/api/3/project/10000/statuses")).toBe(2);
     // the projects too: the key change reused them, Refresh asked again
-    expect(count(p, "/rest/api/3/project/search")).toBe(2);
+    expect(mineCalls(p.calls).length).toBe(2);
     // and the people (the app allows 60 requests a minute)
     expect(count(p, "/rest/api/3/users/search")).toBe(2);
   });
@@ -729,8 +745,16 @@ describe("Jira: projects and their statuses (owner feedback)", () => {
     expect(valueOf(r.last(), "status")).toBe("open");
     for (const j of jqls(r.calls)) expect(j).not.toContain("project");
   });
+  test("Bart: only your projects (assigned now or before), never every project on the site", async () => {
+    const p = run();
+    await settle();
+    // Acme Web (your open issues) and Mobile (MOB-7 was yours); Operations… (never yours) is left out
+    expect(projectFilter(p.last()).options.map((o: { label: string }) => o.label)).toEqual(["Any project", "Acme Web", "Mobile"]);
+    expect(p.calls.some((u) => u.pathname === "/rest/api/3/project/search")).toBe(false);
+    expect(p.calls.some((u) => u.pathname === "/rest/api/3/project/10200/statuses")).toBe(false);
+  });
   test("refused (403) projects and statuses: both come from the loaded issues, no message", async () => {
-    const p = run({ override: (u) => (u.pathname.startsWith("/rest/api/3/project") ? res(403, { errorMessages: ["no"] }) : undefined) });
+    const p = run({ override: (u) => (u.pathname.startsWith("/rest/api/3/project") || u.searchParams.get("jql") === MINE ? res(403, { errorMessages: ["no"] }) : undefined) });
     await settle();
     expect(p.last().message).toBeUndefined();
     expect(projectFilter(p.last()).options.map((o: { label: string }) => o.label)).toEqual(["Any project", "Acme Web"]);

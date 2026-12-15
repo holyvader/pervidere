@@ -1,4 +1,5 @@
-import { FAKE_JIRA_ADDRESSES, fakeJira, readBasic } from "./fakeJira.ts";
+import { FAKE_JIRA_ADDRESSES, FAKE_JIRA_FILES, fakeJira, readBasic } from "./fakeJira.ts";
+import { byRange, fakePng } from "./fakeMedia.ts";
 import type { NetDeps, TransportRequest, TransportResponse } from "./pluginNet.ts";
 
 /*
@@ -14,6 +15,7 @@ export const fakeNetOn = (env: Record<string, string | undefined> = process.env)
 
 export const FAKE_ADDRESSES: Record<string, string[]> = {
   "api.linear.app": ["93.184.216.10"],
+  "uploads.linear.app": ["93.184.216.16"],
   "echo.test": ["93.184.216.11"],
   "hop.test": ["93.184.216.12"],
   "big.test": ["93.184.216.13"],
@@ -40,6 +42,8 @@ export interface FakeLogEntry {
   emailOk?: boolean;
   /** Jira: the search's JQL. */
   jql?: string;
+  /** A file's Range header, if any. */
+  range?: string;
 }
 
 /**
@@ -160,6 +164,18 @@ async function* once(text: string) {
 const reply = (status: number, headers: Record<string, string>, text: string): TransportResponse => ({ status, headers, body: once(text), cancel: () => {} });
 const json = (status: number, v: unknown, extra: Record<string, string> = {}) => reply(status, { "content-type": "application/json; charset=utf-8", "set-cookie": "session=fake", ...extra }, JSON.stringify(v));
 
+/** A fake file's bytes, made once: pictures in two colours, the rest a run of bytes of their size. */
+const fileBytes = new Map<string, Uint8Array>();
+function fakeFileBytes(id: string): Uint8Array {
+  let b = fileBytes.get(id);
+  if (!b) {
+    const f = FAKE_JIRA_FILES[id]!;
+    b = f.mimeType === "image/png" ? fakePng(480, 270, id === "10001" ? [91, 141, 239] : [231, 120, 170]) : f.mimeType === "text/plain" ? new TextEncoder().encode("x".repeat(f.size)) : new Uint8Array(f.size).fill(7);
+    fileBytes.set(id, b);
+  }
+  return b;
+}
+
 /** A fake world: `resolve` and `transport` for pluginFetch, its request log and the bytes `big.test` handed out. */
 export function fakeNet() {
   const log: FakeLogEntry[] = [];
@@ -170,6 +186,15 @@ export function fakeNet() {
       const { host } = req;
       const entry: FakeLogEntry = { host, method: req.method, path: req.url.pathname + req.url.search, headers: Object.keys(req.headers).sort(), userAgent: req.headers["user-agent"] };
       log.push(entry);
+      // Linear's uploads (pictures in issue text): the API key, as for the API
+      if (host === "uploads.linear.app") {
+        const key = req.headers.authorization;
+        entry.key = FAKE_LINEAR_KEYS[key ?? ""] ?? (key ? "other" : "none");
+        if (entry.key !== "test") return reply(401, { "content-type": "text/plain" }, "Unauthorized");
+        if (req.url.pathname !== "/fake/shot.png") return reply(404, { "content-type": "text/plain" }, "Not found");
+        const r = byRange(fakePng(480, 270, [120, 200, 140]), "image/png", req.headers.range);
+        return { status: r.status, headers: r.headers, body: (async function* () { yield r.body; })(), cancel: () => {} };
+      }
       if (host === "api.linear.app") {
         const key = req.headers.authorization;
         entry.key = FAKE_LINEAR_KEYS[key ?? ""] ?? (key ? "other" : "none");
@@ -200,6 +225,17 @@ export function fakeNet() {
             req.signal.addEventListener("abort", () => fail(new Error("aborted")), { once: true });
           });
         if (req.method !== "GET") return json(405, { errorMessages: ["Method not allowed"] });
+        // an attachment's bytes: by default a redirect to Jira's media service; ?redirect=false sends them itself
+        const file = /^\/rest\/api\/3\/attachment\/content\/([0-9]+)$/.exec(req.url.pathname);
+        if (file) {
+          entry.range = req.headers.range;
+          if (!((b.key === "test" || b.key === "nobrowse") && b.emailOk)) return json(401, { errorMessages: ["Client must be authenticated to access this resource."] });
+          const f = FAKE_JIRA_FILES[file[1]!];
+          if (!f) return json(404, { errorMessages: ["The attachment doesn't exist"] });
+          if (req.url.searchParams.get("redirect") !== "false") return reply(303, { location: `https://api.media.atlassian.com/file/${file[1]}/binary`, "content-type": "text/plain" }, "");
+          const r = byRange(fakeFileBytes(file[1]!), f.mimeType, req.headers.range);
+          return { status: r.status, headers: r.headers, body: (async function* () { yield r.body; })(), cancel: () => {} };
+        }
         const a = fakeJira(req.url.pathname, req.url.searchParams, b.key, b.emailOk);
         return json(a.status, a.body, a.headers ?? {});
       }

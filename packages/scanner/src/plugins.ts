@@ -3,7 +3,7 @@ import { closeSync, constants as fsc, existsSync, lstatSync, mkdirSync, openSync
 import { dirname, join, sep } from "node:path";
 import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
-import { NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, realResolve, realTransport } from "./pluginNet.ts";
+import { MEDIA, type MediaResult, NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, pluginMedia, realResolve, realTransport } from "./pluginNet.ts";
 import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@rae/schema/plugins";
 
 /*
@@ -489,7 +489,7 @@ export function isPluginLink(dir: string, href: string, secrets?: PluginSecrets,
   }
 }
 
-type Answer = { status: number; body: unknown };
+type Answer = { status: number; body: unknown; stream?: MediaResult };
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
 
 /** A code plugin's main as text, with the integrity computed in the same read (A14). */
@@ -648,6 +648,8 @@ export interface PluginsApiCtx extends PluginsCtx {
   secrets: PluginSecrets;
   net: NetDeps;
   limiter: NetLimiter;
+  /** Pictures, videos and recordings in tickets: their own, roomier limits (a video asks for many ranges). */
+  mediaLimiter?: NetLimiter;
   /** RAE_FAKE_NET=1: the fake world's request log. */
   fakeLog?: FakeLogEntry[];
   test?: { net?: true; keychain?: true };
@@ -658,7 +660,7 @@ export function pluginsContext(dir: string, dataDir: string, env: Record<string,
   const store = selectStore(env);
   const fake = fakeNetOn(env) ? fakeNet() : undefined;
   const test = { ...(fake ? { net: true as const } : {}), ...(store.backend === "fake" ? { keychain: true as const } : {}) };
-  return { dir, ...(builtinDir ? { builtinDir } : {}), secrets: new PluginSecrets(store, dataDir), net: fake?.deps ?? { resolve: realResolve, transport: realTransport() }, limiter: new NetLimiter(), fakeLog: fake?.log, ...(Object.keys(test).length ? { test } : {}) };
+  return { dir, ...(builtinDir ? { builtinDir } : {}), secrets: new PluginSecrets(store, dataDir), net: fake?.deps ?? { resolve: realResolve, transport: realTransport() }, limiter: new NetLimiter(), mediaLimiter: new NetLimiter(Date.now, MEDIA), fakeLog: fake?.log, ...(Object.keys(test).length ? { test } : {}) };
 }
 
 /** The body cap per route (A15 / §7.2): the servers read capped before parsing. */
@@ -686,7 +688,7 @@ const isAnswer = (x: unknown): x is Answer => !!x && typeof x === "object" && "s
  * Every /api/plugins route both servers serve: the v1 routes (`pluginsRequest`) and /fetch,
  * /secrets, /secrets/set, /secrets/delete, /fake-net/log. Answers `Cache-Control: no-store` (the servers add it).
  */
-export async function pluginsApi(sub: string, method: string | undefined, params: URLSearchParams, ctx: PluginsApiCtx, contentType = "", body?: unknown): Promise<Answer> {
+export async function pluginsApi(sub: string, method: string | undefined, params: URLSearchParams, ctx: PluginsApiCtx, contentType = "", body?: unknown, range?: string): Promise<Answer> {
   const post = () => {
     if (method !== "POST") return fail(405, "POST only");
     if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
@@ -716,6 +718,35 @@ export async function pluginsApi(sub: string, method: string | undefined, params
       return netFail("network", (e as Error).message.slice(0, 200));
     } finally {
       slot.done();
+    }
+  }
+  // A ticket's picture, video or recording (Bart 2026-12-15), for <img> / <video> / <audio> in the page:
+  // GET ?id&integrity&url, streamed (`stream`), with the plugin's secret for that host added here.
+  if (sub === "/media") {
+    if (method !== "GET") return fail(405, "GET only");
+    const p = pluginFor(ctx, params.get("id"), params.get("integrity"), true);
+    if (isAnswer(p)) return p;
+    if (!(p.m.permissions ?? []).includes("network")) return netFail("denied", "The plugin doesn't have the network permission");
+    const limiter = (ctx.mediaLimiter ??= new NetLimiter(Date.now, MEDIA));
+    const slot = limiter.take(p.info.id);
+    if ("busy" in slot) return netFail("busy", slot.busy);
+    try {
+      const savedHosts = ctx.secrets.savedHosts(p.info.id, p.m);
+      const m = await pluginMedia({ id: p.info.id, manifest: p.m, savedHosts }, params.get("url"), range, ctx.net, (decl) => ctx.secrets.valueForRequest(p.info.id, decl, p.m, savedHosts[decl.id]));
+      // the slot is the request's until its bytes are sent (or the page stops reading)
+      const body = m.body;
+      const freed = (async function* () {
+        try {
+          yield* body;
+        } finally {
+          slot.done();
+        }
+      })();
+      return { status: m.status, body: null, stream: { ...m, body: freed, cancel: () => (m.cancel(), slot.done()) } };
+    } catch (e) {
+      slot.done();
+      if (e instanceof NetError) return netFail(e.code, e.message);
+      return netFail("network", (e as Error).message.slice(0, 200));
     }
   }
   if (sub === "/secrets") {

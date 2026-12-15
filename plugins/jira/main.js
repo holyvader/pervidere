@@ -8,7 +8,7 @@
 const VIEW = "issues";
 const SECRET = "api-token";
 const LIST_FIELDS = "summary,status,issuetype,priority,project,assignee,reporter";
-const ISSUE_FIELDS = "summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated";
+const ISSUE_FIELDS = "summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated,attachment";
 /** Jira's three status categories, in the list's order (A13, J7, J11), with their ids (JQL takes the id: any site language). */
 const CATS = {
   indeterminate: { name: "In Progress", icon: "issues", tone: "warning", id: 4 },
@@ -43,7 +43,7 @@ const ACCOUNT_RE = /^[A-Za-z0-9:_-]{1,128}$/;
 let values = { ...DEFAULTS };
 let people = [];
 let peopleKnown = false;
-/** Projects to filter by: `{ id, key, name }` from GET /rest/api/3/project/search plus those on loaded issues. */
+/** Projects to filter by: `{ id, key, name }` of the issues assigned to you (MINE_JQL), plus the chosen one. */
 let projects = [];
 /** The projects of the issues last loaded, in list order: their statuses come first. */
 let issueProjects = [];
@@ -63,7 +63,7 @@ let queued = null;
  */
 const statusCache = new Map();
 const STATUS_TTL = 10 * 60_000;
-/** site → its projects (GET /rest/api/3/project/search) and its people (users/search) and when, reused the same way. */
+/** site → your projects (MINE_JQL) and its people (users/search) and when, reused the same way. */
 const projectCache = new Map();
 const peopleCache = new Map();
 let last = { rows: [] };
@@ -121,7 +121,16 @@ function jqlOf(v) {
   if (bounded) c.push("updated >= -365d");
   return { jql: `${c.join(" AND ")} ORDER BY updated DESC`, bounded };
 }
+/**
+ * Your projects: those of the issues assigned to you now or before, updated in the last year (Jira has no
+ * "my projects" call; project/search lists every project you may browse). 100 issues, the project field only.
+ */
+const MINE_JQL = "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC";
+const minePath = () => `/rest/api/3/search/jql?jql=${encodeURIComponent(MINE_JQL)}&maxResults=100&fields=project`;
 const searchPath = (jql) => `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=50&fields=${LIST_FIELDS}`;
+
+/** Highest/High/Blocker/Critical → danger, Medium → warning, Low/Lowest/Trivial → muted, others → default. */
+const priorityTone = (name) => (/highest|blocker|critical|urgent|high/i.test(name) ? "danger" : /medium|major|normal/i.test(name) ? "warning" : /low|minor|trivial/i.test(name) ? "muted" : "default");
 
 /** `p:<id>` → the project id, if safe. */
 const projectOf = (x) => (typeof x === "string" && x.startsWith("p:") && PROJECT_ID_RE.test(x.slice(2)) ? x.slice(2) : null);
@@ -192,16 +201,24 @@ function statusOptions(project) {
   return [...fixed, ...out];
 }
 
-/** Projects to filter by: the site's (≤ 50, by name) and those on loaded issues. A full refresh rebuilds. */
+/**
+ * Projects to filter by: yours (`listed`, from MINE_JQL), and the chosen project so the chip keeps its name.
+ * Projects on the loaded issues stand in only when your projects are unknown (the search was refused).
+ * A full refresh rebuilds.
+ */
 function mergeProjects(listed, issues, fresh) {
-  const by = new Map(fresh ? [] : projects.map((p) => [p.id, p]));
+  const chosen = projectOf(values.project);
+  const by = new Map(fresh ? [] : projects.filter((p) => !listed || p.id === chosen).map((p) => [p.id, p]));
   const add = (p) => {
     if (!isObj(p) || typeof p.name !== "string" || !p.name.trim()) return;
     const id = typeof p.id === "number" ? String(p.id) : p.id;
     if (typeof id === "string" && PROJECT_ID_RE.test(id)) by.set(id, { id, key: typeof p.key === "string" ? p.key : "", name: p.name.trim() });
   };
   for (const p of listed || []) add(p);
-  for (const i of issues || []) add(i.fields && i.fields.project);
+  for (const i of issues || []) {
+    const p = i.fields && i.fields.project;
+    if (!listed || (p && String(p.id) === chosen)) add(p);
+  }
   projects = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 100);
   issueProjects = [...new Set((issues || []).map((i) => i.fields && i.fields.project && String(i.fields.project.id)).filter((id) => id && PROJECT_ID_RE.test(id)))];
   if (fresh) seenStatuses.clear();
@@ -401,7 +418,7 @@ async function refresh(full, again = false) {
     // 60 a minute), one request at a time after the search: on start, a new site and the Refresh command
     const pc = projectCache.get(from);
     const fresh = all && (again || !pc || Date.now() - pc.at > STATUS_TTL);
-    const pr = fresh ? await get("/rest/api/3/project/search?maxResults=50&orderBy=name") : null;
+    const pr = fresh ? await get(minePath()) : null;
     if (site !== from) return void (queued = { full: true, again });
     if (asked !== JSON.stringify(values) && queued) return void (queued = { full: true, again });
     const issues = (Array.isArray(found.body.issues) ? found.body.issues : []).filter((i) => i && typeof i.key === "string" && KEY_RE.test(i.key) && i.fields && typeof i.fields === "object");
@@ -410,10 +427,11 @@ async function refresh(full, again = false) {
     if (ok) peopleCache.set(from, { at: Date.now(), list: listed.body.slice(0, 200) });
     mergePeople(ok ? listed.body : !askPeople && uc ? uc.list : [], issues, all);
     if (all) peopleKnown = true;
-    // projects/search may be refused or empty: the projects then come from the issues
-    const prOk = pr && !pr.fail && pr.res.status === 200 && isObj(pr.body) && Array.isArray(pr.body.values);
-    if (prOk) projectCache.set(from, { at: Date.now(), list: pr.body.values.slice(0, 50) });
-    mergeProjects(prOk ? pr.body.values.slice(0, 50) : pc && !fresh ? pc.list : [], issues, all);
+    // your projects: those of your issues; if Jira refuses the search, the projects on the list stand in
+    const prOk = pr && !pr.fail && pr.res.status === 200 && isObj(pr.body) && Array.isArray(pr.body.issues);
+    const yours = prOk ? pr.body.issues.slice(0, 100).map((i) => isObj(i) && isObj(i.fields) && i.fields.project).filter(isObj) : null;
+    if (yours) projectCache.set(from, { at: Date.now(), list: yours });
+    mergeProjects(yours || (pc && !fresh ? pc.list : null), issues, all);
     // the statuses: the chosen project's, else the first projects' (STATUS_PROJECTS), each cached ten minutes
     const chosen = projectOf(values.project);
     for (const pid of chosen ? [chosen] : statusProjects().map((p) => p.id)) {
@@ -635,8 +653,13 @@ function block(n, d) {
         .map((m) => block(m, d + 1))
         .filter(Boolean)
         .join("\n");
-    case "media":
-      return `_Attachment: ${esc((isObj(n.attrs) && (n.attrs.alt || n.attrs.name)) || "file")}_`;
+    case "media": {
+      const name = (isObj(n.attrs) && (n.attrs.alt || n.attrs.name)) || "file";
+      // a picture attached to the ticket shows in place (Bart 2026-12-15); the app loads it with your token
+      const file = typeof name === "string" ? inlineFiles.get(name) : undefined;
+      if (file && file.kind === "image") return `![${esc(name)}](${file.url})`;
+      return `_Attachment: ${esc(name)}_`;
+    }
     case "blockCard":
     case "embedCard":
       return link("", a.url);
@@ -684,6 +707,33 @@ function markdownOf(doc, key) {
 
 // ── A ticket (design §6) ─────────────────────────────────────────────────────────────────────────
 
+/** The ticket's files by name while its text is turned into Markdown (ADF names a picture by its file name). */
+let inlineFiles = new Map();
+const ATTACHMENT_ID_RE = /^[0-9]{1,18}$/;
+/** What the app does with a file: shows pictures, plays videos and recordings, opens the rest in the browser. */
+const kindOf = (mime) => (/^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(mime) ? "image" : /^video\//i.test(mime) ? "video" : /^audio\//i.test(mime) ? "audio" : "file");
+/** `fn` with the ticket's files known to the ADF → Markdown step (pictures show in place). */
+function withFiles(files, fn) {
+  inlineFiles = new Map(files.map((x) => [x.name, x]));
+  try {
+    return fn();
+  } finally {
+    inlineFiles = new Map();
+  }
+}
+/** A ticket's attachments (≤ 50): the app streams pictures, videos and recordings straight from the site (no redirect). */
+function filesOf(list, at) {
+  return (Array.isArray(list) ? list : [])
+    .filter((a) => isObj(a) && typeof a.id === "string" && ATTACHMENT_ID_RE.test(a.id) && typeof a.filename === "string" && a.filename)
+    .slice(0, 50)
+    .map((a) => {
+      const kind = kindOf(typeof a.mimeType === "string" ? a.mimeType : "");
+      // ?redirect=false: Jira sends the bytes itself instead of a redirect to its media service (the app follows none)
+      const url = `https://${at}/rest/api/3/attachment/content/${a.id}${kind === "file" ? "" : "?redirect=false"}`;
+      return { name: a.filename.slice(0, 120), url, kind, ...(typeof a.size === "number" && a.size > 0 ? { size: a.size } : {}) };
+    });
+}
+
 const ok2xx = (r) => r && !r.fail && r.res.status >= 200 && r.res.status < 300 && isObj(r.body);
 
 async function open(key) {
@@ -697,13 +747,16 @@ async function open(key) {
   const f = r.body.fields || {};
   // the URLs of the site that answered; only the current site's issues are remembered
   const url = browse(key, at);
-  const body = markdownOf(f.description, key);
+  const files = filesOf(f.attachment, at);
+  const body = withFiles(files, () => markdownOf(f.description, key));
   if (site === at) known.set(key, { key, summary: f.summary || "", url, description: body });
   const l = look(f.status);
   const statusName = (f.status && f.status.name) || l.name;
   const fields = [{ label: "Status", value: statusName, icon: l.icon, tone: l.tone, pin: true }];
   fields.push(f.assignee && f.assignee.displayName ? { label: "Assignee", kind: "person", value: f.assignee.displayName, pin: true } : { label: "Assignee", value: "Unassigned", pin: true });
-  fields.push({ label: "Priority", value: (f.priority && f.priority.name) || "No priority", pin: true });
+  // the priority as a small pill in its tone (Bart, design D); names are a site's own, so read them loosely
+  const prio = f.priority && typeof f.priority.name === "string" ? f.priority.name : "";
+  fields.push(prio ? { label: "Priority", value: prio, badge: true, tone: priorityTone(prio), pin: true } : { label: "Priority", value: "No priority", pin: true });
   if (f.reporter && f.reporter.displayName) fields.push({ label: "Author", kind: "person", value: f.reporter.displayName, pin: true });
   if (f.issuetype && f.issuetype.name) fields.push({ label: "Type", value: f.issuetype.name });
   const labels = list(f.labels).filter((x) => typeof x === "string" && x);
@@ -720,6 +773,7 @@ async function open(key) {
   if (typeof f.created === "string") fields.push({ label: "Created", kind: "time", value: f.created });
   if (typeof f.updated === "string") fields.push({ label: "Updated", kind: "time", value: f.updated });
   const sections = [];
+  if (files.length) sections.push({ title: "Attachments", attachments: files });
   const subs = list(f.subtasks).filter((s) => isObj(s) && typeof s.key === "string" && KEY_RE.test(s.key));
   if (subs.length)
     sections.push({
@@ -733,7 +787,7 @@ async function open(key) {
     // newest first from Jira (the last 30), shown oldest first (A9)
     const list30 = c.body.comments.slice(0, 30).filter(isObj).reverse();
     const total = Number(c.body.total) || list30.length;
-    if (list30.length) sections.push({ title: "Comments", comments: list30.map((x) => ({ author: (x.author && x.author.displayName) || "Someone", time: typeof x.created === "string" ? x.created : "", body: markdownOf(x.body, key) })), ...(total > list30.length ? { more: { label: "More comments in Jira", url } } : {}) });
+    if (list30.length) sections.push({ title: "Comments", comments: list30.map((x) => ({ author: (x.author && x.author.displayName) || "Someone", time: typeof x.created === "string" ? x.created : "", body: withFiles(files, () => markdownOf(x.body, key)) })), ...(total > list30.length ? { more: { label: "More comments in Jira", url } } : {}) });
   } else sections.push({ title: "Comments", rows: [], more: { label: "Comments in Jira", url } });
   const project = f.project && typeof f.project.key === "string" ? f.project.key : key.split("-")[0];
   return { title: f.summary || key, kicker: key, url, icon: l.icon, tone: l.tone, state: { label: statusName, icon: l.icon, tone: l.tone }, crumbs: [project, key], fields: fields.slice(0, 12), body, sections, actions: ["branch", "thread"] };

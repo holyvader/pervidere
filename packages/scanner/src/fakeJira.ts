@@ -66,11 +66,17 @@ export const FAKE_JIRA_STATUSES: FakeStatus[] = [
   S("10012", "Done", "done", "10100"),
   S("10001", "Done", "done"),
 ];
-/** The site's projects: Acme Web (company-managed: the site's shared statuses) and Mobile (team-managed: its own). */
+/**
+ * The site's projects: Acme Web (company-managed: the site's shared statuses), Mobile (team-managed: its own;
+ * Bart once had MOB-7) and a long-named project Bart never worked in (the Project filter must leave it out).
+ */
 export const FAKE_JIRA_PROJECTS = [
   { id: "10000", key: "ACME", name: "Acme Web", style: "classic" },
   { id: "10100", key: "MOB", name: "Mobile", style: "next-gen" },
+  { id: "10200", key: "OPS", name: "Operations and internal tooling for the platform team", style: "classic" },
 ];
+const ACME = { id: "10000", key: "ACME", name: "Acme Web" };
+const MOB = { id: "10100", key: "MOB", name: "Mobile" };
 /** GET /rest/api/3/project/{id}/statuses: per issue type, the statuses of the project's workflow. */
 const projectStatuses = (id: string) => {
   const own = FAKE_JIRA_STATUSES.filter((x) => (id === "10000" ? !x.scope : x.scope?.project.id === id));
@@ -184,7 +190,21 @@ interface FakeIssue {
   commentTotal?: number;
   /** Never in a search (an epic on another board): opened only from its children's Parent link. */
   unlisted?: boolean;
+  /** Its project; Acme Web when not given. */
+  project?: typeof ACME;
+  /** Bart was its assignee once (JQL `assignee was currentUser()`); only that search sees it. */
+  wasMine?: boolean;
+  /** Files on it (ids in FAKE_JIRA_FILES). */
+  attachments?: string[];
 }
+/** The site's attachments: two pictures (screenshot.png is also in ACME-101's text), a video, a recording and a log. */
+export const FAKE_JIRA_FILES: Record<string, { filename: string; mimeType: string; size: number }> = {
+  "10001": { filename: "screenshot.png", mimeType: "image/png", size: 48211 },
+  "10002": { filename: "flow.png", mimeType: "image/png", size: 36120 },
+  "10003": { filename: "repro.mp4", mimeType: "video/mp4", size: 262144 },
+  "10004": { filename: "call.m4a", mimeType: "audio/mp4", size: 65536 },
+  "10005": { filename: "server.log", mimeType: "text/plain", size: 120 },
+};
 const para = (text: string) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ author: i % 2 ? BART : DANA, created: new Date(Date.parse("2026-11-01T09:00:00.000Z") + i * 3600_000).toISOString().replace("Z", "+0000"), text: `Comment ${i + 1}` }));
 export const FAKE_JIRA_ISSUES: FakeIssue[] = [
@@ -200,6 +220,7 @@ export const FAKE_JIRA_ISSUES: FakeIssue[] = [
     description: FAKE_JIRA_ADF,
     parent: "ACME-90",
     subtasks: ["ACME-102", "ACME-103"],
+    attachments: ["10001", "10002", "10003", "10004", "10005"],
     labels: ["auth", "regression"],
     components: ["Web", "Login"],
     duedate: "2026-12-19",
@@ -215,6 +236,7 @@ export const FAKE_JIRA_ISSUES: FakeIssue[] = [
   { key: "ACME-120", summary: "Old login page", status: status("Done", "done"), assignee: BART, reporter: DANA, priority: "Medium", issuetype: "Task", updated: "2026-11-01T09:00:00.000+0100", description: para("Done long ago.") },
   { key: "ACME-130", summary: "Nobody owns this", status: status("To Do", "new"), reporter: DANA, priority: "Low", issuetype: "Task", updated: "2026-12-10T09:00:00.000+0100", description: para("Unassigned.") },
   { key: "ACME-90", summary: "Sign-in rework", status: status("In Progress", "indeterminate"), assignee: DANA, reporter: DANA, priority: "High", issuetype: "Epic", updated: "2026-12-01T09:00:00.000+0100", description: para("Everything about signing in."), subtasks: [], unlisted: true },
+  { key: "MOB-7", summary: "Offline sync", status: status("Done", "done"), assignee: DANA, reporter: DANA, issuetype: "Task", updated: "2026-12-05T09:00:00.000+0100", description: null, project: MOB, wasMine: true, unlisted: true },
   { key: "ACME-102", summary: "Keep ?next= on refresh", status: status("To Do", "new"), assignee: EVE, reporter: BART, priority: "Medium", issuetype: "Sub-task", updated: "2026-12-09T09:00:00.000+0100", description: null, parent: "ACME-101" },
   { key: "ACME-103", summary: "Test for an expired cookie", status: status("Done", "done"), assignee: EVE, reporter: BART, priority: "Medium", issuetype: "Sub-task", updated: "2026-12-08T09:00:00.000+0100", description: null, parent: "ACME-101" },
 ];
@@ -232,6 +254,7 @@ function clause(c: string): Clause | undefined {
     const id = m && ACCOUNT.exec(m[1]!)?.[1];
     return id ? (i) => i[field]?.accountId === id : undefined;
   };
+  if (c === "assignee was currentUser()") return (i) => i.assignee?.accountId === ME.accountId || !!i.wasMine;
   if (c.startsWith("assignee ")) return who("assignee", c.slice(9));
   if (c.startsWith("reporter ")) return who("reporter", c.slice(9));
   if (c === "statusCategory != Done") return (i) => i.status.statusCategory.key !== "done";
@@ -246,9 +269,9 @@ function clause(c: string): Clause | undefined {
   const some = /^status in \(([0-9]{1,18}(?:, [0-9]{1,18})*)\)$/.exec(c);
   if (some) return (i) => some[1]!.split(", ").includes(i.status.id);
   if (c === "updated >= -365d") return () => true;
-  // every listed issue is in Acme Web (10000); Mobile (10100) has none
+  // every listed issue is in Acme Web (10000); Mobile (10100) has only MOB-7, which no list shows
   const proj = /^project = ([0-9]{1,18})$/.exec(c);
-  if (proj) return () => proj[1] === "10000";
+  if (proj) return (i) => (i.project ?? ACME).id === proj[1];
   return undefined;
 }
 /** The issues a JQL selects, or Jira's 400 message (an unknown clause, or nothing before ORDER BY: unbounded). */
@@ -259,7 +282,9 @@ export function fakeJql(jql: string): { issues: FakeIssue[] } | { error: string 
   const clauses = m[1]!.split(" AND ").map((c) => [c, clause(c)] as const);
   const bad = clauses.find(([, f]) => !f);
   if (bad) return { error: `Error in the JQL Query: '${bad[0].slice(0, 60)}' isn't understood.` };
-  const sel = FAKE_JIRA_ISSUES.filter((i) => !i.unlisted && (!i.parent || i.parent === "ACME-90")).filter((i) => clauses.every(([, f]) => f!(i)));
+  // the projects search (`assignee was …`) also sees the issues kept out of the lists
+  const was = clauses.some(([c]) => c === "assignee was currentUser()");
+  const sel = FAKE_JIRA_ISSUES.filter((i) => (was ? !i.unlisted || i.wasMine : !i.unlisted && (!i.parent || i.parent === "ACME-90"))).filter((i) => clauses.every(([, f]) => f!(i)));
   return { issues: sel.sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated)) };
 }
 
@@ -270,7 +295,7 @@ const fieldsOf = (i: FakeIssue, want: Set<string>) => {
     status: i.status,
     issuetype: { name: i.issuetype },
     priority: priority(i.priority),
-    project: { id: "10000", key: "ACME", name: "Acme Web" },
+    project: i.project ?? ACME,
     assignee: person(i.assignee),
     reporter: person(i.reporter),
     description: i.description,
@@ -279,6 +304,7 @@ const fieldsOf = (i: FakeIssue, want: Set<string>) => {
     duedate: i.duedate ?? null,
     // Jira sends the parent's summary, status, priority and issue type with it
     parent: i.parent ? { id: `id-${i.parent}`, key: i.parent, fields: { summary: issueByKey(i.parent)?.summary, status: issueByKey(i.parent)?.status, issuetype: { name: issueByKey(i.parent)?.issuetype } } } : undefined,
+    attachment: (i.attachments ?? []).map((id) => ({ id, filename: FAKE_JIRA_FILES[id]!.filename, mimeType: FAKE_JIRA_FILES[id]!.mimeType, size: FAKE_JIRA_FILES[id]!.size, content: `https://acme.atlassian.net/rest/api/3/attachment/content/${id}` })),
     subtasks: (i.subtasks ?? []).map((k) => ({ key: k, fields: { summary: issueByKey(k)!.summary, status: issueByKey(k)!.status } })),
     created: "2026-12-01T09:00:00.000+0100",
     updated: i.updated,

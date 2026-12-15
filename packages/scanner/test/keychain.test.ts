@@ -75,7 +75,7 @@ describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
     const ix = readFileSync(join(root, "plugin-secrets.json"), "utf8");
     expect(ix).not.toContain("lin_api_test");
     expect(JSON.stringify(g.body)).not.toContain("lin_api_test");
-    expect(JSON.parse(ix)).toEqual({ "linear/api-key": { hosts: ["api.linear.app"], header: "Authorization", format: "{secret}" } });
+    expect(JSON.parse(ix)).toEqual({ "linear/api-key": { hosts: ["api.linear.app", "uploads.linear.app"], header: "Authorization", format: "{secret}" } });
     expect(statSync(join(root, "plugin-secrets.json")).mode & 0o777).toBe(0o600);
   });
   test("F3.2 bad values, undeclared names, wrong integrity", async () => {

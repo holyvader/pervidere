@@ -10,6 +10,7 @@ import { DebugPanel } from "../debug/DebugPanel.tsx";
 import { useDebugger } from "../../lib/debugger.ts";
 import { ResultsPanel } from "../views/CodeView.tsx";
 import "./panel.css";
+import { openMenu } from "../menus/menuHost.ts";
 
 const TABS: { tab: PanelTab; label: string }[] = [
   { tab: "problems", label: "Problems" },
@@ -64,7 +65,20 @@ export function BottomPanel() {
       <header className="rae-bpanel__bar">
         <div role="tablist" aria-label="Panel" className="rae-bpanel__tabs">
           {TABS.map(({ tab: t, label }) => (
-            <button key={t} type="button" role="tab" aria-selected={t === tab} className="rae-bpanel__tab" onClick={() => pick(t)}>
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={t === tab}
+              className="rae-bpanel__tab"
+              onClick={() => pick(t)}
+              onContextMenu={(e) =>
+                openMenu(e, [
+                  { type: "item", value: "show", label: "Show", disabled: t === tab, onSelect: () => pick(t) },
+                  { type: "item", value: "close", label: "Close the panel", hint: keyHint("panel"), onSelect: hidePanel },
+                ])
+              }
+            >
               {label}
               {count(t) !== undefined && <span className="rae-bpanel__count">{count(t)}</span>}
               {t === "debug" && paused && <span className="rae-bpanel__count rae-bpanel__count--paused">paused</span>}

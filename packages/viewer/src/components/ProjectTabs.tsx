@@ -9,6 +9,9 @@ import { textHash } from "../lib/textHash.ts";
 import { useExplorer } from "../store.ts";
 import "./tabs.css";
 import { useWheelScrollX } from "../lib/wheelScroll.ts";
+import { groups } from "./menus/elementMenu.tsx";
+import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
+import { openMenu } from "./menus/menuHost.ts";
 
 
 /** Projects with a script running (A7: one GET per open project every 5 s, only while two or more are open). */
@@ -135,6 +138,23 @@ export function ProjectTabs({ switcher }: { switcher: React.ReactNode }) {
                 onClick={() => void switchTo(root)}
                 onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), void switchTo(root))}
                 onAuxClick={(e) => e.button === 1 && askClose(root)}
+                onContextMenu={(e) => {
+                  const i = order.indexOf(root);
+                  openMenu(
+                    e,
+                    groups(
+                      selected ? [] : [{ type: "item", value: "open", label: "Switch to it", onSelect: () => void switchTo(root) }],
+                      [
+                        { type: "item", value: "close", label: "Close", onSelect: () => askClose(root) },
+                        { type: "item", value: "close-others", label: "Close others", disabled: order.length < 2, onSelect: () => order.filter((r) => r !== root).forEach(askClose) },
+                        { type: "item", value: "close-right", label: "Close to the right", disabled: i === order.length - 1, onSelect: () => order.slice(i + 1).forEach(askClose) },
+                        { type: "item", value: "close-all", label: "Close all", onSelect: () => [...order].forEach(askClose) },
+                      ],
+                      [pathCopySubmenu(root, { root }), ...revealEntries(root)],
+                    ),
+                    name,
+                  );
+                }}
               >
                 <Box as="span" color="fg.subtle" display="inline-flex">
                   {ws ? <IconBranch size={14} /> : <IconFolder size={14} />}

@@ -25,9 +25,9 @@ export function DiffCode({ tokens, text }: { tokens?: TokLine; text: string }) {
 }
 
 /** One line of an inline diff (inside `.rae-cdiff[data-mode="inline"]`): base and head line numbers, the sign, the code. */
-export function InlineRow({ line: l, coloured }: { line: DiffLine; coloured: Coloured }) {
+export function InlineRow({ line: l, coloured, mark }: { line: DiffLine; coloured: Coloured; mark?: boolean }) {
   return (
-    <tr data-type={l.type}>
+    <tr data-type={l.type} data-mark={mark || undefined}>
       <td className="rae-cdiff__num">{l.type !== "add" ? l.a : ""}</td>
       <td className="rae-cdiff__num">{l.type !== "del" ? l.b : ""}</td>
       <td className="rae-cdiff__sign">{l.type === "add" ? "+" : l.type === "del" ? "−" : ""}</td>

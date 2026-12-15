@@ -152,7 +152,13 @@ e2e/writers.ts          parallel writers: a worktree per branch, merged back, th
   the dialog, never switches the main view, and never opens the Code view or changes the main
   diagram's selection, unless the user asked for that. Example: in the Show all changes dialog
   (components/git/ChangesModal.tsx), clicking an added / changed element in its Call tree, Render
-  tree or Diagram picks it in the dialog's own changed-files tree and narrows the views to it.
+  tree or Diagram picks it in the dialog's own changed-files tree and focuses the views on it.
+- A pick **focuses**, it doesn't filter: the views keep showing everything and go to the pick (zoom to
+  it and dim the rest, scroll to its rows / its diff). Cutting a view down to one item is an explicit
+  toggle ("Only the pick"); a diagram of one lonely card is never the default (Bart, 2026-12-15).
+- A context with picks has its **own Back / Forward** (buttons, ⌘[ / ⌘], Alt+← / →, the mouse's
+  buttons), caught in the capture phase while it's open so the main window's history
+  (lib/selectionHistory.ts) never moves behind it (ChangesModal.tsx `useOwnHistoryKeys`; the history itself in lib/allChanges.ts).
 - Leaving the context (an "Open in Code" or "Show on the diagram" jump) is a separate, explicit action
   with its own control, never what a plain click does.
 

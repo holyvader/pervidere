@@ -18,6 +18,20 @@ export interface ChangedLines {
   touched: Set<number>;
   /** The whole file is new. */
   all?: boolean;
+  /** The file as it was (HEAD or the merge-base), when it existed: what was declared then decides added or changed. */
+  before?: string;
+  /** The file as it is now (with `before`). */
+  after?: string;
+  /** Top-level declarations the file had then and no longer has (a deleted file: all of them). */
+  removed?: RemovedDeclaration[];
+}
+
+/** A declaration the change removed: read from the old text, so only its name, a guessed kind and its old line. */
+export interface RemovedDeclaration {
+  name: string;
+  kind: "component" | "hook" | "function" | "type" | "class" | "value";
+  /** Its line in the old file. */
+  line: number;
 }
 
 export interface ChangedElement {
@@ -25,6 +39,27 @@ export interface ChangedElement {
   change: ElementChange;
   /** Where its change starts (its first line when it's new). */
   line: number;
+}
+
+const IDENT = /^[A-Za-z_$][\w$]*$/;
+// `function a`, `const a =`, `class A`, `type A`, `interface A`, `enum A`, after `export` / `default` / `async` / `declare`
+const DECLARED = /^([ \t]*)(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:async\s+)?(function\*?|const|let|var|class|abstract\s+class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm;
+
+/** The names a text declares (any depth) and its top-level declarations with their lines. */
+export function declarationsIn(text: string): { names: Set<string>; top: RemovedDeclaration[] } {
+  const names = new Set<string>();
+  const top: RemovedDeclaration[] = [];
+  const src = text.replace(/\r/g, "");
+  for (const m of src.matchAll(DECLARED)) {
+    const [, indent, keyword, name] = m as unknown as [string, string, string, string];
+    names.add(name);
+    if (indent) continue;
+    const line = src.slice(0, m.index).split("\n").length;
+    const kind: RemovedDeclaration["kind"] =
+      keyword === "interface" || keyword === "type" || keyword === "enum" ? "type" : keyword.endsWith("class") ? "class" : /^use[A-Z]/.test(name) ? "hook" : /^[A-Z]/.test(name) ? "component" : keyword.startsWith("function") ? "function" : "value";
+    top.push({ name, kind, line });
+  }
+  return { names, top };
 }
 
 /** The lines `now` adds or touches compared with `before`. */
@@ -46,15 +81,22 @@ export function changedLines(before: string, now: string): ChangedLines {
     }
   }
   if (pending && lastB) touched.add(lastB);
-  return { added, touched };
+  const then = declarationsIn(before);
+  const names = declarationsIn(now).names;
+  const removed = then.top.filter((d) => !names.has(d.name));
+  return { added, touched, before, after: now, removed };
 }
 
 /**
- * A file's declarations its changed lines fall in: `added` when every line of it is new, else
- * `changed`. In file order (a component before the functions inside it).
+ * A file's declarations its changed lines fall in: `added` when it is new, else `changed`. New means
+ * the old file didn't declare its name; without the old text (or for names it can't tell), every
+ * line of it being new. A line diff alone can't decide: an edited function followed by a new one
+ * often pairs the old closing brace with the new one's, so the edited one looks wholly new.
+ * In file order (a component before the functions inside it).
  */
 export function changedDeclarations(snapshot: Snapshot, path: string, lines: ChangedLines): ChangedElement[] {
   const out: ChangedElement[] = [];
+  const oldNames = lines.before !== undefined ? declarationsIn(lines.before).names : new Set<string>();
   for (const n of Object.values(snapshot.nodes)) {
     if (n.filePath !== path || n.kind === "module" || !n.loc || !n.endLine) continue;
     const from = n.loc.line;
@@ -71,15 +113,24 @@ export function changedDeclarations(snapshot: Snapshot, path: string, lines: Cha
         first ??= l;
       } else if (lines.touched.has(l)) first ??= l;
     }
-    if (adds === to - from + 1) out.push({ node: n, change: "added", line: from });
-    else if (first !== undefined) out.push({ node: n, change: "changed", line: first });
+    if (first === undefined) continue;
+    let added = adds === to - from + 1;
+    if (lines.before !== undefined && IDENT.test(n.name)) {
+      if (oldNames.has(n.name)) added = false;
+      // not declared then, nor even mentioned: new, whatever the line diff paired up
+      else if (!new RegExp(`(^|[^\\w$])${n.name.replace(/\$/g, "\\$")}([^\\w$]|$)`).test(lines.before)) added = true;
+    }
+    out.push(added ? { node: n, change: "added", line: from } : { node: n, change: "changed", line: first });
   }
   return out.sort((a, b) => a.node.loc!.line - b.node.loc!.line);
 }
 
 /** Reads a changed file then and now (read only) and returns the lines its changes touch. A deleted file has none. */
 export async function loadFileLines(rootDir: string, sha: string, f: GitStatusFile): Promise<ChangedLines> {
-  if (f.status === "deleted") return { added: new Set(), touched: new Set() };
+  if (f.status === "deleted") {
+    const before = await fetchSource(rootDir, sha, f.path).catch(() => undefined);
+    return { added: new Set(), touched: new Set(), removed: before && !before.missing ? declarationsIn(before.text).top : [] };
+  }
   if (f.status === "added" || f.status === "untracked") return { added: new Set(), touched: new Set(), all: true };
   const [before, now] = await Promise.all([fetchSource(rootDir, sha, f.from ?? f.path), fetchSource(rootDir, "worktree", f.path)]);
   if (before.missing) return { added: new Set(), touched: new Set(), all: true };

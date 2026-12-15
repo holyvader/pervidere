@@ -56,6 +56,8 @@
 .rae-pdoc__title { margin: 6px 0 4px; font-size: calc(20px * var(--rae-text-scale, 1)); font-weight: 600; line-height: 1.3; user-select: text; outline: none; }
 .rae-pdoc__link { display: inline-flex; align-items: center; gap: 6px; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); text-decoration: none; }
 .rae-pdoc__link:hover { text-decoration: underline; }
+.rae-pdoc__fieldlink { color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); text-decoration: none; }
+.rae-pdoc__fieldlink:hover { text-decoration: underline; }
 .rae-pdoc__host { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); }
 .rae-pdoc__fields { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; margin: 14px 0 0; font-size: calc(13px * var(--rae-text-scale, 1)); }
 @media (min-width: 640px) { .rae-pdoc__fields { grid-template-columns: 96px 1fr 96px 1fr; } }

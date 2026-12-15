@@ -495,6 +495,13 @@ describe("the fake Jira (F0)", () => {
     expect(keys('assignee = "acc-bart" AND statusCategory = Done')).toEqual(["ACME-120"]);
     expect(keys('reporter = "acc-dana" AND statusCategory = "To Do"')).toEqual(["ACME-112", "ACME-130"]);
     expect(keys('statusCategory = "In Progress" AND reporter = currentUser()')).toEqual(["ACME-107"]);
+    // category ids and status ids (owner feedback: the site's statuses)
+    expect(keys("assignee = currentUser() AND statusCategory != 3")).toEqual(["ACME-101", "ACME-107", "ACME-112", "ACME-115"]);
+    expect(keys("statusCategory = 4")).toEqual(["ACME-101", "ACME-107"]);
+    expect(keys("status = 10004")).toEqual(["ACME-107"]);
+    expect(keys("status in (3, 10010)")).toEqual([]);
+    expect(keys("status in (10002, 10004)")).toEqual(["ACME-101", "ACME-107"]);
+    expect(keys('status = "Code Review"')).toContain("isn't understood");
     expect(keys("updated >= -365d")).toHaveLength(6);
     expect(keys("")).toContain("Unbounded JQL");
     expect(keys("project = ACME")).toContain("isn't understood");

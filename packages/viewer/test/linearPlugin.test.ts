@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { normalizeView } from "../src/lib/pluginViews.ts";
+import { normalizeDetail, normalizeView } from "../src/lib/pluginViews.ts";
 
 /*
  * plugins/linear/main.js run against a fake `rae` whose views.set checks states as the host does
@@ -146,5 +146,19 @@ describe("Linear: the ticket pins Status, Assignee, Priority, Author (owner feed
   });
   test("a set priority shows its label", async () => {
     expect(await pinned({ priority: 2, priorityLabel: "High" })).toContain("Priority: High");
+  });
+});
+
+describe("Linear: the parent issue is a link to its ticket tab (owner feedback)", () => {
+  test("Parent: ENG-101 Fix login redirect, opening ENG-101; none without a parent", async () => {
+    const p = run({ issue: { parent: { identifier: "ENG-101", title: "Fix login redirect" } } });
+    await settle();
+    const doc = await p.open("ENG-1");
+    const r = normalizeDetail(doc, { ...ctx, name: "Linear" });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.value.fields.find((f) => f.label === "Parent")).toEqual({ label: "Parent", kind: "text", value: "ENG-101 Fix login redirect", open: "ENG-101" });
+    const q = run({});
+    await settle();
+    expect(((await q.open("ENG-1")).fields as { label: string }[]).some((f) => f.label === "Parent")).toBe(false);
   });
 });

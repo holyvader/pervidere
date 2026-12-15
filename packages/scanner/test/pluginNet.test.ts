@@ -258,3 +258,49 @@ describe("A6 the pinned lookup answers both shapes", () => {
     expect(got).toEqual([null, "93.184.216.10", 4]);
   });
 });
+
+describe("connecting: IPv4 first, the next checked address when one can't connect (desktop on a Mac without IPv6)", () => {
+  const v6 = "2606:4700::6810:1";
+  const v4a = "104.16.1.1";
+  const v4b = "104.16.1.2";
+  const refused = (code: string) => Object.assign(new Error(`connect ${code}`), { code });
+  /** Deps answering AAAA first, like Bun's resolver can; `fails` maps an address to the error its socket gets. */
+  function dual(fails: Record<string, Error>) {
+    const w = fakeNet();
+    const tried: string[] = [];
+    const deps: NetDeps = {
+      resolve: async () => [v6, v4a, v4b],
+      transport: (r) => {
+        tried.push(r.address);
+        const e = fails[r.address];
+        return e ? Promise.reject(e) : w.deps.transport({ ...r, host: "echo.test", url: new URL("https://echo.test/hi") });
+      },
+    };
+    return { deps, tried };
+  }
+  test("IPv4 answers are tried before IPv6 ones", async () => {
+    const d = dual({});
+    const r = await pluginFetch(plugin, { url: "https://api.linear.app/graphql" }, d.deps, noSecret);
+    expect(r.status).toBe(200);
+    expect(d.tried).toEqual([v4a]);
+  });
+  test("a refused or unreachable address moves on to the next checked one", async () => {
+    const d = dual({ [v4a]: refused("EHOSTUNREACH") });
+    const r = await pluginFetch(plugin, { url: "https://api.linear.app/graphql" }, d.deps, noSecret);
+    expect(r.status).toBe(200);
+    expect(d.tried).toEqual([v4a, v4b]);
+  });
+  test("all failing: network, with the socket's code in the message", async () => {
+    const d = dual({ [v4a]: refused("ECONNREFUSED"), [v4b]: refused("ETIMEDOUT"), [v6]: refused("ENETUNREACH") });
+    const e = await pluginFetch(plugin, { url: "https://api.linear.app/graphql" }, d.deps, noSecret).catch((x) => x);
+    expect(e.code).toBe("network");
+    expect(e.message).toContain("ENETUNREACH");
+    expect(d.tried).toEqual([v4a, v4b, v6]);
+  });
+  test("an error that isn't a connect failure (e.g. TLS) doesn't try another address", async () => {
+    const d = dual({ [v4a]: refused("CERT_HAS_EXPIRED") });
+    const e = await pluginFetch(plugin, { url: "https://api.linear.app/graphql" }, d.deps, noSecret).catch((x) => x);
+    expect(e.code).toBe("network");
+    expect(d.tried).toEqual([v4a]);
+  });
+});

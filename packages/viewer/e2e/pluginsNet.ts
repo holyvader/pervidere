@@ -282,7 +282,6 @@ await page.setViewportSize({ width: 1500, height: 560 });
 await page.waitForTimeout(300);
 await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 400));
 const stuckShown = await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 1));
-if (!stuckShown) console.log("DEBUG", await space().locator(".rae-pdoc__scroll").evaluate((el) => JSON.stringify({ top: el.scrollTop, h: el.scrollHeight, ch: el.clientHeight, s: el.querySelector(".rae-pdoc__fields + div")?.getBoundingClientRect().top, r: el.getBoundingClientRect().top })));
 check(stuckShown, "F7.15 scrolled: the compact bar shows");
 const stuck = await space().locator(".rae-pdoc__stuck").innerText();
 check(["Status", "In Progress", "Assignee", "Bart", "Priority", "High", "Author", "Dana Kim"].every((t) => stuck.includes(t)) && !stuck.includes("Labels") && !stuck.includes("Fix login redirect"), "F7.15 it holds Status, Assignee, Priority, Author only");
@@ -570,7 +569,7 @@ async function jiraSection() {
   // the list (AC 23–24, J7–J9)
   let log = await jiraLog();
   check(log.length >= 3 && log.every((e) => e.host === "acme.atlassian.net" && e.method === "GET" && e.key === "test" && e.emailOk === true && e.headers.includes("authorization") && e.userAgent === "react-app-explorer-plugin/jira"), "AC 7 every request: GET to the saved site, the Basic header added by the server (key test, email ok)");
-  check(log.some((e) => e.jql === "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC" && e.path.includes("maxResults=50") && e.path.includes("fields=summary%2Cstatus") === false && e.path.includes("fields=summary,status,issuetype,priority,project,assignee,reporter")), "AC 24 the default JQL, maxResults=50 and the list fields");
+  check(log.some((e) => e.jql === "assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC" && e.path.includes("maxResults=50") && e.path.includes("fields=summary%2Cstatus") === false && e.path.includes("fields=summary,status,issuetype,priority,project,assignee,reporter")), "AC 24 the default JQL, maxResults=50 and the list fields");
   check(!log.some((e) => e.path.startsWith("/rest/api/3/search?")), "A15 the removed /rest/api/3/search is never called");
   check(!requests.some((r) => r.includes("atlassian.net")), "the page itself never contacts atlassian.net");
   check((await jrow("In Progress · 2").isVisible()) && (await jrow("To Do · 2").isVisible()), "J7 groups In Progress · 2 and To Do · 2");
@@ -579,10 +578,22 @@ async function jiraSection() {
   check(jchips === "Assignee: Me|Author: Anyone|Status: Open", `AC 25 the filter strip: ${jchips}`);
   let n0 = (await jiraLog()).length;
   await jchip("Status").click();
-  await page.getByRole("option", { name: "Done", exact: true }).click();
-  check(await until(() => jrow("ACME-120 Old login page").isVisible()), "AC 25 Status → Done shows ACME-120");
+  // the site's own statuses, under their category (owner feedback): GET /rest/api/3/status came with the start
+  check((await jiraLog()).some((e) => e.path === "/rest/api/3/status"), "statuses: GET /rest/api/3/status on start");
+  const stOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
+  check(["Open", "All To Do", "All In Progress", "All Done", "Any status", "Code Review", "QA", "In Review", "Selected for Development"].every((t) => stOpts.includes(t)) && stOpts.filter((t) => t === "In Progress").length === 1, `statuses: the fixed choices and the site's statuses (custom ones too), In Progress once (${stOpts.join(", ")})`);
+  check(await page.locator(".rae-pfilter__group", { hasText: "In Progress" }).isVisible(), "statuses: grouped under In Progress");
+  await page.getByRole("option", { name: "Code Review", exact: true }).click();
+  check(await until(async () => (await jrow("ACME-107 Cache the session list").isVisible()) && !(await jrow("ACME-101").isVisible())), "statuses: Status → Code Review lists ACME-107 only");
   log = (await jiraLog()).slice(n0);
-  check(log.length === 1 && log[0]!.jql === "assignee = currentUser() AND statusCategory = Done ORDER BY updated DESC", "AC 25 a filter pick: one search, statusCategory = Done");
+  check(log.length === 1 && log[0]!.jql === "assignee = currentUser() AND status = 10004 ORDER BY updated DESC", "statuses: a custom status filters by its id (status = 10004)");
+  check((await jchip("Status").getAttribute("aria-label")) === "Status: Code Review, changed", "statuses: the chip reads Status: Code Review");
+  n0 = (await jiraLog()).length;
+  await jchip("Status").click();
+  await page.getByRole("option", { name: "All Done", exact: true }).click();
+  check(await until(() => jrow("ACME-120 Old login page").isVisible()), "AC 25 Status → All Done shows ACME-120");
+  log = (await jiraLog()).slice(n0);
+  check(log.length === 1 && log[0]!.jql === "assignee = currentUser() AND statusCategory = 3 ORDER BY updated DESC", "AC 25 a filter pick: one search, statusCategory = 3 (Done's id)");
   await jchip("Assignee").click();
   const people = await page.getByRole("option").allInnerTexts();
   check(people.includes("Dana Kim") && people.includes("Eve Novak") && !people.some((t) => /Bart|Automation|Former/.test(t)), "AC 26 People: Dana and Eve only");
@@ -628,6 +639,14 @@ async function jiraSection() {
   await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
   await page.setViewportSize({ width: 1500, height: 920 });
   await shot("jira-ticket");
+  // the epic is a link that opens it in a new ticket tab here, not in the browser (owner feedback)
+  const opened0 = (await page.evaluate(() => (window as any).__opened as string[])).length;
+  const epicLink = space().locator(".rae-pdoc__fields").getByRole("link", { name: "ACME-90 Sign-in rework" });
+  check((await epicLink.count()) === 1 && (await space().locator(".rae-pdoc__fields dt", { hasText: "Epic" }).count()) === 1, "parent: Epic ACME-90 Sign-in rework is a link in the header fields");
+  await epicLink.click();
+  check(await until(() => title().innerText().then((t) => t === "Sign-in rework")), "parent: clicking it shows ACME-90 Sign-in rework");
+  check((await tab("ACME-90").count()) === 1 && (await tab("ACME-101").count()) === 1, "parent: in a new tab, ACME-101's tab kept");
+  check((await page.evaluate(() => (window as any).__opened as string[])).length === opened0, "parent: nothing opened in the browser");
   await jrow("ACME-107 Cache the session list").click();
   check(await until(() => title().innerText().then((t) => t === "Cache the session list")), "ACME-107 opens");
   check(await until(() => space().getByText("More comments in Jira").isVisible()) && (await space().innerText()).toLowerCase().includes("comments · 30"), "AC 35 ACME-107: 30 comments and More comments in Jira");

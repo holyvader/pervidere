@@ -78,6 +78,25 @@ describe("normalizeDetail (F4.11, §16)", () => {
     const r = normalizeDetail(v, ctx);
     return r.ok ? "" : r.error;
   };
+  test("a field's open (a parent, an epic): a row id on a text field with a value; anything else is plain text", () => {
+    const fields = (fs: unknown[]) => {
+      const r = normalizeDetail(doc({ fields: fs }), ctx);
+      if (!r.ok) throw new Error(r.error);
+      return r.value.fields;
+    };
+    expect(fields([{ label: "Parent", value: "ENG-90 Sign-in rework", open: "ENG-90" }])).toEqual([{ label: "Parent", kind: "text", value: "ENG-90 Sign-in rework", open: "ENG-90" }]);
+    const dropped = fields([
+      { label: "Too long", value: "x", open: "x".repeat(101) },
+      { label: "Not text", value: "y", open: 7 },
+      { label: "Empty", value: "z", open: "" },
+      { label: "Control", value: "w", open: "ENG-1\nx" },
+      { label: "Person", kind: "person", value: "Dana", open: "ENG-1" },
+      { label: "Chips", kind: "chips", chips: [{ label: "a" }], open: "ENG-1" },
+      { label: "No value", open: "ENG-1" },
+    ]);
+    expect(dropped.map((f) => f.open)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect(fields([{ label: "Max", value: "v", open: "x".repeat(100) }])[0]!.open).toHaveLength(100);
+  });
   test("over-count arrays and bad shapes are invalid", () => {
     expect(err(doc({ fields: Array.from({ length: 13 }, (_, i) => ({ label: `f${i}`, value: "x" })) }))).toContain("at most 12 fields");
     expect(err(doc({ sections: [1, 2, 3, 4].map((i) => ({ title: `s${i}`, rows: [] })) }))).toContain("at most 3 sections");

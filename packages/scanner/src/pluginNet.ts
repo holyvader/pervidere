@@ -270,10 +270,9 @@ export async function pluginFetch(plugin: FetchPlugin, raw: unknown, deps: NetDe
     );
     if (!addresses.length) return no("network", `Couldn't find ${host}`);
     if (addresses.some(isBlockedAddress)) return no("blocked", `${host} resolves to a private address`);
-    const res = await withTimeout(
-      deps.transport({ url, host, address: addresses[0]!, method: a.method, headers, body: a.body, signal: ctl.signal }).catch((e) => (e instanceof NetError ? Promise.reject(e) : ctl.signal.aborted ? no("timeout", "The request timed out") : no("network", `Couldn't reach ${host}: ${(e as Error).message}`.slice(0, 200)))),
-      ctl.signal,
-    );
+    // every answer was checked above; try them IPv4 first, moving on only when a connection couldn't be made
+    // (a Mac without IPv6 routes gets AAAA answers first from Bun's resolver, and they fail at once)
+    const res = await withTimeout(connectAny((r) => deps.transport(r), connectOrder(addresses), (address) => ({ url, host, address, method: a.method, headers, body: a.body, signal: ctl.signal }), ctl.signal, host), ctl.signal);
     if (res.status >= 300 && res.status < 400) {
       res.cancel();
       return no("redirect", `${host} answered with a redirect (${res.status}); redirects aren't followed`);
@@ -328,6 +327,35 @@ export class NetLimiter {
     let freed = false;
     return { done: () => !freed && ((freed = true), this.running.set(id, (this.running.get(id) ?? 1) - 1)) };
   }
+}
+
+/** The checked addresses, IPv4 first (stable within each family), at most 4 tried. */
+export const connectOrder = (addresses: string[]): string[] => [...addresses.filter((x) => !x.includes(":")), ...addresses.filter((x) => x.includes(":"))].slice(0, 4);
+
+/** Socket errors that mean no connection was made, so nothing was sent and the next address may be tried. */
+const CONNECT_CODES = new Set(["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "EADDRNOTAVAIL", "EAFNOSUPPORT", "ETIMEDOUT", "ECONNRESET", "EPIPE", "ConnectionRefused", "ConnectionClosed", "FailedToOpenSocket"]);
+const connectFailed = (e: unknown) => {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" && CONNECT_CODES.has(code);
+};
+
+/** Tries each address in turn until one connects; the last error decides the answer (`network` / `timeout`). */
+export async function connectAny(transport: (req: TransportRequest) => Promise<TransportResponse>, addresses: string[], request: (address: string) => TransportRequest, signal: AbortSignal, host: string): Promise<TransportResponse> {
+  let last: unknown;
+  for (const [i, address] of addresses.entries()) {
+    try {
+      return await transport(request(address));
+    } catch (e) {
+      if (e instanceof NetError) throw e;
+      if (signal.aborted) throw new NetError("timeout", "The request timed out");
+      last = e;
+      if (i < addresses.length - 1 && connectFailed(e)) continue;
+      break;
+    }
+  }
+  const err = last as { code?: unknown; message?: string } | undefined;
+  const why = [typeof err?.code === "string" ? err.code : "", err?.message ?? ""].filter(Boolean).join(" ");
+  throw new NetError("network", `Couldn't reach ${host}: ${why}`.slice(0, 200));
 }
 
 // ── The real world ───────────────────────────────────────────────────────────────────────────────

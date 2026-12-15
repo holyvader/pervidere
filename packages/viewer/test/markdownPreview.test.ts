@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { imageUrl, linkTarget, renderMarkdown, slug } from "../src/lib/markdownPreview.ts";
-import { hasCodeLanguage } from "../src/lib/codeFiles.ts";
+import { hasCodeLanguage, isRasterImage, isSvgFile } from "../src/lib/codeFiles.ts";
 
 describe("the Markdown preview", () => {
   test("renders CommonMark, tables, heading anchors; raw HTML shown, never run", () => {
@@ -36,5 +36,14 @@ describe("the Markdown preview", () => {
     expect(hasCodeLanguage("docs/a.mdx")).toBe(true);
     expect(hasCodeLanguage(".gitignore")).toBe(false);
     expect(hasCodeLanguage("docker-compose.yml")).toBe(false);
+  });
+});
+
+describe("image files in the Code view", () => {
+  test("pictures shown as pictures; SVG is text with a picture beside it", () => {
+    for (const f of ["a.png", "b.JPG", "c.jpeg", "d.gif", "e.webp", "f.avif", "favicon.ico", "g.bmp"]) expect(isRasterImage(f)).toBe(true);
+    expect(isRasterImage("logo.svg")).toBe(false);
+    expect(isSvgFile("public/logo.svg")).toBe(true);
+    expect(isRasterImage("README.md")).toBe(false);
   });
 });

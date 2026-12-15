@@ -3,6 +3,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { less } from "@codemirror/lang-less";
 import { markdown } from "@codemirror/lang-markdown";
+import { xml } from "@codemirror/lang-xml";
 import { sass } from "@codemirror/lang-sass";
 import { HighlightStyle, type LanguageSupport } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
@@ -69,5 +70,6 @@ export function language(file: string): LanguageSupport | Extension {
   if (ext === "sass") return sass({ indented: true });
   if (ext === "less") return less();
   if (ext === "md" || ext === "mdx" || ext === "markdown") return markdown();
+  if (ext === "svg") return xml();
   return pluginLanguageFor(file)?.support ?? [];
 }

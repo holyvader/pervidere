@@ -2,7 +2,7 @@ import MarkdownIt from "markdown-it";
 import { create } from "zustand";
 
 /**
- * Markdown files in the Code view: the source, the rendered preview, or both side by side
+ * Markdown and SVG files in the Code view: the source, the rendered preview, or both side by side
  * (IntelliJ's and VS Code's Markdown editor), picked per file. The preview is the text as typed.
  */
 export type MarkdownMode = "code" | "split" | "preview";
@@ -58,12 +58,16 @@ export interface MarkdownSource {
   sha: string;
 }
 
+/** A project image's bytes from the server (`/api/code/raw`), of the snapshot's version. */
+export function rawFileUrl(root: string, file: string, sha: string): string {
+  const rev = sha === "worktree" ? "" : `&rev=${encodeURIComponent(sha)}`;
+  return `/api/code/raw?path=${encodeURIComponent(root)}&file=${encodeURIComponent(file)}${rev}`;
+}
+
 /** A relative image's URL: the project file's bytes from the server (`/api/code/raw`); others as written. */
 export function imageUrl(src: string, from: MarkdownSource): string {
   const to = linkTarget(from.file, src);
-  if (to?.kind !== "file") return src;
-  const rev = from.sha === "worktree" ? "" : `&rev=${encodeURIComponent(from.sha)}`;
-  return `/api/code/raw?path=${encodeURIComponent(from.root)}&file=${encodeURIComponent(to.file)}${rev}`;
+  return to?.kind === "file" ? rawFileUrl(from.root, to.file, from.sha) : src;
 }
 
 md.renderer.rules.image = (tokens, i, opts, env, self) => {

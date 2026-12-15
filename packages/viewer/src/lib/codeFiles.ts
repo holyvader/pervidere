@@ -12,6 +12,10 @@ export const isScriptFile = (file: string) => /\.(?:[mc]?[jt]sx?)$/i.test(file);
 export const isJsonFile = (file: string) => /\.jsonc?$/i.test(file);
 export const isStyleFile = (file: string) => /\.(?:css|scss|sass|less)$/i.test(file);
 export const isMarkdownFile = (file: string) => /\.(?:md|mdx|markdown)$/i.test(file);
+/** An SVG: text (edited as XML) with a picture preview beside it. */
+export const isSvgFile = (file: string) => /\.svg$/i.test(file);
+/** A picture the browser shows (not SVG, which is text): the Code view shows it instead of its bytes. */
+export const isRasterImage = (file: string) => /\.(?:png|jpe?g|gif|webp|avif|ico|bmp)$/i.test(file);
 
 /**
  * Whether the Code view has a language for this file (highlighting, its tools, the project's

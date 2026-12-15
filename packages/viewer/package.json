@@ -24,6 +24,7 @@
     "@codemirror/lang-less": "^6.0.2",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/lang-sass": "^6.0.2",
+    "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
     "@codemirror/merge": "^6.12.3",

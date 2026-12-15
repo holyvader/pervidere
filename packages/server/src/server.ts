@@ -728,7 +728,8 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
     }
     const r = await pluginsApi(path.slice("/api/plugins".length), req.method, url.searchParams, pluginsCtx, req.headers.get("content-type") ?? "", body);
-    if (req.method === "POST") log(`plugins ${path}: ${r.status}`);
+    // a failed plugin request keeps its reason (host + socket error, never headers or secrets) for the log users send
+    if (req.method === "POST") log(`plugins ${path}: ${r.status}${r.status >= 500 && typeof (r.body as { error?: unknown })?.error === "string" ? ` ${(r.body as { error: string }).error}` : ""}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }
   // The agents and skills Claude Code reads for a project (scanner/src/agentLibrary.ts): list, save, delete

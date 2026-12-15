@@ -3,7 +3,7 @@ import { hostPatternError, isHostPattern, matchHost, pluginBranchError, gitBranc
 import { fakeNet, fakeNetOn } from "../src/fakeNet.ts";
 import { fakeKeychainOn } from "../src/keychain.ts";
 import { isBranchName } from "../src/git.ts";
-import { checkUrl, isBlockedAddress, NET, type NetDeps, NetError, NetLimiter, okContentType, pinnedLookup, pluginFetch, scrub, secretForms } from "../src/pluginNet.ts";
+import { checkUrl, isBlockedAddress, NET, type NetDeps, NetError, NetLimiter, okContentType, pinnedLookup, pluginFetch, scrub, secretForms, trustedCAs } from "../src/pluginNet.ts";
 
 /* The plugin network pipeline (spec F2, F3.3–F3.6, §7.3 with review A3–A6), with the fake world's deps. */
 
@@ -302,5 +302,27 @@ describe("connecting: IPv4 first, the next checked address when one can't connec
     const e = await pluginFetch(plugin, { url: "https://api.linear.app/graphql" }, d.deps, noSecret).catch((x) => x);
     expect(e.code).toBe("network");
     expect(d.tried).toEqual([v4a]);
+  });
+});
+
+describe("trustedCAs (desktop Bun sidecar trusts the OS store)", () => {
+  const A = "-----BEGIN CERTIFICATE-----\nAAA\n-----END CERTIFICATE-----";
+  const B = "-----BEGIN CERTIFICATE-----\nBBB\n-----END CERTIFICATE-----";
+  const C = "-----BEGIN CERTIFICATE-----\nCCC\n-----END CERTIFICATE-----\n";
+  test("default roots plus system roots, deduplicated, default first", () => {
+    expect(trustedCAs((t) => (t === "default" ? [A, B] : [B.replace(/\n/g, "\r\n"), C]))).toEqual([A, B, C]);
+  });
+  test("a system store that throws keeps the default list", () => {
+    expect(trustedCAs((t) => { if (t === "system") throw new Error("no keychain"); return [A]; })).toEqual([A]);
+  });
+  test("a runtime without getCACertificates falls back to the bundled roots", () => {
+    const list = trustedCAs(undefined);
+    expect(list.length).toBeGreaterThan(50);
+  });
+  test("the real runtime list includes every default root", async () => {
+    const tls = await import("node:tls");
+    const all = new Set(trustedCAs().map((p) => p.replace(/\s+/g, "")));
+    for (const p of tls.getCACertificates("default")) expect(all.has(p.replace(/\s+/g, ""))).toBe(true);
+    for (const p of tls.getCACertificates("system")) expect(all.has(p.replace(/\s+/g, ""))).toBe(true);
   });
 });

@@ -23,7 +23,9 @@ import {
   useDiagramPalette,
   useTextSize,
 } from "@rae/design-system";
-import { IconClear, IconImport, IconLibrary } from "@rae/design-system/icons";
+import { IconClear, IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@rae/design-system/icons";
+import { serverLogFile } from "../../lib/api.ts";
+import { openServerLog, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import type { LayoutMode } from "../../graph/squareLayout.ts";
 import { FORMAT_ON_SAVE_KEY } from "../../lib/formatter.ts";
@@ -45,7 +47,7 @@ const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
   { value: "square", label: "Squares" },
 ];
-const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "This diagram"] as const;
+const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "Debug", "This diagram"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -168,6 +170,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   };
   const aiFirst = (mineValue: string | undefined, label: (v: string) => string) => ({ value: "", label: scope === "user" ? "Claude Code's default" : `Use my default (${mineValue ? label(mineValue) : "Claude Code's"})` });
   const hasDiagram = useExplorer((s) => s.visible.length > 0);
+  // the log buttons: a failure shows as a notice, the dialog stays open
+  const logAction = (run: () => Promise<void>) => void run().catch((e: unknown) => useExplorer.getState().notify(e instanceof Error ? e.message : String(e)));
   const { setShowAssets, setAnimateEdges, setConfirmAbove, setAddWithFile, setBigFile, setLayoutMode, clear, setSettingsOpen } = useExplorer.getState();
 
   const open = useExplorer((s) => s.settingsOpen);
@@ -436,6 +440,23 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       hint: "Themes, languages and commands from plugin folders. Each is off until you turn it on",
       keywords: "plugins extensions add-ons themes languages grammar commands install",
       block: <PluginsSettings />,
+    },
+    {
+      id: "server-log",
+      section: "Debug",
+      label: "Server log",
+      hint: serverLogFile ?? "Only the desktop app writes a log file. The browser version logs to the terminal running bun run dev",
+      keywords: "debug log logs server.log errors troubleshoot diagnostics console",
+      control: (
+        <Flex gap="1.5">
+          <Button size="2xs" variant="outline" rounded="l2" disabled={!serverLogFile} title={REVEAL_LABEL} aria-label={REVEAL_LABEL} onClick={() => logAction(() => revealFile(serverLogFile!))}>
+            <IconFolderOpen size={12} />
+          </Button>
+          <Button size="2xs" variant="outline" rounded="l2" disabled={!serverLogFile} onClick={() => logAction(openServerLog)}>
+            <IconOpen size={12} /> Open log
+          </Button>
+        </Flex>
+      ),
     },
     {
       id: "clear",

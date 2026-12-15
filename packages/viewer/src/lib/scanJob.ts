@@ -37,18 +37,35 @@ export interface ScanOutcome {
   ok: boolean;
 }
 
-export async function startScan(path: string, settings: ScanSettings, onStructure: (file: string) => void, opts: { quiet?: boolean; reason?: ScanState["reason"] } = {}): Promise<ScanOutcome> {
-  clearTimeout(clearTimer);
+export async function startScan(
+  path: string,
+  settings: ScanSettings,
+  onStructure: (file: string) => void,
+  opts: { quiet?: boolean; reason?: ScanState["reason"]; onProgress?: (s: ScanState) => void } = {},
+): Promise<ScanOutcome> {
+  // `onProgress`: a read with its own progress (the All changes dialog reading a comparison): the
+  // panel over the canvas and the main window's snapshot are left alone; the structure snapshot
+  // and then the typed one both go to `onStructure`
+  const own = opts.onProgress;
+  if (!own) clearTimeout(clearTimer);
   running?.abort();
   const controller = new AbortController();
   running = controller;
   // once another read starts, this one no longer owns the progress state, nor loads anything
   const mine = () => running === controller;
-  const set = (p: Partial<ScanState>) => mine() && patch(p);
-  const quiet = !!opts.quiet;
+  let local: ScanState = { path, phase: "structure", stage: "discover", withTypes: settings.types, startedAt: Date.now(), quiet: !!opts.quiet, reason: opts.reason };
+  const current = () => (own ? local : useExplorer.getState().scan);
+  const set = (p: Partial<ScanState>) => {
+    if (!mine()) return;
+    if (own) own((local = { ...local, ...p }));
+    else patch(p);
+  };
+  const finish = (after?: number) => !own && finishPanel(after);
+  const quiet = !!opts.quiet && !own;
   let file: string | undefined;
   let ok = false;
-  useExplorer.getState().setScan({ path, phase: "structure", stage: "discover", withTypes: settings.types, startedAt: Date.now(), quiet, reason: opts.reason });
+  if (own) own(local);
+  else useExplorer.getState().setScan(local);
   try {
     await runScan(
       path,
@@ -59,7 +76,7 @@ export async function startScan(path: string, settings: ScanSettings, onStructur
           case "progress":
             if (e.stage === "parse" && e.total) set({ stage: "parse", parse: { done: e.done ?? 0, total: e.total } });
             else if (e.stage === "types" && e.total !== undefined) {
-              const prev = useExplorer.getState().scan?.types;
+              const prev = current()?.types;
               const loading = e.loading ?? prev?.loading ?? false;
               set({ phase: "types", stage: "types", types: { done: e.done ?? 0, total: e.total, loading, since: prev?.since ?? Date.now() } });
             } else set({ stage: e.stage });
@@ -67,10 +84,10 @@ export async function startScan(path: string, settings: ScanSettings, onStructur
           case "result": {
             file = e.file;
             if (!e.typesPending) ok = true;
-            const parse = useExplorer.getState().scan?.parse;
+            const parse = current()?.parse;
             set({ file: e.file, stage: e.typesPending ? "types" : undefined, phase: e.typesPending ? "types" : "typed", parse: parse && { done: parse.total, total: parse.total } });
             // a compare scan: its summary opens once the snapshot is on screen (not on a quiet refresh)
-            if (settings.diff && !quiet) useExplorer.getState().openImpactFor(e.file);
+            if (settings.diff && !quiet && !own) useExplorer.getState().openImpactFor(e.file);
             // quiet: the cached copy (typed) stays until the fresh one is typed too
             if (!quiet || !e.typesPending) onStructure(e.file);
             if (!e.typesPending) finish();
@@ -80,7 +97,9 @@ export async function startScan(path: string, settings: ScanSettings, onStructur
             ok = e.typed;
             set({ phase: "typed", typed: e.typed, message: e.typed ? undefined : (e.warnings.at(-1) ?? "The type pass failed") });
             // quiet: only a typed result replaces the typed copy on screen
-            if (quiet) {
+            if (own) {
+              if (e.typed) onStructure(e.file);
+            } else if (quiet) {
               if (e.typed) onStructure(e.file);
             } else void fetchSnapshot(e.file).then((snap) => applyTyped(e.file, snap));
             finish(e.typed ? DONE_LINGER_MS : 8000);
@@ -99,7 +118,7 @@ export async function startScan(path: string, settings: ScanSettings, onStructur
       controller.signal,
     );
     // the stream ended without an outcome (server stopped mid-scan)
-    const s = useExplorer.getState().scan;
+    const s = current();
     if (mine() && s && (s.phase === "structure" || s.phase === "types")) {
       ok = false;
       set(failed("The connection to the app closed before the project was read."));
@@ -151,7 +170,7 @@ function applyTyped(file: string, typed: Snapshot) {
 }
 
 /** Clears the panel after a moment — finished, cancelled, or typed without types; errors stay until dismissed. */
-function finish(after = DONE_LINGER_MS) {
+function finishPanel(after = DONE_LINGER_MS) {
   clearTimeout(clearTimer);
   clearTimer = setTimeout(() => {
     const s = useExplorer.getState().scan;

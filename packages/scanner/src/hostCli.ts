@@ -44,11 +44,12 @@ class ToolError extends Error {
   }
 }
 
-function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_000): Promise<string> {
+/** Runs `gh` / `glab` (no shell); `input` goes to its standard input (`api --input -`). */
+export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_000, input?: string): Promise<string> {
   const bin = toolPath(tool);
   if (!bin) return Promise.reject(new ToolError(`${tool} isn't installed`));
   return new Promise((ok, fail) => {
-    execFile(
+    const child = execFile(
       bin,
       args,
       {
@@ -65,6 +66,7 @@ function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_000): P
         fail(new ToolError(msg, typeof err.code === "number" ? err.code : undefined));
       },
     );
+    if (input !== undefined) child.stdin?.end(input);
   });
 }
 

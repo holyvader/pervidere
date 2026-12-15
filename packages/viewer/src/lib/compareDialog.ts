@@ -1,0 +1,131 @@
+import type { Snapshot } from "@rae/schema";
+import { create } from "zustand";
+import { buildIndex, type GraphIndex } from "../graph/relations.ts";
+import { fetchSnapshot, type ScanSettings } from "./api.ts";
+import { pruneOlder } from "./projects.ts";
+import { readMergeSetting, startScan } from "./scanJob.ts";
+import type { ScanState } from "../store.ts";
+
+/*
+ * The All changes dialog and what it shows: the working tree against HEAD (the Changes view's list),
+ * or a comparison — a pull / merge request or a branch against its base. A comparison is read here
+ * (its own progress, never the panel over the canvas) and lives only in the dialog: the main window
+ * keeps showing the project as it was. Closing the dialog keeps the comparison, so it opens again as
+ * it was left (the Changes view offers it back) until another one is read or it's dropped.
+ */
+
+export type CompareRequest = NonNullable<ScanSettings["diff"]>;
+
+export interface Comparison {
+  /** The project folder. */
+  dir: string;
+  request: CompareRequest;
+  /** What it compares, for the dialog's title before the snapshot is in: "#12 Fix the header", "feat/x". */
+  label: string;
+  snapshot?: Snapshot;
+  index?: GraphIndex;
+  file?: string;
+  /** The read in progress (or how it ended). */
+  progress?: ScanState;
+  error?: string;
+  /** Claude threads started on it (Ask Claude, Run flow): their suggestions come back as drafts. */
+  claude?: { root: string; thread: string }[];
+}
+
+interface CompareDialogState {
+  open: boolean;
+  /** What the dialog shows: the working tree's changes, or the comparison. */
+  source: "worktree" | "compare";
+  comparison?: Comparison;
+}
+
+export const useCompareDialog = create<CompareDialogState>(() => ({ open: false, source: "worktree" }));
+
+/** Opens the dialog on the working tree's changes (the Changes view's "Show all changes"). */
+export function openAllChanges() {
+  useCompareDialog.setState({ open: true, source: "worktree" });
+}
+
+/** Opens the dialog on the comparison kept from before (if any). */
+export function openKeptComparison() {
+  if (useCompareDialog.getState().comparison) useCompareDialog.setState({ open: true, source: "compare" });
+}
+
+export function closeCompareDialog() {
+  useCompareDialog.setState({ open: false });
+}
+
+/** Forgets the kept comparison (its exported trees go with it: lib/awayCleanup.ts). */
+export function dropComparison() {
+  useCompareDialog.setState((s) => ({ comparison: undefined, source: "worktree", open: s.open && s.source === "worktree" }));
+}
+
+/** The label of a comparison request: the PR / MR's number and title, else the branch. */
+export function requestLabel(r: CompareRequest): string {
+  if (r.request) {
+    const n = /(\d+)/.exec(r.request)?.[1];
+    const mark = r.request.includes("merge-requests") ? "!" : "#";
+    return [n ? `${mark}${n}` : r.request, r.requestInfo?.title].filter(Boolean).join(" ");
+  }
+  return r.head ?? (r.worktree ? "Working tree" : "Comparison");
+}
+
+let seq = 0;
+
+/** Puts a snapshot that is a comparison into the dialog and opens it (a comparison never loads into the main window). */
+export function showComparison(snap: Snapshot, file: string) {
+  const cur = useCompareDialog.getState().comparison;
+  const d = snap.diff!;
+  const request: CompareRequest = cur?.file === file || (cur && cur.dir === snap.rootDir && !cur.snapshot) ? cur.request : requestOf(d);
+  useCompareDialog.setState({
+    open: true,
+    source: "compare",
+    comparison: { ...(cur && cur.dir === snap.rootDir ? cur : {}), dir: snap.rootDir, request, label: cur?.label ?? requestLabel(request), snapshot: snap, index: buildIndex(snap), file, error: undefined },
+  });
+}
+
+function requestOf(d: NonNullable<Snapshot["diff"]>): CompareRequest {
+  const head = d.head;
+  const which = head.request ? { request: head.ref, requestInfo: { title: head.request.title, author: head.request.author, url: head.request.url } } : { head: head.ref };
+  return { base: d.base.ref, against: d.against, ...which };
+}
+
+/**
+ * Reads a comparison (a PR / MR or a branch against `request.base`) and shows it in the dialog. The
+ * dialog opens at once with the read's progress; the structure snapshot comes in first, the typed
+ * one replaces it.
+ */
+export async function openCompare(dir: string, request: CompareRequest): Promise<void> {
+  const mine = ++seq;
+  const label = requestLabel(request);
+  useCompareDialog.setState({ open: true, source: "compare", comparison: { dir, request, label } });
+  const patch = (p: Partial<Comparison>) => {
+    if (mine !== seq) return;
+    const c = useCompareDialog.getState().comparison;
+    if (c) useCompareDialog.setState({ comparison: { ...c, ...p } });
+  };
+  const outcome = await startScan(
+    dir,
+    { types: true, merge: readMergeSetting(), diff: request },
+    (file) => {
+      if (mine !== seq) return;
+      void fetchSnapshot(file)
+        .then((snap) => {
+          if (mine !== seq) return;
+          // the typed copy replaces the structure one, not the other way round
+          const c = useCompareDialog.getState().comparison;
+          if (c?.snapshot?.stats.types && !snap.stats.types) return;
+          patch({ snapshot: snap, index: buildIndex(snap), file });
+        })
+        .catch((e: Error) => patch({ error: e.message }));
+    },
+    { onProgress: (progress) => patch({ progress, ...(progress.phase === "failed" ? { error: progress.message } : {}) }) },
+  );
+  if (outcome.ok && outcome.file) await pruneOlder(outcome.file);
+}
+
+/** Reads the shown comparison again (the dialog's Refresh). */
+export function refreshComparison() {
+  const c = useCompareDialog.getState().comparison;
+  if (c) void openCompare(c.dir, c.request);
+}

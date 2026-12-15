@@ -1,4 +1,4 @@
-import type { GitStatusFile } from "@rae/schema";
+import type { GitStatusFile, GraphNode, Snapshot } from "@rae/schema";
 import type { StackNode } from "../graph/renderStack.ts";
 import type { ChangedElement, RemovedDeclaration } from "./changedElements.ts";
 
@@ -47,8 +47,8 @@ export const goBackIn = (h: ChangesHistory): ChangesHistory => (h.i > 0 ? { ...h
 export const goForwardIn = (h: ChangesHistory): ChangesHistory => (h.i < h.stack.length - 1 ? { ...h, i: h.i + 1 } : h);
 
 /** The files by folder, folders and files sorted by path (the left list's order). */
-export function filesByFolder(files: GitStatusFile[]): [string, GitStatusFile[]][] {
-  const m = new Map<string, GitStatusFile[]>();
+export function filesByFolder<T extends { path: string }>(files: T[]): [string, T[]][] {
+  const m = new Map<string, T[]>();
   for (const f of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
     const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
     m.set(dir, [...(m.get(dir) ?? []), f]);
@@ -112,4 +112,24 @@ export function wasUsedIn(name: string, from: string, before: Map<string, string
 export function wasRenderedIn(name: string, before: Map<string, string>, now: Map<string, string>): string[] {
   const tag = new RegExp(`<${name.replace(/\$/g, "\\$")}(?=[\\s/>.])`);
   return [...before].filter(([path, text]) => tag.test(text) && !tag.test(now.get(path) ?? "")).map(([path]) => path);
+}
+
+/** What "All files" draws and lists of a project: every scanned element of its own files (no libraries, routes or assets). */
+export const isProjectElement = (n: GraphNode) => n.kind !== "external" && n.kind !== "route" && !n.asset && !n.id.startsWith("asset:") && !!n.filePath;
+
+/** The project's scanned files (paths), sorted: "All files" lists them beside the changed ones. */
+export function projectFiles(snapshot: Snapshot): string[] {
+  const out = new Set<string>();
+  for (const n of Object.values(snapshot.nodes)) if (isProjectElement(n)) out.add(n.filePath);
+  return [...out].sort();
+}
+
+/** A row of the left list: a changed file (its git status), or with "All files" an unchanged one. */
+export type ListedFile = GitStatusFile | { path: string; status: "unchanged" };
+
+/** The changed files, and with `all` every other scanned file of the project as unchanged, in path order. */
+export function listedFiles(changed: GitStatusFile[], all: readonly string[] | undefined): ListedFile[] {
+  if (!all) return changed;
+  const seen = new Set(changed.map((f) => f.path));
+  return [...changed, ...all.filter((p) => !seen.has(p)).map((path) => ({ path, status: "unchanged" as const }))];
 }

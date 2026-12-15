@@ -82,6 +82,8 @@ const SHORTCUTS: Shortcut[] = [
 
 /** Fitting keeps clear of the canvas chrome: the relation filters on top, the controls and minimap below. */
 const FIT_PADDING = { top: "48px", bottom: "48px", left: "48px", right: "48px" } as const;
+/** No review comments on the project's own diagram. */
+const NO_THREADS = new Map<string, import("@rae/schema").ReviewThread[]>();
 const FIT = { padding: FIT_PADDING, maxZoom: 1 } as const;
 /** Flowing relations: only while at most this many edges are drawn (more costs frames). */
 const ANIMATE_ALL = 120;
@@ -241,7 +243,10 @@ export function Canvas() {
   // diff snapshots, overlay on: what changed is marked
   const showDiff = !!snapshot?.diff && diffOverlay;
   const bigFile = useExplorer((s) => s.bigFile);
-  const review = useReview((s) => s.byNode);
+  // review comments belong to the comparison shown (the All changes window's), not the project
+  const reviewKey = useReview((s) => s.key);
+  const reviewOf = useReview((s) => s.byNode);
+  const review = useMemo(() => (snapshot?.diff?.head.request && reviewKey?.startsWith(`${snapshot.rootDir}|`) ? reviewOf : NO_THREADS), [snapshot, reviewKey, reviewOf]);
   const related = useRelated(selection, graph);
   // Zoomed far out, frames are blocks: what's inside is hidden (React Flow keeps the nodes and their
   // measurements), the frame says how many it holds.
@@ -459,7 +464,7 @@ export function Canvas() {
         {codeNode && codeEntry && snapshot && <NodeCodeDialog node={codeNode} snapshot={snapshot} diff={codeEntry.diff} line={codeEntry.line} />}
         {marquee.box && <div className="rae-marquee" style={marquee.box} />}
         {CANVAS_ADD && <ExplorationPicker />}
-        <ReviewPopover />
+        <ReviewPopover snapshot={snapshot} />
         <ContextMenu
           at={menu && { x: menu.x, y: menu.y }}
           onClose={() => setMenu(null)}

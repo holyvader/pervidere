@@ -15,10 +15,12 @@ export interface PopoverProps {
   width?: string;
   height?: string;
   children: ReactNode;
+  /** Rendered inside this element instead of the page's end (a popover inside a dialog, so it stays in the dialog's focus scope). */
+  container?: RefObject<HTMLElement | null>;
 }
 
 /** A floating panel (picker, quick add): focus trapped inside, closes on outside click / Esc. */
-export function Popover({ open, onOpenChange, trigger, at, placement = "bottom", label, initialFocusEl, width = "480px", height, children }: PopoverProps) {
+export function Popover({ open, onOpenChange, trigger, at, placement = "bottom", label, initialFocusEl, width = "480px", height, children, container }: PopoverProps) {
   return (
     <ChakraPopover.Root
       open={open}
@@ -33,7 +35,7 @@ export function Popover({ open, onOpenChange, trigger, at, placement = "bottom",
       unmountOnExit
     >
       {trigger && <ChakraPopover.Trigger asChild>{trigger}</ChakraPopover.Trigger>}
-      <Portal>
+      <Portal container={container}>
         <ChakraPopover.Positioner>
           <ChakraPopover.Content aria-label={label} width={width} maxW="calc(100vw - 32px)" height={height} rounded="l3" shadow="popover" overflow="hidden" display="flex" flexDirection="column">
             {children}

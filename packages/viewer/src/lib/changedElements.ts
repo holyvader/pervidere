@@ -125,14 +125,17 @@ export function changedDeclarations(snapshot: Snapshot, path: string, lines: Cha
   return out.sort((a, b) => a.node.loc!.line - b.node.loc!.line);
 }
 
-/** Reads a changed file then and now (read only) and returns the lines its changes touch. A deleted file has none. */
-export async function loadFileLines(rootDir: string, sha: string, f: GitStatusFile): Promise<ChangedLines> {
+/**
+ * Reads a changed file then (`sha`) and now (`head`: the working tree, or a commit when comparing)
+ * (read only) and returns the lines its changes touch. A deleted file has none.
+ */
+export async function loadFileLines(rootDir: string, sha: string, f: GitStatusFile, head = "worktree"): Promise<ChangedLines> {
   if (f.status === "deleted") {
     const before = await fetchSource(rootDir, sha, f.path).catch(() => undefined);
     return { added: new Set(), touched: new Set(), removed: before && !before.missing ? declarationsIn(before.text).top : [] };
   }
   if (f.status === "added" || f.status === "untracked") return { added: new Set(), touched: new Set(), all: true };
-  const [before, now] = await Promise.all([fetchSource(rootDir, sha, f.from ?? f.path), fetchSource(rootDir, "worktree", f.path)]);
+  const [before, now] = await Promise.all([fetchSource(rootDir, sha, f.from ?? f.path), fetchSource(rootDir, head, f.path)]);
   if (before.missing) return { added: new Set(), touched: new Set(), all: true };
   return changedLines(before.text, now.text);
 }

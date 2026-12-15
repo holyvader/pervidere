@@ -1,4 +1,5 @@
-import type { ReviewThread } from "@rae/schema";
+import type { ReviewThread, Snapshot } from "@rae/schema";
+import { type RefObject, useState } from "react";
 import { Popover } from "@rae/design-system";
 import { IconComment } from "@rae/design-system/icons";
 import { openRequestPage } from "../../lib/openPage.ts";
@@ -11,11 +12,36 @@ const BODY_MAX = 700;
 
 const hostName = (url?: string) => (url?.includes("/-/merge_requests/") ? "GitLab" : "GitHub");
 
-/** One review thread, read-only: where it is, its state, each comment, a link to it on the host. */
-export function ReviewThreadView({ thread: t, where }: { thread: ReviewThread; where?: boolean }) {
+/** What a thread can do when its request can be written to (the All changes window): reply, resolve. */
+export interface ThreadActions {
+  reply: (thread: ReviewThread, body: string) => Promise<void>;
+  resolve: (thread: ReviewThread, resolved: boolean) => Promise<void>;
+}
+
+/** One review thread: where it is, its state, each comment, a link to it on the host; with `actions`, Reply and Resolve. */
+export function ReviewThreadView({ thread: t, where, actions, flash }: { thread: ReviewThread; where?: boolean; actions?: ThreadActions; flash?: boolean }) {
   const link = t.comments.find((c) => c.url)?.url;
+  const [replying, setReplying] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState<"reply" | "resolve">();
+  const [error, setError] = useState<string>();
+  const act = async (what: "reply" | "resolve", fn: () => Promise<void>) => {
+    setBusy(what);
+    setError(undefined);
+    try {
+      await fn();
+      if (what === "reply") {
+        setText("");
+        setReplying(false);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
+  };
   return (
-    <article className="rae-thread" data-resolved={t.resolved || undefined}>
+    <article className="rae-thread" data-resolved={t.resolved || undefined} data-flash={flash || undefined} data-thread={t.id}>
       <header className="rae-thread__head">
         {where && (
           <span className="rae-thread__where">
@@ -41,15 +67,60 @@ export function ReviewThreadView({ thread: t, where }: { thread: ReviewThread; w
           <div className="rae-thread__body">{c.body.length > BODY_MAX ? `${c.body.slice(0, BODY_MAX)}…` : c.body}</div>
         </div>
       ))}
-      {link && (
-        <button
-          type="button"
-          className="rae-thread__link"
-          onClick={() => void openRequestPage(link).catch((e: Error) => useExplorer.getState().notify(e.message))}
-        >
-          Open on {hostName(link)} ↗
-        </button>
+      {actions && replying && (
+        <div className="rae-thread__compose">
+          <textarea
+            className="rae-thread__input"
+            aria-label="Reply"
+            placeholder="Reply…"
+            rows={3}
+            autoFocus
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && text.trim()) void act("reply", () => actions.reply(t, text));
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                setReplying(false);
+              }
+            }}
+          />
+          <div className="rae-thread__actions">
+            <button type="button" className="rae-thread__btn" data-primary="" disabled={!text.trim() || !!busy} onClick={() => void act("reply", () => actions.reply(t, text))}>
+              {busy === "reply" ? "Posting…" : "Reply"}
+            </button>
+            <button type="button" className="rae-thread__btn" onClick={() => setReplying(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
       )}
+      {error && (
+        <div className="rae-thread__error" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="rae-thread__actions">
+        {actions && !replying && (
+          <button type="button" className="rae-thread__btn" onClick={() => setReplying(true)}>
+            Reply
+          </button>
+        )}
+        {actions && (
+          <button type="button" className="rae-thread__btn" disabled={!!busy} onClick={() => void act("resolve", () => actions.resolve(t, !t.resolved))}>
+            {busy === "resolve" ? "…" : t.resolved ? "Unresolve" : "Resolve"}
+          </button>
+        )}
+        {link && (
+          <button
+            type="button"
+            className="rae-thread__link"
+            onClick={() => void openRequestPage(link).catch((e: Error) => useExplorer.getState().notify(e.message))}
+          >
+            Open on {hostName(link)} ↗
+          </button>
+        )}
+      </div>
     </article>
   );
 }
@@ -71,7 +142,7 @@ export function ReviewBadge({ id, count, open }: { id: string; count: number; op
       onClick={(e) => {
         e.stopPropagation();
         const r = e.currentTarget.getBoundingClientRect();
-        useReview.getState().setOpen({ id, x: r.left, y: r.bottom + 4 });
+        useReview.getState().setOpen({ id, x: r.left, y: r.bottom + 4, dialog: !!e.currentTarget.closest(".rae-allch") });
       }}
     >
       <IconComment size={11} />
@@ -80,18 +151,18 @@ export function ReviewBadge({ id, count, open }: { id: string; count: number; op
   );
 }
 
-/** The threads of the badge clicked, in a popover at it. */
-export function ReviewPopover() {
-  const open = useReview((s) => s.open);
-  const threads = useReview((s) => (s.open ? s.byNode.get(s.open.id) : undefined));
-  const name = useExplorer((s) => (open ? s.snapshot?.nodes[open.id]?.name : undefined));
+/** The threads of the badge clicked, in a popover at it (`dialog`: the All changes window's own, with `actions`). */
+export function ReviewPopover({ snapshot, dialog, actions, container }: { snapshot: Snapshot | undefined; dialog?: boolean; actions?: ThreadActions; container?: RefObject<HTMLElement | null> }) {
+  const open = useReview((s) => (s.open && !!s.open.dialog === !!dialog ? s.open : undefined));
+  const threads = useReview((s) => (open ? s.byNode.get(open.id) : undefined));
+  const name = open ? snapshot?.nodes[open.id]?.name : undefined;
   return (
-    <Popover open={!!open && !!threads} onOpenChange={(o) => !o && useReview.getState().setOpen(undefined)} at={open} placement="bottom-start" label={`Review comments on ${name ?? "this element"}`} width="420px" height="min(480px, calc(100dvh - 120px))">
+    <Popover open={!!open && !!threads} onOpenChange={(o) => !o && useReview.getState().setOpen(undefined)} at={open} placement="bottom-start" label={`Review comments on ${name ?? "this element"}`} container={container} width="420px" height="min(480px, calc(100dvh - 120px))">
       <div className="rae-threads">
         <div className="rae-threads__title">
           Review comments on <b>{name}</b>
         </div>
-        {threads?.map((t) => <ReviewThreadView key={t.id} thread={t} where />)}
+        {threads?.map((t) => <ReviewThreadView key={t.id} thread={t} where actions={actions} />)}
       </div>
     </Popover>
   );

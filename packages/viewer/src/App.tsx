@@ -45,6 +45,9 @@ import { ScanModal } from "./components/ScanModal.tsx";
 import { read, registerProjectHost } from "./lib/projects.ts";
 import { Notice } from "./components/Notice.tsx";
 import { ScanProgress } from "./components/ScanProgress.tsx";
+import { ChangesModal } from "./components/git/ChangesModal.tsx";
+import { isComparison } from "./lib/diff.ts";
+import { showComparison, useCompareDialog } from "./lib/compareDialog.ts";
 import { ProjectsModal } from "./components/ProjectsModal.tsx";
 import { BranchBar, DiffBar } from "./components/DiffBar.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
@@ -103,6 +106,8 @@ export function App() {
       try {
         const snap = await fetchSnapshot(file);
         if (seq !== loadSeq.current) return;
+        // a comparison never replaces the project: it opens in the All changes window (lib/compareDialog.ts)
+        if (isComparison(snap)) return void showComparison(snap, file);
         // a quiet read of a project kept in the background: kept in its slot, not shown (lib/openProjects.ts)
         if (quiet && acceptBackground(snap, file)) return;
         // a quiet read of the project that lands while its comparison is shown: the project is marked stale, the comparison stays (as watch.ts does)
@@ -134,7 +139,7 @@ export function App() {
           setList(l);
           // The project opened last time (what was last read of it, and its diagram), else the newest.
           const last = readSetting(LAST_SNAPSHOT_KEY, "") || null;
-          const file = loadFile ?? (l.snapshots.some((x) => x.file === last) ? last! : l.snapshots[0]?.file);
+          const file = loadFile ?? (l.snapshots.some((x) => x.file === last) ? last! : (l.snapshots.find((x) => !x.diff) ?? l.snapshots[0])?.file);
           if (file) void load(file, quiet);
           return { l, file };
         })
@@ -180,12 +185,13 @@ export function App() {
     () =>
       watchAway(
         () => useExplorer.getState().snapshot,
-        () => keptSnapshots([parkedSnapshot(), homeSnapshot()]),
+        () => keptSnapshots([parkedSnapshot(), homeSnapshot(), useCompareDialog.getState().comparison?.snapshot]),
         (fn) => {
           const a = useExplorer.subscribe((s, p) => s.snapshot !== p.snapshot && fn());
           const b = useWorkspace.subscribe(fn);
           const c = useOpenProjects.subscribe(fn);
-          return () => (a(), b(), c());
+          const d = useCompareDialog.subscribe((s, p) => s.comparison?.snapshot !== p.comparison?.snapshot && fn());
+          return () => (a(), b(), c(), d());
         },
       ),
     [],
@@ -475,6 +481,9 @@ export function App() {
       </Flex>
       <SettingsModal onLibraries={() => setLibrariesOpen(true)} />
       <LibrariesModal open={librariesOpen} onOpenChange={setLibrariesOpen} />
+      <ErrorBoundary area="All changes" kind="panel" resetKeys={[snapshot]}>
+        <ChangesModal />
+      </ErrorBoundary>
       <ImpactModal />
       <ElementMenuHost />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />

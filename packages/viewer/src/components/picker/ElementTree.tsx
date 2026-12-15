@@ -2,7 +2,7 @@ import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, 
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { buildTree, changesTree, openKeys, type TreeNode, visibleRows } from "../../graph/tree.ts";
-import { editsAsCode, isStyleFile } from "../../lib/codeFiles.ts";
+import { hasCodeLanguage, isStyleFile } from "../../lib/codeFiles.ts";
 import { loadDir, useLoadedDirs, useProjectFiles } from "../../lib/projectFiles.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
@@ -382,7 +382,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               data-plain={n.plain ? "" : undefined}
               data-ignored={n.ignored ? "" : undefined}
               data-placeholder={n.placeholder ? "" : undefined}
-              title={note && mode === "browse" ? `${n.path || n.name} — ${note}` : n.placeholder ? n.name : n.ignored && n.kind === "folder" ? `${n.path} — ignored by .gitignore` : n.plain ? `${n.path} — ${n.ignored ? "ignored by .gitignore" : "not part of the scan"}: opens in Code${editsAsCode(n.path) ? "" : ", read only"}` : n.path || n.name}
+              title={note && mode === "browse" ? `${n.path || n.name} — ${note}` : n.placeholder ? n.name : n.ignored && n.kind === "folder" ? `${n.path} — ignored by .gitignore` : n.plain ? `${n.path} — ${n.ignored ? "ignored by .gitignore" : "not part of the scan"}: opens in Code${hasCodeLanguage(n.path) ? "" : " as plain text"}` : n.path || n.name}
             >
               <span
                 aria-hidden

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { imageUrl, linkTarget, renderMarkdown, slug } from "../src/lib/markdownPreview.ts";
-import { editsAsCode } from "../src/lib/codeFiles.ts";
+import { hasCodeLanguage } from "../src/lib/codeFiles.ts";
 
 describe("the Markdown preview", () => {
   test("renders CommonMark, tables, heading anchors; raw HTML shown, never run", () => {
@@ -32,9 +32,9 @@ describe("the Markdown preview", () => {
   });
 
   test("Markdown edits; a file with no language stays read only", () => {
-    expect(editsAsCode("README.md")).toBe(true);
-    expect(editsAsCode("docs/a.mdx")).toBe(true);
-    expect(editsAsCode(".gitignore")).toBe(false);
-    expect(editsAsCode("docker-compose.yml")).toBe(false);
+    expect(hasCodeLanguage("README.md")).toBe(true);
+    expect(hasCodeLanguage("docs/a.mdx")).toBe(true);
+    expect(hasCodeLanguage(".gitignore")).toBe(false);
+    expect(hasCodeLanguage("docker-compose.yml")).toBe(false);
   });
 });

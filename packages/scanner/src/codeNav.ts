@@ -1768,6 +1768,8 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     if (method !== "POST") return { status: 405, body: { error: "POST only" } };
     const b = (body ?? {}) as { path?: unknown; file?: unknown; text?: unknown; expected?: unknown };
     if (typeof b.path !== "string" || typeof b.file !== "string" || !b.file || b.file.split(/[\\/]/).includes("..") || isAbsolute(b.file)) return { status: 400, body: { error: "path and a file inside it are required" } };
+    // (any project file edits, as text; never git's own store or a credential folder)
+    if (!isOpenableFile(b.file)) return { status: 403, body: { error: "Not a file the code view edits" } };
     if (b.text !== null && typeof b.text !== "string") return { status: 400, body: { error: "text must be a string (or null for a buffer)" } };
     if (op === "buffer") {
       setBuffer(resolve(b.path), b.file, b.text as string | null);

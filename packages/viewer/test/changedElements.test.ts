@@ -32,3 +32,32 @@ describe("changed declarations (Changes view, Show all changes)", () => {
     expect(out.map((e) => [e.node.id, e.change])).toEqual([["a", "added"]]);
   });
 });
+
+describe("added or changed by name (the line diff can pair braces across functions)", () => {
+  test("an edited function followed by a new one: the edited one changed, the new one added", () => {
+    const before = ["export function formatTitle(title: string, max = 20): string {", "  return title.length > max ? title.slice(0, max) + \"…\" : title;", "}"].join("\n");
+    const now = [
+      "export function formatTitle(title: string, max = 24): string {",
+      "  return title.length > max ? title.slice(0, max - 1) + \"…\" : title;",
+      "}",
+      "export function formatCount(n: number): string {",
+      "  return n === 1 ? \"1 item\" : `${n} items`;",
+      "}",
+    ].join("\n");
+    const out = changedDeclarations(snap([decl("formatTitle", 1, 3), decl("formatCount", 4, 6)]), "src/a.ts", changedLines(before, now));
+    expect(out.map((e) => [e.node.id, e.change])).toEqual([
+      ["formatTitle", "changed"],
+      ["formatCount", "added"],
+    ]);
+  });
+
+  test("declarations the file no longer has are listed as removed, with their old line and a guessed kind", () => {
+    const before = ["export function Chart() {", "  return null;", "}", "export type Point = { x: number };", "const useZoom = () => 1;", "function helper() {}"].join("\n");
+    const now = "export type Point = { x: number };\n";
+    expect(changedLines(before, now).removed).toEqual([
+      { name: "Chart", kind: "component", line: 1 },
+      { name: "useZoom", kind: "hook", line: 5 },
+      { name: "helper", kind: "function", line: 6 },
+    ]);
+  });
+});

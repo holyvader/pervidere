@@ -16,9 +16,11 @@ export interface ModalProps {
   flush?: boolean;
   /** The dialog's height (`flush` content fills it), e.g. `min(600px, 80vh)`. */
   height?: string;
+  /** Title and description on one line, in a compact header (a workspace-like dialog whose content has its own toolbar). */
+  compactHeader?: boolean;
 }
 
-export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, flush, height }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, flush, height, compactHeader }: ModalProps) {
   return (
     <Dialog.Root
       open={open}
@@ -35,10 +37,10 @@ export function Modal({ open, onOpenChange, title, description, children, footer
         <Dialog.Positioner>
           <Dialog.Content rounded="panel" shadow="popover" h={height} overflow={flush ? "hidden" : undefined}>
             {title && (
-              <Dialog.Header flexDirection="column" alignItems="stretch" gap="1">
-                <Dialog.Title>{title}</Dialog.Title>
+              <Dialog.Header {...(compactHeader ? { flexDirection: "row", alignItems: "baseline", gap: "3", py: "2.5", pe: "12" } : { flexDirection: "column", alignItems: "stretch", gap: "1" })}>
+                <Dialog.Title {...(compactHeader ? { fontSize: "md", flexShrink: 0 } : {})}>{title}</Dialog.Title>
                 {description && (
-                  <Dialog.Description color="fg.muted" fontSize="sm" truncate>
+                  <Dialog.Description color="fg.muted" fontSize="sm" truncate minW="0">
                     {description}
                   </Dialog.Description>
                 )}
@@ -46,7 +48,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
             )}
             <Dialog.Body {...(flush ? { p: 0, display: "flex", minH: 0, overflow: "hidden" } : {})}>{children}</Dialog.Body>
             {footer && <Dialog.Footer>{footer}</Dialog.Footer>}
-            <Dialog.CloseTrigger asChild>
+            <Dialog.CloseTrigger asChild {...(compactHeader ? { top: "1.5" } : {})}>
               <CloseButton size="sm" />
             </Dialog.CloseTrigger>
           </Dialog.Content>

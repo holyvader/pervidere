@@ -138,19 +138,45 @@
 .rae-scm__showall > svg { color: var(--chakra-colors-fg-subtle); }
 
 .rae-allch { display: flex; flex: 1; min-height: 0; width: 100%; border-top: 1px solid var(--chakra-colors-border); }
-.rae-allch__side { width: 300px; flex-shrink: 0; overflow: auto; border-right: 1px solid var(--chakra-colors-border); padding: 6px 0; background: var(--chakra-colors-bg-subtle); }
-.rae-allch__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rae-allch__side { flex-shrink: 0; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-right: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); }
+.rae-allch__side .rae-allch__tree { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
+/* the list's right edge: drag to resize */
+.rae-allch__sash { position: absolute; top: 0; bottom: 0; right: 0; width: 5px; cursor: col-resize; z-index: 2; touch-action: none; }
+.rae-allch__sash:hover, .rae-allch__sash:active { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 45%, transparent); }
+.rae-allch__main { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+/* a narrow window: the legend keeps its letters (their tooltips say what they mean), the crumbs get the room */
+@container (max-width: 1100px) { .rae-allch__word, .rae-allch__bar .rae-allch__n { display: none; } }
 .rae-allch__bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--chakra-colors-border); }
-.rae-allch__scope { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; font: 600 calc(13px * var(--rae-text-scale, 1))/1.2 var(--chakra-fonts-mono); color: var(--chakra-colors-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rae-allch__n { font: calc(12px * var(--rae-text-scale, 1)) var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); }
 .rae-allch__legend { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
-.rae-allch__legend .rae-stack__change + .rae-stack__change, .rae-allch__legend .rae-stack__change:nth-of-type(2) { margin-left: 8px; }
+.rae-allch__legend .rae-stack__change:not(:first-child) { margin-left: 8px; }
+.rae-allch__nav { display: inline-flex; gap: 2px; flex-shrink: 0; }
+/* where the window is: All changes › folders › file › element */
+.rae-allch__crumbs { flex: 0 1 auto; display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font: calc(12.5px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
+.rae-allch__crumb { all: unset; cursor: pointer; flex-shrink: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; color: var(--chakra-colors-fg-muted); }
+span.rae-allch__crumb { cursor: default; }
+.rae-allch__crumb:hover { color: var(--chakra-colors-fg); text-decoration: underline; text-underline-offset: 3px; }
+span.rae-allch__crumb:hover { text-decoration: none; }
+.rae-allch__crumb[data-last] { font-weight: 600; color: var(--chakra-colors-fg); }
+.rae-allch__crumb[data-gone] { text-decoration: line-through; color: var(--chakra-colors-diff-removed-fg); }
+.rae-allch__crumb:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 2px; border-radius: 3px; }
+.rae-allch__crumb-dir { min-width: 2ch; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.rae-allch__sep { color: var(--chakra-colors-fg-subtle); flex-shrink: 0; }
+.rae-allch__bar .rae-allch__n { flex-shrink: 0; }
 .rae-allch__view { flex: 1; min-height: 0; display: flex; position: relative; }
 .rae-allch__note { margin: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--chakra-colors-fg-muted); font-size: calc(13px * var(--rae-text-scale, 1)); padding: 24px; text-align: center; }
 .rae-allch__scroll { flex: 1; min-width: 0; overflow: auto; }
 .rae-allch__lead { margin: 10px 14px 6px; }
 .rae-allch__dim { font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
-.rae-allch__folder { padding: 8px 10px 2px 12px; font-family: var(--chakra-fonts-mono); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-allch__folder { display: flex; min-width: 0; padding: 8px 10px 2px 12px; font-family: var(--chakra-fonts-mono); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+/* a long folder path gives way at its start: the last folder always shows */
+.rae-allch__folder-head { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+.rae-allch__folder-tail { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* a file the scan doesn't read: a faint icon (its tooltip says so), no extra row */
+.rae-allch__tree .rae-tree__icon[data-unscanned] { opacity: 0.4; }
+/* the file the Code view is scrolled to */
+.rae-tree .rae-allch__row[data-inview] { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.rae-allch__row[data-gone] .rae-tree__name { color: var(--chakra-colors-diff-removed-fg); }
 .rae-tree .rae-allch__row { padding-left: 10px; padding-right: 10px; }
 .rae-tree .rae-allch__row.rae-scm__el { padding-left: 34px; }
 .rae-tree .rae-allch__row[data-on] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 18%, transparent); }
@@ -168,6 +194,24 @@
 .rae-allch__diagram .rae-icon-btn, .rae-allch__diagram .rae-contains, .rae-allch__diagram .rae-node-actions { display: none !important; }
 /* drawn for context, not changed */
 .rae-allch__diagram .react-flow__node.rae-allch__context { opacity: 0.5; }
+/* the pick: its cards stand out, everything else steps back */
+.rae-allch__diagram .react-flow__node { transition: opacity 160ms ease; }
+.rae-allch__diagram .react-flow__node.rae-allch__blur { opacity: 0.25; }
+.rae-allch__diagram .react-flow__node.rae-allch__focus { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 2px; border-radius: 8px; }
+.rae-allch .rae-rtree__row[data-focus] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 16%, transparent); }
+.rae-allch__section { padding: 14px 12px 4px; font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--chakra-colors-fg-subtle); }
+/* what the change removed: under the trees, in a corner of the diagram */
+.rae-allch__removed { margin: 14px; padding: 6px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-bg-panel, var(--chakra-colors-bg)); }
+.rae-allch__removed[data-compact] { position: absolute; z-index: 5; right: 10px; top: 8px; margin: 0; padding: 4px 0; max-width: min(520px, 60%); max-height: 40%; overflow: auto; }
+.rae-allch__removed[data-compact] > summary { cursor: pointer; padding: 2px 10px; list-style-position: inside; }
+.rae-allch__removed[data-compact][open] > summary { padding-bottom: 4px; }
+.rae-allch__removed-head { padding: 2px 10px 4px; font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--chakra-colors-fg-subtle); }
+.rae-allch__removed-row { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 3px 10px; cursor: pointer; font-size: calc(12.5px * var(--rae-text-scale, 1)); }
+.rae-allch__removed-row:hover { background: var(--chakra-colors-bg-muted); }
+.rae-allch__removed-row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.rae-allch__removed-name { font-family: var(--chakra-fonts-mono); text-decoration: line-through; color: var(--chakra-colors-diff-removed-fg); }
+/* a pick the drawn views can't show: its diff in their place */
+.rae-allch__instead .rae-allch__code { overflow: visible; flex: none; padding-top: 4px; }
 .rae-rtree__row[data-dim] .rae-rtree__name { color: var(--chakra-colors-fg-muted); font-weight: 400; }
 /* an added or changed row opens its diff */
 .rae-allch .rae-rtree__row[data-opens] { cursor: pointer; }
@@ -180,6 +224,9 @@
 .rae-allch__file { flex-shrink: 0; border: 1px solid var(--chakra-colors-border); border-radius: 10px; overflow: clip; background: var(--chakra-colors-bg-panel, var(--chakra-colors-bg)); }
 .rae-allch__file-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; background: var(--chakra-colors-bg-subtle); border-bottom: 1px solid var(--chakra-colors-border); position: sticky; top: 0; z-index: 1; }
 .rae-allch__file-head:hover { background: var(--chakra-colors-bg-muted); }
+.rae-allch__file[data-focus] { border-color: var(--chakra-colors-selection-solid); }
+/* an element's lines or a removed declaration's: a bar down their left */
+.rae-allch__file-code tr[data-mark] td:first-child { box-shadow: inset 3px 0 0 var(--chakra-colors-selection-solid); }
 .rae-allch__file-head:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
 .rae-allch__file-head > svg { color: var(--chakra-colors-fg-subtle); flex-shrink: 0; }
 .rae-allch__file-name { font: 600 calc(13px * var(--rae-text-scale, 1))/1.2 var(--chakra-fonts-mono); }

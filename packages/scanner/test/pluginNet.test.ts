@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hostPatternError, isHostPattern, matchHost, pluginBranchError, gitBranchName, allowedUrl } from "@rae/schema/plugins";
+import { hostPatternError, isHostPattern, matchHost, pluginBranchError, gitBranchName, allowedUrl, webUrl } from "@rae/schema/plugins";
 import { fakeNet, fakeNetOn } from "../src/fakeNet.ts";
 import { fakeKeychainOn } from "../src/keychain.ts";
 import { isBranchName } from "../src/git.ts";
@@ -70,6 +70,9 @@ describe("links (A1)", () => {
   test("only https to an allowed host", () => {
     expect(allowedUrl("https://linear.app/acme/issue/ENG-1", ["linear.app"])).toBe("https://linear.app/acme/issue/ENG-1");
     for (const u of ["http://linear.app/x", "https://evil.test/x", "https://linear.app:444/x", "https://u:p@linear.app/", "javascript:alert(1)", "https://xlinear.app/"]) expect(allowedUrl(u, ["linear.app"])).toBeUndefined();
+    // any web link from ticket text (Bart 2026-12-15): http(s) on any host and port, never a user name, never another scheme
+    for (const u of ["https://evil.test/x", "http://intranet.local:8080/wiki", "https://linear.app/x"]) expect(webUrl(u)).toBe(new URL(u).href);
+    for (const u of ["https://u:p@linear.app/", "https://u@x.test/", "javascript:alert(1)", "file:///etc/passwd", "mailto:a@b.c", "vscode://x", "x".repeat(10), `https://a.test/${"x".repeat(2100)}`, 7]) expect(webUrl(u)).toBeUndefined();
   });
 });
 

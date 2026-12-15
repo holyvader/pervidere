@@ -208,6 +208,21 @@ export function allowedUrl(raw: unknown, hosts: readonly string[], max = 2048): 
   }
 }
 
+/**
+ * Any web link (Bart 2026-12-15: ticket text from Jira / Linear is trusted, so its links all open): http(s)
+ * only, no user name or password in it, at most `max` characters. Never file:, javascript:, other apps' schemes.
+ */
+export function webUrl(raw: unknown, max = 2048): string | undefined {
+  if (typeof raw !== "string" || raw.length > max) return undefined;
+  try {
+    const u = new URL(raw);
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password) return undefined;
+    return u.href;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The hosts a plugin's links may open: `links` + `network.hosts` (+ `saved`: the hosts the user saved for its slots). */
 export const linkHostsOf = (m: Pick<PluginManifest, "links" | "network"> | undefined, saved: readonly string[] = []): string[] => [...(m?.links ?? []), ...(m?.network?.hosts ?? []), ...saved];
 

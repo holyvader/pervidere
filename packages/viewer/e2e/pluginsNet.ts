@@ -264,7 +264,7 @@ check(log.length === 1 && log[0]!.query === "issue" && log[0]!.variables?.id ===
 const missing = ["In Progress", "Assignee", "Bart", "Steps", "sub-issues · 2", "comments · 3"].filter((t) => !doc.toLowerCase().includes(t.toLowerCase()));
 check(!missing.length, `F7.11${missing.length ? ` (missing ${missing.join(", ")})` : ""} status, assignee, the description's heading, sub-issues and comments show`);
 check((await space().locator(".rae-pmd__img").count()) === 1 && (await space().locator(".rae-pdoc__md img").count()) === 0 && !requests.some((r) => r.includes("uploads.linear.app")), "F4.12 the image is a placeholder and nothing loads from its host");
-check((await space().locator('.rae-pdoc__md a[href="https://linear.app/acme/doc/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[href*="evil.test"]').count()) === 0, "F4.12 a linear.app link is a link; evil.test is text");
+check((await space().locator('.rae-pdoc__md a[href="https://linear.app/acme/doc/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[data-plugin-link][href*="evil.test"]').count()) >= 1, "F4.12 every web link is a link badge (Bart: ticket text is trusted), linear.app and evil.test alike");
 check((await space().locator(".rae-pdoc__md b").count()) === 0 && doc.includes("<b>raw html stays text</b>"), "F4.12 raw HTML stays text");
 check(await tab("ENG-101").isVisible(), "F7.11 the strip has a tab ENG-101");
 check((await page.locator(".rae-viewswitch").filter({ visible: true }).count()) === 0, "F7.18 no view switch is visible in the workspace");
@@ -652,7 +652,13 @@ async function jiraSection() {
   // the labels show in capitals (design D), so read their text rather than what the page shows
   const dts = (await space().locator(".rae-pdoc__fields dt").allTextContents()).slice(0, 5);
   check(dts.join(",") === "Status,Assignee,Priority,Author,Type", `AC 30 Status, Assignee, Priority, Author, then Type (${dts.join(", ")})`);
-  check((await space().locator('.rae-pdoc__md a[href="https://acme.atlassian.net/wiki/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[href*="evil.test"]').count()) === 0 && jdoc.includes("https://evil.test/cdn"), "AC 34 the site's link is a link; evil.test is text");
+  check((await space().locator('.rae-pdoc__md a[href="https://acme.atlassian.net/wiki/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[data-plugin-link][href="https://evil.test/cdn"]').count()) === 1, "AC 34 every web link in the ticket is a link badge, the site's and evil.test/cdn");
+  {
+    const before = (await page.evaluate(() => (window as any).__opened as string[])).length;
+    await space().locator('.rae-pdoc__md a[href="https://evil.test/cdn"]').click();
+    const opened = (await page.evaluate(() => (window as any).__opened as string[])).slice(before);
+    check(opened.includes("https://evil.test/cdn"), `AC 34 another site's link opens in the browser too (${opened.join(", ")})`);
+  }
   check((await space().locator(".rae-pdoc__md img").count()) === 0, "AC 34 no image");
   const jlink = space().locator("a.rae-pdoc__link").first();
   check((await jlink.innerText()).includes("Open in browser") && (await jlink.innerText()).includes("acme.atlassian.net"), "AC 32 the link line: Open in browser + acme.atlassian.net");

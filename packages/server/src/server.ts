@@ -33,7 +33,8 @@ import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
-import { builtinPluginsDirFor, isPluginLink, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
+import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
+import { webUrl } from "@rae/schema/plugins";
 
 const { values } = parseArgs({
   options: {
@@ -296,8 +297,9 @@ async function api(req: Request, url: URL): Promise<Response> {
     // pull / merge request pages only: never hand arbitrary URLs (file:, other apps' schemes) to the OS
     // or the app's own dev server (Live preview's "Open in browser"): http(s) on this machine only
     const local = (url.protocol === "http:" || url.protocol === "https:") && ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname);
-    // …or a link an installed plugin may open (review A1: its `links` / `network.hosts`, https only)
-    if (!isRequestUrl(url.href) && !local && !isPluginLink(pluginsDir, url.href, pluginsCtx.secrets, builtinPluginsDir)) return json({ error: "Not a pull / merge request link" }, 400);
+    // …or any web link from a plugin's ticket text (Bart 2026-12-15: Jira / Linear content is trusted): http(s)
+    // without a user name or password, like the desktop window's own link handler
+    if (!isRequestUrl(url.href) && !local && !webUrl(url.href)) return json({ error: "Only web links open in the browser" }, 400);
     // no control characters or quotes in what goes to the OS (the URL is otherwise percent-encoded)
     // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
     if (/[\u0000-\u001f\u007f"]/.test(url.href)) return json({ error: "Invalid characters in the link" }, 400);
@@ -308,9 +310,15 @@ async function api(req: Request, url: URL): Promise<Response> {
         : process.platform === "win32"
           ? ["rundll32", "url.dll,FileProtocolHandler", url.href]
           : ["xdg-open", url.href];
-    const p = Bun.spawnSync(cmd, { stdout: "ignore", stderr: "pipe" });
-    if (p.exitCode !== 0) {
-      const err = p.stderr.toString().trim() || `exit ${p.exitCode}`;
+    // a missing opener (no xdg-open) throws: answer with the reason, never an error page
+    let err = "";
+    try {
+      const p = Bun.spawnSync(cmd, { stdout: "ignore", stderr: "pipe" });
+      if (p.exitCode !== 0) err = p.stderr.toString().trim() || `exit ${p.exitCode}`;
+    } catch (e) {
+      err = e instanceof Error ? e.message : String(e);
+    }
+    if (err) {
       log(`open failed: ${err}`);
       return json({ error: `Couldn't open the page: ${err}` }, 500);
     }

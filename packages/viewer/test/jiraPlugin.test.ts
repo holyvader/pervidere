@@ -377,14 +377,13 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     ]);
     expect(doc.sections[1]!.more).toBeUndefined();
   });
-  test("AC 34 the body: the link to evil.test renders as text, the site's link is a link, no image", async () => {
+  test("AC 34 the body: every web link is a link (Bart: ticket text is trusted), no image", async () => {
     const p = run();
     await settle();
     const { doc } = await p.open("ACME-101");
     const html = renderPluginMarkdown(doc.body!, p.links);
     expect(html).toContain('href="https://acme.atlassian.net/wiki/auth"');
-    expect(html).not.toContain('href="https://evil.test');
-    expect(html).toContain("https://evil.test/cdn");
+    expect(html).toContain('href="https://evil.test/cdn"');
     expect(html).not.toContain("<img");
     expect(doc.body).toContain("_Attachment: screenshot.png_");
   });

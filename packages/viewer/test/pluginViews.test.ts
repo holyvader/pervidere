@@ -171,16 +171,21 @@ describe("ticket tabs and saved records (§16)", () => {
 });
 
 describe("plugin-mode markdown (F4.12)", () => {
-  const html = renderPluginMarkdown("![x](https://evil.test/p.png) [a](https://linear.app/x) [b](https://evil.test) [c](javascript:alert(1)) <b>raw</b> ![y](https://linear.app/i.png)", ["linear.app"]);
+  const html = renderPluginMarkdown("![x](https://evil.test/p.png) [a](https://linear.app/x) [b](https://other.test) [c](javascript:alert(1)) <b>raw</b> ![y](https://linear.app/i.png) [d](http://intranet.local/wiki) [e](mailto:dana@acme.test) [f](https://u:p@other.test/) [g](file:///etc/passwd)", ["linear.app"]);
   test("images never load", () => {
     expect(html).not.toContain("<img");
     expect(html).toContain("Image: x");
     expect(html).toContain('<a class="rae-pmd__img" href="https://linear.app/i.png"');
   });
-  test("links only to the plugin's sites; the rest is text + URL", () => {
+  test("every http(s) link opens (Bart: ticket text is trusted); other schemes and user names stay text + URL", () => {
     expect(html).toContain('<a href="https://linear.app/x" data-plugin-link=""');
-    expect(html).not.toContain('href="https://evil.test');
-    expect(html).toContain('b <span class="rae-pmd__url">https://evil.test</span>');
+    expect(html).toContain('<a href="https://other.test/" data-plugin-link=""');
+    expect(html).toContain('<a href="http://intranet.local/wiki" data-plugin-link=""');
+    expect(html).toContain('<a class="rae-pmd__img" href="https://evil.test/p.png"');
+    expect(html).not.toContain('href="mailto:');
+    expect(html).not.toContain('href="https://u:p@');
+    expect(html).not.toContain('href="file:');
+    expect(html).toContain('<span class="rae-pmd__url">mailto:dana@acme.test</span>');
     expect(html).not.toContain("javascript:alert(1)\"");
     expect(html).toContain("&lt;b&gt;raw&lt;/b&gt;");
   });

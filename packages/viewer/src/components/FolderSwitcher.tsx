@@ -9,6 +9,9 @@ import { expandHome, looksLikePath, scannedFolders } from "../lib/folders.ts";
 import { projectName, shortPath } from "../lib/paths.ts";
 import { useExplorer } from "../store.ts";
 import { isComparison } from "../lib/diff.ts";
+import { groups as menuGroups } from "./menus/elementMenu.tsx";
+import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
+import { openMenu } from "./menus/menuHost.ts";
 
 /** "today 14:02", else "3 Nov 14:02": a snapshot's moment, short. */
 
@@ -104,6 +107,16 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage, compact }
       fontSize={textPx(12.5)}
       _hover={{ bg: "bg.muted" }}
       aria-haspopup="dialog"
+      onContextMenu={(e) =>
+        openMenu(
+          e,
+          menuGroups(
+            [{ type: "item", value: "switch", label: "Switch folder…", hint: `${MOD}O`, onSelect: () => setOpen(true) }],
+            currentDir ? [pathCopySubmenu(currentDir, { root: currentDir }), ...revealEntries(currentDir, currentDir)] : [],
+          ),
+          name,
+        )
+      }
       aria-label={currentDir ? `Folder: ${currentDir}. Switch folder (${MOD}O)` : `Open a folder (${MOD}O)`}
       title={currentDir ? `${currentDir}\nSwitch folder (${MOD}O)` : `Open a folder (${MOD}O)`}
     >
@@ -301,6 +314,16 @@ function Row(props: { k: string; active?: string; onRun: (k: string) => void; on
       tabIndex={-1}
       onMouseMove={() => k !== active && onHover(k)}
       onClick={() => onRun(k)}
+      onContextMenu={(e: React.MouseEvent) =>
+        openMenu(
+          e,
+          menuGroups(
+            [{ type: "item", value: "open", label: props.path ? "Open" : props.name, onSelect: () => onRun(k) }],
+            props.path ? [pathCopySubmenu(props.path, { root: props.path }), ...revealEntries(props.path, props.path)] : [],
+          ),
+          props.path ? props.name : undefined,
+        )
+      }
     >
       <FolderTile>{icon}</FolderTile>
       <FolderText name={props.name} path={props.path} framework={props.framework} hint={props.hint} />

@@ -3,6 +3,8 @@ import { IconHide, IconPlus, IconTrash } from "@rae/design-system/icons";
 import type { Snapshot } from "@rae/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isLocaleParam, routeParamNames } from "../../lib/preview.ts";
+import { copyText } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 /*
  * The live preview's hidden segments (route bar, right): route parameters a proxy or middleware fills
@@ -54,7 +56,18 @@ export function HiddenParams({
   const count = declared.length;
 
   const trigger = (
-    <button type="button" className="rae-crumbs__item rae-hidden__trigger" title="Route parameters a proxy or middleware fills in that the URL doesn't show (a locale…)">
+    <button
+      type="button"
+      className="rae-crumbs__item rae-hidden__trigger"
+      onContextMenu={(e) =>
+        openMenu(e, [
+          { type: "item", value: "edit", label: "Edit hidden segments", onSelect: () => onOpenChange(true) },
+          { type: "item", value: "copy", label: "Copy them", disabled: !count, onSelect: () => copyText(declared.map((n) => `[${n}]${hidden[n] ? `=${hidden[n]}` : ""}`).join(" "), "the segments") },
+          { type: "separator" },
+          { type: "item", value: "clear", label: "Clear all", disabled: !count, onSelect: () => onChange({}) },
+        ])
+      }
+      title="Route parameters a proxy or middleware fills in that the URL doesn't show (a locale…)">
       <IconHide size={12} aria-hidden />
       <span>Hidden segments{count ? ` · ${count}` : ""}</span>
     </button>
@@ -70,7 +83,16 @@ export function HiddenParams({
         {declared.length > 0 && (
           <ul className="rae-hidden__rows">
             {declared.map((n) => (
-              <li key={n}>
+              <li
+                key={n}
+                onContextMenu={(e) =>
+                  !(e.target as HTMLElement).closest("input") &&
+                  openMenu(e, [
+                    { type: "item", value: "copy", label: "Copy name", onSelect: () => copyText(n, "the name") },
+                    { type: "item", value: "remove", label: "Stop treating it as hidden", onSelect: () => remove(n) },
+                  ])
+                }
+              >
                 <code className="rae-hidden__name">[{n}]</code>
                 <input
                   className="rae-preview__path rae-hidden__value"

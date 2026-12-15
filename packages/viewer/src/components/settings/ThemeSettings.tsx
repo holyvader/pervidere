@@ -36,6 +36,8 @@ import { STATUS_CHIP_COLOR } from "../plugins/toneColor.ts";
 import "../plugins/pluginView.css";
 import { useExplorer } from "../../store.ts";
 import "./settings.css";
+import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 /** A theme drawn small: its toolbar, a panel with text, a line of code in its colours. */
 function ThemeSwatch({ theme }: { theme: AppTheme }) {
@@ -168,7 +170,39 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
               const chosen = t.id === active.id;
               const slot = sync && (t.id === light || t.id === dark);
               return (
-                <div key={t.id} className="rae-theme-tile" data-chosen={chosen || undefined}>
+                <div
+                  key={t.id}
+                  className="rae-theme-tile"
+                  data-chosen={chosen || undefined}
+                  onContextMenu={(e) =>
+                    openMenu(
+                      e,
+                      menuGroups(
+                        [
+                          { type: "item", value: "apply", label: "Apply", disabled: chosen, onSelect: () => pick(t) },
+                          ...(group === "Custom" ? [{ type: "item" as const, value: "edit", label: "Edit", icon: <IconEdit size={14} />, onSelect: () => (setAppTheme(t.id), onEdit(t.id)) }] : []),
+                          {
+                            type: "item",
+                            value: "dup",
+                            label: "Duplicate",
+                            icon: <IconCopy size={14} />,
+                            onSelect: () => {
+                              const d = duplicateTheme(t, `${t.label} (custom)`);
+                              saveCustomTheme(d);
+                              setAppTheme(d.id);
+                              onEdit(d.id);
+                            },
+                          },
+                        ],
+                        [
+                          { type: "item", value: "export", label: "Export file", icon: <IconDownload size={14} />, onSelect: () => downloadTheme(t) },
+                          { type: "item", value: "copy", label: "Copy JSON", onSelect: () => copyText(themeFile(t), "the theme") },
+                        ],
+                      ),
+                      t.label,
+                    )
+                  }
+                >
                   <button type="button" role="radio" aria-checked={chosen} className="rae-theme-tile__pick" title={t.plugin ? `${t.label} · from ${t.plugin.name}` : (t.hint ?? t.label)} onClick={() => pick(t)}>
                     <ThemeSwatch theme={t} />
                     <span className="rae-theme-tile__name">

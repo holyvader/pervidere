@@ -18,6 +18,7 @@ import { runScanJob, type ScanEvent } from "@rae/scanner/job";
 import { upgradeIndex } from "@rae/scanner/snapshot-index";
 import { followProject } from "@rae/scanner/watch";
 import { isBranchName, removeTrees } from "@rae/scanner/git";
+import { gitReviewRequest, REVIEW_BODY_MAX } from "@rae/scanner/review-write";
 import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@rae/scanner/agent";
 import { sweepForks } from "@rae/scanner/forks";
 import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, type ThreadsCtx } from "@rae/scanner/threads";
@@ -442,6 +443,22 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (typeof body.path !== "string" || !body.path) return json({ error: "path is required" }, 400);
     log(`git ${path.endsWith("fetch") ? "fetch" : "pull"}: ${body.path}`);
     return json(path.endsWith("fetch") ? await gitFetch(resolve(body.path)) : await gitPull(resolve(body.path)));
+  }
+  // writing to a pull / merge request's review through gh / glab (scanner/src/reviewWrite.ts)
+  if (path.startsWith("/api/git/review/")) {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, REVIEW_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await gitReviewRequest(path.slice("/api/git/review/".length), req.method, req.headers.get("content-type") ?? "", body).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
+    if (req.method === "POST") log(`git review ${path.slice("/api/git/review/".length)}: ${r.status}`);
+    return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }
   // a plugin's Create branch (a new branch at HEAD, switched to) and its ticket link (scanner/src/gitBranch.ts)
   if (path === "/api/git/branch" || path === "/api/git/branch-issue") {

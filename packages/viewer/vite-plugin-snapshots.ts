@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
+import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
 import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
@@ -297,6 +298,21 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           } catch (e) {
             return json(res, 400, { error: (e as Error).message });
           }
+        }
+        // writing to a pull / merge request's review through gh / glab (scanner/src/reviewWrite.ts), as the desktop server
+        if (url.pathname.startsWith("/review/")) {
+          let body: unknown;
+          if (req.method === "POST") {
+            try {
+              body = JSON.parse(await readBody(req, REVIEW_BODY_MAX));
+            } catch (e) {
+              if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+              body = undefined;
+            }
+          }
+          const r = await gitReviewRequest(url.pathname.slice("/review/".length), req.method, req.headers["content-type"] ?? "", body).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
+          res.setHeader("Cache-Control", "no-store");
+          return json(res, r.status, r.body);
         }
         // a plugin's Create branch and its ticket link (scanner/src/gitBranch.ts), as the desktop server
         if (url.pathname === "/branch" || url.pathname === "/branch-issue") {

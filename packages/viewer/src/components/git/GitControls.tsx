@@ -1,5 +1,5 @@
-import { Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
-import { IconArrowDown, IconBranch, IconChevronDown, IconDiff, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
+import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
 import type { BranchIssue } from "@rae/schema/plugins";
 import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
 import { usePlugins } from "../../lib/plugins.ts";
@@ -8,6 +8,7 @@ import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, Reque
 import { useEffect, useMemo, useState } from "react";
 import { fetchGit, fetchGitRequests, gitAction, type ScanSettings } from "../../lib/api.ts";
 import { RevertDialog } from "./RevertDialog.tsx";
+import { dropComparison, openCompare, openKeptComparison, useCompareDialog } from "../../lib/compareDialog.ts";
 import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
 import { branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
@@ -23,8 +24,7 @@ import { isComparison } from "../../lib/diff.ts";
  * - the branch chip: what's checked out (● uncommitted changes), or the branch whose newest commit is
  *   shown; its panel: Fetch, Update project, the working tree and every branch (read from a
  *   temporary copy: the checkout isn't touched);
- * - Compare: a panel of open pull / merge requests and branches; picking one shows what it changes
- *   against the base chosen at its top (from the merge-base by default).
+ * Compare (pull / merge requests and branches) is in the Changes side view: CompareSideView.
  */
 
 type Diff = NonNullable<ScanSettings["diff"]>;
@@ -96,7 +96,6 @@ export function GitControls() {
     <>
       <BranchChip dir={dir} git={git} shown={shown} onRepo={(g) => setLoaded({ dir, git: g })} />
       {shown?.kind === "worktree" && git.repo.branch && branchIssue(git, git.repo.branch) && <TicketChip dir={dir} branch={git.repo.branch} issue={branchIssue(git, git.repo.branch)!} />}
-      <ComparePanel git={git} repo={git.repo} comparing={isComparison(snapshot)} onCompare={(diff) => void read(dir, { diff })} onStop={leaveWorkspace} />
     </>
   );
 }
@@ -371,37 +370,10 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
   );
 }
 
-/** The Compare button and its panel: pick a pull / merge request or a branch, see what it changes against the base. */
-function ComparePanel({ git, repo, comparing, onCompare, onStop }: { git: GitOverview; repo: GitRepo; comparing: boolean; onCompare: (d: Diff) => void; onStop: () => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      label="Compare"
-      placement="bottom-start"
-      width="780px"
-      trigger={
-        <chakra.button type="button" className="rae-git-compare" data-on={comparing || undefined} aria-haspopup="dialog" title="Compare a pull request or branch with its base: what it changes">
-          <IconDiff size={14} /> Compare
-        </chakra.button>
-      }
-    >
-      <CompareChoices
-        git={git}
-        repo={repo}
-        comparing={comparing}
-        active={open}
-        onCompare={(d) => (setOpen(false), onCompare(d))}
-        onStop={() => (setOpen(false), onStop())}
-      />
-    </Popover>
-  );
-}
-
 /**
- * The Changes side view while nothing is compared (VS Code's Source Control is never empty): the
- * same pull requests and branches as the Compare panel, in one column.
+ * Compare, in the Changes side view: the open pull / merge requests and the branches; picking one
+ * reads what it changes against the base and shows it in the All changes window (the main window
+ * keeps the project as it is). The comparison read last can be opened again from the top.
  */
 export function CompareSideView() {
   const snapshot = useExplorer((s) => s.snapshot);
@@ -420,10 +392,33 @@ export function CompareSideView() {
   }, [dir]);
   if (!dir || !git) return <Flex flex="1" align="center" justify="center"><Spinner size="sm" /></Flex>;
   if (!git.repo) return <Note>Not a git repository: there is nothing to compare with.</Note>;
-  return <CompareChoices git={git} repo={git.repo} comparing={false} active stacked onCompare={(diff) => void read(dir, { diff })} onStop={leaveWorkspace} />;
+  return (
+    <>
+      <KeptComparison dir={dir} />
+      <CompareChoices git={git} repo={git.repo} active stacked onCompare={(diff) => void openCompare(dir, diff)} />
+    </>
+  );
 }
 
-function CompareChoices({ git, repo, comparing, active, stacked, onCompare, onStop }: { git: GitOverview; repo: GitRepo; comparing: boolean; active: boolean; stacked?: boolean; onCompare: (d: Diff) => void; onStop: () => void }) {
+/** The comparison read last (closed, kept): open it again, or drop it. */
+function KeptComparison({ dir }: { dir: string }) {
+  const c = useCompareDialog((s) => s.comparison);
+  if (!c || c.dir !== dir) return null;
+  return (
+    <Flex align="center" gap="1.5" mx="2" mt="2" mb="1" px="2.5" py="1.5" rounded="l2" borderWidth="1px" borderColor="border" bg="bg.subtle" fontSize={textPx(12)}>
+      <IconDiff size={13} />
+      <chakra.button type="button" flex="1" minW="0" textAlign="start" truncate color="fg" onClick={openKeptComparison} title={`Open ${c.label} again, as you left it`}>
+        {c.label}
+      </chakra.button>
+      <Button size="2xs" variant="ghost" onClick={openKeptComparison}>
+        Open
+      </Button>
+      <ActionIconButton label="Close this comparison" icon={<IconClose size={12} />} size="2xs" onClick={dropComparison} />
+    </Flex>
+  );
+}
+
+function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOverview; repo: GitRepo; active: boolean; stacked?: boolean; onCompare: (d: Diff) => void }) {
   const [base, setBase] = useState(() => defaultBase(git));
   const [mergeBase, setMergeBase] = useState(true);
   const [query, setQuery] = useState("");
@@ -561,21 +556,12 @@ function CompareChoices({ git, repo, comparing, active, stacked, onCompare, onSt
 
       <Flex align="center" gap="2" px="3.5" py="2.5" borderTopWidth="1px" borderColor="border" fontSize={textPx(12)} color="fg.muted">
         <Text flex="1">
-          Pick one: the diagram shows what it changes, against{" "}
+          Pick one: All changes opens on what it changes, against{" "}
           <Text as="span" fontFamily="mono" color="fg">
             {base}
           </Text>
           .
         </Text>
-        {comparing && (
-          <chakra.button
-            type="button"
-            className="rae-git-stop"
-            onClick={onStop}
-          >
-            Stop comparing
-          </chakra.button>
-        )}
       </Flex>
     </>
   );

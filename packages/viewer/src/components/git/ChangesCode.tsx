@@ -1,7 +1,10 @@
 import { Spinner } from "@rae/design-system";
 import { IconFile } from "@rae/design-system/icons";
-import type { GitStatusFile, GraphNode } from "@rae/schema";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { GitStatusFile, GraphNode, ReviewThread } from "@rae/schema";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ReviewThreadView } from "../review/ReviewThreads.tsx";
+import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
+import type { DraftComment, LineComment } from "../../lib/review.ts";
 import type { ChangesScope } from "../../lib/allChanges.ts";
 import { fetchSource } from "../../lib/api.ts";
 import { type DiffLine, diffLines, foldUnchanged } from "../../lib/lineDiff.ts";
@@ -19,6 +22,11 @@ import "../nodeDiff.css";
  * are read from git (then) and the disk (now), read only.
  */
 
+
+/** Where a diff row is, for comments: the head's line, or the base's for a removed one. */
+const placeOf = (l: DiffLine): { side: "new" | "old"; line: number } => (l.type === "del" ? { side: "old", line: l.a } : { side: "new", line: l.b });
+const placeKey = (side: "new" | "old", line: number) => `${side}:${line}`;
+
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "A", deleted: "D", renamed: "R" };
 const TONE: Record<GitStatusFile["status"], "added" | "changed" | "removed"> = { modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" };
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
@@ -31,11 +39,11 @@ const split = (t: string) => {
 };
 
 /** A file's diff, then (HEAD or the merge-base) against now. */
-async function loadFileDiff(rootDir: string, sha: string, f: GitStatusFile): Promise<NodeDiff> {
+async function loadFileDiff(rootDir: string, sha: string, f: GitStatusFile, head: string): Promise<NodeDiff> {
   const isNew = f.status === "added" || f.status === "untracked";
   const [before, after] = await Promise.all([
     isNew ? Promise.resolve(undefined) : fetchSource(rootDir, sha, f.from ?? f.path).then((r) => (r.missing ? undefined : r.text)),
-    f.status === "deleted" ? Promise.resolve(undefined) : fetchSource(rootDir, "worktree", f.path).then((r) => (r.missing ? undefined : r.text)),
+    f.status === "deleted" ? Promise.resolve(undefined) : fetchSource(rootDir, head, f.path).then((r) => (r.missing ? undefined : r.text)),
   ]);
   const lines = diffLines(before === undefined ? [] : split(before), after === undefined ? [] : split(after));
   return { lines, before, after, added: lines.filter((l) => l.type === "add").length, removed: lines.filter((l) => l.type === "del").length };
@@ -59,7 +67,9 @@ function linesWithin(lines: DiffLine[], from: number, to: number): DiffLine[] {
 export function ChangesCode({
   rootDir,
   sha,
+  head,
   files,
+  unchanged,
   focus,
   element,
   onPickFile,
@@ -67,7 +77,11 @@ export function ChangesCode({
 }: {
   rootDir: string;
   sha: string;
+  /** Where the files are now: "worktree", or the compared head commit. */
+  head: string;
   files: GitStatusFile[];
+  /** All files: the project's other files, shown folded to their header until picked or opened. */
+  unchanged?: string[];
   focus: ChangesScope;
   element?: GraphNode;
   onPickFile: (path: string) => void;
@@ -95,23 +109,98 @@ export function ChangesCode({
       cancelAnimationFrame(raf);
       onVisible(undefined);
     };
-  }, [onVisible, files]);
+  }, [onVisible, files, unchanged]);
   const focusPath = focus.kind === "all" ? undefined : focus.path;
+  // a thread or draft picked in the Comments list: brought into sight once its file is in
+  const flash = useContext(CodeReviewContext)?.flash;
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => box.current?.querySelector(`[data-thread="${CSS.escape(flash)}"]`)?.scrollIntoView({ block: "center" }), 250);
+    return () => clearTimeout(t);
+  }, [flash]);
+  // in path order, the unchanged ones between the changed (All files)
+  const rows = useMemo(() => [...files.map((f) => ({ path: f.path, f })), ...(unchanged ?? []).map((path) => ({ path, f: undefined }))].sort((a, b) => a.path.localeCompare(b.path)), [files, unchanged]);
   return (
     <div className="rae-allch__scroll rae-allch__code" aria-label="Code of the changes" ref={box}>
-      {files.map((f) => (
+      {rows.map(({ path, f }) =>
+        !f ? (
+          <PlainFile key={path} rootDir={rootDir} head={head} path={path} focused={focusPath === path} element={element?.filePath === path ? element : undefined} onPick={() => onPickFile(path)} />
+        ) : (
         <FileDiff
           key={`${f.path}|${f.status}|${f.additions}/${f.deletions}`}
           rootDir={rootDir}
           sha={sha}
+          head={head}
           file={f}
           focused={focusPath === f.path}
           element={element?.filePath === f.path ? element : undefined}
           goneLine={focus.kind === "gone" && focus.path === f.path ? focus.line : undefined}
           onPick={() => onPickFile(f.path)}
         />
-      ))}
+        ),
+      )}
     </div>
+  );
+}
+
+/** An unchanged file (All files): its header, its text (read only) once opened or picked; an element's lines marked. */
+function PlainFile({ rootDir, head, path, focused, element, onPick }: { rootDir: string; head: string; path: string; focused: boolean; element?: GraphNode; onPick: () => void }) {
+  const [opened, setOpened] = useState(false);
+  const open = opened || focused;
+  const [state, setState] = useState<{ diff?: NodeDiff; error?: string }>();
+  useEffect(() => {
+    if (!open || state) return;
+    let live = true;
+    fetchSource(rootDir, head, path)
+      .then((r) => {
+        if (!live) return;
+        if (r.missing || r.binary) return setState({ error: r.binary ? "Not a text file." : "Not in this commit." });
+        const lines = diffLines(split(r.text), split(r.text));
+        setState({ diff: { lines, before: r.text, after: r.text, added: 0, removed: 0 } });
+      })
+      .catch((e: Error) => live && setState({ error: e.message }));
+    return () => {
+      live = false;
+    };
+  }, [open, state, rootDir, head, path]);
+  const coloured = useColoured(state?.diff);
+  const lines = useMemo(() => state?.diff?.lines ?? [], [state]);
+  const from = element?.loc?.line;
+  const to = element?.endLine ?? from;
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focused || !state) return;
+    const target = section.current?.querySelector("[data-mark]") ?? section.current;
+    target?.scrollIntoView({ block: target === section.current ? "start" : "center" });
+  }, [focused, state, element]);
+  return (
+    <section className="rae-allch__file" aria-label={path} data-path={path} data-focus={focused || undefined} data-unchanged="" ref={section}>
+      <button type="button" className="rae-allch__file-head" title={`${path} · unchanged · pick this file`} onClick={() => (focused ? setOpened((o) => !o) : (setOpened(true), onPick()))}>
+        <IconFile size={14} />
+        <span className="rae-allch__file-name">{baseName(path)}</span>
+        <span className="rae-allch__file-dir">{dirName(path)}</span>
+        {element && <span className="rae-allch__file-el">· {element.name}</span>}
+        <span className="rae-scm__counts rae-allch__file-dir">unchanged</span>
+      </button>
+      {open &&
+        (!state ? (
+          <div className="rae-allch__file-note">
+            <Spinner size="xs" /> Reading…
+          </div>
+        ) : state.error ? (
+          <div className="rae-allch__file-note">{state.error}</div>
+        ) : (
+          <div className="rae-cdiff rae-allch__file-code" data-mode="inline">
+            <table>
+              <tbody>
+                {lines.map((l, k) => (
+                  <InlineRow key={k} line={l} coloured={coloured} mark={from !== undefined && l.type !== "del" && l.b >= from && l.b <= (to ?? from)} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+    </section>
   );
 }
 
@@ -128,26 +217,35 @@ function markedRows(lines: DiffLine[], element?: GraphNode, goneLine?: number): 
   return out;
 }
 
-function FileDiff({ rootDir, sha, file: f, focused, element, goneLine, onPick }: { rootDir: string; sha: string; file: GitStatusFile; focused: boolean; element?: GraphNode; goneLine?: number; onPick: () => void }) {
+function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onPick }: { rootDir: string; sha: string; head: string; file: GitStatusFile; focused: boolean; element?: GraphNode; goneLine?: number; onPick: () => void }) {
   const [state, setState] = useState<{ diff?: NodeDiff; error?: string }>();
   const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     let live = true;
-    loadFileDiff(rootDir, sha, f)
+    loadFileDiff(rootDir, sha, f, head)
       .then((diff) => live && setState({ diff }))
       .catch((e: Error) => live && setState({ error: e.message }));
     return () => {
       live = false;
     };
-  }, [rootDir, sha, f]);
+  }, [rootDir, sha, head, f]);
   const coloured = useColoured(state?.diff);
   const lines = useMemo(() => state?.diff?.lines ?? [], [state]);
   const marked = useMemo(() => markedRows(lines, element, goneLine), [lines, element, goneLine]);
-  // an element's lines stay unfolded (with the usual context around them)
+  const review = useContext(CodeReviewContext);
+  // this file's threads and drafts by where they are (threads on lines the code moved past: at the top)
+  const { at, loose } = useMemo(() => reviewPlaces(review, f), [review, f]);
+  const [composing, setComposing] = useState<string>();
+  // an element's lines stay unfolded (with the usual context around them), and so do lines with comments
   const parts = useMemo(() => {
     const rows = lines.map((line, i) => ({ line, mark: marked.has(i) }));
-    return showAll ? [{ type: "rows" as const, rows }] : foldUnchanged(rows, (r) => r.line.type !== "same" || r.mark);
-  }, [lines, marked, showAll]);
+    const keep = (r: { line: DiffLine; mark: boolean }) => {
+      const p = placeOf(r.line);
+      const k = placeKey(p.side, p.line);
+      return r.line.type !== "same" || r.mark || at.has(k) || composing === k;
+    };
+    return showAll ? [{ type: "rows" as const, rows }] : foldUnchanged(rows, keep);
+  }, [lines, marked, showAll, at, composing]);
   const own = useMemo(() => {
     if (!element) return undefined;
     let add = 0;
@@ -190,6 +288,13 @@ function FileDiff({ rootDir, sha, file: f, focused, element, goneLine, onPick }:
           {LETTER[f.status]}
         </span>
       </button>
+      {review && loose.length > 0 && (
+        <div className="rae-allch__file-loose">
+          {loose.map((t) => (
+            <ReviewThreadView key={t.id} thread={t} where actions={review.actions} flash={review.flash === t.id} />
+          ))}
+        </div>
+      )}
       {!state ? (
         <div className="rae-allch__file-note">
           <Spinner size="xs" /> Reading…
@@ -213,9 +318,37 @@ function FileDiff({ rootDir, sha, file: f, focused, element, goneLine, onPick }:
                   </tr>
                 ) : (
                   <Fragment key={i}>
-                    {p.rows.map((r, k) => (
-                      <InlineRow key={k} line={r.line} coloured={coloured} mark={r.mark} />
-                    ))}
+                    {p.rows.map((r, k) => {
+                      if (!review) return <InlineRow key={k} line={r.line} coloured={coloured} mark={r.mark} />;
+                      const pl = placeOf(r.line);
+                      const key = placeKey(pl.side, pl.line);
+                      const here = at.get(key);
+                      return (
+                        <Fragment key={k}>
+                          <InlineRow
+                            line={r.line}
+                            coloured={coloured}
+                            mark={r.mark}
+                            gutter={
+                              <button type="button" className="rae-cdiff__add" aria-label={`Comment on line ${pl.line}${pl.side === "old" ? " (base)" : ""}`} title="Comment on this line" onClick={() => setComposing(key)}>
+                                +
+                              </button>
+                            }
+                          />
+                          {(here || composing === key) && (
+                            <tr className="rae-cdiff__thread">
+                              <td colSpan={4}>
+                                <div className="rae-cdiff-elsewhere">
+                                  {here?.threads.map((t) => <ReviewThreadView key={t.id} thread={t} actions={review.actions} flash={review.flash === t.id} />)}
+                                  {here?.drafts.map((d) => <DraftView key={d.id} draft={d} review={review} flash={review.flash === d.id} />)}
+                                  {composing === key && <NewComment file={f} side={pl.side} line={pl.line} review={review} onDone={() => setComposing(undefined)} />}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
                   </Fragment>
                 ),
               )}
@@ -224,5 +357,132 @@ function FileDiff({ rootDir, sha, file: f, focused, element, goneLine, onPick }:
         </div>
       )}
     </section>
+  );
+}
+
+/** A file's threads and drafts by line (`side:line`); threads with no line (outdated): `loose`. */
+function reviewPlaces(review: CodeReview | undefined, f: GitStatusFile): { at: Map<string, { threads: ReviewThread[]; drafts: DraftComment[] }>; loose: ReviewThread[] } {
+  const at = new Map<string, { threads: ReviewThread[]; drafts: DraftComment[] }>();
+  const loose: ReviewThread[] = [];
+  if (!review) return { at, loose };
+  const get = (k: string) => at.get(k) ?? (at.set(k, { threads: [], drafts: [] }), at.get(k)!);
+  for (const t of review.threads) {
+    if (t.path !== f.path && t.path !== f.from) continue;
+    if (t.line === undefined || t.outdated) loose.push(t);
+    else get(placeKey(t.side, t.line)).threads.push(t);
+  }
+  for (const d of review.drafts) if (d.file === f.path) get(placeKey(d.side, d.line)).drafts.push(d);
+  return { at, loose };
+}
+
+/** A new comment on a line: kept for the review (Submit review) or posted now. */
+function NewComment({ file: f, side, line, review, onDone }: { file: GitStatusFile; side: "new" | "old"; line: number; review: CodeReview; onDone: () => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const c: LineComment = { file: f.path, ...(f.from ? { from: f.from } : {}), line, side, body: text };
+  const go = async (now: boolean) => {
+    if (!text.trim()) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await review.add(c, now);
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rae-thread" data-draft="">
+      <div className="rae-thread__head">
+        <span className="rae-thread__where">
+          {f.path}:{line}
+          {side === "old" ? " (base)" : ""}
+        </span>
+      </div>
+      <textarea
+        className="rae-thread__input"
+        aria-label="New comment"
+        placeholder="Leave a comment (⌘Enter adds it to the review)"
+        rows={3}
+        autoFocus
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void go(e.shiftKey);
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onDone();
+          }
+        }}
+      />
+      {error && (
+        <div className="rae-thread__error" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="rae-thread__actions">
+        <button type="button" className="rae-thread__btn" data-primary="" disabled={!text.trim() || busy} onClick={() => void go(false)} title="Kept with the review: sent together by Submit review">
+          Add to review
+        </button>
+        <button type="button" className="rae-thread__btn" disabled={!text.trim() || busy} onClick={() => void go(true)} title="Posted on the request now, on its own (⌘⇧Enter)">
+          {busy ? "Posting…" : "Comment now"}
+        </button>
+        <button type="button" className="rae-thread__btn" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A draft kept for the review: edit or delete it (Claude's suggestions are marked until edited). */
+function DraftView({ draft: d, review, flash }: { draft: DraftComment; review: CodeReview; flash?: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(d.body);
+  return (
+    <article className="rae-thread" data-draft="" data-flash={flash || undefined} data-thread={d.id}>
+      <header className="rae-thread__head">
+        <span className="rae-thread__state" data-state={d.fromClaude ? "claude" : "draft"}>
+          {d.fromClaude ? "Claude's suggestion" : "Pending"}
+        </span>
+        <span className="rae-thread__where">not posted yet: Submit review sends it</span>
+      </header>
+      {editing ? (
+        <textarea className="rae-thread__input" aria-label="Edit comment" rows={3} autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+      ) : (
+        <div className="rae-thread__body">{d.body}</div>
+      )}
+      <div className="rae-thread__actions">
+        {editing ? (
+          <>
+            <button
+              type="button"
+              className="rae-thread__btn"
+              data-primary=""
+              disabled={!text.trim()}
+              onClick={() => {
+                review.editDraft(d.id, text);
+                setEditing(false);
+              }}
+            >
+              Save
+            </button>
+            <button type="button" className="rae-thread__btn" onClick={() => (setText(d.body), setEditing(false))}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button type="button" className="rae-thread__btn" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+        )}
+        <button type="button" className="rae-thread__btn" onClick={() => review.removeDraft(d.id)}>
+          Delete
+        </button>
+      </div>
+    </article>
   );
 }

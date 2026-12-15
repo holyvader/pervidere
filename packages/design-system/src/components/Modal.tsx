@@ -1,4 +1,4 @@
-import { CloseButton, Dialog, Portal } from "@chakra-ui/react";
+import { CloseButton, Dialog, Flex, Portal } from "@chakra-ui/react";
 import type { ReactNode, RefObject } from "react";
 
 export interface ModalProps {
@@ -18,9 +18,11 @@ export interface ModalProps {
   height?: string;
   /** Title and description on one line, in a compact header (a workspace-like dialog whose content has its own toolbar). */
   compactHeader?: boolean;
+  /** Buttons at the header's end, before the close button (with `compactHeader`). */
+  headerActions?: ReactNode;
 }
 
-export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, flush, height, compactHeader }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, flush, height, compactHeader, headerActions }: ModalProps) {
   return (
     <Dialog.Root
       open={open}
@@ -43,6 +45,11 @@ export function Modal({ open, onOpenChange, title, description, children, footer
                   <Dialog.Description color="fg.muted" fontSize="sm" truncate minW="0">
                     {description}
                   </Dialog.Description>
+                )}
+                {headerActions && (
+                  <Flex ms="auto" gap="1.5" align="center" flexShrink={0} alignSelf="center">
+                    {headerActions}
+                  </Flex>
                 )}
               </Dialog.Header>
             )}

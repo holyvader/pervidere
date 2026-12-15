@@ -16,7 +16,7 @@ export { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitCreateBranch, readBranchIssue
  */
 
 
-const folderOf = (path: string) => (existsSync(path) && statSync(path).isFile() ? dirname(path) : path);
+export const folderOf = (path: string) => (existsSync(path) && statSync(path).isFile() ? dirname(path) : path);
 
 export async function gitOverview(path: string): Promise<GitOverview> {
   if (!gitPath()) return { repo: null, branches: [], error: GIT_MISSING };
@@ -112,7 +112,7 @@ export async function gitPull(path: string): Promise<GitOverview> {
 /** Tool statuses, briefly remembered (`auth status` may ask the host): per tool and host. */
 const statusCache = new Map<string, { at: number; status: GitToolStatus }>();
 const STATUS_TTL = 60_000;
-async function cachedStatus(tool: HostTool, host: string | undefined, cwd: string): Promise<GitToolStatus> {
+export async function cachedStatus(tool: HostTool, host: string | undefined, cwd: string): Promise<GitToolStatus> {
   const key = `${tool}@${host ?? ""}`;
   const hit = statusCache.get(key);
   if (hit && Date.now() - hit.at < STATUS_TTL) return hit.status;

@@ -9,7 +9,7 @@ import { type Against, openDiff, refreshGitStatus, setAgainst, useGitStatus } fr
 import { useExplorer } from "../../store.ts";
 import { ExplorerSection } from "../explorer/ExplorerSection.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
-import { ChangesModal } from "./ChangesModal.tsx";
+import { openAllChanges } from "../../lib/compareDialog.ts";
 import { CompareSideView } from "./GitControls.tsx";
 import "./git.css";
 
@@ -49,7 +49,6 @@ export function ChangesView() {
   // the files ticked for Revert selected (only ones still listed count)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const chosen = useMemo(() => files.filter((f) => picked.has(f.path)), [files, picked]);
-  const [showAll, setShowAll] = useState(false);
   const toggle = (path: string) => setPicked((p) => (p.has(path) ? new Set([...p].filter((x) => x !== path)) : new Set([...p, path])));
   return (
     <div className="rae-xsections">
@@ -59,7 +58,7 @@ export function ChangesView() {
         grow={3}
         actions={
           <>
-            {files.length > 0 && <ActionIconButton label="Show all changes" icon={<IconViewDiagram />} size="2xs" onClick={() => setShowAll(true)} />}
+            {files.length > 0 && <ActionIconButton label="Show all changes" icon={<IconViewDiagram />} size="2xs" onClick={openAllChanges} />}
             <ActionIconButton label="Refresh" icon={<IconRescan />} size="2xs" onClick={() => void refreshGitStatus()} />
           </>
         }
@@ -88,7 +87,7 @@ export function ChangesView() {
             <div className="rae-scm__note">No changes against {ref === "HEAD" ? "the last commit" : ref}.</div>
           ) : (
             <>
-            <button type="button" className="rae-scm__showall" title="Every change in one read-only window: the changed files, and the Diagram, Render tree and Call tree of what they touch" onClick={() => setShowAll(true)}>
+            <button type="button" className="rae-scm__showall" title="Every change in one read-only window: the changed files, and the Diagram, Render tree and Call tree of what they touch" onClick={openAllChanges}>
               <IconViewDiagram size={13} /> Show all changes
             </button>
             <RevertBar
@@ -117,7 +116,6 @@ export function ChangesView() {
           )}
         </div>
       </ExplorerSection>
-      <ChangesModal open={showAll} onOpenChange={setShowAll} />
       <ExplorerSection id="compare" title="Compare a branch or pull request" grow={2} defaultOpen={false}>
         <CompareSideView />
       </ExplorerSection>

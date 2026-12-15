@@ -30,7 +30,8 @@ export function CodeToken({ kind, children }: { kind: CodeTokenKind; children: R
 
 /** Tinted chip in any colour token (hooks, components, exports, relations). */
 export function TagChip({ color, children, mono, onClick, onContextMenu, title }: { color: string; children: ReactNode; mono?: boolean; onClick?: () => void; onContextMenu?: (e: MouseEvent<HTMLElement>) => void; title?: string }) {
-  const c = tokenVar(color);
+  // a token path, or a CSS colour expression as is (`var(--x, …)`)
+  const c = color.startsWith("var(") ? color : tokenVar(color);
   return (
     // A chip only becomes a button when it does something (it may sit inside another button).
     <chakra.span

@@ -236,6 +236,62 @@ describe("the chosen theme", () => {
   });
 });
 
+describe("issue tracker colours (Jira, Linear and other plugin views)", () => {
+  beforeEach(() => {
+    store.clear();
+    attrs.clear();
+    byId.clear();
+  });
+
+  test("a theme without them writes no issue variables (the views keep their default look)", () => {
+    themes.applyStoredAppTheme();
+    themes.setAppTheme("midnight");
+    expect(css()).not.toContain("--chakra-colors-issue-");
+    expect(themes.issueTokens(themes.BUILT_IN_THEMES[1]!)).toEqual({});
+  });
+
+  test("a custom theme's issue colours: pills get readable text, a fill and an outline; band and status as picked", () => {
+    themes.applyStoredAppTheme();
+    const base = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "paper")!, "Issues");
+    // a pale yellow link would not read on white: its text is moved toward the theme's text
+    const t = { ...base, colors: { ...base.colors, issueLink: "#ffee88", issueHeader: "#eef4ff", issueStatus: "#2266cc", issueDone: "#118844" } };
+    themes.saveCustomTheme(t);
+    themes.setAppTheme(t.id);
+    expect(css()).toContain("--chakra-colors-issue-header: #eef4ff;");
+    expect(css()).toContain("--chakra-colors-issue-status: #2266cc;");
+    for (const v of ["link-fg", "link-subtle", "link-muted", "done-fg", "done-subtle", "done-muted"]) expect(css()).toContain(`--chakra-colors-issue-${v}:`);
+    expect(css()).not.toContain("--chakra-colors-issue-urgent");
+    const tokens = themes.issueTokens(t);
+    expect(color.contrast(tokens["issue.link.fg"]!, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(tokens["issue.done.fg"]).toBe("#118844");
+    // stored and read back, and in the exported file
+    themes.applyStoredAppTheme();
+    expect(themes.getAppTheme().colors.issueLink).toBe("#ffee88");
+    const r = themes.parseThemeFile(themes.themeFile(themes.getAppTheme()));
+    expect("theme" in r && r.theme.colors.issueHeader).toBe("#eef4ff");
+    expect("theme" in r && r.filled).toEqual([]);
+  });
+
+  test("defaults for the editor's swatches follow the mode; bad issue colours in a file are dropped", () => {
+    const dark = themes.issueDefaults(themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!);
+    const light = themes.issueDefaults(themes.BUILT_IN_THEMES.find((x) => x.id === "paper")!);
+    expect(dark.issueLink).not.toBe(light.issueLink);
+    for (const k of themes.ISSUE_COLOR_KEYS) expect(color.isHex(dark[k])).toBe(true);
+    const r = themes.parseThemeFile(JSON.stringify({ colors: { background: "#ffffff", issueLink: "pink", issueDone: "#0a0" } }));
+    if (!("theme" in r)) throw new Error(r.error);
+    expect(r.theme.colors.issueLink).toBeUndefined();
+    expect(r.theme.colors.issueDone).toBe("#00aa00");
+    // optional: never listed as filled from the default
+    expect(r.filled).not.toContain("issueLink");
+  });
+
+  test("a ticket header too close to the text is flagged", () => {
+    const paper = themes.BUILT_IN_THEMES.find((x) => x.id === "paper")!;
+    expect(themes.themeWarnings({ ...paper.colors, issueHeader: "#222222" }).some((w) => w.startsWith("Text on the ticket header"))).toBe(true);
+    expect(themes.themeWarnings(paper.colors)).toEqual([]);
+  });
+});
+
 describe("editor colours per language", () => {
   beforeEach(() => {
     store.clear();

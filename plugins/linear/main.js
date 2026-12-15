@@ -204,7 +204,9 @@ async function open(id) {
   const l = look(i.state.type);
   const fields = [{ label: "Status", value: i.state.name, icon: l.icon, tone: l.tone, pin: true }];
   fields.push(i.assignee ? { label: "Assignee", kind: "person", value: i.assignee.name, pin: true } : { label: "Assignee", value: "Unassigned", pin: true });
-  fields.push({ label: "Priority", value: (i.priority && i.priorityLabel) || "No priority", pin: true });
+  // the priority as a small pill in its tone (Bart, design D): 1 Urgent, 2 High, 3 Medium, 4 Low
+  if (i.priority && i.priorityLabel) fields.push({ label: "Priority", value: i.priorityLabel, badge: true, tone: i.priority <= 2 ? "danger" : i.priority === 3 ? "warning" : "muted", pin: true });
+  else fields.push({ label: "Priority", value: "No priority", pin: true });
   if (i.creator) fields.push({ label: "Author", kind: "person", value: i.creator.name, pin: true });
   if (i.labels && i.labels.nodes.length) fields.push({ label: "Labels", kind: "chips", chips: i.labels.nodes.map((x) => ({ label: x.name })) });
   // the parent issue: a link that opens it in a new ticket tab

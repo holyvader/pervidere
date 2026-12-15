@@ -78,6 +78,12 @@ describe("normalizeDetail (F4.11, §16)", () => {
     const r = normalizeDetail(v, ctx);
     return r.ok ? "" : r.error;
   };
+  test("a field's badge: a text field with a value only; anything else drops it", () => {
+    const r = normalizeDetail(doc({ fields: [{ label: "Priority", value: "High", badge: true, tone: "danger" }, { label: "Empty", badge: true }, { label: "Who", kind: "person", value: "Dana", badge: true }, { label: "Odd", value: "x", badge: "yes" }] }), ctx);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.value.fields.map((f) => [f.label, !!f.badge])).toEqual([["Priority", true], ["Empty", false], ["Who", false], ["Odd", false]]);
+    expect(r.value.fields[0]!.tone).toBe("danger");
+  });
   test("a field's open (a parent, an epic): a row id on a text field with a value; anything else is plain text", () => {
     const fields = (fs: unknown[]) => {
       const r = normalizeDetail(doc({ fields: fs }), ctx);

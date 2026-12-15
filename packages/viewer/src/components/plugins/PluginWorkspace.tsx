@@ -196,9 +196,8 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
       )}
     </div>
   );
-  // ticket lists go beside the description (when there's room); comments and links stay under it
-  const asideSections = doc?.sections.filter((s) => s.rows && !s.comments) ?? [];
-  const mainSections = doc?.sections.filter((s) => !(s.rows && !s.comments)) ?? [];
+  // the ticket itself is on screen (not a message, not loading): its fields sit in the header band
+  const ready = item.running && !!d && d.status !== "idle" && !!doc && !doc.message;
   const crumbs = [m.name, ...(doc?.crumbs ?? [])].join(" › ");
   const pinned = (doc?.fields ?? []).filter((f) => f.pin);
   const action = (a: string) => runViewAction(viewKey, a, tab.row);
@@ -241,6 +240,8 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
           </div>
         )}
         <article className="rae-pdoc__col" aria-labelledby={`rae-pdoc-title-${tab.row}`} aria-busy={loading || undefined}>
+          {/* Bart (design D): title and fields in a tinted band across the page, apart from the description */}
+          <header className="rae-pdoc__band">
           <div className="rae-pdoc__kicker">
             <span>{kicker}</span>
             {doc?.state && (
@@ -257,6 +258,15 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
               <IconOpen size={12} /> Open in browser <span className="rae-pdoc__host">{hostOf(url)}</span>
             </a>
           )}
+          {ready && doc!.fields.length > 0 && (
+            <dl className="rae-pdoc__fields">
+              {doc!.fields.map((f) => (
+                <FieldRow key={f.label} field={f} onOpen={item.running ? (row) => openTicket(viewKey, { row, title: f.value ?? row }) : undefined} />
+              ))}
+            </dl>
+          )}
+          </header>
+          {ready && <div ref={sentinel} style={{ height: 1 }} />}
           {!item.running ? (
             <Message icon={item.decl.icon} title={`${m.name} isn't running`} description={item.reason}>
               <Button size="xs" variant="outline" onClick={openPluginsPage}>
@@ -295,14 +305,6 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                   </Alert>
                 </div>
               )}
-              {doc.fields.length > 0 && (
-                <dl className="rae-pdoc__fields">
-                  {doc.fields.map((f) => (
-                    <FieldRow key={f.label} field={f} onOpen={item.running ? (row) => openTicket(viewKey, { row, title: f.value ?? row }) : undefined} />
-                  ))}
-                </dl>
-              )}
-              <div ref={sentinel} style={{ height: 1 }} />
               {branches.current ? (
                 <div className="rae-pdoc__branch" data-current="">
                   <IconBranch size={13} /> <span>You're on branch <code>{branches.current}</code>, created from this ticket.</span>
@@ -316,18 +318,15 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                   </span>
                 </div>
               ) : null}
-              {/* ticket lists (Sub-tasks, linked issues) beside the description when there is room, under it when not */}
+              {/* the description, then the ticket lists (Sub-tasks, linked issues) and comments under it, each after a divider (Bart) */}
               <div className="rae-pdoc__grid">
-                <div className="rae-pdoc__main">
-                  <div className="rae-pdoc__section">
-                    <h2>
-                      <Eyebrow>Description</Eyebrow>
-                    </h2>
-                    {doc.body ? <Markdown text={doc.body} links={links} /> : <p className="rae-pdoc__muted">No description.</p>}
-                  </div>
+                <div className="rae-pdoc__section">
+                  <h2>
+                    <Eyebrow>Description</Eyebrow>
+                  </h2>
+                  {doc.body ? <Markdown text={doc.body} links={links} /> : <p className="rae-pdoc__muted">No description.</p>}
                 </div>
-                {asideSections.length > 0 && <aside className="rae-pdoc__aside">{asideSections.map(renderSection)}</aside>}
-                {mainSections.length > 0 && <div className="rae-pdoc__rest">{mainSections.map(renderSection)}</div>}
+                {doc.sections.map(renderSection)}
               </div>
             </>
           )}
@@ -357,6 +356,13 @@ function FieldValue({ field: f, max }: { field: DetailField; max?: number }) {
       </span>
     );
   if (f.kind === "time") return <span title={new Date(v).toLocaleString()}>{relTime(v)}</span>;
+  if (f.badge)
+    return (
+      <span className="rae-pdoc__badge" data-tone={f.tone ?? "default"}>
+        {f.icon && <PluginIcon name={f.icon} tone={null} size={11} />}
+        {text}
+      </span>
+    );
   if (f.kind === "chips")
     return (
       <>
@@ -378,7 +384,7 @@ function FieldValue({ field: f, max }: { field: DetailField; max?: number }) {
 /** A field; one that names another ticket (`open`: a parent, an epic) is a link opening it in a new tab of this workspace. */
 function FieldRow({ field, onOpen }: { field: DetailField; onOpen?: (row: string) => void }) {
   return (
-    <>
+    <div className="rae-pdoc__field">
       <dt>{field.label}</dt>
       <dd>
         {field.open && onOpen ? (
@@ -397,7 +403,7 @@ function FieldRow({ field, onOpen }: { field: DetailField; onOpen?: (row: string
           <FieldValue field={field} />
         )}
       </dd>
-    </>
+    </div>
   );
 }
 

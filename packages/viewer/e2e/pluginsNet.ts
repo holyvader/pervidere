@@ -649,7 +649,9 @@ async function jiraSection() {
   const want = ["ACME-101", "In Review", "Bart Kowalski", "High", "Dana Kim", "Bug", "auth", "regression", "Web", "ACME-90 Sign-in rework", "Steps", "Sub-tasks · 2", "Comments · 3", "ACME-102 Keep ?next= on refresh", "I can reproduce it on staging.", "Attachment: screenshot.png", "IN REVIEW"];
   const gone = want.filter((t) => !jdoc.toLowerCase().includes(t.toLowerCase()));
   check(!gone.length, `AC 30 / J13 / J14 fields, description, sub-tasks and comments${gone.length ? ` (missing ${gone.join(", ")})` : ""}`);
-  check(jdoc.indexOf("Status") < jdoc.indexOf("Assignee") && jdoc.indexOf("Assignee") < jdoc.indexOf("Priority") && jdoc.indexOf("Priority") < jdoc.indexOf("Author") && jdoc.indexOf("Author") < jdoc.indexOf("Type"), "AC 30 Status, Assignee, Priority, Author, then Type");
+  // the labels show in capitals (design D), so read their text rather than what the page shows
+  const dts = (await space().locator(".rae-pdoc__fields dt").allTextContents()).slice(0, 5);
+  check(dts.join(",") === "Status,Assignee,Priority,Author,Type", `AC 30 Status, Assignee, Priority, Author, then Type (${dts.join(", ")})`);
   check((await space().locator('.rae-pdoc__md a[href="https://acme.atlassian.net/wiki/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[href*="evil.test"]').count()) === 0 && jdoc.includes("https://evil.test/cdn"), "AC 34 the site's link is a link; evil.test is text");
   check((await space().locator(".rae-pdoc__md img").count()) === 0, "AC 34 no image");
   const jlink = space().locator("a.rae-pdoc__link").first();
@@ -665,6 +667,17 @@ async function jiraSection() {
   await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
   await page.setViewportSize({ width: 1500, height: 920 });
   await shot("jira-ticket");
+  // design D (Bart): title and fields in one tinted band; the priority a pill in its tone; Sub-tasks under the description after a divider
+  {
+    const band = space().locator("header.rae-pdoc__band");
+    const inBand = (await band.locator(".rae-pdoc__title").count()) === 1 && (await band.locator(".rae-pdoc__fields").count()) === 1;
+    const bandBg = await band.evaluate((e) => getComputedStyle(e).borderImageSource);
+    const prio = band.locator(".rae-pdoc__field", { hasText: "Priority" }).locator(".rae-pdoc__badge");
+    const [prioText, prioTone] = [await prio.innerText(), await prio.getAttribute("data-tone")];
+    check(inBand && bandBg.includes("gradient") && prioText === "High" && prioTone === "danger", `design D: the band holds title and fields; Priority is a danger pill (${prioText}/${prioTone})`);
+    const order = await space().locator(".rae-pdoc__grid > .rae-pdoc__section").evaluateAll((els) => els.map((e) => [e.textContent!.trim().slice(0, 12).toLowerCase(), getComputedStyle(e).borderTopWidth]));
+    check(order[0]![0]!.startsWith("description") && order[1]![0]!.startsWith("sub-tasks") && order[1]![1] === "1px" && !(await space().locator(".rae-pdoc__aside").count()), `design D: Sub-tasks under the description with a divider (${order.map((o) => o.join(" ")).join(" | ")})`);
+  }
   // the epic is a link that opens it in a new ticket tab here, not in the browser (owner feedback)
   const opened0 = (await page.evaluate(() => (window as any).__opened as string[])).length;
   const epicLink = space().locator(".rae-pdoc__fields").getByRole("link", { name: "ACME-90 Sign-in rework" });

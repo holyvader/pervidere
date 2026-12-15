@@ -96,6 +96,8 @@ export interface DetailField {
   pin?: boolean;
   /** A row id of the same view: the value is a link that opens that row's ticket in a new tab (a parent, an epic). */
   open?: string;
+  /** A text value shown as a small pill in its tone (a priority). */
+  badge?: boolean;
 }
 export interface DetailRow {
   id: string;
@@ -297,6 +299,7 @@ export function normalizeDetail(v: unknown, ctx: NormalizeCtx): Normalized<Detai
         if (icon(f.icon)) out.icon = icon(f.icon);
         if (tone(f.tone)) out.tone = tone(f.tone);
         if (f.pin === true) out.pin = true;
+        if (f.badge === true && out.kind === "text" && out.value) out.badge = true;
         // a link to another ticket of this view: text fields only, a row id within the row limits (else plain text)
         if (out.kind === "text" && out.value && typeof f.open === "string" && f.open && f.open.length <= VIEW_LIMITS.rowId && !hasControlChar(f.open)) out.open = f.open;
         return out;

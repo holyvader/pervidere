@@ -360,6 +360,9 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
       ["Created", "2026-12-01T09:00:00.000+0100", false],
       ["Updated", "2026-12-14T10:00:00.000+0100", false],
     ]);
+    // design D (Bart): the priority is a small pill in its tone; nothing else is
+    expect(doc.fields.find((f) => f.label === "Priority")).toMatchObject({ badge: true, tone: "danger" });
+    expect(doc.fields.filter((f) => f.badge).map((f) => f.label)).toEqual(["Priority"]);
     expect(doc.fields.find((f) => f.label === "Due")!.kind).toBe("time");
     expect(doc.fields.find((f) => f.label === "Created")!.kind).toBe("time");
     expect(raw.sections.map((s: { title: string }) => s.title)).toEqual(["Sub-tasks", "Comments"]);

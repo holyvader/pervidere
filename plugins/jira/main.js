@@ -129,6 +129,9 @@ const MINE_JQL = "assignee was currentUser() AND updated >= -365d ORDER BY updat
 const minePath = () => `/rest/api/3/search/jql?jql=${encodeURIComponent(MINE_JQL)}&maxResults=100&fields=project`;
 const searchPath = (jql) => `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=50&fields=${LIST_FIELDS}`;
 
+/** Highest/High/Blocker/Critical → danger, Medium → warning, Low/Lowest/Trivial → muted, others → default. */
+const priorityTone = (name) => (/highest|blocker|critical|urgent|high/i.test(name) ? "danger" : /medium|major|normal/i.test(name) ? "warning" : /low|minor|trivial/i.test(name) ? "muted" : "default");
+
 /** `p:<id>` → the project id, if safe. */
 const projectOf = (x) => (typeof x === "string" && x.startsWith("p:") && PROJECT_ID_RE.test(x.slice(2)) ? x.slice(2) : null);
 
@@ -718,7 +721,9 @@ async function open(key) {
   const statusName = (f.status && f.status.name) || l.name;
   const fields = [{ label: "Status", value: statusName, icon: l.icon, tone: l.tone, pin: true }];
   fields.push(f.assignee && f.assignee.displayName ? { label: "Assignee", kind: "person", value: f.assignee.displayName, pin: true } : { label: "Assignee", value: "Unassigned", pin: true });
-  fields.push({ label: "Priority", value: (f.priority && f.priority.name) || "No priority", pin: true });
+  // the priority as a small pill in its tone (Bart, design D); names are a site's own, so read them loosely
+  const prio = f.priority && typeof f.priority.name === "string" ? f.priority.name : "";
+  fields.push(prio ? { label: "Priority", value: prio, badge: true, tone: priorityTone(prio), pin: true } : { label: "Priority", value: "No priority", pin: true });
   if (f.reporter && f.reporter.displayName) fields.push({ label: "Author", kind: "person", value: f.reporter.displayName, pin: true });
   if (f.issuetype && f.issuetype.name) fields.push({ label: "Type", value: f.issuetype.name });
   const labels = list(f.labels).filter((x) => typeof x === "string" && x);

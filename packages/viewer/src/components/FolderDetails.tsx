@@ -24,6 +24,9 @@ import { SidebarTabs } from "./SidebarTabs.tsx";
 import { openLinked } from "./views/follow.ts";
 import { Section } from "./Section.tsx";
 import { openElementMenu } from "./menus/elementMenuHost.ts";
+import { openMenu } from "./menus/menuHost.ts";
+import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
+import { elementMenu, groups } from "./menus/elementMenu.tsx";
 
 /** Rows listed before "+N more" (the rest stays reachable via "Show the files inside"). */
 const MAX_FILES = 120;
@@ -51,6 +54,7 @@ export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?
 
   return (
     <Panel
+      onContextMenu={(e) => !isEditable(e.target) && openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), elementMenu(id)), path || "/")}
       resize={{ width: sidebarWidth, onWidthChange: setSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
       collapse={{
         collapsed: !detailsOpen,

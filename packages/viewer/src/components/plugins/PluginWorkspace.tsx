@@ -14,6 +14,9 @@ import { hostOf, openInBrowser, relTime } from "../../lib/pluginLinks.ts";
 import "../views/views.css";
 import "../views/markdownPreview.css";
 import "./pluginView.css";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { isEditable, linkGroup, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*
  * The plugin workspace (design §16, §18): drawn over the kept main column while a `tabs` plugin view
@@ -175,7 +178,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
       {s.rows && (
         <div className="rae-pview__tree rae-pdoc__rows" role="list">
           {s.rows.map((r) => (
-            <div key={r.id} role="listitem" className="rae-pview__row" tabIndex={0} onClick={() => openTicket(viewKey, { row: r.id, title: r.label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}) })} onKeyDown={(e) => e.key === "Enter" && openTicket(viewKey, { row: r.id, title: r.label })}>
+            <div key={r.id} role="listitem" className="rae-pview__row" data-row-id={r.id} data-row-label={r.label} tabIndex={0} onClick={() => openTicket(viewKey, { row: r.id, title: r.label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}) })} onKeyDown={(e) => e.key === "Enter" && openTicket(viewKey, { row: r.id, title: r.label })}>
               <PluginIcon name={r.icon} tone={r.tone} />
               <span className="rae-pview__label">{r.label}</span>
               {r.description && <span className="rae-pview__desc">{r.description}</span>}
@@ -187,7 +190,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
         <ul className="rae-pdoc__files">
           {s.attachments.map((a) => (
             <li key={a.url}>
-              <button type="button" className="rae-pdoc__file" data-kind={a.kind} title={a.kind === "file" ? `Open ${a.name} in your browser` : `Preview ${a.name}`} onClick={() => showMedia(a)}>
+              <button type="button" className="rae-pdoc__file" data-att={a.url} data-kind={a.kind} title={a.kind === "file" ? `Open ${a.name} in your browser` : `Preview ${a.name}`} onClick={() => showMedia(a)}>
                 <span className="rae-pdoc__thumb" aria-hidden="true">
                   {a.kind === "image" && media(a.url) ? <img src={media(a.url)} alt="" loading="lazy" decoding="async" /> : a.kind === "video" ? <IconVideo size={22} /> : a.kind === "audio" ? <IconAudio size={22} /> : <IconAttachment size={20} />}
                 </span>
@@ -226,8 +229,50 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
   const crumbs = [m.name, ...(doc?.crumbs ?? [])].join(" › ");
   const pinned = (doc?.fields ?? []).filter((f) => f.pin);
   const action = (a: string) => runViewAction(viewKey, a, tab.row);
+  // the ticket's right-click menu: a sub-task / linked row, an attachment, a link, else the ticket itself
+  const onMenu = (e: React.MouseEvent) => {
+    const t = e.target as HTMLElement;
+    if (isEditable(t)) return;
+    const sel = selectionGroup(selectedTextAt(t));
+    const row = t.closest<HTMLElement>("[data-row-id]");
+    const att = t.closest<HTMLElement>("[data-att]");
+    const href = t.closest<HTMLAnchorElement>("a[href]")?.href;
+    const ticket: MenuEntry[] = groups(
+      [
+        ...(url ? [{ type: "item" as const, value: "browser", label: `Open in browser`, hint: hostOf(url), onSelect: () => openInBrowser(url) }] : []),
+        { type: "item", value: "refresh", label: "Refresh", disabled: loading || !item.running, onSelect: () => fetchDoc(viewKey, tab.row) },
+      ],
+      item.running && loaded ? doc!.actions.map((a) => ({ type: "item" as const, value: `act:${a}`, label: title(a), onSelect: () => action(a) })) : [],
+      [
+        { type: "item", value: "copy-key", label: "Copy key", onSelect: () => copyText(kicker, "the key") },
+        { type: "item", value: "copy-title", label: "Copy title", onSelect: () => copyText(heading, "the title") },
+        ...(url ? [{ type: "item" as const, value: "copy-link", label: "Copy link", onSelect: () => copyText(url, "the link") }] : []),
+      ],
+    );
+    if (row) {
+      const id = row.dataset.rowId!;
+      const label = row.dataset.rowLabel ?? id;
+      return openMenu(e, groups(sel, [
+        { type: "item", value: "open", label: "Open", onSelect: () => openTicket(viewKey, { row: id, title: label }) },
+        { type: "item", value: "copy-key", label: "Copy key", onSelect: () => copyText(id, "the key") },
+        { type: "item", value: "copy-title", label: "Copy title", onSelect: () => copyText(label, "the title") },
+      ]), label);
+    }
+    if (att) {
+      const a = previewable.find((x) => x.url === att.dataset.att) ?? doc?.sections.flatMap((x) => x.attachments ?? []).find((x) => x.url === att.dataset.att);
+      if (a)
+        return openMenu(e, [
+          ...(a.kind !== "file" && media(a.url) ? [{ type: "item" as const, value: "preview", label: "Preview", onSelect: () => setPreview(a) }] : []),
+          { type: "item", value: "browser", label: "Open in browser", onSelect: () => openInBrowser(a.url) },
+          { type: "item", value: "copy-link", label: "Copy link", onSelect: () => copyText(a.url, "the link") },
+          { type: "item", value: "copy-name", label: "Copy file name", onSelect: () => copyText(a.name, "the name") },
+        ], a.name);
+    }
+    if (href && /^https?:/.test(href)) return openMenu(e, groups(sel, linkGroup(href)));
+    openMenu(e, groups(sel, ticket), kicker);
+  };
   return (
-    <div className="rae-pdoc">
+    <div className="rae-pdoc" onContextMenu={onMenu}>
       <div className="rae-pdoc__toolbar">
         <span className="rae-pdoc__crumbs">{crumbs}</span>
         {item.running &&

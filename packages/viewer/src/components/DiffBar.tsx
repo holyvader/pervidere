@@ -9,6 +9,8 @@ import { useReview } from "../lib/review.ts";
 import { type DiffMode, diffModeOf, useExplorer } from "../store.ts";
 import { leaveWorkspace } from "../lib/leaveWorkspace.ts";
 import { FLIP_KEY, flipWorkspace, useWorkspace } from "../lib/workspace.ts";
+import { copyText, groups } from "./menus/elementMenu.tsx";
+import { openMenu } from "./menus/menuHost.ts";
 
 const DIFF_MODES: { value: DiffMode; label: string }[] = [
   { value: "off", label: "Off" },
@@ -37,6 +39,19 @@ export function DiffBar({ diff }: { diff: SnapshotDiff }) {
     <Flex
       role="region"
       aria-label={diff.session ? "Claude's changes" : "Comparison"}
+      onContextMenu={(e) =>
+        openMenu(e, () =>
+          groups(
+            [{ type: "item", value: "affects", label: "What it affects", icon: <IconRouteChain size={14} />, onSelect: () => useExplorer.getState().setImpactOpen(true) }],
+            DIFF_MODES.map((m) => ({ type: "item" as const, value: `mode:${m.value}`, label: `Diff view: ${m.label}`, hint: m.value === mode ? "✓" : undefined, onSelect: () => useExplorer.getState().setDiffMode(m.value) })),
+            diff.session ? [] : [{ type: "item", value: "copy-refs", label: "Copy what it compares", onSelect: () => copyText(`${sideLabel(diff.base.ref, diff.base.sha, diff.base.worktree)} → ${sideLabel(diff.head.ref, diff.head.sha, diff.head.worktree)}`, "the refs") }],
+            [
+              { type: "item", value: "project", label: "Show the project (keep this)", hint: FLIP_KEY, onSelect: () => void flipWorkspace() },
+              { type: "item", value: "exit", label: diff.session ? "Back to project" : "Exit compare", onSelect: () => leaveWorkspace() },
+            ],
+          ),
+        )
+      }
       align="center"
       gap="3"
       pl="3.5"

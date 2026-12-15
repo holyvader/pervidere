@@ -29,6 +29,9 @@ import { useExplorer } from "../../store.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { ValueRow, ValueText } from "./ValueTree.tsx";
 import "./debug.css";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*
  * The bottom panel's Debug tab (DevTools' Sources sidebar + Console, VS Code's Run and Debug):
@@ -218,7 +221,26 @@ function CallStack({ frames, asyncFrom }: { frames: DebugFrame[]; asyncFrom?: nu
               </button>
             </li>
           ) : (
-            <li key={`f${r.i}`}>
+            <li
+              key={`f${r.i}`}
+              onContextMenu={(e) =>
+                openMenu(
+                  e,
+                  groups(
+                    [
+                      { type: "item", value: "go", label: "Go to frame", disabled: !r.f.id, onSelect: () => selectFrame(r.i) },
+                      ...(r.f.file ? [{ type: "item" as const, value: "code", label: "Open in Code", onSelect: () => openCode({ file: r.f.file!, line: r.f.line ?? 1 }) }] : []),
+                    ],
+                    [
+                      { type: "item", value: "copy-frame", label: "Copy frame", onSelect: () => copyText(`${r.f.name} (${r.f.file ? `${r.f.file}:${r.f.line}` : r.f.url})`, "the frame") },
+                      { type: "item", value: "copy-stack", label: "Copy call stack", onSelect: () => copyText(frames.map((f) => `at ${f.name} (${f.file ? `${f.file}:${f.line}` : f.url})`).join("\n"), "the call stack") },
+                    ],
+                    [{ type: "item", value: "lib", label: showLib ? "Fold library frames" : "Show library frames", onSelect: () => setShowLib(!showLib) }],
+                  ),
+                  r.f.name,
+                )
+              }
+            >
               <button
                 type="button"
                 className="rae-dbg__frame"
@@ -290,7 +312,16 @@ function Watch() {
         {watches.map((w) => {
           const v = values[w];
           return (
-            <li key={w} className="rae-dbg__watch">
+            <li
+              key={w}
+              className="rae-dbg__watch"
+              onContextMenu={(e) =>
+                openMenu(e, [
+                  { type: "item", value: "copy", label: "Copy expression", onSelect: () => copyText(w, "the expression") },
+                  { type: "item", value: "remove", label: "Remove watch", onSelect: () => removeWatch(w) },
+                ])
+              }
+            >
               {v?.value ? (
                 <div className="rae-live__tree rae-dbg__grow">
                   <ValueRow inst={0} path={{ section: w, keys: [] }} label={w} value={v.value} depth={0} load={loadRef} />
@@ -360,7 +391,29 @@ function Breakpoints() {
             const bind = bound.get(b.id);
             const line = bind?.line ?? b.line;
             return (
-              <li key={b.id} className="rae-dbg__bp">
+              <li
+                key={b.id}
+                className="rae-dbg__bp"
+                onContextMenu={(e) =>
+                  !(e.target as HTMLElement).closest("input") &&
+                  openMenu(
+                    e,
+                    groups(
+                      [{ type: "item", value: "go", label: "Go to line", onSelect: () => openCode({ file: b.file, line }) }],
+                      [
+                        { type: "item", value: "toggle", label: b.enabled ? "Disable" : "Enable", onSelect: () => setBreakpoint(b.file, b.line, { enabled: !b.enabled }) },
+                        { type: "item", value: "all", label: list.every((x) => x.enabled) ? "Disable all" : "Enable all", onSelect: () => setAllEnabled(!list.every((x) => x.enabled)) },
+                      ],
+                      [{ type: "item", value: "copy", label: "Copy path:line", onSelect: () => copyText(`${b.file}:${line}`, "path and line") }],
+                      [
+                        { type: "item", value: "remove", label: "Remove", onSelect: () => removeBreakpoint(b.id) },
+                        { type: "item", value: "remove-all", label: "Remove all", onSelect: removeAllBreakpoints },
+                      ],
+                    ),
+                    shortSite(b.file, line),
+                  )
+                }
+              >
                 <input type="checkbox" className="rae-dbg__check" checked={b.enabled} onChange={(e) => setBreakpoint(b.file, b.line, { enabled: e.target.checked })} aria-label={`Enabled: ${shortSite(b.file, line)}`} />
                 <button type="button" className="rae-dbg__bpsite" onClick={() => openCode({ file: b.file, line })} title={`${b.file}:${line}`}>
                   {b.log && <IconLogpoint size={12} className="rae-dbg__lpicon" aria-label="Logpoint" />}
@@ -425,7 +478,23 @@ function Console() {
         </label>
         <ActionIconButton label="Clear the console" icon={<IconClear />} size="2xs" color="fg.subtle" onClick={clearConsole} />
       </div>
-      <ol className="rae-dbg__log" aria-label="Console">
+      <ol
+        className="rae-dbg__log"
+        aria-label="Console"
+        onContextMenu={(e) => {
+          const li = (e.target as HTMLElement).closest<HTMLElement>(".rae-dbg__entry");
+          openMenu(e, () =>
+            groups(
+              selectionGroup(selectedTextAt(e.target)),
+              li ? [{ type: "item", value: "copy-entry", label: "Copy message", onSelect: () => copyText((li.textContent ?? "").trim(), "the message") }] : [],
+              [
+                { type: "item", value: "copy-all", label: "Copy console", disabled: !shown.length, onSelect: () => copyText(shown.map((x) => (document.querySelector(`[data-seq="${x.seq}"]`)?.textContent ?? "").trim()).filter(Boolean).join("\n"), "the console") },
+                { type: "item", value: "clear", label: "Clear console", onSelect: clearConsole },
+              ],
+            ),
+          );
+        }}
+      >
         {shown.length === 0 && (
           <li className="rae-dbg__muted rae-dbg__pad">
             {filter === "logpoints" ? "No logpoint has logged yet." : filter === "server" ? "Nothing logged by your server code yet." : "The page's console.log, warnings and errors show here, with your logpoints (and your server code's, when it runs with the debugger)."}
@@ -433,7 +502,7 @@ function Console() {
         )}
         {shown.length > SHOWN_MAX && <li className="rae-dbg__muted rae-dbg__pad">{shown.length - SHOWN_MAX} earlier entries not shown</li>}
         {shown.slice(-SHOWN_MAX).map((e) => (
-          <li key={e.seq} className={`rae-dbg__entry rae-dbg__entry--${e.level}${e.logpoint ? " rae-dbg__entry--lp" : ""}`}>
+          <li key={e.seq} data-seq={e.seq} className={`rae-dbg__entry rae-dbg__entry--${e.level}${e.logpoint ? " rae-dbg__entry--lp" : ""}`}>
             {e.source === "server" && (
               <span className="rae-dbg__srvbadge" title="Logged on the dev server (Node), not in the page">
                 server

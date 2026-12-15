@@ -32,6 +32,10 @@ import { contextsProvided, contextsRead, contextUses } from "../lib/contexts.ts"
 import { openElementMenu } from "./menus/elementMenuHost.ts";
 import { copySubmenu } from "./menus/elementMenu.tsx";
 import { LiveValuesSection } from "./debug/LiveValues.tsx";
+import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
+import { openMenu } from "./menus/menuHost.ts";
+import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
+import { elementMenu, groups } from "./menus/elementMenu.tsx";
 
 /**
  * Details of the selected element. Shares its visual language with the canvas and the node
@@ -126,6 +130,8 @@ export function DetailsPanel() {
 
   return (
     <Panel
+      // anywhere else in the details (props, hooks, signature…): the element's own menu
+      onContextMenu={(e) => !isEditable(e.target) && openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), elementMenu(node.id)), displayName(node))}
       resize={{ width: sidebarWidth, onWidthChange: setSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
       collapse={{
         collapsed: !detailsOpen,
@@ -498,12 +504,12 @@ function PathCrumbs({ path, line }: { path: string; line?: number }) {
           <span key={i} className="rae-dcrumbs__item">
             {i > 0 && <span className="rae-dcrumbs__sep">›</span>}
             {last ? (
-              <span className="rae-dcrumbs__file">
+              <span className="rae-dcrumbs__file" onContextMenu={(e) => openMenu(e, [pathCopySubmenu(path, { line }), ...revealEntries(path)], p)}>
                 {p}
                 {line !== undefined && <span className="rae-dcrumbs__line">:{line}</span>}
               </span>
             ) : (
-              <button type="button" className="rae-dcrumbs__seg" title={`${parts.slice(0, i + 1).join("/")}: its details`} onClick={() => (useExplorer.getState().select(undefined), useExplorer.getState().inspect(`dir:${parts.slice(0, i + 1).join("/")}`))}>
+              <button type="button" className="rae-dcrumbs__seg" onContextMenu={(e) => openElementMenu(e, `dir:${parts.slice(0, i + 1).join("/")}`)} title={`${parts.slice(0, i + 1).join("/")}: its details`} onClick={() => (useExplorer.getState().select(undefined), useExplorer.getState().inspect(`dir:${parts.slice(0, i + 1).join("/")}`))}>
                 {p}
               </button>
             )}

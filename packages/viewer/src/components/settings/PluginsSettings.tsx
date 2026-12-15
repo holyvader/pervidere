@@ -6,6 +6,8 @@ import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, u
 import { PLUGIN_CHIP_COLOR, secretKey, slotKey } from "../../lib/pluginRules.ts";
 import { askSecret, forgetSecret, loadSecrets, usePluginUi } from "../../lib/pluginBridge.ts";
 import { useExplorer } from "../../store.ts";
+import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 /*
  * Settings › Plugins (F2, design §1): the master switch, the plugins folder, at most one banner, and
@@ -355,7 +357,29 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
   const perms = m?.permissions ?? [];
   const id = `rae-plugin-${info.id}`;
   return (
-    <Box role="listitem" aria-label={name} px="3.5" py="3" borderTopWidth={first ? "0" : "1px"} borderColor="border" opacity={masterOff ? 0.6 : 1} bg={fresh ? "selection.rowBg" : undefined}>
+    <Box
+      role="listitem"
+      aria-label={name}
+      onContextMenu={(e) =>
+        !(e.target as HTMLElement).closest("input, button[role=switch]") &&
+        openMenu(
+          e,
+          menuGroups(
+            [{ type: "item", value: "toggle", label: on ? "Turn off" : "Turn on", disabled, onSelect: () => onToggle(!on) }],
+            [
+              ...(state === "needs-review" && !masterOff ? [{ type: "item" as const, value: "review", label: "Review", onSelect: onReview }] : []),
+              ...(state === "failed" && !masterOff ? [{ type: "item" as const, value: "restart", label: "Restart", onSelect: () => restart(info.id) }] : []),
+            ],
+            [
+              { type: "item", value: "copy-id", label: "Copy plugin id", onSelect: () => copyText(info.id, "the id") },
+              ...(warnings.length ? [{ type: "item" as const, value: "copy-warn", label: "Copy warnings", onSelect: () => copyText(warnings.join("\n"), "the warnings") }] : []),
+            ],
+            info.builtin ? [] : [{ type: "item", value: "remove", label: "Remove…", onSelect: onRemove }],
+          ),
+          name,
+        )
+      }
+      px="3.5" py="3" borderTopWidth={first ? "0" : "1px"} borderColor="border" opacity={masterOff ? 0.6 : 1} bg={fresh ? "selection.rowBg" : undefined}>
       <Flex align="center" gap="2">
         <Text fontSize={textPx(13)} fontWeight="600" color="fg" fontFamily={m ? undefined : "mono"}>
           {name}

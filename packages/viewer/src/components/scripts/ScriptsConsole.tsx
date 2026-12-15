@@ -4,6 +4,11 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { firstScript, isInstall, portOf, type RunView, runWords, scriptLabel, scriptPort, useScripts } from "../../lib/scripts.ts";
 import { FreePortButton } from "./FreePort.tsx";
 import "./scripts.css";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
+import { openCode } from "../../lib/codeEditor.ts";
+import { useExplorer } from "../../store.ts";
 
 /*
  * The Scripts console: the bottom panel's Scripts tab (components/panel/BottomPanel.tsx). The folder's
@@ -81,7 +86,39 @@ export function ScriptsConsole() {
           const on = name === current;
           const install = isInstall(name);
           return (
-            <div key={name} className="rae-scripts__row" data-on={on || undefined} data-install={install || undefined}>
+            <div
+              key={name}
+              className="rae-scripts__row"
+              data-on={on || undefined}
+              data-install={install || undefined}
+              onContextMenu={(e) => {
+                const going = r?.summary.status === "running";
+                openMenu(
+                  e,
+                  () =>
+                    groups(
+                      [{ type: "item", value: "show", label: "Show output", onSelect: () => show(name) }],
+                      going
+                        ? [
+                            { type: "item", value: "restart", label: "Restart", icon: <IconRestart size={14} />, onSelect: () => void restart(name) },
+                            ...(install ? [] : [{ type: "item" as const, value: "restart-debug", label: r?.summary.debug ? "Restart without the debugger" : "Restart with the debugger", icon: <IconDebug size={14} />, onSelect: () => void restart(name, { debug: !r?.summary.debug }) }]),
+                            { type: "item", value: "stop", label: "Stop", icon: <IconStop size={14} />, onSelect: () => void stop(name) },
+                          ]
+                        : [
+                            { type: "item", value: "run", label: install ? "Install the dependencies" : "Run", icon: <IconPlay size={14} />, onSelect: () => void run(name) },
+                            ...(install ? [] : [{ type: "item" as const, value: "run-debug", label: "Run with the debugger", icon: <IconDebug size={14} />, onSelect: () => void run(name, { debug: true }) }]),
+                            ...(r ? [{ type: "item" as const, value: "dismiss", label: "Dismiss this run", icon: <IconClose size={14} />, onSelect: () => void dismiss(name) }] : []),
+                          ],
+                      [
+                        { type: "item", value: "copy-cmd", label: "Copy command", onSelect: () => copyText(info?.scripts[name] ?? name, "the command") },
+                        ...(r?.summary.url ? [{ type: "item" as const, value: "copy-url", label: "Copy URL", onSelect: () => copyText(r.summary.url!, "the URL") }] : []),
+                        ...(info ? [{ type: "item" as const, value: "pkg", label: "Open package.json", onSelect: () => openPackageJson(info.dir) }] : []),
+                      ],
+                    ),
+                  scriptLabel(name),
+                );
+              }}
+            >
               <button
                 type="button"
                 className="rae-scripts__pick"
@@ -181,6 +218,27 @@ function RunLog({ view, script }: { view?: RunView; script?: string }) {
     <pre
       ref={box}
       className="rae-scripts__log"
+      onContextMenu={(e) =>
+        openMenu(e, () =>
+          groups(selectionGroup(selectedTextAt(e.target)), [
+            { type: "item", value: "copy-all", label: "Copy all output", disabled: !log, onSelect: () => copyText(log, "the output") },
+            {
+              type: "item",
+              value: "select-all",
+              label: "Select all",
+              disabled: !log,
+              onSelect: () => {
+                const el = box.current;
+                if (!el) return;
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                window.getSelection()?.removeAllRanges();
+                window.getSelection()?.addRange(range);
+              },
+            },
+          ]),
+        )
+      }
       aria-live="off"
       onScroll={(e) => {
         const el = e.currentTarget;
@@ -190,4 +248,13 @@ function RunLog({ view, script }: { view?: RunView; script?: string }) {
       {view ? log || "…" : script ? (isInstall(script) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${script}".`) : ""}
     </pre>
   );
+}
+
+/** The folder's package.json in Code. */
+function openPackageJson(dir: string) {
+  const st = useExplorer.getState();
+  const root = st.snapshot?.rootDir.replace(/\/$/, "");
+  const rel = root && dir.startsWith(`${root}/`) ? `${dir.slice(root.length + 1)}/` : "";
+  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  openCode({ file: `${rel}package.json`, line: 1 });
 }

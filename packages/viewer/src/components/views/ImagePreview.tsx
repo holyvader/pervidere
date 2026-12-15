@@ -3,6 +3,10 @@ import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { rawFileUrl } from "../../lib/markdownPreview.ts";
 import { useLiveText } from "../../lib/liveText.ts";
 import "./imagePreview.css";
+import { useExplorer } from "../../store.ts";
+import { groups } from "../menus/elementMenu.tsx";
+import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
@@ -12,7 +16,21 @@ function Picture({ url, file, size, error }: { url?: string; file: string; size?
   const [actual, setActual] = useState(false);
   const shown = dims?.url === url ? dims : undefined;
   return (
-    <div className="rae-imgprev" aria-label={`Preview of ${file}`}>
+    <div
+      className="rae-imgprev"
+      aria-label={`Preview of ${file}`}
+      onContextMenu={(e) =>
+        openMenu(
+          e,
+          groups(
+            [{ type: "item", value: "size", label: actual ? "Fit to the view" : "Actual size", disabled: !url, onSelect: () => setActual(!actual) }],
+            url ? [{ type: "item", value: "copy-image", label: "Copy image", onSelect: () => void copyImage(url) }] : [],
+            [pathCopySubmenu(file), ...revealEntries(file)],
+          ),
+          file.split("/").pop(),
+        )
+      }
+    >
       <div className="rae-imgprev__stage" data-actual={actual || undefined}>
         {error ? (
           <p className="rae-imgprev__note">Couldn't show {file}: {error}</p>
@@ -71,4 +89,25 @@ export function SvgPreview({ file }: { file: string }) {
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : undefined), [blob]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
   return <Picture url={url} file={file} size={blob?.size} />;
+}
+
+/** The picture on the clipboard (as PNG where the browser takes only that). */
+async function copyImage(url: string) {
+  try {
+    const blob = await fetch(url).then((r) => r.blob());
+    const png = blob.type === "image/png" ? blob : await toPng(blob);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    useExplorer.getState().notify("Copied the image");
+  } catch {
+    useExplorer.getState().notify("Couldn't copy the image");
+  }
+}
+
+async function toPng(blob: Blob): Promise<Blob> {
+  const bmp = await createImageBitmap(blob);
+  const c = document.createElement("canvas");
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext("2d")!.drawImage(bmp, 0, 0);
+  return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("no png"))), "image/png"));
 }

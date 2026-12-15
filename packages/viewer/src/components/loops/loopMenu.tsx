@@ -1,0 +1,68 @@
+import type { MenuEntry } from "@rae/design-system";
+import { IconCopy, IconPlus, IconTrash } from "@rae/design-system/icons";
+import type { LoopWhen } from "@rae/schema";
+import { type AddKind, currentGraph, useLoopEditor } from "../../lib/loopEditor.ts";
+import { groupOf } from "../../lib/loopGraph.ts";
+import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { removeStepAndFocus } from "./removeStep.ts";
+
+/*
+ * The flow editor's right-click menus (CLAUDE.md: every surface has one): a step (in the canvas or
+ * the step list), a connection, and the empty canvas.
+ */
+
+export const ADD_LABELS: { kind: AddKind; label: string }[] = [
+  { kind: "agent", label: "Step" },
+  { kind: "script", label: "Check" },
+  { kind: "human", label: "Checkpoint" },
+  { kind: "end", label: "End" },
+  { kind: "parallel", label: "Parallel group" },
+];
+
+const focusName = () => requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[data-loop-step-name]")?.focus());
+
+/** A step's menu: edit, start, add a branch (a group), copy, remove. */
+export function stepEntries(id: string): MenuEntry[] {
+  const ed = useLoopEditor.getState();
+  const g = currentGraph(ed);
+  const n = g?.nodes.find((x) => x.id === id);
+  if (!g || !n) return [];
+  const inGroup = !!groupOf(g, id);
+  return groups(
+    [
+      { type: "item", value: "edit", label: "Edit", onSelect: () => (ed.select(id), ed.setPane("step"), focusName()) },
+      ...(!inGroup && n.kind !== "end" ? [{ type: "item" as const, value: "start", label: "Set as start", disabled: g.start === id, onSelect: () => ed.setStart(id) }] : []),
+      ...(n.kind === "parallel" ? [{ type: "item" as const, value: "branch", label: "Add branch", icon: <IconPlus size={I} />, onSelect: () => void ed.addBranch(id) }] : []),
+    ],
+    [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(n.label, "the name") }],
+    [{ type: "item", value: "remove", label: "Remove step", icon: <IconTrash size={I} />, hint: "⌫", onSelect: () => removeStepAndFocus(id) }],
+  );
+}
+
+const WHEN_LABEL: Record<LoopWhen, string> = { always: "Always", pass: "When it passes", fail: "When it fails" };
+
+/** A connection's menu: when it's taken, reverse, remove. */
+export function edgeEntries(id: string): MenuEntry[] {
+  const ed = useLoopEditor.getState();
+  const e = currentGraph(ed)?.edges.find((x) => x.id === id);
+  if (!e) return [];
+  return groups(
+    [{ type: "submenu", value: "when", label: "Taken", entries: (Object.keys(WHEN_LABEL) as LoopWhen[]).map((w) => ({ type: "item" as const, value: `when:${w}`, label: WHEN_LABEL[w], hint: e.when === w ? "✓" : undefined, onSelect: () => ed.setWhen(id, w) })) }],
+    [{ type: "item", value: "reverse", label: "Reverse", onSelect: () => void ed.reverse(id) }],
+    [{ type: "item", value: "remove", label: "Remove connection", icon: <IconTrash size={I} />, onSelect: () => ed.removeConnection(id) }],
+  );
+}
+
+/** The empty canvas: add a step, arrange, layout, fit. */
+export function paneEntries(fit: () => void): MenuEntry[] {
+  const ed = useLoopEditor.getState();
+  const layout = currentGraph(ed)?.layout ?? "LR";
+  return groups(
+    [{ type: "submenu", value: "add", label: "Add", icon: <IconPlus size={I} />, entries: ADD_LABELS.map((a) => ({ type: "item" as const, value: `add:${a.kind}`, label: a.label, onSelect: () => void (ed.addStep(a.kind) && focusName()) })) }],
+    [
+      { type: "item", value: "arrange", label: "Arrange", onSelect: () => ed.arrange() },
+      { type: "item", value: "layout", label: layout === "LR" ? "Lay out top to bottom" : "Lay out left to right", onSelect: () => ed.setLayout(layout === "LR" ? "TB" : "LR") },
+      { type: "item", value: "fit", label: "Fit view", onSelect: fit },
+    ],
+  );
+}

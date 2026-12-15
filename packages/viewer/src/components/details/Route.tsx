@@ -6,6 +6,9 @@ import { useExplorer } from "../../store.ts";
 import { plural } from "../../lib/text.ts";
 import { CODE_BOX } from "./codeBox.ts";
 import { NodeChip } from "./Relations.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { copyText, elementMenu, I } from "../menus/elementMenu.tsx";
+import { IconCopy } from "@rae/design-system/icons";
 
 /* The details panel's Next.js sections: a route (URL, params, methods, files), a "use cache" scope, a middleware. */
 
@@ -18,7 +21,22 @@ export function RouteInfoView({ node }: { node: GraphNode }) {
     .sort(([a], [b]) => FILE_ORDER.indexOf(a) - FILE_ORDER.indexOf(b));
   return (
     <Stack gap="3">
-      <Box {...CODE_BOX}>
+      <Box
+        {...CODE_BOX}
+        onContextMenu={(e) =>
+          openMenu(
+            e,
+            () =>
+              elementMenu(node.id, {
+                own: [
+                  { type: "item", value: "copy-url", label: "Copy URL", icon: <IconCopy size={I} />, onSelect: () => copyText(r.url, "the URL") },
+                  { type: "item", value: "chain", label: "Show route chain on diagram", onSelect: () => useExplorer.getState().showRouteChain(node.id) },
+                ],
+              }),
+            r.url,
+          )
+        }
+      >
         <CodeToken kind="value">{r.url}</CodeToken>
       </Box>
       {(r.params.length > 0 || (r.methods?.length ?? 0) > 0) && (

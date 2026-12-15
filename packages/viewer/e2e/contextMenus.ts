@@ -1,0 +1,127 @@
+/**
+ * Right-click menus everywhere (CLAUDE.md's standing rule): each place opens its own menu, never
+ * nothing or the browser's, and inside a dialog the menu renders in the dialog.
+ * Prereq: as smoke.ts — `bun run scan packages/fixtures/next-app --no-merge` and a dev server:
+ *   RAE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
+ * Run: bun packages/viewer/e2e/contextMenus.ts
+ * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
+ */
+import { chromium, type Locator, type Page } from "playwright-core";
+
+const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const errors: string[] = [];
+page.on("pageerror", (e) => errors.push(e.message));
+let failed = 0;
+const fail = (msg: string) => {
+  console.error(`✖ ${msg}`);
+  failed++;
+  process.exitCode = 1;
+};
+const ok = (msg: string) => console.log(`✔ ${msg}`);
+
+const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
+const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge` first");
+await page.addInitScript((file) => {
+  localStorage.setItem("rae.scanMerge", "false");
+  if (!localStorage.getItem("rae.lastSnapshot")) localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
+}, nextApp.file);
+await page.goto(url);
+await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
+await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
+await page.waitForTimeout(1500);
+
+const menu = page.locator("[role=menu]").last();
+/** Right-clicks `target` and checks the menu that opens holds `items` (by their text). */
+async function expectMenu(what: string, target: Locator, items: (string | RegExp)[], opts: { inDialog?: boolean } = {}) {
+  if (await menu.isVisible()) await page.keyboard.press("Escape");
+  try {
+    await target.first().click({ button: "right", timeout: 5000 });
+  } catch {
+    return fail(`${what}: not on screen`);
+  }
+  try {
+    await menu.waitFor({ state: "visible", timeout: 3000 });
+  } catch {
+    return fail(`${what}: no menu opened`);
+  }
+  const text = (await menu.innerText()).replace(/\s+/g, " ");
+  const missing = items.filter((i) => (typeof i === "string" ? !text.includes(i) : !i.test(text)));
+  if (missing.length) return (await page.keyboard.press("Escape"), fail(`${what}: menu lacks ${missing.join(", ")} (has: ${text.slice(0, 200)})`));
+  if (opts.inDialog && !(await menu.evaluate((el) => !!el.closest("[role=dialog]")))) return fail(`${what}: menu isn't inside the dialog`);
+  ok(what);
+  // (a person reads the menu first: Escape during its opening animation isn't one)
+  await page.waitForTimeout(250);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(async () => {
+    const st = await page.evaluate(() => ({ menus: [...document.querySelectorAll("[role=menu]")].map((m) => [m.textContent?.slice(0, 40), (m as HTMLElement).dataset.state]), active: document.activeElement?.outerHTML.slice(0, 100) }));
+    fail(`${what}: Escape didn't close the menu ${JSON.stringify(st)}`);
+  });
+}
+
+// an element on the diagram, so the details and the breadcrumb show it
+if (!(await page.locator('input[aria-label="Filter files"]').isVisible())) await page.getByRole("button", { name: "Filter files" }).click();
+await page.locator('input[aria-label="Filter files"]').fill("HomePage");
+await page.locator('[role=treeitem][data-id="app/page.tsx#HomePage"]').dragTo(page.locator(".react-flow__pane"), { targetPosition: { x: 300, y: 200 } });
+await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor();
+await page.locator('input[aria-label="Filter files"]').fill("");
+
+// details panel: anywhere in it is the element's menu
+await expectMenu("details panel (a section)", page.getByText("Render tree", { exact: true }).first(), ["Show code", "Copy", "Ask Claude about this"]);
+// the diagram's breadcrumb
+await expectMenu("diagram breadcrumb element", page.locator(".rae-crumbs button.rae-crumbs__seg"), ["Show details", "Copy"]);
+await expectMenu("diagram breadcrumb folder", page.locator(".rae-crumbs span.rae-crumbs__seg").nth(1), ["Copy"]);
+// project tabs (the strip shows once a project is open in it)
+if (await page.locator(".rae-ttab").count()) await expectMenu("project tab", page.locator(".rae-ttab"), ["Close", "Close others", "Copy"]);
+else console.log("· no project tab strip in this layout: skipped");
+// the project switcher in the title bar
+await expectMenu("project switcher", page.locator('[aria-haspopup="dialog"][aria-label^="Folder:"]'), ["Switch folder…", "Copy"]);
+// the Explorer's section header
+await expectMenu("Explorer section header", page.locator(".rae-xsection__head"), [/Collapse section|Expand section/]);
+// the bottom panel: its tabs, the Scripts list and output
+await page.keyboard.press(process.platform === "darwin" ? "Meta+j" : "Control+j");
+await page.locator(".rae-bpanel__tab").first().waitFor({ timeout: 5000 }).catch(() => {});
+if (await page.locator(".rae-bpanel__tab").count()) {
+  await expectMenu("bottom panel tab", page.locator(".rae-bpanel__tab"), ["Close the panel"]);
+  await page.locator(".rae-bpanel__tab", { hasText: "Scripts" }).click();
+  await page.locator(".rae-scripts__row").first().waitFor({ timeout: 8000 }).catch(() => {});
+  if (await page.locator(".rae-scripts__row").count()) {
+    await expectMenu("script row", page.locator(".rae-scripts__row"), [/Run|Install|Stop/, "Copy command", "Open package.json"]);
+    await expectMenu("script output", page.locator(".rae-scripts__log"), ["Copy all output", "Select all"]);
+  } else fail("scripts list didn't load");
+} else fail("bottom panel didn't open");
+// Settings, a dialog: a theme tile's menu renders inside it; selected text gets Copy (the dialog's fallback)
+await page.keyboard.press(process.platform === "darwin" ? "Meta+," : "Control+,");
+await page.getByRole("dialog").waitFor();
+const themes = page.getByRole("dialog").getByText(/^Themes?$|^Appearance$/).first();
+if (await themes.count()) await themes.click().catch(() => {});
+await page.locator(".rae-theme-tile").first().waitFor({ timeout: 5000 }).catch(() => {});
+if (await page.locator(".rae-theme-tile").count()) await expectMenu("theme tile (in the Settings dialog)", page.locator(".rae-theme-tile"), ["Apply", "Duplicate", "Export file"], { inDialog: true });
+else fail("no theme tiles in Settings");
+const para = page.getByRole("dialog").locator("p, label").filter({ hasText: /\w{4,}/ }).first();
+await para.evaluate((el) => {
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  window.getSelection()?.removeAllRanges();
+  window.getSelection()?.addRange(r);
+});
+await expectMenu("selected text in a dialog", para, ["Copy", "Ask Claude about selection"], { inDialog: true });
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+await page.waitForTimeout(300);
+// a link outside any menu of its own: Open link / Copy link (the window's fallback)
+await page.evaluate(() => {
+  const a = document.createElement("a");
+  a.href = "https://example.com/";
+  a.textContent = "an outside link";
+  a.id = "rae-e2e-link";
+  Object.assign(a.style, { position: "fixed", left: "700px", top: "500px", zIndex: "9999", background: "white" });
+  document.body.appendChild(a);
+});
+await expectMenu("a web link (fallback)", page.locator("#rae-e2e-link"), ["Open link", "Copy link"]);
+
+if (errors.length) fail(`page errors: ${errors.join(" | ")}`);
+console.log(failed ? `${failed} failed` : "all right-click checks passed");
+await browser.close();

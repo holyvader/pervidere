@@ -3,6 +3,9 @@ import { useMemo, useRef, useState } from "react";
 import { userBusy } from "../lib/followClaude.ts";
 import { splitStatus } from "../lib/pluginHost.ts";
 import { statusItemsOf, usePlugins } from "../lib/plugins.ts";
+import { openPluginsPage } from "../lib/plugins.ts";
+import { copyText } from "./menus/elementMenu.tsx";
+import { openMenu } from "./menus/menuHost.ts";
 
 /*
  * The running plugins' status items (F8, D12): after the view's slot, before the project's stats.
@@ -57,6 +60,16 @@ export function PluginStatusItems() {
 function Item({ plugin, text, run }: { plugin: string; text: string; run?: () => void }) {
   const widest = useRef(0);
   const label = `${plugin}: ${text}`;
+  const onMenu = (e: React.MouseEvent) =>
+    openMenu(
+      e,
+      [
+        ...(run ? [{ type: "item" as const, value: "run", label: "Run", onSelect: run }, { type: "separator" as const }] : []),
+        { type: "item", value: "copy", label: "Copy text", onSelect: () => copyText(text, "the text") },
+        { type: "item", value: "settings", label: `${plugin} settings`, onSelect: openPluginsPage },
+      ],
+      plugin,
+    );
   const measure = (el: HTMLElement | null) => {
     if (!el) return;
     if (!userBusy()) {
@@ -67,11 +80,11 @@ function Item({ plugin, text, run }: { plugin: string; text: string; run?: () =>
     if (userBusy()) el.style.minWidth = `${widest.current}px`;
   };
   return run ? (
-    <button ref={measure} type="button" className="rae-status__plugin" aria-label={label} title={label} onClick={run}>
+    <button ref={measure} type="button" className="rae-status__plugin" aria-label={label} title={label} onClick={run} onContextMenu={onMenu}>
       {text}
     </button>
   ) : (
-    <span ref={measure} className="rae-status__plugin" aria-label={label} title={label}>
+    <span ref={measure} className="rae-status__plugin" aria-label={label} title={label} onContextMenu={onMenu}>
       {text}
     </span>
   );

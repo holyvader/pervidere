@@ -5,6 +5,9 @@ import { useExplorer } from "../../store.ts";
 import { ToolsBox } from "../StatusBar.tsx";
 import { ViewTabs } from "../ViewTabs.tsx";
 import { showDetails } from "../views/showDetails.ts";
+import { openElementMenu } from "../menus/elementMenuHost.ts";
+import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 /**
  * The diagram's editor tab strip and breadcrumb (App.tsx, over the canvas while it's the view): the
@@ -43,11 +46,18 @@ function DiagramCrumbs() {
   });
   return (
     <nav className="rae-crumbs" aria-label="Where the element shown is">
-      <span className="rae-crumbs__seg">{root}</span>
+      <span className="rae-crumbs__seg" onContextMenu={(e) => { const dir = useExplorer.getState().snapshot?.rootDir; if (dir) openMenu(e, [pathCopySubmenu(dir), ...revealEntries(dir)], root); }}>{root}</span>
       {parts.map((p, i) => (
         <Fragment key={i}>
           <span className="rae-crumbs__sep">›</span>
-          <span className="rae-crumbs__seg" data-last={(node?.kind === "module" && i === parts.length - 1) || undefined}>
+          <span
+            className="rae-crumbs__seg"
+            data-last={(node?.kind === "module" && i === parts.length - 1) || undefined}
+            onContextMenu={(e) => {
+              const file = i === parts.length - 1 ? (node?.kind === "module" ? node.id : node?.moduleId) : `dir:${parts.slice(0, i + 1).join("/")}`;
+              if (file) openElementMenu(e, file);
+            }}
+          >
             {p}
           </span>
         </Fragment>
@@ -55,7 +65,7 @@ function DiagramCrumbs() {
       {node && node.kind !== "module" && Icon && (
         <>
           <span className="rae-crumbs__sep">›</span>
-          <button type="button" className="rae-crumbs__seg" data-last="" onClick={() => showDetails(node.id)} title="Show its details">
+          <button type="button" className="rae-crumbs__seg" data-last="" onClick={() => showDetails(node.id)} onContextMenu={(e) => openElementMenu(e, node.id)} title="Show its details">
             <Icon size={12} aria-hidden />
             {displayName(node)}
           </button>

@@ -22,6 +22,13 @@ import { ParallelBlock } from "./ParallelBlock.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
 import { FinishBar, ThreadStrip } from "./Threads.tsx";
+import { copyText } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { isEditable } from "../menus/textMenu.tsx";
+import { conversationMenu, conversationText } from "./conversationMenu.tsx";
+import type { MenuEntry } from "@rae/design-system";
+import { elementMenu, groups } from "../menus/elementMenu.tsx";
+import { openCode } from "../../lib/codeEditor.ts";
 
 /** Mentions of files as links to their elements on the diagram, for the open snapshot (none without one). */
 function useLinkOf(): LinkOf | undefined {
@@ -216,6 +223,18 @@ function History() {
           _hover={{ bg: "bg.muted" }}
           _focusVisible={{ outline: "1.5px solid var(--chakra-colors-selection-solid)", outlineOffset: "-1.5px" }}
           onClick={() => showHistory(true, r.id)}
+          onContextMenu={(e) =>
+            openMenu(
+              e,
+              [
+                { type: "item", value: "open", label: "Open", onSelect: () => showHistory(true, r.id) },
+                { type: "separator" },
+                { type: "item", value: "copy-title", label: "Copy title", onSelect: () => copyText(r.title, "the title") },
+                { type: "item", value: "copy-all", label: "Copy conversation", onSelect: () => copyText(conversationText(fromRecord(r).items), "the conversation") },
+              ],
+              r.title,
+            )
+          }
         >
           <Text truncate maxW="full">
             {r.title}
@@ -273,7 +292,11 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       aria-label="Conversation with Claude"
       // a flex column that scrolls: entries keep their height (one with overflow hidden, like a parallel
       // block, would otherwise shrink to nothing in a long conversation and hide its waiting card)
-      css={{ "& > *": { flexShrink: 0 } }}
+      css={{ "& > *, & > [data-item] > *": { flexShrink: 0 } }}
+      onContextMenu={(e) => {
+        if (isEditable(e.target)) return;
+        openMenu(e, () => conversationMenu(e.target, items, readOnly));
+      }}
       onScroll={(e) => {
         const el = e.currentTarget;
         atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
@@ -290,10 +313,19 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       {items.map((it, i) => {
         if (it.kind === "tool" && asked.get(it.id) === "waiting") return null;
         if (it.kind === "permission" && it.state !== "waiting" && toolIds.has(it.id)) return null;
-        if (it.kind === "plan") return <PlanCard key={i} item={it} active={i === activePlan} linkOf={linkOf} />;
+        if (it.kind === "plan")
+          return (
+            <Box key={i} data-item={i} display="contents">
+              <PlanCard item={it} active={i === activePlan} linkOf={linkOf} />
+            </Box>
+          );
         if (it.kind === "loop") return <LoopDivider key={i} item={it} live={i === liveLoop} />;
         if (it.kind === "parallel") return <ParallelBlock key={it.id} item={it} lanes={lanes} renderItems={(xs, who) => <LaneItems items={xs} who={who} linkOf={linkOf} readOnly={readOnly} />} />;
-        return <Item key={i} item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} />;
+        return (
+          <Box key={i} data-item={i} display="contents">
+            <Item item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} />
+          </Box>
+        );
       })}
       {draft && <Markdown text={draft} linkOf={linkOf} />}
       {running && !draft && !waiting && items.at(-1)?.kind !== "parallel" && (
@@ -563,6 +595,23 @@ function RefChip({ r, onRemove, linkable, dashed, strike }: { r: AgentRef; onRem
       borderColor={dashed ? "border.emphasized" : "border.muted"}
       fontSize={textPx(11.5)}
       title={`${r.kind}: ${where}`}
+      // before the mention inside (its element menu): the chip's own, with Don't attach
+      onContextMenuCapture={(e) => {
+        const remove: MenuEntry[] = onRemove ? [{ type: "item", value: "detach", label: "Don't attach", onSelect: onRemove }] : [];
+        const node = live && !r.lines ? r.id : undefined;
+        openMenu(
+          e,
+          () =>
+            node
+              ? elementMenu(node, { destructive: remove })
+              : groups(
+                  r.path ? [{ type: "item", value: "open", label: "Open in Code", onSelect: () => (useExplorer.getState().setViewMode("code"), openCode({ file: r.path!, line: r.lines?.[0] ?? 1 })) }] : [],
+                  [{ type: "item", value: "copy", label: "Copy path:lines", onSelect: () => copyText(where ?? r.label, "the place") }],
+                  remove,
+                ),
+          r.label,
+        );
+      }}
     >
       <Text as="span" fontFamily="mono" truncate minW="0" textDecoration={strike ? "line-through" : undefined}>
         {linkable && live ? <Mention id={r.id}>{r.label}</Mention> : r.label}

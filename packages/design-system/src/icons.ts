@@ -139,6 +139,7 @@ export {
   ChevronLeft as IconChevronLeft,
   Paperclip as IconAttachment,
   Image as IconImage,
+  Quote as IconQuote,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

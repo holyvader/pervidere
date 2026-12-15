@@ -7,6 +7,9 @@ import { useExplorer } from "../store.ts";
 import { openLinked } from "./views/follow.ts";
 import { countElements } from "../lib/renderTree.ts";
 import { SourceCode } from "./Code.tsx";
+import { openMenu } from "./menus/menuHost.ts";
+import { copyText, elementMenu } from "./menus/elementMenu.tsx";
+import type { MenuEntry } from "@rae/design-system";
 
 /** Children shown per element before "… N more". */
 const MAX_CHILDREN = 40;
@@ -60,7 +63,26 @@ function RenderTreeNode({ node, depth, openDepth }: { node: JsxNode; depth: numb
 
   return (
     <Box>
-      <Flex align="center" gap="1" wrap="wrap" pl={`${indent + 8}px`} pr="2" py="0.5" rounded="l1" transition={`background ${dur("hover")} ease`} _hover={{ bg: "bg.subtle" }}>
+      <Flex
+        align="center"
+        gap="1"
+        wrap="wrap"
+        pl={`${indent + 8}px`}
+        pr="2"
+        py="0.5"
+        rounded="l1"
+        transition={`background ${dur("hover")} ease`}
+        _hover={{ bg: "bg.subtle" }}
+        onContextMenu={(e) => {
+          const own: MenuEntry[] = [
+            ...(hasChildren ? [{ type: "item" as const, value: "fold", label: open ? "Collapse" : "Expand", onSelect: () => setOpen((o) => !o) }] : []),
+            ...(node.props.length ? [{ type: "item" as const, value: "props", label: showProps ? "Hide props" : "Show props", onSelect: () => setShowProps((s) => !s) }] : []),
+            { type: "item", value: "copy-tag", label: "Copy tag", onSelect: () => copyText(`<${node.tag}>`, "the tag") },
+          ];
+          if (target && target.kind !== "external") openMenu(e, () => elementMenu(target.id, { own }), node.tag);
+          else openMenu(e, own, node.tag);
+        }}
+      >
         <Box
           as="button"
           w="4"

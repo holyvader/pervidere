@@ -18,6 +18,8 @@ import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
 import "./git.css";
 import { isComparison } from "../../lib/diff.ts";
+import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 /*
  * Git, in the top bar after the project's name (the open dialog has none of it):
@@ -580,7 +582,29 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
             <Box key={g.label} role="group" aria-label={g.label}>
               <div className="rae-git-group">{g.label}</div>
               {g.rows.map(({ item: r, rest }) => (
-                <chakra.button key={r.ref} type="button" className="rae-git-pr" onClick={() => pickRequest(r)} title={r.headBranch}>
+                <chakra.button
+                  key={r.ref}
+                  type="button"
+                  className="rae-git-pr"
+                  onClick={() => pickRequest(r)}
+                  title={r.headBranch}
+                  onContextMenu={(e) =>
+                    openMenu(
+                      e,
+                      menuGroups(
+                        [{ type: "item", value: "compare", label: "Compare", onSelect: () => pickRequest(r) }],
+                        r.url ? [{ type: "item", value: "host", label: "Open in browser", onSelect: () => openInBrowser(r.url!) }] : [],
+                        [
+                          { type: "item", value: "copy-num", label: "Copy number", onSelect: () => copyText(numberOf(r), "the number") },
+                          ...(r.title ? [{ type: "item" as const, value: "copy-title", label: "Copy title", onSelect: () => copyText(r.title!, "the title") }] : []),
+                          ...(r.headBranch ? [{ type: "item" as const, value: "copy-branch", label: "Copy branch name", onSelect: () => copyText(r.headBranch!, "the branch") }] : []),
+                          ...(r.url ? [{ type: "item" as const, value: "copy-link", label: "Copy link", onSelect: () => copyText(r.url!, "the link") }] : []),
+                        ],
+                      ),
+                      numberOf(r),
+                    )
+                  }
+                >
                   <span className="rae-git-pr__num">{numberOf(r)}</span>
                   <span className="rae-git-pr__title">{r.title ?? r.headBranch ?? r.sha.slice(0, 7)}</span>
                   <span className="rae-git-pr__meta">
@@ -627,7 +651,22 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
 
 function BranchRow({ name, author, note, title, onPick }: { name: string; author?: string; note?: string; title?: string; onPick: () => void }) {
   return (
-    <chakra.button type="button" className="rae-git-branch" onClick={onPick} title={title ? `${title}${note ? `: ${author ? `${author} · ` : ""}${note}` : ""}` : note}>
+    <chakra.button
+      type="button"
+      className="rae-git-branch"
+      onClick={onPick}
+      onContextMenu={(e) =>
+        openMenu(
+          e,
+          [
+            { type: "item", value: "compare", label: "Compare", onSelect: onPick },
+            { type: "separator" },
+            { type: "item", value: "copy", label: "Copy branch name", onSelect: () => copyText(title ?? name, "the branch") },
+          ],
+          name,
+        )
+      }
+      title={title ? `${title}${note ? `: ${author ? `${author} · ` : ""}${note}` : ""}` : note}>
       <span className="rae-git-branch__name">{name}</span>
       {(note || author) && (
         <span className="rae-git-branch__note">

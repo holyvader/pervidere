@@ -57,7 +57,8 @@ src/tokens.ts         tokenVar(token) → CSS variable of any colour token
 3. Icon-only buttons go through `ActionIconButton` (`label` = aria-label + tooltip).
 4. Export the component and its props type from `src/index.ts`.
 5. New icon: add an aliased export to `icons.ts` (`Foo as IconFoo`). Apps never import lucide directly.
-6. Run `tsc -p packages/design-system --noEmit`, then `tsc -p packages/viewer --noEmit` and `bun run lint`.
+6. Anything the user can point at gets a right-click menu (`ContextMenu`, pass `container` inside a dialog); a component that takes clicks takes `onContextMenu` too. See the standing rule in CLAUDE.md.
+7. Run `tsc -p packages/design-system --noEmit`, then `tsc -p packages/viewer --noEmit` and `bun run lint`.
 
 ## Performance rule
 Design-system components are for chrome (toolbar, sidebar, dialogs, menus). Things rendered by the hundred and re-rendered per frame (diagram nodes/edges) are plain HTML/CSS in the app, styled with the token CSS variables. Dialogs and menus use `lazyMount unmountOnExit`, so nothing stays mounted (and focused) while closed.

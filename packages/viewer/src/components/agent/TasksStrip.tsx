@@ -3,6 +3,8 @@ import { IconChevronDown, IconChevronRight, IconDone, IconInProgress, IconPendin
 import type { AgentTodo } from "@rae/schema";
 import { useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
+import { copyText } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 /**
  * Claude's task list (TodoWrite) above the composer: "Tasks 1/3", collapsible, read-only rows. Folded
@@ -35,7 +37,20 @@ export function TasksStrip() {
         </Text>
       </chakra.button>
       {open && (
-        <Box as="ul" role="list" aria-label="Claude's tasks" maxH={`${5 * 22}px`} overflowY="auto" listStyleType="none" m="0" p="0">
+        <Box
+          as="ul"
+          role="list"
+          aria-label="Claude's tasks"
+          onContextMenu={(e) => {
+            const li = (e.target as HTMLElement).closest("li");
+            const t = li ? todos[[...(li.parentElement?.children ?? [])].indexOf(li)] : undefined;
+            openMenu(e, [
+              ...(t ? [{ type: "item" as const, value: "copy", label: "Copy task", onSelect: () => copyText(t.text, "the task") }] : []),
+              { type: "item", value: "copy-all", label: "Copy task list", onSelect: () => copyText(todos.map((x) => `${x.status === "completed" ? "[x]" : "[ ]"} ${x.text}`).join("\n"), "the tasks") },
+              { type: "separator" },
+              { type: "item", value: "fold", label: "Fold the list", onSelect: () => setFoldedOn(todos) },
+            ]);
+          }} maxH={`${5 * 22}px`} overflowY="auto" listStyleType="none" m="0" p="0">
           {todos.map((t, i) => (
             <Flex as="li" key={i} align="center" gap="2" h="22px" pl="1" data-status={t.status} title={`${t.text}: ${t.status === "completed" ? "done" : t.status === "in_progress" ? "in progress" : "to do"}`}>
               <Box as="span" display="inline-flex" color={t.status === "completed" ? "diff.added.fg" : t.status === "in_progress" ? "fg" : "fg.subtle"}>

@@ -4,6 +4,7 @@ import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
 import { useExplorer } from "../../store.ts";
+import { openElementMenu } from "../menus/elementMenuHost.ts";
 
 /**
  * The Explorer's Outline section (VS Code's): the declarations of the file in front — the Code
@@ -37,7 +38,7 @@ export function Outline({ onActivate, selectedId }: { onActivate: (id: string) =
       {decls.map((n) => {
         const Icon = KIND_META[n.kind].icon;
         return (
-          <button key={n.id} type="button" role="treeitem" className="rae-outline__row" data-selected={n.id === selectedId || undefined} title={`${KIND_META[n.kind].label} · ${file}:${n.loc!.line}`} onClick={() => onActivate(n.id)}>
+          <button key={n.id} type="button" role="treeitem" className="rae-outline__row" data-selected={n.id === selectedId || undefined} title={`${KIND_META[n.kind].label} · ${file}:${n.loc!.line}`} onClick={() => onActivate(n.id)} onContextMenu={(e) => openElementMenu(e, n.id)}>
             <span className="rae-outline__icon" data-kind={n.kind} aria-hidden>
               <Icon size={14} />
             </span>

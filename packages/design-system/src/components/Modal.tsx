@@ -1,5 +1,6 @@
 import { CloseButton, Dialog, Flex, Portal } from "@chakra-ui/react";
 import type { ReactNode, RefObject } from "react";
+import { runContextMenuFallback } from "./contextMenuFallback.ts";
 
 export interface ModalProps {
   open: boolean;
@@ -37,7 +38,17 @@ export function Modal({ open, onOpenChange, title, description, children, footer
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content rounded="panel" shadow="popover" h={height} overflow={flush ? "hidden" : undefined}>
+          <Dialog.Content
+            rounded="panel"
+            shadow="popover"
+            h={height}
+            overflow={flush ? "hidden" : undefined}
+            // a right-click ends here: never the menu of the panel that opened the dialog
+            onContextMenu={(e) => {
+              runContextMenuFallback(e.nativeEvent);
+              e.stopPropagation();
+            }}
+          >
             {title && (
               <Dialog.Header {...(compactHeader ? { flexDirection: "row", alignItems: "baseline", gap: "3", py: "2.5", pe: "12" } : { flexDirection: "column", alignItems: "stretch", gap: "1" })}>
                 <Dialog.Title {...(compactHeader ? { fontSize: "md", flexShrink: 0 } : {})}>{title}</Dialog.Title>

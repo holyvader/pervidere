@@ -11,7 +11,7 @@ import { renderForest, renderStack, type StackNode } from "../../graph/renderSta
 import type { PlacedElement } from "../../graph/layout.ts";
 import { layoutOffThread } from "../../graph/layoutOffThread.ts";
 import { withFiles } from "../../lib/diff.ts";
-import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasUsedIn, groupSharedLayouts } from "../../lib/allChanges.ts";
+import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts } from "../../lib/allChanges.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
 import { displayName } from "../../lib/displayName.ts";
@@ -81,7 +81,12 @@ const clampSide = (w: number) => Math.min(640, Math.max(200, Math.round(w)));
 export interface RemovedHere extends RemovedDeclaration {
   path: string;
   usedIn: string[];
+  /** Changed files that rendered it (`<Name`) before the change (its own file included). */
+  renderedIn: string[];
 }
+
+/** A removed component in the render tree, under what rendered it: `gone|<path>|<name>`. */
+const ghostId = (r: RemovedHere) => `gone|${r.path}|${r.name}`;
 
 /** What every changed file's changes touch, read once the window opens (and again when the list changes). */
 function useAllChanges(snapshot: Snapshot, status: GitStatus | undefined, open: boolean) {
@@ -121,7 +126,7 @@ function useAllChanges(snapshot: Snapshot, status: GitStatus | undefined, open: 
       if (l.after !== undefined) now.set(p, l.after);
     }
     const m = new Map<string, RemovedHere[]>();
-    for (const [p, l] of lines) if (l.removed?.length) m.set(p, l.removed.map((r) => ({ ...r, path: p, usedIn: wasUsedIn(r.name, p, before, now) })));
+    for (const [p, l] of lines) if (l.removed?.length) m.set(p, l.removed.map((r) => ({ ...r, path: p, usedIn: wasUsedIn(r.name, p, before, now), renderedIn: wasRenderedIn(r.name, before, now) })));
     return m;
   }, [lines]);
   /** Every changed element (and changed file's node) → added / changed. */
@@ -259,6 +264,25 @@ function AllChanges({ snapshot, index, status }: { snapshot: Snapshot; index: Gr
   }, [scope, byFile, changes, snapshot]);
   const [only, setOnly] = usePersistentState("rae.allChangesOnly", false);
   const removedAll = useMemo(() => [...(removed?.values() ?? [])].flat(), [removed]);
+  // a removed component goes where it was rendered: under the (changed) components of the files that rendered it
+  const ghosts = useMemo(() => {
+    const m = new Map<string, RemovedHere[]>();
+    for (const r of removedAll) {
+      for (const path of r.renderedIn) {
+        const changed = (byFile?.get(path) ?? []).filter((e) => e.node.kind === "component").map((e) => e.node.id);
+        const hosts = changed.length ? changed : Object.values(snapshot.nodes).filter((n) => n.filePath === path && n.kind === "component").map((n) => n.id);
+        for (const h of hosts) {
+          const at = m.get(h) ?? [];
+          const same = at.findIndex((x) => x.name === r.name);
+          // one row per name: the component itself (its own file), not a wrapper of it in the host's file
+          if (same < 0) at.push(r);
+          else if (at[same]!.path === path && r.path !== path) at[same] = r;
+          m.set(h, at);
+        }
+      }
+    }
+    return m;
+  }, [removedAll, byFile, snapshot]);
   const removedShown = scope.kind === "all" ? removedAll : removedAll.filter((r) => r.path === (scope as { path: string }).path);
   // the next / previous change, in the list's order
   const order = useMemo(() => pickOrder(files, byFile, removed), [files, byFile, removed]);
@@ -358,7 +382,7 @@ function AllChanges({ snapshot, index, status }: { snapshot: Snapshot; index: Gr
               <ChangesDiagram snapshot={snapshot} index={index} all={all} focus={focus} only={only} onOnly={setOnly} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} onAll={pickAll} onShowIn={showIn} menuHost={root} />
             </ReactFlowProvider>
           ) : view === "render" ? (
-            <ChangesRenderTree snapshot={snapshot} index={index} ids={all} focus={focus} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} />
+            <ChangesRenderTree snapshot={snapshot} index={index} ids={all} focus={focus} changes={changes} removed={removedShown} ghosts={ghosts} picked={scope} onOpen={openChange} onOpenRemoved={openRemoved} />
           ) : (
             <ChangesCallTree snapshot={snapshot} index={index} ids={all} focus={focus} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} />
           )}
@@ -1004,11 +1028,19 @@ function specialOf(snapshot: Snapshot, id: string): string | undefined {
   return String(role);
 }
 
-function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, onOpen, onOpenRemoved }: TreeViewProps) {
+function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghosts, picked, onOpen, onOpenRemoved }: TreeViewProps & { ghosts: Map<string, RemovedHere[]>; picked: Scope }) {
   const filter = useRelationFilter();
-  const { trees, loose } = useMemo(() => {
+  const ghostById = useMemo(() => new Map([...ghosts.values()].flat().map((r) => [ghostId(r), r])), [ghosts]);
+  const { trees, loose, placed } = useMemo(() => {
+    // removed components hang under what rendered them, and are kept by the cut like a change
+    const withGhosts = (n: StackNode): StackNode => {
+      const gone = ghosts.get(n.id);
+      const kids = n.kids.map(withGhosts);
+      return gone?.length ? { ...n, kids: [...kids, ...gone.map((r) => ({ id: ghostId(r), via: "renders" as const, kids: [], leaves: 1 }))] } : kids.some((k, i) => k !== n.kids[i]) ? { ...n, kids } : n;
+    };
+    const keep = new Set([...ids, ...ghostById.keys()]);
     const forest = renderForest(snapshot, index, filter.libraries);
-    const pruned = [...forest.entries, ...forest.rest].map((t) => pruneTo(t, ids)).filter((t): t is StackNode => !!t);
+    const pruned = [...forest.entries, ...forest.rest].map((t) => pruneTo(withGhosts(t), keep)).filter((t): t is StackNode => !!t);
     // what no entry point reaches (Next's error / not-found files and what they render…): their own trees
     const reached = new Set<string>();
     const mark = (n: StackNode) => (reached.add(n.id), n.kids.forEach(mark));
@@ -1018,15 +1050,48 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, onOp
     const tops = left.filter((id) => !(index.in.get(id) ?? []).some((e) => e.kind === "renders" && leftSet.has(e.from) && e.from !== id));
     const loose = tops
       .sort((a, b) => snapshot.nodes[a]!.filePath.localeCompare(snapshot.nodes[b]!.filePath))
-      .map((id) => pruneTo(renderStack(snapshot, index, id, filter.libraries).tree, ids))
+      .map((id) => pruneTo(withGhosts(renderStack(snapshot, index, id, filter.libraries).tree), keep))
       .filter((t): t is StackNode => !!t);
-    return { trees: groupSharedLayouts(pruned), loose };
-  }, [snapshot, index, filter, ids]);
+    const placed = new Set<string>();
+    const find = (n: StackNode) => (ghostById.has(n.id) && placed.add(n.id), n.kids.forEach(find));
+    [...pruned, ...loose].forEach(find);
+    return { trees: groupSharedLayouts(pruned), loose, placed };
+  }, [snapshot, index, filter, ids, ghosts, ghostById]);
   const box = useScrollToFocus(focus);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const flip = (k: string) => setClosed((c) => (c.has(k) ? new Set([...c].filter((x) => x !== k)) : new Set([...c, k])));
   const rows: ReactNode[] = [];
   const walk = (n: StackNode, key: string, depth: number) => {
+    const gone = ghostById.get(n.id);
+    if (gone) {
+      const on = picked.kind === "gone" && picked.path === gone.path && picked.name === gone.name;
+      rows.push(
+        <div
+          key={key}
+          role="treeitem"
+          aria-level={depth + 1}
+          tabIndex={0}
+          className="rae-rtree__row"
+          data-change="removed"
+          data-opens=""
+          data-focus={on || undefined}
+          style={{ paddingLeft: 8 + depth * 18 }}
+          title={`${gone.name} · removed from ${gone.path} (was line ${gone.line}): click to see its diff`}
+          onClick={() => onOpenRemoved(gone)}
+          onKeyDown={(e) => e.key === "Enter" && onOpenRemoved(gone)}
+        >
+          {guides(depth)}
+          <Chevron branch={false} open={false} onFlip={() => undefined} />
+          <span className="rae-rtree__line">
+            <span className="rae-rtree__name rae-allch__removed-name">{gone.kind === "component" ? `<${gone.name} />` : gone.name}</span>
+            <span className="rae-stack__change" data-change="removed" title="removed">
+              D
+            </span>
+          </span>
+        </div>,
+      );
+      return;
+    }
     const el = snapshot.nodes[n.id];
     const branch = n.kids.length > 0;
     const isOpen = !closed.has(key);
@@ -1089,7 +1154,11 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, onOp
       <div className="rae-rtree__list" role="tree" aria-label="Render tree">
         {routeRows || loose.length ? rows : <p className="rae-view__note rae-rtree__empty">Nothing changed here is rendered (hooks, functions and types show in the Call tree and Diagram).</p>}
       </div>
-      <RemovedList removed={removed} onOpen={onOpenRemoved} />
+      {/* what no tree shows (not a component, or nothing rendered it; a local wrapper of a placed one, `const Chart = dynamic(…)`, is that one) */}
+      <RemovedList
+        removed={removed.filter((r) => !placed.has(ghostId(r)) && ![...placed].some((g) => ghostById.get(g)!.name === r.name && ghostById.get(g)!.renderedIn.includes(r.path)))}
+        onOpen={onOpenRemoved}
+      />
     </div>
   );
 }

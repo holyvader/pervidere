@@ -72,13 +72,13 @@ describe("the engine (F1)", () => {
     const g = reviewsNoVerdict();
     const r = drive(g, {}, { r2: [{ ok: false }] });
     expect(r.end).toEqual({ kind: "end", phase: "stopped", at: "reviews", from: "reviews", reason: "turn", branch: "r2" });
-    expect(r.text).toBe('Loop stopped: "r2" didn\'t finish');
+    expect(r.text).toBe('Flow stopped: "r2" didn\'t finish');
     // A5: the failed branch wins over the siblings fail fast stopped, in branch order
     const s = advance({ at: "", visits: {}, taken: {} }, { kind: "run", node: "reviews", visit: 1 }, g);
     expect(graphNext(g, s, { kind: "parallel", branches: [{ id: "r1", ok: false }, { id: "r2", ok: false, stopped: true }, { id: "r3", ok: true }] })).toMatchObject({ reason: "turn", branch: "r1" });
     expect(graphNext(g, s, { kind: "parallel", branches: [{ id: "r1", ok: false, stopped: true }, { id: "r2", ok: false }, { id: "r3", ok: true }] })).toMatchObject({ reason: "turn", branch: "r2" });
     const stopped = drive(g, {}, { r1: [{ ok: false, stopped: true }] });
-    expect(stopped.text).toBe("Loop stopped");
+    expect(stopped.text).toBe("Flow stopped");
     expect(graphNext(g, s, { kind: "stop" })).toMatchObject({ phase: "stopped" });
   });
 
@@ -203,7 +203,7 @@ describe("layout and words (F1.11)", () => {
     expect(joinChip(reviewsNoVerdict(), reviewsNoVerdict().nodes[1] as Extract<LoopNode, { kind: "parallel" }>)).toBe("3 in parallel · waits for all");
     expect(nodeAria(reviewsNoVerdict(), reviewsNoVerdict().nodes[1]!)).toBe("Parallel group reviews, 3 steps: r1, r2, r3. Waits for all. Goes to end always.");
     expect(nodeAria(g, g.nodes[2]!)).toBe("Step r1, role Default, in parallel group reviews, read only.");
-    expect(armedChip(g, "edit")).toBe("Loop: t · 4 steps · max 5 · 3 in parallel");
+    expect(armedChip(g, "edit")).toBe("Flow: t · 4 steps · max 5 · 3 in parallel");
     expect(loopVersion(g)).toBe(2);
     expect(loopVersion({ nodes: [agent("a")] })).toBe(1);
   });

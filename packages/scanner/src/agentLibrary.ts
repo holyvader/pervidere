@@ -8,7 +8,8 @@ import type { AgentDef, AgentLibrary, SkillDef } from "@rae/schema";
  * The agents and skills Claude Code reads for a project, as the files it reads them from:
  * `.claude/agents/<name>.md` and `.claude/skills/<name>/SKILL.md`, in the project and in ~/.claude,
  * plus the app's own built-in agents (passed to the SDK as `agents` when picked). The Library page
- * (viewer components/agent/Library.tsx) lists them and writes the project's; both servers route
+ * (viewer components/agent/Library.tsx) lists them and writes them where the user picks (`scope`: the
+ * project's `.claude` or the user's `~/.claude`, and moves an entry between the two); both servers route
  * /api/agent/library* to `libraryRequest` (thin handlers, the logic and its rules here).
  *
  * Frontmatter without a YAML dependency: the reader takes top-level `key: value` lines; the writer
@@ -299,10 +300,18 @@ export interface Answer {
 }
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
 
+/** Where an entry or a loop lives: the project's `.claude` folder, or the user's `~/.claude`. */
+export type Scope = "project" | "user";
+export const isScope = (v: unknown): v is Scope => v === "project" || v === "user";
+
 export interface SaveRequest {
   path: string;
   kind: "agent" | "skill";
   create: boolean;
+  /** Where it is written (default the project). */
+  scope: Scope;
+  /** An edit's current place (default `scope`): when it differs from `scope`, the entry moves there. */
+  from: Scope;
   /** The frontmatter name: written when creating (also the new file's name); an edit keeps the file's. */
   name: string;
   /** An edit's file (agents) or folder (skills), as listed (`id`); defaults to `name`. */
@@ -325,6 +334,9 @@ export function parseSave(body: unknown): SaveRequest | Answer {
   } else if (!isEntryId(b.id)) return fail(400, "id must be the entry's file or folder name");
   if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
   if (typeof b.create !== "boolean") return fail(400, "create must be true or false");
+  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
+  if (b.from !== undefined && !isScope(b.from)) return fail(400, "from must be project or user");
+  if (b.create && b.from !== undefined) return fail(400, "from is only for an edit");
   if (typeof b.description !== "string") return fail(400, "description is required");
   if (!oneLine(b.description)) return fail(400, "description must be one line");
   if (b.description.length > 1000) return fail(400, "description must be up to 1000 characters");
@@ -336,6 +348,8 @@ export function parseSave(body: unknown): SaveRequest | Answer {
     path: b.path,
     kind: b.kind,
     create: b.create,
+    scope: isScope(b.scope) ? b.scope : "project",
+    from: isScope(b.from) ? b.from : isScope(b.scope) ? b.scope : "project",
     name: typeof b.name === "string" ? b.name : "",
     ...(!b.create && b.id !== undefined ? { id: b.id as string } : {}),
     description: b.description,
@@ -386,8 +400,43 @@ export function folders(root: string, parts: string[], make: boolean): string | 
   return at;
 }
 
-/** Where an entry's file is: its folders under the project, and the file's name. */
-const placeOf = (kind: "agent" | "skill", name: string) => (kind === "agent" ? { parts: [".claude", "agents"], file: `${name}.md` } : { parts: [".claude", "skills", name], file: "SKILL.md" });
+/**
+ * The `.claude` folder of a scope: the project's (walked from its root, refusing a link), or the
+ * user's `~/.claude` (which may itself be a link to a dotfiles folder, as Claude Code allows: its real
+ * folder is used, and everything under it is walked refusing links). `make` creates it when missing.
+ */
+export function claudeDir(root: string, scope: Scope, home: string, make: boolean): string | Answer {
+  if (scope === "project") return folders(root, [".claude"], make);
+  const dir = join(home, ".claude");
+  if (kindAt(dir) === "missing") {
+    if (!make) return fail(404, "Not found");
+    try {
+      mkdirSync(dir, { mode: 0o700 });
+    } catch {
+      /* made meanwhile: checked below */
+    }
+  }
+  const r = real(dir);
+  try {
+    if (!r || !statSync(r).isDirectory()) return fail(400, "~/.claude is not a folder");
+  } catch {
+    return fail(400, "~/.claude is not a folder");
+  }
+  return r;
+}
+
+/** A scope's folder for a kind of entry as the user reads it (messages, the viewer's Delete text). */
+export const scopeLabel = (scope: Scope) => (scope === "user" ? "~/.claude" : ".claude");
+
+/** Where an entry's file is: its folders under `.claude`, and the file's name. */
+const placeOf = (kind: "agent" | "skill", name: string) => (kind === "agent" ? { parts: ["agents"], file: `${name}.md` } : { parts: ["skills", name], file: "SKILL.md" });
+
+/** An entry's folder in a scope (created with `make`), or why not. */
+function entryDir(root: string, scope: Scope, kind: "agent" | "skill", key: string, home: string, make: boolean): string | Answer {
+  const base = claudeDir(root, scope, home, make);
+  if (typeof base !== "string") return base;
+  return folders(base, placeOf(kind, key).parts, make);
+}
 
 /** Writes `text` to `target` through a temp file in the same folder (rule 5); `create`: never over an existing file (409). */
 export function publish(dir: string, target: string, text: string, create: boolean): Answer | undefined {
@@ -426,11 +475,9 @@ export function publish(dir: string, target: string, text: string, create: boole
   return undefined;
 }
 
-/** Whether `key` (a file or folder name, or a built-in's name) is a built-in or user entry, not the project's. */
-const isBuiltinOrUser = (root: string, kind: "agent" | "skill", key: string, home?: string) => {
-  const lib = readLibrary(root, home);
-  return kind === "agent" ? lib.agents.some((a) => (a.id ?? a.name) === key && a.source !== "project") : lib.skills.some((s) => (s.id ?? s.name) === key && s.source === "user");
-};
+/** Whether `key` is a built-in agent's name (with no file agent of that name): those are read-only. */
+const isBuiltin = (root: string, kind: "agent" | "skill", key: string, home?: string) => kind === "agent" && readLibrary(root, home).agents.some((a) => a.name === key && a.source === "builtin");
+const READ_ONLY = "Built-in agents are read-only: duplicate it to save your own copy";
 
 export interface WriteContext {
   /** The folder a session runs in, if one does: writes wait (409). */
@@ -438,52 +485,70 @@ export interface WriteContext {
   home?: string;
 }
 
-/** Saves a project agent or skill (the write rules in the spec, §3). */
+/**
+ * Saves an agent or skill in its scope (the write rules in the spec, §3). An edit whose `from` differs
+ * from `scope` moves it: the file is written in the new place as a new file (never over one there,
+ * 409) from the old file's text (so lines the form doesn't edit stay), then the old one is removed.
+ */
 export function saveEntry(body: unknown, ctx: WriteContext = {}): Answer {
   const req = parseSave(body);
   if ("status" in req) return req;
   if (ctx.running) return fail(409, "Claude is working: try again when it's done");
   const root = projectRoot(req.path);
   if (typeof root !== "string") return root;
+  const home = ctx.home ?? homedir();
   // the file: the new name when creating, the listed file or folder when editing
   const key = req.create ? req.name : (req.id ?? req.name);
-  const { parts, file } = placeOf(req.kind, key);
-  // only the folders that exist are checked first: an edit of a missing entry must not create them
+  const { file } = placeOf(req.kind, key);
+  const moving = !req.create && req.from !== req.scope;
+  // an edit reads the file where it is now; only the folders that exist are walked: a missing entry's are never created
+  let oldDir: string | undefined;
+  let old: string | undefined;
   if (!req.create) {
-    const dir = folders(root, parts, false);
-    if (typeof dir !== "string") {
-      if (dir.status === 404) return isBuiltinOrUser(root, req.kind, key, ctx.home) ? fail(403, "Built-in and user entries are read-only: duplicate it to the project") : fail(404, "This entry no longer exists");
-      return dir;
-    }
+    const dir = entryDir(root, req.from, req.kind, key, home, false);
+    if (typeof dir !== "string") return dir.status === 404 ? (isBuiltin(root, req.kind, key, ctx.home) ? fail(403, READ_ONLY) : fail(404, "This entry no longer exists")) : dir;
+    const k = kindAt(join(dir, file));
+    if (k === "missing") return isBuiltin(root, req.kind, key, ctx.home) ? fail(403, READ_ONLY) : fail(404, "This entry no longer exists");
+    if (k !== "file") return fail(400, "The file is a link or not a regular file: refused");
+    // a skill's folder can hold more than SKILL.md (scripts, references): moving only the file would break it
+    if (moving && req.kind === "skill" && listNames(dir).some((n) => n !== "SKILL.md")) return fail(400, "This skill's folder has other files: move it by hand");
+    oldDir = dir;
+    old = readFileSync(join(dir, file), "utf8");
   }
-  const dir = folders(root, parts, req.create);
+  const dir = entryDir(root, req.scope, req.kind, key, home, req.create || moving);
   if (typeof dir !== "string") return dir;
   const target = join(dir, file);
   const k = kindAt(target);
-  if (k === "other") return fail(400, "The file is a link or not a regular file: refused");
-  if (req.create && k !== "missing") return fail(409, "already exists");
-  if (!req.create && k === "missing") return isBuiltinOrUser(root, req.kind, key, ctx.home) ? fail(403, "Built-in and user entries are read-only: duplicate it to the project") : fail(404, "This entry no longer exists");
+  if (k === "other" || k === "dir") return fail(400, "The file is a link or not a regular file: refused");
+  if ((req.create || moving) && k !== "missing") return fail(409, "already exists");
   let text: string;
   // an edit keeps the file's name line as it is (the form shows it read-only)
   const named = req.create ? { name: req.name } : {};
+  const base = old ?? `---\n---\n`;
   if (req.kind === "agent") {
-    const old = k === "file" ? readFileSync(target, "utf8") : `---\n---\n`;
-    const locked = k === "file" ? (agentFromText(old, key, "project").locked ?? []) : [];
-    text = writeFrontmatter(old, { ...named, description: req.description, model: req.model ?? "", tools: req.tools?.join(", ") ?? "" }, locked, req.prompt);
+    const locked = old !== undefined ? (agentFromText(old, key, "project").locked ?? []) : [];
+    text = writeFrontmatter(base, { ...named, description: req.description, model: req.model ?? "", tools: req.tools?.join(", ") ?? "" }, locked, req.prompt);
   } else {
-    const old = k === "file" ? readFileSync(target, "utf8") : `---\n---\n`;
-    text = writeFrontmatter(old, { ...named, description: req.description }, [], req.prompt);
+    text = writeFrontmatter(base, { ...named, description: req.description }, [], req.prompt);
   }
   try {
-    const refused = publish(dir, target, text, req.create);
+    const refused = publish(dir, target, text, req.create || moving);
     if (refused) return refused;
   } catch (e) {
     return fail(400, `Couldn't write ${file}: ${(e as Error).message}`);
   }
+  if (moving && oldDir) {
+    try {
+      unlinkSync(join(oldDir, file));
+      if (req.kind === "skill") rmdirSync(oldDir);
+    } catch (e) {
+      return { status: 200, body: { ok: true, file: target, warning: `Saved in ${scopeLabel(req.scope)}, but the old file stayed: ${(e as Error).message}` } };
+    }
+  }
   return { status: 200, body: { ok: true, file: target } };
 }
 
-/** Deletes a project agent or skill (rule 7): a regular file only; a skill's folder goes when that leaves it empty. */
+/** Deletes an agent or skill in its scope (rule 7): a regular file only; a skill's folder goes when that leaves it empty. */
 export function removeEntry(body: unknown, ctx: WriteContext = {}): Answer {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   if (b.kind !== "agent" && b.kind !== "skill") return fail(400, "kind must be agent or skill");
@@ -493,15 +558,16 @@ export function removeEntry(body: unknown, ctx: WriteContext = {}): Answer {
   } else if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
   const key = (b.id ?? b.name) as string;
   if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
+  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
   if (ctx.running) return fail(409, "Claude is working: try again when it's done");
   const root = projectRoot(b.path);
   if (typeof root !== "string") return root;
-  const { parts, file } = placeOf(b.kind, key);
-  const dir = folders(root, parts, false);
-  if (typeof dir !== "string") return dir.status === 404 && isBuiltinOrUser(root, b.kind, key, ctx.home) ? fail(403, "Built-in and user entries are read-only") : dir;
+  const { file } = placeOf(b.kind, key);
+  const dir = entryDir(root, isScope(b.scope) ? b.scope : "project", b.kind, key, ctx.home ?? homedir(), false);
+  if (typeof dir !== "string") return dir.status === 404 && isBuiltin(root, b.kind, key, ctx.home) ? fail(403, "Built-in agents are read-only") : dir;
   const target = join(dir, file);
   const k = kindAt(target);
-  if (k === "missing") return isBuiltinOrUser(root, b.kind, key, ctx.home) ? fail(403, "Built-in and user entries are read-only") : fail(404, "Not found");
+  if (k === "missing") return isBuiltin(root, b.kind, key, ctx.home) ? fail(403, "Built-in agents are read-only") : fail(404, "Not found");
   if (k !== "file") return fail(400, "The file is a link or not a regular file: refused");
   try {
     unlinkSync(target);

@@ -276,18 +276,62 @@ describe("write rules", () => {
     expect(lstatSync(join(p, ".claude", "agents", "dir.md")).isDirectory()).toBe(true);
   });
 
-  test("8: 409 while a session runs; built-in and user entries are read-only (403)", () => {
+  test("8: 409 while a session runs; built-in agents are read-only (403)", () => {
     const p = project();
     expect(saveEntry(agent(p), { ...ctx(), running: p }).status).toBe(409);
     expect(removeEntry({ path: p, kind: "agent", name: "doc-writer" }, { ...ctx(), running: p }).status).toBe(409);
     expect(saveEntry(agent(p, { create: false, name: "reviewer" }), ctx()).status).toBe(403);
     expect(removeEntry({ path: p, kind: "agent", name: "reviewer" }, ctx()).status).toBe(403);
-    mkdirSync(join(home, ".claude", "agents"), { recursive: true });
-    writeFileSync(join(home, ".claude", "agents", "users.md"), "---\nname: users\n---\n");
-    expect(removeEntry({ path: p, kind: "agent", name: "users" }, ctx()).status).toBe(403);
-    expect(readLibrary(p, home).agents.find((a) => a.name === "users")?.source).toBe("user");
     // a project agent may take a built-in's name: it replaces it
     expect(saveEntry(agent(p, { name: "reviewer" }), ctx()).status).toBe(200);
+  });
+
+  test("scope: user entries are saved, edited and deleted in ~/.claude", () => {
+    const p = project();
+    const userAgent = join(home, ".claude", "agents", "doc-writer.md");
+    expect(saveEntry(agent(p, { scope: "user" }), ctx()).status).toBe(200);
+    expect(existsSync(userAgent)).toBe(true);
+    expect(existsSync(join(p, ".claude", "agents", "doc-writer.md"))).toBe(false);
+    expect(readLibrary(p, home).agents.find((a) => a.name === "doc-writer")?.source).toBe("user");
+    expect(saveEntry(agent(p, { scope: "user", create: false, description: "Better docs" }), ctx()).status).toBe(200);
+    expect(readFileSync(userAgent, "utf8")).toContain("description: Better docs");
+    // a project edit doesn't reach the user's file
+    expect(saveEntry(agent(p, { create: false }), ctx()).status).toBe(404);
+    expect(removeEntry({ path: p, kind: "agent", name: "doc-writer", scope: "user" }, ctx()).status).toBe(200);
+    expect(existsSync(userAgent)).toBe(false);
+    expect(saveEntry({ path: p, kind: "skill", create: true, name: "notes", description: "d", prompt: "p", scope: "user" }, ctx()).status).toBe(200);
+    expect(existsSync(join(home, ".claude", "skills", "notes", "SKILL.md"))).toBe(true);
+    expect(removeEntry({ path: p, kind: "skill", name: "notes", scope: "user" }, ctx()).status).toBe(200);
+    expect(existsSync(join(home, ".claude", "skills", "notes"))).toBe(false);
+    expect(saveEntry(agent(p, { scope: "team" }), ctx()).status).toBe(400);
+    rmSync(join(home, ".claude"), { recursive: true });
+  });
+
+  test("scope: moving keeps the lines the form doesn't edit, removes the old file, never overwrites (409)", () => {
+    const p = project();
+    mkdirSync(join(p, ".claude", "agents"), { recursive: true });
+    const from = join(p, ".claude", "agents", "mover.md");
+    writeFileSync(from, "---\nname: mover\ndescription: d\nhooks:\n  PreToolUse: []\ncolor: blue\n---\n\nPrompt\n");
+    const move = (extra: Record<string, unknown> = {}) => saveEntry(agent(p, { create: false, id: "mover", name: "mover", scope: "user", from: "project", description: "moved", ...extra }), ctx());
+    expect(move().status).toBe(200);
+    const to = join(home, ".claude", "agents", "mover.md");
+    expect(existsSync(from)).toBe(false);
+    const text = readFileSync(to, "utf8");
+    expect(text).toContain("color: blue");
+    expect(text).toContain("PreToolUse");
+    expect(text).toContain("description: moved");
+    // back to the project, then again over an existing user file: refused, nothing lost
+    expect(saveEntry(agent(p, { create: false, id: "mover", name: "mover", scope: "project", from: "user" }), ctx()).status).toBe(200);
+    writeFileSync(to, "---\nname: mover\n---\nmine\n");
+    expect(move().status).toBe(409);
+    expect(existsSync(from)).toBe(true);
+    expect(readFileSync(to, "utf8")).toContain("mine");
+    // a skill whose folder holds more than SKILL.md isn't moved
+    mkdirSync(join(p, ".claude", "skills", "kit"), { recursive: true });
+    writeFileSync(join(p, ".claude", "skills", "kit", "SKILL.md"), "---\nname: kit\n---\nx\n");
+    writeFileSync(join(p, ".claude", "skills", "kit", "run.sh"), "echo\n");
+    expect(saveEntry({ path: p, kind: "skill", create: false, id: "kit", name: "kit", description: "", prompt: "x", scope: "user", from: "project" }, ctx()).status).toBe(400);
+    expect(saveEntry(agent(p, { create: true, from: "user" }), ctx()).status).toBe(400);
     rmSync(join(home, ".claude"), { recursive: true });
   });
 });

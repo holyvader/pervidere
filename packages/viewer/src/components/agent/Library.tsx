@@ -1,16 +1,16 @@
 import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, Select, Spinner, Switch, TagChip, Text, Textarea, textPx } from "@rae/design-system";
 import { IconBack, IconCopy, IconEdit, IconPlus, IconTrash } from "@rae/design-system/icons";
-import type { AgentDef, SkillDef } from "@rae/schema";
+import type { AgentDef, LibraryScope, SkillDef } from "@rae/schema";
 import { useEffect, useState } from "react";
 import { MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
-import { type FormState, formOf, LibraryError, NAME_RE, useLibrary } from "../../lib/agentLibrary.ts";
+import { type FormState, formOf, LibraryError, NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { useExplorer } from "../../store.ts";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
 
 /*
  * Agents & skills (the Claude panel's header button; opens like History, with a back arrow): the
- * agents and skills Claude Code reads, as the files it reads them from. Project entries can be edited
- * and deleted; built-in and user ones duplicated to the project. Skills have a switch (off: the
+ * agents and skills Claude Code reads, as the files it reads them from. Project and user entries can be
+ * edited, moved between the two (Save in) and deleted; built-in ones duplicated. Skills have a switch (off: the
  * project's deny-list, sent as `skillsOff`) and Use (puts `/<name> ` in the composer).
  */
 
@@ -35,7 +35,7 @@ export function Library() {
     if (root) void useLibrary.getState().load(root, true);
   }, [root]);
 
-  const startNew = () => setForm({ kind: tab === "agents" ? "agent" : "skill", create: true, name: "", description: "", prompt: "", model: "", toolsText: "", locked: [] });
+  const startNew = () => setForm({ kind: tab === "agents" ? "agent" : "skill", create: true, scope: "project", name: "", description: "", prompt: "", model: "", toolsText: "", locked: [] });
   const edit = (e: AgentDef | SkillDef, create: boolean) => setForm(formOf(e, create));
 
   return (
@@ -43,7 +43,7 @@ export function Library() {
       <Flex align="center" gap="2" px="3" py="2" borderBottomWidth="1px" borderColor="border.muted" flexShrink={0}>
         <ActionIconButton label={form || making ? "Back to the list" : "Back to the conversation"} icon={<IconBack />} size="2xs" color="fg.subtle" onClick={() => (form ? setForm(undefined) : making ? setMaking(false) : useAgent.getState().showLibrary(false))} />
         <Text fontWeight="medium" flex="1" truncate>
-          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : making ? "New loop" : "Agents & skills"}
+          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : making ? "New flow" : "Agents & skills"}
         </Text>
         {!form && !making && (
           <>
@@ -54,11 +54,11 @@ export function Library() {
               options={[
                 { value: "agents", label: "Agents" },
                 { value: "skills", label: "Skills" },
-                { value: "loops", label: "Loops" },
+                { value: "loops", label: "Flows" },
               ]}
             />
             <Button size="2xs" variant="outline" disabled={running && tab !== "loops"} onClick={() => (tab === "loops" ? setMaking(true) : startNew())}>
-              <IconPlus size={12} /> {tab === "agents" ? "New agent" : tab === "skills" ? "New skill" : "New loop"}
+              <IconPlus size={12} /> {tab === "agents" ? "New agent" : tab === "skills" ? "New skill" : "New flow"}
             </Button>
           </>
         )}
@@ -125,9 +125,9 @@ function Row({ name, description, source, invalid, children, confirm }: { name: 
 }
 
 /** `id`: the file (agents) or folder (skills) it was listed from, which is what goes. */
-function DeleteConfirm({ kind, name, id, onCancel }: { kind: "agent" | "skill"; name: string; id: string; onCancel: () => void }) {
+function DeleteConfirm({ kind, name, id, scope, onCancel }: { kind: "agent" | "skill"; name: string; id: string; scope: LibraryScope; onCancel: () => void }) {
   const [err, setErr] = useState<string>();
-  const file = kind === "agent" ? `.claude/agents/${id}.md` : `.claude/skills/${id}/SKILL.md`;
+  const file = `${scopeFolder(scope)}/${kind === "agent" ? `agents/${id}.md` : `skills/${id}/SKILL.md`}`;
   return (
     <Box py="1">
       <Text mb="1.5">
@@ -142,7 +142,7 @@ function DeleteConfirm({ kind, name, id, onCancel }: { kind: "agent" | "skill"; 
         <Button size="2xs" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <Button size="2xs" colorPalette="red" onClick={() => void useLibrary.getState().remove(kind, id).then(onCancel, (e: Error) => setErr(e.message))}>
+        <Button size="2xs" colorPalette="red" onClick={() => void useLibrary.getState().remove(kind, id, scope).then(onCancel, (e: Error) => setErr(e.message))}>
           Delete
         </Button>
       </Flex>
@@ -152,24 +152,24 @@ function DeleteConfirm({ kind, name, id, onCancel }: { kind: "agent" | "skill"; 
 
 function AgentList({ agents, onEdit, disabled }: { agents: AgentDef[]; onEdit: (e: AgentDef, create: boolean) => void; disabled: boolean }) {
   const [deleting, setDeleting] = useState<string>();
-  const project = agents.filter((a) => a.source === "project");
+  const own = agents.filter((a) => a.source !== "builtin");
   return (
     <Box role="list" aria-label="Agents">
       {agents.map((a) => (
-        <Row key={`${a.source}:${a.id ?? a.name}`} name={a.name} description={a.description} source={a.source} invalid={a.invalid} confirm={deleting === (a.id ?? a.name) && a.source === "project" ? <DeleteConfirm kind="agent" name={a.name} id={a.id ?? a.name} onCancel={() => setDeleting(undefined)} /> : undefined}>
-          {a.source === "project" ? (
+        <Row key={`${a.source}:${a.id ?? a.name}`} name={a.name} description={a.description} source={a.source} invalid={a.invalid} confirm={a.source !== "builtin" && deleting === `${a.source}:${a.id ?? a.name}` ? <DeleteConfirm kind="agent" name={a.name} id={a.id ?? a.name} scope={a.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
+          {a.source !== "builtin" ? (
             <>
               <ActionIconButton label={`Edit ${a.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, false)} />
-              <ActionIconButton label={`Delete ${a.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(a.id ?? a.name)} />
+              <ActionIconButton label={`Delete ${a.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(`${a.source}:${a.id ?? a.name}`)} />
             </>
           ) : (
-            <ActionIconButton label={`Duplicate ${a.name} to project`} icon={<IconCopy />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, true)} />
+            <ActionIconButton label={`Duplicate ${a.name}`} icon={<IconCopy />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, true)} />
           )}
         </Row>
       ))}
-      {!project.length && (
+      {!own.length && (
         <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>
-          No project agents yet. New agent saves one in .claude/agents.
+          No agents of your own yet. New agent saves one in this project's .claude/agents or in your ~/.claude/agents.
         </Text>
       )}
     </Box>
@@ -182,25 +182,19 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
   return (
     <Box role="list" aria-label="Skills">
       {skills.map((sk) => (
-        <Row key={`${sk.source}:${sk.id ?? sk.name}`} name={sk.name} description={sk.description} source={sk.source} invalid={sk.invalid} confirm={deleting === (sk.id ?? sk.name) && sk.source === "project" ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} onCancel={() => setDeleting(undefined)} /> : undefined}>
+        <Row key={`${sk.source}:${sk.id ?? sk.name}`} name={sk.name} description={sk.description} source={sk.source} invalid={sk.invalid} confirm={deleting === `${sk.source}:${sk.id ?? sk.name}` ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} scope={sk.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
           {/* a name the servers refuse can't be switched off (it would break every turn) or used */}
           <Switch size="xs" checked={!off.includes(sk.name)} disabled={!!sk.invalid} label={`Use skill ${sk.name}`} onCheckedChange={(on) => useAgent.getState().setSkillOff(sk.name, !on)} />
           <Button size="2xs" variant="ghost" disabled={!!sk.invalid} onClick={() => useAgent.getState().insertText(`/${sk.name} `)} aria-label={`Use ${sk.name}`}>
             Use
           </Button>
-          {sk.source === "project" ? (
-            <>
-              <ActionIconButton label={`Edit ${sk.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, false)} />
-              <ActionIconButton label={`Delete ${sk.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(sk.id ?? sk.name)} />
-            </>
-          ) : (
-            <ActionIconButton label={`Duplicate ${sk.name} to project`} icon={<IconCopy />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, true)} />
-          )}
+          <ActionIconButton label={`Edit ${sk.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, false)} />
+          <ActionIconButton label={`Delete ${sk.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(`${sk.source}:${sk.id ?? sk.name}`)} />
         </Row>
       ))}
-      {!skills.some((s) => s.source === "project") && (
+      {!skills.length && (
         <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>
-          No project skills yet. New skill saves one in .claude/skills.
+          No skills yet. New skill saves one in this project's .claude/skills or in your ~/.claude/skills.
         </Text>
       )}
     </Box>
@@ -230,6 +224,8 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
       await useLibrary.getState().save({
         kind: form.kind,
         create: form.create,
+        scope: form.scope ?? "project",
+        ...(form.from && !form.create ? { from: form.from } : {}),
         ...(form.id !== undefined ? { id: form.id } : {}),
         name: form.name,
         description: form.description,
@@ -240,13 +236,15 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
       setForm(undefined);
     } catch (e) {
       const status = e instanceof LibraryError ? e.status : 0;
-      if (status === 409) setNameError(`An ${form.kind} named ${form.name} already exists.`);
+      if (status === 409) setNameError(`An ${form.kind} named ${form.name} already exists ${form.scope === "user" ? "in your ~/.claude" : "in this project"}.`);
       else if (status === 404) setSaveError(`This ${form.kind} no longer exists.`);
       else setSaveError((e as Error).message);
     } finally {
       setSaving(false);
     }
   };
+  const scope: LibraryScope = form.scope ?? "project";
+  const moving = !form.create && !!form.from && form.from !== scope;
   const lockedModel = form.locked.includes("model");
   const lockedTools = form.locked.includes("tools");
   return (
@@ -263,6 +261,11 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
     >
       <FormField label="Name" required error={nameError} hint={form.create ? NAME_HINT : undefined} readOnly={!form.create}>
         <Input size="sm" fontFamily="mono" value={form.name} readOnly={!form.create} onChange={(e) => set({ name: e.target.value.trim() })} />
+      </FormField>
+      <FormField label="Save in" hint={moving ? `Save moves it from ${scopeFolder(form.from)} to ${scopeFolder(scope)}.` : SCOPE_HINT[scope]}>
+        <Flex>
+          <SegmentedControl label="Save in" value={scope} onValueChange={(v) => set({ scope: v as LibraryScope })} options={SCOPE_OPTIONS} />
+        </Flex>
       </FormField>
       <FormField label="Description">
         <Input size="sm" value={form.description} onChange={(e) => set({ description: e.target.value.replace(/[\r\n]+/g, " ") })} />

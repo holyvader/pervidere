@@ -121,7 +121,7 @@ function Canvas({ graph, info }: { graph: LoopGraph; info: CanvasInfo }) {
 
 export function LoopCanvas(props: { graph: LoopGraph; info: CanvasInfo }) {
   return (
-    <div role="region" aria-label="Loop graph" style={{ flex: 1, minWidth: 0, position: "relative", display: "flex" }}>
+    <div role="region" aria-label="Flow graph" style={{ flex: 1, minWidth: 0, position: "relative", display: "flex" }}>
       <ReactFlowProvider>
         <Canvas {...props} />
       </ReactFlowProvider>

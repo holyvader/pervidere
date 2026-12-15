@@ -149,11 +149,11 @@ export function endText(g: LoopGraph, s: RunState, a: Extract<RunAction, { kind:
     return `Stopped: "${label(e?.from)}" → "${label(e?.to)}" reached its limit of ${e?.max ?? 0}`;
   }
   if (a.phase === "max") return `Stopped at the maximum of ${plural(g.max, "round")} at "${label(a.at)}"`;
-  if (a.reason === "failed-end") return `Loop ended at "${label(a.at)}" after "${label(a.from)}" failed`;
-  if (a.reason === "no-route") return `Loop ended at "${label(a.at)}": it failed and no connection says what comes next`;
-  if (a.reason === "conflict") return `Loop stopped: "${label(a.branch)}" conflicts with ${a.conflict?.with ?? "another step"} in ${plural(a.conflict?.files ?? 1, "file")}`;
-  if (a.reason === "turn") return a.branch ? `Loop stopped: "${label(a.branch)}" didn't finish` : "Loop stopped: Claude's turn didn't finish";
-  return "Loop stopped";
+  if (a.reason === "failed-end") return `Flow ended at "${label(a.at)}" after "${label(a.from)}" failed`;
+  if (a.reason === "no-route") return `Flow ended at "${label(a.at)}": it failed and no connection says what comes next`;
+  if (a.reason === "conflict") return `Flow stopped: "${label(a.branch)}" conflicts with ${a.conflict?.with ?? "another step"} in ${plural(a.conflict?.files ?? 1, "file")}`;
+  if (a.reason === "turn") return a.branch ? `Flow stopped: "${label(a.branch)}" didn't finish` : "Flow stopped: Claude's turn didn't finish";
+  return "Flow stopped";
 }
 
 // ── Verdicts ─────────────────────────────────────────────────────────────────────────────────────
@@ -236,7 +236,7 @@ const tailLines = (log: string, n: number) => log.replace(/\n$/, "").split("\n")
 export function stepPrompt(g: LoopGraph, node: Extract<LoopNode, { kind: "agent" }>, ctx: PromptCtx): string {
   const blocks: string[] = [];
   const group = groupOf(g, node.id);
-  blocks.push(`Round ${ctx.visit} of ${g.max} · step "${node.label}" of the loop "${g.name}".${lastRound(g, group?.id ?? node.id, ctx.taken) ? "\nThis is the last allowed round for this step." : ""}`);
+  blocks.push(`Round ${ctx.visit} of ${g.max} · step "${node.label}" of the flow "${g.name}".${lastRound(g, group?.id ?? node.id, ctx.taken) ? "\nThis is the last allowed round for this step." : ""}`);
   if (group) {
     const others = branchesOf(g, group.id).filter((b) => b.id !== node.id).map((b) => `"${b.label}"`);
     const lines = [`You run in parallel with: ${others.join(", ")}. Don't wait for or read their results.`];
@@ -330,7 +330,7 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
     if (n.kind === "agent") {
       if (n.agent && (!AGENT_RE.test(n.agent) || (ctx.agents && !ctx.agents.includes(n.agent)))) err(`Missing role "${n.agent}": it isn't in the Library.`, n.id);
       if (n.writes !== undefined) {
-        if (!g.handoff) err("Writes file needs a handoff folder (set it on the loop).", n.id);
+        if (!g.handoff) err("Writes file needs a handoff folder (set it on the flow).", n.id);
         else if (!writesOk(n.writes)) err("Writes file: a file name (letters, digits, . _ -), {round} allowed.", n.id);
         if (n.readOnly) err("A step that can't edit files can't write one.", n.id);
       }
@@ -509,7 +509,7 @@ export function armedChip(g: LoopGraph, mode: string): string {
   const pauses = g.nodes.filter((n) => n.kind === "human").length;
   const sizes = [...new Set(g.nodes.filter((n) => n.kind === "parallel").map((n) => branchesOf(g, n.id).length))];
   const par = sizes.length === 1 ? [`${sizes[0]} in parallel`] : sizes.length > 1 ? [`up to ${Math.max(...sizes)} in parallel`] : [];
-  return [`Loop: ${g.name}`, plural(stepsOf(g), "step"), `max ${g.max}`, ...par, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
+  return [`Flow: ${g.name}`, plural(stepsOf(g), "step"), `max ${g.max}`, ...par, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
 }
 
 /** The Library's Loops row chips: steps (the server's count) and checkpoints, when any. */

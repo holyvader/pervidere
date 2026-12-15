@@ -104,7 +104,7 @@ async function open() {
 }
 const panel = () => page.getByRole("complementary", { name: "Claude" });
 const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
-const dialog = () => page.getByRole("dialog", { name: /^Loop: / });
+const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
 async function openPanel() {
   if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
   await box().or(panel().getByRole("region", { name: "Agents and skills" })).first().waitFor({ timeout: 10000 });
@@ -115,8 +115,8 @@ async function loopsTab() {
   if (!(await lib.isVisible().catch(() => false))) await panel().getByRole("button", { name: "Agents & skills" }).click();
   // via Skills, so the list mounts again and reloads the files written behind its back
   await lib.getByRole("radio", { name: "Skills" }).click();
-  await lib.getByRole("radio", { name: "Loops" }).click();
-  await panel().getByRole("list", { name: "Loops" }).waitFor();
+  await lib.getByRole("radio", { name: "Flows" }).click();
+  await panel().getByRole("list", { name: "Flows" }).waitFor();
 }
 async function idle(timeout = 60000) {
   await panel().getByRole("button", { name: "Send (Enter)" }).waitFor({ timeout });
@@ -129,7 +129,7 @@ async function type(text: string) {
 }
 async function newLoop(name: string, from: string, consent?: boolean) {
   await loopsTab();
-  await panel().getByRole("button", { name: "New loop" }).click();
+  await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill(name);
   await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: from });
   if (consent === false) await panel().getByRole("checkbox").uncheck({ force: true });
@@ -268,7 +268,7 @@ try {
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("edit");
   await newLoop("dev-check", "Empty");
   check((await dialog().getByText("No steps").count()) > 0, "F3 an empty loop shows the empty state");
-  for (const tip of ["Add an agent step", "Add an agent step", "Add a checkpoint: the loop waits for you", "Add an end step"]) await dialog().getByRole("button", { name: tip }).click();
+  for (const tip of ["Add an agent step", "Add an agent step", "Add a checkpoint: the flow waits for you", "Add an end step"]) await dialog().getByRole("button", { name: tip }).click();
   const cards = dialog().locator(".react-flow__node");
   await cards.nth(3).waitFor();
   check((await cards.count()) === 4 && (await dialog().getByRole("list", { name: "Steps" }).getByRole("listitem").count()) === 4, "F3.2 four cards and four rows");
@@ -374,18 +374,18 @@ try {
 
   // ── F6: runs ────────────────────────────────────────────────────────────────────────────────────
   await panel().getByRole("button", { name: "Run dev-check" }).click();
-  check((await panel().getByRole("group", { name: "Loop armed" }).innerText()).trim() === "Loop: dev-check · 2 steps · max 5 · runs rae-check", "F6.7 the armed chip");
+  check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).trim() === "Flow: dev-check · 2 steps · max 5 · runs rae-check", "F6.7 the armed chip");
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("ask");
-  check((await panel().getByRole("group", { name: "Loop armed" }).innerText()).includes("· edits accepted"), "F6.7 in Read only it adds \"· edits accepted\"");
+  check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).includes("· edits accepted"), "F6.7 in Read only it adds \"· edits accepted\"");
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("edit");
-  await panel().getByRole("button", { name: "Don't loop" }).click();
+  await panel().getByRole("button", { name: "Don't run the flow" }).click();
   const before = await L<number>("L.agent.getState().items.length");
   await type("just once");
   await idle();
   check((await L<any[]>(`L.agent.getState().items.slice(${before})`)).every((i) => i.kind !== "loop"), "F6.7 Don't loop disarms: a plain Send is a single turn");
   let r = await runLoop("dev-check", "Make it pass");
   check(JSON.stringify(r.dividers.slice(0, 4)) === JSON.stringify(["dev · round 1/5", "check · round 1/5 · checking rae-check…", "check · round 1/5 · failed (exit 1)", "dev · round 2/5"]) && r.end === "Passed after 4 steps" && existsSync(join(proj, "rae-fixed.txt")), `F6.1 dev-check passes after 4 steps (${r.dividers.join(" | ")} → ${r.end})`);
-  check((await announced()) === "Loop passed after 4 steps.", `F6.11 announced "Loop passed after 4 steps." (${await announced()})`);
+  check((await announced()) === "Flow passed after 4 steps.", `F6.11 announced "Flow passed after 4 steps." (${await announced()})`);
   rmSync(join(proj, "rae-fixed.txt"));
   git("add", "-A");
   git("commit", "-qm", "loops", "--allow-empty");
@@ -418,14 +418,14 @@ try {
   await putLoop("slow", [A("wait", "[[sleep 8000]]"), A("after", "[[say after]]")], C([["wait", "after"]]));
   r = await runLoop("slow", "x", [], { stopAt: /^wait/ });
   const stopT = Date.now();
-  await panel().getByRole("button", { name: "Stop loop" }).click();
+  await panel().getByRole("button", { name: "Stop flow" }).click();
   await idle(10000);
   r = await readRun(r.from).then((x) => ({ ...x, from: r.from }));
-  check(r.end === "Loop stopped" && Date.now() - stopT < 10000 && !r.turns.some((t) => t.step === "after"), `F6.4 Stop loop → "Loop stopped" within 10 s, no later step (${r.end})`);
-  check((await announced()) === "Loop stopped.", "F6.11 announced \"Loop stopped.\"");
+  check(r.end === "Flow stopped" && Date.now() - stopT < 10000 && !r.turns.some((t) => t.step === "after"), `F6.4 Stop flow → "Flow stopped" within 10 s, no later step (${r.end})`);
+  check((await announced()) === "Flow stopped.", "F6.11 announced \"Flow stopped.\"");
   await putLoop("broken", [A("boom", "[[fail]]"), A("after", "[[say after]]")], C([["boom", "after"]]));
   r = await runLoop("broken", "x");
-  check(r.end === "Loop stopped: Claude's turn didn't finish" && !r.turns.some((t) => t.step === "after"), `F6.5 a failed turn stops the loop (${r.end})`);
+  check(r.end === "Flow stopped: Claude's turn didn't finish" && !r.turns.some((t) => t.step === "after"), `F6.5 a failed turn stops the loop (${r.end})`);
   await putLoop("edited", [A("one", "[[sleep 1500]]"), A("two", "[[say two]]")], C([["one", "two"]]));
   const editRun = runLoop("edited", "x");
   await page.waitForFunction(() => (window as any).__raeLoops.loop.getState().running, null, { timeout: 10000 });
@@ -433,10 +433,10 @@ try {
   r = await editRun;
   check(r.dividers.includes("two · round 1/5") && !r.dividers.some((d) => d.startsWith("renamed")), "F6.10 saving a change during a run doesn't change it");
 
-  // F6.8 the popover's Edit loops…
+  // F6.8 the popover's Edit flows…
   await panel().getByRole("button", { name: /^Repeat until…/ }).click();
-  await page.getByRole("dialog", { name: "Loop" }).getByRole("button", { name: "Edit loops…" }).click();
-  check(await panel().getByRole("list", { name: "Loops" }).isVisible(), "F6.8 Edit loops… opens the Library on its Loops tab");
+  await page.getByRole("dialog", { name: "Repeat until" }).getByRole("button", { name: "Edit flows…" }).click();
+  check(await panel().getByRole("list", { name: "Flows" }).isVisible(), "F6.8 Edit flows… opens the Library on its Loops tab");
 
   // ── F4: roles in the inspector ──────────────────────────────────────────────────────────────────
   await saveAgent("helper", "helper prompt");
@@ -490,7 +490,7 @@ try {
   await dialog().getByRole("textbox", { name: "Handoff folder" }).fill("");
   await selectStep("other");
   const writesLeft = inspector().getByRole("textbox", { name: "Writes file" });
-  check((await writesLeft.count()) === 1 && (await inspector().getByText("Writes file needs a handoff folder (set it on the loop).").count()) > 0, "N7 with the handoff folder cleared, the step's Writes file still shows, with its problem");
+  check((await writesLeft.count()) === 1 && (await inspector().getByText("Writes file needs a handoff folder (set it on the flow).").count()) > 0, "N7 with the handoff folder cleared, the step's Writes file still shows, with its problem");
   await writesLeft.fill("");
   check((await inspector().getByRole("textbox", { name: "Writes file" }).count()) === 0 && !("writes" in (await graph()).nodes[1]), "N7 clearing it removes the field and the problem");
   await dialog().locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
@@ -544,7 +544,7 @@ try {
   await putLoop("gate", [A("draft", "[[say draft-out]]"), H("ok?".replace("?", ""), "Approve the draft?"), A("ship", "[[echo]]"), E()], C([["draft", "ok"], ["ok", "ship", "pass"], ["ok", "draft", "fail"], ["ship", "end"]]));
   await loopsTab();
   await panel().getByRole("button", { name: "Run gate" }).click();
-  check((await panel().getByRole("group", { name: "Loop armed" }).innerText()).includes("· pauses for you ×1"), "F9.8 the armed chip has \"· pauses for you ×1\"");
+  check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).includes("· pauses for you ×1"), "F9.8 the armed chip has \"· pauses for you ×1\"");
   let from = await L<number>("L.agent.getState().items.length");
   await type("Gate task");
   const card = panel().getByRole("article", { name: "Checkpoint ok" });
@@ -552,7 +552,7 @@ try {
   await page.waitForTimeout(2000);
   let run = await readRun(from);
   check((await card.innerText()).includes("Approve the draft?") && run.dividers.at(-1) === "ok · round 1/5 · waiting for you" && run.turns.length === 1, "F9.3 the card shows, the divider waits, no further turn for 2 s");
-  check((await announced()) === "The loop needs your decision.", "F9.8 the live region says \"The loop needs your decision.\"");
+  check((await announced()) === "The flow needs your decision.", "F9.8 the live region says \"The flow needs your decision.\"");
   check(await card.getByRole("button", { name: "Request changes" }).isDisabled(), "F9.4 Request changes is disabled without a comment");
   // F9.9 keyboard: Tab from the comment to Request changes, then Approve
   await card.getByRole("textbox").focus();
@@ -582,10 +582,10 @@ try {
   await type("again");
   await panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) }).waitFor({ timeout: 15000 });
   check(await panel().getByRole("button", { name: "New conversation (this one goes to History)" }).isDisabled(), "S3 New conversation is disabled while a checkpoint waits");
-  await panel().getByRole("button", { name: "Stop loop" }).click();
+  await panel().getByRole("button", { name: "Stop flow" }).click();
   await idle(10000);
   run = await readRun(from);
-  check(run.end === "Loop stopped" && (await panel().getByText("ok: Not answered: the loop ended").count()) > 0, "F9.6 Stop loop while waiting: \"Loop stopped\", the card says Not answered");
+  check(run.end === "Flow stopped" && (await panel().getByText("ok: Not answered: the flow ended").count()) > 0, "F9.6 Stop flow while waiting: \"Flow stopped\", the card says Not answered");
   await loopsTab();
   await panel().getByRole("button", { name: "Run gate" }).click();
   await type("and again");
@@ -594,7 +594,7 @@ try {
   await open();
   await openPanel();
   await page.waitForTimeout(800);
-  check((await panel().getByText("ok: Not answered: the loop ended").count()) > 0 && (await panel().getByRole("button", { name: "Approve" }).count()) === 0 && (await panel().getByRole("button", { name: "Send (Enter)" }).count()) === 1, "F9.7 after a reload the card is Not answered, no buttons, the composer idle");
+  check((await panel().getByText("ok: Not answered: the flow ended").count()) > 0 && (await panel().getByRole("button", { name: "Approve" }).count()) === 0 && (await panel().getByRole("button", { name: "Send (Enter)" }).count()) === 1, "F9.7 after a reload the card is Not answered, no buttons, the composer idle");
 
   // ── S1: a loop's run state belongs to its thread: another thread keeps a working composer ────────
   {
@@ -622,7 +622,7 @@ try {
     await page.waitForTimeout(300);
     const pill = async () => (await page.getByRole("group", { name: "Claude activity" }).first().innerText().catch(() => "")).replace(/\s+/g, " ");
     check(await box().isEnabled(), "S1 thread B's composer is enabled while thread A's loop waits at a checkpoint");
-    check((await panel().getByRole("button", { name: "Stop loop" }).count()) === 0 && (await panel().getByRole("button", { name: "Send (Enter)" }).count()) === 1, "S1 thread B shows Send, not Stop loop");
+    check((await panel().getByRole("button", { name: "Stop flow" }).count()) === 0 && (await panel().getByRole("button", { name: "Send (Enter)" }).count()) === 1, "S1 thread B shows Send, not Stop flow");
     // the pill keeps a value on screen a moment (PILL_DWELL_MS): polled for 3 s
     for (let t = 0; t < 30 && /ok · waiting for you/.test(await pill()); t++) await page.waitForTimeout(100);
     check(!/ok · waiting for you/.test(await pill()), `S1 the status pill in thread B doesn't show A's step (${await pill()})`);
@@ -631,7 +631,7 @@ try {
     await page.keyboard.type("B question [[sleep 1500]] [[say b-answer]]", { delay: 1 });
     await page.keyboard.press("Enter");
     const stopB = await panel().getByRole("button", { name: /^Stop/ }).first().getAttribute("aria-label", { timeout: 3000 }).catch(() => "none");
-    check(stopB === "Stop", `S1 thread B's turn has a plain Stop, not Stop loop (${stopB})`);
+    check(stopB === "Stop", `S1 thread B's turn has a plain Stop, not Stop flow (${stopB})`);
     await idle(15000).catch(() => {});
     const bItems = await L<any[]>(`L.agent.getState().items.slice(${fromB})`);
     check(bItems.some((i) => i.kind === "text" && i.text.includes("b-answer")), "S1 Send in thread B gets the fake agent's answer");
@@ -642,7 +642,7 @@ try {
     await type("Second loop");
     await page.waitForTimeout(500);
     const notes = await L<string[]>(`L.agent.getState().items.filter((i) => i.kind === "note").map((i) => i.text)`);
-    check(notes.some((t) => /Another loop is running/.test(t)), `S1 a second loop elsewhere is refused with a note (${notes.at(-1)})`);
+    check(notes.some((t) => /Another flow is running/.test(t)), `S1 a second loop elsewhere is refused with a note (${notes.at(-1)})`);
     // back to A: the card is still there; answering it finishes the loop
     await threadTab("Main").click();
     await selected("Main");
@@ -650,7 +650,7 @@ try {
     await idle(15000).catch(() => {});
     const runA = await readRun(fromA);
     check(/^Passed after/.test(runA.end) && !(await L<boolean>("L.loop.getState().running")), `S1 back in thread A, Approve finishes the loop (${runA.end})`);
-    if (await L<boolean>("L.loop.getState().running")) await panel().getByRole("button", { name: "Stop loop" }).click({ timeout: 3000 }).catch(() => {});
+    if (await L<boolean>("L.loop.getState().running")) await panel().getByRole("button", { name: "Stop flow" }).click({ timeout: 3000 }).catch(() => {});
   }
 
   // ── F10: the handoff folder ─────────────────────────────────────────────────────────────────────
@@ -676,7 +676,7 @@ try {
   for (const n of ROLES) if (existsSync(agentFile(n))) await deleteAgent(n);
   check(ROLES.every((n) => !existsSync(agentFile(n))), "A26 no template role file before F11.6");
   await loopsTab();
-  await panel().getByRole("button", { name: "New loop" }).click();
+  await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill("ideas");
   await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Idea pipeline" });
   const roles7 = await panel().getByText(/^Create these roles in \.claude\/agents: inventor, idea-reviewer, designer, developer/).innerText({ timeout: 5000 }).catch((e: Error) => e.message.slice(0, 200));
@@ -691,7 +691,7 @@ try {
   for (const n of ["developer", "tester"]) await deleteAgent(n);
   check((await saveAgent("developer", "mine")).status === 200, "A26 the test's own developer saved");
   await loopsTab();
-  await panel().getByRole("button", { name: "New loop" }).click();
+  await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill("rl");
   await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Review loop" });
   const roles4 = await panel().getByText(/^Create these roles in \.claude\/agents: .*tester$/).innerText({ timeout: 5000 }).catch((e: Error) => e.message.slice(0, 200));

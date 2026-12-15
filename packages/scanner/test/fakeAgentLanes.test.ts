@@ -20,7 +20,7 @@ async function texts(prompt: string, o: Options = {}): Promise<string[]> {
   }
   return out;
 }
-const marker = (label: string) => `Round 1 of 5 · step "${label}" of the loop "t".\n\n`;
+const marker = (label: string) => `Round 1 of 5 · step "${label}" of the flow "t".\n\n`;
 
 describe("F0 parallel directives", () => {
   test("F0.1 only RAE_FAKE_AGENT=1 turns the fake on", () => {

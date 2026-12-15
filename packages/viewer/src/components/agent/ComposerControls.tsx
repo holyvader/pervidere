@@ -20,7 +20,7 @@ export function LoopDivider({ item, live }: { item: Extract<AgentItem, { kind: "
   const color = live ? "fg" : item.phase === "passed" ? "diff.added.fg" : item.phase === "failed" ? "diff.removed.fg" : item.phase === "wait" ? "diff.changed.fg" : item.phase === "max" || item.phase === "stopped" ? "fg.muted" : "fg.subtle";
   const ended = item.phase === "passed" || item.phase === "max" || item.phase === "stopped";
   const text = (
-    item.close ? `${item.step} · ${item.detail ?? ""}` : ended ? (item.detail ?? "Loop ended") : item.step ? `${item.step} · round ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : ""}` : `Iteration ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : " · working"}`
+    item.close ? `${item.step} · ${item.detail ?? ""}` : ended ? (item.detail ?? "Flow ended") : item.step ? `${item.step} · round ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : ""}` : `Iteration ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : " · working"}`
   ).replace(/`/g, "");
   const line = (
     <Flex align="center" gap="2" color={color} fontSize={textPx(11.5)} role="separator" aria-label={text} aria-current={live ? "step" : undefined} data-loop={item.phase} {...(item.close ? { "data-close": "" } : {})}>
@@ -89,7 +89,7 @@ export function LoopOptions({ disabled }: { disabled: boolean }) {
     <Popover
       open={open}
       onOpenChange={setOpen}
-      label="Loop"
+      label="Repeat until"
       placement="top-end"
       width="300px"
       trigger={
@@ -101,14 +101,14 @@ export function LoopOptions({ disabled }: { disabled: boolean }) {
       <Flex direction="column" gap="3" p="3" fontSize={textPx(12)}>
         <SwitchField
           label="Repeat until a check passes"
-          ariaLabel="Loop"
+          ariaLabel="Repeat"
           size="xs"
           px="0"
           checked={!!loop}
           onCheckedChange={(on) => arm(on ? (defaultScript ? { until: { kind: "script", script: defaultScript }, max: DEFAULT_MAX } : { until: { kind: "review", agent: "reviewer" }, max: DEFAULT_MAX }) : undefined)}
         />
         <Button size="2xs" variant="ghost" color="fg.muted" alignSelf="flex-start" onClick={() => (setOpen(false), useAgent.getState().showLibrary(true, "loops"))}>
-          <IconRepeat size={11} /> Edit loops…
+          <IconRepeat size={11} /> Edit flows…
         </Button>
         {loop && (
           <>
@@ -212,7 +212,7 @@ export function MoreOptions({ disabled }: { disabled: boolean }) {
 export function Announcer() {
   const waitingCheckpoint = useLoop((s) => !!s.checkpoint);
   const text = useAgent((s) => {
-    if (waitingCheckpoint && s.items.some((it) => it.kind === "checkpoint" && it.state === "waiting")) return "The loop needs your decision.";
+    if (waitingCheckpoint && s.items.some((it) => it.kind === "checkpoint" && it.state === "waiting")) return "The flow needs your decision.";
     const last = s.items.at(-1);
     if (s.running) {
       if (s.items.some((it) => it.kind === "permission" && it.state === "waiting") || Object.values(s.lanes ?? {}).some((l) => l.items.some((it) => it.kind === "permission" && it.state === "waiting"))) return "Claude needs your permission.";
@@ -221,7 +221,7 @@ export function Announcer() {
     }
     if (!last) return "";
     if (last.kind === "loop" && last.close) return `${last.step} · ${last.detail ?? ""}.`;
-    if (last.kind === "loop") return last.phase === "passed" ? `Loop ${(last.detail ?? "passed").toLowerCase()}.` : last.phase === "stopped" || last.phase === "max" ? `${last.detail ?? "Loop stopped"}.` : "";
+    if (last.kind === "loop") return last.phase === "passed" ? `Flow ${(last.detail ?? "passed").toLowerCase()}.` : last.phase === "stopped" || last.phase === "max" ? `${last.detail ?? "Flow stopped"}.` : "";
     if (last.kind === "end") return last.plan ? "Plan ready." : last.ok ? `Done.${s.changed.length ? ` Claude changed ${s.changed.length} ${s.changed.length === 1 ? "file" : "files"}.` : ""}` : "";
     return "";
   });

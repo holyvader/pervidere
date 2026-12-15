@@ -108,8 +108,8 @@ async function loopsTab() {
   const lib = panel().getByRole("region", { name: "Agents and skills" });
   if (!(await lib.isVisible().catch(() => false))) await panel().getByRole("button", { name: "Agents & skills" }).click();
   await lib.getByRole("radio", { name: "Skills" }).click();
-  await lib.getByRole("radio", { name: "Loops" }).click();
-  await panel().getByRole("list", { name: "Loops" }).waitFor();
+  await lib.getByRole("radio", { name: "Flows" }).click();
+  await panel().getByRole("list", { name: "Flows" }).waitFor();
 }
 async function idle(timeout = 60000) {
   await panel().getByRole("button", { name: "Send (Enter)" }).waitFor({ timeout });
@@ -206,7 +206,7 @@ try {
   await putLoop("clash2", [A("setup"), G("build"), W("dev-a", "build"), W("dev-b", "build"), E()], C([["setup", "build"], ["build", "end"]]));
   from = await start("clash2", "Go [[put src/same.txt AAA step=dev-a]] [[put src/same.txt BBB step=dev-b]]");
   r = await finish(from);
-  check(r.end === 'Loop stopped: "dev-b" conflicts with dev-a in 1 file' && file("src/same.txt") === "AAA\n", `F3.4 "${r.end}"; the project has dev-a's text`);
+  check(r.end === 'Flow stopped: "dev-b" conflicts with dev-a in 1 file' && file("src/same.txt") === "AAA\n", `F3.4 "${r.end}"; the project has dev-a's text`);
   check(r.items.some((it: any) => it.kind === "note" && /^Its work is kept on branch rae\/par-.*-dev-b\. The other steps' changes are in the project\.$/.test(it.text)), "D9 the end caption names the branch");
   git("checkout", "--", ".");
   git("clean", "-fdq", "src");
@@ -219,10 +219,10 @@ try {
   const copyMark = await row("dev-a").innerText();
   check(/1 file in its copy|own copy/.test(copyMark), `D5 the writer row has its copy mark (${copyMark.replace(/\s+/g, " ")})`);
   check(!(await L<string[]>("L.agent.getState().changed")).includes("src/s-a.txt") && !existsSync(join(proj, "src/s-a.txt")), "A9 a writer's edit stays in its copy (not in the project, not in Changes)");
-  await panel().getByRole("button", { name: /Stop loop/ }).click();
+  await panel().getByRole("button", { name: /Stop flow/ }).click();
   r = await finish(from, 10000);
   await card().waitFor({ timeout: 10000 });
-  check((await card().innerText()).includes("The loop stopped before they were merged."), "F4.3 after Stop the finish card shows, with its reason");
+  check((await card().innerText()).includes("The flow stopped before they were merged."), "F4.3 after Stop the finish card shows, with its reason");
   const buttons = await card().getByRole("button").evaluateAll((els) => els.map((e) => e.textContent?.trim()));
   check(JSON.stringify(buttons) === JSON.stringify(["Keep as branches", "Apply to my working tree", "Discard…"]), `F4.8 the card's buttons in order: ${buttons.join(" · ")}`);
   await type("hello");
@@ -242,7 +242,7 @@ try {
   from = await start("writers", "Go [[put src/d-a.txt da step=dev-a]] [[sleep 20000 step=dev-a]] [[sleep 20000 step=dev-b]]");
   await page.waitForFunction(() => document.querySelectorAll('button[data-lane][data-state="working"]').length === 2, null, { timeout: 15000 });
   await page.waitForTimeout(400);
-  await panel().getByRole("button", { name: /Stop loop/ }).click();
+  await panel().getByRole("button", { name: /Stop flow/ }).click();
   await finish(from, 10000);
   await card().waitFor({ timeout: 10000 });
   await card().getByRole("button", { name: "Discard…" }).click();
@@ -276,7 +276,7 @@ try {
   await putLoop("edit", [A("setup"), G("build"), B("r1", "build"), B("r2", "build"), E()], C([["setup", "build"], ["build", "end"]]));
   await loopsTab();
   await panel().getByRole("listitem", { name: "edit" }).getByRole("button", { name: "Open" }).click();
-  const dialog = () => page.getByRole("dialog", { name: /^Loop: / });
+  const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
   await dialog().waitFor({ timeout: 15000 });
   await dialog().locator('[role=listitem][data-step="r1"]').click();
   await dialog().getByRole("radio", { name: "Edits its own copy" }).click();
@@ -290,9 +290,9 @@ try {
   await page.keyboard.press("Escape");
   await dialog().waitFor({ state: "hidden" }).catch(() => {});
 
-  // ── F6.2: "Parallel developers" from New loop…, run with the fake ──────────────────────────────
+  // ── F6.2: "Parallel developers" from New flow…, run with the fake ──────────────────────────────
   await loopsTab();
-  await panel().getByRole("button", { name: "New loop" }).click();
+  await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill("pdevs");
   await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Parallel developers" });
   const roles = await panel().getByText(/^Create these roles in \.claude\/agents: /).innerText({ timeout: 5000 }).catch(() => "");

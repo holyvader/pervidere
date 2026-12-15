@@ -168,7 +168,7 @@ describe("directives", () => {
   });
 
   test("loop graph steps: Round N of, say, echo, fail", async () => {
-    expect(promptTurn('Round 3 of 5 · step "x" of the loop "y".')).toBe(3);
+    expect(promptTurn('Round 3 of 5 · step "x" of the flow "y".')).toBe(3);
     expect(promptTurn("Iteration 2 of 5")).toBe(2);
     expect(texts(await turn("[[say a b]]")).at(-1)).toBe("a b");
     expect(texts(await turn("Round 1 of 5 [[say VERDICT: NOT DONE turn=2]]")).at(-1)).toMatch(/^fake-options/);

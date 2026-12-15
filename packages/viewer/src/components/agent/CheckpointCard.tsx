@@ -19,7 +19,7 @@ export function CheckpointCard({ item, readOnly }: { item: Extract<AgentItem, { 
         <Flex align="center" gap="1.5" color={item.state === "approved" ? "diff.added.fg" : item.state === "changes" ? "diff.changed.fg" : "fg.muted"}>
           {item.state === "approved" ? <IconCheck size={13} /> : item.state === "changes" ? <IconUndo size={13} /> : null}
           <Text>
-            {item.step}: {item.state === "approved" ? "approved" : item.state === "changes" ? "changes requested" : "Not answered: the loop ended"}
+            {item.step}: {item.state === "approved" ? "approved" : item.state === "changes" ? "changes requested" : "Not answered: the flow ended"}
           </Text>
         </Flex>
         {item.reply && (

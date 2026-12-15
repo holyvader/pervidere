@@ -691,7 +691,7 @@ function Composer() {
         </Text>
       )}
       {armedGraph && (
-        <Flex align="flex-start" gap="1.5" mb="2" pl="2" pr="0.5" py="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Loop armed">
+        <Flex align="flex-start" gap="1.5" mb="2" pl="2" pr="0.5" py="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Flow armed">
           <Box pt="1">
             <IconRepeat size={12} />
           </Box>
@@ -699,14 +699,14 @@ function Composer() {
           <Text as="span" flex="1" py="0.5" data-testid="armed-loop">
             {armedChip(armedGraph, mode)}
           </Text>
-          <ActionIconButton label="Don't loop" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().armGraph(undefined)} />
+          <ActionIconButton label="Don't run the flow" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().armGraph(undefined)} />
         </Flex>
       )}
       {armed && (
-        <Flex align="center" gap="1.5" h="22px" mb="2" pl="2" pr="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Loop armed">
+        <Flex align="center" gap="1.5" h="22px" mb="2" pl="2" pr="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Repeat armed">
           <IconRepeat size={12} />
           <Text as="span" flex="1" truncate>
-            Loop: until{" "}
+            Repeat until{" "}
             {armed.until.kind === "script" ? (
               <>
                 <Text as="span" fontFamily="mono">
@@ -719,7 +719,7 @@ function Composer() {
             )}{" "}
             · max {armed.max}
           </Text>
-          <ActionIconButton label="Don't loop" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().arm(undefined)} />
+          <ActionIconButton label="Don't repeat" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().arm(undefined)} />
         </Flex>
       )}
       <Box position="relative">
@@ -747,7 +747,7 @@ function Composer() {
         />
         <Box position="absolute" right="2" bottom="2">
           {busy ? (
-            <ActionIconButton label={looping ? "Stop loop" : "Stop"} icon={<IconStop />} size="xs" variant="outline" onClick={() => void (looping ? stopLoop() : stop())} />
+            <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} size="xs" variant="outline" onClick={() => void (looping ? stopLoop() : stop())} />
           ) : (
             <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} size="xs" variant="solid" colorPalette="accent" disabled={!text.trim()} onClick={submit} />
           )}

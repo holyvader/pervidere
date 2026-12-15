@@ -1,4 +1,4 @@
-import type { LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
+import type { LibraryScope, LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
 import { create } from "zustand";
 import { LoopFileError } from "./loopFiles.ts";
 import { arrangeLoop, branchesOf, branchPos, CARD, CELL, GROUP_MAX, groupOf, groupSize, whenWords } from "./loopGraph.ts";
@@ -13,6 +13,10 @@ export interface Draft {
   graph: LoopGraph;
   /** The saved file's graph as JSON (undefined: never saved). */
   saved?: string;
+  /** Where Save writes it: the project's .claude/loops or the user's ~/.claude/loops (absent: the project). */
+  scope?: LibraryScope;
+  /** Where the saved file is (absent: the project, or never saved): Save moves it when `scope` differs. */
+  savedScope?: LibraryScope;
 }
 export type AddKind = LoopNode["kind"];
 
@@ -33,7 +37,10 @@ interface LoopEditorState {
   confirmRemove?: string;
   /** Template roles that couldn't be created (A27), shown in the dialog. */
   roleErrors?: { name: string; message: string }[];
-  openLoop: (root: string, graph: LoopGraph, saved?: LoopGraph) => void;
+  /** `scope`: where the loop's file is (or, new, where it will be saved). */
+  openLoop: (root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope) => void;
+  /** Where the open loop is saved: the next Save writes (or moves) it there. */
+  setScope: (scope: LibraryScope) => void;
   close: () => void;
   select: (id: string | undefined) => void;
   setPane: (pane: "step" | "role") => void;
@@ -55,9 +62,9 @@ interface LoopEditorState {
   setLayout: (layout: "LR" | "TB") => void;
   markSaved: (graph: LoopGraph) => void;
   /** Saves the open draft through `save` (useLoopFiles' save): "Saved", why not, or undefined when nothing was sent. */
-  saveDraft: (save: (graph: LoopGraph, create: boolean) => Promise<void>) => Promise<string | undefined>;
+  saveDraft: (save: (graph: LoopGraph, create: boolean, scope: LibraryScope, from?: LibraryScope) => Promise<void>) => Promise<string | undefined>;
   /** Drops a loop's draft (its file was deleted from the Library). */
-  forget: (root: string, name: string) => void;
+  forget: (root: string, name: string, scope?: LibraryScope) => void;
 }
 
 const WHENS: LoopWhen[] = ["always", "pass", "fail"];
@@ -84,15 +91,15 @@ export function focusAfterRemove(rows: string[], removed: string): string | unde
   return rest[i - 1] ?? rest[i] ?? rest[0];
 }
 
-/** A draft's key: one per loop in each project. */
-export const draftKey = (root: string, name: string) => `${root}\n${name}`;
+/** A draft's key: one per loop in each project (a user loop's apart from a project loop of the same name). */
+export const draftKey = (root: string, name: string, scope: LibraryScope = "project") => `${root}\n${scope === "user" ? "~/" : ""}${name}`;
 /** The current draft's graph. */
 export const currentGraph = (s: Pick<LoopEditorState, "current" | "drafts">): LoopGraph | undefined => (s.current ? s.drafts[s.current]?.graph : undefined);
 /** Whether the open draft differs from its file. */
 /** JSON with sorted keys: the saved file and the editor's copy compare equal whatever their key order. */
 /** The version is left out: a v1 file opened and saved as v2 isn't a change (A9). */
 export const graphKey = (g: LoopGraph) => JSON.stringify({ ...g, version: undefined }, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
-export const isUnsaved = (d: Draft | undefined) => !!d && d.saved !== graphKey(d.graph);
+export const isUnsaved = (d: Draft | undefined) => !!d && (d.saved !== graphKey(d.graph) || (d.saved !== undefined && (d.scope ?? "project") !== (d.savedScope ?? "project")));
 
 /** Why a connection can't be turned around, if it can't. */
 export function reverseProblem(g: LoopGraph, edgeId: string): string | undefined {
@@ -126,12 +133,18 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
     drafts: {},
     pane: "step",
     saving: false,
-    openLoop: (root, graph, saved) => {
-      const key = draftKey(root, graph.name);
+    openLoop: (root, graph, saved, scope = "project") => {
+      const key = draftKey(root, graph.name, scope);
       const d = get().drafts[key];
       // the loop's unsaved draft comes back as it was (A2), whatever other loop was opened since (S4)
       const keep = d && (saved ? d.saved === graphKey(saved) : d.saved === undefined);
-      set({ open: root, current: key, selected: undefined, pane: "step", notice: undefined, roleErrors: undefined, drafts: keep ? get().drafts : { ...get().drafts, [key]: { graph, ...(saved ? { saved: graphKey(saved) } : {}) } } });
+      const fresh: Draft = { graph, ...(saved ? { saved: graphKey(saved), savedScope: scope } : {}), scope };
+      set({ open: root, current: key, selected: undefined, pane: "step", notice: undefined, roleErrors: undefined, drafts: keep ? get().drafts : { ...get().drafts, [key]: fresh } });
+    },
+    setScope: (scope) => {
+      const { current, drafts } = get();
+      const d = current ? drafts[current] : undefined;
+      if (current && d) set({ drafts: { ...drafts, [current]: { ...d, scope } } });
     },
     close: () => set({ open: undefined, current: undefined, pane: "step", notice: undefined }),
     select: (selected) => set({ selected, pane: "step" }),
@@ -215,7 +228,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
     setLayout: (layout) => edit((g) => arrangeLoop({ ...g, layout })),
     markSaved: (graph) => {
       const { current, drafts } = get();
-      if (current && drafts[current]) set({ drafts: { ...drafts, [current]: { graph: drafts[current]!.graph, saved: graphKey(graph) } } });
+      if (current && drafts[current]) set({ drafts: { ...drafts, [current]: { ...drafts[current]!, saved: graphKey(graph) } } });
     },
     saveDraft: async (save) => {
       const { current, drafts, saving } = get();
@@ -224,24 +237,32 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       const graph = d.graph;
       set({ saving: true });
       try {
+        const scope = d.scope ?? "project";
+        const from = d.saved === undefined ? undefined : (d.savedScope ?? "project");
         try {
-          await save(graph, d.saved === undefined);
+          await save(graph, d.saved === undefined, scope, from);
         } catch (e) {
           // saved once, but the file is gone (deleted outside the app): write it again as a new file
           if (!(e instanceof LoopFileError && e.status === 404 && d.saved !== undefined)) throw e;
-          await save(graph, true);
+          await save(graph, true, scope);
         }
         const now = get().drafts[current];
-        if (now) set({ drafts: { ...get().drafts, [current]: { graph: now.graph, saved: graphKey(graph) } } });
-        return "Saved";
+        if (now) {
+          // a moved loop's draft is filed under its new place
+          const root = get().open ?? current.slice(0, current.indexOf("\n"));
+          const key = draftKey(root, graph.name, scope);
+          const { [current]: _old, ...rest } = get().drafts;
+          set({ drafts: { ...rest, [key]: { graph: now.graph, saved: graphKey(graph), scope: now.scope ?? scope, savedScope: scope } }, ...(get().current === current ? { current: key } : {}) });
+        }
+        return scope !== (from ?? scope) ? `Saved in ${scope === "user" ? "~/.claude/loops" : ".claude/loops"}` : "Saved";
       } catch (e) {
-        return e instanceof LoopFileError && e.status === 409 ? `A loop named ${graph.name} already exists` : `Couldn't save: ${(e as Error).message}`;
+        return e instanceof LoopFileError && e.status === 409 ? (/already exists/.test(e.message) ? e.message : `A flow named ${graph.name} already exists`) : `Couldn't save: ${(e as Error).message}`;
       } finally {
         set({ saving: false });
       }
     },
-    forget: (root, name) => {
-      const key = draftKey(root, name);
+    forget: (root, name, scope) => {
+      const key = draftKey(root, name, scope);
       if (!get().drafts[key]) return;
       const { [key]: _drop, ...rest } = get().drafts;
       set({ drafts: rest, ...(get().current === key ? { open: undefined, current: undefined } : {}) });

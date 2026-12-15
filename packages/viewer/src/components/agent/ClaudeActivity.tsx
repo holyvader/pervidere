@@ -37,7 +37,7 @@ const memo = (text: string) => {
   return v;
 };
 const editing = (file: string) => memo(`Claude is editing ${file.split("/").pop()}`);
-const loopText = (i: number, max: number, phase: string) => memo(`Loop ${i}/${max} · ${phase}`);
+const loopText = (i: number, max: number, phase: string) => memo(`Flow ${i}/${max} · ${phase}`);
 
 /** Keeps each value on screen at least `ms` (a quick edit after another doesn't flicker). */
 function useDwell<T>(value: T, ms: number): T {

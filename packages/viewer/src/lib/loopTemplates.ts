@@ -188,19 +188,19 @@ export function missingRoles(g: LoopGraph, agents: readonly string[]): string[] 
   for (const n of g.nodes) if (n.kind === "agent" && n.agent && !agents.includes(n.agent) && TEMPLATE_ROLES.some((r) => r.name === n.agent) && !out.includes(n.agent)) out.push(n.agent);
   return out;
 }
-export const roleForm = (r: TemplateRole): EntryForm => ({ kind: "agent", create: true, name: r.name, description: r.description, prompt: r.prompt, ...(r.model ? { model: r.model } : {}) });
+export const roleForm = (r: TemplateRole, scope: EntryForm["scope"] = "project"): EntryForm => ({ kind: "agent", create: true, scope, name: r.name, description: r.description, prompt: r.prompt, ...(r.model ? { model: r.model } : {}) });
 
 /**
  * Creates the missing roles one after another (A27). What decides success is the Library read again
  * afterwards, not a save's status: a 409 is "already exists" only if the role is there now.
  */
-export async function createRoles(names: string[], deps: { save: (f: EntryForm) => Promise<void>; reload: () => Promise<readonly string[]> }): Promise<{ name: string; message: string }[]> {
+export async function createRoles(names: string[], deps: { save: (f: EntryForm) => Promise<void>; reload: () => Promise<readonly string[]>; scope?: EntryForm["scope"] }): Promise<{ name: string; message: string }[]> {
   const errors: Record<string, string> = {};
   for (const name of names) {
     const role = TEMPLATE_ROLES.find((r) => r.name === name);
     if (!role) continue;
     try {
-      await deps.save(roleForm(role));
+      await deps.save(roleForm(role, deps.scope));
     } catch (e) {
       errors[name] = (e as Error).message;
     }

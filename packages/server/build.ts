@@ -4,6 +4,8 @@
  * them into the app's resources):
  *   rae-server-<target triple>  one executable: the local server + scanner + the built viewer
  *   tsgo/                     TypeScript 7's native binary + lib.*.d.ts (it can't run from inside a Bun executable)
+ *   builtin-plugins/          the repo's plugins/ (Linear, Jira): the app's built-in plugins, passed to the
+ *                             sidecar as --builtin-plugins (plain folders: the plugin reader lstat's and hashes them)
  *
  *   bun run build [--target bun-darwin-arm64|bun-darwin-x64|bun-linux-x64|bun-linux-arm64|bun-windows-x64] [--skip-viewer]
  *
@@ -11,8 +13,8 @@
  * (@oxc-parser/binding-*, @oxc-resolver/binding-*, @typescript/typescript-*), e.g. with
  * `bun install --os=linux --cpu=x64` on a CI machine for that platform.
  */
-import { copyFileSync, chmodSync, existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { copyFileSync, chmodSync, cpSync, existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 
 const { values } = parseArgs({ options: { target: { type: "string" }, "skip-viewer": { type: "boolean" } } });
@@ -146,4 +148,13 @@ for (const f of [`tsc${exe}`, ...libFiles]) copyFileSync(join(tsPkg, "lib", f), 
 chmodSync(join(tsgoDir, `tsc${exe}`), 0o755);
 rmSync(join(outDir, `rae-tsgo-${triple}${exe}`), { force: true }); // the old layout
 
-console.log(`✔ ${relative(repo, serverOut)}\n✔ ${relative(repo, tsgoDir)}/ (tsc + ${libFiles.length} lib files)`);
+// 6. The built-in plugins: the repo's plugins/ folders, copied as they are (dot entries skipped;
+//    their integrity is what the user's consent records, so a new app version that changes them asks again)
+const builtinSrc = join(repo, "plugins");
+const builtinDir = join(outDir, "builtin-plugins");
+rmSync(builtinDir, { recursive: true, force: true });
+mkdirSync(builtinDir, { recursive: true });
+const builtinIds = readdirSync(builtinSrc, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith("."));
+for (const e of builtinIds) cpSync(join(builtinSrc, e.name), join(builtinDir, e.name), { recursive: true, filter: (src) => !basename(src).startsWith(".") });
+
+console.log(`✔ ${relative(repo, serverOut)}\n✔ ${relative(repo, tsgoDir)}/ (tsc + ${libFiles.length} lib files)\n✔ ${relative(repo, builtinDir)}/ (${builtinIds.map((e) => e.name).join(", ")})`);

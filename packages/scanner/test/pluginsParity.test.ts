@@ -121,4 +121,18 @@ describe("both servers answer /api/plugins alike", () => {
     expect(r.vite.cache).toBe("no-store");
     expect(r.desktop.body.plugins).toEqual(r.vite.body.plugins);
   });
+  test("both list the repo's plugins/ as built in (from source), serve their code and refuse to remove them", async () => {
+    const r = await both("/api/plugins");
+    for (const name of ["desktop", "vite"] as const) {
+      const ps = r[name].body.plugins as { id: string; builtin?: boolean; errors: string[] }[];
+      expect([name, ps.filter((p) => p.builtin).map((p) => p.id)]).toEqual([name, ["jira", "linear"]]);
+      expect([name, r[name].body.builtinDir]).toEqual([name, join(repoRoot, "plugins")]);
+    }
+    const code = await both("/api/plugins/code?id=linear");
+    expect([code.desktop.status, code.vite.status]).toEqual([200, 200]);
+    expect(code.desktop.body.integrity).toBe(code.vite.body.integrity);
+    const rm = await both("/api/plugins/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear" }) });
+    expect([rm.desktop.status, rm.vite.status]).toEqual([400, 400]);
+    expect(rm.desktop.body).toEqual(rm.vite.body);
+  });
 });

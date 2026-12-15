@@ -294,7 +294,7 @@ export function PluginsSettings() {
                 onClick={() => {
                   const p = removing;
                   setRemoving(undefined);
-                  void remove(p.id).then((r) => (r.error ? setInstallError(`Couldn't remove it: ${r.error}`) : setSaid(`Removed ${p.manifest?.name ?? p.id}.`)));
+                  void remove(p.id, !!p.overridesBuiltin).then((r) => (r.error ? setInstallError(`Couldn't remove it: ${r.error}`) : setSaid(p.overridesBuiltin ? `Removed ${p.manifest?.name ?? p.id} from the plugins folder: the built-in one is back.` : `Removed ${p.manifest?.name ?? p.id}.`)));
                 }}
               >
                 Remove
@@ -302,7 +302,7 @@ export function PluginsSettings() {
             </Flex>
           }
         >
-          <Text fontSize={textPx(13)}>Deletes its folder and the data it saved. This can't be undone.</Text>
+          <Text fontSize={textPx(13)}>{removing.overridesBuiltin ? "Deletes its folder from the plugins folder. The built-in plugin with the same id takes its place, with your saved keys and its data kept." : "Deletes its folder and the data it saved. This can't be undone."}</Text>
         </Modal>
       )}
       {asking && (
@@ -370,6 +370,11 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
             by {m.author}
           </Text>
         )}
+        {info.builtin && (
+          <TagChip color={PLUGIN_CHIP_COLOR.builtin} title="Comes with the app. It can be turned off, not removed.">
+            Built in
+          </TagChip>
+        )}
         <Flex ml="auto" align="center" gap="1.5" id={`${id}-state`}>
           {st.dot && <StateDot state={st.dot} size={6} spin={state === "starting"} />}
           <Text fontSize={textPx(11.5)} color={st.color}>
@@ -406,6 +411,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
       {info.hasCode && m && <SecretLines info={info} on={on} />}
       <Flex align="flex-start" gap="2" mt="1.5" id={`${id}-msg`}>
         <Box flex="1" minW="0" fontSize={textPx(11.5)}>
+          {info.overridesBuiltin && <Text color="fg.muted">Overrides the built-in plugin</Text>}
           {info.errors.map((e, i) => (
             <Flex key={`${i}-${e}`} align="center" gap="1.5" color="fg">
               <Box as="span" color="diff.removed.fg" display="inline-flex">
@@ -443,9 +449,11 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
             Restart
           </Button>
         )}
-        <Button size="2xs" variant="ghost" onClick={onRemove}>
-          Remove
-        </Button>
+        {!info.builtin && (
+          <Button size="2xs" variant="ghost" onClick={onRemove}>
+            Remove
+          </Button>
+        )}
       </Flex>
     </Box>
   );

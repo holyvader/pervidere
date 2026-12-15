@@ -26,6 +26,18 @@ const DEPTH_MAX = 4;
 /** The plugins folder: RAE_PLUGINS_DIR, else `<data>/plugins` (data = the folder beside the snapshots). */
 export const pluginsDirFor = (dataDir: string, env: string | undefined = process.env.RAE_PLUGINS_DIR) => (env ? env : join(dataDir, "plugins"));
 
+/**
+ * The built-in plugins folder (the app's own plugins: Linear, Jira): the server's flag
+ * (`--builtin-plugins`, the desktop app's resources), else RAE_BUILTIN_PLUGINS_DIR (set but empty:
+ * none), else `fallback` (from source: the repo's `plugins/`). Read only: listed with `builtin`,
+ * never written or removed; a user-folder plugin with the same id overrides it (`overridesBuiltin`).
+ */
+export function builtinPluginsDirFor(flag: string | undefined, fallback: string | undefined, env: string | undefined = process.env.RAE_BUILTIN_PLUGINS_DIR): string | undefined {
+  if (flag) return flag;
+  if (env !== undefined) return env || undefined;
+  return fallback && existsSync(fallback) ? fallback : undefined;
+}
+
 /** Names a plugin can't take: the palette's own prefixes (A18), case ignored. */
 export const RESERVED_NAMES = ["view", "preferences", "code", "plugins", "search", "compare", "claude", "run script", "switch project", "close project", "react app explorer"];
 
@@ -381,10 +393,9 @@ function readOne(dir: string, id: string, code = false): PluginInfo & { code?: s
   return info;
 }
 
-/** The plugins folder's listing. A missing folder is an empty list (and is not created). */
-export function readPlugins(dir: string): PluginList {
-  const out: PluginList = { dir, apiVersion: PLUGIN_API_VERSION, plugins: [] };
-  if (!existsSync(dir)) return out;
+/** A plugins folder's entries, read and checked (names sorted; at most `max`). */
+function readFolder(dir: string, max: number): { real?: string; plugins: PluginInfo[]; truncated?: boolean } {
+  if (!existsSync(dir)) return { plugins: [] };
   const real = realpathSync(dir);
   const names = readdirSync(real)
     .filter((n) => !n.startsWith("."))
@@ -397,15 +408,72 @@ export function readPlugins(dir: string): PluginList {
       }
     })
     .sort();
-  if (names.length > PLUGINS_MAX) out.truncated = true;
-  for (const n of names.slice(0, PLUGINS_MAX)) {
+  const plugins: PluginInfo[] = [];
+  for (const n of names.slice(0, max)) {
     try {
-      out.plugins.push(readOne(real, n));
+      plugins.push(readOne(real, n));
     } catch (e) {
-      out.plugins.push({ id: n, errors: [`Couldn't read it: ${(e as Error).message.slice(0, 120)}`], warnings: [], hasCode: false, integrity: "", files: [] });
+      plugins.push({ id: n, errors: [`Couldn't read it: ${(e as Error).message.slice(0, 120)}`], warnings: [], hasCode: false, integrity: "", files: [] });
     }
   }
+  return { real, plugins, ...(names.length > max ? { truncated: true } : {}) };
+}
+
+const realOrSelf = (d: string) => {
+  try {
+    return realpathSync(d);
+  } catch {
+    return d;
+  }
+};
+/** The built-in folder, unless it is the user folder itself (then its plugins are the built-in ones, and there are no user ones). */
+const builtinOf = (dir: string, builtinDir: string | undefined): { builtin?: string; same: boolean } => (builtinDir ? { builtin: builtinDir, same: realOrSelf(builtinDir) === realOrSelf(dir) } : { same: false });
+
+/**
+ * The plugins folder's listing, merged with the built-in folder's (when given): a built-in plugin is
+ * listed with `builtin: true`, unless the user folder has a folder with its id, which wins (listed
+ * with `overridesBuiltin: true`). A missing folder is an empty list (and is not created). Sorted by id.
+ */
+export function readPlugins(dir: string, builtinDir?: string): PluginList {
+  const { builtin, same } = builtinOf(dir, builtinDir);
+  const out: PluginList = { dir, apiVersion: PLUGIN_API_VERSION, plugins: [] };
+  const user = same ? { plugins: [] } : readFolder(dir, PLUGINS_MAX);
+  if (user.truncated) out.truncated = true;
+  out.plugins = user.plugins;
+  if (!builtin) return out;
+  out.builtinDir = builtin;
+  const own = new Map(user.plugins.map((p) => [p.id, p]));
+  for (const b of readFolder(builtin, PLUGINS_MAX).plugins) {
+    const o = own.get(b.id);
+    if (o) o.overridesBuiltin = true;
+    else out.plugins.push({ ...b, builtin: true });
+  }
+  out.plugins.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return out;
+}
+
+/**
+ * Where plugin `id` is read from: the user folder when it has a folder (or link) of that name,
+ * else the built-in folder when that has one; `root` is the real folder holding it.
+ */
+export function locatePlugin(dir: string, id: string, builtinDir?: string): { root: string; builtin: boolean } | undefined {
+  const { builtin, same } = builtinOf(dir, builtinDir);
+  const u = same ? undefined : holding(dir, id);
+  if (u) return { root: u, builtin: false };
+  const b = builtin ? holding(builtin, id) : undefined;
+  return b ? { root: b, builtin: true } : undefined;
+}
+
+/** The real folder `d`, if it has an entry named `id` (links not followed). */
+function holding(d: string, id: string): string | undefined {
+  if (!existsSync(d)) return undefined;
+  const real = realpathSync(d);
+  try {
+    lstatSync(join(real, id));
+    return real;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -413,9 +481,9 @@ export function readPlugins(dir: string): PluginList {
  * `network.hosts`, https only; Jira A5: and the hosts saved for its slots, when `secrets` is given):
  * the desktop app's `/api/open` hands those to the system browser.
  */
-export function isPluginLink(dir: string, href: string, secrets?: PluginSecrets): boolean {
+export function isPluginLink(dir: string, href: string, secrets?: PluginSecrets, builtinDir?: string): boolean {
   try {
-    return readPlugins(dir).plugins.some((p) => !!p.manifest && !p.errors.length && !!allowedUrl(href, linkHostsOf(p.manifest, secrets ? Object.values(secrets.savedHosts(p.id, p.manifest)) : [])));
+    return readPlugins(dir, builtinDir).plugins.some((p) => !!p.manifest && !p.errors.length && !!allowedUrl(href, linkHostsOf(p.manifest, secrets ? Object.values(secrets.savedHosts(p.id, p.manifest)) : [])));
   } catch {
     return false;
   }
@@ -425,16 +493,11 @@ type Answer = { status: number; body: unknown };
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
 
 /** A code plugin's main as text, with the integrity computed in the same read (A14). */
-export function readCode(dir: string, id: string | null): Answer {
+export function readCode(dir: string, id: string | null, builtinDir?: string): Answer {
   if (!id || !PLUGIN_ID_RE.test(id)) return fail(400, "A valid plugin id is required");
-  if (!existsSync(dir)) return fail(404, "No such plugin");
-  const real = realpathSync(dir);
-  try {
-    lstatSync(join(real, id));
-  } catch {
-    return fail(404, "No such plugin");
-  }
-  const info = readOne(real, id, true);
+  const at = locatePlugin(dir, id, builtinDir);
+  if (!at) return fail(404, "No such plugin");
+  const info = readOne(at.root, id, true);
   if (info.errors.length || info.incompatible) return fail(409, "The plugin is invalid or incompatible");
   if (!info.hasCode || info.code === undefined) return fail(404, "The plugin has no code");
   return { status: 200, body: { code: info.code, integrity: info.integrity } };
@@ -520,10 +583,17 @@ export function installPlugin(dir: string, body: unknown): Answer {
   return { status: 200, body: { ok: true } };
 }
 
-/** Deletes a plugin's folder: a real directory directly inside the plugins folder (links inside are unlinked, never followed). */
-export function removePlugin(dir: string, body: unknown): Answer {
+/**
+ * Deletes a plugin's folder: a real directory directly inside the plugins folder (links inside are
+ * unlinked, never followed). A built-in plugin can't be removed; a user folder overriding one can
+ * (only the override goes: `builtin: true` in the answer says the built-in one takes its place).
+ */
+export function removePlugin(dir: string, body: unknown, builtinDir?: string): Answer {
   const id = (body as { id?: unknown } | undefined)?.id;
   if (typeof id !== "string" || !PLUGIN_ID_RE.test(id)) return fail(400, "A valid plugin id is required");
+  const at = locatePlugin(dir, id, builtinDir);
+  if (at?.builtin) return fail(400, `${id} is built in: it can't be removed (turn it off instead)`);
+  const overrides = !!builtinDir && !!holding(builtinDir, id);
   if (!existsSync(dir)) return fail(404, "No such plugin");
   const root = realpathSync(dir);
   const target = join(root, id);
@@ -531,11 +601,14 @@ export function removePlugin(dir: string, body: unknown): Answer {
   if (k === "missing") return fail(404, "No such plugin");
   if (k !== "dir" || dirname(realpathSync(target)) !== root) return fail(400, `${id} is a link or not a folder: refused`);
   rmSync(target, { recursive: true, force: true });
-  return { status: 200, body: { ok: true } };
+  return { status: 200, body: { ok: true, ...(overrides ? { builtin: true } : {}) } };
 }
 
 export interface PluginsCtx {
+  /** The user's plugins folder (install, remove, overrides). */
   dir: string;
+  /** The built-in plugins folder (read only), if any: `builtinPluginsDirFor`. */
+  builtinDir?: string;
 }
 
 /**
@@ -547,21 +620,21 @@ export function pluginsRequest(sub: string, method: string | undefined, params: 
   if (sub === "" || sub === "/") {
     if (method !== "GET") return fail(405, "GET only");
     try {
-      return { status: 200, body: readPlugins(ctx.dir) };
+      return { status: 200, body: readPlugins(ctx.dir, ctx.builtinDir) };
     } catch (e) {
       return fail(500, `Couldn't read the plugins folder: ${(e as Error).message}`);
     }
   }
   if (sub === "/code") {
     if (method !== "GET") return fail(405, "GET only");
-    return readCode(ctx.dir, params.get("id"));
+    return readCode(ctx.dir, params.get("id"), ctx.builtinDir);
   }
   if (sub === "/install" || sub === "/remove") {
     if (method !== "POST") return fail(405, "POST only");
     if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
     if (body === undefined) return fail(400, "Invalid JSON body");
     try {
-      return sub === "/install" ? installPlugin(ctx.dir, body) : removePlugin(ctx.dir, body);
+      return sub === "/install" ? installPlugin(ctx.dir, body) : removePlugin(ctx.dir, body, ctx.builtinDir);
     } catch (e) {
       return fail(500, (e as Error).message);
     }
@@ -581,11 +654,11 @@ export interface PluginsApiCtx extends PluginsCtx {
 }
 
 /** What both servers build once: the keychain, the network (real, or the fake world with RAE_FAKE_NET=1). */
-export function pluginsContext(dir: string, dataDir: string, env: Record<string, string | undefined> = process.env): PluginsApiCtx {
+export function pluginsContext(dir: string, dataDir: string, env: Record<string, string | undefined> = process.env, builtinDir?: string): PluginsApiCtx {
   const store = selectStore(env);
   const fake = fakeNetOn(env) ? fakeNet() : undefined;
   const test = { ...(fake ? { net: true as const } : {}), ...(store.backend === "fake" ? { keychain: true as const } : {}) };
-  return { dir, secrets: new PluginSecrets(store, dataDir), net: fake?.deps ?? { resolve: realResolve, transport: realTransport() }, limiter: new NetLimiter(), fakeLog: fake?.log, ...(Object.keys(test).length ? { test } : {}) };
+  return { dir, ...(builtinDir ? { builtinDir } : {}), secrets: new PluginSecrets(store, dataDir), net: fake?.deps ?? { resolve: realResolve, transport: realTransport() }, limiter: new NetLimiter(), fakeLog: fake?.log, ...(Object.keys(test).length ? { test } : {}) };
 }
 
 /** The body cap per route (A15 / §7.2): the servers read capped before parsing. */
@@ -597,17 +670,12 @@ const netFail = (code: NetCode, message: string): Answer => ({ status: NET_STATU
  * A plugin by id as on disk now, for a write on its behalf: present, valid, with code, and (`consent`
  * true: /fetch, /secrets/set) the integrity the user allowed, which must be sent (spec §3, §7.2).
  */
-function pluginFor(dir: string, id: unknown, integrity: unknown, consent: boolean): { info: PluginInfo; m: PluginManifest } | Answer {
+function pluginFor(ctx: PluginsCtx, id: unknown, integrity: unknown, consent: boolean): { info: PluginInfo; m: PluginManifest } | Answer {
   if (typeof id !== "string" || !PLUGIN_ID_RE.test(id)) return fail(400, "A valid plugin id is required");
   if (consent && typeof integrity !== "string") return netFail("invalid", "The plugin's integrity is required");
-  if (!existsSync(dir)) return fail(404, "No such plugin");
-  const real = realpathSync(dir);
-  try {
-    lstatSync(join(real, id));
-  } catch {
-    return fail(404, "No such plugin");
-  }
-  const info = readOne(real, id);
+  const at = locatePlugin(ctx.dir, id, ctx.builtinDir);
+  if (!at) return fail(404, "No such plugin");
+  const info = readOne(at.root, id);
   if (!info.manifest || info.errors.length || info.incompatible || !info.hasCode) return netFail("changed", "The plugin is invalid or has no code");
   if (consent && integrity !== info.integrity) return netFail("changed", "The plugin changed since it was allowed: review it in Settings › Plugins");
   return { info, m: info.manifest };
@@ -634,7 +702,7 @@ export async function pluginsApi(sub: string, method: string | undefined, params
   if (sub === "/fetch") {
     const bad = post();
     if (bad) return bad;
-    const p = pluginFor(ctx.dir, b.id, b.integrity, true);
+    const p = pluginFor(ctx, b.id, b.integrity, true);
     if (isAnswer(p)) return p;
     if (!(p.m.permissions ?? []).includes("network")) return netFail("denied", "The plugin doesn't have the network permission");
     const slot = ctx.limiter.take(p.info.id);
@@ -652,7 +720,7 @@ export async function pluginsApi(sub: string, method: string | undefined, params
   }
   if (sub === "/secrets") {
     if (method !== "GET") return fail(405, "GET only");
-    const p = pluginFor(ctx.dir, params.get("id"), undefined, false);
+    const p = pluginFor(ctx, params.get("id"), undefined, false);
     if (isAnswer(p)) return p;
     const secrets = await ctx.secrets.status(p.info.id, p.m.secrets ?? [], p.m);
     return { status: 200, body: { backend: ctx.secrets.backend, secrets } };
@@ -673,7 +741,7 @@ export async function pluginsApi(sub: string, method: string | undefined, params
   if (sub === "/secrets/set") {
     const bad = post();
     if (bad) return bad;
-    const p = pluginFor(ctx.dir, b.id, b.integrity, true);
+    const p = pluginFor(ctx, b.id, b.integrity, true);
     if (isAnswer(p)) return p;
     const decl = typeof b.name === "string" ? p.m.secrets?.find((s) => s.id === b.name) : undefined;
     if (!decl || !(p.m.permissions ?? []).includes("secrets")) return fail(400, "That secret isn't declared by the plugin");
@@ -704,6 +772,7 @@ export async function pluginsApi(sub: string, method: string | undefined, params
   }
   const r = pluginsRequest(sub, method, params, ctx, contentType, body);
   if ((sub === "" || sub === "/") && r.status === 200 && ctx.test) return { status: 200, body: { ...(r.body as PluginList), test: ctx.test } };
-  if (sub === "/remove" && r.status === 200 && typeof b.id === "string") await ctx.secrets.forgetAll(b.id).catch(() => {});
+  // removing an override keeps the saved keys: they are bound to the id, which the built-in plugin taking its place has too
+  if (sub === "/remove" && r.status === 200 && typeof b.id === "string" && !(r.body as { builtin?: boolean }).builtin) await ctx.secrets.forgetAll(b.id).catch(() => {});
   return r;
 }

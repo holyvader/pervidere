@@ -131,6 +131,28 @@ describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
     expect(JSON.parse(readFileSync(join(root, "plugin-secrets.json"), "utf8"))).toEqual({});
     expect((await post(ctx, "/secrets/delete", { id: "net-hostile", name: "token" })).status).toBe(200);
   });
+  test("built in: a key saved for the built-in Linear works by id; removing an override keeps it, the built-in can't be removed", async () => {
+    const root = join(tmp, `k${n++}`);
+    const plugins = join(root, "plugins");
+    mkdirSync(plugins, { recursive: true });
+    const builtin = join(repo, "plugins");
+    const ctx = pluginsContext(plugins, root, { RAE_FAKE_KEYCHAIN: "1", RAE_FAKE_NET: "1" }, builtin);
+    // the built-in one, no user folder: set works with its integrity, under the same id
+    expect((await post(ctx, "/secrets/set", { id: "linear", integrity: await integrity(ctx, "linear"), name: "api-key", value: "lin_api_test" })).status).toBe(200);
+    expect(await ctx.secrets.store.get("linear/api-key")).toBe("lin_api_test");
+    const status = await pluginsApi("/secrets", "GET", q("id=linear"), ctx);
+    expect((status.body as { secrets: { name: string; set: boolean }[] }).secrets.find((s) => s.name === "api-key")?.set).toBe(true);
+    expect((await post(ctx, "/remove", { id: "linear" })).status).toBe(400);
+    expect(await ctx.secrets.store.get("linear/api-key")).toBe("lin_api_test");
+    // a hand-copied Linear in the user folder (the old way) overrides it and keeps using the key
+    cpSync(join(builtin, "linear"), join(plugins, "linear"), { recursive: true });
+    const s2 = await pluginsApi("/secrets", "GET", q("id=linear"), ctx);
+    expect((s2.body as { secrets: { name: string; set: boolean }[] }).secrets.find((s) => s.name === "api-key")?.set).toBe(true);
+    // removing the override: only its folder goes, the key stays for the built-in one
+    expect((await post(ctx, "/remove", { id: "linear" })).body).toEqual({ ok: true, builtin: true });
+    expect(await ctx.secrets.store.get("linear/api-key")).toBe("lin_api_test");
+    expect(Object.keys(JSON.parse(readFileSync(join(root, "plugin-secrets.json"), "utf8")))).toEqual(["linear/api-key"]);
+  });
   test("code review S1: /fetch and /secrets/set without the integrity → 400 invalid, nothing saved or sent", async () => {
     const { ctx } = setup();
     for (const integrity of [undefined, null, 1]) {

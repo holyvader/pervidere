@@ -385,10 +385,16 @@ export async function install(id: string, files: { path: string; text: string }[
   return r;
 }
 
-/** Removes a plugin's folder, its consent and the data it saved (F3, A21). */
-export async function remove(id: string) {
+/**
+ * Removes a plugin's folder, its consent and the data it saved (F3, A21). An override of a built-in
+ * plugin (`overridesBuiltin`) only loses its folder: the built-in plugin with the same id takes its
+ * place, so its consent (checked against the built-in's integrity: changed files need a review) and
+ * data stay, as the server keeps its saved keys.
+ */
+export async function remove(id: string, overridesBuiltin = false) {
   const r = await post("remove", { id });
-  if (!r.error) {
+  if (!r.error && overridesBuiltin) await load();
+  else if (!r.error) {
     const c = { ...get().consents };
     delete c[id];
     writeSetting(`rae.pluginData:${id}`, undefined);

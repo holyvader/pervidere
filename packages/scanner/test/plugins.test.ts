@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { integrityOf, isSafeRelPath, pluginsDirFor, pluginsRequest, readCode, readPlugins, validateManifest } from "../src/plugins.ts";
+import { builtinPluginsDirFor, integrityOf, isSafeRelPath, isPluginLink, locatePlugin, pluginsDirFor, pluginsRequest, readCode, readPlugins, validateManifest } from "../src/plugins.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { codeRequest } from "../src/codeNav.ts";
 
@@ -294,5 +294,122 @@ describe("install and remove (F3.4, F3.5, §7.3 write rules)", () => {
     expect(post(dir, "/remove", { id: "aurora-themes" }).status).toBe(200);
     expect(existsSync(join(dir, "aurora-themes"))).toBe(false);
     expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("keep");
+  });
+});
+
+describe("built-in plugins (the repo's plugins/: Linear, Jira)", () => {
+  const builtin = join(import.meta.dir, "../../../plugins");
+  const q = (s: string) => new URLSearchParams(s);
+  const post = (dir: string, sub: "/install" | "/remove", body: unknown, builtinDir = builtin) => pluginsRequest(sub, "POST", q(""), { dir, builtinDir }, "application/json", body);
+  const list = (dir: string, builtinDir = builtin) => readPlugins(dir, builtinDir);
+
+  test("the folder: the flag, else RAE_BUILTIN_PLUGINS_DIR (empty: none), else the fallback when it exists", () => {
+    expect(builtinPluginsDirFor("/flag", "/repo/plugins", "/env")).toBe("/flag");
+    expect(builtinPluginsDirFor(undefined, builtin, "/env")).toBe("/env");
+    expect(builtinPluginsDirFor(undefined, builtin, "")).toBeUndefined();
+    expect(builtinPluginsDirFor(undefined, builtin, undefined)).toBe(builtin);
+    expect(builtinPluginsDirFor(undefined, join(tmp, "no-such"), undefined)).toBeUndefined();
+    expect(builtinPluginsDirFor(undefined, undefined, undefined)).toBeUndefined();
+  });
+
+  test("a fresh (even missing) plugins folder lists Linear and Jira as built in, valid, with code", () => {
+    const missing = join(tmp, `fresh${n++}`);
+    const l = list(missing);
+    expect(l.dir).toBe(missing);
+    expect(l.builtinDir).toBe(builtin);
+    expect(l.plugins.map((p) => [p.id, p.builtin, p.errors, p.hasCode])).toEqual([
+      ["jira", true, [], true],
+      ["linear", true, [], true],
+    ]);
+    expect(existsSync(missing)).toBe(false);
+    // the integrity is the folder's, as for a user plugin (consent records it)
+    expect(l.plugins.find((p) => p.id === "linear")!.integrity).toBe(integrityOf(join(builtin, "linear")));
+    // without a built-in folder, nothing extra
+    expect(readPlugins(missing).plugins).toEqual([]);
+  });
+
+  test("merged with the user's plugins, sorted by id", () => {
+    const l = list(folder("word-count", "aurora-themes"));
+    expect(l.plugins.map((p) => `${p.id}${p.builtin ? ":builtin" : ""}`)).toEqual(["aurora-themes", "jira:builtin", "linear:builtin", "word-count"]);
+  });
+
+  test("a user folder with a built-in id overrides it: listed once, from the user folder, marked overridesBuiltin", () => {
+    const dir = folder();
+    cpSync(join(builtin, "linear"), join(dir, "linear"), { recursive: true });
+    const pj = join(dir, "linear/plugin.json");
+    writeFileSync(pj, JSON.stringify({ ...JSON.parse(readFileSync(pj, "utf8")), version: "9.9.9" }));
+    const l = list(dir);
+    const linear = l.plugins.filter((p) => p.id === "linear");
+    expect(linear.length).toBe(1);
+    expect(linear[0]!.manifest!.version).toBe("9.9.9");
+    expect(linear[0]!.overridesBuiltin).toBe(true);
+    expect(linear[0]!.builtin).toBeUndefined();
+    expect(l.plugins.find((p) => p.id === "jira")!.builtin).toBe(true);
+    expect(locatePlugin(dir, "linear", builtin)).toEqual({ root: realpathSync(dir), builtin: false });
+    expect(locatePlugin(dir, "jira", builtin)).toEqual({ root: realpathSync(builtin), builtin: true });
+    expect(locatePlugin(dir, "nope", builtin)).toBeUndefined();
+    // the code comes from the override, with its integrity
+    const code = pluginsRequest("/code", "GET", q("id=linear"), { dir, builtinDir: builtin });
+    expect((code.body as { integrity: string }).integrity).toBe(linear[0]!.integrity);
+    // an invalid override still wins (it's the one being developed)
+    writeFileSync(pj, "{");
+    expect(list(dir).plugins.find((p) => p.id === "linear")!.errors).toEqual(["plugin.json isn't JSON"]);
+  });
+
+  test("a hand-copied, unchanged Linear keeps the integrity a consent recorded (ids unchanged)", () => {
+    const dir = folder();
+    cpSync(join(builtin, "linear"), join(dir, "linear"), { recursive: true });
+    const before = readPlugins(dir).plugins[0]!;
+    const after = list(dir).plugins.find((p) => p.id === "linear")!;
+    expect([after.id, after.integrity, after.overridesBuiltin]).toEqual([before.id, before.integrity, true]);
+  });
+
+  test("/code serves a built-in plugin's code; /remove refuses a built-in id and changes nothing", () => {
+    const dir = folder("word-count");
+    const code = readCode(dir, "jira", builtin);
+    expect(code.status).toBe(200);
+    expect((code.body as { integrity: string }).integrity).toBe(integrityOf(join(builtin, "jira")));
+    expect(readCode(dir, "jira").status).toBe(404);
+    const r = post(dir, "/remove", { id: "linear" });
+    expect(r.status).toBe(400);
+    expect((r.body as { error: string }).error).toContain("built in");
+    expect(existsSync(join(builtin, "linear/plugin.json"))).toBe(true);
+    expect(post(dir, "/remove", { id: "word-count" }).body).toEqual({ ok: true });
+  });
+
+  test("removing an override removes only the user folder; the built-in one is listed again", () => {
+    const dir = folder();
+    cpSync(join(builtin, "jira"), join(dir, "jira"), { recursive: true });
+    expect(post(dir, "/remove", { id: "jira" }).body).toEqual({ ok: true, builtin: true });
+    expect(existsSync(join(dir, "jira"))).toBe(false);
+    expect(existsSync(join(builtin, "jira/plugin.json"))).toBe(true);
+    expect(list(dir).plugins.find((p) => p.id === "jira")!.builtin).toBe(true);
+    // a second remove: now it's the built-in one
+    expect(post(dir, "/remove", { id: "jira" }).status).toBe(400);
+  });
+
+  test("installing with a built-in id makes an override in the user folder (never writes the built-in folder)", () => {
+    const dir = folder();
+    const manifest = readFileSync(join(builtin, "linear/plugin.json"), "utf8");
+    const main = readFileSync(join(builtin, "linear/main.js"), "utf8");
+    expect(post(dir, "/install", { id: "linear", files: [{ path: "plugin.json", text: manifest }, { path: "main.js", text: main + "\n// dev\n" }] }).status).toBe(200);
+    expect(existsSync(join(dir, "linear/plugin.json"))).toBe(true);
+    expect(list(dir).plugins.find((p) => p.id === "linear")!.overridesBuiltin).toBe(true);
+    expect(readFileSync(join(builtin, "linear/main.js"), "utf8")).toBe(main);
+  });
+
+  test("the user folder being the built-in folder: its plugins are the built-in ones (not removable)", () => {
+    const l = list(builtin, builtin);
+    expect(l.plugins.map((p) => [p.id, p.builtin, p.overridesBuiltin])).toEqual([
+      ["jira", true, undefined],
+      ["linear", true, undefined],
+    ]);
+    expect(post(builtin, "/remove", { id: "linear" }, builtin).status).toBe(400);
+  });
+
+  test("a built-in plugin's link hosts count for /api/open", () => {
+    const dir = folder();
+    expect(isPluginLink(dir, "https://linear.app/acme/issue/ENG-1", undefined, builtin)).toBe(true);
+    expect(isPluginLink(dir, "https://linear.app/acme/issue/ENG-1")).toBe(false);
   });
 });

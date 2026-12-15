@@ -130,10 +130,17 @@ export interface PluginInfo {
   integrity: string;
   /** The declarative files the manifest names (themes, grammars, snippets), never `main`. */
   files: PluginFile[];
+  /** Read from the app's built-in plugins folder (Linear, Jira): can't be removed. */
+  builtin?: true;
+  /** A user-folder plugin with a built-in plugin's id: it is used instead (removing it brings the built-in one back). */
+  overridesBuiltin?: true;
 }
 
 export interface PluginList {
+  /** The user's plugins folder. */
   dir: string;
+  /** The app's built-in plugins folder, when there is one. */
+  builtinDir?: string;
   apiVersion: number;
   plugins: PluginInfo[];
   truncated?: boolean;

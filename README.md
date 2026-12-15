@@ -36,7 +36,13 @@ Performance (shadcn/ui `apps/v4`, 3.6k files, M-series Mac): about 0.6s without 
 
 ## Issue tracker plugins (Linear, Jira)
 
-`plugins/linear` and `plugins/jira` list your issues in a side view (Assignee / Author / Status filters), open a ticket in a tab, and create a branch or start a Claude thread from it. Copy one into the plugins folder (`<data>/plugins`; `RAE_PLUGINS_DIR` overrides), turn it on in Settings › Plugins, then set its key from the plugin's view.
+Linear and Jira come with the app (built-in plugins): they list your issues in a side view (Assignee / Author / Status filters), open a ticket in a tab, and create a branch or start a Claude thread from it. Both are off until you turn them on:
+
+1. Open **Settings › Plugins**. Linear and Jira are always listed there, marked **Built in**.
+2. Turn one on and allow what it asks for (network, a saved key, branches, Claude threads).
+3. Click **Set…** next to its key (Linear API key / Jira API token), or connect from the plugin's view.
+
+Built-in plugins can be turned off but not removed. Their files are the repo's `plugins/` folder: `bun run dev` and the server run from source read them there, and the desktop app ships a copy in its resources (`builtin-plugins/`, passed to the sidecar as `--builtin-plugins <dir>`; `RAE_BUILTIN_PLUGINS_DIR` overrides, set but empty turns them off). A folder with the same id in your own plugins folder (`<data>/plugins`; `RAE_PLUGINS_DIR` overrides) is used instead, for developing a plugin: its row says "Overrides the built-in plugin", and Remove deletes only that folder (the built-in one comes back, with your saved keys). If you copied `linear` or `jira` into the plugins folder by hand before, it keeps working as such an override with its keys and consent; remove it to use the built-in one. A new app version that changes a built-in plugin's files asks you to review it again.
 
 - **Linear**: a personal API key (Linear › Settings › Security & access).
 - **Jira Cloud**: your site (`your-team.atlassian.net`), your Atlassian email and an API token from id.atlassian.com › Security › API tokens. Create the token **without scopes** (scoped tokens only work through api.atlassian.com, which isn't supported yet). Tokens expire within a year. Jira Server / Data Center aren't supported.

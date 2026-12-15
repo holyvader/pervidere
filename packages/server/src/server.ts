@@ -4,7 +4,7 @@
  * the Vite dev plugin — snapshots, folder browsing, scanning (in-process). Only answers requests from
  * the app itself: loopback Host, same-origin Origin.
  *
- *   rae-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>]
+ *   rae-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>]
  * Prints `RAE_SERVER_URL=http://127.0.0.1:<port>` once listening.
  */
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -33,7 +33,7 @@ import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
-import { isPluginLink, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
+import { builtinPluginsDirFor, isPluginLink, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
 
 const { values } = parseArgs({
   options: {
@@ -41,6 +41,7 @@ const { values } = parseArgs({
     snapshots: { type: "string" },
     static: { type: "string" },
     log: { type: "string" },
+    "builtin-plugins": { type: "string" },
   },
 });
 
@@ -88,8 +89,14 @@ const treesDir = join(dirname(snapshotsDir), "trees");
 const STORAGE_MAX = 32 * 1024 * 1024;
 // Plugins: user-level folders next to the snapshots (RAE_PLUGINS_DIR overrides; scanner/src/plugins.ts)
 const pluginsDir = resolve(pluginsDirFor(dirname(snapshotsDir)));
+// the built-in plugins (Linear, Jira): --builtin-plugins (the desktop app's resources), else
+// RAE_BUILTIN_PLUGINS_DIR, else from source the repo's plugins/ (a compiled sidecar has no such folder)
+const compiled = import.meta.dir.includes("$bunfs") || import.meta.dir.includes("~BUN");
+const builtinFlag = values["builtin-plugins"];
+const builtinDir = builtinPluginsDirFor(builtinFlag && resolve(builtinFlag), compiled ? undefined : join(import.meta.dir, "../../../plugins"));
+const builtinPluginsDir = builtinDir && resolve(builtinDir);
 // network (RAE_FAKE_NET=1: the fake world), the keychain (Bun.secrets; RAE_FAKE_KEYCHAIN=1: memory)
-const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir));
+const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env, builtinPluginsDir);
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
 void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
@@ -290,7 +297,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     // or the app's own dev server (Live preview's "Open in browser"): http(s) on this machine only
     const local = (url.protocol === "http:" || url.protocol === "https:") && ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname);
     // …or a link an installed plugin may open (review A1: its `links` / `network.hosts`, https only)
-    if (!isRequestUrl(url.href) && !local && !isPluginLink(pluginsDir, url.href, pluginsCtx.secrets)) return json({ error: "Not a pull / merge request link" }, 400);
+    if (!isRequestUrl(url.href) && !local && !isPluginLink(pluginsDir, url.href, pluginsCtx.secrets, builtinPluginsDir)) return json({ error: "Not a pull / merge request link" }, 400);
     // no control characters or quotes in what goes to the OS (the URL is otherwise percent-encoded)
     // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
     if (/[\u0000-\u001f\u007f"]/.test(url.href)) return json({ error: "Invalid characters in the link" }, 400);
@@ -899,6 +906,7 @@ const server = Bun.serve({
 });
 
 log(`listening on 127.0.0.1:${server.port}`);
+log(`plugins: ${pluginsDir}; built in: ${builtinPluginsDir ?? "none"}`);
 
 // The app asks to quit on stdin before it kills this process (a kill alone would leave the
 // package.json scripts running, in their own process groups); a closed stdin means the same.

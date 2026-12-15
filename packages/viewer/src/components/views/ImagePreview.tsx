@@ -1,0 +1,74 @@
+import { useEffect, useMemo, useState } from "react";
+import { useCodeEditor } from "../../lib/codeEditor.ts";
+import { rawFileUrl } from "../../lib/markdownPreview.ts";
+import { useLiveText } from "../../lib/liveText.ts";
+import "./imagePreview.css";
+
+const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+/** The picture, on a checkerboard (transparency shows), fitted; clicked: its real size (scrolls). */
+function Picture({ url, file, size, error }: { url?: string; file: string; size?: number; error?: string }) {
+  const [dims, setDims] = useState<{ url: string; w: number; h: number }>();
+  const [actual, setActual] = useState(false);
+  const shown = dims?.url === url ? dims : undefined;
+  return (
+    <div className="rae-imgprev" aria-label={`Preview of ${file}`}>
+      <div className="rae-imgprev__stage" data-actual={actual || undefined}>
+        {error ? (
+          <p className="rae-imgprev__note">Couldn't show {file}: {error}</p>
+        ) : url ? (
+          <img
+            src={url}
+            alt={file}
+            title={actual ? "Click to fit" : "Click for actual size"}
+            onClick={() => setActual(!actual)}
+            onLoad={(e) => setDims({ url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          />
+        ) : (
+          <p className="rae-imgprev__note">Reading {file}…</p>
+        )}
+      </div>
+      <div className="rae-imgprev__info">
+        {[shown && `${shown.w} × ${shown.h}`, size !== undefined && formatBytes(size), actual ? "actual size" : "fitted"].filter(Boolean).join(" · ")}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * An image file (png, jpg, gif, webp…) opened in the Code view: the picture, not its bytes. Read
+ * again after files are written here, and with each snapshot (the file may have changed).
+ */
+export function ImagePreview({ root, file, sha, version }: { root: string; file: string; sha: string; version?: unknown }) {
+  const written = useCodeEditor((s) => s.written);
+  const [got, setGot] = useState<{ key: string; url?: string; size?: number; error?: string }>();
+  const key = `${root}|${file}|${sha}`;
+  useEffect(() => {
+    let live = true;
+    let url: string | undefined;
+    fetch(rawFileUrl(root, file, sha), { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+        const blob = await res.blob();
+        url = URL.createObjectURL(blob);
+        if (live) setGot({ key, url, size: blob.size });
+        else URL.revokeObjectURL(url);
+      })
+      .catch((e: Error) => live && setGot({ key, error: e.message }));
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [root, file, sha, key, written, version]);
+  const now = got?.key === key ? got : undefined;
+  return <Picture url={now?.url} file={file} size={now?.size} error={now?.error} />;
+}
+
+/** An SVG's picture, from the text as typed (in an image: its scripts never run). */
+export function SvgPreview({ file }: { file: string }) {
+  const text = useLiveText(file);
+  const blob = useMemo(() => (text === undefined ? undefined : new Blob([text], { type: "image/svg+xml" })), [text]);
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : undefined), [blob]);
+  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
+  return <Picture url={url} file={file} size={blob?.size} />;
+}

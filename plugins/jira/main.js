@@ -43,7 +43,7 @@ const ACCOUNT_RE = /^[A-Za-z0-9:_-]{1,128}$/;
 let values = { ...DEFAULTS };
 let people = [];
 let peopleKnown = false;
-/** Projects to filter by: `{ id, key, name }` from GET /rest/api/3/project/search plus those on loaded issues. */
+/** Projects to filter by: `{ id, key, name }` of the issues assigned to you (MINE_JQL), plus the chosen one. */
 let projects = [];
 /** The projects of the issues last loaded, in list order: their statuses come first. */
 let issueProjects = [];
@@ -63,7 +63,7 @@ let queued = null;
  */
 const statusCache = new Map();
 const STATUS_TTL = 10 * 60_000;
-/** site → its projects (GET /rest/api/3/project/search) and its people (users/search) and when, reused the same way. */
+/** site → your projects (MINE_JQL) and its people (users/search) and when, reused the same way. */
 const projectCache = new Map();
 const peopleCache = new Map();
 let last = { rows: [] };
@@ -121,6 +121,12 @@ function jqlOf(v) {
   if (bounded) c.push("updated >= -365d");
   return { jql: `${c.join(" AND ")} ORDER BY updated DESC`, bounded };
 }
+/**
+ * Your projects: those of the issues assigned to you now or before, updated in the last year (Jira has no
+ * "my projects" call; project/search lists every project you may browse). 100 issues, the project field only.
+ */
+const MINE_JQL = "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC";
+const minePath = () => `/rest/api/3/search/jql?jql=${encodeURIComponent(MINE_JQL)}&maxResults=100&fields=project`;
 const searchPath = (jql) => `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=50&fields=${LIST_FIELDS}`;
 
 /** `p:<id>` → the project id, if safe. */
@@ -192,16 +198,24 @@ function statusOptions(project) {
   return [...fixed, ...out];
 }
 
-/** Projects to filter by: the site's (≤ 50, by name) and those on loaded issues. A full refresh rebuilds. */
+/**
+ * Projects to filter by: yours (`listed`, from MINE_JQL), and the chosen project so the chip keeps its name.
+ * Projects on the loaded issues stand in only when your projects are unknown (the search was refused).
+ * A full refresh rebuilds.
+ */
 function mergeProjects(listed, issues, fresh) {
-  const by = new Map(fresh ? [] : projects.map((p) => [p.id, p]));
+  const chosen = projectOf(values.project);
+  const by = new Map(fresh ? [] : projects.filter((p) => !listed || p.id === chosen).map((p) => [p.id, p]));
   const add = (p) => {
     if (!isObj(p) || typeof p.name !== "string" || !p.name.trim()) return;
     const id = typeof p.id === "number" ? String(p.id) : p.id;
     if (typeof id === "string" && PROJECT_ID_RE.test(id)) by.set(id, { id, key: typeof p.key === "string" ? p.key : "", name: p.name.trim() });
   };
   for (const p of listed || []) add(p);
-  for (const i of issues || []) add(i.fields && i.fields.project);
+  for (const i of issues || []) {
+    const p = i.fields && i.fields.project;
+    if (!listed || (p && String(p.id) === chosen)) add(p);
+  }
   projects = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 100);
   issueProjects = [...new Set((issues || []).map((i) => i.fields && i.fields.project && String(i.fields.project.id)).filter((id) => id && PROJECT_ID_RE.test(id)))];
   if (fresh) seenStatuses.clear();
@@ -401,7 +415,7 @@ async function refresh(full, again = false) {
     // 60 a minute), one request at a time after the search: on start, a new site and the Refresh command
     const pc = projectCache.get(from);
     const fresh = all && (again || !pc || Date.now() - pc.at > STATUS_TTL);
-    const pr = fresh ? await get("/rest/api/3/project/search?maxResults=50&orderBy=name") : null;
+    const pr = fresh ? await get(minePath()) : null;
     if (site !== from) return void (queued = { full: true, again });
     if (asked !== JSON.stringify(values) && queued) return void (queued = { full: true, again });
     const issues = (Array.isArray(found.body.issues) ? found.body.issues : []).filter((i) => i && typeof i.key === "string" && KEY_RE.test(i.key) && i.fields && typeof i.fields === "object");
@@ -410,10 +424,11 @@ async function refresh(full, again = false) {
     if (ok) peopleCache.set(from, { at: Date.now(), list: listed.body.slice(0, 200) });
     mergePeople(ok ? listed.body : !askPeople && uc ? uc.list : [], issues, all);
     if (all) peopleKnown = true;
-    // projects/search may be refused or empty: the projects then come from the issues
-    const prOk = pr && !pr.fail && pr.res.status === 200 && isObj(pr.body) && Array.isArray(pr.body.values);
-    if (prOk) projectCache.set(from, { at: Date.now(), list: pr.body.values.slice(0, 50) });
-    mergeProjects(prOk ? pr.body.values.slice(0, 50) : pc && !fresh ? pc.list : [], issues, all);
+    // your projects: those of your issues; if Jira refuses the search, the projects on the list stand in
+    const prOk = pr && !pr.fail && pr.res.status === 200 && isObj(pr.body) && Array.isArray(pr.body.issues);
+    const yours = prOk ? pr.body.issues.slice(0, 100).map((i) => isObj(i) && isObj(i.fields) && i.fields.project).filter(isObj) : null;
+    if (yours) projectCache.set(from, { at: Date.now(), list: yours });
+    mergeProjects(yours || (pc && !fresh ? pc.list : null), issues, all);
     // the statuses: the chosen project's, else the first projects' (STATUS_PROJECTS), each cached ten minutes
     const chosen = projectOf(values.project);
     for (const pid of chosen ? [chosen] : statusProjects().map((p) => p.id)) {

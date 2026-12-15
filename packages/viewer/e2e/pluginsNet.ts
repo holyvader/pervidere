@@ -586,8 +586,12 @@ async function jiraSection() {
   await jchip("Status").click();
   // each project's statuses, under the project's name (owner feedback): GET /rest/api/3/project/{id}/statuses came with the start
   const started = (await jiraLog()).map((e) => e.path);
-  check(["/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses"].every((x) => started.includes(x)) && started.some((x) => x.startsWith("/rest/api/3/project/search")), "statuses: the projects and each project's statuses on start");
+  check(["/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses"].every((x) => started.includes(x)) && (await jiraLog()).some((e) => e.jql === "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC") && !started.some((x) => x.startsWith("/rest/api/3/project/search")) && !started.includes("/rest/api/3/project/10200/statuses"), "statuses: your projects (issues assigned to you now or before) and each one's statuses on start");
   const stOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
+  // a long name never wraps onto the next option (Bart's screenshot): every option is one 24px line
+  const heights = await page.getByRole("listbox", { name: "Status" }).getByRole("option").evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetHeight));
+  const nowrap = await page.locator(".rae-pfilter__label").first().evaluate((e) => getComputedStyle(e).whiteSpace + "/" + getComputedStyle(e).textOverflow);
+  check(heights.every((h) => h === 24) && nowrap === "nowrap/ellipsis", `filters: one line per option, long names end in … (${nowrap})`);
   check(["Open", "All To Do", "All In Progress", "All Done", "Any status", "Code Review", "QA", "In Review", "Selected for Development"].every((t) => stOpts.includes(t)) && stOpts.filter((t) => t === "In Progress").length === 2, `statuses: the fixed choices and each project's statuses, In Progress once per project (${stOpts.join(", ")})`);
   check((await page.locator(".rae-pfilter__group", { hasText: "Acme Web" }).isVisible()) && (await page.locator(".rae-pfilter__group", { hasText: "Mobile" }).isVisible()), "statuses: grouped under Acme Web and Mobile");
   await page.getByRole("option", { name: "Code Review", exact: true }).click();
@@ -602,6 +606,10 @@ async function jiraSection() {
   await page.keyboard.press("Escape");
   n0 = (await jiraLog()).length;
   await jchip("Project").click();
+  {
+    const projOpts = await page.getByRole("listbox", { name: "Project" }).getByRole("option").allInnerTexts();
+    check(projOpts.join("|") === "Any project|Acme Web|Mobile", `projects: only yours, not the long-named project you never worked in (${projOpts.join(", ")})`);
+  }
   await page.getByRole("option", { name: "Any project", exact: true }).click();
   check(await until(async () => (await jrow("ACME-101 Fix login redirect").isVisible()) && (await jchip("Status").getAttribute("aria-label")) === "Status: Open"), "projects: Any project drops the project's status (Status: Open)");
   log = (await jiraLog()).slice(n0);

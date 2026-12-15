@@ -146,7 +146,7 @@ function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: stri
       open={open}
       onOpenChange={openPicker}
       placement="bottom-start"
-      width="240px"
+      width="280px"
       label={`${filter.label} filter`}
       initialFocusEl={searchable ? input : list}
       trigger={
@@ -202,8 +202,10 @@ function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: stri
                   </div>
                 )}
                 <div id={`${listId}-${i}`} className="rae-pfilter__opt" role="option" aria-selected={o.id === value} data-active={i === active || undefined} onMouseEnter={() => setActive(i)} onClick={() => pick(o.id)}>
-                  <span style={{ width: 13, display: "inline-flex" }}>{o.id === value && <IconCheck size={13} />}</span>
-                  {o.label}
+                  <span style={{ width: 13, flex: "none", display: "inline-flex" }}>{o.id === value && <IconCheck size={13} />}</span>
+                  <span className="rae-pfilter__label" title={o.label}>
+                    {o.label}
+                  </span>
                 </div>
               </div>
             );

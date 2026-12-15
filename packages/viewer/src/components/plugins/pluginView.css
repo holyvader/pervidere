@@ -30,6 +30,9 @@
 .rae-pfilter__group { padding: 6px 10px 2px; }
 .rae-pfilter__opt { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; font-size: calc(12.5px * var(--rae-text-scale, 1)); cursor: pointer; color: var(--chakra-colors-fg); }
 .rae-pfilter__opt[data-active] { background: var(--chakra-colors-bg-muted); }
+/* one line per option: a long project or status name ends in … (its full name is the tooltip) */
+.rae-pfilter__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-pfilter__group { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rae-pfilter__none { padding: 8px 10px; color: var(--chakra-colors-fg-subtle); font-size: calc(12px * var(--rae-text-scale, 1)); }
 
 /* the workspace: a layer over the kept main column */

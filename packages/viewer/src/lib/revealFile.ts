@@ -11,3 +11,9 @@ export async function revealFile(path: string): Promise<void> {
   const res = await fetch("/api/reveal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Couldn't reveal it (${res.status})`);
 }
+
+/** Opens the desktop server's log file in the OS default app (Settings › Debug). */
+export async function openServerLog(): Promise<void> {
+  const res = await fetch("/api/log/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Couldn't open the log (${res.status})`);
+}

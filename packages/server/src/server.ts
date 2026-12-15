@@ -316,6 +316,23 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     return json({ ok: true });
   }
+  // Settings › Debug › "Open log": the server's own log file in the OS default app (Console on macOS). No input: only this file.
+  if (path === "/api/log/open") {
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    if (!logFile) return json({ error: "This server writes no log file" }, 404);
+    if (!existsSync(logFile)) appendFileSync(logFile, "");
+    const cmd = process.platform === "darwin" ? ["open", logFile] : process.platform === "win32" ? ["rundll32", "url.dll,FileProtocolHandler", logFile] : ["xdg-open", logFile];
+    let failed = "";
+    try {
+      const p = Bun.spawnSync(cmd, { stdout: "ignore", stderr: "pipe" });
+      if (p.exitCode !== 0) failed = p.stderr.toString().trim() || `exit ${p.exitCode}`;
+    } catch (e) {
+      // no opener on this system (a Linux without xdg-open)
+      failed = e instanceof Error ? e.message : String(e);
+    }
+    if (failed) return json({ error: `Couldn't open the log: ${failed}`, path: logFile }, 500);
+    return json({ ok: true });
+  }
   // "Reveal in Finder" (a file or folder's menu): the OS file manager, the item selected. Desktop only.
   if (path === "/api/reveal") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);

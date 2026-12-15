@@ -753,6 +753,17 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
     }
     const r = await pluginsApi(path.slice("/api/plugins".length), req.method, url.searchParams, pluginsCtx, req.headers.get("content-type") ?? "", body, req.headers.get("range") ?? undefined);
+    // a ticket's file that didn't come: the site and the reason (never the link's query, which can be signed)
+    if (path === "/api/plugins/media" && (!r.stream || r.stream.status >= 400)) {
+      let site = "?";
+      try {
+        site = new URL(url.searchParams.get("url") ?? "").hostname;
+      } catch {
+        /* not a link */
+      }
+      const why = r.stream ? `the site answered ${r.stream.status}` : `${r.status} ${typeof (r.body as { error?: unknown })?.error === "string" ? (r.body as { error: string }).error : ""}`;
+      log(`plugins /media ${url.searchParams.get("id") ?? "?"} ${site}: ${why}`);
+    }
     // a ticket's picture, video or recording: streamed; it stops when the page stops reading
     if (r.stream) {
       const m = r.stream;

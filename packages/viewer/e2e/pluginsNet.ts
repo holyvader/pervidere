@@ -524,15 +524,15 @@ async function jiraSection() {
   await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
   await row("Jira").waitFor({ timeout: 8000 });
   const jiraRow = await row("Jira").innerText();
-  check(["Network: a site you choose", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Jira API token", "Not set"].every((t) => jiraRow.includes(t)), "J6 Jira's row: Network: a site you choose, its secret line Not set");
+  check(["Network: 2 sites", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Jira API token", "Not set"].every((t) => jiraRow.includes(t)), "J6 Jira's row: Network: 2 sites (yours and Jira's media service), its secret line Not set");
   check(!(await row("Linear").innerText()).includes("Needs review") && (await row("Linear").innerText()).includes("Network: 2 sites"), "A3 / J20 Linear's row is unchanged after the upgrade (no review asked)");
   await row("Jira").getByRole("switch", { name: "Turn Jira on" }).or(row("Jira").getByRole("checkbox", { name: "Turn Jira on" })).click({ force: true });
   const allow = page.getByRole("dialog", { name: "Allow Jira" });
   await allow.waitFor({ timeout: 5000 });
   const allowText = await allow.innerText();
   check(
-    ["Connect to a site you choose, ending in .atlassian.net", "You type it with your token. Through the app, over HTTPS. It can reach nothing else.", "Opens links to id.atlassian.com and your site in your browser", "Send your Jira API token and email to the Jira site you choose (Authorization header)", "The plugin's code never sees them."].every((t) => allowText.includes(t)) && !allowText.includes("Connect to these sites"),
-    "J5 / A3 the consent: the slot row, links + your site, the secret line; no fixed-sites row",
+    ["Connect to these sites", "api.media.atlassian.com", "Connect to a site you choose, ending in .atlassian.net", "You type it with your token. Through the app, over HTTPS. It can reach nothing else.", "Opens links to", "id.atlassian.com", "Send your Jira API token and email to the Jira site you choose (Authorization header)", "The plugin's code never sees them."].every((t) => allowText.includes(t)),
+    `J5 / A3 the consent: Jira's media service, the slot row, links + your site, the secret line (${allowText.replace(/\s+/g, " ").slice(0, 400)})`,
   );
   await allow.getByRole("button", { name: "Allow and turn on" }).click();
   await page.keyboard.press("Escape");

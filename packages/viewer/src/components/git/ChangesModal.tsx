@@ -1,8 +1,8 @@
-import { ActionIconButton, Modal, SegmentedControl, Spinner, useColorMode } from "@rae/design-system";
+import { ActionIconButton, ContextMenu, type MenuEntry, Modal, SegmentedControl, Spinner, useColorMode } from "@rae/design-system";
 import { IconBack, IconChevronDown, IconChevronRight, IconFile, IconFiles, IconForward } from "@rae/design-system/icons";
 import type { GitStatus, GitStatusFile, GraphNode, Snapshot } from "@rae/schema";
 import { applyNodeChanges, Background, BackgroundVariant, type Edge, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
-import { type CSSProperties, Fragment, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, Fragment, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CallRow, CALLERS, callersOf, callTree } from "../../graph/callTree.ts";
 import { collapseFrames } from "../../graph/collapse.ts";
 import { type DrawnGraph, drawnGraph } from "../../graph/drawn.ts";
@@ -11,7 +11,7 @@ import { renderForest, renderStack, type StackNode } from "../../graph/renderSta
 import type { PlacedElement } from "../../graph/layout.ts";
 import { layoutOffThread } from "../../graph/layoutOffThread.ts";
 import { withFiles } from "../../lib/diff.ts";
-import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, goBackIn, goForwardIn, pickOrder, pushPlace, stepPick, wasUsedIn, groupSharedLayouts } from "../../lib/allChanges.ts";
+import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasUsedIn, groupSharedLayouts } from "../../lib/allChanges.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
 import { displayName } from "../../lib/displayName.ts";
@@ -233,10 +233,18 @@ function AllChanges({ snapshot, index, status }: { snapshot: Snapshot; index: Gr
     (id: string) => {
       const at = fileOfChange.get(id);
       if (!at) return;
-      setScope(at.isFile ? { kind: "file", path: at.path } : { kind: "el", id, path: at.path });
+      const next: Scope = at.isFile ? { kind: "file", path: at.path } : { kind: "el", id, path: at.path };
+      // the pick again: unpicked (all changes)
+      setHistory((h) => pushPlace(h, { ...h.stack[h.i]!, scope: sameScope(h.stack[h.i]!.scope, next) ? { kind: "all" } : next }));
     },
-    [fileOfChange, setScope],
+    [fileOfChange],
   );
+  const pickAll = useCallback(() => setScope({ kind: "all" }), [setScope]);
+  const showIn = useCallback((id: string, v: ViewKind) => {
+    const at = fileOfChange.get(id);
+    if (!at) return;
+    go({ scope: at.isFile ? { kind: "file", path: at.path } : { kind: "el", id, path: at.path }, view: v });
+  }, [fileOfChange, go]);
   const openRemoved = useCallback((r: RemovedHere) => setScope({ kind: "gone", path: r.path, name: r.name, line: r.line }), [setScope]);
   // every change, and what the pick is about (undefined: all of them)
   const all = useMemo(() => new Set(changes.keys()), [changes]);
@@ -286,8 +294,22 @@ function AllChanges({ snapshot, index, status }: { snapshot: Snapshot; index: Gr
       onVisible={only ? undefined : setInView}
     />
   );
+  const root = useRef<HTMLDivElement>(null);
   return (
-    <div className="rae-allch" onKeyDown={onKeyDown}>
+    // the dialog is a portal: React would bubble its events on to the side panel that opened it
+    // (the file tree's own right-click menu, its keys); they end here
+    <div
+      className="rae-allch"
+      ref={root}
+      onKeyDown={(e) => {
+        onKeyDown(e);
+        e.stopPropagation();
+      }}
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        if (!e.defaultPrevented && !isTyping(e.target)) e.preventDefault();
+      }}
+    >
       <aside className="rae-allch__side" aria-label="Changed files" style={{ width: side }}>
         <ChangedFilesTree snapshot={snapshot} files={files} byFile={byFile} removed={removed} scope={scope} inView={view === "code" ? inView : undefined} onScope={setScope} />
         <SideSash width={side} onWidth={setSide} />
@@ -333,7 +355,7 @@ function AllChanges({ snapshot, index, status }: { snapshot: Snapshot; index: Gr
             <div className="rae-allch__note">No scanned element changed (styles, or files the scan doesn't read): see Code.</div>
           ) : view === "diagram" ? (
             <ReactFlowProvider>
-              <ChangesDiagram snapshot={snapshot} index={index} all={all} focus={focus} only={only} onOnly={setOnly} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} />
+              <ChangesDiagram snapshot={snapshot} index={index} all={all} focus={focus} only={only} onOnly={setOnly} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} onAll={pickAll} onShowIn={showIn} menuHost={root} />
             </ReactFlowProvider>
           ) : view === "render" ? (
             <ChangesRenderTree snapshot={snapshot} index={index} ids={all} focus={focus} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} />
@@ -496,7 +518,7 @@ function ChangedFilesTree({
                   className="rae-tree__row rae-allch__row"
                   data-gone={deleted || undefined}
                   title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · ${STATUS_WORD[f.status]}${unscanned ? " · not scanned: shown in Code" : ""}`}
-                  onClick={() => onScope({ kind: "file", path: f.path })}
+                  onClick={(e) => onScope(on && e.detail > 0 ? { kind: "all" } : { kind: "file", path: f.path })}
                   onKeyDown={(e) => {
                     if ((e.key === "ArrowRight" && !isOpen) || (e.key === "ArrowLeft" && isOpen)) flip(f.path);
                   }}
@@ -538,7 +560,7 @@ function ChangedFilesTree({
                         data-on={elOn || undefined}
                         className="rae-tree__row rae-scm__el rae-allch__row"
                         title={`${e.node.name} · ${e.change} · line ${e.line}`}
-                        onClick={() => onScope({ kind: "el", id: e.node.id, path: f.path })}
+                        onClick={(ev) => onScope(elOn && ev.detail > 0 ? { kind: "all" } : { kind: "el", id: e.node.id, path: f.path })}
                       >
                         <span className="rae-tree__icon" data-kind={e.node.kind}>
                           <NodeIcon node={e.node} size={13} />
@@ -621,6 +643,7 @@ const nodeTypes = { card: CardNode, frame: FrameNode };
 const edgeTypes = { condition: ConditionEdge };
 const NO_REVIEW = new Map();
 const NO_IDS: ReadonlySet<string> = new Set();
+const NO_SELECTION: string[] = [];
 /** Before the first layout (one array: a new one each render would redraw forever). */
 const NOTHING_PLACED: PlacedElement[] = [];
 const BIG_FILE = { lines: Number.POSITIVE_INFINITY, functions: Number.POSITIVE_INFINITY };
@@ -647,6 +670,9 @@ function ChangesDiagram({
   removed,
   onOpen,
   onOpenRemoved,
+  onAll,
+  onShowIn,
+  menuHost,
 }: {
   snapshot: Snapshot;
   index: GraphIndex;
@@ -660,6 +686,12 @@ function ChangesDiagram({
   removed: RemovedHere[];
   onOpen: (id: string) => void;
   onOpenRemoved: (r: RemovedHere) => void;
+  /** Back to every change (a click on the empty canvas). */
+  onAll: () => void;
+  /** Picks a change and shows it in another of the window's views. */
+  onShowIn: (id: string, view: ViewKind) => void;
+  /** The window: its right-click menu is rendered inside it. */
+  menuHost: RefObject<HTMLDivElement | null>;
 }) {
   // the main diagram's relation filter, shared: hiding a relation here hides it there too
   const filter = useRelationFilter();
@@ -714,31 +746,27 @@ function ChangesDiagram({
   const zoom = useStore((s) => s.transform[2]);
   const lod = lodOf(zoom);
   const collapse = useMemo(() => collapseFrames(placed, "none"), [placed]);
-  const related = useRelated([], shown.graph);
-  const flowNodes = useCanvasNodes({ snapshot, index, placed, filter, showDiff: false, collapse, selection: [], related, bigFile: BIG_FILE, review: NO_REVIEW, appearing: NO_IDS });
+  // the pick is selected as on the main diagram: what it relates to stays, the rest (cards and relations) fades
+  const focusKey = focus ? [...focus].sort().join("|") : "";
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `focusKey` names `focus`
+  const selection = useMemo(() => (focus && !cutDown ? [...focus] : NO_SELECTION), [focusKey, cutDown]);
+  const related = useRelated(selection, shown.graph);
+  const flowNodes = useCanvasNodes({ snapshot, index, placed, filter, showDiff: false, collapse, selection, related, bigFile: BIG_FILE, review: NO_REVIEW, appearing: NO_IDS });
   const edges = useCanvasEdges({ graph: shown.graph, placed, showDiff: false, collapse, related, lod, appearing: NO_IDS });
   // marked like a comparison: A / M from the working tree's changes; what's only context is dimmed
-  // the pick: its cards (and its file's frame) stand out, the rest is dimmed
-  const focusKey = focus ? [...focus].sort().join("|") : "";
-  const flowLaid = useMemo<ElementFlowNode[]>(() => {
-    const parentOf = new Map(flowNodes.map((n) => [n.id, n.parentId]));
-    const holdsFocus = new Set<string>();
-    for (const id of focus ?? []) for (let p = parentOf.get(id); p; p = parentOf.get(p)) holdsFocus.add(p);
-    const classOf = (n: ElementFlowNode) => {
-      const out: string[] = [];
-      if (context.has(n.id) && n.type === "card") out.push("rae-allch__context");
-      if (focus && !cutDown) {
-        // a picked file: its frame is outlined, its rows aren't again
-        if (focus.has(n.id)) {
-          if (!(n.parentId && focus.has(n.parentId))) out.push("rae-allch__focus");
-        }
-        else if (!holdsFocus.has(n.id)) out.push("rae-allch__blur");
-      }
-      return out.join(" ") || undefined;
-    };
-    return flowNodes.map((n) => ({ ...n, draggable: true, className: classOf(n as ElementFlowNode), data: { ...n.data, change: changes.get(n.id) } }) as ElementFlowNode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `focusKey` names `focus`
-  }, [flowNodes, changes, context, focusKey, cutDown]);
+  const flowLaid = useMemo<ElementFlowNode[]>(
+    () =>
+      flowNodes.map(
+        (n) =>
+          ({
+            ...n,
+            draggable: true,
+            className: [n.className, context.has(n.id) && n.type === "card" ? "rae-allch__context" : ""].filter(Boolean).join(" ") || undefined,
+            data: { ...n.data, change: changes.get(n.id) },
+          }) as ElementFlowNode,
+      ),
+    [flowNodes, changes, context],
+  );
   // cards move (dragged here only: nothing is saved); a new layout puts them back, anything else
   // (a relation toggled, a change re-read) keeps where they were dragged to
   const [nodes, setNodes] = useState(flowLaid);
@@ -756,8 +784,40 @@ function ChangesDiagram({
   const shell = useRef<HTMLDivElement>(null);
   const [labelLayer, setLabelLayer] = useState<HTMLElement | null>(null);
   useEffect(() => setLabelLayer(shell.current?.querySelector<HTMLElement>(".react-flow__edgelabel-renderer") ?? null), []);
+  // the window's own right-click menu (the main diagram's acts on the main diagram)
+  const [menu, setMenu] = useState<{ x: number; y: number; id?: string } | null>(null);
+  const menuEntries = useMemo<MenuEntry[]>(() => {
+    if (!menu) return [];
+    const node = menu.id ? snapshot.nodes[menu.id] : undefined;
+    const copy = (text: string) => void navigator.clipboard?.writeText(text);
+    if (menu.id && node) {
+      const changed = changes.has(menu.id);
+      const picked = !!focus?.has(menu.id);
+      const out: MenuEntry[] = [];
+      if (changed) {
+        out.push({ type: "item", value: "pick", label: picked ? "Unpick" : "Pick", onSelect: () => onOpen(menu.id!) });
+        out.push({ type: "item", value: "only", label: "Only this", onSelect: () => {
+          if (!picked) onOpen(menu.id!);
+          onOnly(true);
+        } });
+        out.push({ type: "separator" });
+        out.push({ type: "item", value: "code", label: "Show its diff", onSelect: () => onShowIn(menu.id!, "code") });
+        if (node.kind === "component") out.push({ type: "item", value: "render", label: "Show in Render tree", onSelect: () => onShowIn(menu.id!, "render") });
+        if (CALLERS.has(node.kind)) out.push({ type: "item", value: "calls", label: "Show in Call tree", onSelect: () => onShowIn(menu.id!, "calls") });
+        out.push({ type: "separator" });
+      }
+      out.push({ type: "item", value: "copy-name", label: "Copy name", onSelect: () => copy(displayName(node)) });
+      out.push({ type: "item", value: "copy-path", label: "Copy path", onSelect: () => copy(node.filePath) });
+      return out;
+    }
+    return [
+      { type: "item", value: "all", label: "Show all changes", disabled: !focus, onSelect: onAll },
+      { type: "item", value: "only", label: only ? "Draw every change" : "Only the pick", disabled: !focus?.size && !only, onSelect: () => onOnly(!only) },
+      { type: "item", value: "around", label: aroundSetting ? "Hide what they use and what uses them" : "Show what they use and what uses them", disabled: cutDown, onSelect: () => setAround(!aroundSetting) },
+    ];
+  }, [menu, snapshot, changes, focus, only, aroundSetting, cutDown, onOpen, onOnly, onShowIn, onAll, setAround]);
   return (
-    <div className="rae-allch__diagram" ref={shell}>
+    <div className="rae-allch__diagram rae-canvas" ref={shell} data-selection={selection.length ? "" : undefined} data-lod={lod}>
       <div className="rae-allch__tools">
         <label className="rae-allch__check" title="Also draw what the changed elements use and what uses them (dimmed)">
           <input type="checkbox" checked={around} disabled={cutDown} onChange={(e) => setAround(e.target.checked)} /> What they use and what uses them
@@ -785,6 +845,16 @@ function ChangesDiagram({
               onNodesChange={onNodesChange}
               // an added or changed card or file: go to it (a drag isn't a click)
               onNodeClick={(_, n) => changes.has(n.id) && onOpen(n.id)}
+              // the empty canvas: back to every change
+              onPaneClick={() => focus && onAll()}
+              onNodeContextMenu={(e, n) => {
+                e.preventDefault();
+                setMenu({ x: e.clientX, y: e.clientY, id: n.id });
+              }}
+              onPaneContextMenu={(e) => {
+                e.preventDefault();
+                setMenu({ x: e.clientX, y: e.clientY });
+              }}
               nodesDraggable
               elementsSelectable={false}
               deleteKeyCode={null}
@@ -800,6 +870,7 @@ function ChangesDiagram({
           </EdgeLabelLayer.Provider>
         </LabelsContext.Provider>
       </LodContext.Provider>
+      <ContextMenu at={menu && { x: menu.x, y: menu.y }} onClose={() => setMenu(null)} entries={menuEntries} container={menuHost} />
     </div>
   );
 }
@@ -986,9 +1057,9 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, onOp
         {guides(depth)}
         <Chevron branch={branch} open={isOpen} onFlip={() => flip(key)} />
         <span className="rae-rtree__line">
-          <ChangeMark change={change} />
           {Icon && el?.kind !== "component" && <Icon size={13} className="rae-rtree__icon" aria-hidden />}
           <span className="rae-rtree__name">{n.tag ? `<${n.tag} />` : elementName(el, n.id)}</span>
+          <ChangeMark change={change} />
           {conds?.length ? <span className="rae-rtree__pill">when {conds.map(formatCondition).join(" ∧ ")}</span> : null}
           {n.via === "calls" && <span className="rae-allch__dim">calls</span>}
           {depth === 0 && el?.kind !== "route" && n.kids.length > 1 && n.kids.every((k) => snapshot.nodes[k.id]?.kind === "route") && <span className="rae-allch__dim">shared by {n.kids.length} routes</span>}

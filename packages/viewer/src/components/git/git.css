@@ -194,10 +194,8 @@ span.rae-allch__crumb:hover { text-decoration: none; }
 .rae-allch__diagram .rae-icon-btn, .rae-allch__diagram .rae-contains, .rae-allch__diagram .rae-node-actions { display: none !important; }
 /* drawn for context, not changed */
 .rae-allch__diagram .react-flow__node.rae-allch__context { opacity: 0.5; }
-/* the pick: its cards stand out, everything else steps back */
-.rae-allch__diagram .react-flow__node { transition: opacity 160ms ease; }
-.rae-allch__diagram .react-flow__node.rae-allch__blur { opacity: 0.25; }
-.rae-allch__diagram .react-flow__node.rae-allch__focus { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 2px; border-radius: 8px; }
+/* the pick is selected as on the main diagram (.rae-canvas[data-selection], canvas.css): the rest fades */
+.rae-allch__diagram.rae-canvas { height: auto; }
 .rae-allch .rae-rtree__row[data-focus] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 16%, transparent); }
 .rae-allch__section { padding: 14px 12px 4px; font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--chakra-colors-fg-subtle); }
 /* what the change removed: under the trees, in a corner of the diagram */

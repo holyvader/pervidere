@@ -62,8 +62,21 @@ export const FAKE_JIRA_STATUSES: FakeStatus[] = [
   S("10005", "QA", "indeterminate"),
   S("10006", "Blocked", "indeterminate"),
   S("10010", "In Progress", "indeterminate", "10100"),
+  S("10011", "To Do", "new", "10100"),
+  S("10012", "Done", "done", "10100"),
   S("10001", "Done", "done"),
 ];
+/** The site's projects: Acme Web (company-managed: the site's shared statuses) and Mobile (team-managed: its own). */
+export const FAKE_JIRA_PROJECTS = [
+  { id: "10000", key: "ACME", name: "Acme Web", style: "classic" },
+  { id: "10100", key: "MOB", name: "Mobile", style: "next-gen" },
+];
+/** GET /rest/api/3/project/{id}/statuses: per issue type, the statuses of the project's workflow. */
+const projectStatuses = (id: string) => {
+  const own = FAKE_JIRA_STATUSES.filter((x) => (id === "10000" ? !x.scope : x.scope?.project.id === id));
+  const types = id === "10000" ? ["Bug", "Story", "Task", "Sub-task", "Epic"] : ["Task"];
+  return types.map((name, n) => ({ id: String(10000 + n), name, self: `https://acme.atlassian.net/rest/api/3/issuetype/${10000 + n}`, subtask: name === "Sub-task", statuses: own.map((x) => ({ self: `https://acme.atlassian.net/rest/api/3/status/${x.id}`, description: "", iconUrl: "https://acme.atlassian.net/", untranslatedName: x.name, ...x })) }));
+};
 const status = (name: string, cat: Cat) => {
   const s = FAKE_JIRA_STATUSES.find((x) => x.name === name && x.statusCategory.key === cat && !x.scope)!;
   return { id: s.id, name, statusCategory: { id: CAT_ID[cat], key: cat, name: CAT_NAME[cat] } };
@@ -233,6 +246,9 @@ function clause(c: string): Clause | undefined {
   const some = /^status in \(([0-9]{1,18}(?:, [0-9]{1,18})*)\)$/.exec(c);
   if (some) return (i) => some[1]!.split(", ").includes(i.status.id);
   if (c === "updated >= -365d") return () => true;
+  // every listed issue is in Acme Web (10000); Mobile (10100) has none
+  const proj = /^project = ([0-9]{1,18})$/.exec(c);
+  if (proj) return () => proj[1] === "10000";
   return undefined;
 }
 /** The issues a JQL selects, or Jira's 400 message (an unknown clause, or nothing before ORDER BY: unbounded). */
@@ -254,7 +270,7 @@ const fieldsOf = (i: FakeIssue, want: Set<string>) => {
     status: i.status,
     issuetype: { name: i.issuetype },
     priority: priority(i.priority),
-    project: { key: "ACME", name: "Acme Web" },
+    project: { id: "10000", key: "ACME", name: "Acme Web" },
     assignee: person(i.assignee),
     reporter: person(i.reporter),
     description: i.description,
@@ -294,6 +310,9 @@ export function fakeJira(path: string, query: URLSearchParams, key: string, emai
     const max = Number(query.get("maxResults") ?? 50);
     return { status: 200, body: FAKE_JIRA_USERS.slice(0, max).map((u) => ({ ...person(u), self: `https://acme.atlassian.net/rest/api/3/user?accountId=${u.accountId}` })) };
   }
+  if (path === "/rest/api/3/project/search") return { status: 200, body: { startAt: 0, maxResults: 50, total: FAKE_JIRA_PROJECTS.length, isLast: true, values: FAKE_JIRA_PROJECTS.map((p) => ({ ...p, self: `https://acme.atlassian.net/rest/api/3/project/${p.id}` })) } };
+  const ps = /^\/rest\/api\/3\/project\/([^/]+)\/statuses$/.exec(path);
+  if (ps) return FAKE_JIRA_PROJECTS.some((p) => p.id === ps[1] || p.key === ps[1]) ? { status: 200, body: projectStatuses(FAKE_JIRA_PROJECTS.find((p) => p.id === ps[1] || p.key === ps[1])!.id) } : { status: 404, body: { errorMessages: ["No project could be found with id '" + ps[1] + "'."] } };
   if (path === "/rest/api/3/status") return { status: 200, body: FAKE_JIRA_STATUSES.map((x) => ({ self: `https://acme.atlassian.net/rest/api/3/status/${x.id}`, description: "", iconUrl: "https://acme.atlassian.net/", untranslatedName: x.name, ...x })) };
   if (path === "/rest/api/3/search/jql") {
     const r = fakeJql(query.get("jql") ?? "");

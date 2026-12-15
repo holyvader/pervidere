@@ -575,19 +575,31 @@ async function jiraSection() {
   check((await jrow("In Progress · 2").isVisible()) && (await jrow("To Do · 2").isVisible()), "J7 groups In Progress · 2 and To Do · 2");
   check((await jrow("ACME-101 Fix login redirect").innerText()).includes("In Review"), "J8 the row's description is the status name (In Review)");
   const jchips = await page.getByRole("group", { name: "Jira filters" }).locator(".rae-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
-  check(jchips === "Assignee: Me|Author: Anyone|Status: Open", `AC 25 the filter strip: ${jchips}`);
+  check(jchips === "Project: Any project|Assignee: Me|Author: Anyone|Status: Open", `AC 25 the filter strip: ${jchips}`);
   let n0 = (await jiraLog()).length;
   await jchip("Status").click();
-  // the site's own statuses, under their category (owner feedback): GET /rest/api/3/status came with the start
-  check((await jiraLog()).some((e) => e.path === "/rest/api/3/status"), "statuses: GET /rest/api/3/status on start");
+  // each project's statuses, under the project's name (owner feedback): GET /rest/api/3/project/{id}/statuses came with the start
+  const started = (await jiraLog()).map((e) => e.path);
+  check(["/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses"].every((x) => started.includes(x)) && started.some((x) => x.startsWith("/rest/api/3/project/search")), "statuses: the projects and each project's statuses on start");
   const stOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
-  check(["Open", "All To Do", "All In Progress", "All Done", "Any status", "Code Review", "QA", "In Review", "Selected for Development"].every((t) => stOpts.includes(t)) && stOpts.filter((t) => t === "In Progress").length === 1, `statuses: the fixed choices and the site's statuses (custom ones too), In Progress once (${stOpts.join(", ")})`);
-  check(await page.locator(".rae-pfilter__group", { hasText: "In Progress" }).isVisible(), "statuses: grouped under In Progress");
+  check(["Open", "All To Do", "All In Progress", "All Done", "Any status", "Code Review", "QA", "In Review", "Selected for Development"].every((t) => stOpts.includes(t)) && stOpts.filter((t) => t === "In Progress").length === 2, `statuses: the fixed choices and each project's statuses, In Progress once per project (${stOpts.join(", ")})`);
+  check((await page.locator(".rae-pfilter__group", { hasText: "Acme Web" }).isVisible()) && (await page.locator(".rae-pfilter__group", { hasText: "Mobile" }).isVisible()), "statuses: grouped under Acme Web and Mobile");
   await page.getByRole("option", { name: "Code Review", exact: true }).click();
   check(await until(async () => (await jrow("ACME-107 Cache the session list").isVisible()) && !(await jrow("ACME-101").isVisible())), "statuses: Status → Code Review lists ACME-107 only");
   log = (await jiraLog()).slice(n0);
-  check(log.length === 1 && log[0]!.jql === "assignee = currentUser() AND status = 10004 ORDER BY updated DESC", "statuses: a custom status filters by its id (status = 10004)");
+  check(log.length === 1 && log[0]!.jql === "project = 10000 AND assignee = currentUser() AND status = 10004 ORDER BY updated DESC", `statuses: a project's status filters by project and status id (${log.map((e) => e.jql).join(" / ")})`);
   check((await jchip("Status").getAttribute("aria-label")) === "Status: Code Review, changed", "statuses: the chip reads Status: Code Review");
+  check((await jchip("Project").getAttribute("aria-label")) === "Project: Acme Web, changed", "projects: picking a project's status picks the project (Project: Acme Web)");
+  await jchip("Status").click();
+  const ownOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
+  check(ownOpts.filter((t) => t === "In Progress").length === 1 && (await page.locator(".rae-pfilter__group", { hasText: "In Progress" }).isVisible()) && !(await page.locator(".rae-pfilter__group", { hasText: "Mobile" }).count()), "projects: with a project, its statuses under their category");
+  await page.keyboard.press("Escape");
+  n0 = (await jiraLog()).length;
+  await jchip("Project").click();
+  await page.getByRole("option", { name: "Any project", exact: true }).click();
+  check(await until(async () => (await jrow("ACME-101 Fix login redirect").isVisible()) && (await jchip("Status").getAttribute("aria-label")) === "Status: Open"), "projects: Any project drops the project's status (Status: Open)");
+  log = (await jiraLog()).slice(n0);
+  check(log.length === 1 && log[0]!.jql === "assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC", "projects: Any project, one search");
   n0 = (await jiraLog()).length;
   await jchip("Status").click();
   await page.getByRole("option", { name: "All Done", exact: true }).click();
@@ -747,6 +759,9 @@ async function jiraSection() {
   };
   const jiraTabsSaved = () => page.evaluate(() => /"row":"ACME-/.test(localStorage.getItem("rae.pluginTabs") ?? ""));
   check(await jiraTabsSaved(), "N2 setup: a Jira ticket tab is open (saved in rae.pluginTabs)");
+  // the app allows a plugin 60 requests a minute and this script has sent about that many in the last one
+  // (each start now also asks for the projects and their statuses): let the window pass before the site rounds
+  await page.waitForTimeout(60_000);
   check(await viaDialog("nosite.atlassian.net", "No Jira site at nosite.atlassian.net"), "AC 28 a wrong site: No Jira site at nosite.atlassian.net");
   check(await until(async () => !(await jiraTabsSaved())), "impl review N2 another site closes the old site's ticket tabs (none saved any more)");
   check(await viaDialog("https://moved.atlassian.net/", "moved.atlassian.net sent a redirect"), "AC 12 a moved site: moved.atlassian.net sent a redirect");

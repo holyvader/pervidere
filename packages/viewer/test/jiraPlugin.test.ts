@@ -132,7 +132,7 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     const p = run();
     await settle();
     expect(p.refused).toEqual([]);
-    expect(p.calls.map((u) => u.pathname).sort()).toEqual(["/rest/api/3/myself", "/rest/api/3/search/jql", "/rest/api/3/status", "/rest/api/3/users/search"]);
+    expect(p.calls.map((u) => u.pathname).sort()).toEqual(["/rest/api/3/myself", "/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses", "/rest/api/3/project/search", "/rest/api/3/search/jql", "/rest/api/3/users/search"]);
     const search = p.calls.find((u) => u.pathname === "/rest/api/3/search/jql")!;
     expect(search.searchParams.get("jql")).toBe("assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC");
     expect(search.searchParams.get("maxResults")).toBe("50");
@@ -146,6 +146,7 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     expect(childLabels(st)).toEqual(["ACME-101 Fix login redirect", "ACME-107 Cache the session list", "ACME-112 Empty state for search", "ACME-115 Keyboard help sheet"]);
     expect(st.rows[1].children[1].description).toBe("Selected for Development");
     expect(st.filters.map((f: { id: string; value: string }) => [f.id, f.value])).toEqual([
+      ["project", "any"],
       ["assignee", "me"],
       ["author", "anyone"],
       ["status", "open"],
@@ -197,7 +198,7 @@ describe("Jira: the list (F3, AC 22–29)", () => {
   test("AC 26 people: Dana and Eve (not me, not the app, not the inactive account); 403 → people from the issues, no message", async () => {
     const p = run();
     await settle();
-    const people = p.last().filters[0].options.filter((o: { group?: string }) => o.group === "People");
+    const people = p.last().filters.find((f: { id: string }) => f.id === "assignee").options.filter((o: { group?: string }) => o.group === "People");
     expect(people).toEqual([
       { id: "u:acc-dana", label: "Dana Kim", group: "People" },
       { id: "u:acc-eve", label: "Eve Novak", group: "People" },
@@ -205,7 +206,7 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     const q = run({ token: "jira_tok_nobrowse" });
     await settle();
     expect(q.last().message).toBeUndefined();
-    expect(q.last().filters[0].options.filter((o: { group?: string }) => o.group === "People").map((o: { label: string }) => o.label)).toEqual(["Dana Kim"]);
+    expect(q.last().filters.find((f: { id: string }) => f.id === "assignee").options.filter((o: { group?: string }) => o.group === "People").map((o: { label: string }) => o.label)).toEqual(["Dana Kim"]);
   });
   test("S3 another site (Replace…): the old site's people, saved person and known issues go", async () => {
     const globex = (u: URL) => {
@@ -224,7 +225,7 @@ describe("Jira: the list (F3, AC 22–29)", () => {
     await settle(60);
     const st = p.last();
     expect(p.refused).toEqual([]);
-    expect(st.filters[0].options.filter((o: { group?: string }) => o.group === "People").map((o: { label: string }) => o.label)).toEqual(["Xi Wu", "Yan Li"]);
+    expect(st.filters.find((f: { id: string }) => f.id === "assignee").options.filter((o: { group?: string }) => o.group === "People").map((o: { label: string }) => o.label)).toEqual(["Xi Wu", "Yan Li"]);
     expect(valueOf(st, "assignee")).toBe("me");
     expect(jqls(p.calls).at(-1)).toBe("assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC");
     expect(childLabels(st)).toEqual(["GLX-1 Globex thing"]);
@@ -327,7 +328,7 @@ describe("Jira: errors become messages (§3.3, A10, design §5, AC 28)", () => {
   test("nothing open / nothing matches", async () => {
     const empty: Override = (u) => (u.pathname.endsWith("/search/jql") ? res(200, { issues: [] }) : undefined);
     expect(await msg({ override: empty })).toEqual({ title: "No open issues", description: "Nothing assigned to you is to do or in progress." });
-    expect(await msg({ override: empty, saved: { status: "done" } })).toEqual({ title: "No issues match these filters", description: "Try another person or status.", action: "@resetFilters" });
+    expect(await msg({ override: empty, saved: { status: "done" } })).toEqual({ title: "No issues match these filters", description: "Try another project, person or status.", action: "@resetFilters" });
   });
 });
 
@@ -413,7 +414,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(doc.sections.at(-1)).toEqual({ title: "Comments", rows: [], more: { label: "Comments in Jira", url: "https://acme.atlassian.net/browse/ACME-101" } });
   });
   test("S1 a ticket opened during the start-up refresh: never more than the host's 4 in flight, nothing refused busy", async () => {
-    // start-up refresh (myself + users + search, then statuses) and the restored tab's open (issue + comments): 6 GETs
+    // start-up refresh (myself + users + search, then projects and two projects' statuses, one at a time) and the restored tab's open (issue + comments): 8 GETs
     const p = run({ delay: 20 });
     const { doc } = await p.open("ACME-107");
     await settle(150);
@@ -423,7 +424,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(doc.sections.find((x: { title: string }) => x.title === "Comments")?.comments?.length).toBe(30);
     expect(p.last().message).toBeUndefined();
     expect(labels(p.last().rows)).toEqual(["In Progress · 2", "To Do · 2"]);
-    expect(p.calls.length).toBe(6);
+    expect(p.calls.length).toBe(8);
   });
   test("S1, N6 busy from the app: the list says Jira is busy, a ticket names itself", async () => {
     const busy = { throw: { code: "busy", message: "Too many requests: wait a moment" } };
@@ -611,99 +612,140 @@ describe("ADF → Markdown", () => {
   });
 });
 
-describe("Jira: the site's statuses as Status choices (owner feedback)", () => {
+describe("Jira: projects and their statuses (owner feedback)", () => {
   const statusFilter = (state: Record<string, any>) => state.filters.find((f: { id: string }) => f.id === "status");
-  test("GET /rest/api/3/status once per full refresh; the choices: the fixed five, then the statuses under their category", async () => {
+  const projectFilter = (state: Record<string, any>) => state.filters.find((f: { id: string }) => f.id === "project");
+  const count = (p: { calls: URL[] }, path: string) => p.calls.filter((u) => u.pathname === path).length;
+  test("the Project filter: Any project, then the site's projects by name", async () => {
     const p = run();
     await settle();
     expect(p.refused).toEqual([]);
-    expect(p.calls.filter((u) => u.pathname === "/rest/api/3/status").length).toBe(1);
+    expect(projectFilter(p.last()).options).toEqual([
+      { id: "any", label: "Any project" },
+      { id: "p:10000", label: "Acme Web", group: "Projects" },
+      { id: "p:10100", label: "Mobile", group: "Projects" },
+    ]);
+    expect(p.last().filters.map((f: { id: string }) => f.id)).toEqual(["project", "assignee", "author", "status"]);
+  });
+  test("no project chosen: each project's statuses under its name, once per name (no duplicates), To Do → In Progress → Done", async () => {
+    const p = run();
+    await settle();
     expect(statusFilter(p.last()).options).toEqual([
       { id: "open", label: "Open" },
       { id: "new", label: "All To Do" },
       { id: "indeterminate", label: "All In Progress" },
       { id: "done", label: "All Done" },
       { id: "any", label: "Any status" },
+      { id: "ps:10000:10003", label: "Selected for Development", group: "Acme Web" },
+      { id: "ps:10000:10000", label: "To Do", group: "Acme Web" },
+      { id: "ps:10000:10006", label: "Blocked", group: "Acme Web" },
+      { id: "ps:10000:10004", label: "Code Review", group: "Acme Web" },
+      { id: "ps:10000:3", label: "In Progress", group: "Acme Web" },
+      { id: "ps:10000:10002", label: "In Review", group: "Acme Web" },
+      { id: "ps:10000:10005", label: "QA", group: "Acme Web" },
+      { id: "ps:10000:10001", label: "Done", group: "Acme Web" },
+      { id: "ps:10100:10011", label: "To Do", group: "Mobile" },
+      { id: "ps:10100:10010", label: "In Progress", group: "Mobile" },
+      { id: "ps:10100:10012", label: "Done", group: "Mobile" },
+    ]);
+    // one request per project for its statuses (its five issue types share them)
+    expect(count(p, "/rest/api/3/project/10000/statuses")).toBe(1);
+    expect(count(p, "/rest/api/3/project/10100/statuses")).toBe(1);
+  });
+  test("a status under a project picks the project too: project = …, status = …; the options become that project's, by category", async () => {
+    const p = run();
+    await settle();
+    const n = p.calls.length;
+    p.filter({ project: "any", assignee: "me", author: "anyone", status: "ps:10000:10004" });
+    await settle();
+    expect(jqls(p.calls.slice(n))).toEqual(["project = 10000 AND assignee = currentUser() AND status = 10004 ORDER BY updated DESC"]);
+    // cached: no new statuses request
+    expect(p.calls.length - n).toBe(1);
+    expect(valueOf(p.last(), "project")).toBe("p:10000");
+    expect(valueOf(p.last(), "status")).toBe("s:10004");
+    expect(childLabels(p.last())).toEqual(["ACME-107 Cache the session list"]);
+    expect(statusFilter(p.last()).options.slice(5)).toEqual([
       { id: "s:10003", label: "Selected for Development", group: "To Do" },
       { id: "s:10000", label: "To Do", group: "To Do" },
       { id: "s:10006", label: "Blocked", group: "In Progress" },
       { id: "s:10004", label: "Code Review", group: "In Progress" },
-      // the site-wide In Progress (3) and a team-managed project's own (10010): one choice
       { id: "s:3", label: "In Progress", group: "In Progress" },
       { id: "s:10002", label: "In Review", group: "In Progress" },
       { id: "s:10005", label: "QA", group: "In Progress" },
       { id: "s:10001", label: "Done", group: "Done" },
     ]);
-    // a filter pick searches only; Refresh asks for the statuses again
-    p.filter({ assignee: "me", author: "anyone", status: "done" });
-    await settle();
-    expect(p.calls.filter((u) => u.pathname === "/rest/api/3/status").length).toBe(1);
-    // a key change on the same site reuses them (the app's 60 requests a minute); the Refresh command asks again
-    p.secretsChanged();
-    await settle();
-    expect(p.calls.filter((u) => u.pathname === "/rest/api/3/myself").length).toBe(2);
-    expect(p.calls.filter((u) => u.pathname === "/rest/api/3/status").length).toBe(1);
-    expect(statusFilter(p.last()).options.length).toBe(13);
-    await p.handlers.get("refresh")!();
-    await settle();
-    expect(p.calls.filter((u) => u.pathname === "/rest/api/3/status").length).toBe(2);
-  });
-  test("a picked status filters by its ids (status = 10004; merged names: status in (3, 10010)); the rows keep their category groups", async () => {
-    const p = run();
-    await settle();
-    let n = p.calls.length;
-    p.filter({ assignee: "me", author: "anyone", status: "s:10004" });
-    await settle();
-    expect(jqls(p.calls.slice(n))).toEqual(["assignee = currentUser() AND status = 10004 ORDER BY updated DESC"]);
-    expect(labels(p.last().rows)).toEqual(["In Progress · 1"]);
-    expect(childLabels(p.last())).toEqual(["ACME-107 Cache the session list"]);
-    expect(p.last().rows[0].children[0].description).toBe("Code Review");
-    expect(valueOf(p.last(), "status")).toBe("s:10004");
-    n = p.calls.length;
-    p.filter({ assignee: "anyone", author: "anyone", status: "s:3" });
-    await settle();
-    expect(jqls(p.calls.slice(n))).toEqual(["status in (3, 10010) ORDER BY updated DESC"]);
     expect(p.refused).toEqual([]);
   });
-  test("a saved status survives a restart; one the site no longer has falls back to Open; an unsafe one never reaches JQL", async () => {
-    const p = run({ saved: { status: "s:10005" } });
+  test("another project drops the old project's status; Mobile shows its own three", async () => {
+    const p = run();
     await settle();
+    p.filter({ project: "any", assignee: "me", author: "anyone", status: "ps:10000:10004" });
+    await settle();
+    const n = p.calls.length;
+    p.filter({ project: "p:10100", assignee: "anyone", author: "anyone", status: "s:10004" });
+    await settle();
+    expect(jqls(p.calls.slice(n))).toEqual(["project = 10100 AND statusCategory != 3 ORDER BY updated DESC"]);
+    expect(valueOf(p.last(), "status")).toBe("open");
+    expect(statusFilter(p.last()).options.slice(5).map((o: { label: string; group: string }) => `${o.group}: ${o.label}`)).toEqual(["To Do: To Do", "In Progress: In Progress", "Done: Done"]);
+    expect(p.last().message).toEqual({ title: "No issues match these filters", description: "Try another project, person or status.", action: "@resetFilters" });
+    expect(p.refused).toEqual([]);
+  });
+  test("statuses, projects and people: cached per site; a key change reuses them; the Refresh command asks again", async () => {
+    const p = run();
+    await settle();
+    p.filter({ project: "any", assignee: "me", author: "anyone", status: "done" });
+    await settle();
+    expect(count(p, "/rest/api/3/project/10000/statuses")).toBe(1);
+    p.secretsChanged();
+    await settle();
+    expect(count(p, "/rest/api/3/myself")).toBe(2);
+    expect(count(p, "/rest/api/3/project/10000/statuses")).toBe(1);
+    await p.handlers.get("refresh")!();
+    await settle();
+    expect(count(p, "/rest/api/3/project/10000/statuses")).toBe(2);
+    // the projects too: the key change reused them, Refresh asked again
+    expect(count(p, "/rest/api/3/project/search")).toBe(2);
+    // and the people (the app allows 60 requests a minute)
+    expect(count(p, "/rest/api/3/users/search")).toBe(2);
+  });
+  test("a saved project and status survive a restart; unsafe or gone ones fall back and never reach JQL", async () => {
+    const p = run({ saved: { project: "p:10000", status: "s:10005" } });
+    await settle();
+    expect(valueOf(p.last(), "project")).toBe("p:10000");
     expect(valueOf(p.last(), "status")).toBe("s:10005");
-    expect(jqls(p.calls)[0]).toBe("assignee = currentUser() AND status = 10005 ORDER BY updated DESC");
-    const q = run({ saved: { status: "s:99999" } });
+    expect(jqls(p.calls)[0]).toBe("project = 10000 AND assignee = currentUser() AND status = 10005 ORDER BY updated DESC");
+    const q = run({ saved: { project: "p:99999", status: "s:99999" } });
     await settle();
+    expect(valueOf(q.last(), "project")).toBe("any");
     expect(valueOf(q.last(), "status")).toBe("open");
     expect(jqls(q.calls).at(-1)).toBe("assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC");
     expect(q.refused).toEqual([]);
-    const r = run({ saved: { status: "s:1) OR project = X" } });
+    const r = run({ saved: { project: "p:1 OR x = y", status: "s:1) OR project = X" } });
     await settle();
+    expect(valueOf(r.last(), "project")).toBe("any");
     expect(valueOf(r.last(), "status")).toBe("open");
     for (const j of jqls(r.calls)) expect(j).not.toContain("project");
   });
-  test("statuses refused (403): the choices come from the loaded issues, no message", async () => {
-    const p = run({ override: (u) => (u.pathname === "/rest/api/3/status" ? res(403, { errorMessages: ["no"] }) : undefined) });
+  test("refused (403) projects and statuses: both come from the loaded issues, no message", async () => {
+    const p = run({ override: (u) => (u.pathname.startsWith("/rest/api/3/project") ? res(403, { errorMessages: ["no"] }) : undefined) });
     await settle();
     expect(p.last().message).toBeUndefined();
+    expect(projectFilter(p.last()).options.map((o: { label: string }) => o.label)).toEqual(["Any project", "Acme Web"]);
     expect(statusFilter(p.last()).options.filter((o: { group?: string }) => o.group).map((o: { label: string }) => o.label)).toEqual(["Selected for Development", "To Do", "Code Review", "In Review"]);
   });
-  test("past the host's 60 choices: the statuses on loaded issues and the chosen one are kept", async () => {
-    const many = Array.from({ length: 80 }, (_, i) => ({ id: String(20000 + i), name: `Custom ${String(i).padStart(2, "0")}`, statusCategory: { key: "indeterminate" }, scope: { type: "PROJECT" } }));
-    const site = [...many, { id: "10004", name: "Code Review", statusCategory: { key: "indeterminate" }, scope: { type: "PROJECT" } }, { id: "10000", name: "To Do", statusCategory: { key: "new" } }];
-    const override: Override = (u) => (u.pathname === "/rest/api/3/status" ? res(200, site) : undefined);
+  test("past the host's 60 choices: the first projects fill the room, the rest is cut", async () => {
+    const many = Array.from({ length: 80 }, (_, i) => ({ id: String(20000 + i), name: `Custom ${String(i).padStart(2, "0")}`, statusCategory: { key: "indeterminate" } }));
+    const override: Override = (u) => (u.pathname === "/rest/api/3/project/10000/statuses" ? res(200, [{ id: "1", name: "Task", statuses: many }]) : undefined);
     const p = run({ override });
     await settle();
     expect(p.refused).toEqual([]);
-    const ids = (statusFilter(p.last()).options as { id: string }[]).map((o) => o.id);
-    expect(ids.length).toBe(60);
-    // seen on loaded issues (In Review, Code Review, Selected for Development), then site-wide (To Do), then by name
-    for (const id of ["s:10002", "s:10004", "s:10003", "s:10000", "s:20000"]) expect(ids).toContain(id);
-    expect(ids).not.toContain("s:20079");
-    // a saved pick past the cap is still offered (it matches nothing here: the empty list keeps the filters)
-    const q = run({ saved: { status: "s:20079" }, override });
+    expect(statusFilter(p.last()).options.length).toBe(60);
+  });
+  test("a search refused before any project is known: no Project filter (never a one-option filter)", async () => {
+    const p = run({ override: (u) => (u.pathname === "/rest/api/3/search/jql" ? res(400, { errorMessages: ["bad"] }) : undefined) });
     await settle();
-    expect(q.refused).toEqual([]);
-    expect(valueOf(q.last(), "status")).toBe("s:20079");
-    expect((statusFilter(q.last()).options as { id: string }[]).map((o) => o.id)).toContain("s:20079");
+    expect(p.refused).toEqual([]);
+    expect(p.last().filters.map((f: { id: string }) => f.id)).toEqual(["assignee", "author", "status"]);
   });
 });
 

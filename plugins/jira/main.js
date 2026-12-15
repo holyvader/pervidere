@@ -16,8 +16,8 @@ const CATS = {
   done: { name: "Done", icon: "check", tone: "success", id: 3 },
 };
 const ORDER = ["indeterminate", "new", "done"];
-const DEFAULTS = { assignee: "me", author: "anyone", status: "open" };
-/** The fixed status choices; the site's own statuses follow, grouped under their category. */
+const DEFAULTS = { project: "any", assignee: "me", author: "anyone", status: "open" };
+/** The fixed status choices; the statuses follow: the chosen project's under their category, else each project's under its name. */
 const STATUS = [
   ["open", "Open"],
   ["new", "All To Do"],
@@ -29,6 +29,12 @@ const STATUS = [
 const MAX_OPTIONS = 60;
 /** A status id, before it goes into JQL (no injection from saved values or a site's answer). */
 const STATUS_ID_RE = /^[0-9]{1,18}$/;
+/** A project id, the same rule (JQL, a REST path). */
+const PROJECT_ID_RE = /^[0-9]{1,18}$/;
+/** With no project chosen, the Status filter lists the statuses of this many projects (theirs on the loaded issues first). */
+const STATUS_PROJECTS = 6;
+/** The host's cap on an option group's name (VIEW_LIMITS.optionGroup). */
+const MAX_GROUP = 24;
 /** An issue key, before it goes into a row id, a REST path, a /browse/ URL or a branch name (A11). */
 const KEY_RE = /^[A-Z][A-Z0-9_]+-[1-9][0-9]*$/;
 /** An accountId, before it goes into JQL (no injection from saved filter values). */
@@ -37,8 +43,12 @@ const ACCOUNT_RE = /^[A-Za-z0-9:_-]{1,128}$/;
 let values = { ...DEFAULTS };
 let people = [];
 let peopleKnown = false;
-/** The site's statuses, merged by name within a category: `{ id: "s:<lowest id>", name, cat, ids, seen }`. */
-let statuses = [];
+/** Projects to filter by: `{ id, key, name }` from GET /rest/api/3/project/search plus those on loaded issues. */
+let projects = [];
+/** The projects of the issues last loaded, in list order: their statuses come first. */
+let issueProjects = [];
+/** Statuses seen on loaded issues, per project id (`{ id, name, cat }`): the choices when Jira refuses a project's list. */
+const seenStatuses = new Map();
 let statusesKnown = false;
 let me = null;
 let site = null;
@@ -47,11 +57,15 @@ const known = new Map();
 let running = false;
 let queued = null;
 /**
- * site → the statuses it listed and when: a key change or a return to the same site reuses them (the app
- * allows 60 requests a minute); the Refresh command, or ten minutes, asks again.
+ * `site|project id` → the project's statuses (GET /rest/api/3/project/{id}/statuses) and when: a key change
+ * or a return to the same site reuses them (the app allows 60 requests a minute); the Refresh command, or
+ * ten minutes, asks again. `list: null`: Jira refused, the statuses seen on its issues stand in.
  */
 const statusCache = new Map();
 const STATUS_TTL = 10 * 60_000;
+/** site → its projects (GET /rest/api/3/project/search) and its people (users/search) and when, reused the same way. */
+const projectCache = new Map();
+const peopleCache = new Map();
 let last = { rows: [] };
 
 /** The saved site, as the app says now. Another site (Replace…, Forget) drops what the old one taught us: its people, me, issues. */
@@ -60,7 +74,9 @@ async function readSite() {
   if (next !== site) {
     people = [];
     peopleKnown = false;
-    statuses = [];
+    projects = [];
+    issueProjects = [];
+    seenStatuses.clear();
     statusesKnown = false;
     me = null;
     known.clear();
@@ -83,6 +99,8 @@ const browse = (key, at = site) => `https://${at}/browse/${key}`;
 /** The JQL for the chosen options, and whether it had no clause (then it is bounded to the last year). */
 function jqlOf(v) {
   const c = [];
+  const pid = projectOf(v.project);
+  if (pid) c.push(`project = ${pid}`);
   const person = (x) => (typeof x === "string" && x.startsWith("u:") && ACCOUNT_RE.test(x.slice(2)) ? `"${x.slice(2)}"` : null);
   if (v.assignee === "me") c.push("assignee = currentUser()");
   else if (v.assignee === "unassigned") c.push("assignee is EMPTY");
@@ -92,8 +110,8 @@ function jqlOf(v) {
   if (v.status === "open") c.push(`statusCategory != ${CATS.done.id}`);
   else if (CATS[v.status]) c.push(`statusCategory = ${CATS[v.status].id}`);
   else if (typeof v.status === "string" && v.status.startsWith("s:")) {
-    // a picked status: every id merged under it (a team-managed project's own "In Progress"), or the saved id alone
-    const s = statuses.find((x) => x.id === v.status);
+    // a picked status: every id merged under its name in the project, or the saved id alone
+    const s = pid ? mergedOf(statusesOf(pid)).find((x) => "s:" + x.id === v.status) : undefined;
     const ids = s ? s.ids : STATUS_ID_RE.test(v.status.slice(2)) ? [v.status.slice(2)] : [];
     if (ids.length === 1) c.push(`status = ${ids[0]}`);
     else if (ids.length) c.push(`status in (${ids.join(", ")})`);
@@ -105,68 +123,96 @@ function jqlOf(v) {
 }
 const searchPath = (jql) => `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=50&fields=${LIST_FIELDS}`;
 
-function filters() {
+/** `p:<id>` → the project id, if safe. */
+const projectOf = (x) => (typeof x === "string" && x.startsWith("p:") && PROJECT_ID_RE.test(x.slice(2)) ? x.slice(2) : null);
+
+/** The filter strip; `v`: the choices the options follow (the Status options follow the project). */
+function filters(v = values) {
   const ppl = people.map((p) => ({ id: "u:" + p.accountId, label: p.displayName, group: "People" }));
   return [
-    { id: "assignee", label: "Assignee", value: values.assignee, default: DEFAULTS.assignee, options: [{ id: "me", label: "Me" }, { id: "unassigned", label: "Unassigned" }, { id: "anyone", label: "Anyone" }, ...ppl] },
-    { id: "author", label: "Author", value: values.author, default: DEFAULTS.author, options: [{ id: "me", label: "Me" }, { id: "anyone", label: "Anyone" }, ...ppl] },
-    { id: "status", label: "Status", value: values.status, default: DEFAULTS.status, options: statusOptions(statuses, values.status) },
+    // no project known yet (the first round failed): no Project filter (the host wants two options)
+    ...(projects.length ? [{ id: "project", label: "Project", value: v.project, default: DEFAULTS.project, options: [{ id: "any", label: "Any project" }, ...projects.slice(0, MAX_OPTIONS - 1).map((p) => ({ id: "p:" + p.id, label: cut(p.name, 80), group: "Projects" }))] }] : []),
+    { id: "assignee", label: "Assignee", value: v.assignee, default: DEFAULTS.assignee, options: [{ id: "me", label: "Me" }, { id: "unassigned", label: "Unassigned" }, { id: "anyone", label: "Anyone" }, ...ppl] },
+    { id: "author", label: "Author", value: v.author, default: DEFAULTS.author, options: [{ id: "me", label: "Me" }, { id: "anyone", label: "Anyone" }, ...ppl] },
+    { id: "status", label: "Status", value: v.status, default: DEFAULTS.status, options: statusOptions(v.project) },
   ];
 }
 
+const CAT_RANK = { new: 0, indeterminate: 1, done: 2 };
+/** A status from Jira (a project's list, an issue): `{ id, name, cat }`, or null when it isn't usable. */
+function normStatus(st) {
+  if (!isObj(st) || typeof st.name !== "string" || !st.name.trim() || st.name.length > 80) return null;
+  const id = typeof st.id === "number" ? String(st.id) : st.id;
+  if (typeof id !== "string" || !STATUS_ID_RE.test(id)) return null;
+  // "No Category" (undefined) reads as To Do, as in the list (A13)
+  return { id, name: st.name.trim(), cat: catOf(st) };
+}
+/** A project's statuses: Jira's list (when it answered) and those seen on its issues. */
+const statusesOf = (pid) => [...((statusCache.get(`${site}|${pid}`) || {}).list || []), ...(seenStatuses.get(pid) || [])];
 /**
- * The Status filter's options: Open, the three categories and Any status, then the site's statuses
- * grouped under their category (To Do, In Progress, Done). Past the host's cap of 60 the statuses seen
- * on loaded issues stay first, then the site-wide ones, then by name; the chosen one is always kept.
+ * Statuses with the same name in the same category are one choice (one per workflow): its id is the
+ * lowest id (sorted as numbers, so a saved pick survives), its JQL every id. To Do, In Progress, Done order.
  */
-function statusOptions(list, chosen) {
-  const room = MAX_OPTIONS - STATUS.length;
-  let kept = list;
-  if (list.length > room) {
-    const rank = (s) => [s.id === chosen ? 0 : 1, -s.seen, s.global ? 0 : 1, s.name.toLowerCase()];
-    const cmp = (a, b) => {
-      const x = rank(a);
-      const y = rank(b);
-      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
-      return 0;
-    };
-    const keep = new Set(list.slice().sort(cmp).slice(0, room));
-    kept = list.filter((s) => keep.has(s));
+function mergedOf(list) {
+  const by = new Map();
+  for (const st of list) {
+    const k = `${st.cat}|${st.name.toLowerCase()}`;
+    const s = by.get(k) || { name: st.name, cat: st.cat, ids: [] };
+    if (!s.ids.includes(st.id)) s.ids.push(st.id);
+    by.set(k, s);
   }
-  const byCat = (c) => kept.filter((s) => s.cat === c).sort((a, b) => a.name.localeCompare(b.name));
-  return [...STATUS.map(([id, label]) => ({ id, label })), ...["new", "indeterminate", "done"].flatMap((c) => byCat(c).map((s) => ({ id: s.id, label: s.name, group: CATS[c].name })))];
+  return [...by.values()]
+    .map((s) => {
+      s.ids.sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+      return { ...s, id: s.ids[0], ids: s.ids.slice(0, 20) };
+    })
+    .sort((a, b) => CAT_RANK[a.cat] - CAT_RANK[b.cat] || a.name.localeCompare(b.name));
+}
+/** The projects whose statuses the Status filter lists with no project chosen: those on the loaded issues first, then by name. */
+function statusProjects() {
+  const first = issueProjects.map((id) => projects.find((p) => p.id === id)).filter(Boolean);
+  return [...first, ...projects.filter((p) => !issueProjects.includes(p.id))].slice(0, STATUS_PROJECTS);
 }
 
 /**
- * The site's statuses from GET /rest/api/3/status (`listed`; may be refused or missing) and those seen on
- * the loaded issues. Statuses with the same name in the same category (each team-managed project has its
- * own) are one choice: its id is `s:` + the lowest id, its JQL every id. `fresh`: a full refresh rebuilds.
+ * The Status filter's options: Open, the three categories and Any status, then, with a project chosen,
+ * its statuses under their category (To Do, In Progress, Done); with none, each project's statuses under
+ * the project's name (`ps:<project>:<status>`: picking one picks the project too). Capped at the host's 60.
  */
-function mergeStatuses(listed, issues, fresh) {
-  const by = new Map();
-  const add = (st, seen, global) => {
-    if (!isObj(st) || typeof st.name !== "string" || !st.name.trim() || st.name.length > 80) return;
-    const id = typeof st.id === "number" ? String(st.id) : st.id;
-    if (typeof id !== "string" || !STATUS_ID_RE.test(id)) return;
-    const k = st.statusCategory && st.statusCategory.key;
-    // "No Category" (undefined) reads as To Do, as in the list (A13)
-    const cat = CATS[k] ? k : "new";
-    const name = st.name.trim();
-    const key = `${cat}|${name.toLowerCase()}`;
-    const s = by.get(key) || { name, cat, ids: [], seen: 0, global: false };
-    if (!s.ids.includes(id)) s.ids.push(id);
-    s.seen += seen;
-    s.global = s.global || global;
-    by.set(key, s);
+function statusOptions(project) {
+  const fixed = STATUS.map(([id, label]) => ({ id, label }));
+  const room = MAX_OPTIONS - fixed.length;
+  const pid = projectOf(project);
+  if (pid) {
+    const own = mergedOf(statusesOf(pid)).slice(0, room);
+    return [...fixed, ...own.map((s) => ({ id: "s:" + s.id, label: s.name, group: CATS[s.cat].name }))];
+  }
+  const out = [];
+  for (const p of statusProjects()) for (const s of mergedOf(statusesOf(p.id))) if (out.length < room) out.push({ id: `ps:${p.id}:${s.id}`, label: s.name, group: cut(p.name, MAX_GROUP) });
+  return [...fixed, ...out];
+}
+
+/** Projects to filter by: the site's (≤ 50, by name) and those on loaded issues. A full refresh rebuilds. */
+function mergeProjects(listed, issues, fresh) {
+  const by = new Map(fresh ? [] : projects.map((p) => [p.id, p]));
+  const add = (p) => {
+    if (!isObj(p) || typeof p.name !== "string" || !p.name.trim()) return;
+    const id = typeof p.id === "number" ? String(p.id) : p.id;
+    if (typeof id === "string" && PROJECT_ID_RE.test(id)) by.set(id, { id, key: typeof p.key === "string" ? p.key : "", name: p.name.trim() });
   };
-  if (!fresh) for (const s of statuses) for (const id of s.ids) add({ id, name: s.name, statusCategory: { key: s.cat } }, 0, s.global);
-  for (const st of listed || []) add(st, 0, !(isObj(st) && isObj(st.scope)));
-  for (const i of issues || []) add(i.fields && i.fields.status, 1, false);
-  // ids sorted as numbers: the choice's id stays the same across refreshes (a saved pick survives)
-  statuses = [...by.values()].map((s) => {
-    s.ids.sort((a, b) => (a.length - b.length) || (a < b ? -1 : a > b ? 1 : 0));
-    return { ...s, id: "s:" + s.ids[0], ids: s.ids.slice(0, 20) };
-  });
+  for (const p of listed || []) add(p);
+  for (const i of issues || []) add(i.fields && i.fields.project);
+  projects = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 100);
+  issueProjects = [...new Set((issues || []).map((i) => i.fields && i.fields.project && String(i.fields.project.id)).filter((id) => id && PROJECT_ID_RE.test(id)))];
+  if (fresh) seenStatuses.clear();
+  for (const i of issues || []) {
+    const pid = i.fields && i.fields.project && String(i.fields.project.id);
+    const st = normStatus(i.fields && i.fields.status);
+    if (!pid || !PROJECT_ID_RE.test(pid) || !st) continue;
+    const list = seenStatuses.get(pid) || [];
+    if (!list.some((x) => x.id === st.id)) list.push(st);
+    seenStatuses.set(pid, list);
+  }
 }
 const atDefaults = () => Object.keys(DEFAULTS).every((k) => values[k] === DEFAULTS[k]);
 /**
@@ -175,12 +221,19 @@ const atDefaults = () => Object.keys(DEFAULTS).every((k) => values[k] === DEFAUL
  */
 function clean(v) {
   const out = { ...DEFAULTS };
-  const pending = (x) => (!peopleKnown && x.startsWith("u:") && ACCOUNT_RE.test(x.slice(2))) || (!statusesKnown && x.startsWith("s:") && STATUS_ID_RE.test(x.slice(2)));
-  for (const f of filters()) {
+  const chosen = projectOf(isObj(v) ? v.project : null);
+  const pending = (x) =>
+    (!peopleKnown && x.startsWith("u:") && ACCOUNT_RE.test(x.slice(2))) ||
+    (!statusesKnown && x.startsWith("p:") && PROJECT_ID_RE.test(x.slice(2))) ||
+    (x.startsWith("s:") && STATUS_ID_RE.test(x.slice(2)) && (!statusesKnown || (!!chosen && !statusCache.has(`${site}|${chosen}`))));
+  const strip = filters({ ...values, ...(isObj(v) ? v : {}) });
+  for (const f of strip) {
     const x = v && v[f.id];
     if (typeof x !== "string") continue;
     if (f.options.some((o) => o.id === x) || pending(x)) out[f.id] = x;
   }
+  // no Project filter yet (no project known): a saved project waits for the projects
+  if (!strip.some((f) => f.id === "project") && isObj(v) && typeof v.project === "string" && pending(v.project)) out.project = v.project;
   return out;
 }
 
@@ -320,7 +373,10 @@ async function refresh(full, again = false) {
     await show({ ...last, busy: true });
     const { jql, bounded } = jqlOf(values);
     const from = site;
-    const [mine, listed, found] = await Promise.all([all ? get("/rest/api/3/myself") : null, all ? get("/rest/api/3/users/search?maxResults=100") : null, get(searchPath(jql))]);
+    // people and projects are reused for ten minutes per site (a key change, a return to the site): the app allows 60 requests a minute
+    const uc = peopleCache.get(site);
+    const askPeople = all && (again || !uc || Date.now() - uc.at > STATUS_TTL);
+    const [mine, listed, found] = await Promise.all([all ? get("/rest/api/3/myself") : null, askPeople ? get("/rest/api/3/users/search?maxResults=100") : null, get(searchPath(jql))]);
     // the site changed meanwhile (a ticket opened after Replace…): these answers are the old site's, so they
     // are dropped and the list is fetched again from the new one (impl review N4)
     if (site !== from) return void (queued = { full: true, again });
@@ -334,28 +390,43 @@ async function refresh(full, again = false) {
     }
     const m = messageOf(found, "search");
     if (m) return void (await show(withFilters(m)));
-    // the site's statuses, once the site has answered (a failing round costs no extra request against the
-    // app's 60 a minute): on start, a new site and the Refresh command; a key change reuses them (statusCache)
-    const cached = statusCache.get(from);
-    const sts = all && (again || !cached || Date.now() - cached.at > STATUS_TTL) ? await get("/rest/api/3/status") : null;
+    // the projects, once the site has answered (a failing round costs no extra request against the app's
+    // 60 a minute), one request at a time after the search: on start, a new site and the Refresh command
+    const pc = projectCache.get(from);
+    const fresh = all && (again || !pc || Date.now() - pc.at > STATUS_TTL);
+    const pr = fresh ? await get("/rest/api/3/project/search?maxResults=50&orderBy=name") : null;
     if (site !== from) return void (queued = { full: true, again });
     if (asked !== JSON.stringify(values) && queued) return void (queued = { full: true, again });
     const issues = (Array.isArray(found.body.issues) ? found.body.issues : []).filter((i) => i && typeof i.key === "string" && KEY_RE.test(i.key) && i.fields && typeof i.fields === "object");
     // users/search may be refused (no "Browse users and groups"): people then come from the issues, silently
     const ok = listed && !listed.fail && listed.res.status === 200 && Array.isArray(listed.body);
-    mergePeople(ok ? listed.body : [], issues, all);
+    if (ok) peopleCache.set(from, { at: Date.now(), list: listed.body.slice(0, 200) });
+    mergePeople(ok ? listed.body : !askPeople && uc ? uc.list : [], issues, all);
     if (all) peopleKnown = true;
-    // the statuses too: if Jira refuses the list, the choices come from the issues (and a saved one not seen falls back)
-    const stOk = sts && !sts.fail && sts.res.status === 200 && Array.isArray(sts.body);
-    if (stOk) statusCache.set(from, { at: Date.now(), list: sts.body.slice(0, 2000) });
-    mergeStatuses(stOk ? sts.body : cached ? cached.list : [], issues, all);
+    // projects/search may be refused or empty: the projects then come from the issues
+    const prOk = pr && !pr.fail && pr.res.status === 200 && isObj(pr.body) && Array.isArray(pr.body.values);
+    if (prOk) projectCache.set(from, { at: Date.now(), list: pr.body.values.slice(0, 50) });
+    mergeProjects(prOk ? pr.body.values.slice(0, 50) : pc && !fresh ? pc.list : [], issues, all);
+    // the statuses: the chosen project's, else the first projects' (STATUS_PROJECTS), each cached ten minutes
+    const chosen = projectOf(values.project);
+    for (const pid of chosen ? [chosen] : statusProjects().map((p) => p.id)) {
+      const c = statusCache.get(`${from}|${pid}`);
+      if (c && !(all && again) && Date.now() - c.at <= STATUS_TTL) continue;
+      const r = await get(`/rest/api/3/project/${pid}/statuses`);
+      if (site !== from) return void (queued = { full: true, again });
+      // a list per issue type, each with its statuses; if Jira refuses, the statuses seen on the issues stand in
+      const ok = r && !r.fail && r.res.status === 200 && Array.isArray(r.body);
+      const list = ok ? r.body.slice(0, 50).flatMap((t) => (isObj(t) && Array.isArray(t.statuses) ? t.statuses.slice(0, 100) : [])).map(normStatus).filter(Boolean) : null;
+      statusCache.set(`${from}|${pid}`, { at: Date.now(), list: list && [...new Map(list.map((x) => [x.id, x])).values()] });
+    }
+    if (asked !== JSON.stringify(values) && queued) return void (queued = { full: true, again });
     if (all) statusesKnown = true;
     const before = JSON.stringify(values);
     values = clean(values);
     for (const i of issues) known.set(i.key, { ...(known.get(i.key) || {}), key: i.key, summary: i.fields.summary || "", url: browse(i.key) });
     // a choice fell back: these rows were fetched with the old one, so fetch again before showing any
     if (before !== JSON.stringify(values)) return void (queued = { full: false });
-    if (!issues.length) await show({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is to do or in progress." } : { title: "No issues match these filters", description: "Try another person or status.", action: "@resetFilters" } });
+    if (!issues.length) await show({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is to do or in progress." } : { title: "No issues match these filters", description: "Try another project, person or status.", action: "@resetFilters" } });
     else await show({ filters: filters(), rows: rowsOf(issues, typeof found.body.nextPageToken === "string" && !!found.body.nextPageToken, bounded) });
   } catch (e) {
     // never leave the view busy with Refresh off
@@ -712,13 +783,24 @@ rae.commands.register("thread", async (arg) => {
   }
 });
 
+/** A status under a project's name picks the project too; another project drops a status of the old one. */
+function picked(v) {
+  if (!isObj(v)) return v;
+  const ps = typeof v.status === "string" ? /^ps:([0-9]{1,18}):([0-9]{1,18})$/.exec(v.status) : null;
+  if (ps) return { ...v, project: "p:" + ps[1], status: "s:" + ps[2] };
+  if (v.project !== values.project && typeof v.status === "string" && v.status.startsWith("s:")) return { ...v, status: DEFAULTS.status };
+  return v;
+}
+
 rae.views.onFilter(VIEW, (v) => {
-  values = clean(v);
+  values = clean(picked(v));
   void refresh(false);
 });
 rae.views.onOpen(VIEW, (row) => open(row));
 
 (async () => {
-  values = clean(await rae.views.filters(VIEW));
+  const saved = await rae.views.filters(VIEW);
+  // the saved choices as they were: a saved status belongs to the saved project
+  values = clean(isObj(saved) && typeof saved.status === "string" && saved.status.startsWith("ps:") ? picked(saved) : saved);
   await refresh(true);
 })();

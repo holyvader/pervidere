@@ -194,10 +194,8 @@ span.rae-allch__crumb:hover { text-decoration: none; }
 .rae-allch__diagram .rae-icon-btn, .rae-allch__diagram .rae-contains, .rae-allch__diagram .rae-node-actions { display: none !important; }
 /* drawn for context, not changed */
 .rae-allch__diagram .react-flow__node.rae-allch__context { opacity: 0.5; }
-/* the pick: its cards stand out, everything else steps back */
-.rae-allch__diagram .react-flow__node { transition: opacity 160ms ease; }
-.rae-allch__diagram .react-flow__node.rae-allch__blur { opacity: 0.25; }
-.rae-allch__diagram .react-flow__node.rae-allch__focus { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 2px; border-radius: 8px; }
+/* the pick is selected as on the main diagram (.rae-canvas[data-selection], canvas.css): the rest fades */
+.rae-allch__diagram.rae-canvas { height: auto; }
 .rae-allch .rae-rtree__row[data-focus] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 16%, transparent); }
 .rae-allch__section { padding: 14px 12px 4px; font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--chakra-colors-fg-subtle); }
 /* what the change removed: under the trees, in a corner of the diagram */
@@ -220,7 +218,9 @@ span.rae-allch__crumb:hover { text-decoration: none; }
 .rae-allch__diagram .react-flow__node-card { cursor: pointer; }
 
 /* Show all changes → Code (ChangesCode.tsx): each file's diff in its own rounded box */
-.rae-allch__code { padding: 12px 14px 24px; display: flex; flex-direction: column; gap: 14px; }
+/* no top padding: a sticky header sticks inside the padding, and lines would scroll by above it */
+.rae-allch__code { padding: 0 14px 24px; display: flex; flex-direction: column; gap: 14px; }
+.rae-allch__file:first-child { margin-top: 12px; }
 .rae-allch__file { flex-shrink: 0; border: 1px solid var(--chakra-colors-border); border-radius: 10px; overflow: clip; background: var(--chakra-colors-bg-panel, var(--chakra-colors-bg)); }
 .rae-allch__file-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; background: var(--chakra-colors-bg-subtle); border-bottom: 1px solid var(--chakra-colors-border); position: sticky; top: 0; z-index: 1; }
 .rae-allch__file-head:hover { background: var(--chakra-colors-bg-muted); }
@@ -240,3 +240,7 @@ span.rae-allch__crumb:hover { text-decoration: none; }
 /* the box has the border and the corners: the diff inside fills it and grows with it (the list scrolls) */
 .rae-cdiff.rae-allch__file-code { border: 0; border-radius: 0; max-height: none; overflow-x: auto; overflow-y: visible; }
 .rae-scm__ref { display: block; text-box: trim-both cap alphabetic; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-family: var(--chakra-fonts-mono); }
+/* Call tree: each changed element's tree apart from the next, not one block */
+.rae-allch .rae-calls__row[data-root]:not(:first-child) { margin-top: 32px; }
+.rae-rtree__row[data-change="removed"] .rae-rtree__name { font-weight: 400; }
+.rae-allch .rae-calls__row[data-root]:not(:first-child)::before { content: ""; position: absolute; left: 8px; right: 8px; top: -16px; border-top: 1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border)); }

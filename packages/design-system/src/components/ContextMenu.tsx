@@ -1,6 +1,6 @@
 import { Box, Menu, Portal, Text } from "@chakra-ui/react";
 import { ChevronRight } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 
 export type MenuEntry =
   | {
@@ -24,10 +24,12 @@ export interface ContextMenuProps {
   entries: MenuEntry[];
   /** Optional header above the entries. */
   title?: ReactNode;
+  /** Where it's rendered: inside a modal dialog, the dialog (outside it, the dialog's layer would take the pointer away). */
+  container?: RefObject<HTMLElement | null>;
 }
 
 /** A right-click menu at a point, with nested submenus. One instance serves the whole canvas. */
-export function ContextMenu({ at, onClose, entries, title }: ContextMenuProps) {
+export function ContextMenu({ at, onClose, entries, title, container }: ContextMenuProps) {
   // a click into a frame (Live preview's page) never reaches this document as an outside click; the
   // window losing focus to it, or to another app, closes the menu too
   const close = useRef(onClose);
@@ -53,7 +55,7 @@ export function ContextMenu({ at, onClose, entries, title }: ContextMenuProps) {
       lazyMount
       unmountOnExit
     >
-      <Portal>
+      <Portal container={container}>
         <Menu.Positioner>
           <Menu.Content minW="64" maxW="sm" rounded="l3" shadow="popover">
             {title && (

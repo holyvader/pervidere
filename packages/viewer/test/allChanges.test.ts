@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { GitStatusFile } from "@rae/schema";
 import type { StackNode } from "../src/graph/renderStack.ts";
-import { type ChangesHistory, goBackIn, goForwardIn, groupSharedLayouts, pickOrder, pushPlace, stepPick, wasUsedIn } from "../src/lib/allChanges.ts";
+import { type ChangesHistory, goBackIn, goForwardIn, groupSharedLayouts, pickOrder, pushPlace, stepPick, wasRenderedIn, wasUsedIn } from "../src/lib/allChanges.ts";
 import type { ChangedElement } from "../src/lib/changedElements.ts";
 
 const file = (path: string): GitStatusFile => ({ path, status: "modified", additions: 1, deletions: 0 }) as GitStatusFile;
@@ -77,4 +77,14 @@ test("where a removed declaration was used: changed files that named it then and
     ["still.tsx", "<Chart />"],
   ]);
   expect(wasUsedIn("Chart", "Chart.tsx", before, now)).toEqual(["page.tsx"]);
+});
+
+test("where a removed component was rendered: files that had `<Name` and no longer do, its own file included", () => {
+  const before = new Map([
+    ["page.tsx", "const Chart = dynamic(() => import('./Chart')); <Chart points={[1]} />"],
+    ["Chart.tsx", "export default function Chart() {}"],
+    ["other.tsx", "<ChartLegend />"],
+  ]);
+  const now = new Map([["page.tsx", "<Stats />"], ["other.tsx", "<ChartLegend />"]]);
+  expect(wasRenderedIn("Chart", before, now)).toEqual(["page.tsx"]);
 });

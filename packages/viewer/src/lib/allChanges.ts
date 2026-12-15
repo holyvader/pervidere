@@ -107,3 +107,9 @@ export function wasUsedIn(name: string, from: string, before: Map<string, string
   const word = new RegExp(`(^|[^\\w$])${name.replace(/\$/g, "\\$")}([^\\w$]|$)`);
   return [...before].filter(([path, text]) => path !== from && word.test(text) && !word.test(now.get(path) ?? "")).map(([path]) => path);
 }
+
+/** Files whose old text rendered `<Name …` and whose text now doesn't (the removed component's own file included). */
+export function wasRenderedIn(name: string, before: Map<string, string>, now: Map<string, string>): string[] {
+  const tag = new RegExp(`<${name.replace(/\$/g, "\\$")}(?=[\\s/>.])`);
+  return [...before].filter(([path, text]) => tag.test(text) && !tag.test(now.get(path) ?? "")).map(([path]) => path);
+}

@@ -1099,12 +1099,12 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, onOp
 const CALL_OPEN_DEPTH = 2;
 
 /** Who renders a component (elements, not files), and how many components it renders. */
-function rendersOf(snapshot: Snapshot, index: GraphIndex, id: string): { by: string[]; renders: number } {
+function rendersOf(snapshot: Snapshot, index: GraphIndex, id: string): { by: string[]; renders: string[] } {
   const by = new Set<string>();
   for (const e of index.in.get(id) ?? []) if (e.kind === "renders" && e.from !== id && snapshot.nodes[e.from] && snapshot.nodes[e.from]!.kind !== "module") by.add(e.from);
   const out = new Set<string>();
   for (const e of index.out.get(id) ?? []) if (e.kind === "renders" && snapshot.nodes[e.to]?.kind === "component") out.add(e.to);
-  return { by: [...by], renders: out.size };
+  return { by: [...by], renders: [...out] };
 }
 
 function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen, onOpenRemoved }: TreeViewProps) {
@@ -1145,6 +1145,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         aria-expanded={branch ? open : undefined}
         tabIndex={0}
         className="rae-rtree__row rae-calls__row"
+        data-root={depth === 0 || undefined}
         data-change={extra?.change}
         data-focus={(depth === 0 && extra?.id && focus?.has(extra.id)) || undefined}
         data-opens={opens ? "" : undefined}
@@ -1269,7 +1270,8 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
     const open = row(
       key,
       0,
-      true,
+      // nothing under it: no chevron
+      tree.rows.length > 0 || callers.length > 0 || !!rendering?.by.length || !!rendering?.renders.length,
       <>
         {kindIcon(n)}
         <span className="rae-calls__name" data-change={change}>
@@ -1278,7 +1280,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         <ChangeMark change={change} />
         <span className="rae-calls__dim">
           {n.filePath} · calls {tree.rows.length} · called by {callers.length}
-          {rendering && ` · renders ${rendering.renders} · rendered by ${rendering.by.length}`}
+          {rendering && ` · renders ${rendering.renders.length} · rendered by ${rendering.by.length}`}
         </span>
       </>,
       { change, title: n.filePath, id: n.id },
@@ -1308,28 +1310,32 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           );
         });
     }
-    if (rendering?.by.length) {
-      const rk = `${key}.renderers`;
-      const rOpen = row(rk, 1, true, <span className="rae-allch__dim">rendered by {rendering.by.length}</span>);
-      if (rOpen)
-        rendering.by.forEach((c, j) => {
-          const cn = snapshot.nodes[c];
-          const cc = changes.get(c);
-          row(
-            `${rk}.${j}`,
-            2,
-            false,
-            <>
-              {kindIcon(cn)}
-              <span className="rae-calls__name" data-change={cc}>
-                {label(cn, c)}
-              </span>
-              <ChangeMark change={cc} />
-              <span className="rae-calls__dim">{cn?.filePath.split("/").pop()}</span>
-            </>,
-            { change: cc, title: cn?.filePath, id: c },
-          );
-        });
+    const list = (k: string, title: string, ids: string[]) => {
+      if (!ids.length) return;
+      const lk = `${key}.${k}`;
+      if (!row(lk, 1, true, <span className="rae-allch__dim">{title}</span>)) return;
+      ids.forEach((c, j) => {
+        const cn = snapshot.nodes[c];
+        const cc = changes.get(c);
+        row(
+          `${lk}.${j}`,
+          2,
+          false,
+          <>
+            {kindIcon(cn)}
+            <span className="rae-calls__name" data-change={cc}>
+              {label(cn, c)}
+            </span>
+            <ChangeMark change={cc} />
+            <span className="rae-calls__dim">{cn?.filePath.split("/").pop()}</span>
+          </>,
+          { change: cc, title: cn?.filePath, id: c },
+        );
+      });
+    };
+    if (rendering) {
+      list("renders", `renders ${rendering.renders.length}`, rendering.renders);
+      list("renderers", `rendered by ${rendering.by.length}`, rendering.by);
     }
   });
   return (

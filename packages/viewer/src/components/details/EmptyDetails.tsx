@@ -7,6 +7,10 @@ import { DetailsStrip } from "../DetailsStrip.tsx";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { isMac } from "../../lib/keymap.ts";
+import { openElementMenu } from "../menus/elementMenuHost.ts";
+import { openMenu } from "../menus/menuHost.ts";
+import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
+import { groups } from "../menus/elementMenu.tsx";
 
 /**
  * The details panel with no one element to show: nothing selected, or several on the diagram. It
@@ -24,6 +28,10 @@ export function EmptyDetails({ ids }: { ids: string[] }) {
   const debugging = usePreviewDebug((s) => s.on && !!s.bridge);
   return (
     <Panel
+      onContextMenu={(e) =>
+        !isEditable(e.target) &&
+        openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), [{ type: "item", value: "min", label: "Minimize details", onSelect: () => setDetailsOpen(false) }]))
+      }
       resize={{ width: sidebarWidth, onWidthChange: setSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
       collapse={{ collapsed: !detailsOpen, strip: <DetailsStrip name={nodes.length ? `${nodes.length} selected` : "Details"} tile={null} /> }}
     >
@@ -51,6 +59,7 @@ export function EmptyDetails({ ids }: { ids: string[] }) {
                 textAlign="left"
                 _hover={{ bg: "bg.subtle" }}
                 onClick={() => inspect(n.id)}
+                onContextMenu={(e) => openElementMenu(e, n.id)}
                 title={`Show the details of ${displayName(n)}`}
               >
                 <KindTile kind={n.kind} size={18}>

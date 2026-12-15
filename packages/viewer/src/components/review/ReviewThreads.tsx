@@ -6,6 +6,9 @@ import { openRequestPage } from "../../lib/openPage.ts";
 import { ago, useReview } from "../../lib/review.ts";
 import { useExplorer } from "../../store.ts";
 import "./review.css";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /** Long comments are cut here; the rest is on the host's page. */
 const BODY_MAX = 700;
@@ -41,7 +44,32 @@ export function ReviewThreadView({ thread: t, where, actions, flash }: { thread:
     }
   };
   return (
-    <article className="rae-thread" data-resolved={t.resolved || undefined} data-flash={flash || undefined} data-thread={t.id}>
+    <article
+      className="rae-thread"
+      data-resolved={t.resolved || undefined}
+      data-flash={flash || undefined}
+      data-thread={t.id}
+      onContextMenu={(e) => {
+        if (isEditable(e.target)) return;
+        const text = selectedTextAt(e.target);
+        const body = t.comments.map((c) => `${c.author ?? "someone"}: ${c.body}`).join("\n\n");
+        openMenu(e, () =>
+          groups(
+            selectionGroup(text),
+            actions ? [
+              { type: "item", value: "reply", label: "Reply", disabled: replying, onSelect: () => setReplying(true) },
+              { type: "item", value: "resolve", label: t.resolved ? "Unresolve" : "Resolve", disabled: !!busy, onSelect: () => void act("resolve", () => actions.resolve(t, !t.resolved)) },
+            ] : [],
+            [
+              { type: "item", value: "copy-thread", label: "Copy comments", onSelect: () => copyText(body, "the comments") },
+              ...(t.path ? [{ type: "item" as const, value: "copy-where", label: "Copy path:line", onSelect: () => copyText(`${t.path}${t.line ? `:${t.line}` : ""}`, "path and line") }] : []),
+              ...(link ? [{ type: "item" as const, value: "copy-link", label: "Copy link", onSelect: () => copyText(link, "the link") }] : []),
+            ],
+            link ? [{ type: "item", value: "open-host", label: `Open on ${hostName(link)}`, onSelect: () => void openRequestPage(link).catch((er: Error) => useExplorer.getState().notify(er.message)) }] : [],
+          ),
+        );
+      }}
+    >
       <header className="rae-thread__head">
         {where && (
           <span className="rae-thread__where">

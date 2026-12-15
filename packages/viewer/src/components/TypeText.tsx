@@ -8,6 +8,7 @@ import { useExplorer } from "../store.ts";
 import { useCodeColumns } from "../lib/useColumns.ts";
 import { CodeLines, DefinitionCode, TypeCode } from "./Code.tsx";
 import { plural } from "../lib/text.ts";
+import { openElementMenu } from "./menus/elementMenuHost.ts";
 
 /** Lines of a definition shown in a tooltip before "…". */
 const PREVIEW_LINES = 24;
@@ -109,6 +110,7 @@ export function TypeText({ text, owner, block, flat, optional, onLink }: { text:
           add(target);
         }}
         onKeyDown={(e) => e.key === "Enter" && add(target)}
+        onContextMenu={(e) => openElementMenu(e, target.id)}
       >
         {t.t}
       </span>

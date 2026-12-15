@@ -1,5 +1,8 @@
 import { IconChevronDown, IconChevronRight } from "@rae/design-system/icons";
+import type { MenuEntry } from "@rae/design-system";
 import type { ReactNode } from "react";
+import { groups } from "../menus/elementMenu.tsx";
+import { menuOn } from "../menus/menuHost.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import "./explorer.css";
 
@@ -8,11 +11,13 @@ import "./explorer.css";
  * (chevron, title in capitals, its actions on hover), then its content. Open sections share the
  * height by `grow`; a closed one is only its header. Whether it's open is kept (`rae.explorer.<id>`).
  */
-export function ExplorerSection({ id, title, grow = 1, defaultOpen = true, actions, children }: { id: string; title: ReactNode; grow?: number; defaultOpen?: boolean; actions?: ReactNode; children: ReactNode }) {
+export function ExplorerSection({ id, title, grow = 1, defaultOpen = true, actions, menu, children }: { id: string; title: ReactNode; grow?: number; defaultOpen?: boolean; actions?: ReactNode; menu?: () => MenuEntry[]; children: ReactNode }) {
   const [open, setOpen] = usePersistentState(`rae.explorer.${id}`, defaultOpen);
+  // the header's right-click: fold, then the section's own actions
+  const headMenu = menuOn(() => groups([{ type: "item", value: "fold", label: open ? "Collapse section" : "Expand section", onSelect: () => setOpen(!open) }], menu?.()), typeof title === "string" ? title : undefined);
   return (
     <section className="rae-xsection" data-open={open || undefined} style={open ? { flexGrow: grow } : undefined} aria-label={typeof title === "string" ? title : undefined}>
-      <div className="rae-xsection__head">
+      <div className="rae-xsection__head" onContextMenu={headMenu}>
         <button type="button" className="rae-xsection__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <IconChevronDown size={14} aria-hidden /> : <IconChevronRight size={14} aria-hidden />}
           <span className="rae-xsection__title">{title}</span>

@@ -61,6 +61,7 @@ import "./lib/threads.ts";
 import "./lib/aiSettings.ts";
 import { onMenuKey } from "./lib/menuKey.ts";
 import { ElementMenuHost } from "./components/menus/ElementMenuHost.tsx";
+import { MenuHost } from "./components/menus/MenuHost.tsx";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./components/errors/recovery.ts";
 
@@ -486,6 +487,7 @@ export function App() {
       </ErrorBoundary>
       <ImpactModal />
       <ElementMenuHost />
+      <MenuHost />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />
       {/* ⌘P / ⌘T / ⌘⇧O / ⌃G in every view, and the title bar's command center */}

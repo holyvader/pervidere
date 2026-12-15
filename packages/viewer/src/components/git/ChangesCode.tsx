@@ -12,6 +12,9 @@ import { type NodeDiff, useColoured } from "../../lib/nodeDiff.ts";
 import { plural } from "../../lib/text.ts";
 import { InlineRow } from "../DiffCode.tsx";
 import "../nodeDiff.css";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*
  * Show all changes → Code: the changed files' diffs, read only, each file in its own rounded box
@@ -443,7 +446,25 @@ function DraftView({ draft: d, review, flash }: { draft: DraftComment; review: C
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(d.body);
   return (
-    <article className="rae-thread" data-draft="" data-flash={flash || undefined} data-thread={d.id}>
+    <article
+      className="rae-thread"
+      data-draft=""
+      data-flash={flash || undefined}
+      data-thread={d.id}
+      onContextMenu={(e) => {
+        if (isEditable(e.target)) return;
+        openMenu(e, () =>
+          groups(
+            selectionGroup(selectedTextAt(e.target)),
+            [
+              { type: "item", value: "edit", label: "Edit", disabled: editing, onSelect: () => setEditing(true) },
+              { type: "item", value: "copy", label: "Copy comment", onSelect: () => copyText(d.body, "the comment") },
+            ],
+            [{ type: "item", value: "delete", label: "Delete draft", onSelect: () => review.removeDraft(d.id) }],
+          ),
+        );
+      }}
+    >
       <header className="rae-thread__head">
         <span className="rae-thread__state" data-state={d.fromClaude ? "claude" : "draft"}>
           {d.fromClaude ? "Claude's suggestion" : "Pending"}

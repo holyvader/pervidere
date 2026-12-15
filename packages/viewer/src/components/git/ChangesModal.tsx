@@ -38,6 +38,8 @@ import { ComparePreview } from "./ComparePreview.tsx";
 import { staticPageOf } from "../../lib/comparePreview.ts";
 import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
 import { ReviewPanel } from "./ReviewPanel.tsx";
+import { type ChangesMenuContext, changesMenuAt, goneKey } from "./changesMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 import { ReviewPopover } from "../review/ReviewThreads.tsx";
 import { addDraft, type DraftComment, loadDrafts, loadReview, removeDraft, reviewKey, updateDraft, useDrafts, useReview, writeReview } from "../../lib/review.ts";
 import "../canvas.css";
@@ -530,6 +532,25 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     />
   );
   const root = useRef<HTMLDivElement>(null);
+  const changedPaths = useMemo(() => new Set(files.map((f) => f.path)), [files]);
+  const menuCtx: ChangesMenuContext = {
+    snapshot,
+    scope,
+    view,
+    views: CHANGE_VIEWS.filter(([value]) => value !== "preview" || !!comparison).map(([value, of]) => {
+      const v = VIEWS.find((x) => x.value === of)!;
+      return { value, label: v.label, icon: v.icon };
+    }),
+    pick: setScope,
+    showIn: (id, v) => (fileOfChange.has(id) ? showIn(id, v) : snapshot.nodes[id]?.filePath && go({ scope: { kind: "el", id, path: snapshot.nodes[id]!.filePath }, view: v })),
+    go,
+    back: history.i > 0 ? back : undefined,
+    forward: history.i < history.stack.length - 1 ? forward : undefined,
+    allFiles,
+    setAllFiles,
+    worktree: !comparison,
+    changed: changedPaths,
+  };
   return (
     // the dialog is a portal: React would bubble its events on to the side panel that opened it
     // (the file tree's own right-click menu, its keys); they end here
@@ -542,7 +563,10 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
       }}
       onContextMenu={(e) => {
         e.stopPropagation();
-        if (!e.defaultPrevented && !isTyping(e.target)) e.preventDefault();
+        if (e.defaultPrevented || isTyping(e.target)) return;
+        const { entries, title } = changesMenuAt(e.target, menuCtx);
+        if (entries.length) openMenu(e, entries, title);
+        else e.preventDefault();
       }}
     >
       <aside className="rae-allch__side" aria-label="Changed files" style={{ width: side }}>
@@ -640,7 +664,7 @@ function Crumbs({ snapshot, scope, element, onScope }: { snapshot: Snapshot; sco
   const dirs = scope.kind === "all" ? [] : dirName(scope.path).split("/").filter(Boolean);
   return (
     <nav className="rae-allch__crumbs" aria-label="What the views show">
-      <button type="button" className="rae-allch__crumb" data-last={scope.kind === "all" || undefined} onClick={() => onScope({ kind: "all" })}>
+      <button type="button" className="rae-allch__crumb" data-m-all="" data-last={scope.kind === "all" || undefined} onClick={() => onScope({ kind: "all" })}>
         All changes
       </button>
       {scope.kind !== "all" && (
@@ -648,17 +672,17 @@ function Crumbs({ snapshot, scope, element, onScope }: { snapshot: Snapshot; sco
           {dirs.map((d, i) => (
             <Fragment key={i}>
               <span className="rae-allch__sep">›</span>
-              <span className="rae-allch__crumb-dir">{d}</span>
+              <span className="rae-allch__crumb-dir" data-m-dir={dirs.slice(0, i + 1).join("/")}>{d}</span>
             </Fragment>
           ))}
           <span className="rae-allch__sep">›</span>
-          <button type="button" className="rae-allch__crumb" data-last={scope.kind === "file" || undefined} onClick={() => onScope({ kind: "file", path: scope.path })}>
+          <button type="button" className="rae-allch__crumb" data-m-file={scope.path} data-last={scope.kind === "file" || undefined} onClick={() => onScope({ kind: "file", path: scope.path })}>
             {baseName(scope.path)}
           </button>
           {scope.kind === "el" && (
             <>
               <span className="rae-allch__sep">›</span>
-              <span className="rae-allch__crumb" data-last>
+              <span className="rae-allch__crumb" data-last data-m-el={scope.id}>
                 {element ? displayName(element) : snapshot.nodes[scope.id]?.name}
               </span>
             </>
@@ -666,7 +690,7 @@ function Crumbs({ snapshot, scope, element, onScope }: { snapshot: Snapshot; sco
           {scope.kind === "gone" && (
             <>
               <span className="rae-allch__sep">›</span>
-              <span className="rae-allch__crumb" data-last data-gone>
+              <span className="rae-allch__crumb" data-last data-gone data-m-gone={goneKey(scope)}>
                 {scope.name}
               </span>
             </>
@@ -767,7 +791,7 @@ function ChangedFilesTree({
       </button>
       {folders.map(([dir, of]) => (
         <div key={dir} role="group" aria-label={dir || "project root"}>
-          <div className="rae-scm__group rae-allch__folder" title={dir || "The project's root folder"}>
+          <div className="rae-scm__group rae-allch__folder" data-m-dir={dir} title={dir || "The project's root folder"}>
             <FolderLabel dir={dir} />
           </div>
           {of.map((lf) => {
@@ -803,6 +827,7 @@ function ChangedFilesTree({
                   data-inview={(inView === f.path && !on) || undefined}
                   className="rae-tree__row rae-allch__row"
                   data-gone={deleted || undefined}
+                  data-m-file={f.path}
                   title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · ${STATUS_WORD[f.status]}${unscanned ? " · not scanned: shown in Code" : ""}`}
                   onClick={(e) => onScope(on && e.detail > 0 ? { kind: "all" } : { kind: "file", path: f.path })}
                   onKeyDown={(e) => {
@@ -845,6 +870,7 @@ function ChangedFilesTree({
                         aria-selected={elOn}
                         data-on={elOn || undefined}
                         className="rae-tree__row rae-scm__el rae-allch__row"
+                        data-m-el={e.node.id}
                         title={`${e.node.name} · ${e.change} · line ${e.line}`}
                         onClick={(ev) => onScope(elOn && ev.detail > 0 ? { kind: "all" } : { kind: "el", id: e.node.id, path: f.path })}
                       >
@@ -869,6 +895,7 @@ function ChangedFilesTree({
                         aria-selected={rOn}
                         data-on={rOn || undefined}
                         data-gone
+                        data-m-gone={goneKey({ path: f.path, name: r.name, line: r.line })}
                         className="rae-tree__row rae-scm__el rae-allch__row"
                         title={`${r.name} · removed (was line ${r.line})${r.usedIn.length ? ` · was used in ${r.usedIn.join(", ")}` : ""}`}
                         onClick={() => onScope({ kind: "gone", path: f.path, name: r.name, line: r.line })}
@@ -912,6 +939,7 @@ function UnchangedFile({ snapshot, path, scope, open, inView, onFlip, onScope }:
         data-on={on || undefined}
         data-inview={(inView && !on) || undefined}
         data-unchanged=""
+        data-m-file={path}
         className="rae-tree__row rae-allch__row"
         title={`${path} · unchanged`}
         onClick={(e) => onScope(on && e.detail > 0 ? { kind: "all" } : { kind: "file", path })}
@@ -946,6 +974,7 @@ function UnchangedFile({ snapshot, path, scope, open, inView, onFlip, onScope }:
               aria-selected={elOn}
               data-on={elOn || undefined}
               data-unchanged=""
+              data-m-el={n.id}
               className="rae-tree__row rae-scm__el rae-allch__row"
               title={`${n.name} · unchanged · line ${n.loc!.line}`}
               onClick={(ev) => onScope(elOn && ev.detail > 0 ? { kind: "all" } : { kind: "el", id: n.id, path })}
@@ -967,7 +996,7 @@ function RemovedList({ removed, onOpen, compact }: { removed: RemovedHere[]; onO
   const rows = (
     <div role="list" aria-label="Removed">
       {removed.map((r) => (
-        <button key={`${r.path}:${r.name}`} type="button" role="listitem" className="rae-allch__removed-row" title={`${r.path}, line ${r.line} (before the change): show its diff`} onClick={() => onOpen(r)}>
+        <button key={`${r.path}:${r.name}`} type="button" role="listitem" data-m-gone={goneKey(r)} className="rae-allch__removed-row" title={`${r.path}, line ${r.line} (before the change): show its diff`} onClick={() => onOpen(r)}>
           <span className="rae-stack__change" data-change="removed">
             D
           </span>
@@ -1415,6 +1444,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
           tabIndex={0}
           className="rae-rtree__row"
           data-change="removed"
+          data-m-gone={goneKey(gone)}
           data-opens=""
           data-focus={on || undefined}
           style={{ paddingLeft: 8 + depth * 18 }}
@@ -1448,6 +1478,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
         aria-expanded={branch ? isOpen : undefined}
         tabIndex={0}
         className="rae-rtree__row"
+        data-m-el={el ? n.id : undefined}
         data-kind={el?.kind}
         data-change={change}
         data-dim={!ids.has(n.id) || undefined}
@@ -1556,6 +1587,8 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         aria-expanded={branch ? open : undefined}
         tabIndex={0}
         className="rae-rtree__row rae-calls__row"
+        data-m-el={extra?.id}
+        data-m-copy={extra?.id ? undefined : ""}
         data-root={depth === 0 || undefined}
         data-change={extra?.change}
         data-focus={(depth === 0 && extra?.id && focus?.has(extra.id)) || undefined}

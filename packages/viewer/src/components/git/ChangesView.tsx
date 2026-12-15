@@ -1,9 +1,9 @@
-import { ActionIconButton, SegmentedControl, Spinner } from "@rae/design-system";
-import { IconChevronDown, IconChevronRight, IconFile, IconOpen, IconRescan, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
+import { ActionIconButton, type MenuEntry, SegmentedControl, Spinner } from "@rae/design-system";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCopy, IconFile, IconOpen, IconRescan, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
 import type { GitStatusFile, Snapshot } from "@rae/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { revertFile, revertFiles } from "../../lib/api.ts";
-import { type ChangedElement, type ChangedLines, changedDeclarations, loadFileLines } from "../../lib/changedElements.ts";
+import { type ChangedElement, type ChangedLines, changedDeclarations, fileNodeOf, loadFileLines } from "../../lib/changedElements.ts";
 import { openCode, setTabDiff, useCodeEditor } from "../../lib/codeEditor.ts";
 import { type Against, openDiff, refreshGitStatus, setAgainst, useGitStatus } from "../../lib/gitStatus.ts";
 import { useExplorer } from "../../store.ts";
@@ -11,6 +11,10 @@ import { ExplorerSection } from "../explorer/ExplorerSection.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import { CompareSideView } from "./GitControls.tsx";
+import { useAgent } from "../../lib/agent.ts";
+import { copyText, elementMenu, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
+import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 import "./git.css";
 
 /*
@@ -55,6 +59,10 @@ export function ChangesView() {
       <ExplorerSection
         id="changes"
         title={files.length ? `Changes · ${files.length}` : "Changes"}
+        menu={() => [
+          { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, disabled: !files.length, onSelect: openAllChanges },
+          { type: "item", value: "refresh", label: "Refresh", icon: <IconRescan size={I} />, onSelect: () => void refreshGitStatus() },
+        ]}
         grow={3}
         actions={
           <>
@@ -102,7 +110,17 @@ export function ChangesView() {
                 if (!of.length) return null;
                 return (
                   <div key={g.title} role="group" aria-label={g.title}>
-                    <div className="rae-scm__group">
+                    <div
+                      className="rae-scm__group"
+                      onContextMenu={(e) =>
+                        openMenu(e, [
+                          { type: "item", value: "tick", label: `Tick these ${of.length}`, onSelect: () => setPicked((p) => new Set([...p, ...of.map((f) => f.path)])) },
+                          { type: "item", value: "untick", label: "Untick these", onSelect: () => setPicked((p) => new Set([...p].filter((x) => !of.some((f) => f.path === x)))) },
+                          { type: "separator" },
+                          { type: "item", value: "copy", label: "Copy paths", icon: <IconCopy size={I} />, onSelect: () => copyText(of.map((f) => f.path).join("\n"), `${of.length} paths`) },
+                        ], g.title)
+                      }
+                    >
                       {g.title} <span className="rae-scm__group-n">{of.length}</span>
                     </div>
                     {of.map((f) => (
@@ -222,7 +240,14 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, picked, onPick }: { sn
   const { confirm, busy, click: revert } = useConfirm(() => revertSome(snapshot.rootDir, [f]));
   return (
     <>
-      <div className="rae-scm__row-wrap" data-picked={picked || undefined}>
+      <div
+        className="rae-scm__row-wrap"
+        data-picked={picked || undefined}
+        onContextMenu={(e) => {
+          if ((e.target as HTMLElement).closest("input")) return;
+          openMenu(e, () => fileRowMenu(snapshot, f, { open, setOpen, first, picked, onPick, revert: () => void revert(), confirm }), baseName(f.path));
+        }}
+      >
         <input type="checkbox" className="rae-scm__check rae-scm__row-check" checked={picked} onChange={onPick} aria-label={`Select ${baseName(f.path)}`} />
         <button
           type="button"
@@ -294,7 +319,7 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, picked, onPick }: { sn
           <div className="rae-scm__el-note">…</div>
         ) : (
           elements.map((e) => (
-            <button key={e.node.id} type="button" role="treeitem" className="rae-tree__row rae-scm__el" title={`${e.node.name} · ${e.change === "added" ? "added" : "changed"} · line ${e.line}`} onClick={() => openDiff(f.path, e.line)}>
+            <button key={e.node.id} type="button" role="treeitem" className="rae-tree__row rae-scm__el" title={`${e.node.name} · ${e.change === "added" ? "added" : "changed"} · line ${e.line}`} onClick={() => openDiff(f.path, e.line)} onContextMenu={(ev) => openMenu(ev, () => elementMenu(e.node.id, { own: [{ type: "item", value: "diff-here", label: "Open diff here", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path, e.line) }] }), e.node.name)}>
               <span className="rae-tree__icon" data-kind={e.node.kind}>
                 <NodeIcon node={e.node} size={13} />
               </span>
@@ -329,4 +354,35 @@ function useChangedElements(snapshot: Snapshot, f: GitStatusFile, sha: string, o
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names everything read
   }, [open, key]);
   return useMemo(() => (!lines || lines.key !== key ? undefined : changedDeclarations(snapshot, f.path, lines.lines)), [lines, key, snapshot, f.path]);
+}
+
+/** A changed file's right-click menu (SCM view): open, fold, Show in / Copy / Reveal, Claude, tick, revert. */
+function fileRowMenu(
+  snapshot: Snapshot,
+  f: GitStatusFile,
+  o: { open: boolean; setOpen: (v: boolean) => void; first?: number; picked: boolean; onPick: () => void; revert: () => void; confirm: boolean },
+): MenuEntry[] {
+  const gone = f.status === "deleted";
+  const node = fileNodeOf(snapshot, f.path);
+  const openFile = () => {
+    const st = useExplorer.getState();
+    if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+    setTabDiff(f.path, false);
+    openCode({ file: f.path, line: o.first ?? 1 });
+  };
+  const showIn = node ? showInSubmenu(node.id) : undefined;
+  return groups(
+    gone
+      ? []
+      : [
+          { type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path, o.first ?? 1) },
+          { type: "item", value: "file", label: "Open file", icon: <IconOpen size={I} />, onSelect: openFile },
+          { type: "item", value: "fold", label: o.open ? "Hide changed elements" : "Show changed elements", onSelect: () => o.setOpen(!o.open) },
+        ],
+    [{ type: "item", value: "all-changes", label: "Show in All changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges }, ...(showIn ? [showIn] : [])],
+    [pathCopySubmenu(f.path), ...(gone ? [] : revealEntries(f.path))],
+    node && !gone ? [{ type: "item", value: "ask", label: "Ask Claude about this change", icon: <IconAgent size={I} />, onSelect: () => useAgent.getState().attach([node.id]) }] : [],
+    [{ type: "item", value: "tick", label: o.picked ? "Untick" : "Tick", onSelect: o.onPick }],
+    [{ type: "item", value: "revert", label: o.confirm ? "Revert (confirm on the row)" : "Revert…", icon: <IconUndo size={I} />, onSelect: o.revert }],
+  );
 }

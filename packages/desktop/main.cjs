@@ -2,7 +2,7 @@
 // built viewer, one Bun executable), waits for it to print its URL and points the window there. The
 // page talks to the sidecar over HTTP like it does to Vite in development — no Node or Electron API
 // is exposed to it (no preload, context isolation and the sandbox on).
-const { app, BrowserWindow, dialog, Menu, shell } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, Menu, shell } = require("electron");
 const { spawn } = require("node:child_process");
 const { mkdirSync } = require("node:fs");
 const path = require("node:path");
@@ -168,6 +168,7 @@ function createWindow() {
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged },
   });
   win.once("ready-to-show", () => win.show());
+  win.webContents.on("context-menu", (_e, params) => nativeContextMenu(win, params));
   // the page asks before going away while Claude threads are working (beforeunload): Electron
   // doesn't show the browser's prompt, so the app asks
   win.webContents.on("will-prevent-unload", (e) => {
@@ -189,6 +190,47 @@ function createWindow() {
   });
   void win.loadFile(loadingPage);
   start(win);
+}
+
+/**
+ * The native right-click menu for what the page leaves to the system (Electron shows none on its
+ * own): text fields (spelling, Undo / Redo, Cut / Copy / Paste, Select all), selected text, web
+ * links and images. The app's own menus call preventDefault, and then this event never comes.
+ */
+function nativeContextMenu(win, params) {
+  const items = [];
+  const sep = () => items.length && items[items.length - 1].type !== "separator" && items.push({ type: "separator" });
+  if (params.isEditable) {
+    for (const word of params.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => win.webContents.replaceMisspelling(word) });
+    if (params.misspelledWord) {
+      items.push({ label: "Add to dictionary", click: () => win.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord) });
+      sep();
+    }
+    items.push({ role: "undo", enabled: params.editFlags.canUndo }, { role: "redo", enabled: params.editFlags.canRedo });
+    sep();
+    items.push(
+      { role: "cut", enabled: params.editFlags.canCut },
+      { role: "copy", enabled: params.editFlags.canCopy },
+      { role: "paste", enabled: params.editFlags.canPaste },
+      { role: "pasteAndMatchStyle", enabled: params.editFlags.canPaste },
+      { role: "selectAll", enabled: params.editFlags.canSelectAll },
+    );
+  } else {
+    if (params.linkURL && isWebLink(params.linkURL)) {
+      items.push({ label: "Open link", click: () => void shell.openExternal(params.linkURL) }, { label: "Copy link", click: () => clipboard.writeText(params.linkURL) });
+      sep();
+    }
+    if (params.mediaType === "image" && params.srcURL) {
+      items.push({ label: "Copy image", click: () => win.webContents.copyImageAt(params.x, params.y) });
+      sep();
+    }
+    if (params.selectionText.trim()) {
+      items.push({ role: "copy" });
+      if (process.platform === "darwin") items.push({ label: `Look up "${params.selectionText.trim().slice(0, 24)}"`, click: () => win.webContents.showDefinitionForSelection() });
+    }
+  }
+  if (items.length && items[items.length - 1].type === "separator") items.pop();
+  if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
 }
 
 /**

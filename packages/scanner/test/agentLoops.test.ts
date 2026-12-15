@@ -9,10 +9,13 @@ import { LOOP_FILE_MAX, loopsRequest, parseLoop } from "../src/agentLoops.ts";
 const base = realpathSync(mkdtempSync(join(tmpdir(), "rae-loops-")));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 let proj: string;
+let home: string;
 let k = 0;
 beforeEach(() => {
   proj = join(base, `p${k++}`);
   mkdirSync(proj);
+  home = join(base, `h${k}`);
+  mkdirSync(home);
 });
 
 const graph = (extra: Partial<LoopGraph> = {}): LoopGraph => ({
@@ -36,9 +39,9 @@ const graph = (extra: Partial<LoopGraph> = {}): LoopGraph => ({
   ],
   ...extra,
 });
-const post = (sub: string, body: unknown, ctx = {}, type = "application/json") => loopsRequest(sub, "POST", new URLSearchParams(), type, body, ctx);
+const post = (sub: string, body: unknown, ctx = {}, type = "application/json") => loopsRequest(sub, "POST", new URLSearchParams(), type, body, { home, ...ctx });
 const save = (g: unknown, create = true, ctx = {}) => post("/save", { path: proj, create, graph: g }, ctx);
-const list = () => loopsRequest("", "GET", new URLSearchParams({ path: proj }), "", undefined).body as { loops: { name: string; steps?: number; graph?: LoopGraph; invalid?: string }[] };
+const list = () => loopsRequest("", "GET", new URLSearchParams({ path: proj }), "", undefined, { home }).body as { loops: { name: string; scope?: string; steps?: number; graph?: LoopGraph; invalid?: string }[] };
 const err = (a: { body: unknown }) => (a.body as { error: string }).error;
 
 describe("save and list (F2.1)", () => {
@@ -47,7 +50,7 @@ describe("save and list (F2.1)", () => {
     const file = join(proj, ".claude", "loops", "pipe.json");
     const text = readFileSync(file, "utf8");
     expect(text).toBe(`${JSON.stringify(graph(), null, 2)}\n`);
-    expect(list().loops).toEqual([{ name: "pipe", steps: 3, graph: graph() }]);
+    expect(list().loops).toEqual([{ name: "pipe", scope: "project", steps: 3, graph: graph() }]);
     expect(list().loops[0]!.graph!.edges[1]!.max).toBe(2);
   });
   test("an unknown field is dropped; an empty loop saves", () => {
@@ -167,7 +170,7 @@ describe("code-review fixes", () => {
     expect(list().loops).toEqual([]);
     mkdirSync(join(proj, ".claude", "loops"), { recursive: true });
     writeFileSync(join(proj, ".claude", "loops", "big.json"), "ą".repeat(LOOP_FILE_MAX));
-    expect(list().loops).toEqual([{ name: "big", invalid: "larger than 64 KB" }]);
+    expect(list().loops).toEqual([{ name: "big", scope: "project", invalid: "larger than 64 KB" }]);
   });
   test("N1: duplicate connection ids are refused", () => {
     const e = graph().edges;
@@ -209,7 +212,7 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     });
   test("a version 2 graph with a group saves and lists; steps count branches, not the group", () => {
     expect(save(grouped()).status).toBe(200);
-    expect(list().loops).toEqual([{ name: "pipe", steps: 3, graph: grouped() }]);
+    expect(list().loops).toEqual([{ name: "pipe", scope: "project", steps: 3, graph: grouped() }]);
   });
   test("the version written is the lowest that holds the graph", () => {
     // a v2 graph without a group is written as v1, so older builds keep reading it
@@ -248,5 +251,60 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     // clearing the last tree saves version 2 again
     expect(save({ ...g, version: 3 }, false).status).toBe(200);
     expect(JSON.parse(readFileSync(join(proj, ".claude", "loops", "pipe.json"), "utf8")).version).toBe(2);
+  });
+});
+
+describe("user or project (scope)", () => {
+  const userFile = (n = "pipe") => join(home, ".claude", "loops", `${n}.json`);
+  const projFile = (n = "pipe") => join(proj, ".claude", "loops", `${n}.json`);
+  test("a user loop is saved in ~/.claude/loops and listed after the project's, with its scope", () => {
+    expect(post("/save", { path: proj, create: true, scope: "user", graph: graph() }).status).toBe(200);
+    expect(existsSync(userFile())).toBe(true);
+    expect(existsSync(projFile())).toBe(false);
+    expect(save(graph({ name: "local" })).status).toBe(200);
+    expect(list().loops.map((l) => [l.name, l.scope])).toEqual([
+      ["local", "project"],
+      ["pipe", "user"],
+    ]);
+    // an edit in its scope; the same name may exist in both
+    expect(post("/save", { path: proj, create: false, scope: "user", graph: graph({ max: 3 }) }).status).toBe(200);
+    expect(JSON.parse(readFileSync(userFile(), "utf8")).max).toBe(3);
+    expect(save(graph()).status).toBe(200);
+    expect(list().loops.filter((l) => l.name === "pipe").map((l) => l.scope)).toEqual(["project", "user"]);
+  });
+  test("moving: written in the new place, the old file removed; never over a file there (409)", () => {
+    expect(save(graph()).status).toBe(200);
+    expect(post("/save", { path: proj, create: false, scope: "user", from: "project", graph: graph({ max: 4 }) }).status).toBe(200);
+    expect(existsSync(projFile())).toBe(false);
+    expect(JSON.parse(readFileSync(userFile(), "utf8")).max).toBe(4);
+    expect(save(graph()).status).toBe(200);
+    const r = post("/save", { path: proj, create: false, scope: "user", from: "project", graph: graph() });
+    expect(r.status).toBe(409);
+    expect(err(r)).toContain("~/.claude");
+    expect(existsSync(projFile())).toBe(true);
+    // the old file must exist
+    expect(post("/save", { path: proj, create: false, scope: "project", from: "user", graph: graph({ name: "nope" }) }).status).toBe(404);
+    expect(post("/save", { path: proj, create: true, from: "user", graph: graph() }).status).toBe(400);
+    expect(post("/save", { path: proj, create: true, scope: "team", graph: graph() }).status).toBe(400);
+  });
+  test("delete in its scope", () => {
+    expect(post("/save", { path: proj, create: true, scope: "user", graph: graph() }).status).toBe(200);
+    expect(post("/delete", { path: proj, name: "pipe" }).status).toBe(404);
+    expect(post("/delete", { path: proj, name: "pipe", scope: "user" }).status).toBe(200);
+    expect(existsSync(userFile())).toBe(false);
+    expect(post("/delete", { path: proj, name: "pipe", scope: "nobody" }).status).toBe(400);
+  });
+  test("a link inside ~/.claude is refused; a ~/.claude that is a link is followed", () => {
+    const real = join(base, `dot${k}`);
+    mkdirSync(join(real, "loops"), { recursive: true });
+    symlinkSync(real, join(home, ".claude"));
+    expect(post("/save", { path: proj, create: true, scope: "user", graph: graph() }).status).toBe(200);
+    expect(existsSync(join(real, "loops", "pipe.json"))).toBe(true);
+    const outside = join(base, `out${k}`);
+    mkdirSync(outside);
+    rmSync(join(real, "loops"), { recursive: true });
+    symlinkSync(outside, join(real, "loops"));
+    expect(post("/save", { path: proj, create: true, scope: "user", graph: graph({ name: "x" }) }).status).toBe(400);
+    expect(readdirSync(outside)).toEqual([]);
   });
 });

@@ -1,10 +1,11 @@
-import type { LoopGraph, LoopList } from "@rae/schema";
+import type { LibraryScope, LoopGraph, LoopList } from "@rae/schema";
 import { create } from "zustand";
 import { loopVersion } from "./loopGraph.ts";
 
 /*
- * The project's loop files (both servers' /api/agent/loops, scanner/src/agentLoops.ts): listed by the
- * Library's Loops tab, saved and deleted by the loop editor. Answers are checked, never cast.
+ * The loop files (both servers' /api/agent/loops, scanner/src/agentLoops.ts), the project's and the
+ * user's (`~/.claude/loops`, every project): listed by the Library's Loops tab, saved, moved and
+ * deleted by the loop editor. Answers are checked, never cast.
  */
 
 export type LoopEntry = LoopList["loops"][number];
@@ -27,8 +28,10 @@ export function loopEntries(data: unknown): LoopEntry[] | undefined {
   if (!isObj(data) || !Array.isArray(data.loops)) return undefined;
   return data.loops.flatMap((e): LoopEntry[] => {
     if (!isObj(e) || typeof e.name !== "string") return [];
-    if (typeof e.invalid === "string") return [{ name: e.name, invalid: e.invalid }];
-    return isGraph(e.graph) && typeof e.steps === "number" ? [{ name: e.name, steps: e.steps, graph: e.graph }] : [];
+    // an older server lists only the project's (no scope)
+    const scope: LibraryScope = e.scope === "user" ? "user" : "project";
+    if (typeof e.invalid === "string") return [{ name: e.name, scope, invalid: e.invalid }];
+    return isGraph(e.graph) && typeof e.steps === "number" ? [{ name: e.name, scope, steps: e.steps, graph: e.graph }] : [];
   });
 }
 
@@ -37,8 +40,9 @@ interface LoopFilesState {
   loops?: LoopEntry[];
   error?: string;
   load: (root: string, again?: boolean) => Promise<void>;
-  save: (graph: LoopGraph, create: boolean) => Promise<void>;
-  remove: (name: string) => Promise<void>;
+  /** `scope`: where it is written; `from`: an edit's current place (a move when it differs). */
+  save: (graph: LoopGraph, create: boolean, scope?: LibraryScope, from?: LibraryScope) => Promise<void>;
+  remove: (name: string, scope?: LibraryScope) => Promise<void>;
 }
 
 const post = async (path: string, body: unknown) => {
@@ -60,17 +64,17 @@ export const useLoopFiles = create<LoopFilesState>((set, get) => ({
       if (get().root === root) set({ error: (e as Error).message });
     }
   },
-  save: async (graph, create) => {
+  save: async (graph, create, scope = "project", from) => {
     const root = get().root;
     if (!root) throw new LoopFileError("No project", 400);
     // the lowest version that holds the graph (A9, as the server writes it)
-    await post("/api/agent/loops/save", { path: root, create, graph: { ...graph, version: loopVersion(graph) } });
+    await post("/api/agent/loops/save", { path: root, create, scope, ...(!create && from ? { from } : {}), graph: { ...graph, version: loopVersion(graph) } });
     await get().load(root, true);
   },
-  remove: async (name) => {
+  remove: async (name, scope = "project") => {
     const root = get().root;
     if (!root) return;
-    await post("/api/agent/loops/delete", { path: root, name });
+    await post("/api/agent/loops/delete", { path: root, name, scope });
     await get().load(root, true);
   },
 }));

@@ -1,10 +1,12 @@
 import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { LoopEdge, LoopGraph, LoopList, LoopNode } from "@rae/schema";
-import { type Answer, ENTRY_NAME, folders, kindAt, NAME_RE, projectRoot, publish } from "./agentLibrary.ts";
+import { type Answer, claudeDir, ENTRY_NAME, folders, isScope, kindAt, NAME_RE, projectRoot, publish, type Scope, scopeLabel } from "./agentLibrary.ts";
 
 /*
- * Loop graphs saved in the project (`.claude/loops/<name>.json`): the viewer's loop editor lists, saves
+ * Loop graphs saved in the project (`.claude/loops/<name>.json`) or for the user in every project
+ * (`~/.claude/loops/<name>.json`, `scope: "user"`): the viewer's loop editor lists, saves
  * and deletes them through /api/agent/loops*, which both servers route here (`loopsRequest`). The
  * server checks every field (`parseLoop`), writes its own canonical JSON (never the request's bytes)
  * through the Library's temp-file + link / rename (`publish`), and walks `.claude/loops` one level at
@@ -16,11 +18,19 @@ export const LOOPS_BODY_MAX = 128 * 1024;
 /** Loop files bigger than this (in bytes) are listed as invalid (and never written). */
 export const LOOP_FILE_MAX = 64 * 1024;
 export const LOOPS_LIST_MAX = 100;
-const PARTS = [".claude", "loops"];
+const PARTS = ["loops"];
 
 export interface LoopsContext {
   /** Whether a real path is an indexed project root: writes elsewhere are refused (400). Unset: not checked. */
   knownRoot?: (root: string) => boolean;
+  /** The user's home (tests): user loops are in its `.claude/loops`. */
+  home?: string;
+}
+
+/** A scope's loops folder (created with `make`), or why not. */
+function loopsDir(root: string, scope: Scope, home: string, make: boolean): string | Answer {
+  const base = claudeDir(root, scope, home, make);
+  return typeof base === "string" ? folders(base, PARTS, make) : base;
 }
 
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
@@ -175,18 +185,33 @@ export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;
 /** Steps: branches count, groups and ends don't (A14). */
 const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" && n.kind !== "parallel").length;
 
-/** The project's loop files (rule 8): links and names the app can't write are skipped; big files are listed as invalid. */
-export function listLoops(path: string): Answer {
+/** The project's loop files, then the user's (rule 8): links and names the app can't write are skipped; big files are listed as invalid. */
+export function listLoops(path: string, home: string = homedir()): Answer {
   const root = projectRoot(path);
   if (typeof root !== "string") return root;
-  const dir = folders(root, PARTS, false);
-  if (typeof dir !== "string") return dir.status === 404 ? { status: 200, body: { loops: [] } satisfies LoopList } : dir;
-  const names = readdirSync(dir)
+  const loops: LoopList["loops"] = [];
+  const project = loopsDir(root, "project", home, false);
+  if (typeof project !== "string" && project.status !== 404) return project;
+  const user = loopsDir(root, "user", home, false);
+  if (typeof project === "string" && readLoops(project, "project", loops)) return { status: 200, body: { loops, truncated: true } satisfies LoopList };
+  // the project's own folder when the project is the home folder: listed once
+  if (typeof user === "string" && user !== project && readLoops(user, "user", loops)) return { status: 200, body: { loops, truncated: true } satisfies LoopList };
+  return { status: 200, body: { loops } satisfies LoopList };
+}
+
+/** Adds a folder's loops to `loops`; true when the list is full. */
+function readLoops(dir: string, scope: Scope, loops: LoopList["loops"]): boolean {
+  let all: string[];
+  try {
+    all = readdirSync(dir);
+  } catch {
+    return false;
+  }
+  const names = all
     .filter((f) => f.endsWith(".json") && NAME_RE.test(f.slice(0, -5)))
     .sort();
-  const loops: LoopList["loops"] = [];
   for (const f of names) {
-    if (loops.length >= LOOPS_LIST_MAX) return { status: 200, body: { loops, truncated: true } satisfies LoopList };
+    if (loops.length >= LOOPS_LIST_MAX) return true;
     const name = f.slice(0, -5);
     const file = join(dir, f);
     let text: string;
@@ -198,7 +223,7 @@ export function listLoops(path: string): Answer {
         if (!st.isFile()) continue;
         // listed, never skipped: a file the user can't see would still refuse New loop with its name (409)
         if (st.size > LOOP_FILE_MAX) {
-          loops.push({ name, invalid: "larger than 64 KB" });
+          loops.push({ name, scope, invalid: "larger than 64 KB" });
           continue;
         }
         text = readFileSync(fd, "utf8");
@@ -215,9 +240,9 @@ export function listLoops(path: string): Answer {
       graph = "not valid JSON";
     }
     if (typeof graph !== "string" && graph.name !== name) graph = `its name "${graph.name}" isn't the file's`;
-    loops.push(typeof graph === "string" ? { name, invalid: graph } : { name, steps: stepsOf(graph), graph });
+    loops.push(typeof graph === "string" ? { name, scope, invalid: graph } : { name, scope, steps: stepsOf(graph), graph });
   }
-  return { status: 200, body: { loops } satisfies LoopList };
+  return false;
 }
 
 /** The project root a write goes to (rules 3, 4), or why not. */
@@ -229,13 +254,24 @@ function writeRoot(b: Record<string, unknown>, ctx: LoopsContext): string | Answ
   return root;
 }
 
-/** Saves a loop (rules 3–7): `create` never over an existing file (409); an edit of a missing one is 404. */
+/**
+ * Saves a loop in its scope (rules 3–7): `create` never over an existing file (409); an edit of a
+ * missing one is 404. An edit whose `from` differs from `scope` moves it: written in the new place as
+ * a new file (409 when one is there), then the old file is removed.
+ */
 export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
   const b = isObj(body) ? body : {};
   const name = isObj(b.graph) ? b.graph.name : undefined;
   // the name first: nothing builds a path from anything else
   if (typeof name !== "string" || !NAME_RE.test(name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
   if (typeof b.create !== "boolean") return fail(400, "create must be true or false");
+  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
+  if (b.from !== undefined && !isScope(b.from)) return fail(400, "from must be project or user");
+  if (b.create && b.from !== undefined) return fail(400, "from is only for an edit");
+  const scope: Scope = isScope(b.scope) ? b.scope : "project";
+  const from: Scope = isScope(b.from) ? b.from : scope;
+  const moving = !b.create && from !== scope;
+  const home = ctx.home ?? homedir();
   const parsed = parseLoop(b.graph);
   if (typeof parsed === "string") return fail(400, parsed);
   const graph: LoopGraph = { ...parsed, version: loopVersion(parsed) };
@@ -244,18 +280,36 @@ export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
   if (Buffer.byteLength(text, "utf8") > LOOP_FILE_MAX) return fail(400, "The loop is larger than 64 KB");
   const root = writeRoot(b, ctx);
   if (typeof root !== "string") return root;
-  const dir = folders(root, PARTS, b.create);
+  let old: string | undefined;
+  if (moving) {
+    const od = loopsDir(root, from, home, false);
+    if (typeof od !== "string") return od.status === 404 ? fail(404, "This loop no longer exists") : od;
+    old = join(od, `${name}.json`);
+    const ok = kindAt(old);
+    if (ok === "missing") return fail(404, "This loop no longer exists");
+    if (ok !== "file") return fail(400, "The file is a link or not a regular file: refused");
+  }
+  const fresh = b.create || moving;
+  const dir = loopsDir(root, scope, home, fresh);
   if (typeof dir !== "string") return dir.status === 404 ? fail(404, "This loop no longer exists") : dir;
   const target = join(dir, `${name}.json`);
   const k = kindAt(target);
+  const exists = `A loop named ${name} already exists${moving || scope === "user" ? ` in ${scopeLabel(scope)}` : ""}`;
   if (k === "other" || k === "dir") return fail(400, "The file is a link or not a regular file: refused");
-  if (b.create && k !== "missing") return fail(409, `A loop named ${name} already exists`);
-  if (!b.create && k === "missing") return fail(404, "This loop no longer exists");
+  if (fresh && k !== "missing") return fail(409, exists);
+  if (!fresh && k === "missing") return fail(404, "This loop no longer exists");
   try {
-    const refused = publish(dir, target, text, b.create);
-    if (refused) return refused.status === 409 ? fail(409, `A loop named ${name} already exists`) : refused;
+    const refused = publish(dir, target, text, fresh);
+    if (refused) return refused.status === 409 ? fail(409, exists) : refused;
   } catch (e) {
     return fail(400, `Couldn't write ${name}.json: ${(e as Error).message}`);
+  }
+  if (old) {
+    try {
+      unlinkSync(old);
+    } catch (e) {
+      return { status: 200, body: { ok: true, file: target, warning: `Saved in ${scopeLabel(scope)}, but the old file stayed: ${(e as Error).message}` } };
+    }
   }
   return { status: 200, body: { ok: true, file: target } };
 }
@@ -264,9 +318,10 @@ export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
 export function deleteLoop(body: unknown, ctx: LoopsContext = {}): Answer {
   const b = isObj(body) ? body : {};
   if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
+  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
   const root = writeRoot(b, ctx);
   if (typeof root !== "string") return root;
-  const dir = folders(root, PARTS, false);
+  const dir = loopsDir(root, isScope(b.scope) ? b.scope : "project", ctx.home ?? homedir(), false);
   if (typeof dir !== "string") return dir;
   const target = join(dir, `${b.name}.json`);
   const k = kindAt(target);
@@ -288,7 +343,7 @@ export function loopsRequest(sub: string, method: string | undefined, params: UR
   if (sub === "" || sub === "/") {
     if (method !== "GET") return fail(405, "GET only");
     const path = params.get("path");
-    return path ? listLoops(path) : fail(400, "path is required");
+    return path ? listLoops(path, ctx.home) : fail(400, "path is required");
   }
   if (sub !== "/save" && sub !== "/delete") return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");

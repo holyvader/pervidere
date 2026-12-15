@@ -1,11 +1,23 @@
-import type { AgentDef, AgentLibrary, SkillDef } from "@rae/schema";
+import type { AgentDef, AgentLibrary, LibraryScope, SkillDef } from "@rae/schema";
 import { create } from "zustand";
 
 /*
  * The agents and skills Claude Code reads for the open project (both servers' /api/agent/library,
  * scanner/src/agentLibrary.ts): listed by the Library page and the composer's Agent picker, saved and
- * deleted as the project's `.claude` files.
+ * deleted as `.claude` files of the project or of the user (`~/.claude`, every project), as picked.
  */
+
+/** The "Save in" choice (Library form, New loop, the loop editor): its options and what each means. */
+export const SCOPE_OPTIONS: { value: LibraryScope; label: string }[] = [
+  { value: "project", label: "This project" },
+  { value: "user", label: "My user" },
+];
+export const SCOPE_HINT: Record<LibraryScope, string> = {
+  project: "In the project's .claude folder: anyone with the repository gets it.",
+  user: "In your ~/.claude folder: yours, in every project.",
+};
+/** The folder a scope's files are in, as the user reads it. */
+export const scopeFolder = (scope: LibraryScope | undefined) => (scope === "user" ? "~/.claude" : ".claude");
 
 /** An agent's or skill's name (also its file's). */
 export const NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -20,6 +32,10 @@ export const sendableAgent = (name: string | undefined): string | undefined => (
 export interface EntryForm {
   kind: "agent" | "skill";
   create: boolean;
+  /** Where it is saved (default the project). */
+  scope?: LibraryScope;
+  /** An edit's current place: when it differs from `scope`, Save moves the entry there. */
+  from?: LibraryScope;
   /** An edit's file (agents) or folder (skills), as listed: what the server writes, whatever `name` says. */
   id?: string;
   name: string;
@@ -47,8 +63,8 @@ interface LibraryState {
   error?: string;
   load: (root: string, again?: boolean) => Promise<void>;
   save: (form: EntryForm) => Promise<void>;
-  /** `id`: the entry's file (agents) or folder (skills) name, as listed. */
-  remove: (kind: "agent" | "skill", id: string) => Promise<void>;
+  /** `id`: the entry's file (agents) or folder (skills) name, as listed; `scope`: where it is. */
+  remove: (kind: "agent" | "skill", id: string, scope?: LibraryScope) => Promise<void>;
 }
 
 const post = async (path: string, body: unknown) => {
@@ -79,10 +95,10 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     await post("/api/agent/library/save", { path: root, ...form });
     await get().load(root, true);
   },
-  remove: async (kind, id) => {
+  remove: async (kind, id, scope = "project") => {
     const root = get().root;
     if (!root) return;
-    await post("/api/agent/library/delete", { path: root, kind, id });
+    await post("/api/agent/library/delete", { path: root, kind, id, scope });
     await get().load(root, true);
   },
 }));
@@ -104,10 +120,12 @@ export interface FormState extends EntryForm {
   toolsText: string;
 }
 
-/** The form for an agent or skill: an edit of the file it was listed from, or (`create`) a duplicate. */
+/** The form for an agent or skill: an edit of the file it was listed from, or (`create`) a duplicate (of a built-in: in the project). */
 export const formOf = (e: AgentDef | SkillDef, create: boolean): FormState => ({
   kind: "prompt" in e ? "agent" : "skill",
   create,
+  scope: e.source === "user" ? "user" : "project",
+  ...(create ? {} : { from: e.source === "user" ? "user" : "project" }),
   // an edit writes the file it was listed from, whatever its frontmatter name says
   ...(create ? {} : { id: e.id ?? e.name }),
   name: e.name,

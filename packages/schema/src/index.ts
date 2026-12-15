@@ -662,9 +662,12 @@ export interface LoopGraph {
   nodes: LoopNode[];
   edges: LoopEdge[];
 }
-/** GET /api/agent/loops: the project's loop files (`steps` = the nodes that are not end steps or groups). */
+/** Where a loop, agent or skill is saved: the project's `.claude` or the user's `~/.claude` (every project). */
+export type LibraryScope = "project" | "user";
+/** GET /api/agent/loops: the project's loop files, then the user's (`steps` = the nodes that are not end steps or groups). */
 export interface LoopList {
-  loops: ({ name: string; steps: number; graph: LoopGraph } | { name: string; invalid: string })[];
+  /** `scope` absent: the project's (an older server). */
+  loops: ({ name: string; scope?: LibraryScope; steps: number; graph: LoopGraph } | { name: string; scope?: LibraryScope; invalid: string })[];
   truncated?: boolean;
 }
 

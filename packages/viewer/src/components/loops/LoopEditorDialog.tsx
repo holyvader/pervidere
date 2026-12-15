@@ -1,7 +1,8 @@
 import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@rae/design-system";
 import { IconAgent, IconArrowDown, IconCheckpoint, IconEnd, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@rae/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { useLibrary } from "../../lib/agentLibrary.ts";
+import type { LibraryScope } from "@rae/schema";
+import { SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, usableAgents, useBusyForRoles, useLoop } from "../../lib/agentLoop.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
@@ -64,6 +65,8 @@ export function LoopEditorDialog() {
   if (!root || !graph) return null;
   const ed = useLoopEditor.getState();
   const unsaved = isUnsaved(draft);
+  const scope: LibraryScope = draft.scope ?? "project";
+  const moving = draft.saved !== undefined && (draft.savedScope ?? "project") !== scope;
   const missing = lib ? missingRoles(graph, usableAgents()) : [];
   const flash = (text: string) => {
     ed.setNotice(text);
@@ -71,13 +74,13 @@ export function LoopEditorDialog() {
   };
   // one save at a time (S5); a saved loop whose file is gone is written again as new
   const save = async () => {
-    const said = await useLoopEditor.getState().saveDraft((g, create) => useLoopFiles.getState().save(g, create));
-    if (said === "Saved") flash(said);
+    const said = await useLoopEditor.getState().saveDraft((g, create, to, from) => useLoopFiles.getState().save(g, create, to, from));
+    if (said?.startsWith("Saved")) flash(said);
     else if (said) ed.setNotice(said);
   };
   const createMissing = async () => {
     setConfirm(false);
-    const failed = await createRoles(missing, { save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
+    const failed = await createRoles(missing, { scope, save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
     useLoopEditor.setState({ roleErrors: failed.length ? failed : undefined });
   };
   const status = notice ?? (running ? "Running in the Claude panel: changes apply to the next run." : "");
@@ -148,6 +151,11 @@ export function LoopEditorDialog() {
           <Text flex="1" textAlign="right" color={/^(Couldn't|Can't|A loop)/.test(status) ? "diff.removed.fg" : "fg.muted"} role="status" truncate>
             {status}
           </Text>
+          <Tooltip content={moving ? `Save moves it from ${scopeFolder(draft.savedScope)}/loops to ${scopeFolder(scope)}/loops` : SCOPE_HINT[scope]}>
+            <span>
+              <SegmentedControl label="Save in" value={scope} onValueChange={(v) => ed.setScope(v as LibraryScope)} options={SCOPE_OPTIONS} />
+            </span>
+          </Tooltip>
           {missing.length > 0 && (
             <Tooltip content={busy ? "Claude is working: create roles when it's done" : undefined}>
               <Button size="xs" variant="outline" color="diff.changed.fg" disabled={busy} onClick={() => setConfirm(true)}>
@@ -168,7 +176,7 @@ export function LoopEditorDialog() {
           <Box px="3" pt="2">
             <Alert status="info">
               <Flex align="center" gap="2">
-                <Text flex="1">Create these roles in .claude/agents: {missing.join(", ")}. A role that already exists is kept as it is.</Text>
+                <Text flex="1">Create these roles in {scopeFolder(scope)}/agents: {missing.join(", ")}. A role that already exists is kept as it is.</Text>
                 <Button size="xs" variant="outline" onClick={() => setConfirm(false)}>
                   Cancel
                 </Button>

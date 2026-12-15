@@ -173,7 +173,7 @@ function AgentFields({ node, graph, editButton, onEdit, group }: { node: Extract
               disabled={!!reason}
               onClick={() => {
                 if (!def) return;
-                onEdit(formOf(def, def.source !== "project"));
+                onEdit(formOf(def, def.source === "builtin"));
                 useLoopEditor.getState().setPane("role");
               }}
             />

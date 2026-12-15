@@ -1,4 +1,4 @@
-import type { LoopGraph, LoopNode } from "@rae/schema";
+import type { LibraryScope, LoopGraph, LoopNode } from "@rae/schema";
 import { readSetting, writeSetting } from "./settings.ts";
 import { type AgentItem, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
@@ -694,12 +694,12 @@ export function useBusyForRoles(): boolean {
 }
 
 /** Run (dialog or Library row): with problems, the editor opens on the first one; else the loop is armed and the composer focused. */
-export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph) {
+export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope) {
   await Promise.all([useLibrary.getState().load(root, true), useScripts.getState().load(root)]);
   const problems = validateLoop(graph, { agents: usableAgents(), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
   const ed = useLoopEditor.getState();
   if (problems.length) {
-    if (ed.open !== root || currentGraph(ed)?.name !== graph.name) ed.openLoop(root, graph, saved);
+    if (ed.open !== root || currentGraph(ed)?.name !== graph.name) ed.openLoop(root, graph, saved, scope);
     useLoopEditor.setState({ selected: problems.find((p) => p.node)?.node, pane: "step", notice: `Can't run: ${problems.length} ${problems.length === 1 ? "problem" : "problems"}. Fix the marked steps.` });
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);

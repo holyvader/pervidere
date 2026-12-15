@@ -1,7 +1,8 @@
-import { ActionIconButton, Alert, Box, Button, Checkbox, Flex, FormField, Input, Select, TagChip, Text, textPx } from "@rae/design-system";
+import { ActionIconButton, Alert, Box, Button, Checkbox, Flex, FormField, Input, SegmentedControl, Select, TagChip, Text, textPx } from "@rae/design-system";
 import { IconPlay, IconTrash } from "@rae/design-system/icons";
+import type { LibraryScope } from "@rae/schema";
 import { useEffect, useState } from "react";
-import { NAME_RE, useLibrary } from "../../lib/agentLibrary.ts";
+import { NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, usableAgents } from "../../lib/agentLoop.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { loopRowChips } from "../../lib/loopGraph.ts";
@@ -11,8 +12,9 @@ import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
 
 /*
- * The Library's Loops tab: the project's `.claude/loops/*.json` (Open, Run, Delete) and New loop…
- * (a name, a template, and consent for the template's missing roles).
+ * The Library's Loops tab: the project's `.claude/loops/*.json` and the user's `~/.claude/loops`
+ * (Open, Run, Delete) and New loop… (a name, where to save it, a template, and consent for the
+ * template's missing roles, created in the same place).
  */
 
 export function LoopList() {
@@ -32,24 +34,27 @@ export function LoopList() {
         </Alert>
       </Box>
     );
-  const remove = (name: string) =>
+  const remove = (name: string, scope: LibraryScope) =>
     useLoopFiles
       .getState()
-      .remove(name)
+      .remove(name, scope)
       .then(
         () => {
-          if (root) useLoopEditor.getState().forget(root, name);
+          if (root) useLoopEditor.getState().forget(root, name, scope);
           setDeleting(undefined);
         },
         (e: Error) => setErr(e.message),
       );
   return (
     <Box role="list" aria-label="Loops">
-      {(loops ?? []).map((l) => (
-        <Box key={l.name} role="listitem" aria-label={l.name} px="4" py="1.5" minH="44px" borderBottomWidth="1px" borderColor="border.muted">
-          {deleting === l.name ? (
+      {(loops ?? []).map((l) => {
+        const scope = l.scope ?? "project";
+        const id = `${scope}:${l.name}`;
+        return (
+        <Box key={id} role="listitem" aria-label={l.name} px="4" py="1.5" minH="44px" borderBottomWidth="1px" borderColor="border.muted">
+          {deleting === id ? (
             <Box py="1">
-              <Text mb="1.5">Delete {l.name}? This removes .claude/loops/{l.name}.json.</Text>
+              <Text mb="1.5">Delete {l.name}? This removes {scopeFolder(scope)}/loops/{l.name}.json.</Text>
               {err && (
                 <Text mb="1.5" color="diff.removed.fg" fontSize={textPx(11.5)}>
                   {err}
@@ -59,7 +64,7 @@ export function LoopList() {
                 <Button size="2xs" variant="outline" onClick={() => setDeleting(undefined)}>
                   Cancel
                 </Button>
-                <Button size="2xs" colorPalette="red" onClick={() => void remove(l.name)}>
+                <Button size="2xs" colorPalette="red" onClick={() => void remove(l.name, scope)}>
                   Delete
                 </Button>
               </Flex>
@@ -71,6 +76,7 @@ export function LoopList() {
                   <Text fontFamily="mono" fontSize={textPx(12)} truncate>
                     {l.name}
                   </Text>
+                  <TagChip color={scope === "user" ? "kind.hook.fg" : "accent.fg"}>{scope}</TagChip>
                   {"graph" in l &&
                     loopRowChips(l.graph, l.steps).map((c) => (
                       <TagChip key={c} color="fg.muted">
@@ -84,18 +90,19 @@ export function LoopList() {
               </Box>
               {"graph" in l && root && (
                 <>
-                  <Button size="xs" variant="ghost" onClick={() => useLoopEditor.getState().openLoop(root, l.graph, l.graph)}>
+                  <Button size="xs" variant="ghost" onClick={() => useLoopEditor.getState().openLoop(root, l.graph, l.graph, scope)}>
                     Open
                   </Button>
-                  <ActionIconButton label={`Run ${l.name}`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void armLoop(root, l.graph, l.graph)} />
-                  <ActionIconButton label={`Delete ${l.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" onClick={() => (setErr(undefined), setDeleting(l.name))} />
+                  <ActionIconButton label={`Run ${l.name}`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void armLoop(root, l.graph, l.graph, scope)} />
+                  <ActionIconButton label={`Delete ${l.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" onClick={() => (setErr(undefined), setDeleting(id))} />
                 </>
               )}
             </Flex>
           )}
         </Box>
-      ))}
-      {loops && !loops.length && <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>No loops yet. New loop saves one in .claude/loops.</Text>}
+        );
+      })}
+      {loops && !loops.length && <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>No loops yet. New loop saves one in this project's .claude/loops or in your ~/.claude/loops.</Text>}
     </Box>
   );
 }
@@ -110,6 +117,7 @@ export function NewLoopForm({ onDone }: { onDone: () => void }) {
   const loops = useLoopFiles((s) => s.loops);
   const [name, setName] = useState("");
   const [from, setFrom] = useState<TemplateId>("empty");
+  const [scope, setScope] = useState<LibraryScope>("project");
   const [consent, setConsent] = useState(true);
   const [nameError, setNameError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -123,16 +131,16 @@ export function NewLoopForm({ onDone }: { onDone: () => void }) {
   const create = async () => {
     if (!root) return;
     if (!NAME_RE.test(name)) return setNameError(NAME_HINT);
-    if (loops?.some((l) => l.name === name)) return setNameError(`A loop named ${name} already exists`);
+    if (loops?.some((l) => l.name === name && (l.scope ?? "project") === scope)) return setNameError(`A loop named ${name} already exists in ${scopeFolder(scope)}/loops`);
     setBusy(true);
     const graph = template.make(name, Object.keys(useScripts.getState().info?.scripts ?? {}));
     // read the roles again: what to create is decided by the files there now (A27)
     if (consent) await useLibrary.getState().load(root, true);
     const need = consent ? missingRoles(graph, usableAgents()) : [];
     let failed: { name: string; message: string }[] = [];
-    if (need.length) failed = await createRoles(need, { save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
+    if (need.length) failed = await createRoles(need, { scope, save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
     setBusy(false);
-    useLoopEditor.getState().openLoop(root, graph);
+    useLoopEditor.getState().openLoop(root, graph, undefined, scope);
     if (failed.length) useLoopEditor.setState({ roleErrors: failed });
     onDone();
   };
@@ -141,12 +149,17 @@ export function NewLoopForm({ onDone }: { onDone: () => void }) {
       <FormField label="Name" required error={nameError} hint={NAME_HINT}>
         <Input size="sm" fontFamily="mono" value={name} onChange={(e) => (setName(e.target.value.trim()), setNameError(undefined))} />
       </FormField>
+      <FormField label="Save in" hint={SCOPE_HINT[scope]}>
+        <Flex>
+          <SegmentedControl label="Save in" value={scope} onValueChange={(v) => (setScope(v as LibraryScope), setNameError(undefined))} options={SCOPE_OPTIONS} />
+        </Flex>
+      </FormField>
       <FormField label="Start from" hint={template.summary}>
         <Select size="sm" label="Start from" value={from} onValueChange={(v) => setFrom(v as TemplateId)} options={TEMPLATES.map((t) => ({ value: t.id, label: t.label }))} />
       </FormField>
       {missing.length > 0 && (
         <Box>
-          <Checkbox checked={consent} onCheckedChange={setConsent}>Create these roles in .claude/agents: {missing.join(", ")}</Checkbox>
+          <Checkbox checked={consent} onCheckedChange={setConsent}>Create these roles in {scopeFolder(scope)}/agents: {missing.join(", ")}</Checkbox>
           <Text fontSize={textPx(11.5)} color="fg.muted" mt="1">A role that already exists is kept as it is.</Text>
         </Box>
       )}

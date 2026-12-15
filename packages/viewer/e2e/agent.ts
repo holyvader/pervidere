@@ -305,8 +305,8 @@ try {
     await fill("Description", "Other");
     allowed.push(/status of 409/);
     await lib().getByRole("button", { name: "Save" }).click();
-    await lib().getByText("An agent named doc-writer already exists.").waitFor({ timeout: 5000 }).catch(() => {});
-    check(await lib().getByText("An agent named doc-writer already exists.").isVisible(), "F4.6 creating doc-writer again → already exists");
+    await lib().getByText("An agent named doc-writer already exists in this project.").waitFor({ timeout: 5000 }).catch(() => {});
+    check(await lib().getByText("An agent named doc-writer already exists in this project.").isVisible(), "F4.6 creating doc-writer again → already exists");
     check(readFileSync(file, "utf8") === before, "F4.6 …the file unchanged");
     await lib().getByRole("button", { name: "Cancel" }).click();
     // delete

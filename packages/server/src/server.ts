@@ -752,7 +752,25 @@ async function api(req: Request, url: URL): Promise<Response> {
         body = undefined;
       }
     }
-    const r = await pluginsApi(path.slice("/api/plugins".length), req.method, url.searchParams, pluginsCtx, req.headers.get("content-type") ?? "", body);
+    const r = await pluginsApi(path.slice("/api/plugins".length), req.method, url.searchParams, pluginsCtx, req.headers.get("content-type") ?? "", body, req.headers.get("range") ?? undefined);
+    // a ticket's picture, video or recording: streamed; it stops when the page stops reading
+    if (r.stream) {
+      const m = r.stream;
+      const it = m.body[Symbol.asyncIterator]();
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(c) {
+          try {
+            const n = await it.next();
+            if (n.done) c.close();
+            else c.enqueue(n.value);
+          } catch {
+            c.error(new Error("The connection broke"));
+          }
+        },
+        cancel: () => m.cancel(),
+      });
+      return new Response(stream, { status: m.status, headers: { ...m.headers, "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" } });
+    }
     // a failed plugin request keeps its reason (host + socket error, never headers or secrets) for the log users send
     if (req.method === "POST") log(`plugins ${path}: ${r.status}${r.status >= 500 && typeof (r.body as { error?: unknown })?.error === "string" ? ` ${(r.body as { error: string }).error}` : ""}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });

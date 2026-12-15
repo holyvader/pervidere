@@ -343,7 +343,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     await settle();
     const { raw, doc } = await p.open("ACME-101");
     expect(p.calls.slice(-2).map((u) => u.pathname + u.search)).toEqual([
-      "/rest/api/3/issue/ACME-101?fields=summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated",
+      "/rest/api/3/issue/ACME-101?fields=summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated,attachment",
       "/rest/api/3/issue/ACME-101/comment?orderBy=-created&maxResults=30",
     ]);
     expect(doc).toMatchObject({ title: "Fix login redirect", kicker: "ACME-101", url: "https://acme.atlassian.net/browse/ACME-101", crumbs: ["ACME", "ACME-101"], state: { label: "In Review", icon: "issues", tone: "warning" }, actions: ["branch", "thread"] });
@@ -365,17 +365,25 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(doc.fields.filter((f) => f.badge).map((f) => f.label)).toEqual(["Priority"]);
     expect(doc.fields.find((f) => f.label === "Due")!.kind).toBe("time");
     expect(doc.fields.find((f) => f.label === "Created")!.kind).toBe("time");
-    expect(raw.sections.map((s: { title: string }) => s.title)).toEqual(["Sub-tasks", "Comments"]);
-    expect(doc.sections[0]!.rows).toEqual([
+    expect(raw.sections.map((s: { title: string }) => s.title)).toEqual(["Attachments", "Sub-tasks", "Comments"]);
+    // Bart: the ticket's files; pictures, videos and recordings stream from the site itself (no redirect), the rest opens in the browser
+    expect(raw.sections[0].attachments.map((a: { name: string; kind: string; url: string }) => [a.name, a.kind, a.url.replace("https://acme.atlassian.net/rest/api/3/attachment/content/", "")])).toEqual([
+      ["screenshot.png", "image", "10001?redirect=false"],
+      ["flow.png", "image", "10002?redirect=false"],
+      ["repro.mp4", "video", "10003?redirect=false"],
+      ["call.m4a", "audio", "10004?redirect=false"],
+      ["server.log", "file", "10005"],
+    ]);
+    expect(doc.sections[1]!.rows).toEqual([
       { id: "ACME-102", label: "ACME-102 Keep ?next= on refresh", description: "To Do", icon: "circle", tone: "default" },
       { id: "ACME-103", label: "ACME-103 Test for an expired cookie", description: "Done", icon: "check", tone: "success" },
     ]);
-    expect(doc.sections[1]!.comments!.map((c) => [c.author, c.body])).toEqual([
+    expect(doc.sections[2]!.comments!.map((c) => [c.author, c.body])).toEqual([
       ["Dana Kim", "I can reproduce it on staging."],
       ["Bart Kowalski", "Probably the middleware drops next."],
       ["Eve Novak", "Linked a pull request."],
     ]);
-    expect(doc.sections[1]!.more).toBeUndefined();
+    expect(doc.sections[2]!.more).toBeUndefined();
   });
   test("AC 34 the body: every web link is a link (Bart: ticket text is trusted), no image", async () => {
     const p = run();
@@ -385,7 +393,8 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(html).toContain('href="https://acme.atlassian.net/wiki/auth"');
     expect(html).toContain('href="https://evil.test/cdn"');
     expect(html).not.toContain("<img");
-    expect(doc.body).toContain("_Attachment: screenshot.png_");
+    // the attached picture shows in place (Bart): its name over the site's own content address
+    expect(doc.body).toContain("![screenshot.png](https://acme.atlassian.net/rest/api/3/attachment/content/10001?redirect=false)");
   });
   test("AC 35 ACME-107: the last 30 comments, oldest first, then More comments in Jira", async () => {
     const p = run();

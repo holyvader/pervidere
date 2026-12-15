@@ -12,11 +12,14 @@ import MarkdownIt from "markdown-it";
 const md = new MarkdownIt({ html: false, linkify: true });
 const esc = md.utils.escapeHtml;
 
-md.renderer.rules.image = (tokens, i) => {
+md.renderer.rules.image = (tokens, i, _opts, env) => {
   const t = tokens[i]!;
   const alt = t.children?.map((c) => c.content).join("") || t.content;
   const label = esc(alt ? `Image: ${alt}` : "Image");
   const url = webUrl(t.attrGet("src"));
+  // a picture on the plugin's own site is shown, loaded through the app (Bart 2026-12-15); a click previews it
+  const src = url ? (env as Env | undefined)?.media?.(url) : undefined;
+  if (url && src) return `<button type="button" class="rae-pmd__pic" data-plugin-media="${esc(url)}" data-name="${esc(alt || "Image")}" title="${esc(alt || "Image")}"><img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async"></button>`;
   return url ? `<a class="rae-pmd__img" href="${esc(url)}" data-plugin-link="" title="${esc(url)}">${label}</a>` : `<span class="rae-pmd__img">${label}</span>`;
 };
 
@@ -60,5 +63,9 @@ md.renderer.rules.plugin_url = (tokens, i) => {
   return href ? ` <span class="rae-pmd__url">${esc(href)}</span>` : "";
 };
 
-/** A plugin's markdown as HTML that loads nothing; its web links open in the browser. `links` is kept for callers. */
-export const renderPluginMarkdown = (text: string, links: readonly string[]) => md.render(text, { links });
+type Env = { links: readonly string[]; media?: (url: string) => string | undefined };
+/**
+ * A plugin's markdown as HTML; its web links open in the browser. Pictures load only when `media` gives
+ * an address for them (the app's own, for the plugin's sites); everything else loads nothing.
+ */
+export const renderPluginMarkdown = (text: string, links: readonly string[], media?: (url: string) => string | undefined) => md.render(text, { links, media } satisfies Env);

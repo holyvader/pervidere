@@ -171,14 +171,14 @@ await dialog().getByRole("navigation", { name: "Settings sections" }).getByRole(
 await row("Linear").waitFor({ timeout: 8000 });
 check(await dialog().getByText("Test mode: plugin network and keychain are simulated.").isVisible(), "F0.4 the test banner on the Plugins page");
 const linearRow = await row("Linear").innerText();
-check(["Network: api.linear.app", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Linear API key", "Not set"].every((t) => linearRow.includes(t)), `design §2 Linear's row: network chip, permissions, 1 view, its secret line "Not set"`);
+check(["Network: 2 sites", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Linear API key", "Not set"].every((t) => linearRow.includes(t)), `design §2 Linear's row: network chip, permissions, 1 view, its secret line "Not set"`);
 for (const name of ["Linear", "Jira"]) check((await row(name).innerText()).includes("Built in") && (await row(name).getByRole("button", { name: "Remove" }).count()) === 0, `built in: ${name} is listed with Built in and no Remove (the plugins folder has neither)`);
 check(!readdirSync(pluginsDir).includes("linear") && !readdirSync(pluginsDir).includes("jira"), "built in: neither is in the plugins folder");
 await row("Linear").getByRole("switch", { name: "Turn Linear on" }).or(row("Linear").getByRole("checkbox", { name: "Turn Linear on" })).click({ force: true });
 const consent = page.getByRole("dialog", { name: "Allow Linear" });
 await consent.waitFor({ timeout: 5000 });
 const consentText = await consent.innerText();
-check(["Runs its own code, isolated from your files and the rest of the app.", "Connect to these sites", "api.linear.app", "Opens links to linear.app in your browser", "Send your Linear API key to api.linear.app (Authorization header)", "Create a branch and switch to it", "Start a Claude thread"].every((t) => consentText.includes(t)), "F1 / A1 / A2 the consent shows the sites, the links, the key's site and header");
+check(["Runs its own code, isolated from your files and the rest of the app.", "Connect to these sites", "api.linear.app", "Opens links to linear.app in your browser", "Send your Linear API key to api.linear.app, uploads.linear.app (Authorization header)", "uploads.linear.app", "Create a branch and switch to it", "Start a Claude thread"].every((t) => consentText.includes(t)), "F1 / A1 / A2 the consent shows the sites, the links, the key's site and header");
 await consent.getByRole("button", { name: "Allow and turn on" }).click();
 await page.keyboard.press("Escape");
 await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
@@ -198,7 +198,7 @@ await page.getByRole("button", { name: "Set API Key" }).click();
 const keyDialog = page.getByRole("dialog", { name: "Linear API key" });
 await keyDialog.waitFor({ timeout: 5000 });
 const keyText = await keyDialog.innerText();
-check(keyText.includes("Asked by Linear 0.1.0") && keyText.includes("Sent only to api.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
+check(keyText.includes("Asked by Linear 0.1.0") && keyText.includes("Sent only to api.linear.app, uploads.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
 check((await keyDialog.locator("input").count()) === 1 && (await keyDialog.getByText("API key", { exact: true }).count()) === 1 && !keyText.includes("Email") && !keyText.includes("site you enter"), "AC 21 / J20 Linear's dialog keeps one field, API key (no site, no email)");
 await keyDialog.getByRole("button", { name: "Save" }).click();
 check(await until(() => keyDialog.getByText("Paste the key first.").isVisible()), "design §3 empty → Paste the key first.");
@@ -263,7 +263,13 @@ log = (await linearLog()).slice(n0);
 check(log.length === 1 && log[0]!.query === "issue" && log[0]!.variables?.id === "ENG-101", "F7.11 exactly one issue request, id ENG-101");
 const missing = ["In Progress", "Assignee", "Bart", "Steps", "sub-issues · 2", "comments · 3"].filter((t) => !doc.toLowerCase().includes(t.toLowerCase()));
 check(!missing.length, `F7.11${missing.length ? ` (missing ${missing.join(", ")})` : ""} status, assignee, the description's heading, sub-issues and comments show`);
-check((await space().locator(".rae-pmd__img").count()) === 1 && (await space().locator(".rae-pdoc__md img").count()) === 0 && !requests.some((r) => r.includes("uploads.linear.app")), "F4.12 the image is a placeholder and nothing loads from its host");
+// Bart (2026-12-15): a picture on Linear's uploads shows in place, loaded through the app with the key; the page never contacts the host
+{
+  const pic = space().locator(".rae-pdoc__md .rae-pmd__pic img");
+  const loaded = await until(() => pic.evaluate((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth === 480).catch(() => false));
+  const src = (await pic.getAttribute("src")) ?? "";
+  check(loaded && src.startsWith("/api/plugins/media?") && !requests.some((r) => r.startsWith("https://uploads.linear.app")) && (await netLog()).some((e) => e.host === "uploads.linear.app" && e.key === "test"), `F4.12 Linear's picture shows (480px wide), through the app with the key (${src.slice(0, 40)}…)`);
+}
 check((await space().locator('.rae-pdoc__md a[href="https://linear.app/acme/doc/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[data-plugin-link][href*="evil.test"]').count()) >= 1, "F4.12 every web link is a link badge (Bart: ticket text is trusted), linear.app and evil.test alike");
 check((await space().locator(".rae-pdoc__md b").count()) === 0 && doc.includes("<b>raw html stays text</b>"), "F4.12 raw HTML stays text");
 check(await tab("ENG-101").isVisible(), "F7.11 the strip has a tab ENG-101");
@@ -519,7 +525,7 @@ async function jiraSection() {
   await row("Jira").waitFor({ timeout: 8000 });
   const jiraRow = await row("Jira").innerText();
   check(["Network: a site you choose", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Jira API token", "Not set"].every((t) => jiraRow.includes(t)), "J6 Jira's row: Network: a site you choose, its secret line Not set");
-  check(!(await row("Linear").innerText()).includes("Needs review") && (await row("Linear").innerText()).includes("Network: api.linear.app"), "A3 / J20 Linear's row is unchanged after the upgrade (no review asked)");
+  check(!(await row("Linear").innerText()).includes("Needs review") && (await row("Linear").innerText()).includes("Network: 2 sites"), "A3 / J20 Linear's row is unchanged after the upgrade (no review asked)");
   await row("Jira").getByRole("switch", { name: "Turn Jira on" }).or(row("Jira").getByRole("checkbox", { name: "Turn Jira on" })).click({ force: true });
   const allow = page.getByRole("dialog", { name: "Allow Jira" });
   await allow.waitFor({ timeout: 5000 });
@@ -643,10 +649,11 @@ async function jiraSection() {
   await jrow("ACME-101 Fix login redirect").click();
   check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "AC 30 ACME-101 opens in a ticket tab");
   await page.waitForTimeout(300);
-  log = (await jiraLog()).slice(n0);
+  // the ticket's pictures come through the media route: leave them out of the count
+  log = (await jiraLog()).slice(n0).filter((e) => !e.path.startsWith("/rest/api/3/attachment/"));
   check(log.length === 2 && log.some((e) => e.path.startsWith("/rest/api/3/issue/ACME-101?fields=")) && log.some((e) => e.path === "/rest/api/3/issue/ACME-101/comment?orderBy=-created&maxResults=30"), "A9 two requests: the issue and its comments");
   const jdoc = await space().innerText();
-  const want = ["ACME-101", "In Review", "Bart Kowalski", "High", "Dana Kim", "Bug", "auth", "regression", "Web", "ACME-90 Sign-in rework", "Steps", "Sub-tasks · 2", "Comments · 3", "ACME-102 Keep ?next= on refresh", "I can reproduce it on staging.", "Attachment: screenshot.png", "IN REVIEW"];
+  const want = ["ACME-101", "In Review", "Bart Kowalski", "High", "Dana Kim", "Bug", "auth", "regression", "Web", "ACME-90 Sign-in rework", "Steps", "Sub-tasks · 2", "Comments · 3", "ACME-102 Keep ?next= on refresh", "I can reproduce it on staging.", "Attachments · 5", "IN REVIEW"];
   const gone = want.filter((t) => !jdoc.toLowerCase().includes(t.toLowerCase()));
   check(!gone.length, `AC 30 / J13 / J14 fields, description, sub-tasks and comments${gone.length ? ` (missing ${gone.join(", ")})` : ""}`);
   // the labels show in capitals (design D), so read their text rather than what the page shows
@@ -659,7 +666,48 @@ async function jiraSection() {
     const opened = (await page.evaluate(() => (window as any).__opened as string[])).slice(before);
     check(opened.includes("https://evil.test/cdn"), `AC 34 another site's link opens in the browser too (${opened.join(", ")})`);
   }
-  check((await space().locator(".rae-pdoc__md img").count()) === 0, "AC 34 no image");
+  // Bart: the attached picture shows in place; the Attachments tiles preview pictures, videos and recordings in a dialog
+  {
+    const pic = space().locator(".rae-pdoc__md .rae-pmd__pic img");
+    check(await until(() => pic.evaluate((e) => (e as HTMLImageElement).naturalWidth === 480).catch(() => false)), "attachments: screenshot.png shows in the description (480px wide)");
+    const tiles = space().locator(".rae-pdoc__file");
+    const names = await tiles.locator(".rae-pdoc__fname").allInnerTexts();
+    check(names.join("|") === "screenshot.png|flow.png|repro.mp4|call.m4a|server.log", `attachments: five tiles (${names.join(", ")})`);
+    const thumbs = await space().locator(".rae-pdoc__thumb img").evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth));
+    check(thumbs.length === 2, `attachments: two picture thumbnails (${thumbs.join(", ")})`);
+    await tiles.first().scrollIntoViewIfNeeded();
+    await shot("jira-attachments");
+    await pic.click();
+    const dlg = page.getByRole("dialog", { name: "screenshot.png" });
+    check(await until(() => dlg.locator(".rae-pmedia img").evaluate((e) => (e as HTMLImageElement).naturalWidth === 480).catch(() => false)), "attachments: a click on the picture previews it in a dialog");
+    await page.waitForTimeout(500); // the dialog's open animation
+    await shot("jira-media-preview");
+    await page.keyboard.press("ArrowRight");
+    check(await until(() => page.getByRole("dialog", { name: "flow.png" }).isVisible()), "attachments: → moves to the next file (flow.png)");
+    await page.keyboard.press("ArrowRight");
+    const vid = page.getByRole("dialog", { name: "repro.mp4" });
+    check(await until(() => vid.isVisible()) && (await vid.locator("video[controls]").count()) === 1, "attachments: the video previews in a <video> with controls");
+    const src = (await vid.locator("video").getAttribute("src")) ?? "";
+    const ranged = await page.evaluate(async (u) => {
+      const r = await fetch(u, { headers: { Range: "bytes=0-99" } });
+      return [r.status, r.headers.get("content-range"), r.headers.get("content-type"), (await r.arrayBuffer()).byteLength];
+    }, src);
+    check(JSON.stringify(ranged) === JSON.stringify([206, "bytes 0-99/262144", "video/mp4", 100]), `attachments: the video seeks (a Range comes back 206: ${JSON.stringify(ranged)})`);
+    await page.keyboard.press("Escape");
+    check(await until(async () => !(await page.getByRole("dialog").count())), "attachments: Escape closes the preview");
+    const before = (await page.evaluate(() => (window as any).__opened as string[])).length;
+    await tiles.filter({ hasText: "server.log" }).click();
+    const opened = (await page.evaluate(() => (window as any).__opened as string[])).slice(before);
+    check(opened.includes("https://acme.atlassian.net/rest/api/3/attachment/content/10005"), `attachments: a log file opens in the browser (${opened.join(", ")})`);
+    // the media route refuses what isn't the plugin's: another site, a stale integrity
+    const refused = await page.evaluate(async (u) => {
+      const q = new URL(u, location.href).searchParams;
+      const other = new URLSearchParams({ id: "jira", integrity: q.get("integrity")!, url: "https://evil.test/p.png" });
+      const stale = new URLSearchParams({ id: "jira", integrity: "x", url: q.get("url")! });
+      return [(await fetch(`/api/plugins/media?${other}`)).status, (await fetch(`/api/plugins/media?${stale}`)).status];
+    }, src);
+    check(JSON.stringify(refused) === "[403,409]", `attachments: another site 403, a stale integrity 409 (${JSON.stringify(refused)})`);
+  }
   const jlink = space().locator("a.rae-pdoc__link").first();
   check((await jlink.innerText()).includes("Open in browser") && (await jlink.innerText()).includes("acme.atlassian.net"), "AC 32 the link line: Open in browser + acme.atlassian.net");
   await jlink.click();
@@ -682,7 +730,7 @@ async function jiraSection() {
     const [prioText, prioTone] = [await prio.innerText(), await prio.getAttribute("data-tone")];
     check(inBand && bandBg.includes("gradient") && prioText === "High" && prioTone === "danger", `design D: the band holds title and fields; Priority is a danger pill (${prioText}/${prioTone})`);
     const order = await space().locator(".rae-pdoc__grid > .rae-pdoc__section").evaluateAll((els) => els.map((e) => [e.textContent!.trim().slice(0, 12).toLowerCase(), getComputedStyle(e).borderTopWidth]));
-    check(order[0]![0]!.startsWith("description") && order[1]![0]!.startsWith("sub-tasks") && order[1]![1] === "1px" && !(await space().locator(".rae-pdoc__aside").count()), `design D: Sub-tasks under the description with a divider (${order.map((o) => o.join(" ")).join(" | ")})`);
+    check(order[0]![0]!.startsWith("description") && order[1]![0]!.startsWith("attachments") && order[2]![0]!.startsWith("sub-tasks") && order.slice(1).every((o) => o[1] === "1px") && !(await space().locator(".rae-pdoc__aside").count()), `design D: Attachments, then Sub-tasks under the description, each after a divider (${order.map((o) => o.join(" ")).join(" | ")})`);
   }
   // the epic is a link that opens it in a new ticket tab here, not in the browser (owner feedback)
   const opened0 = (await page.evaluate(() => (window as any).__opened as string[])).length;

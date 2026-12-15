@@ -78,6 +78,22 @@ describe("normalizeDetail (F4.11, §16)", () => {
     const r = normalizeDetail(v, ctx);
     return r.ok ? "" : r.error;
   };
+  test("attachments (Bart): the plugin's own sites only, a known kind or file, a size if a number", () => {
+    const r = normalizeDetail(doc({ sections: [{ title: "Attachments", attachments: [
+      { name: "shot.png", url: "https://linear.app/a.png", kind: "image", size: 1234.6 },
+      { name: "clip.mp4", url: "https://linear.app/c.mp4", kind: "video" },
+      { name: "odd", url: "https://linear.app/o", kind: "exe", size: -1 },
+      { name: "elsewhere.png", url: "https://evil.test/e.png", kind: "image" },
+      { url: "https://linear.app/no-name" },
+    ] }] }), ctx);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.value.sections[0]!.attachments).toEqual([
+      { name: "shot.png", url: "https://linear.app/a.png", kind: "image", size: 1234 },
+      { name: "clip.mp4", url: "https://linear.app/c.mp4", kind: "video" },
+      { name: "odd", url: "https://linear.app/o", kind: "file" },
+    ]);
+    expect(err(doc({ sections: [{ title: "Many", attachments: Array.from({ length: 51 }, () => ({})) }] }))).toContain("at most 50 attachments");
+  });
   test("a field's badge: a text field with a value only; anything else drops it", () => {
     const r = normalizeDetail(doc({ fields: [{ label: "Priority", value: "High", badge: true, tone: "danger" }, { label: "Empty", badge: true }, { label: "Who", kind: "person", value: "Dana", badge: true }, { label: "Odd", value: "x", badge: "yes" }] }), ctx);
     if (!r.ok) throw new Error(r.error);
@@ -107,7 +123,7 @@ describe("normalizeDetail (F4.11, §16)", () => {
     expect(err(doc({ fields: Array.from({ length: 13 }, (_, i) => ({ label: `f${i}`, value: "x" })) }))).toContain("at most 12 fields");
     expect(err(doc({ sections: [1, 2, 3, 4].map((i) => ({ title: `s${i}`, rows: [] })) }))).toContain("at most 3 sections");
     expect(err(doc({ sections: [{ title: "C", comments: Array.from({ length: 31 }, () => ({ author: "a", time: "2026-01-01T00:00:00Z", body: "b" })) }] }))).toContain("at most 30 comments");
-    expect(err(doc({ sections: [{ title: "Both", rows: [], comments: [] }] }))).toContain("exactly one of rows or comments");
+    expect(err(doc({ sections: [{ title: "Both", rows: [], comments: [] }] }))).toContain("exactly one of rows, comments or attachments");
     expect(err(doc({ actions: ["nope"] }))).toContain("isn't a declared command");
     expect(err(doc({ fields: [1, 2, 3, 4, 5].map((i) => ({ label: `f${i}`, value: "x", pin: true })) }))).toContain("at most 4 pinned");
   });
@@ -172,6 +188,14 @@ describe("ticket tabs and saved records (§16)", () => {
 
 describe("plugin-mode markdown (F4.12)", () => {
   const html = renderPluginMarkdown("![x](https://evil.test/p.png) [a](https://linear.app/x) [b](https://other.test) [c](javascript:alert(1)) <b>raw</b> ![y](https://linear.app/i.png) [d](http://intranet.local/wiki) [e](mailto:dana@acme.test) [f](https://u:p@other.test/) [g](file:///etc/passwd)", ["linear.app"]);
+  test("a picture loads only where the app gives it an address (the plugin's sites), as a button that previews it", () => {
+    const media = (u: string) => (u.startsWith("https://linear.app/") ? `/api/plugins/media?url=${encodeURIComponent(u)}` : undefined);
+    const out = renderPluginMarkdown("![shot](https://linear.app/i.png) ![x](https://evil.test/p.png)", ["linear.app"], media);
+    expect(out).toContain('<button type="button" class="rae-pmd__pic" data-plugin-media="https://linear.app/i.png" data-name="shot"');
+    expect(out).toContain('<img src="/api/plugins/media?url=https%3A%2F%2Flinear.app%2Fi.png" alt="shot" loading="lazy"');
+    expect(out).not.toContain('src="https://evil.test');
+    expect(out).toContain("Image: x");
+  });
   test("images never load", () => {
     expect(html).not.toContain("<img");
     expect(html).toContain("Image: x");

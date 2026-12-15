@@ -1,11 +1,11 @@
-import { ActionIconButton, Alert, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, ProgressBar, TagChip } from "@rae/design-system";
-import { IconBranch, IconOpen, IconRescan, IconUser } from "@rae/design-system/icons";
+import { ActionIconButton, Alert, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, Modal, ProgressBar, TagChip } from "@rae/design-system";
+import { IconAttachment, IconAudio, IconBranch, IconChevronLeft, IconChevronRight, IconOpen, IconRescan, IconUser, IconVideo } from "@rae/design-system/icons";
 import type { BranchIssue } from "@rae/schema/plugins";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage, usePlugins } from "../../lib/plugins.ts";
-import { branchIssue, closeTickets, fetchDoc, linkHostsFor, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
+import { branchIssue, closeTickets, fetchDoc, linkHostsFor, mediaSrcFor, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
 import { renderPluginMarkdown } from "../../lib/pluginMarkdown.ts";
-import { type Detail, type DetailField, docKey, type DocState, type TabHead, usePluginViews } from "../../lib/pluginViews.ts";
+import { type Detail, type DetailAttachment, type DetailField, docKey, type DocState, type TabHead, usePluginViews } from "../../lib/pluginViews.ts";
 import { useExplorer } from "../../store.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
 import { hostOf, openInBrowser, relTime } from "../../lib/pluginLinks.ts";
@@ -140,6 +140,11 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
   const secrets = usePluginUi((s) => s.secrets);
   const links = useMemo(() => linkHostsFor(item.plugin, secrets), [item.plugin, secrets]);
   const doc: Detail | undefined = d?.doc;
+  // a ticket's pictures, videos and recordings load through the app (the plugin's secret is added there)
+  const media = useMemo(() => (u: string) => mediaSrcFor(item.plugin, u), [item.plugin]);
+  const previewable = useMemo(() => (doc?.sections ?? []).flatMap((s) => s.attachments ?? []).filter((a) => a.kind !== "file"), [doc]);
+  const [preview, setPreview] = useState<DetailAttachment | null>(null);
+  const showMedia = (a: DetailAttachment) => (a.kind === "file" || !media(a.url) ? openInBrowser(a.url) : setPreview(a));
   const loading = d?.status === "loading";
   const loaded = !!doc && !doc.message;
   const branches = useBranchLinks(viewKey, tab.row);
@@ -162,7 +167,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
         <Eyebrow>
           {s.title}
           {/* a section that is only its link ("Comments in Jira": the comments couldn't be loaded) has no count */}
-          {(s.rows ?? s.comments ?? []).length || !s.more ? ` · ${(s.rows ?? s.comments ?? []).length}` : ""}
+          {(s.rows ?? s.comments ?? s.attachments ?? []).length || !s.more ? ` · ${(s.rows ?? s.comments ?? s.attachments ?? []).length}` : ""}
         </Eyebrow>
       </h2>
       {s.rows && (
@@ -176,6 +181,24 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
           ))}
         </div>
       )}
+      {s.attachments && (
+        <ul className="rae-pdoc__files">
+          {s.attachments.map((a) => (
+            <li key={a.url}>
+              <button type="button" className="rae-pdoc__file" data-kind={a.kind} title={a.kind === "file" ? `Open ${a.name} in your browser` : `Preview ${a.name}`} onClick={() => showMedia(a)}>
+                <span className="rae-pdoc__thumb" aria-hidden="true">
+                  {a.kind === "image" && media(a.url) ? <img src={media(a.url)} alt="" loading="lazy" decoding="async" /> : a.kind === "video" ? <IconVideo size={22} /> : a.kind === "audio" ? <IconAudio size={22} /> : <IconAttachment size={20} />}
+                </span>
+                <span className="rae-pdoc__fname">{a.name}</span>
+                <span className="rae-pdoc__fmeta">
+                  {a.kind === "file" ? "Opens in browser" : a.kind === "image" ? "Picture" : a.kind === "video" ? "Video" : "Recording"}
+                  {a.size !== undefined ? ` · ${fileSize(a.size)}` : ""}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {s.comments?.map((c, i) => (
         <div key={i} className="rae-pdoc__comment">
           <h3 className="rae-pdoc__author">
@@ -186,7 +209,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
               </span>
             )}
           </h3>
-          <Markdown text={c.body} links={links} />
+          <Markdown text={c.body} links={links} media={media} onPreview={(u, name) => showMedia(previewable.find((a) => a.url === u) ?? { name, url: u, kind: "image" })} />
         </div>
       ))}
       {s.more && (
@@ -324,13 +347,14 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                   <h2>
                     <Eyebrow>Description</Eyebrow>
                   </h2>
-                  {doc.body ? <Markdown text={doc.body} links={links} /> : <p className="rae-pdoc__muted">No description.</p>}
+                  {doc.body ? <Markdown text={doc.body} links={links} media={media} onPreview={(u, name) => showMedia(previewable.find((a) => a.url === u) ?? { name, url: u, kind: "image" })} /> : <p className="rae-pdoc__muted">No description.</p>}
                 </div>
                 {doc.sections.map(renderSection)}
               </div>
             </>
           )}
         </article>
+        {preview && <MediaPreview item={preview} list={previewable.some((a) => a.url === preview.url) ? previewable : [preview]} media={media} onPick={setPreview} onClose={() => setPreview(null)} />}
       </div>
     </div>
   );
@@ -407,19 +431,91 @@ function FieldRow({ field, onOpen }: { field: DetailField; onOpen?: (row: string
   );
 }
 
-function Markdown({ text, links }: { text: string; links: readonly string[] }) {
-  const html = useMemo(() => renderPluginMarkdown(text, links), [text, links]);
+function Markdown({ text, links, media, onPreview }: { text: string; links: readonly string[]; media?: (url: string) => string | undefined; onPreview?: (url: string, name: string) => void }) {
+  const html = useMemo(() => renderPluginMarkdown(text, links, media), [text, links, media]);
   return (
     <div
       className="rae-mdprev__body rae-pdoc__md"
       // plugin-mode markdown: no raw HTML, no images, links only to the plugin's own sites (lib/pluginMarkdown.ts)
       dangerouslySetInnerHTML={{ __html: html }}
       onClick={(e) => {
+        const pic = (e.target as HTMLElement).closest<HTMLElement>("[data-plugin-media]");
+        if (pic) return onPreview?.(pic.dataset.pluginMedia!, pic.dataset.name ?? "Image");
         const a = (e.target as HTMLElement).closest("a");
         if (!a) return;
         e.preventDefault();
         if (a.hasAttribute("data-plugin-link")) openInBrowser(a.getAttribute("href")!);
       }}
     />
+  );
+}
+
+const fileSize = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);
+
+/**
+ * A ticket's picture, video or recording, large, in the app (Bart 2026-12-15: no trip to Jira). ← / → move
+ * between the ticket's files, Escape closes; "Open in browser" for anything the app can't play.
+ */
+function MediaPreview({ item, list, media, onPick, onClose }: { item: DetailAttachment; list: DetailAttachment[]; media: (url: string) => string | undefined; onPick: (a: DetailAttachment) => void; onClose: () => void }) {
+  const at = Math.max(0, list.findIndex((a) => a.url === item.url));
+  // which file failed to load (a new file starts fresh)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = failedUrl === item.url;
+  const setFailed = () => setFailedUrl(item.url);
+  const go = (d: number) => list.length > 1 && onPick(list[(at + d + list.length) % list.length]!);
+  // ← / → anywhere in the dialog (focus starts on its close button), but a focused player keeps its own seek keys
+  useEffect(() => {
+    if (list.length < 2) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("video, audio, input, textarea, [contenteditable]")) return;
+      e.preventDefault();
+      onPick(list[(at + (e.key === "ArrowLeft" ? -1 : 1) + list.length) % list.length]!);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [at, list, onPick]);
+  const src = media(item.url);
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && onClose()}
+      size="cover"
+      title={item.name}
+      description={`${item.kind === "image" ? "Picture" : item.kind === "video" ? "Video" : "Recording"}${list.length > 1 ? ` · ${at + 1} of ${list.length}` : ""}`}
+      flush
+      height="min(860px, 88vh)"
+      footer={
+        <>
+          {list.length > 1 && (
+            <>
+              <Button size="xs" variant="outline" onClick={() => go(-1)}>
+                <IconChevronLeft size={13} /> Previous
+              </Button>
+              <Button size="xs" variant="outline" onClick={() => go(1)}>
+                Next <IconChevronRight size={13} />
+              </Button>
+            </>
+          )}
+          <span style={{ flex: 1 }} />
+          <Button size="xs" variant="outline" onClick={() => openInBrowser(item.url)}>
+            <IconOpen size={12} /> Open in browser
+          </Button>
+        </>
+      }
+    >
+      <div className="rae-pmedia">
+        {!src || failed ? (
+          <EmptyState icon={<IconAttachment size={22} />} title="This file can't be shown here" description="The site didn't send it, or the app can't play this format. Open it in your browser instead." />
+        ) : item.kind === "image" ? (
+          <img key={src} src={src} alt={item.name} onError={setFailed} />
+        ) : item.kind === "video" ? (
+          <video key={src} src={src} controls autoPlay preload="metadata" onError={setFailed} />
+        ) : (
+          <audio key={src} src={src} controls autoPlay preload="metadata" onError={setFailed} />
+        )}
+      </div>
+    </Modal>
   );
 }

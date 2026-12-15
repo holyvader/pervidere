@@ -114,3 +114,21 @@
 .rae-pview__status { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rae-pview__title2 { font-size: calc(13px * var(--rae-text-scale, 1)); line-height: 1.4; color: var(--chakra-colors-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .rae-pview__row[data-two]:hover .rae-pview__actions, .rae-pview__row[data-two][data-focused] .rae-pview__actions { display: inline-flex; }
+
+/* a ticket's files (Bart 2026-12-15): pictures as thumbnails, videos and recordings as tiles; a click previews them */
+.rae-pdoc__files { list-style: none; margin: 0; padding: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.rae-pdoc__file { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0 0 8px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-bg-subtle, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.rae-pdoc__file:hover { border-color: var(--chakra-colors-border-emphasized, var(--chakra-colors-border)); background: var(--chakra-colors-bg-muted); }
+.rae-pdoc__file:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: 1px; }
+.rae-pdoc__thumb { display: flex; align-items: center; justify-content: center; height: 96px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-subtle); overflow: hidden; }
+.rae-pdoc__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.rae-pdoc__fname { padding: 0 8px; font-size: calc(12.5px * var(--rae-text-scale, 1)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-pdoc__fmeta { padding: 0 8px; font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+/* a picture in ticket text: shown at its size up to the column, a click previews it */
+.rae-pdoc__md .rae-pmd__pic { display: block; max-width: 100%; margin: 6px 0; padding: 0; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg-muted); cursor: zoom-in; overflow: hidden; line-height: 0; }
+.rae-pdoc__md .rae-pmd__pic img { display: block; max-width: 100%; max-height: 420px; height: auto; }
+.rae-pdoc__md .rae-pmd__pic:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: 1px; }
+/* the preview: the file centred on a dark stage */
+.rae-pmedia { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; background: #0b0b0d; }
+.rae-pmedia img, .rae-pmedia video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.rae-pmedia audio { width: min(560px, 100%); }

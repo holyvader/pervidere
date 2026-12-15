@@ -313,15 +313,17 @@ export class NetLimiter {
   private running = new Map<string, number>();
   private recent = new Map<string, number[]>();
   private now: () => number;
-  constructor(now: () => number = Date.now) {
+  private limits: { concurrent: number; perMinute: number };
+  constructor(now: () => number = Date.now, limits: { concurrent: number; perMinute: number } = { concurrent: NET.concurrent, perMinute: NET.perMinute }) {
     this.now = now;
+    this.limits = limits;
   }
   /** Takes a slot, or says why not; `done` frees it. */
   take(id: string): { done: () => void } | { busy: string } {
     const t = this.now();
     const r = (this.recent.get(id) ?? []).filter((x) => t - x < 60_000);
-    if ((this.running.get(id) ?? 0) >= NET.concurrent) return { busy: "Too many requests at once: wait a moment" };
-    if (r.length >= NET.perMinute) return { busy: "Too many requests: wait a moment" };
+    if ((this.running.get(id) ?? 0) >= this.limits.concurrent) return { busy: "Too many requests at once: wait a moment" };
+    if (r.length >= this.limits.perMinute) return { busy: "Too many requests: wait a moment" };
     r.push(t);
     this.recent.set(id, r);
     this.running.set(id, (this.running.get(id) ?? 0) + 1);
@@ -456,4 +458,104 @@ export function realTransport(opts: { ca?: string | Buffer; port?: number } = {}
       if (req.body !== undefined) r.write(req.body);
       r.end();
     });
+}
+
+// ── Media in a ticket (Bart 2026-12-15): pictures, videos and recordings, streamed ───────────────
+
+/**
+ * A ticket's pictures, videos and recordings, which the page shows in place (<img>, <video>, <audio>):
+ * streamed, never held whole. Same rules as a plugin request (https, the plugin's hosts, checked and
+ * pinned addresses, no redirects) plus: GET only, the plugin's secret for that host added by the
+ * server, a `Range` passed on so a video can seek, and only bitmap, video and audio types (never SVG,
+ * HTML or PDF: they can carry script). Its own, roomier limits: a video asks for many ranges.
+ */
+export const MEDIA = {
+  concurrent: 6,
+  perMinute: 240,
+  /** Until the answer's headers arrive. */
+  headersMs: 15_000,
+  maxBytes: 1024 * 1024 * 1024,
+} as const;
+
+/** The media types shown in place, as a clean `type/subtype`; undefined for anything else. */
+export function okMediaType(ct: string | undefined): string | undefined {
+  const m = /^\s*(image\/(?:png|jpeg|gif|webp|avif|bmp)|video\/(?:mp4|webm|ogg|quicktime)|audio\/(?:mpeg|mp4|ogg|wav|x-wav|wave|webm|aac|flac|x-m4a))\s*(?:;|$)/i.exec(ct ?? "");
+  return m?.[1]!.toLowerCase();
+}
+/** A single `bytes=` range (what a <video> asks for); anything else is dropped. */
+export const okRange = (range: string | undefined | null) => (range && /^bytes=\d{0,15}-\d{0,15}$/.test(range) && range !== "bytes=-" ? range : undefined);
+
+export interface MediaResult {
+  status: number;
+  headers: Record<string, string>;
+  body: AsyncIterable<Uint8Array>;
+  cancel(): void;
+}
+const nothing = (async function* () {})();
+
+export async function pluginMedia(plugin: FetchPlugin, rawUrl: unknown, range: string | undefined, deps: NetDeps, secretOf: SecretLookup): Promise<MediaResult> {
+  if (typeof rawUrl !== "string" || !rawUrl || rawUrl.length > NET.urlChars) return no("invalid", `url must be text up to ${NET.urlChars} characters`);
+  const hosts = [...(plugin.manifest.network?.hosts ?? []), ...Object.values(plugin.savedHosts ?? {})];
+  const url = checkUrl(rawUrl, hosts);
+  const host = url.hostname;
+  // identity: a range is of the file's own bytes, and the length is the file's
+  const headers: Record<string, string> = { "user-agent": `react-app-explorer-plugin/${plugin.id}`, accept: "image/*, video/*, audio/*", "accept-encoding": "identity" };
+  const r = okRange(range);
+  if (r) headers.range = r;
+  // the plugin's secret for this host, if it has one (the first bound to it)
+  const s = (plugin.manifest.secrets ?? []).find((d) => anyHost(secretHostsOf(d, plugin.savedHosts?.[d.id]), host));
+  if (s) {
+    const value = await secretOf(s);
+    if (value === null) return no("no_secret", `${s.label} isn't set`);
+    if (s.scheme === "basic") {
+      if (value.indexOf(":") <= 0) return no("no_secret", `${s.label} isn't set`);
+      headers[s.header.toLowerCase()] = basicHeader(value);
+    } else headers[s.header.toLowerCase()] = (s.format ?? "{secret}").replace("{secret}", () => value);
+  }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), MEDIA.headersMs);
+  let res: TransportResponse;
+  try {
+    const addresses = await withTimeout(
+      deps.resolve(host, ctl.signal).catch((e) => (e instanceof NetError ? Promise.reject(e) : no("network", `Couldn't find ${host}`))),
+      ctl.signal,
+    );
+    if (!addresses.length) return no("network", `Couldn't find ${host}`);
+    if (addresses.some(isBlockedAddress)) return no("blocked", `${host} resolves to a private address`);
+    res = await withTimeout(connectAny((t) => deps.transport(t), connectOrder(addresses), (address) => ({ url, host, address, method: "GET", headers, signal: ctl.signal }), ctl.signal, host), ctl.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (res.status >= 300 && res.status < 400) {
+    res.cancel();
+    return no("redirect", `${host} answered with a redirect (${res.status}); redirects aren't followed`);
+  }
+  // a failed answer (401, 404, 416…) comes back as its status alone
+  if (res.status >= 400) {
+    res.cancel();
+    return { status: res.status, headers: {}, body: nothing, cancel: () => {} };
+  }
+  const type = okMediaType(res.headers["content-type"]);
+  if (!type) {
+    res.cancel();
+    return no("unsupported", `${host} answered with ${res.headers["content-type"] ?? "no content type"}: only pictures, videos and recordings are shown`);
+  }
+  const out: Record<string, string> = { "content-type": type };
+  for (const k of ["content-length", "content-range", "accept-ranges", "etag", "last-modified"]) {
+    const v = res.headers[k];
+    if (v && !hasControlChar(v) && v.length < 200) out[k] = v;
+  }
+  let sent = 0;
+  const source = res.body;
+  const body = (async function* () {
+    for await (const c of source) {
+      sent += c.length;
+      if (sent > MEDIA.maxBytes) {
+        res.cancel();
+        return;
+      }
+      yield c;
+    }
+  })();
+  return { status: res.status === 206 ? 206 : 200, headers: out, body, cancel: () => (res.cancel(), ctl.abort()) };
 }

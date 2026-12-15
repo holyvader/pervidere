@@ -8,7 +8,7 @@
 const VIEW = "issues";
 const SECRET = "api-token";
 const LIST_FIELDS = "summary,status,issuetype,priority,project,assignee,reporter";
-const ISSUE_FIELDS = "summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated";
+const ISSUE_FIELDS = "summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated,attachment";
 /** Jira's three status categories, in the list's order (A13, J7, J11), with their ids (JQL takes the id: any site language). */
 const CATS = {
   indeterminate: { name: "In Progress", icon: "issues", tone: "warning", id: 4 },
@@ -653,8 +653,13 @@ function block(n, d) {
         .map((m) => block(m, d + 1))
         .filter(Boolean)
         .join("\n");
-    case "media":
-      return `_Attachment: ${esc((isObj(n.attrs) && (n.attrs.alt || n.attrs.name)) || "file")}_`;
+    case "media": {
+      const name = (isObj(n.attrs) && (n.attrs.alt || n.attrs.name)) || "file";
+      // a picture attached to the ticket shows in place (Bart 2026-12-15); the app loads it with your token
+      const file = typeof name === "string" ? inlineFiles.get(name) : undefined;
+      if (file && file.kind === "image") return `![${esc(name)}](${file.url})`;
+      return `_Attachment: ${esc(name)}_`;
+    }
     case "blockCard":
     case "embedCard":
       return link("", a.url);
@@ -702,6 +707,33 @@ function markdownOf(doc, key) {
 
 // ── A ticket (design §6) ─────────────────────────────────────────────────────────────────────────
 
+/** The ticket's files by name while its text is turned into Markdown (ADF names a picture by its file name). */
+let inlineFiles = new Map();
+const ATTACHMENT_ID_RE = /^[0-9]{1,18}$/;
+/** What the app does with a file: shows pictures, plays videos and recordings, opens the rest in the browser. */
+const kindOf = (mime) => (/^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(mime) ? "image" : /^video\//i.test(mime) ? "video" : /^audio\//i.test(mime) ? "audio" : "file");
+/** `fn` with the ticket's files known to the ADF → Markdown step (pictures show in place). */
+function withFiles(files, fn) {
+  inlineFiles = new Map(files.map((x) => [x.name, x]));
+  try {
+    return fn();
+  } finally {
+    inlineFiles = new Map();
+  }
+}
+/** A ticket's attachments (≤ 50): the app streams pictures, videos and recordings straight from the site (no redirect). */
+function filesOf(list, at) {
+  return (Array.isArray(list) ? list : [])
+    .filter((a) => isObj(a) && typeof a.id === "string" && ATTACHMENT_ID_RE.test(a.id) && typeof a.filename === "string" && a.filename)
+    .slice(0, 50)
+    .map((a) => {
+      const kind = kindOf(typeof a.mimeType === "string" ? a.mimeType : "");
+      // ?redirect=false: Jira sends the bytes itself instead of a redirect to its media service (the app follows none)
+      const url = `https://${at}/rest/api/3/attachment/content/${a.id}${kind === "file" ? "" : "?redirect=false"}`;
+      return { name: a.filename.slice(0, 120), url, kind, ...(typeof a.size === "number" && a.size > 0 ? { size: a.size } : {}) };
+    });
+}
+
 const ok2xx = (r) => r && !r.fail && r.res.status >= 200 && r.res.status < 300 && isObj(r.body);
 
 async function open(key) {
@@ -715,7 +747,8 @@ async function open(key) {
   const f = r.body.fields || {};
   // the URLs of the site that answered; only the current site's issues are remembered
   const url = browse(key, at);
-  const body = markdownOf(f.description, key);
+  const files = filesOf(f.attachment, at);
+  const body = withFiles(files, () => markdownOf(f.description, key));
   if (site === at) known.set(key, { key, summary: f.summary || "", url, description: body });
   const l = look(f.status);
   const statusName = (f.status && f.status.name) || l.name;
@@ -740,6 +773,7 @@ async function open(key) {
   if (typeof f.created === "string") fields.push({ label: "Created", kind: "time", value: f.created });
   if (typeof f.updated === "string") fields.push({ label: "Updated", kind: "time", value: f.updated });
   const sections = [];
+  if (files.length) sections.push({ title: "Attachments", attachments: files });
   const subs = list(f.subtasks).filter((s) => isObj(s) && typeof s.key === "string" && KEY_RE.test(s.key));
   if (subs.length)
     sections.push({
@@ -753,7 +787,7 @@ async function open(key) {
     // newest first from Jira (the last 30), shown oldest first (A9)
     const list30 = c.body.comments.slice(0, 30).filter(isObj).reverse();
     const total = Number(c.body.total) || list30.length;
-    if (list30.length) sections.push({ title: "Comments", comments: list30.map((x) => ({ author: (x.author && x.author.displayName) || "Someone", time: typeof x.created === "string" ? x.created : "", body: markdownOf(x.body, key) })), ...(total > list30.length ? { more: { label: "More comments in Jira", url } } : {}) });
+    if (list30.length) sections.push({ title: "Comments", comments: list30.map((x) => ({ author: (x.author && x.author.displayName) || "Someone", time: typeof x.created === "string" ? x.created : "", body: withFiles(files, () => markdownOf(x.body, key)) })), ...(total > list30.length ? { more: { label: "More comments in Jira", url } } : {}) });
   } else sections.push({ title: "Comments", rows: [], more: { label: "Comments in Jira", url } });
   const project = f.project && typeof f.project.key === "string" ? f.project.key : key.split("-")[0];
   return { title: f.summary || key, kicker: key, url, icon: l.icon, tone: l.tone, state: { label: statusName, icon: l.icon, tone: l.tone }, crumbs: [project, key], fields: fields.slice(0, 12), body, sections, actions: ["branch", "thread"] };

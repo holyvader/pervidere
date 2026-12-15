@@ -31,6 +31,7 @@ export const VIEW_LIMITS = {
   detailBody: 65536,
   detailSections: 3,
   detailRows: 50,
+  detailAttachments: 50,
   detailComments: 30,
   detailCommentBody: 16384,
   detailTabs: 8,
@@ -111,10 +112,19 @@ export interface DetailComment {
   time: string;
   body: string;
 }
+/** A file on the ticket (Bart 2026-12-15): pictures, videos and recordings preview in the app; other files open in the browser. */
+export interface DetailAttachment {
+  name: string;
+  url: string;
+  kind: "image" | "video" | "audio" | "file";
+  /** Bytes. */
+  size?: number;
+}
 export interface DetailSection {
   title: string;
   rows?: DetailRow[];
   comments?: DetailComment[];
+  attachments?: DetailAttachment[];
   more?: { label: string; url: string };
 }
 export interface Detail {
@@ -312,9 +322,20 @@ export function normalizeDetail(v: unknown, ctx: NormalizeCtx): Normalized<Detai
       d.sections = v.sections.map((s): DetailSection => {
         if (!isObj(s)) return bad("a section must be an object");
         const title = str(s.title, 40) ?? bad("a section needs a title");
-        if ((s.rows === undefined) === (s.comments === undefined)) return bad(`section "${title}": exactly one of rows or comments`);
+        if ([s.rows, s.comments, s.attachments].filter((x) => x !== undefined).length !== 1) return bad(`section "${title}": exactly one of rows, comments or attachments`);
         const out: DetailSection = { title };
-        if (s.rows !== undefined) {
+        if (s.attachments !== undefined) {
+          if (!Array.isArray(s.attachments) || s.attachments.length > VIEW_LIMITS.detailAttachments) return bad(`section "${title}": at most ${VIEW_LIMITS.detailAttachments} attachments`);
+          // the plugin's own sites only (the page loads them through the app, with the plugin's secret)
+          out.attachments = s.attachments.flatMap((a): DetailAttachment[] => {
+            if (!isObj(a)) return [];
+            const url = allowedUrl(a.url, ctx.links);
+            const name = str(a.name, 120);
+            if (!url || !name) return [];
+            const kind = a.kind === "image" || a.kind === "video" || a.kind === "audio" ? a.kind : "file";
+            return [{ name, url, kind, ...(typeof a.size === "number" && Number.isFinite(a.size) && a.size >= 0 ? { size: Math.floor(a.size) } : {}) }];
+          });
+        } else if (s.rows !== undefined) {
           if (!Array.isArray(s.rows) || s.rows.length > VIEW_LIMITS.detailRows) return bad(`section "${title}": at most ${VIEW_LIMITS.detailRows} rows`);
           out.rows = s.rows.map((r): DetailRow => {
             if (!isObj(r) || typeof r.id !== "string" || !r.id || r.id.length > VIEW_LIMITS.rowId) return bad(`section "${title}": a row needs an id`);

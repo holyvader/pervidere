@@ -194,7 +194,17 @@ interface FakeIssue {
   project?: typeof ACME;
   /** Bart was its assignee once (JQL `assignee was currentUser()`); only that search sees it. */
   wasMine?: boolean;
+  /** Files on it (ids in FAKE_JIRA_FILES). */
+  attachments?: string[];
 }
+/** The site's attachments: two pictures (screenshot.png is also in ACME-101's text), a video, a recording and a log. */
+export const FAKE_JIRA_FILES: Record<string, { filename: string; mimeType: string; size: number }> = {
+  "10001": { filename: "screenshot.png", mimeType: "image/png", size: 48211 },
+  "10002": { filename: "flow.png", mimeType: "image/png", size: 36120 },
+  "10003": { filename: "repro.mp4", mimeType: "video/mp4", size: 262144 },
+  "10004": { filename: "call.m4a", mimeType: "audio/mp4", size: 65536 },
+  "10005": { filename: "server.log", mimeType: "text/plain", size: 120 },
+};
 const para = (text: string) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ author: i % 2 ? BART : DANA, created: new Date(Date.parse("2026-11-01T09:00:00.000Z") + i * 3600_000).toISOString().replace("Z", "+0000"), text: `Comment ${i + 1}` }));
 export const FAKE_JIRA_ISSUES: FakeIssue[] = [
@@ -210,6 +220,7 @@ export const FAKE_JIRA_ISSUES: FakeIssue[] = [
     description: FAKE_JIRA_ADF,
     parent: "ACME-90",
     subtasks: ["ACME-102", "ACME-103"],
+    attachments: ["10001", "10002", "10003", "10004", "10005"],
     labels: ["auth", "regression"],
     components: ["Web", "Login"],
     duedate: "2026-12-19",
@@ -293,6 +304,7 @@ const fieldsOf = (i: FakeIssue, want: Set<string>) => {
     duedate: i.duedate ?? null,
     // Jira sends the parent's summary, status, priority and issue type with it
     parent: i.parent ? { id: `id-${i.parent}`, key: i.parent, fields: { summary: issueByKey(i.parent)?.summary, status: issueByKey(i.parent)?.status, issuetype: { name: issueByKey(i.parent)?.issuetype } } } : undefined,
+    attachment: (i.attachments ?? []).map((id) => ({ id, filename: FAKE_JIRA_FILES[id]!.filename, mimeType: FAKE_JIRA_FILES[id]!.mimeType, size: FAKE_JIRA_FILES[id]!.size, content: `https://acme.atlassian.net/rest/api/3/attachment/content/${id}` })),
     subtasks: (i.subtasks ?? []).map((k) => ({ key: k, fields: { summary: issueByKey(k)!.summary, status: issueByKey(k)!.status } })),
     created: "2026-12-01T09:00:00.000+0100",
     updated: i.updated,

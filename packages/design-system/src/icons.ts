@@ -134,6 +134,11 @@ export {
   Tag as IconTag,
   Ticket as IconTicket,
   SquareKanban as IconKanban,
+  Film as IconVideo,
+  AudioLines as IconAudio,
+  ChevronLeft as IconChevronLeft,
+  Paperclip as IconAttachment,
+  Image as IconImage,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

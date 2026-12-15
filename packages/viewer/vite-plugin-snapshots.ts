@@ -663,7 +663,32 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
               body = undefined;
             }
           }
-          const r = await pluginsApi(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, pluginsCtx, req.headers["content-type"] ?? "", body);
+          const range = req.headers.range;
+          const r = await pluginsApi(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, pluginsCtx, req.headers["content-type"] ?? "", body, typeof range === "string" ? range : undefined);
+          // a ticket's picture, video or recording: streamed; it stops when the page stops reading
+          if (r.stream) {
+            const m = r.stream;
+            res.statusCode = m.status;
+            for (const [k, v] of Object.entries(m.headers)) res.setHeader(k, v);
+            res.setHeader("Cache-Control", "private, max-age=300");
+            res.setHeader("X-Content-Type-Options", "nosniff");
+            res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+            let closed = false;
+            res.on("close", () => {
+              if (res.writableFinished) return;
+              closed = true;
+              m.cancel();
+            });
+            try {
+              for await (const c of m.body) {
+                if (closed) break;
+                if (!res.write(c)) await new Promise((ok) => res.once("drain", ok));
+              }
+            } catch {
+              // the upstream broke: end what was sent
+            }
+            return void res.end();
+          }
           res.setHeader("Cache-Control", "no-store");
           return json(res, r.status, r.body);
         }),

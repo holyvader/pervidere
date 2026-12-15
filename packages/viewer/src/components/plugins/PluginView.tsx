@@ -177,7 +177,7 @@ function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: stri
             <input
               ref={input}
               value={query}
-              placeholder={filter.options.some((o) => o.group) ? "Filter people…" : "Filter…"}
+              placeholder={filter.options.some((o) => o.group === "People") ? "Filter people…" : "Filter…"}
               aria-controls={listId}
               aria-activedescendant={shownOptions[active] ? `${listId}-${active}` : undefined}
               role="combobox"

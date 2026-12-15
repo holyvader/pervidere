@@ -255,7 +255,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
               {doc.fields.length > 0 && (
                 <dl className="rae-pdoc__fields">
                   {doc.fields.map((f) => (
-                    <FieldRow key={f.label} field={f} />
+                    <FieldRow key={f.label} field={f} onOpen={item.running ? (row) => openTicket(viewKey, { row, title: f.value ?? row }) : undefined} />
                   ))}
                 </dl>
               )}
@@ -365,12 +365,27 @@ function FieldValue({ field: f, max }: { field: DetailField; max?: number }) {
   );
 }
 
-function FieldRow({ field }: { field: DetailField }) {
+/** A field; one that names another ticket (`open`: a parent, an epic) is a link opening it in a new tab of this workspace. */
+function FieldRow({ field, onOpen }: { field: DetailField; onOpen?: (row: string) => void }) {
   return (
     <>
       <dt>{field.label}</dt>
       <dd>
-        <FieldValue field={field} />
+        {field.open && onOpen ? (
+          <a
+            className="rae-pdoc__fieldlink"
+            href="#"
+            title={`Open ${field.open} in a new tab`}
+            onClick={(e) => {
+              e.preventDefault();
+              onOpen(field.open!);
+            }}
+          >
+            <FieldValue field={field} />
+          </a>
+        ) : (
+          <FieldValue field={field} />
+        )}
       </dd>
     </>
   );

@@ -45,7 +45,29 @@ const person = (u: User | undefined) => (u ? { accountId: u.accountId, displayNa
 
 type Cat = "new" | "indeterminate" | "done";
 const CAT_NAME: Record<Cat, string> = { new: "To Do", indeterminate: "In Progress", done: "Done" };
-const status = (name: string, cat: Cat) => ({ name, statusCategory: { key: cat, name: CAT_NAME[cat] } });
+/** Jira's status category ids: 2 To Do, 4 In Progress, 3 Done (1 is "No Category"). */
+const CAT_ID: Record<Cat, number> = { new: 2, indeterminate: 4, done: 3 };
+type FakeStatus = { id: string; name: string; statusCategory: { id: number; key: Cat; name: string }; scope?: { type: "PROJECT"; project: { id: string } } };
+const S = (id: string, name: string, cat: Cat, project?: string): FakeStatus => ({ id, name, statusCategory: { id: CAT_ID[cat], key: cat, name: CAT_NAME[cat] }, ...(project ? { scope: { type: "PROJECT" as const, project: { id: project } } } : {}) });
+/**
+ * GET /rest/api/3/status: the site's statuses, the custom ones too (In Review, Code Review, QA, Blocked),
+ * and a team-managed project's own "In Progress" (another id, the same name and category: J-status merge).
+ */
+export const FAKE_JIRA_STATUSES: FakeStatus[] = [
+  S("10000", "To Do", "new"),
+  S("10003", "Selected for Development", "new"),
+  S("3", "In Progress", "indeterminate"),
+  S("10002", "In Review", "indeterminate"),
+  S("10004", "Code Review", "indeterminate"),
+  S("10005", "QA", "indeterminate"),
+  S("10006", "Blocked", "indeterminate"),
+  S("10010", "In Progress", "indeterminate", "10100"),
+  S("10001", "Done", "done"),
+];
+const status = (name: string, cat: Cat) => {
+  const s = FAKE_JIRA_STATUSES.find((x) => x.name === name && x.statusCategory.key === cat && !x.scope)!;
+  return { id: s.id, name, statusCategory: { id: CAT_ID[cat], key: cat, name: CAT_NAME[cat] } };
+};
 
 const ts = (iso: string) => String(Date.parse(iso));
 /** ACME-101's description: every node of spec §3.4, one unknown node and a link to evil.test. */
@@ -147,6 +169,8 @@ interface FakeIssue {
   /** In the default search (assigned + reported issues); sub-tasks are issues too but sit with Eve. */
   comments?: { author: User; created: string; text: string }[];
   commentTotal?: number;
+  /** Never in a search (an epic on another board): opened only from its children's Parent link. */
+  unlisted?: boolean;
 }
 const para = (text: string) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ author: i % 2 ? BART : DANA, created: new Date(Date.parse("2026-11-01T09:00:00.000Z") + i * 3600_000).toISOString().replace("Z", "+0000"), text: `Comment ${i + 1}` }));
@@ -172,11 +196,12 @@ export const FAKE_JIRA_ISSUES: FakeIssue[] = [
       { author: EVE, created: "2026-12-13T10:00:00.000+0100", text: "Linked a pull request." },
     ],
   },
-  { key: "ACME-107", summary: "Cache the session list", status: status("In Progress", "indeterminate"), assignee: BART, reporter: BART, priority: "Medium", issuetype: "Story", updated: "2026-12-14T09:00:00.000+0100", description: para("Keep the list for 30 s."), comments: many(40), commentTotal: 40 },
+  { key: "ACME-107", summary: "Cache the session list", status: status("Code Review", "indeterminate"), assignee: BART, reporter: BART, priority: "Medium", issuetype: "Story", updated: "2026-12-14T09:00:00.000+0100", description: para("Keep the list for 30 s."), comments: many(40), commentTotal: 40 },
   { key: "ACME-112", summary: "Empty state for search", status: status("To Do", "new"), assignee: BART, reporter: DANA, issuetype: "Task", updated: "2026-12-13T09:00:00.000+0100", description: null },
   { key: "ACME-115", summary: "Keyboard help sheet", status: status("Selected for Development", "new"), assignee: BART, reporter: BART, priority: "Low", issuetype: "Task", updated: "2026-12-12T09:00:00.000+0100", description: para("List every key.") },
   { key: "ACME-120", summary: "Old login page", status: status("Done", "done"), assignee: BART, reporter: DANA, priority: "Medium", issuetype: "Task", updated: "2026-11-01T09:00:00.000+0100", description: para("Done long ago.") },
   { key: "ACME-130", summary: "Nobody owns this", status: status("To Do", "new"), reporter: DANA, priority: "Low", issuetype: "Task", updated: "2026-12-10T09:00:00.000+0100", description: para("Unassigned.") },
+  { key: "ACME-90", summary: "Sign-in rework", status: status("In Progress", "indeterminate"), assignee: DANA, reporter: DANA, priority: "High", issuetype: "Epic", updated: "2026-12-01T09:00:00.000+0100", description: para("Everything about signing in."), subtasks: [], unlisted: true },
   { key: "ACME-102", summary: "Keep ?next= on refresh", status: status("To Do", "new"), assignee: EVE, reporter: BART, priority: "Medium", issuetype: "Sub-task", updated: "2026-12-09T09:00:00.000+0100", description: null, parent: "ACME-101" },
   { key: "ACME-103", summary: "Test for an expired cookie", status: status("Done", "done"), assignee: EVE, reporter: BART, priority: "Medium", issuetype: "Sub-task", updated: "2026-12-08T09:00:00.000+0100", description: null, parent: "ACME-101" },
 ];
@@ -200,6 +225,13 @@ function clause(c: string): Clause | undefined {
   if (c === 'statusCategory = "To Do"') return (i) => i.status.statusCategory.key === "new";
   if (c === 'statusCategory = "In Progress"') return (i) => i.status.statusCategory.key === "indeterminate";
   if (c === "statusCategory = Done") return (i) => i.status.statusCategory.key === "done";
+  // category ids (2 To Do, 4 In Progress, 3 Done) and status ids, as the plugin sends them now
+  const cat = /^statusCategory (=|!=) ([234])$/.exec(c);
+  if (cat) return (i) => (i.status.statusCategory.id === Number(cat[2])) === (cat[1] === "=");
+  const one = /^status = ([0-9]{1,18})$/.exec(c);
+  if (one) return (i) => i.status.id === one[1];
+  const some = /^status in \(([0-9]{1,18}(?:, [0-9]{1,18})*)\)$/.exec(c);
+  if (some) return (i) => some[1]!.split(", ").includes(i.status.id);
   if (c === "updated >= -365d") return () => true;
   return undefined;
 }
@@ -211,7 +243,7 @@ export function fakeJql(jql: string): { issues: FakeIssue[] } | { error: string 
   const clauses = m[1]!.split(" AND ").map((c) => [c, clause(c)] as const);
   const bad = clauses.find(([, f]) => !f);
   if (bad) return { error: `Error in the JQL Query: '${bad[0].slice(0, 60)}' isn't understood.` };
-  const sel = FAKE_JIRA_ISSUES.filter((i) => !i.parent || i.parent === "ACME-90").filter((i) => clauses.every(([, f]) => f!(i)));
+  const sel = FAKE_JIRA_ISSUES.filter((i) => !i.unlisted && (!i.parent || i.parent === "ACME-90")).filter((i) => clauses.every(([, f]) => f!(i)));
   return { issues: sel.sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated)) };
 }
 
@@ -229,7 +261,8 @@ const fieldsOf = (i: FakeIssue, want: Set<string>) => {
     labels: i.labels ?? [],
     components: (i.components ?? []).map((name) => ({ name })),
     duedate: i.duedate ?? null,
-    parent: i.parent ? { key: i.parent, fields: { summary: i.parent === "ACME-90" ? "Sign-in rework" : issueByKey(i.parent)?.summary } } : undefined,
+    // Jira sends the parent's summary, status, priority and issue type with it
+    parent: i.parent ? { id: `id-${i.parent}`, key: i.parent, fields: { summary: issueByKey(i.parent)?.summary, status: issueByKey(i.parent)?.status, issuetype: { name: issueByKey(i.parent)?.issuetype } } } : undefined,
     subtasks: (i.subtasks ?? []).map((k) => ({ key: k, fields: { summary: issueByKey(k)!.summary, status: issueByKey(k)!.status } })),
     created: "2026-12-01T09:00:00.000+0100",
     updated: i.updated,
@@ -261,6 +294,7 @@ export function fakeJira(path: string, query: URLSearchParams, key: string, emai
     const max = Number(query.get("maxResults") ?? 50);
     return { status: 200, body: FAKE_JIRA_USERS.slice(0, max).map((u) => ({ ...person(u), self: `https://acme.atlassian.net/rest/api/3/user?accountId=${u.accountId}` })) };
   }
+  if (path === "/rest/api/3/status") return { status: 200, body: FAKE_JIRA_STATUSES.map((x) => ({ self: `https://acme.atlassian.net/rest/api/3/status/${x.id}`, description: "", iconUrl: "https://acme.atlassian.net/", untranslatedName: x.name, ...x })) };
   if (path === "/rest/api/3/search/jql") {
     const r = fakeJql(query.get("jql") ?? "");
     if ("error" in r) return { status: 400, body: { errorMessages: [r.error], warningMessages: [] } };

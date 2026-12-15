@@ -9,21 +9,26 @@ const VIEW = "issues";
 const SECRET = "api-token";
 const LIST_FIELDS = "summary,status,issuetype,priority,project,assignee,reporter";
 const ISSUE_FIELDS = "summary,description,status,assignee,reporter,priority,labels,components,duedate,issuetype,project,parent,subtasks,created,updated";
-/** Jira's three status categories, in the list's order (A13, J7, J11). */
+/** Jira's three status categories, in the list's order (A13, J7, J11), with their ids (JQL takes the id: any site language). */
 const CATS = {
-  indeterminate: { name: "In Progress", icon: "issues", tone: "warning" },
-  new: { name: "To Do", icon: "circle", tone: "default" },
-  done: { name: "Done", icon: "check", tone: "success" },
+  indeterminate: { name: "In Progress", icon: "issues", tone: "warning", id: 4 },
+  new: { name: "To Do", icon: "circle", tone: "default", id: 2 },
+  done: { name: "Done", icon: "check", tone: "success", id: 3 },
 };
 const ORDER = ["indeterminate", "new", "done"];
 const DEFAULTS = { assignee: "me", author: "anyone", status: "open" };
+/** The fixed status choices; the site's own statuses follow, grouped under their category. */
 const STATUS = [
   ["open", "Open"],
-  ["new", "To Do"],
-  ["indeterminate", "In Progress"],
-  ["done", "Done"],
+  ["new", "All To Do"],
+  ["indeterminate", "All In Progress"],
+  ["done", "All Done"],
   ["any", "Any status"],
 ];
+/** The host's cap on a filter's options (VIEW_LIMITS.filterOptions). */
+const MAX_OPTIONS = 60;
+/** A status id, before it goes into JQL (no injection from saved values or a site's answer). */
+const STATUS_ID_RE = /^[0-9]{1,18}$/;
 /** An issue key, before it goes into a row id, a REST path, a /browse/ URL or a branch name (A11). */
 const KEY_RE = /^[A-Z][A-Z0-9_]+-[1-9][0-9]*$/;
 /** An accountId, before it goes into JQL (no injection from saved filter values). */
@@ -32,12 +37,21 @@ const ACCOUNT_RE = /^[A-Za-z0-9:_-]{1,128}$/;
 let values = { ...DEFAULTS };
 let people = [];
 let peopleKnown = false;
+/** The site's statuses, merged by name within a category: `{ id: "s:<lowest id>", name, cat, ids, seen }`. */
+let statuses = [];
+let statusesKnown = false;
 let me = null;
 let site = null;
 /** key → what we know of the issue: summary, url, description (Markdown, once opened). */
 const known = new Map();
 let running = false;
 let queued = null;
+/**
+ * site → the statuses it listed and when: a key change or a return to the same site reuses them (the app
+ * allows 60 requests a minute); the Refresh command, or ten minutes, asks again.
+ */
+const statusCache = new Map();
+const STATUS_TTL = 10 * 60_000;
 let last = { rows: [] };
 
 /** The saved site, as the app says now. Another site (Replace…, Forget) drops what the old one taught us: its people, me, issues. */
@@ -46,6 +60,8 @@ async function readSite() {
   if (next !== site) {
     people = [];
     peopleKnown = false;
+    statuses = [];
+    statusesKnown = false;
     me = null;
     known.clear();
     last = { rows: [] };
@@ -73,10 +89,15 @@ function jqlOf(v) {
   else if (person(v.assignee)) c.push(`assignee = ${person(v.assignee)}`);
   if (v.author === "me") c.push("reporter = currentUser()");
   else if (person(v.author)) c.push(`reporter = ${person(v.author)}`);
-  if (v.status === "open") c.push("statusCategory != Done");
-  else if (v.status === "new") c.push('statusCategory = "To Do"');
-  else if (v.status === "indeterminate") c.push('statusCategory = "In Progress"');
-  else if (v.status === "done") c.push("statusCategory = Done");
+  if (v.status === "open") c.push(`statusCategory != ${CATS.done.id}`);
+  else if (CATS[v.status]) c.push(`statusCategory = ${CATS[v.status].id}`);
+  else if (typeof v.status === "string" && v.status.startsWith("s:")) {
+    // a picked status: every id merged under it (a team-managed project's own "In Progress"), or the saved id alone
+    const s = statuses.find((x) => x.id === v.status);
+    const ids = s ? s.ids : STATUS_ID_RE.test(v.status.slice(2)) ? [v.status.slice(2)] : [];
+    if (ids.length === 1) c.push(`status = ${ids[0]}`);
+    else if (ids.length) c.push(`status in (${ids.join(", ")})`);
+  }
   const bounded = !c.length;
   // an unbounded JQL (nothing before ORDER BY) is refused by Jira with a 400
   if (bounded) c.push("updated >= -365d");
@@ -89,17 +110,76 @@ function filters() {
   return [
     { id: "assignee", label: "Assignee", value: values.assignee, default: DEFAULTS.assignee, options: [{ id: "me", label: "Me" }, { id: "unassigned", label: "Unassigned" }, { id: "anyone", label: "Anyone" }, ...ppl] },
     { id: "author", label: "Author", value: values.author, default: DEFAULTS.author, options: [{ id: "me", label: "Me" }, { id: "anyone", label: "Anyone" }, ...ppl] },
-    { id: "status", label: "Status", value: values.status, default: DEFAULTS.status, options: STATUS.map(([id, label]) => ({ id, label })) },
+    { id: "status", label: "Status", value: values.status, default: DEFAULTS.status, options: statusOptions(statuses, values.status) },
   ];
 }
+
+/**
+ * The Status filter's options: Open, the three categories and Any status, then the site's statuses
+ * grouped under their category (To Do, In Progress, Done). Past the host's cap of 60 the statuses seen
+ * on loaded issues stay first, then the site-wide ones, then by name; the chosen one is always kept.
+ */
+function statusOptions(list, chosen) {
+  const room = MAX_OPTIONS - STATUS.length;
+  let kept = list;
+  if (list.length > room) {
+    const rank = (s) => [s.id === chosen ? 0 : 1, -s.seen, s.global ? 0 : 1, s.name.toLowerCase()];
+    const cmp = (a, b) => {
+      const x = rank(a);
+      const y = rank(b);
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+      return 0;
+    };
+    const keep = new Set(list.slice().sort(cmp).slice(0, room));
+    kept = list.filter((s) => keep.has(s));
+  }
+  const byCat = (c) => kept.filter((s) => s.cat === c).sort((a, b) => a.name.localeCompare(b.name));
+  return [...STATUS.map(([id, label]) => ({ id, label })), ...["new", "indeterminate", "done"].flatMap((c) => byCat(c).map((s) => ({ id: s.id, label: s.name, group: CATS[c].name })))];
+}
+
+/**
+ * The site's statuses from GET /rest/api/3/status (`listed`; may be refused or missing) and those seen on
+ * the loaded issues. Statuses with the same name in the same category (each team-managed project has its
+ * own) are one choice: its id is `s:` + the lowest id, its JQL every id. `fresh`: a full refresh rebuilds.
+ */
+function mergeStatuses(listed, issues, fresh) {
+  const by = new Map();
+  const add = (st, seen, global) => {
+    if (!isObj(st) || typeof st.name !== "string" || !st.name.trim() || st.name.length > 80) return;
+    const id = typeof st.id === "number" ? String(st.id) : st.id;
+    if (typeof id !== "string" || !STATUS_ID_RE.test(id)) return;
+    const k = st.statusCategory && st.statusCategory.key;
+    // "No Category" (undefined) reads as To Do, as in the list (A13)
+    const cat = CATS[k] ? k : "new";
+    const name = st.name.trim();
+    const key = `${cat}|${name.toLowerCase()}`;
+    const s = by.get(key) || { name, cat, ids: [], seen: 0, global: false };
+    if (!s.ids.includes(id)) s.ids.push(id);
+    s.seen += seen;
+    s.global = s.global || global;
+    by.set(key, s);
+  };
+  if (!fresh) for (const s of statuses) for (const id of s.ids) add({ id, name: s.name, statusCategory: { key: s.cat } }, 0, s.global);
+  for (const st of listed || []) add(st, 0, !(isObj(st) && isObj(st.scope)));
+  for (const i of issues || []) add(i.fields && i.fields.status, 1, false);
+  // ids sorted as numbers: the choice's id stays the same across refreshes (a saved pick survives)
+  statuses = [...by.values()].map((s) => {
+    s.ids.sort((a, b) => (a.length - b.length) || (a < b ? -1 : a > b ? 1 : 0));
+    return { ...s, id: "s:" + s.ids[0], ids: s.ids.slice(0, 20) };
+  });
+}
 const atDefaults = () => Object.keys(DEFAULTS).every((k) => values[k] === DEFAULTS[k]);
-/** Saved or picked choices that aren't offered fall back to the defaults (a person is kept until people are known, if the id is safe). */
+/**
+ * Saved or picked choices that aren't offered fall back to the defaults: a person is kept until people are
+ * known, a status until the statuses are, if the id is safe (a status gone from the site falls back then).
+ */
 function clean(v) {
   const out = { ...DEFAULTS };
+  const pending = (x) => (!peopleKnown && x.startsWith("u:") && ACCOUNT_RE.test(x.slice(2))) || (!statusesKnown && x.startsWith("s:") && STATUS_ID_RE.test(x.slice(2)));
   for (const f of filters()) {
     const x = v && v[f.id];
     if (typeof x !== "string") continue;
-    if (f.options.some((o) => o.id === x) || (!peopleKnown && x.startsWith("u:") && ACCOUNT_RE.test(x.slice(2)))) out[f.id] = x;
+    if (f.options.some((o) => o.id === x) || pending(x)) out[f.id] = x;
   }
   return out;
 }
@@ -222,10 +302,13 @@ function rowsOf(issues, more, bounded) {
   return rows;
 }
 
-/** The list: on start, Refresh (myself + people + search, A10: myself decides first) and filter picks (the search only). */
-async function refresh(full) {
+/**
+ * The list: on start, Refresh (myself + people + search, A10: myself decides first; then the statuses) and
+ * filter picks (the search only). `again`: the Refresh command, which asks for the statuses even if cached.
+ */
+async function refresh(full, again = false) {
   if (running) {
-    queued = { full: full || (queued && queued.full) };
+    queued = { full: full || !!(queued && queued.full), again: again || !!(queued && queued.again) };
     return;
   }
   running = true;
@@ -240,7 +323,7 @@ async function refresh(full) {
     const [mine, listed, found] = await Promise.all([all ? get("/rest/api/3/myself") : null, all ? get("/rest/api/3/users/search?maxResults=100") : null, get(searchPath(jql))]);
     // the site changed meanwhile (a ticket opened after Replace…): these answers are the old site's, so they
     // are dropped and the list is fetched again from the new one (impl review N4)
-    if (site !== from) return void (queued = { full: true });
+    if (site !== from) return void (queued = { full: true, again });
     if (asked !== JSON.stringify(values) && queued) return;
     // "Reset filters" needs the filter strip, so a refused search always shows it
     const withFilters = (m) => ({ ...(peopleKnown || m.action === "@resetFilters" ? { filters: filters() } : {}), message: m });
@@ -251,11 +334,22 @@ async function refresh(full) {
     }
     const m = messageOf(found, "search");
     if (m) return void (await show(withFilters(m)));
+    // the site's statuses, once the site has answered (a failing round costs no extra request against the
+    // app's 60 a minute): on start, a new site and the Refresh command; a key change reuses them (statusCache)
+    const cached = statusCache.get(from);
+    const sts = all && (again || !cached || Date.now() - cached.at > STATUS_TTL) ? await get("/rest/api/3/status") : null;
+    if (site !== from) return void (queued = { full: true, again });
+    if (asked !== JSON.stringify(values) && queued) return void (queued = { full: true, again });
     const issues = (Array.isArray(found.body.issues) ? found.body.issues : []).filter((i) => i && typeof i.key === "string" && KEY_RE.test(i.key) && i.fields && typeof i.fields === "object");
     // users/search may be refused (no "Browse users and groups"): people then come from the issues, silently
     const ok = listed && !listed.fail && listed.res.status === 200 && Array.isArray(listed.body);
     mergePeople(ok ? listed.body : [], issues, all);
     if (all) peopleKnown = true;
+    // the statuses too: if Jira refuses the list, the choices come from the issues (and a saved one not seen falls back)
+    const stOk = sts && !sts.fail && sts.res.status === 200 && Array.isArray(sts.body);
+    if (stOk) statusCache.set(from, { at: Date.now(), list: sts.body.slice(0, 2000) });
+    mergeStatuses(stOk ? sts.body : cached ? cached.list : [], issues, all);
+    if (all) statusesKnown = true;
     const before = JSON.stringify(values);
     values = clean(values);
     for (const i of issues) known.set(i.key, { ...(known.get(i.key) || {}), key: i.key, summary: i.fields.summary || "", url: browse(i.key) });
@@ -272,7 +366,7 @@ async function refresh(full) {
     if (queued) {
       const q = queued;
       queued = null;
-      void refresh(q.full);
+      void refresh(q.full, q.again);
     }
   }
 }
@@ -538,7 +632,12 @@ async function open(key) {
   if (labels.length) fields.push({ label: "Labels", kind: "chips", chips: labels.slice(0, 10).map((x) => ({ label: x })) });
   const comps = list(f.components).filter((x) => isObj(x) && typeof x.name === "string");
   if (comps.length) fields.push({ label: "Components", kind: "chips", chips: comps.slice(0, 10).map((x) => ({ label: x.name })) });
-  if (f.parent && typeof f.parent.key === "string") fields.push({ label: "Parent", value: `${f.parent.key} ${(f.parent.fields && f.parent.fields.summary) || ""}`.trim() });
+  if (f.parent && typeof f.parent.key === "string") {
+    const pf = isObj(f.parent.fields) ? f.parent.fields : {};
+    // an epic is the parent in Jira Cloud now (Epic Link is gone): its label says which; a valid key opens in a ticket tab
+    const epic = isObj(pf.issuetype) && (pf.issuetype.hierarchyLevel === 1 || pf.issuetype.name === "Epic");
+    fields.push({ label: epic ? "Epic" : "Parent", value: `${f.parent.key} ${pf.summary || ""}`.trim(), ...(KEY_RE.test(f.parent.key) ? { open: f.parent.key } : {}) });
+  }
   if (typeof f.duedate === "string" && f.duedate) fields.push({ label: "Due", kind: "time", value: f.duedate });
   if (typeof f.created === "string") fields.push({ label: "Created", kind: "time", value: f.created });
   if (typeof f.updated === "string") fields.push({ label: "Updated", kind: "time", value: f.updated });
@@ -578,7 +677,7 @@ function branchName(key, summary) {
 const issueOf = (arg) => (arg && typeof arg.row === "string" && KEY_RE.test(arg.row) ? known.get(arg.row) : undefined);
 const pick = () => rae.ui.notify("Pick an issue in the Jira view first.");
 
-rae.commands.register("refresh", () => refresh(true));
+rae.commands.register("refresh", () => refresh(true, true));
 // the app sends secrets.onDidChange after every save or forget, from this dialog or Settings › Plugins: one refresh path
 rae.commands.register("connect", () => rae.secrets.request(SECRET));
 rae.secrets.onDidChange(() => refresh(true));

@@ -207,6 +207,8 @@ async function open(id) {
   fields.push({ label: "Priority", value: (i.priority && i.priorityLabel) || "No priority", pin: true });
   if (i.creator) fields.push({ label: "Author", kind: "person", value: i.creator.name, pin: true });
   if (i.labels && i.labels.nodes.length) fields.push({ label: "Labels", kind: "chips", chips: i.labels.nodes.map((x) => ({ label: x.name })) });
+  // the parent issue: a link that opens it in a new ticket tab
+  if (i.parent && typeof i.parent.identifier === "string") fields.push({ label: "Parent", value: `${i.parent.identifier} ${i.parent.title || ""}`.trim(), open: i.parent.identifier });
   if (i.project) fields.push({ label: "Project", value: i.project.name });
   if (i.cycle) fields.push({ label: "Cycle", value: i.cycle.name || `Cycle ${i.cycle.number}` });
   if (i.estimate) fields.push({ label: "Estimate", value: `${i.estimate} points` });

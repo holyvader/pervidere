@@ -34,6 +34,8 @@ import { CardNode } from "../nodes/CardNode.tsx";
 import { FrameNode } from "../nodes/FrameNode.tsx";
 import type { ElementFlowNode } from "../nodes/types.ts";
 import { ChangesCode } from "./ChangesCode.tsx";
+import { ComparePreview } from "./ComparePreview.tsx";
+import { staticPageOf } from "../../lib/comparePreview.ts";
 import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
 import { ReviewPanel } from "./ReviewPanel.tsx";
 import { ReviewPopover } from "../review/ReviewThreads.tsx";
@@ -70,7 +72,7 @@ import "./git.css";
 type ViewKind = ChangesViewKind;
 type Scope = ChangesScope;
 /** The dialog's views, each as the app's own view of the same kind (its name and icon). */
-const CHANGE_VIEWS: [ViewKind, ViewMode][] = [["diagram", "diagram"], ["render", "tree"], ["calls", "calls"], ["code", "code"]];
+const CHANGE_VIEWS: [ViewKind, ViewMode][] = [["diagram", "diagram"], ["render", "tree"], ["calls", "calls"], ["code", "code"], ["preview", "preview"]];
 
 /** A / M / D, the same letters everywhere in the window (an untracked file is added: its tooltip says untracked). */
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "A", deleted: "D", renamed: "R" };
@@ -500,6 +502,18 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   const changedCount = [...counted].filter((id) => changes.has(id) && snapshot.nodes[id]?.kind !== "module").length + (scope.kind === "gone" ? 1 : 0);
   const pickedFile = scope.kind === "all" ? undefined : files.find((f) => f.path === scope.path);
   const element = scope.kind === "el" ? snapshot.nodes[scope.id] : undefined;
+  // Live preview (a comparison's): kept once opened, so its pages stay as they were across views
+  const [previewSeen, setPreviewSeen] = useState(false);
+  if (view === "preview" && !previewSeen) setPreviewSeen(true);
+  const pickOnPage = useCallback(
+    (id: string) => {
+      const n = snapshot.nodes[id];
+      if (n?.filePath) setScope({ kind: "el", id, path: n.filePath });
+    },
+    [snapshot, setScope],
+  );
+  const pagePath = scope.kind === "all" ? undefined : staticPageOf(snapshot, scope.path);
+  const goPath = useMemo(() => (pagePath ? { path: pagePath, n: history.i } : undefined), [pagePath, history.i]);
   // a pick the drawn views have nothing to draw for: its diff in their place
   const notDrawn = scope.kind === "gone" ? "a declaration the change removed" : scope.kind === "file" && !focus?.size ? (pickedFile?.status === "deleted" ? "a deleted file" : "the scan doesn't read this file") : undefined;
   const code = (only?: GitStatusFile[]) => (
@@ -571,7 +585,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             label="View"
             value={view}
             onValueChange={(v) => go({ view: v as ViewKind })}
-            options={CHANGE_VIEWS.map(([value, of]) => {
+            options={CHANGE_VIEWS.filter(([value]) => value !== "preview" || !!comparison).map(([value, of]) => {
               const v = VIEWS.find((x) => x.value === of)!;
               return { value, label: v.label, icon: v.icon };
             })}
@@ -586,7 +600,10 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
         </div>
         <CodeReviewContext.Provider value={review}>
         <div className="rae-allch__view">
-          {!byFile ? (
+          {comparison && previewSeen && (
+            <ComparePreview comparison={comparison} snapshot={snapshot} index={index} shown={scope.kind === "el" ? scope.id : undefined} goPath={goPath} onPick={pickOnPage} container={root} active={view === "preview"} />
+          )}
+          {view === "preview" ? null : !byFile ? (
             <div className="rae-allch__note">
               <Spinner size="sm" /> Reading the changes…
             </div>

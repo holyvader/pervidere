@@ -1,13 +1,14 @@
 import { ActionIconButton, Button, ContextMenu, type MenuEntry, Select, Spinner } from "@rae/design-system";
 import { IconBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@rae/design-system/icons";
 import { motionMs } from "@rae/design-system/motion";
+import type { GraphIndex } from "../../graph/relations.ts";
 import type { LiveValue, PreviewFromPage, PreviewItem, PreviewMark, PreviewShotStep, PreviewToPage, Snapshot } from "@rae/schema";
 import { rendersByNode, sameCounts, usePreviewDebug } from "../../lib/previewDebug.ts";
 import { debugCommand, setDebugPreview, shortSite, useDebugger } from "../../lib/debugger.ts";
 import { type ShotAnswer, type ShotPage, shotName, takeShot } from "../../lib/previewShot.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { freshOnScreen } from "../../lib/followClaude.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { checkerAnswers } from "../../lib/codeEditor.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf, isComparison, sourceOf } from "../../lib/diff.ts";
 import { changedInWorkingTree, type ElementChange } from "../../lib/changedElements.ts";
@@ -144,9 +145,50 @@ export function PreviewView({ active = true }: { active?: boolean }) {
   return <Preview key={snapshot.rootDir} snapshot={snapshot} active={active} />;
 }
 
-function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) {
+/**
+ * Live preview inside another window (the All changes window's, a comparison's Before / After): one
+ * given dev server, picks handed to the host, nothing of the main window's touched (its selection,
+ * details, status bar, route, debugger).
+ */
+export interface PreviewEmbed {
+  /** The dev server shown; none: `empty` instead. */
+  target?: string;
+  empty?: ReactNode;
+  /** Beside the address: whose app this is. */
+  label: ReactNode;
+  index?: GraphIndex;
+  /** A component picked on the page (inspect, ⌥-click, its menu, a crumb). */
+  onPick: (nodeId: string) => void;
+  /** The host's element: its instances outlined. */
+  shown?: string;
+  /** Go to this path (each new `n` once). */
+  goTo?: { path: string; n: number };
+  /** The page's path, as it changes. */
+  onPath?: (path: string) => void;
+  /** Marks from these changes instead of the snapshot's own diff (the Before side of a comparison). */
+  changes?: ReadonlyMap<string, "added" | "changed">;
+  /** Where the page's last path is kept. */
+  storeKey: string;
+  /** Menus open inside this (a dialog's). */
+  container?: RefObject<HTMLElement | null>;
+}
+
+/** A Live preview inside another window (see PreviewEmbed). */
+export function EmbeddedPreview({ snapshot, embed, active = true }: { snapshot: Snapshot; embed: PreviewEmbed; active?: boolean }) {
+  return <Preview snapshot={snapshot} active={active} embed={embed} />;
+}
+
+function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: boolean; embed?: PreviewEmbed }) {
   const root = snapshot.rootDir;
-  const index = useExplorer((s) => s.index);
+  // the host's pick (embedded), or the main window's details
+  const pickRef = useRef<(id: string) => void>(selectInInspector);
+  useEffect(() => {
+    pickRef.current = embed?.onPick ?? selectInInspector;
+  });
+  const pick = (id: string) => pickRef.current(id);
+  const isEmbed = !!embed;
+  const storeIndex = useExplorer((s) => s.index);
+  const index = embed ? embed.index : storeIndex;
   const runs = useScripts((s) => s.runs);
   const info = useScripts((s) => s.info);
   // every address the running scripts printed (a script may start a backend and its UI's dev server)
@@ -165,7 +207,7 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
   const [builds, setBuilds] = useState<Record<string, "dev" | "prod" | "none">>({});
   // Run this branch: its dev server (a copy of the compared commit) comes first while that comparison shows
   const branchUrl = useBranchRun((b) => (b.phase === "running" && b.rootDir === root && b.sha === runnableSha(snapshot) ? b.url : undefined));
-  const target = branchUrl || typed || candidates.find((u) => (builds[originOf(u)] ?? "dev") === "dev") || candidates[0] || "";
+  const target = embed ? (embed.target ?? "") : branchUrl || typed || candidates.find((u) => (builds[originOf(u)] ?? "dev") === "dev") || candidates[0] || "";
   const [proxy, setProxy] = useState<{ target: string; url?: string; error?: string }>();
   // one pick at a time (the app takes clicks otherwise): not kept
   const [inspect, setInspect] = useState(false);
@@ -196,7 +238,7 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
   const [tip, setTip] = useState<TipState | null>(null);
   // where the frame starts (a reload starts where the page is); the page's own navigation doesn't touch it
   // (the last page shown in this project, so a restart or another project and back opens there again)
-  const pathKey = `rae.previewPath:${root}`;
+  const pathKey = embed ? `rae.previewPath:${embed.storeKey}` : `rae.previewPath:${root}`;
   const [start, setStart] = useState(() => ({ path: readSetting<string>(pathKey, "/") || "/", n: 0 }));
   const frame = useRef<HTMLIFrameElement>(null);
   const marksMsg = useRef<PreviewToPage>(undefined);
@@ -235,7 +277,7 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
   });
   // ⌘⇧C: Inspect on / off, as DevTools' picker (while this view is shown and connected)
   useEffect(() => {
-    if (!active || !proxyUrl) return;
+    if (!active || !proxyUrl || isEmbed) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.code === "KeyC") {
         e.preventDefault();
@@ -244,7 +286,7 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, proxyUrl]);
+  }, [active, proxyUrl, isEmbed]);
   const proxyOrigin = useRef<string>(undefined);
   const targetRef = useRef(target);
   useEffect(() => {
@@ -280,7 +322,7 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
       }
       else if (m.type === "pick") {
         const nodeId = matchedRef.current.get(m.id);
-        if (nodeId) selectInInspector(nodeId);
+        if (nodeId) pickRef.current(nodeId);
         // one pick, as a browser's element picker: then the app takes clicks again (⌥-click picks any time)
         afterPick.current();
       } else if (m.type === "hover") {
@@ -313,7 +355,11 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
   useEffect(() => {
     matchedRef.current = matched;
   }, [matched]);
-  const marks = useMemo(() => marksOf(snapshot, matched), [snapshot, matched]);
+  const embedChanges = embed?.changes;
+  const marks = useMemo<PreviewMark[]>(
+    () => (embedChanges ? [...matched].flatMap(([id, n]) => (snapshot.nodes[n] ? [{ id, label: snapshot.nodes[n].name, change: embedChanges.get(n) }] : [])) : marksOf(snapshot, matched)),
+    [snapshot, matched, embedChanges],
+  );
 
   useEffect(() => {
     marksMsg.current = { rae: "preview", type: "marks", marks, inspect, labels };
@@ -322,7 +368,8 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
 
   // the element shown in the details: its instances (a file's: its components') outlined while it is;
   // a new one also flashes (and scrolls to the first)
-  const shown = useExplorer((s) => s.inspectedId ?? s.selectedId);
+  const storeShown = useExplorer((s) => s.inspectedId ?? s.selectedId);
+  const shown = embed ? embed.shown : storeShown;
   const shownIds = useMemo(() => (shown ? [...matched].filter(([, n]) => n === shown || snapshot.nodes[n]?.moduleId === shown).map(([id]) => id) : []), [shown, matched, snapshot]);
   useEffect(() => {
     send({ rae: "preview", type: "select", ids: shownIds });
@@ -330,26 +377,30 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
 
   // ── Debug: the page counts renders and sends the values of the element shown (its instances) ──
   // (kept while another view is shown: the details show the values beside the Render tree, the diagram…)
-  const watchKey = debugOn ? shownIds.join(",") : "";
+  const watchKey = debugOn && !embed ? shownIds.join(",") : "";
   useEffect(() => {
+    if (isEmbed) return;
     const watch = watchKey ? watchKey.split(",").map(Number) : [];
     usePreviewDebug.setState({ watched: watch });
     send({ rae: "preview", type: "debug", on: debugOn, watch });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- isEmbed never changes for a mount
   }, [debugOn, watchKey, page.href]);
   useEffect(() => {
     if (!debugOn) renderCounts.current.clear();
   }, [debugOn]);
   // Debug on: the debugger attaches to this page (breakpoints stop it; the app around it goes on)
+  // (an embedded preview leaves the debugger, its bridge and its counts to the main window's)
   useEffect(() => {
-    setDebugPreview(debugOn && proxyUrl ? new URL(proxyUrl).origin : undefined);
-  }, [debugOn, proxyUrl]);
-  useEffect(() => () => setDebugPreview(undefined), []);
+    if (!isEmbed) setDebugPreview(debugOn && proxyUrl ? new URL(proxyUrl).origin : undefined);
+  }, [debugOn, proxyUrl, isEmbed]);
+  useEffect(() => () => void (!isEmbed && setDebugPreview(undefined)), [isEmbed]);
   const pausedAt = useDebugger((s) => (s.status?.paused ? (s.status.paused.frames[s.frame] ?? s.status.paused.frames[0]) : undefined));
   const pausedOnServer = useDebugger((s) => s.status?.paused?.where === "server");
   useEffect(() => {
-    if (debugOn) publishRenders(matched);
-  }, [debugOn, matched]);
+    if (debugOn && !isEmbed) publishRenders(matched);
+  }, [debugOn, matched, isEmbed]);
   useEffect(() => {
+    if (isEmbed) return;
     let req = 0;
     const ask = <T,>(msg: (req: number) => PreviewToPage, pick: (m: PreviewFromPage) => T): Promise<T> =>
       new Promise((resolve, reject) => {
@@ -369,13 +420,13 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
       },
     });
     return () => usePreviewDebug.setState({ bridge: undefined, watched: [], values: {} });
-  }, []);
+  }, [isEmbed]);
 
   // ── screenshots (lib/previewShot.ts): copied to the clipboard, Save on the toast ──
   // "What has changed": a comparison's (or Claude's) changed components, as the page marks them; on
   // the working tree, what the Changes view lists (against HEAD or the base branch)
   const git = useGitStatus((g) => (g.dir === root ? g.status : undefined));
-  const wtSha = !snapshot.diff && !isComparison(snapshot) && !snapshot.commit ? git?.compared?.sha : undefined;
+  const wtSha = !embed && !snapshot.diff && !isComparison(snapshot) && !snapshot.commit ? git?.compared?.sha : undefined;
   const wtKey = wtSha && git?.files.length ? `${snapshot.createdAt}|${wtSha}|${git.files.map((f) => `${f.path}:${f.status}:${f.additions}/${f.deletions}`).join(",")}` : undefined;
   const [wt, setWt] = useState<{ key: string; changes: Map<string, ElementChange> }>();
   useEffect(() => {
@@ -389,13 +440,13 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
   }, [wtKey, active]);
   const wtChanges = wt && wt.key === wtKey ? wt.changes : undefined;
   const changeMarks = useMemo<PreviewMark[]>(() => {
-    if (snapshot.diff) return marks.filter((m) => m.change);
+    if (snapshot.diff || embedChanges) return marks.filter((m) => m.change);
     if (!wtChanges) return [];
     return [...matched].flatMap(([id, n]) => {
       const change = wtChanges.get(n);
       return change ? [{ id, label: snapshot.nodes[n]?.name ?? "", change }] : [];
     });
-  }, [snapshot, marks, matched, wtChanges]);
+  }, [snapshot, marks, matched, wtChanges, embedChanges]);
   const shotPage: ShotPage = {
     frame: () => frame.current,
     step: (step: PreviewShotStep) =>
@@ -478,7 +529,7 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
   const tickN = useAgent((s) => s.tick?.n);
   useEffect(() => {
     const { tick, follow } = useAgent.getState();
-    if (!tickN || !tick || tick.burst || !follow) return;
+    if (!tickN || !tick || tick.burst || !follow || embed) return;
     const ids = freshOnScreen(matchedRef.current, tick.ids, snapshot);
     if (ids.length) send({ rae: "preview", type: "highlight", ids, tone: "change", scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per tick, on the snapshot it came with
@@ -504,21 +555,33 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
   // the route on screen: the Render / Call tree open it in a tab when switched to from here
   const route = useMemo(() => (page.href ? routeAt(snapshot, pathname, routeCtx) : undefined), [snapshot, page.href, pathname, routeCtx]);
   useEffect(() => {
+    if (isEmbed) return;
     useExplorer.getState().setPreviewRoute(route?.id);
     return () => useExplorer.getState().setPreviewRoute(undefined);
-  }, [route]);
+  }, [route, isEmbed]);
   useEffect(() => {
     if (page.href) writeSetting(pathKey, path === "/" ? undefined : path);
   }, [page.href, path, pathKey]);
   const crumbs = useMemo(() => crumbsOf(snapshot, page.items, matched, page.href, shown ?? undefined, routeCtx), [snapshot, page, matched, shown, routeCtx]);
   const go = (p: string) => setStart((s) => ({ path: p.startsWith("/") ? p : `/${p}`, n: s.n + 1 }));
+  // embedded: the host's navigation in, the page's path out (Before / After follow each other)
+  const goTo = embed?.goTo;
+  useEffect(() => {
+    if (goTo && goTo.path !== path) go(goTo.path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- each request once
+  }, [goTo?.n]);
+  const onPath = embed?.onPath;
+  useEffect(() => {
+    if (page.href) onPath?.(path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the page moves
+  }, [page.href, path]);
   const devScript = info ? DEV_SCRIPTS.find((s) => info.scripts[s]) : undefined;
   const scripts = info ? [...(devScript ? [devScript] : []), ...Object.keys(info.scripts).filter((n) => n !== devScript && !isInstall(n))].slice(0, 5) : [];
 
   return (
     <div className="rae-view rae-preview" style={active ? undefined : { display: "none" }} inert={!active} aria-hidden={!active || undefined}>
       {/* the view's part of the status bar: what's on screen, and its changes */}
-      {active && (
+      {active && !embed && (
       <StatusSlot side="left">
         <StatusText icon={<IconViewPreview size={13} aria-hidden />}>
           {proxyUrl ? `${onScreen} project component${onScreen === 1 ? "" : "s"} on screen` : "Not connected to a dev server"}
@@ -532,26 +595,31 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
         )}
       </StatusSlot>
       )}
-      {active && (
+      {active && !embed && (
         <StatusSlot side="right">
           <StatusKeys title="Live preview keys" shortcuts={PREVIEW_KEYS} note="Every other click is the app's own: links work." />
         </StatusSlot>
       )}
-      <ViewStrip label="Live preview">
-        {proxyUrl && <ViewTab icon={<IconViewPreview size={13} aria-hidden />}>{path || "/"}</ViewTab>}
-      </ViewStrip>
+      {!embed && (
+        <ViewStrip label="Live preview">
+          {proxyUrl && <ViewTab icon={<IconViewPreview size={13} aria-hidden />}>{path || "/"}</ViewTab>}
+        </ViewStrip>
+      )}
       <div className="rae-preview__bar">
         {/* a browser's: back, forward, reload, then one address field (origin chip + path) */}
         <ActionIconButton label="Back" icon={<IconBack />} size="2xs" disabled={!proxyUrl} onClick={() => send({ rae: "preview", type: "history", go: -1 })} />
         <ActionIconButton label="Forward" icon={<IconForward />} size="2xs" disabled={!proxyUrl} onClick={() => send({ rae: "preview", type: "history", go: 1 })} />
         <ActionIconButton label="Reload" icon={<IconRestart />} size="2xs" disabled={!proxyUrl} onClick={() => go(path)} />
         <div className="rae-preview__omni">
+{!embed && (
+<>
         <input
           className="rae-preview__target"
           aria-label="Dev server address"
           placeholder="http://localhost:3000 or http://myapp.test:3000"
           defaultValue={target}
           key={target}
+          readOnly={!!embed}
           list="rae-preview-targets"
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
@@ -565,7 +633,9 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
             <option key={u} value={originOf(u)} />
           ))}
         </datalist>
-        <input className="rae-preview__path" aria-label="Path" key={path} defaultValue={path} disabled={!proxyUrl} onKeyDown={(e) => e.key === "Enter" && go(e.currentTarget.value.trim() || "/")} />
+</>
+)}
+        <input className="rae-preview__path" aria-label="Path" title={embed ? target : undefined} key={path} defaultValue={path} disabled={!proxyUrl} onKeyDown={(e) => e.key === "Enter" && go(e.currentTarget.value.trim() || "/")} />
         </div>
         <span className="rae-preview__sep" />
         <ActionIconButton
@@ -576,7 +646,7 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
           aria-pressed={inspect}
           onClick={() => setInspect(!inspect)}
         />
-        <ActionIconButton
+        {!embed && <ActionIconButton
           label={debugOn ? "Debug: on. Select a component to see its live props, hooks and renders in the details, and edit its props. Breakpoints and logpoints from the Code view's gutter stop or log this page (Debug tab, ⌘J)" : "Debug: see the live props, hooks and render counts of the component you select, and stop at breakpoints set in the Code view's gutter"}
           icon={<IconDebug />}
           size="2xs"
@@ -588,7 +658,7 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
             // nothing to show yet: the next click on the page picks one
             if (!debugOn && !shownIds.length) setInspect(true);
           }}
-        />
+        />}
         <ActionIconButton
           label={shooting ? "Taking a screenshot…" : "Screenshot: the visible area, the whole page, the selected component or what has changed"}
           icon={<IconScreenshot />}
@@ -602,13 +672,13 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
         <Select
           label="Outline: which components are named on the page"
           size="xs"
-          width="170px"
+          width={embed ? "122px" : "170px"}
           value={labels}
           onValueChange={(v) => setLabels(v as "changed" | "all" | "none")}
           options={[
-            { value: "changed", label: "Outline: Changed" },
-            { value: "all", label: "Outline: All components" },
-            { value: "none", label: "Outline: None" },
+            { value: "changed", label: embed ? "Changed" : "Outline: Changed" },
+            { value: "all", label: embed ? "All names" : "Outline: All components" },
+            { value: "none", label: embed ? "No outline" : "Outline: None" },
           ]}
         />
         {build && build !== "dev" && (
@@ -620,7 +690,9 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
             }}
           />
         )}
-        {branchUrl ? (
+        {embed ? (
+          <span className="rae-preview__branch">{embed.label}</span>
+        ) : branchUrl ? (
           <span className="rae-preview__branch" title={`This commit's own dev server, run from a copy of the app's own (${branchUrl}). Your checkout and its dev server are left alone.`}>
             ● {sourceOf(snapshot).label}
           </span>
@@ -634,8 +706,10 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
           />
         )}
       </div>
-      {proxyUrl && page.href && <PreviewCrumbs snapshot={snapshot} pathname={pathname} crumbs={crumbs} shown={shown ?? undefined} onOpen={selectInInspector} ctx={routeCtx} onHidden={setHidden} pageUrl={pageUrlOf(target, path)} />}
-      {!target ? (
+      {proxyUrl && page.href && <PreviewCrumbs snapshot={snapshot} pathname={pathname} crumbs={crumbs} shown={shown ?? undefined} onOpen={pick} ctx={routeCtx} onHidden={setHidden} pageUrl={pageUrlOf(target, path)} />}
+      {!target && embed ? (
+        <div className="rae-preview__empty">{embed.empty}</div>
+      ) : !target ? (
         <div className="rae-preview__empty rae-preview__empty--mark">
           {/* an empty browser's watermark: the scripts to start, dev first */}
           <Watermark rows={[["Start the app's dev server, or type its address above"], ["Inspect a component", INSPECT_KEY]]}>
@@ -681,13 +755,14 @@ function Preview({ snapshot, active }: { snapshot: Snapshot; active: boolean }) 
       )}
       {/* (it doesn't take the pointer: picking goes on under it) */}
       <div className="rae-preview__tip">
-        <NodeTooltip tip={active ? tip : null} snapshot={snapshot} index={index ?? undefined} onOpenDiff={() => {}} onPointerEnter={() => {}} onPointerLeave={() => {}} />
+        <NodeTooltip tip={active && !embed ? tip : null} snapshot={snapshot} index={index ?? undefined} onOpenDiff={() => {}} onPointerEnter={() => {}} onPointerLeave={() => {}} />
       </div>
       <ContextMenu
         at={active ? (menu?.at ?? null) : null}
+        container={embed?.container}
         onClose={() => setMenu(undefined)}
         title={menu?.id ? <ElementMenuTitle id={menu.id} /> : undefined}
-        entries={!menu ? [] : menu.id ? previewMenu(menu.id, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)) : (screenshotMenu() as { entries: MenuEntry[] }).entries}
+        entries={!menu ? [] : menu.id && embed ? [{ type: "item", value: "pick", label: "Show here", icon: <IconInspect size={14} />, onSelect: () => pick(menu.id!) }, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)] : menu.id ? previewMenu(menu.id, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)) : (screenshotMenu() as { entries: MenuEntry[] }).entries}
       />
       {active && shot && <ShotToast shot={shot} onClose={() => showShot(undefined)} onHold={() => clearTimeout(shotTimer.current)} />}
     </div>

@@ -8,7 +8,7 @@ import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, Reque
 import { useEffect, useMemo, useState } from "react";
 import { fetchGit, fetchGitRequests, gitAction, type ScanSettings } from "../../lib/api.ts";
 import { RevertDialog } from "./RevertDialog.tsx";
-import { dropComparison, openCompare, openKeptComparison, useCompareDialog } from "../../lib/compareDialog.ts";
+import { dropComparison, OPEN_COMPARE_EVENT, openCompare, openKeptComparison, useCompareDialog } from "../../lib/compareDialog.ts";
 import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
 import { branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
@@ -397,6 +397,64 @@ export function CompareSideView() {
       <KeptComparison dir={dir} />
       <CompareChoices git={git} repo={git.repo} active stacked onCompare={(diff) => void openCompare(dir, diff)} />
     </>
+  );
+}
+
+/**
+ * The top bar's Compare (on the right): the same pull / merge requests and branches as the Changes
+ * view's Compare section; a pick opens it in the All changes window (nothing switches in the folder).
+ * The comparison open last is on top, to open again.
+ */
+export function CompareButton() {
+  const dir = useExplorer((s) => s.snapshot?.rootDir);
+  const open = useCompareDialog((s) => s.open);
+  const [show, setShow] = useState(false);
+  const [loaded, setLoaded] = useState<{ dir: string; git: GitOverview }>();
+  const git = loaded?.dir === dir ? loaded?.git : undefined;
+  useEffect(() => {
+    if (!show || !dir) return;
+    let live = true;
+    fetchGit(dir)
+      .then((g) => live && setLoaded({ dir, git: g }))
+      .catch(() => live && setLoaded({ dir, git: { repo: null, branches: [] } }));
+    return () => {
+      live = false;
+    };
+  }, [dir, show]);
+  // the palette's "Compare with branch or pull request…"
+  useEffect(() => {
+    const onOpen = () => setShow(true);
+    window.addEventListener(OPEN_COMPARE_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_COMPARE_EVENT, onOpen);
+  }, []);
+  if (!dir) return null;
+  const close = () => setShow(false);
+  return (
+    <Popover
+      open={show}
+      onOpenChange={setShow}
+      label="Compare"
+      placement="bottom-end"
+      width="780px"
+      trigger={
+        <chakra.button type="button" className="rae-git-compare" data-on={open || undefined} aria-haspopup="dialog" title="Compare a pull request or branch with its base: opens what it changes in All changes">
+          <IconDiff size={14} /> Compare
+        </chakra.button>
+      }
+    >
+      {!git ? (
+        <Flex py="6" justify="center"><Spinner size="sm" /></Flex>
+      ) : !git.repo ? (
+        <Note>Not a git repository: there is nothing to compare with.</Note>
+      ) : (
+        <>
+          <Box onClick={(e) => (e.target as HTMLElement).closest("button") && close()}>
+            <KeptComparison dir={dir} />
+          </Box>
+          <CompareChoices git={git} repo={git.repo} active={show} onCompare={(diff) => (close(), void openCompare(dir, diff))} />
+        </>
+      )}
+    </Popover>
   );
 }
 

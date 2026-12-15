@@ -11,6 +11,7 @@ import { useExplorer } from "../store.ts";
 import { closeProject, nextProject, switchTo, useOpenProjects } from "./openProjects.ts";
 import { projectName } from "./paths.ts";
 import { useThreads } from "./threads.ts";
+import { openCompareList } from "./compareDialog.ts";
 import { openPluginsPage, pluginCommands } from "./plugins.ts";
 
 /**
@@ -43,6 +44,7 @@ export function listCommands(): Command[] {
           { id: "side.changes", label: "View: Changes", run: () => showSideView("diff") },
         ]
       : [{ id: "side.changes", label: "View: Changes", keys: isMac ? "⌃⇧G" : "Ctrl+Shift+G", run: () => showSideView("diff") }]),
+    { id: "compare.open", label: "Compare: Branch or Pull Request…", run: openCompareList },
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: `${MOD}B`, run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
     { id: "details.toggle", label: "View: Toggle Details", keys: isMac ? "⌘⌥B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!useExplorer.getState().detailsOpen) },
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },

@@ -110,8 +110,9 @@ function start(win) {
   mkdirSync(path.join(dataDir, "snapshots"), { recursive: true });
   mkdirSync(logDir, { recursive: true });
   sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins], {
+    // NODE_USE_SYSTEM_CA: Bun then trusts the OS certificate store (macOS keychain) for every HTTPS call, not only its bundled roots.
+    env: { ...process.env, NODE_USE_SYSTEM_CA: "1", RAE_TSGO_PATH: tsgo, RAE_CDP_PIPE: "3,4" },
     // fds 3 and 4: the live preview's debugger (the sidecar writes 3, reads 4), see bridgeDebugger
-    env: { ...process.env, RAE_TSGO_PATH: tsgo, RAE_CDP_PIPE: "3,4" },
     stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"],
   });
   bridgeDebugger(win, sidecar.stdio[3], sidecar.stdio[4]);

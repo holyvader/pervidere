@@ -1,6 +1,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import type { LookupFunction } from "node:net";
+import { getCACertificates, rootCertificates } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { anyHost, hasControlChar, type PluginManifest, type PluginSecretDecl, secretHostsOf } from "@rae/schema/plugins";
 
@@ -377,6 +378,46 @@ export function pinnedLookup(address: string): LookupFunction {
   }) as LookupFunction;
 }
 
+type CaSource = (type: "default" | "system") => readonly string[];
+
+/**
+ * Root certificates for plugin requests: the runtime's default list plus the OS store (macOS
+ * keychain, Windows store, /etc/ssl). The desktop sidecar is Bun, whose default list is its bundled
+ * Mozilla set only, so a site signed by a CA that is trusted in the system (a company's
+ * TLS-inspecting proxy, MDM-installed roots) failed with UNABLE_TO_GET_ISSUER_CERT_LOCALLY while the
+ * Node dev server worked. A runtime without `getCACertificates`, or a store that can't be read,
+ * falls back to the default list. Deduplicated; computed once per process.
+ */
+export function trustedCAs(source: CaSource | undefined = typeof getCACertificates === "function" ? getCACertificates : undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (list: readonly string[] | undefined) => {
+    for (const pem of list ?? []) {
+      const key = pem.replace(/\s+/g, "");
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(pem);
+      }
+    }
+  };
+  const read = (type: "default" | "system") => {
+    try {
+      return source?.(type);
+    } catch {
+      return undefined;
+    }
+  };
+  add(read("default") ?? rootCertificates);
+  add(read("system"));
+  return out;
+}
+
+let cachedCAs: string[] | undefined;
+const systemCAs = () => {
+  cachedCAs ??= trustedCAs();
+  return cachedCAs;
+};
+
 /** HTTPS to the checked address: SNI and Host = the name, no agent (no shared sockets), no redirects, decompressed. `ca` / `port` for tests. */
 export function realTransport(opts: { ca?: string | Buffer; port?: number } = {}) {
   return (req: TransportRequest): Promise<TransportResponse> =>
@@ -392,7 +433,7 @@ export function realTransport(opts: { ca?: string | Buffer; port?: number } = {}
           lookup: pinnedLookup(req.address),
           agent: false,
           signal: req.signal,
-          ...(opts.ca ? { ca: opts.ca } : {}),
+          ca: opts.ca ?? systemCAs(),
         },
         (res) => {
           const headers: Record<string, string> = {};

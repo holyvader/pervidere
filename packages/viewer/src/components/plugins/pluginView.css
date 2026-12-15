@@ -42,8 +42,8 @@
 
 /* a ticket */
 .rae-pdoc { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.rae-pdoc__toolbar { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
-.rae-pdoc__crumbs { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-pdoc__toolbar { display: flex; align-items: center; gap: 6px; height: 40px; min-height: 40px; padding: 0 8px 0 12px; box-sizing: border-box; line-height: 1; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.rae-pdoc__crumbs { display: flex; align-items: center; align-self: stretch; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rae-pdoc__scroll { flex: 1; min-height: 0; overflow: auto; position: relative; }
 .rae-pdoc__stuckwrap { position: sticky; top: 0; height: 0; z-index: 2; }
 .rae-pdoc__stuck { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--rae-text-scale, 1)); opacity: 0; pointer-events: none; transition: opacity var(--rae-dur-hover) var(--rae-ease); white-space: nowrap; overflow: hidden; }

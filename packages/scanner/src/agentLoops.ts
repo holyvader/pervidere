@@ -144,7 +144,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
     if (edges.some((x) => x.id === e.id)) return `edges[${i}].id: "${e.id}" is used twice`;
     edges.push(e);
   }
-  if (typeof v.start !== "string" || (v.start !== "" && !ids.has(v.start))) return "start: a step of the loop";
+  if (typeof v.start !== "string" || (v.start !== "" && !ids.has(v.start))) return "start: a step of the flow";
   const grouped = groupProblem(nodes, edges, v.start);
   if (grouped) return grouped;
   if (v.version === 1 && nodes.some((n) => n.kind === "parallel" || (n.kind === "agent" && n.group))) return "version: 2 is needed for parallel groups";
@@ -277,27 +277,27 @@ export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
   const graph: LoopGraph = { ...parsed, version: loopVersion(parsed) };
   const text = loopText(graph);
   // bytes, as the list measures it (not UTF-16 units)
-  if (Buffer.byteLength(text, "utf8") > LOOP_FILE_MAX) return fail(400, "The loop is larger than 64 KB");
+  if (Buffer.byteLength(text, "utf8") > LOOP_FILE_MAX) return fail(400, "The flow is larger than 64 KB");
   const root = writeRoot(b, ctx);
   if (typeof root !== "string") return root;
   let old: string | undefined;
   if (moving) {
     const od = loopsDir(root, from, home, false);
-    if (typeof od !== "string") return od.status === 404 ? fail(404, "This loop no longer exists") : od;
+    if (typeof od !== "string") return od.status === 404 ? fail(404, "This flow no longer exists") : od;
     old = join(od, `${name}.json`);
     const ok = kindAt(old);
-    if (ok === "missing") return fail(404, "This loop no longer exists");
+    if (ok === "missing") return fail(404, "This flow no longer exists");
     if (ok !== "file") return fail(400, "The file is a link or not a regular file: refused");
   }
   const fresh = b.create || moving;
   const dir = loopsDir(root, scope, home, fresh);
-  if (typeof dir !== "string") return dir.status === 404 ? fail(404, "This loop no longer exists") : dir;
+  if (typeof dir !== "string") return dir.status === 404 ? fail(404, "This flow no longer exists") : dir;
   const target = join(dir, `${name}.json`);
   const k = kindAt(target);
-  const exists = `A loop named ${name} already exists${moving || scope === "user" ? ` in ${scopeLabel(scope)}` : ""}`;
+  const exists = `A flow named ${name} already exists${moving || scope === "user" ? ` in ${scopeLabel(scope)}` : ""}`;
   if (k === "other" || k === "dir") return fail(400, "The file is a link or not a regular file: refused");
   if (fresh && k !== "missing") return fail(409, exists);
-  if (!fresh && k === "missing") return fail(404, "This loop no longer exists");
+  if (!fresh && k === "missing") return fail(404, "This flow no longer exists");
   try {
     const refused = publish(dir, target, text, fresh);
     if (refused) return refused.status === 409 ? fail(409, exists) : refused;

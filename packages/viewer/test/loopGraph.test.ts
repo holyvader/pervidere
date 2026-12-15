@@ -98,11 +98,11 @@ describe("graphNext (the engine)", () => {
   test("F1.4: a failed turn, a stop anywhere", () => {
     const g = workCheck();
     expect(drive(g, { work: [{ kind: "agent", ok: false }] }).end).toMatchObject({ phase: "stopped", reason: "turn" });
-    expect(drive(g, { work: [{ kind: "agent", ok: false }] }).text).toBe("Loop stopped: Claude's turn didn't finish");
+    expect(drive(g, { work: [{ kind: "agent", ok: false }] }).text).toBe("Flow stopped: Claude's turn didn't finish");
     const stop = drive(g, { check: [{ kind: "stop" }] });
     expect(stop.end).toMatchObject({ phase: "stopped" });
     expect(stop.end.kind === "end" && stop.end.reason).toBeUndefined();
-    expect(stop.text).toBe("Loop stopped");
+    expect(stop.text).toBe("Flow stopped");
     const gate = graph([agent("a"), human("ok"), end()], [edge("a", "ok"), edge("ok", "end", "pass"), edge("ok", "a", "fail")]);
     expect(drive(gate, { ok: [{ kind: "human", approved: true, stopped: true }] }).end).toMatchObject({ phase: "stopped", at: "ok" });
   });
@@ -116,12 +116,12 @@ describe("graphNext (the engine)", () => {
     expect(drive(graph([agent("a"), agent("b")], [edge("a", "b", "fail")]), { a: [approve] }).end).toMatchObject({ phase: "passed" });
     const r = drive(graph([agent("a"), agent("b")], [edge("a", "b", "pass")]), { a: [reject] });
     expect(r.end).toMatchObject({ phase: "stopped", reason: "no-route" });
-    expect(r.text).toBe('Loop ended at "a": it failed and no connection says what comes next');
+    expect(r.text).toBe('Flow ended at "a": it failed and no connection says what comes next');
   });
   test("F1.9: an end reached after a fail", () => {
     const r = drive(graph([agent("a"), end("stop")], [edge("a", "stop", "fail")]), { a: [reject] });
     expect(r.end).toMatchObject({ phase: "stopped", reason: "failed-end", at: "stop" });
-    expect(r.text).toBe('Loop ended at "stop" after "a" failed');
+    expect(r.text).toBe('Flow ended at "stop" after "a" failed');
   });
   test("F1.11: 50 steps", () => {
     const g = graph([agent("a"), agent("b")], [edge("a", "b"), edge("b", "a")], { max: 10 });
@@ -153,7 +153,7 @@ describe("stepPrompt", () => {
   const ctx = (extra: Partial<PromptCtx> = {}): PromptCtx => ({ visit: 2, task: "Make it pass", taken: {}, notes: [], written: [], changed: [], ...extra });
   test("F1.7: header, instructions, task, previous step, verdict only with pass / fail connections; cuts", () => {
     const p = stepPrompt(g, tester, ctx({ prev: { label: "dev", kind: "agent", outcome: "finished", text: "dev-out" } }));
-    expect(p.startsWith('Round 2 of 5 · step "tester" of the loop "pipe".')).toBe(true);
+    expect(p.startsWith('Round 2 of 5 · step "tester" of the flow "pipe".')).toBe(true);
     expect(p).toContain("Test it.");
     expect(p).toContain("The task:\nMake it pass");
     expect(p).toContain('From the previous step, "dev" (finished):\ndev-out');
@@ -216,7 +216,7 @@ describe("validateLoop", () => {
     expect(msgs(graph([agent("a"), agent("b"), agent("c")], [edge("a", "b", "fail"), edge("a", "c", "fail")]))).toContain('Two connections from "a" are both "asks for changes".');
     expect(msgs(graph([agent("a", { agent: "ghost" })], []), { agents: ["reviewer"] })).toContain('Missing role "ghost": it isn\'t in the Library.');
     expect(msgs(graph([script("s", "nope")], []), { scripts: ["test"] })).toContain('Script "nope" isn\'t in package.json.');
-    expect(msgs(graph([agent("a", { writes: "a.md" })], []))).toContain("Writes file needs a handoff folder (set it on the loop).");
+    expect(msgs(graph([agent("a", { writes: "a.md" })], []))).toContain("Writes file needs a handoff folder (set it on the flow).");
     expect(msgs(graph([agent("a", { writes: "a.md", readOnly: true })], [], { handoff: ".handoff/t" }))).toContain("A step that can't edit files can't write one.");
     expect(msgs(graph([agent("a", { writes: "a/b.md" })], [], { handoff: ".handoff/t" }))[0]).toMatch(/^Writes file/);
     expect(msgs(graph([agent("a", { verdict: { pass: "OK", fail: "" } })], []))).toContain("Verdict words: fill in both, or leave both empty.");

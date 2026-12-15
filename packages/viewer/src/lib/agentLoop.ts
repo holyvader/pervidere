@@ -170,7 +170,7 @@ function refuseSecond(key: { root: string; thread: string }): boolean {
 /** The note for a loop refused because another one runs (pure: tested). */
 export function secondLoopNote(at: { root: string; thread: string } | undefined, here: { root: string; thread: string }): string {
   const where = !at ? "" : at.root !== here.root ? ` in ${at.root.split(/[\\/]/).filter(Boolean).at(-1)}` : at.thread === here.thread ? " in this thread" : " in another thread";
-  return `Another loop is running${where}. One loop runs at a time: stop it there or wait for it to end, then send again.`;
+  return `Another flow is running${where}. One flow runs at a time: stop it there or wait for it to end, then send again.`;
 }
 /** Whether the loop running is this thread's (the thread on screen): its composer, Stop and pill are the loop's (S1). */
 export function useLoopHere(): boolean {
@@ -240,7 +240,7 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
     const end = action;
     show(
       end.phase,
-      end.phase === "passed" ? `Passed after ${end.iteration} ${end.iteration === 1 ? "iteration" : "iterations"}` : end.phase === "max" ? `Stopped at the maximum of ${max} iterations` : end.reason === "turn" ? "Loop stopped: Claude's turn didn't finish" : "Loop stopped",
+      end.phase === "passed" ? `Passed after ${end.iteration} ${end.iteration === 1 ? "iteration" : "iterations"}` : end.phase === "max" ? `Stopped at the maximum of ${max} iterations` : end.reason === "turn" ? "Flow stopped: Claude's turn didn't finish" : "Flow stopped",
     );
   } finally {
     useAgent.setState({ loopRun: undefined, loopAt: undefined });
@@ -385,14 +385,14 @@ export async function runGraph(graph: LoopGraph, task: string) {
   if (problems.length) {
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);
-    add({ kind: "note", text: `Can't run the loop "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` });
+    add({ kind: "note", text: `Can't run the flow "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` });
     useLoop.setState({ running: false, stopRequested: false });
     useAgent.setState({ loopAt: undefined });
     return false;
   }
   if (useLoop.getState().stopRequested) {
     // Stop loop pressed while the Library and scripts were read: nothing ran
-    add({ kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Loop stopped" });
+    add({ kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Flow stopped" });
     useLoop.setState({ running: false, stopRequested: false });
     useAgent.setState({ loopAt: undefined });
     return false;
@@ -468,7 +468,7 @@ export async function runGraph(graph: LoopGraph, task: string) {
           for (const b of branches) patchLane(key.root, key.thread, laneKey(block, b.id), () => ({ state: "stopped", preparing: undefined }));
           closed = true;
           threadHooks.update(key.root, key.thread, (s) => ({ running: false, items: s.items.map((it) => (it.kind === "parallel" && it.id === block ? { ...it, state: "done" as const } : it)) }));
-          return { result: { kind: "parallel" as const, branches: branches.map((b) => ({ id: b.id, ok: false, stopped: true })) }, written: at.written, prev: at.prev, end: `Loop stopped: ${(e as Error).message}` };
+          return { result: { kind: "parallel" as const, branches: branches.map((b) => ({ id: b.id, ok: false, stopped: true })) }, written: at.written, prev: at.prev, end: `Flow stopped: ${(e as Error).message}` };
         }
       }
       const outs = await lanePool<{ ok: boolean; stopped: boolean; lastText?: string; sessionId?: string }>(
@@ -555,7 +555,7 @@ export async function runGraph(graph: LoopGraph, task: string) {
         }
         setBlock({ merging: false });
       }
-      if (fork && !merged) setBlock({ forkReason: mergeRefused ?? (broken ? `"${broken}" didn't finish, so nothing was merged.` : pageUnloading() ? "The page was reloaded while they ran." : "The loop stopped before they were merged.") });
+      if (fork && !merged) setBlock({ forkReason: mergeRefused ?? (broken ? `"${broken}" didn't finish, so nothing was merged.` : pageUnloading() ? "The page was reloaded while they ran." : "The flow stopped before they were merged.") });
       if (merged) {
         for (const l of merged.lanes) {
           patchLane(key.root, key.thread, laneKey(block, l.lane), () => ({ merge: { outcome: l.outcome ?? "unchanged", ...(l.files ? { files: l.files } : {}), ...(l.conflicts ? { conflicts: l.conflicts } : {}), ...(l.with ? { with: l.with } : {}), branch: l.branch, base: merged!.base } }));
@@ -592,7 +592,7 @@ export async function runGraph(graph: LoopGraph, task: string) {
         }),
       };
       if (merged) landMerged(key, merged);
-      return { result, written: written2, prev: prev2, ...(mergeRefused ? { end: `Loop stopped: ${mergeRefused}` } : {}) };
+      return { result, written: written2, prev: prev2, ...(mergeRefused ? { end: `Flow stopped: ${mergeRefused}` } : {}) };
     } finally {
       clearTimeout(outsideTimer);
       // a throw on the way (nit 1): the thread isn't left working, nor the block running
@@ -703,7 +703,7 @@ export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph,
     useLoopEditor.setState({ selected: problems.find((p) => p.node)?.node, pane: "step", notice: `Can't run: ${problems.length} ${problems.length === 1 ? "problem" : "problems"}. Fix the marked steps.` });
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);
-    useAgent.setState((st) => ({ items: [...st.items, { kind: "note", text: `Can't run the loop "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` }] }));
+    useAgent.setState((st) => ({ items: [...st.items, { kind: "note", text: `Can't run the flow "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` }] }));
     return false;
   }
   useLoop.getState().armGraph(graph);

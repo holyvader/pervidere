@@ -43,7 +43,7 @@ export function Library() {
       <Flex align="center" gap="2" px="3" py="2" borderBottomWidth="1px" borderColor="border.muted" flexShrink={0}>
         <ActionIconButton label={form || making ? "Back to the list" : "Back to the conversation"} icon={<IconBack />} size="2xs" color="fg.subtle" onClick={() => (form ? setForm(undefined) : making ? setMaking(false) : useAgent.getState().showLibrary(false))} />
         <Text fontWeight="medium" flex="1" truncate>
-          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : making ? "New loop" : "Agents & skills"}
+          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : making ? "New flow" : "Agents & skills"}
         </Text>
         {!form && !making && (
           <>
@@ -54,11 +54,11 @@ export function Library() {
               options={[
                 { value: "agents", label: "Agents" },
                 { value: "skills", label: "Skills" },
-                { value: "loops", label: "Loops" },
+                { value: "loops", label: "Flows" },
               ]}
             />
             <Button size="2xs" variant="outline" disabled={running && tab !== "loops"} onClick={() => (tab === "loops" ? setMaking(true) : startNew())}>
-              <IconPlus size={12} /> {tab === "agents" ? "New agent" : tab === "skills" ? "New skill" : "New loop"}
+              <IconPlus size={12} /> {tab === "agents" ? "New agent" : tab === "skills" ? "New skill" : "New flow"}
             </Button>
           </>
         )}

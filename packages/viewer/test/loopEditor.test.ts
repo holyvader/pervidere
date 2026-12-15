@@ -147,14 +147,14 @@ describe("code-review fixes", () => {
     const gone: boolean[] = [];
     const answer = await st().saveDraft(async (_g, create) => {
       gone.push(create);
-      if (!create) throw new LoopFileError("This loop no longer exists", 404);
+      if (!create) throw new LoopFileError("This flow no longer exists", 404);
     });
     expect(answer).toBe("Saved");
     expect(gone).toEqual([false, true]);
     expect(isUnsaved(st().drafts[draftKey("/p", "a")])).toBe(false);
     // a refused save says why
     st().addStep("end");
-    expect(await st().saveDraft(async () => Promise.reject(new LoopFileError("x", 409)))).toBe("A loop named a already exists");
+    expect(await st().saveDraft(async () => Promise.reject(new LoopFileError("x", 409)))).toBe("A flow named a already exists");
     expect(st().saving).toBe(false);
   });
   test("S5: deleting a loop from the Library drops its draft", () => {

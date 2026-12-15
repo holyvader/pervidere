@@ -78,7 +78,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
         {node.kind === "parallel" && <GroupFields node={node} graph={graph} />}
         {node.kind === "script" && <ScriptField node={node} />}
         {node.kind === "human" && (
-          <FormField label="What to ask" hint="Shown on the card when the loop pauses.">
+          <FormField label="What to ask" hint="Shown on the card when the flow pauses.">
             <Textarea size="sm" rows={4} value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />
           </FormField>
         )}
@@ -116,7 +116,7 @@ function LoopForm({ graph }: { graph: LoopGraph }) {
   const ed = useLoopEditor.getState();
   return (
     <>
-      <PanelBar label="Loop" />
+      <PanelBar label="Flow" />
       <Flex direction="column" gap="2" p="3">
         <FormField label="Description">
           <Input size="sm" value={graph.description ?? ""} maxLength={200} onChange={(e) => ed.patchLoop({ description: e.target.value.replace(/[\r\n]/g, " ") || undefined })} />
@@ -201,7 +201,7 @@ function AgentFields({ node, graph, editButton, onEdit, group }: { node: Extract
         <>
       {/* shown while a step still writes a file, even with no handoff folder: it can always be cleared (N7) */}
       {(graph.handoff || node.writes !== undefined) && (
-        <FormField label="Writes file" hint={graph.handoff ? `In ${graph.handoff}. {round} becomes the round.` : "Needs a handoff folder (set it on the loop), or clear it."}>
+        <FormField label="Writes file" hint={graph.handoff ? `In ${graph.handoff}. {round} becomes the round.` : "Needs a handoff folder (set it on the flow), or clear it."}>
           <Input size="sm" fontFamily="mono" placeholder="spec-v{round}.md" value={node.writes ?? ""} onChange={(e) => patch({ writes: e.target.value.trim() || undefined })} />
         </FormField>
       )}

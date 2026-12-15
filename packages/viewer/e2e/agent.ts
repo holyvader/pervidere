@@ -155,11 +155,11 @@ async function moreOptions() {
 async function closeMore() {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Model" }).waitFor({ state: "hidden" }).catch(() => {});
-  await page.getByRole("dialog", { name: "Loop" }).waitFor({ state: "hidden" }).catch(() => {});
+  await page.getByRole("dialog", { name: "Repeat until" }).waitFor({ state: "hidden" }).catch(() => {});
 }
 /** "Repeat until…": the loop's own button before "…". */
 async function loopOptions() {
-  const pop = page.getByRole("dialog", { name: "Loop" });
+  const pop = page.getByRole("dialog", { name: "Repeat until" });
   if (!(await pop.isVisible().catch(() => false))) await panel().getByRole("button", { name: /^Repeat until…/ }).click();
   await pop.waitFor();
   return pop;
@@ -676,7 +676,7 @@ try {
     await pop.getByRole("combobox", { name: "Until" }).selectOption("script:rae-check");
     await pop.getByRole("combobox", { name: "Max iterations" }).selectOption("3");
     await closeMore();
-    check(await panel().getByRole("group", { name: "Loop armed" }).isVisible(), "F9 the loop chip shows when armed");
+    check(await panel().getByRole("group", { name: "Repeat armed" }).isVisible(), "F9 the loop chip shows when armed");
     check((await panel().getByRole("button", { name: /^Repeat until…/ }).getAttribute("aria-pressed")) === "true", "F9 the loop button (beside …) shows it's on");
     await type("fix it [[write rae-fixed.txt turn=2]]");
     await divider(/^Passed after 2 iterations/).waitFor({ timeout: 30000 }).catch(() => {});
@@ -718,11 +718,11 @@ try {
     await pop.getByRole("combobox", { name: "Until" }).selectOption("script:rae-check");
     await closeMore();
     await type("slow [[sleep 5000]]");
-    const stopBtn = panel().getByRole("button", { name: "Stop loop" });
+    const stopBtn = panel().getByRole("button", { name: "Stop flow" });
     await stopBtn.waitFor({ timeout: 5000 });
     await stopBtn.click();
-    await divider(/^Loop stopped/).waitFor({ timeout: 10000 }).catch(() => {});
-    check(await divider(/^Loop stopped/).isVisible().catch(() => false), "F9.4 Stop loop → \"Loop stopped\"");
+    await divider(/^Flow stopped/).waitFor({ timeout: 10000 }).catch(() => {});
+    check(await divider(/^Flow stopped/).isVisible().catch(() => false), "F9.4 Stop flow → \"Flow stopped\"");
     await idle();
     await shot("f9-loops");
 

@@ -29,7 +29,7 @@ export function LoopList() {
   if (error)
     return (
       <Box p="3">
-        <Alert status="error" title="Couldn't read the loops">
+        <Alert status="error" title="Couldn't read the flows">
           {error}
         </Alert>
       </Box>
@@ -46,7 +46,7 @@ export function LoopList() {
         (e: Error) => setErr(e.message),
       );
   return (
-    <Box role="list" aria-label="Loops">
+    <Box role="list" aria-label="Flows">
       {(loops ?? []).map((l) => {
         const scope = l.scope ?? "project";
         const id = `${scope}:${l.name}`;
@@ -102,14 +102,14 @@ export function LoopList() {
         </Box>
         );
       })}
-      {loops && !loops.length && <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>No loops yet. New loop saves one in this project's .claude/loops or in your ~/.claude/loops.</Text>}
+      {loops && !loops.length && <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>No flows yet. New flow saves one in this project's .claude/loops or in your ~/.claude/loops.</Text>}
     </Box>
   );
 }
 
 const NAME_HINT = "Lowercase letters, digits and dashes, starting with a letter or digit.";
 
-/** New loop…: a name, Start from, and (for a template) consent to create its missing roles. */
+/** New flow…: a name, Start from, and (for a template) consent to create its missing roles. */
 export function NewLoopForm({ onDone }: { onDone: () => void }) {
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const lib = useLibrary((s) => s.lib);
@@ -131,7 +131,7 @@ export function NewLoopForm({ onDone }: { onDone: () => void }) {
   const create = async () => {
     if (!root) return;
     if (!NAME_RE.test(name)) return setNameError(NAME_HINT);
-    if (loops?.some((l) => l.name === name && (l.scope ?? "project") === scope)) return setNameError(`A loop named ${name} already exists in ${scopeFolder(scope)}/loops`);
+    if (loops?.some((l) => l.name === name && (l.scope ?? "project") === scope)) return setNameError(`A flow named ${name} already exists in ${scopeFolder(scope)}/loops`);
     setBusy(true);
     const graph = template.make(name, Object.keys(useScripts.getState().info?.scripts ?? {}));
     // read the roles again: what to create is decided by the files there now (A27)

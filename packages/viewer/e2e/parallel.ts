@@ -106,8 +106,8 @@ async function loopsTab() {
   const lib = panel().getByRole("region", { name: "Agents and skills" });
   if (!(await lib.isVisible().catch(() => false))) await panel().getByRole("button", { name: "Agents & skills" }).click();
   await lib.getByRole("radio", { name: "Skills" }).click();
-  await lib.getByRole("radio", { name: "Loops" }).click();
-  await panel().getByRole("list", { name: "Loops" }).waitFor();
+  await lib.getByRole("radio", { name: "Flows" }).click();
+  await panel().getByRole("list", { name: "Flows" }).waitFor();
 }
 async function idle(timeout = 60000) {
   await panel().getByRole("button", { name: "Send (Enter)" }).waitFor({ timeout });
@@ -212,16 +212,16 @@ try {
   r = await finish(from, 10000);
   const tookFail = Date.now() - t;
   const status = (await api("agent")).body;
-  check(r.end === 'Loop stopped: "r2" didn\'t finish' && tookFail < 3000 && r.laneOf(r.blocks[0], "r1")?.state === "stopped" && r.laneOf(r.blocks[0], "r2")?.state === "failed", `F3.5 within 3 s: "${r.end}", r1 stopped (${tookFail} ms)`);
+  check(r.end === 'Flow stopped: "r2" didn\'t finish' && tookFail < 3000 && r.laneOf(r.blocks[0], "r1")?.state === "stopped" && r.laneOf(r.blocks[0], "r2")?.state === "failed", `F3.5 within 3 s: "${r.end}", r1 stopped (${tookFail} ms)`);
   check(!r.dividers.some((d) => d.startsWith("after")) && (status.running ?? []).length === 0, "F3.5 no later step ran; no turn is left running");
 
-  // ── F3.6: Stop loop during the group ───────────────────────────────────────────────────────────
+  // ── F3.6: Stop flow during the group ───────────────────────────────────────────────────────────
   from = await start("two", "Go [[sleep 8000]]");
   await page.waitForFunction(() => document.querySelectorAll('button[data-lane][data-state="working"]').length === 2, null, { timeout: 15000 });
   t = Date.now();
-  await panel().getByRole("button", { name: /Stop loop/ }).click();
+  await panel().getByRole("button", { name: /Stop flow/ }).click();
   r = await finish(from, 10000);
-  check(r.end === "Loop stopped" && Date.now() - t < 3000 && ["r1", "r2"].every((b) => r.laneOf(r.blocks[0], b)?.state === "stopped"), `F3.6 Stop loop: "${r.end}" within 3 s, both branches stopped`);
+  check(r.end === "Flow stopped" && Date.now() - t < 3000 && ["r1", "r2"].every((b) => r.laneOf(r.blocks[0], b)?.state === "stopped"), `F3.6 Stop flow: "${r.end}" within 3 s, both branches stopped`);
 
   // ── A8: a project file changed outside the handoff folder during a group ───────────────────────
   from = await start("two", "Go [[sleep 3500]]");
@@ -286,11 +286,11 @@ try {
 
   // F5 the editor draws and edits a group
   await loopsTab();
-  await panel().getByRole("button", { name: "New loop" }).click();
+  await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill("drawn");
   await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Empty" });
   await panel().getByRole("button", { name: "Create" }).click();
-  const dialog = () => page.getByRole("dialog", { name: /^Loop: / });
+  const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
   await dialog().waitFor({ timeout: 15000 });
   await dialog().getByRole("button", { name: /^Add a parallel group/ }).click();
   const rows = dialog().locator("[role=listitem][data-step]");

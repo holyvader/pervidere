@@ -27,7 +27,7 @@ import "./loops.css";
 const ADD: { kind: AddKind; label: string; tip: string; icon: ReactNode }[] = [
   { kind: "agent", label: "Step", tip: "Add an agent step", icon: <IconAgent size={13} /> },
   { kind: "script", label: "Check", tip: "Add a check (a package.json script)", icon: <IconScripts size={13} /> },
-  { kind: "human", label: "Checkpoint", tip: "Add a checkpoint: the loop waits for you", icon: <IconCheckpoint size={13} /> },
+  { kind: "human", label: "Checkpoint", tip: "Add a checkpoint: the flow waits for you", icon: <IconCheckpoint size={13} /> },
   { kind: "end", label: "End", tip: "Add an end step", icon: <IconEnd size={13} /> },
   { kind: "parallel", label: "Parallel group", tip: "Add a parallel group: 2 to 4 agents that run at once", icon: <IconParallel size={13} /> },
 ];
@@ -93,7 +93,7 @@ export function LoopEditorDialog() {
       height="calc(100dvh - 80px)"
       title={
         <>
-          Loop: {graph.name}
+          Flow: {graph.name}
           {unsaved && (
             <Text as="span" color="fg.muted" fontWeight="normal">
               {" "}
@@ -148,7 +148,7 @@ export function LoopEditorDialog() {
               { value: "TB", label: "Top to bottom", icon: <IconArrowDown size={12} /> },
             ]}
           />
-          <Text flex="1" textAlign="right" color={/^(Couldn't|Can't|A loop)/.test(status) ? "diff.removed.fg" : "fg.muted"} role="status" truncate>
+          <Text flex="1" textAlign="right" color={/^(Couldn't|Can't|A flow)/.test(status) ? "diff.removed.fg" : "fg.muted"} role="status" truncate>
             {status}
           </Text>
           <Tooltip content={moving ? `Save moves it from ${scopeFolder(draft.savedScope)}/loops to ${scopeFolder(scope)}/loops` : SCOPE_HINT[scope]}>
@@ -215,7 +215,7 @@ export function LoopEditorDialog() {
             </Alert>
           </Box>
         )}
-        <ErrorBoundary area="Loop editor" kind="panel" recovery={RECOVERY.loops}>
+        <ErrorBoundary area="Flow editor" kind="panel" recovery={RECOVERY.loops}>
           <Flex flex="1" minH="0">
             <LoopCanvas graph={graph} info={info} />
             <Flex direction="column" w="320px" flexShrink={0} bg="panel.bg" borderLeftWidth="1px" borderColor="border" minH="0">

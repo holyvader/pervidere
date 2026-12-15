@@ -256,7 +256,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
         }
         return scope !== (from ?? scope) ? `Saved in ${scope === "user" ? "~/.claude/loops" : ".claude/loops"}` : "Saved";
       } catch (e) {
-        return e instanceof LoopFileError && e.status === 409 ? (/already exists/.test(e.message) ? e.message : `A loop named ${graph.name} already exists`) : `Couldn't save: ${(e as Error).message}`;
+        return e instanceof LoopFileError && e.status === 409 ? (/already exists/.test(e.message) ? e.message : `A flow named ${graph.name} already exists`) : `Couldn't save: ${(e as Error).message}`;
       } finally {
         set({ saving: false });
       }

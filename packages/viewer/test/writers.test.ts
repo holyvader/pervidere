@@ -46,7 +46,7 @@ describe("the engine (F3.4, F3.7)", () => {
     expect(outcomeOf(g, "g", r(true))).toBe("fail");
     const end = graphNext(g, state, r(true));
     expect(end).toMatchObject({ kind: "end", reason: "conflict", branch: "b" });
-    expect(endText(g, state, end as Extract<ReturnType<typeof graphNext>, { kind: "end" }>)).toBe('Loop stopped: "b" conflicts with a in 1 file');
+    expect(endText(g, state, end as Extract<ReturnType<typeof graphNext>, { kind: "end" }>)).toBe('Flow stopped: "b" conflicts with a in 1 file');
     expect(graphNext(g, state, r(false))).toMatchObject({ kind: "run", node: "after" });
   });
   test("with a fail connection a conflict goes there; verdicts: all pass + conflict → fail, a fail + clean → fail", () => {
@@ -168,13 +168,13 @@ describe("the runner (F3.11, A9)", () => {
     expect(calls.some((c) => c.url === "/api/threads/fork/finish")).toBe(false);
     const block = items.find((it) => it.kind === "parallel") as { fork?: string; forkReason?: string };
     expect(block.fork).toBe("fork1234");
-    expect(block.forkReason).toBe("The loop stopped before they were merged.");
+    expect(block.forkReason).toBe("The flow stopped before they were merged.");
   });
 
   test("F3.9 a refused fork ends the run before any branch starts", async () => {
     const { calls, items } = await runWriters({ fork: () => new Response(JSON.stringify({ error: "parallel steps that edit need a git repository with a commit" }), { status: 400 }) });
     expect(calls.some((c) => c.url === "/api/agent" && c.body.lane)).toBe(false);
-    expect((items.at(-1) as { detail?: string }).detail).toBe("Loop stopped: parallel steps that edit need a git repository with a commit");
+    expect((items.at(-1) as { detail?: string }).detail).toBe("Flow stopped: parallel steps that edit need a git repository with a commit");
   });
 
   test("F3.3/F3.4 a conflict: with a fail connection the resolver runs (its prompt names the branch and base); without, the run ends and says where the work is", async () => {
@@ -191,7 +191,7 @@ describe("the runner (F3.11, A9)", () => {
     expect(sent.some((t) => t.includes('step "resolve"') && t.includes("rae/par-fork12-b") && t.includes("git diff 0123456789ab rae/par-fork12-b"))).toBe(true);
     const without = await runWriters({ finish: conflict });
     const texts = without.items.flatMap((it) => (it.kind === "loop" ? [it.detail ?? ""] : it.kind === "note" ? [it.text] : []));
-    expect(texts).toContain('Loop stopped: "b" conflicts with a in 1 file');
+    expect(texts).toContain('Flow stopped: "b" conflicts with a in 1 file');
     expect(texts).toContain("Its work is kept on branch rae/par-fork12-b. The other steps' changes are in the project.");
   });
 
@@ -199,6 +199,6 @@ describe("the runner (F3.11, A9)", () => {
     const { items } = await runWriters({ finish: () => new Response(JSON.stringify({ error: "The project changed while merging: try again" }), { status: 409 }) });
     const block = items.find((it) => it.kind === "parallel") as { forkReason?: string };
     expect(block.forkReason).toBe("The project changed while merging: try again");
-    expect((items.at(-1) as { detail?: string }).detail).toBe("Loop stopped: The project changed while merging: try again");
+    expect((items.at(-1) as { detail?: string }).detail).toBe("Flow stopped: The project changed while merging: try again");
   });
 });

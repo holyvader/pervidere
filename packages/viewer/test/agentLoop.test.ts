@@ -16,7 +16,7 @@ describe("loopNext (the loop's state machine)", () => {
     expect(loopNext(s(3), { kind: "checked", pass: false })).toEqual({ kind: "end", phase: "max", iteration: 3 });
     expect(loopNext(s(1, 1), { kind: "checked", pass: false })).toEqual({ kind: "end", phase: "max", iteration: 1 });
   });
-  test("Stop loop ends it wherever it is", () => {
+  test("Stop flow ends it wherever it is", () => {
     expect(loopNext(s(2), { kind: "stop" })).toEqual({ kind: "end", phase: "stopped", iteration: 2 });
     expect(loopNext(s(2), { kind: "checked", pass: true, stopped: true })).toEqual({ kind: "end", phase: "stopped", iteration: 2 });
   });
@@ -131,9 +131,9 @@ describe("S1: a loop's run state belongs to its thread", () => {
     }
   });
   test("a second loop is refused with a note that says where the running one is", async () => {
-    expect(secondLoopNote(A, B)).toBe("Another loop is running in another thread. One loop runs at a time: stop it there or wait for it to end, then send again.");
-    expect(secondLoopNote(A, { root: "/q", thread: "main" })).toStartWith("Another loop is running in p.");
-    expect(secondLoopNote(A, A)).toStartWith("Another loop is running in this thread.");
+    expect(secondLoopNote(A, B)).toBe("Another flow is running in another thread. One flow runs at a time: stop it there or wait for it to end, then send again.");
+    expect(secondLoopNote(A, { root: "/q", thread: "main" })).toStartWith("Another flow is running in p.");
+    expect(secondLoopNote(A, A)).toStartWith("Another flow is running in this thread.");
     const key = threadHooks.key;
     threadHooks.key = () => B;
     try {

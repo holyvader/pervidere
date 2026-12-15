@@ -74,7 +74,7 @@ describe("refusals (F2.2)", () => {
     expect(post("/save", undefined).status).toBe(400);
     expect(save(graph()).status).toBe(200);
     expect(save(graph()).status).toBe(409);
-    expect(err(save(graph()))).toBe("A loop named pipe already exists");
+    expect(err(save(graph()))).toBe("A flow named pipe already exists");
     expect(save(graph({ name: "gone" }), false).status).toBe(404);
     expect(post("/delete", { path: proj, name: "gone" }).status).toBe(404);
     expect(save(graph({ name: "other" }), true, { knownRoot: () => false }).status).toBe(400);
@@ -166,7 +166,7 @@ describe("code-review fixes", () => {
     const big = graph({ name: "big", start: "s0", nodes, edges: [] } as never);
     const a = save(big);
     expect(a.status).toBe(400);
-    expect(err(a)).toBe("The loop is larger than 64 KB");
+    expect(err(a)).toBe("The flow is larger than 64 KB");
     expect(list().loops).toEqual([]);
     mkdirSync(join(proj, ".claude", "loops"), { recursive: true });
     writeFileSync(join(proj, ".claude", "loops", "big.json"), "ą".repeat(LOOP_FILE_MAX));

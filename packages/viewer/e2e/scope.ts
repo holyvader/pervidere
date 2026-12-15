@@ -1,6 +1,6 @@
 /**
  * "Save in" (project or user) for agents, skills and loops, end to end against the dev server with a
- * fake HOME: the Library form saves, moves and deletes an agent in ~/.claude; New loop saves a loop and
+ * fake HOME: the Library form saves, moves and deletes an agent in ~/.claude; New flow saves a loop and
  * its template roles there; the loop editor moves a loop back to the project on Save.
  *
  *   PW_CHROMIUM_PATH=/opt/pw-browsers/chromium bun packages/viewer/e2e/scope.ts [screenshot dir]
@@ -83,7 +83,7 @@ async function open() {
 }
 const panel = () => page.getByRole("complementary", { name: "Claude" });
 const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
-const dialog = () => page.getByRole("dialog", { name: /^Loop: / });
+const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
 async function openPanel() {
   if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
   await box().or(panel().getByRole("region", { name: "Agents and skills" })).first().waitFor({ timeout: 10000 });
@@ -94,8 +94,8 @@ async function loopsTab() {
   if (!(await lib.isVisible().catch(() => false))) await panel().getByRole("button", { name: "Agents & skills" }).click();
   // via Skills, so the list mounts again and reloads the files written behind its back
   await lib.getByRole("radio", { name: "Skills" }).click();
-  await lib.getByRole("radio", { name: "Loops" }).click();
-  await panel().getByRole("list", { name: "Loops" }).waitFor();
+  await lib.getByRole("radio", { name: "Flows" }).click();
+  await panel().getByRole("list", { name: "Flows" }).waitFor();
 }
 const closeDialog = async () => (await page.keyboard.press("Escape"), await dialog().waitFor({ state: "hidden" }));
 const lib = () => panel().getByRole("region", { name: "Agents and skills" });
@@ -153,7 +153,7 @@ try {
 
   // ── a loop and its template roles saved for the user ──
   await loopsTab();
-  await panel().getByRole("button", { name: "New loop" }).click();
+  await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill("everywhere");
   await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Review loop" });
   await panel().getByRole("radio", { name: "My user" }).click();
@@ -182,7 +182,7 @@ try {
   mkdirSync(join(home, ".claude", "loops"), { recursive: true });
   writeFileSync(userLoop("everywhere"), readFileSync(projLoop("everywhere")));
   await loopsTab();
-  const rows = panel().getByRole("list", { name: "Loops" }).getByRole("listitem", { name: "everywhere" });
+  const rows = panel().getByRole("list", { name: "Flows" }).getByRole("listitem", { name: "everywhere" });
   await until(async () => (await rows.count()) === 2);
   check((await rows.count()) === 2 && (await rows.nth(0).textContent())!.includes("project") && (await rows.nth(1).textContent())!.includes("user"), "S6 a project and a user loop of one name are both listed");
   await shot("5-loop-list");

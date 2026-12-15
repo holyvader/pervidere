@@ -1,4 +1,4 @@
-import { type AppTheme, fromVsCodeTheme, parseThemeFile, stripJsonc, THEME_COLOR_KEYS } from "@rae/design-system";
+import { type AppTheme, fromVsCodeTheme, ISSUE_COLOR_KEYS, parseThemeFile, stripJsonc, THEME_COLOR_KEYS } from "@rae/design-system";
 import type { PluginHostSlot, PluginInfo, PluginManifest, PluginPermission, PluginSecretDecl } from "@rae/schema/plugins";
 import { type LanguageInput, validateGrammar } from "./pluginLanguages.ts";
 
@@ -75,7 +75,7 @@ export function pluginThemes(info: PluginInfo): { themes: AppTheme[]; warnings: 
       v = undefined;
     }
     const colors = v && typeof v === "object" && !fromVsCodeTheme(v) ? (v as { colors?: Record<string, unknown> }).colors : undefined;
-    const bad = colors && typeof colors === "object" ? THEME_COLOR_KEYS.filter((k) => k in colors && !(typeof colors[k] === "string" && HEX.test((colors[k] as string).trim()))) : [];
+    const bad = colors && typeof colors === "object" ? [...THEME_COLOR_KEYS, ...ISSUE_COLOR_KEYS].filter((k) => k in colors && !(typeof colors[k] === "string" && HEX.test((colors[k] as string).trim()))) : [];
     if (bad.length) {
       warnings.push(`${t.id}: "${bad[0]}" isn't a colour like #1e2430, so the theme wasn't added`);
       continue;

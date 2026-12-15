@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Packages the desktop app for macOS: `React App Explorer.app` with the sidecar (built by
- * `bun run sidecar` into binaries/), tsgo and the loading page as resources, signed ad hoc, and a
+ * `bun run sidecar` into binaries/), tsgo, the built-in plugins and the loading page as resources, signed ad hoc, and a
  * .dmg next to it in out/ (its window: dmg/). The version is package.json's.
  *   bun run build      (sidecar + this)
  */
@@ -24,6 +24,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 cpSync(join(binaries, `rae-server-${triple}`), join(stage, "rae-server"));
 cpSync(join(binaries, "tsgo"), join(stage, "tsgo"), { recursive: true });
+cpSync(join(binaries, "builtin-plugins"), join(stage, "builtin-plugins"), { recursive: true });
 cpSync(join(here, "loading"), join(stage, "loading"), { recursive: true });
 
 const [appDir] = await packager({
@@ -44,7 +45,7 @@ const [appDir] = await packager({
   prune: false,
   // only main.cjs and package.json go into the app
   ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/loading/, /^\/package\.ts$/, /^\/icon\.svg$/],
-  extraResource: [join(stage, "rae-server"), join(stage, "tsgo"), join(stage, "loading")],
+  extraResource: [join(stage, "rae-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading")],
 });
 const app = join(appDir!, `${name}.app`);
 

@@ -43,7 +43,8 @@ const copyPlugins = (from: string, to: string) => {
     else writeFileSync(dst, readFileSync(src, "utf8").replaceAll("__ORIGIN__", origin).replaceAll("__PROBE__", PROBE));
   }
 };
-copyPlugins(join(repo, "packages/fixtures/plugins"), pluginsDir);
+// fresh at first (the built-in Linear and Jira only); the fixtures are copied in once that is checked
+mkdirSync(pluginsDir, { recursive: true });
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
@@ -85,11 +86,19 @@ const ok = (msg: string) => console.log(`✓ ${msg}`);
 const check = (cond: unknown, msg: string) => (cond ? ok(msg) : fail(msg));
 
 // ── F1: the API, from Bun ────────────────────────────────────────────────────────────────────────
-type Info = { id: string; errors: string[]; incompatible?: boolean; integrity: string; hasCode: boolean };
+type Info = { id: string; errors: string[]; incompatible?: boolean; integrity: string; hasCode: boolean; builtin?: true; overridesBuiltin?: true };
+// built in (the repo's plugins/): a fresh plugins folder lists Linear and Jira, valid, and they can't be removed
+const fresh = (await fetch(`${url}api/plugins`).then((r) => r.json())) as { plugins: Info[]; builtinDir?: string };
+check(fresh.plugins.map((p) => `${p.id}:${p.builtin}:${p.errors.length}`).join() === "jira:true:0,linear:true:0", `BI1 a fresh plugins folder lists the built-in Jira and Linear, valid (${fresh.plugins.map((p) => p.id).join()})`);
+check(fresh.builtinDir === join(repo, "plugins"), "BI1 from source, the built-in folder is the repo's plugins/");
+const rmBuiltin = await fetch(`${url}api/plugins/remove`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear" }) });
+check(rmBuiltin.status === 400 && readdirSync(join(repo, "plugins")).includes("linear"), "BI2 /remove refuses a built-in id (400), its folder stays");
+copyPlugins(join(repo, "packages/fixtures/plugins"), pluginsDir);
 const listRes = await fetch(`${url}api/plugins`);
 const list = (await listRes.json()) as { plugins: Info[] };
 const byId = new Map(list.plugins.map((p) => [p.id, p]));
-check(list.plugins.map((p) => p.id).sort().join() === readdirSync(join(repo, "packages/fixtures/plugins")).sort().join(), "F1.1 the list has exactly the fixture folders");
+check(list.plugins.filter((p) => !p.builtin).map((p) => p.id).sort().join() === readdirSync(join(repo, "packages/fixtures/plugins")).sort().join(), "F1.1 the user plugins are exactly the fixture folders");
+check(list.plugins.filter((p) => p.builtin).map((p) => p.id).join() === "jira,linear", "BI1 … plus the built-in Jira and Linear");
 check(["aurora-themes", "graphql-lang", "word-count", "hostile"].every((id) => byId.get(id)?.errors.length === 0), "F1.1 the four valid plugins have no errors");
 check(listRes.headers.get("cache-control") === "no-store", "F1 the list is not cached");
 check(byId.get("broken-json")?.errors.some((e) => e.includes("isn't JSON")), "F1.1 broken-json: isn't JSON");
@@ -194,6 +203,10 @@ await row("Aurora Themes").waitFor({ timeout: 8000 });
 check(await dialog().getByRole("list", { name: "Installed plugins" }).isVisible(), "F2.1 the Plugins page lists the plugins");
 check((await toggle("Bad_Name").isDisabled()) && (await row("Bad_Name").innerText()).includes("Can't load"), "F2.1 an invalid plugin shows Can't load and a disabled switch");
 check((await row("From The Future").innerText()).includes("Needs a newer React App Explorer"), "F1.1 too-new reads Incompatible");
+for (const name of ["Linear", "Jira"]) {
+  check((await row(name).innerText()).includes("Built in") && !(await toggle(name).isChecked()), `BI3 ${name}: listed with a Built in chip, off`);
+  check((await row(name).getByRole("button", { name: "Remove" }).count()) === 0, `BI3 ${name}: no Remove button`);
+}
 await shot("plugins-page");
 
 // F4: themes
@@ -502,6 +515,20 @@ const rm = page.getByRole("dialog", { name: "Remove Aurora Two?" });
 await rm.getByRole("button", { name: "Remove" }).click();
 check(await until(async () => !(await row("Aurora Two").count())), "F3.3 removed: no longer listed");
 check(!readdirSync(pluginsDir).includes("aurora-two") && !(await page.evaluate(() => "aurora-two" in JSON.parse(localStorage.getItem("rae.plugins") ?? "{}"))), "F3.3 its folder and its rae.plugins entry are gone");
+// a user-folder plugin with a built-in id overrides it (development): marked, removable, and removing it brings the built-in one back
+const jiraOverride = join(pluginsDir, "jira");
+cpSync(join(repo, "plugins/jira"), jiraOverride, { recursive: true });
+writeFileSync(join(jiraOverride, "plugin.json"), readFileSync(join(jiraOverride, "plugin.json"), "utf8").replace(/"version": "[^"]+"/, '"version": "9.9.9"'));
+await dialog().getByRole("button", { name: "Reload" }).click();
+check(await until(async () => (await row("Jira").innerText()).includes("9.9.9")), "BI4 a jira folder in the plugins folder is used instead of the built-in one");
+check((await row("Jira").innerText()).includes("Overrides the built-in plugin") && !(await row("Jira").innerText()).includes("Built in"), "BI4 its row says Overrides the built-in plugin (no Built in chip)");
+check((await dialog().getByRole("listitem", { name: "Jira" }).count()) === 1, "BI4 Jira is listed once");
+await row("Jira").getByRole("button", { name: "Remove" }).click();
+const rmJira = page.getByRole("dialog", { name: "Remove Jira?" });
+check((await rmJira.innerText()).includes("built-in plugin with the same id takes its place"), "BI4 removing it says the built-in one takes its place");
+await rmJira.getByRole("button", { name: "Remove" }).click();
+check(await until(async () => (await row("Jira").innerText()).includes("Built in")), "BI4 removed: the built-in Jira is back");
+check(!readdirSync(pluginsDir).includes("jira") && readdirSync(join(repo, "plugins")).includes("jira"), "BI4 only the override's folder was deleted");
 await closeSettings();
 
 // D6 / A20: the app closed while starting code plugins → they are paused on the next load, until "Start them now"
@@ -525,6 +552,17 @@ await open();
 await page.waitForTimeout(1500);
 check(!(await notice()).some((n) => n.includes("paused")) && (await until(async () => (await page.locator('iframe[data-rae-plugin="hostile"]').count()) === 1)), `S3 a reload within 10 s of starting: not paused, the code plugins run (${JSON.stringify(await notice())})`);
 await shot("end");
+
+// a fresh plugins folder again (every fixture gone): Linear and Jira are still listed, built in, without Remove
+await closeSettings();
+for (const name of readdirSync(pluginsDir)) rmSync(join(pluginsDir, name), { recursive: true, force: true });
+await open();
+await settings("Plugins");
+check(await until(async () => (await dialog().getByRole("list", { name: "Installed plugins" }).getByRole("listitem").count()) === 2), "BI5 a fresh plugins folder: the list has two rows");
+for (const name of ["Linear", "Jira"]) check((await row(name).innerText()).includes("Built in") && (await row(name).getByRole("button", { name: "Remove" }).count()) === 0, `BI5 ${name}: Built in, no Remove`);
+check((await dialog().getByText("No plugins yet").count()) === 0, "BI5 no empty state");
+await shot("builtin-fresh");
+await closeSettings();
 
 check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 5).join(" | ")}` : ""}`);
 await browser.close();

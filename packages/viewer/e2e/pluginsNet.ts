@@ -3,7 +3,8 @@
  * driven by the harness: RAE_FAKE_NET=1 (a fake Linear world behind the real proxy and its checks),
  * RAE_FAKE_KEYCHAIN=1 (an in-memory keychain), RAE_FAKE_AGENT=1. It sets everything up itself: a copy
  * of packages/fixtures/next-app in a temp folder made a git repo, the fixtures in
- * packages/fixtures/plugins-net plus plugins/linear and plugins/jira copied to `<tmp>/plugins` (__ORIGIN__ filled in),
+ * packages/fixtures/plugins-net copied to `<tmp>/plugins` (__ORIGIN__ filled in), Linear and Jira as the app's
+ * built-in plugins (the repo's plugins/, as `bun run dev` finds them: not copied),
  * a scan, and a dev server on PORT (default 5199) — stopped at the end by its PID (process group).
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/pluginsNet.ts [outDir]
  * KEEP=1 leaves the server and the folder for a look afterwards.
@@ -41,8 +42,7 @@ const copy = (from: string, to: string) => {
   }
 };
 copy(join(repo, "packages/fixtures/plugins-net"), pluginsDir);
-copy(join(repo, "plugins/linear"), join(pluginsDir, "linear"));
-copy(join(repo, "plugins/jira"), join(pluginsDir, "jira"));
+// Linear and Jira aren't copied: they are built in (the repo's plugins/), as for a user with a fresh plugins folder
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
@@ -172,6 +172,8 @@ await row("Linear").waitFor({ timeout: 8000 });
 check(await dialog().getByText("Test mode: plugin network and keychain are simulated.").isVisible(), "F0.4 the test banner on the Plugins page");
 const linearRow = await row("Linear").innerText();
 check(["Network: api.linear.app", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Linear API key", "Not set"].every((t) => linearRow.includes(t)), `design §2 Linear's row: network chip, permissions, 1 view, its secret line "Not set"`);
+for (const name of ["Linear", "Jira"]) check((await row(name).innerText()).includes("Built in") && (await row(name).getByRole("button", { name: "Remove" }).count()) === 0, `built in: ${name} is listed with Built in and no Remove (the plugins folder has neither)`);
+check(!readdirSync(pluginsDir).includes("linear") && !readdirSync(pluginsDir).includes("jira"), "built in: neither is in the plugins folder");
 await row("Linear").getByRole("switch", { name: "Turn Linear on" }).or(row("Linear").getByRole("checkbox", { name: "Turn Linear on" })).click({ force: true });
 const consent = page.getByRole("dialog", { name: "Allow Linear" });
 await consent.waitFor({ timeout: 5000 });

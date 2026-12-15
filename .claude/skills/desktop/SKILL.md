@@ -15,10 +15,18 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - `packages/server/build.ts` — builds the viewer, generates `src/embedded.generated.ts`
   (git-ignored; one `with { type: "file" }` import per dist file), compiles server + scanner worker
   into one executable and copies TypeScript 7's native `tsc` next to it:
-  `packages/desktop/binaries/rae-server-<target triple>` and `binaries/tsgo/` (`tsc` + all `lib.*.d.ts`).
+  `packages/desktop/binaries/rae-server-<target triple>` and `binaries/tsgo/` (`tsc` + all `lib.*.d.ts`),
+  and copies the repo's `plugins/` (Linear, Jira) to `binaries/builtin-plugins/`.
+- **Built-in plugins**: `builtinPluginsDirFor` (scanner/src/plugins.ts) = the sidecar's `--builtin-plugins <dir>`,
+  else `RAE_BUILTIN_PLUGINS_DIR` (set but empty: none), else from source the repo's `plugins/` (a compiled
+  sidecar — `import.meta.dir` in `$bunfs` — has no fallback). Plain folders on disk, not embedded: the
+  plugin reader lstat's, realpath's and hashes them like a user plugin (same integrity, so the same consent).
+  Listed with `builtin: true`; never written or removed (`/remove` → 400); a user-folder plugin with the same
+  id wins (`overridesBuiltin`), and removing it keeps the keychain entries (bound by id). The server logs
+  `plugins: <dir>; built in: <dir|none>` at start.
 - `packages/desktop` (`@rae/desktop`) — Electron. `main.cjs`: opens the window on `loading/index.html`,
   spawns the sidecar with `--port 0 --snapshots <appData>/dev.rae.explorer/snapshots --log
-  ~/Library/Logs/dev.rae.explorer/server.log` and `RAE_TSGO_PATH=<resources>/tsgo/tsc`, navigates to
+  ~/Library/Logs/dev.rae.explorer/server.log --builtin-plugins <resources>/builtin-plugins` and `RAE_TSGO_PATH=<resources>/tsgo/tsc`, navigates to
   the URL it prints, shows why it died on the loading page (`window.raeServerFailed`). On quit it writes
   `quit` to the sidecar's stdin and kills it 400 ms later (a closed stdin also makes it stop its
   scripts). The page gets **nothing from Electron**: no preload, `contextIsolation` + `sandbox`, the
@@ -42,7 +50,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   default menu has Toggle Developer Tools and zoom shortcuts that would take ⌘+ / ⌘- from the diagram.
 - `packages/desktop/package.ts` — `@electron/packager`: `React App Explorer.app` (bundle id
   `dev.rae.explorer`, the version from `package.json`, `LSMinimumSystemVersion` 13.0 — Bun's minimum),
-  the sidecar, `tsgo/` and `loading/` as resources, ad-hoc signed (nested executables first), and a
+  the sidecar, `tsgo/`, `builtin-plugins/` and `loading/` as resources, ad-hoc signed (nested executables first), and a
   `.dmg` in `out/` made by **appdmg**: its window (660 × 400) is `dmg/background.png` + `@2x` (combined
   into a Retina TIFF), drawn like the app draws a diagram in its Paper palette: the app in a file frame,
   Applications in a dashed folder frame, an "installs" relation, on the dot grid; Finder's icons sit in
@@ -181,7 +189,8 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - Check a packaged build: run `…/React App Explorer.app/Contents/MacOS/React App Explorer` from a shell
   (it logs `[rae] opening <url>`), curl that URL's `/api/snapshots`, then `kill -TERM` it — the sidecar
   must be gone afterwards.
-- Test the sidecar alone: `RAE_TSGO_PATH=…/binaries/tsgo/tsc …/rae-server-<triple> --port 5288 --snapshots <dir>`
+- Test the sidecar alone: `RAE_TSGO_PATH=…/binaries/tsgo/tsc …/rae-server-<triple> --port 5288 --snapshots <dir> --builtin-plugins …/binaries/builtin-plugins`
+  (`curl 127.0.0.1:5288/api/plugins` lists jira and linear with `"builtin": true`; without the flag a compiled sidecar lists none)
   (never 5173 — that's the user's dev server).
 - **Other platforms:** `package.ts` makes the macOS app only (Linux / Windows: `@electron/packager`
   with that platform, build on that OS); the sidecar needs that platform's `@oxc-parser/binding-*`, `@oxc-resolver/binding-*` and

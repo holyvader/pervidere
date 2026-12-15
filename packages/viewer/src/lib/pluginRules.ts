@@ -150,4 +150,5 @@ export const PLUGIN_CHIP_COLOR = {
   permission: "diff.changed.solid",
   runsCode: "kind.module.solid",
   newPermission: "diff.changed.solid",
+  builtin: "kind.module.solid",
 } as const;

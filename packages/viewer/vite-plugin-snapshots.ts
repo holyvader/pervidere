@@ -16,7 +16,7 @@ import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
-import { pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "../scanner/src/plugins.ts";
+import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
 import { prepareBranchRun, removeBranchRun } from "../scanner/src/branchRun.ts";
 import { removeTrees } from "../scanner/src/git.ts";
@@ -103,7 +103,8 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *                    (parallel writers' copies: scanner/src/forks.ts, through the same handler)
  *   GET /api/plugins → PluginList; GET /api/plugins/code?id= → {code, integrity}; POST /install {id, replace?, files}
  *                    / remove {id} (bodies capped at 2 MB) (scanner/src/plugins.ts;
- *                    the folder is RAE_PLUGINS_DIR, else `plugins` beside the snapshots folder)
+ *                    the folder is RAE_PLUGINS_DIR, else `plugins` beside the snapshots folder; the
+ *                    built-in ones are RAE_BUILTIN_PLUGINS_DIR, else the repo's plugins/)
  * Directory comes from RAE_SNAPSHOTS (absolute, or relative to the repo root).
  * Dev-only and local: it exposes the filesystem to the page, so never deploy this server.
  */
@@ -133,7 +134,9 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
   void sweepThreads(threadsCtx).catch(() => {});
   const pluginsDir = resolve(repoRoot, pluginsDirFor(dirname(dir)));
   // network (RAE_FAKE_NET=1: the fake world) and secrets (no Bun.secrets under Node: kept for this run, A15)
-  const pluginsCtx = pluginsContext(pluginsDir, dirname(dir));
+  // the built-in plugins (Linear, Jira): RAE_BUILTIN_PLUGINS_DIR, else the repo's plugins/
+  const builtin = builtinPluginsDirFor(undefined, join(repoRoot, "plugins"));
+  const pluginsCtx = pluginsContext(pluginsDir, dirname(dir), process.env, builtin && resolve(repoRoot, builtin));
   const libraryBusy = (body: unknown) => {
     const p = (body as { path?: unknown } | undefined)?.path;
     return typeof p === "string" ? agentRunning(p, { config: true }) : agentRunning();

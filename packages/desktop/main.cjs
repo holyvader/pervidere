@@ -12,6 +12,8 @@ const URL_PREFIX = "RAE_SERVER_URL=";
 const res = app.isPackaged ? process.resourcesPath : path.join(__dirname, "binaries");
 const serverBin = path.join(res, app.isPackaged ? "rae-server" : `rae-server-${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`);
 const tsgo = path.join(res, "tsgo", process.platform === "win32" ? "tsc.exe" : "tsc");
+// the app's built-in plugins (Linear, Jira): the repo's plugins/, copied by the sidecar build
+const builtinPlugins = path.join(res, "builtin-plugins");
 const loadingPage = app.isPackaged ? path.join(res, "loading", "index.html") : path.join(__dirname, "loading/index.html");
 // the folders the app has always used (identifier dev.rae.explorer, from its Tauri days): projects,
 // snapshots and settings carry over; the log is what users send when something breaks
@@ -107,7 +109,7 @@ function bridgeDebugger(win, fromSidecar, toSidecar) {
 function start(win) {
   mkdirSync(path.join(dataDir, "snapshots"), { recursive: true });
   mkdirSync(logDir, { recursive: true });
-  sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log")], {
+  sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins], {
     // fds 3 and 4: the live preview's debugger (the sidecar writes 3, reads 4), see bridgeDebugger
     env: { ...process.env, RAE_TSGO_PATH: tsgo, RAE_CDP_PIPE: "3,4" },
     stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"],

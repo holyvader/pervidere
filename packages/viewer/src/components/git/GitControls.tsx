@@ -109,6 +109,8 @@ function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   usePlugins((s) => s.runtime);
   usePlugins((s) => s.list);
+  // a slot plugin's saved site arrives after the list (A4): the URL is checked again then
+  usePluginUi((s) => s.secrets[issue.plugin]);
   const key = `${issue.plugin}/${issue.view}`;
   const item = sideViewItem(key);
   const name = item?.plugin.manifest?.name ?? issue.plugin;

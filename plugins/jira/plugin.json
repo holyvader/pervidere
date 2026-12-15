@@ -1,0 +1,45 @@
+{
+  "id": "jira",
+  "name": "Jira",
+  "version": "0.1.0",
+  "apiVersion": 2,
+  "description": "Your Jira Cloud issues: read one, create a branch or start a Claude thread from it.",
+  "main": "main.js",
+  "permissions": ["network", "secrets", "git:branch", "threads:create"],
+  "network": {
+    "userHosts": [
+      {
+        "id": "site",
+        "label": "Jira site",
+        "suffixes": [".atlassian.net"],
+        "placeholder": "your-team.atlassian.net",
+        "messages": {
+          "port": "Leave out the port. Jira Cloud sites don't use one.",
+          "suffix": "The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet."
+        }
+      }
+    ]
+  },
+  "links": ["id.atlassian.com"],
+  "secrets": [
+    {
+      "id": "api-token",
+      "label": "Jira API token",
+      "hint": "Atlassian account › Security › API tokens. Create one without scopes.",
+      "helpUrl": "https://id.atlassian.com/manage-profile/security/api-tokens",
+      "userHost": "site",
+      "header": "Authorization",
+      "scheme": "basic",
+      "username": { "label": "Email", "hint": "The email of your Atlassian account.", "messages": { "empty": "Enter your Atlassian email first." } }
+    }
+  ],
+  "contributes": {
+    "commands": [
+      { "id": "refresh", "title": "Refresh", "icon": "refresh" },
+      { "id": "connect", "title": "Set API Token", "icon": "key" },
+      { "id": "branch", "title": "Create Branch", "icon": "branch" },
+      { "id": "thread", "title": "Start Claude Thread", "icon": "agent" }
+    ],
+    "views": [{ "id": "issues", "title": "Jira", "icon": "list", "toolbar": ["refresh"], "tabs": true }]
+  }
+}

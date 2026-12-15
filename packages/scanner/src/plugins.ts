@@ -4,7 +4,7 @@ import { dirname, join, sep } from "node:path";
 import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
 import { NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, realResolve, realTransport } from "./pluginNet.ts";
-import { allowedUrl, EXTENSION_RE, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE } from "@rae/schema/plugins";
+import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@rae/schema/plugins";
 
 /*
  * Plugins on disk: `<plugins>/<id>/plugin.json` and the files it names. Both servers route
@@ -34,6 +34,10 @@ const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 export const isSafeRelPath = (p: unknown): p is string => typeof p === "string" && p.length <= 200 && !p.includes("\\") && !p.startsWith("/") && !p.includes("\0") && p.split("/").every((s) => s !== "" && s !== "." && s !== ".." && !s.startsWith("."));
 
 const str = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max && !/[\r\n]/.test(v);
+/** The key dialog's text (labels, placeholders, messages): one line, and nothing that hides or reorders itself (re-check 1). */
+const shown = (v: unknown, max: number): v is string => str(v, max) && !hasHiddenChar(v);
+/** A hint in the key dialog: optional, up to `max`, nothing hidden (no line breaks either: a hint is one paragraph). */
+const badHint = (v: unknown, max = 200) => v !== undefined && (typeof v !== "string" || v.length > max || hasHiddenChar(v));
 
 /** Checks a parsed plugin.json against the rules of spec §7.1. */
 export function validateManifest(v: unknown, folder: string): { manifest?: PluginManifest; errors: string[]; warnings: string[]; incompatible?: boolean } {
@@ -168,10 +172,15 @@ function validateNet(o: Record<string, unknown>, asked: (p: PluginPermission) =>
     return out;
   };
   let hosts: string[] = [];
+  const slots = new Map<string, unknown>();
   if (o.network !== undefined) {
-    const n = o.network as { hosts?: unknown } | null;
+    const n = o.network as { hosts?: unknown; userHosts?: unknown } | null;
     if (!n || typeof n !== "object" || Array.isArray(n)) errors.push("network must be an object with hosts");
-    else hosts = hostList("network.hosts", n.hosts);
+    else {
+      if (n.hosts === undefined && n.userHosts === undefined) errors.push("network needs hosts or userHosts");
+      if (n.hosts !== undefined) hosts = hostList("network.hosts", n.hosts);
+      if (n.userHosts !== undefined) validateSlots(n.userHosts, slots, errors);
+    }
     if (!asked("network")) errors.push("network.hosts needs the network permission");
   } else if (asked("network")) errors.push("The network permission needs network.hosts");
   if (o.links !== undefined) hostList("links", o.links);
@@ -194,13 +203,62 @@ function validateNet(o: Record<string, unknown>, asked: (p: PluginPermission) =>
     if (!SECRET_ID_RE.test(id)) errors.push(`A secret id ${JSON.stringify(s.id ?? null).slice(0, 40)} isn't valid (lowercase letters, digits, dashes; no / or .)`);
     else if (seen.has(id)) errors.push(`The secret id "${id}" is declared twice`);
     seen.add(id);
-    if (!str(s.label, 40)) errors.push(`Secret ${id}: label is required (one line, up to 40 characters)`);
-    if (s.hint !== undefined && (typeof s.hint !== "string" || s.hint.length > 200)) errors.push(`Secret ${id}: hint must be text up to 200 characters`);
+    if (!shown(s.label, 40)) errors.push(`Secret ${id}: label is required (one line, up to 40 characters)`);
+    if (badHint(s.hint)) errors.push(`Secret ${id}: hint must be text up to 200 characters`);
     if (s.helpUrl !== undefined && (typeof s.helpUrl !== "string" || s.helpUrl.length > 200 || !/^https:\/\//.test(s.helpUrl))) errors.push(`Secret ${id}: helpUrl must be an https URL up to 200 characters`);
-    for (const h of hostList(`Secret ${id}: hosts`, s.hosts)) if (!hosts.includes(h)) errors.push(`Secret ${id}: ${h} isn't one of network.hosts`);
+    if (s.hosts !== undefined && s.userHost !== undefined) errors.push(`Secret ${id}: give hosts or userHost, not both`);
+    else if (s.userHost !== undefined) {
+      if (typeof s.userHost !== "string" || !slots.has(s.userHost)) errors.push(`Secret ${id}: ${JSON.stringify(s.userHost).slice(0, 40)} isn't one of network.userHosts`);
+    } else for (const h of hostList(`Secret ${id}: hosts`, s.hosts)) if (!hosts.includes(h)) errors.push(`Secret ${id}: ${h} isn't one of network.hosts`);
     if (typeof s.header !== "string" || (s.header !== "Authorization" && !SECRET_HEADER.test(s.header))) errors.push(`Secret ${id}: header must be Authorization or X-…`);
-    if (s.format !== undefined && (typeof s.format !== "string" || s.format.length > 40 || !PRINTABLE.test(s.format) || s.format.split("{secret}").length !== 2)) errors.push(`Secret ${id}: format must be up to 40 printable characters with {secret} once`);
+    if (s.format !== undefined && s.scheme !== undefined) errors.push(`Secret ${id}: format and scheme can't both be set`);
+    else if (s.format !== undefined && (typeof s.format !== "string" || s.format.length > 40 || !PRINTABLE.test(s.format) || s.format.split("{secret}").length !== 2)) errors.push(`Secret ${id}: format must be up to 40 printable characters with {secret} once`);
+    if (s.scheme !== undefined) {
+      if (s.scheme !== "basic") errors.push(`Secret ${id}: scheme must be "basic"`);
+      else if (s.header !== "Authorization" || s.username === undefined) errors.push(`Secret ${id}: scheme basic needs the Authorization header and a username`);
+    }
+    if (s.username !== undefined) {
+      const u = s.username as { label?: unknown; hint?: unknown; messages?: unknown } | null;
+      if (s.scheme !== "basic") errors.push(`Secret ${id}: username needs scheme basic`);
+      if (!u || typeof u !== "object" || Array.isArray(u) || !shown(u.label, 40)) errors.push(`Secret ${id}: username needs a label (one line, up to 40 characters)`);
+      else {
+        if (badHint(u.hint)) errors.push(`Secret ${id}: username hint must be text up to 200 characters`);
+        validateMessages(u.messages, USERNAME_MESSAGE_KEYS, `Secret ${id}: username messages`, errors);
+      }
+    }
   }
+}
+
+/** `network.userHosts` (Jira spec §6.1): exactly one slot for now, with 1–2 suffixes like `.example.com`. */
+function validateSlots(raw: unknown, slots: Map<string, unknown>, errors: string[]) {
+  if (!Array.isArray(raw) || raw.length !== 1) return void errors.push("userHosts: one entry for now");
+  for (const x of raw) {
+    const s = x as Record<string, unknown> | null;
+    if (!s || typeof s !== "object" || Array.isArray(s)) {
+      errors.push("A userHosts entry isn't an object");
+      continue;
+    }
+    const id = typeof s.id === "string" ? s.id : "";
+    if (!SECRET_ID_RE.test(id) || slots.has(id)) {
+      errors.push(`A host slot id ${JSON.stringify(s.id ?? null).slice(0, 40)} isn't valid`);
+      continue;
+    }
+    slots.set(id, s);
+    if (!shown(s.label, 40)) errors.push(`Host slot ${id}: label is required`);
+    const sx = s.suffixes;
+    if (!Array.isArray(sx) || !sx.length || sx.length > 2 || !sx.every((v) => typeof v === "string" && v.startsWith(".") && hostPatternError(v.slice(1)) === undefined)) errors.push(`Host slot ${id}: suffixes must be like .example.com`);
+    if (s.placeholder !== undefined && !shown(s.placeholder, 60)) errors.push(`Host slot ${id}: placeholder must be one line up to 60 characters`);
+    if (badHint(s.hint)) errors.push(`Host slot ${id}: hint must be text up to 200 characters`);
+    validateMessages(s.messages, SLOT_MESSAGE_KEYS, `Host slot ${id}: messages`, errors);
+  }
+}
+
+/** A plugin's own validation sentences (slot / username `messages`): known keys, one line each, no control characters. */
+function validateMessages(raw: unknown, keys: readonly string[], what: string, errors: string[]) {
+  if (raw === undefined) return;
+  const o = raw as Record<string, unknown> | null;
+  if (!o || typeof o !== "object" || Array.isArray(o) || Object.keys(o).some((k) => !keys.includes(k))) return void errors.push(`${what} must be an object of ${keys.join(", ")}`);
+  for (const [k, v] of Object.entries(o)) if (!shown(v, 160)) errors.push(`${what}.${k} must be one line up to 160 characters`);
 }
 
 /** A plugin folder's files (A14): lstat walk, links refused, dot entries skipped, depth and size caps. */
@@ -352,11 +410,12 @@ export function readPlugins(dir: string): PluginList {
 
 /**
  * Whether `href` is a link an installed, valid plugin may open (review A1: its `links` or
- * `network.hosts`, https only): the desktop app's `/api/open` hands those to the system browser.
+ * `network.hosts`, https only; Jira A5: and the hosts saved for its slots, when `secrets` is given):
+ * the desktop app's `/api/open` hands those to the system browser.
  */
-export function isPluginLink(dir: string, href: string): boolean {
+export function isPluginLink(dir: string, href: string, secrets?: PluginSecrets): boolean {
   try {
-    return readPlugins(dir).plugins.some((p) => !!p.manifest && !p.errors.length && !!allowedUrl(href, linkHostsOf(p.manifest)));
+    return readPlugins(dir).plugins.some((p) => !!p.manifest && !p.errors.length && !!allowedUrl(href, linkHostsOf(p.manifest, secrets ? Object.values(secrets.savedHosts(p.id, p.manifest)) : [])));
   } catch {
     return false;
   }
@@ -581,7 +640,8 @@ export async function pluginsApi(sub: string, method: string | undefined, params
     const slot = ctx.limiter.take(p.info.id);
     if ("busy" in slot) return netFail("busy", slot.busy);
     try {
-      const r = await pluginFetch({ id: p.info.id, manifest: p.m }, b, ctx.net, (decl) => ctx.secrets.valueFor(p.info.id, decl));
+      const savedHosts = ctx.secrets.savedHosts(p.info.id, p.m);
+      const r = await pluginFetch({ id: p.info.id, manifest: p.m, savedHosts }, b, ctx.net, (decl) => ctx.secrets.valueForRequest(p.info.id, decl, p.m, savedHosts[decl.id]));
       return { status: 200, body: r };
     } catch (e) {
       if (e instanceof NetError) return netFail(e.code, e.message);
@@ -594,7 +654,7 @@ export async function pluginsApi(sub: string, method: string | undefined, params
     if (method !== "GET") return fail(405, "GET only");
     const p = pluginFor(ctx.dir, params.get("id"), undefined, false);
     if (isAnswer(p)) return p;
-    const secrets = await ctx.secrets.status(p.info.id, p.m.secrets ?? []);
+    const secrets = await ctx.secrets.status(p.info.id, p.m.secrets ?? [], p.m);
     return { status: 200, body: { backend: ctx.secrets.backend, secrets } };
   }
   if (sub === "/secrets/delete") {
@@ -617,10 +677,26 @@ export async function pluginsApi(sub: string, method: string | undefined, params
     if (isAnswer(p)) return p;
     const decl = typeof b.name === "string" ? p.m.secrets?.find((s) => s.id === b.name) : undefined;
     if (!decl || !(p.m.permissions ?? []).includes("secrets")) return fail(400, "That secret isn't declared by the plugin");
-    const why = secretValueError(b.value);
+    // a slot secret comes with the host the user typed (checked by fitsSlot only, A1); a basic one with a user name (A8)
+    const slot = slotOf(p.m, decl);
+    if (decl.userHost && !slot) return fail(400, "That secret isn't declared by the plugin");
+    if (!decl.userHost && b.host !== undefined) return fail(400, "This secret has no site to choose");
+    if (decl.scheme !== "basic" && b.username !== undefined) return fail(400, "This secret has no user name");
+    if (slot && !fitsSlot(b.host, slot)) {
+      const r = siteHostOf(b.host, slot);
+      return { status: 400, body: { error: "error" in r ? r.error : `Use just the site's address, like ${r.host}.`, field: "host" } };
+    }
+    const username = typeof b.username === "string" ? b.username.trim() : b.username;
+    if (decl.scheme === "basic") {
+      const bad = usernameError(username, decl.username);
+      if (bad) return { status: 400, body: { error: bad, field: "username" } };
+    }
+    // a pasted key often brings a space or line break around it: trimmed, like the user name (impl review N5)
+    const value = typeof b.value === "string" ? b.value.trim() : b.value;
+    const why = secretValueError(value, decl.scheme === "basic" ? "token" : "key");
     if (why) return fail(400, why);
     try {
-      await ctx.secrets.set(p.info.id, decl, b.value as string);
+      await ctx.secrets.set(p.info.id, decl, value as string, { host: slot ? (b.host as string) : undefined, username: decl.scheme === "basic" ? (username as string) : undefined });
     } catch (e) {
       return fail(500, `Couldn't save it to the keychain: ${(e as Error).message.slice(0, 160)}`);
     }

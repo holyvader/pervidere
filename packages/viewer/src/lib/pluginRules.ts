@@ -1,5 +1,5 @@
 import { type AppTheme, fromVsCodeTheme, parseThemeFile, stripJsonc, THEME_COLOR_KEYS } from "@rae/design-system";
-import type { PluginInfo, PluginManifest, PluginPermission } from "@rae/schema/plugins";
+import type { PluginHostSlot, PluginInfo, PluginManifest, PluginPermission, PluginSecretDecl } from "@rae/schema/plugins";
 import { type LanguageInput, validateGrammar } from "./pluginLanguages.ts";
 
 /*
@@ -37,12 +37,18 @@ export function pluginState(info: PluginInfo, consent: Consent | undefined): { s
 }
 
 /**
- * What a consent covers besides permissions (A1, A2): `net:<host>`, `link:<host>`, and each secret's
- * binding `secret:<id>:<hosts>:<header>:<format>` (a changed header or format is new, so it needs review).
+ * What a consent covers besides permissions (A1, A2): `net:<host>`, `link:<host>`, each host slot
+ * `slot:<id>:<suffixes>` and each secret's binding `secret:<id>:<hosts>:<header>:<format>` — for a
+ * slot secret `secret:<id>:@<slot>:<header>:<format or scheme>` (Jira A3). A changed one is new, so it
+ * needs review. A plugin without slots or schemes gets the same keys as before (Linear: byte-identical).
  */
 export function consentHosts(m: Pick<PluginManifest, "network" | "links" | "secrets">): string[] {
-  return [...(m.network?.hosts ?? []).map((h) => `net:${h}`), ...(m.links ?? []).map((h) => `link:${h}`), ...(m.secrets ?? []).map((s) => `secret:${s.id}:${s.hosts.join(",")}:${s.header}:${s.format ?? "{secret}"}`)];
+  return [...(m.network?.hosts ?? []).map((h) => `net:${h}`), ...(m.network?.userHosts ?? []).map(slotKey), ...(m.links ?? []).map((h) => `link:${h}`), ...(m.secrets ?? []).map(secretKey)];
 }
+/** A host slot's consent key. */
+export const slotKey = (s: Pick<PluginHostSlot, "id" | "suffixes">) => `slot:${s.id}:${s.suffixes.join(",")}`;
+/** A secret's consent key (one function for consentHosts and the consent dialog's "New" chip). */
+export const secretKey = (s: PluginSecretDecl) => `secret:${s.id}:${s.userHost ? `@${s.userHost}` : (s.hosts ?? []).join(",")}:${s.header}:${s.scheme ?? s.format ?? "{secret}"}`;
 
 /** A plugin theme's id (A9): splits one way, a plugin id has no dot. */
 export const pluginThemeId = (pluginId: string, themeId: string) => `plugin-${pluginId}.${themeId}`;

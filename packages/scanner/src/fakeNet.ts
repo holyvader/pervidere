@@ -1,3 +1,4 @@
+import { FAKE_JIRA_ADDRESSES, fakeJira, readBasic } from "./fakeJira.ts";
 import type { NetDeps, TransportRequest, TransportResponse } from "./pluginNet.ts";
 
 /*
@@ -5,7 +6,8 @@ import type { NetDeps, TransportRequest, TransportResponse } from "./pluginNet.t
  * instead of DNS and sockets (spec F0.2). Nothing leaves the machine. Public hosts "resolve" to
  * 93.184.216.x but no socket is ever opened; the hostile ones resolve to private addresses and
  * must be refused before `transport` is called. Every request that reaches a host is logged
- * (GET /api/plugins/fake-net/log), the secret never: only whether Linear's key matched.
+ * (GET /api/plugins/fake-net/log), the secret never: only whether Linear's key matched, or which
+ * Jira token and whether its email matched (fakeJira.ts).
  */
 
 export const fakeNetOn = (env: Record<string, string | undefined> = process.env) => env.RAE_FAKE_NET === "1";
@@ -20,6 +22,7 @@ export const FAKE_ADDRESSES: Record<string, string[]> = {
   "private.test": ["10.0.0.5", "93.184.216.15"],
   "v6.test": ["::ffff:127.0.0.1"],
   "evil.test": ["93.184.216.66"],
+  ...FAKE_JIRA_ADDRESSES,
 };
 
 export interface FakeLogEntry {
@@ -33,6 +36,10 @@ export interface FakeLogEntry {
   /** Linear: which query (issues / issue) and its variables. */
   query?: string;
   variables?: unknown;
+  /** Jira: whether the Basic header's email was the fake user's (never the email itself). */
+  emailOk?: boolean;
+  /** Jira: the search's JQL. */
+  jql?: string;
 }
 
 /**
@@ -179,6 +186,22 @@ export function fakeNet() {
         if (entry.key === "limited") return json(429, { errors: [{ message: "Rate limit exceeded", extensions: { code: "RATELIMITED" } }] }, { "retry-after": "30", "x-ratelimit-requests-remaining": "0" });
         if (entry.key !== "test") return json(entry.key === "nope" ? 400 : 200, { errors: [{ message: "Authentication required, not authenticated", extensions: { code: "AUTHENTICATION_ERROR" } }] });
         return json(200, r.answer, { "x-complexity": "120", "x-ratelimit-requests-remaining": "2499" });
+      }
+      if (host.endsWith(".atlassian.net")) {
+        const b = readBasic(req.headers.authorization);
+        entry.key = b.key;
+        entry.emailOk = b.emailOk;
+        if (req.url.pathname === "/rest/api/3/search/jql") entry.jql = req.url.searchParams.get("jql") ?? "";
+        if (host === "moved.atlassian.net") return reply(302, { location: "https://acme.atlassian.net/", "content-type": "text/html" }, "");
+        if (host !== "acme.atlassian.net") return reply(404, { "content-type": "text/html; charset=utf-8" }, "<html><body>Site not found</body></html>");
+        if (b.key === "offline") throw new Error("connect ECONNREFUSED 93.184.216.20:443");
+        if (b.key === "slow")
+          return new Promise<TransportResponse>((_, fail) => {
+            req.signal.addEventListener("abort", () => fail(new Error("aborted")), { once: true });
+          });
+        if (req.method !== "GET") return json(405, { errorMessages: ["Method not allowed"] });
+        const a = fakeJira(req.url.pathname, req.url.searchParams, b.key, b.emailOk);
+        return json(a.status, a.body, a.headers ?? {});
       }
       if (host === "echo.test") return json(200, { method: req.method, path: entry.path, headers: req.headers, body: req.body ?? null });
       if (host === "hop.test") {

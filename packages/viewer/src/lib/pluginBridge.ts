@@ -1,12 +1,12 @@
 import type { GitOverview } from "@rae/schema";
-import { allowedUrl, type BranchIssue, linkHostsOf, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend } from "@rae/schema/plugins";
+import { allowedUrl, type BranchIssue, linkHostsOf, type PluginHostSlot, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend, slotOf } from "@rae/schema/plugins";
 import { create } from "zustand";
 import { isPluginTreeView, useExplorer } from "../store.ts";
 import { useAgent } from "./agent.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
-import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen } from "./pluginHost.ts";
+import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen, sendSecrets } from "./pluginHost.ts";
 import { load, stateOf, usePlugins } from "./plugins.ts";
-import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
+import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, withSavedUrls, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { cancelDraft, draftDone, useThreads } from "./threads.ts";
 
@@ -29,7 +29,7 @@ export const splitKey = (key: string) => {
 };
 const root = () => useExplorer.getState().snapshot?.rootDir;
 /** What the bridge sends to a plugin's worker (tests swap these; there is no sandbox under bun). */
-export const bridgeIo = { sendOpen, sendFilter };
+export const bridgeIo = { sendOpen, sendFilter, sendSecrets };
 const infoOf = (id: string) => usePlugins.getState().list?.plugins.find((p) => p.id === id);
 const running = (id: string) => {
   const info = infoOf(id);
@@ -47,6 +47,11 @@ export interface SecretAsk {
   decl: PluginSecretDecl;
   links: string[];
   replace: boolean;
+  /** A `userHost` secret's slot (the dialog draws the site field). */
+  slot?: PluginHostSlot;
+  /** Replace: the saved site and user name, from `GET /secrets` only, never from the plugin (A2). */
+  site?: string;
+  username?: string;
   resolve: (saved: boolean) => void;
 }
 export interface BranchAsk {
@@ -68,14 +73,26 @@ export interface BranchAsk {
 interface PluginUi {
   secret?: SecretAsk;
   branch?: BranchAsk;
-  /** Per plugin: where its secrets are kept, and which are set. */
-  secrets: Record<string, { backend: SecretBackend; set: Record<string, boolean> }>;
+  /** Per plugin: where its secrets are kept, which are set, and a slot / basic secret's saved site and user name. */
+  secrets: Record<string, SecretsState>;
   /** The toolbar's last `GET /api/git` for the project on screen (the branch ↔ ticket links). */
   git?: { dir: string; overview: GitOverview };
   /** Bumped after the app changed the branch: the toolbar reads git again. */
   gitTick: number;
 }
+export interface SecretsState {
+  backend: SecretBackend;
+  set: Record<string, boolean>;
+  saved: Record<string, { host?: string; username?: string }>;
+}
 export const usePluginUi = create<PluginUi>(() => ({ secrets: {}, gitTick: 0 }));
+
+/** The hosts the user saved for a plugin's slots (valid ones only: the server checked them, A5). */
+export const savedHostsOf = (id: string, st: Record<string, SecretsState> = usePluginUi.getState().secrets): string[] => [...new Set(Object.values(st[id]?.saved ?? {}).flatMap((s) => (s.host ? [s.host] : [])))];
+/** Where a plugin's links may go (A4): `links` + `network.hosts` + its saved site. One helper for every page call site. */
+export const linkHostsFor = (info: PluginInfo | undefined, st?: Record<string, SecretsState>): string[] => linkHostsOf(info?.manifest, info ? savedHostsOf(info.id, st) : []);
+/** What a plugin's `net.fetch` may reach, checked on the page first: `network.hosts` + its saved site. */
+export const netHostsFor = (info: PluginInfo): string[] => [...(info.manifest?.network?.hosts ?? []), ...savedHostsOf(info.id)];
 
 async function postJson(url: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
   try {
@@ -90,32 +107,46 @@ async function postJson(url: string, body: unknown): Promise<{ status: number; b
 export async function loadSecrets(id: string) {
   try {
     const res = await fetch(`/api/plugins/secrets?id=${encodeURIComponent(id)}`, { cache: "no-store" });
-    const b = (await res.json()) as { backend?: SecretBackend; secrets?: { name: string; set: boolean }[] };
+    const b = (await res.json()) as { backend?: SecretBackend; secrets?: { name: string; set: boolean; host?: unknown; username?: unknown }[] };
     if (!res.ok || !b.backend) return undefined;
-    const v = { backend: b.backend, set: Object.fromEntries((b.secrets ?? []).map((s) => [s.name, s.set])) };
+    const text = (x: unknown) => (typeof x === "string" && x ? x : undefined);
+    const before = usePluginUi.getState().secrets[id]?.saved;
+    const v: SecretsState = {
+      backend: b.backend,
+      set: Object.fromEntries((b.secrets ?? []).map((s) => [s.name, s.set])),
+      saved: Object.fromEntries((b.secrets ?? []).filter((s) => s.set && (text(s.host) || text(s.username))).map((s) => [s.name, { ...(text(s.host) ? { host: text(s.host) } : {}), ...(text(s.username) ? { username: text(s.username) } : {}) }])),
+    };
     usePluginUi.setState((s) => ({ secrets: { ...s.secrets, [id]: v } }));
+    // a slot site replaced or forgotten: the old site's tickets go (their keys mean other issues on the new one, impl review N2)
+    if (before && Object.entries(before).some(([name, b]) => b.host && b.host !== v.saved[name]?.host)) dropPluginTabs(id);
+    restoreTabUrls(id);
     return v;
   } catch {
     return undefined;
   }
 }
 
-/** Saves a secret's value (the dialog's Save): the server keeps it; the page never does. */
-export async function saveSecret(info: PluginInfo, name: string, value: string, integrity: string | undefined): Promise<{ error?: string; changed?: boolean }> {
+/** Saves a secret's value (the dialog's Save), with a slot secret's site and a basic secret's user name: the server keeps them; the page never does. */
+export async function saveSecret(info: PluginInfo, name: string, value: string, integrity: string | undefined, extra: { host?: string; username?: string } = {}): Promise<{ error?: string; changed?: boolean; field?: "host" | "username" }> {
   const changed = { error: `${info.manifest?.name ?? info.id} changed since you allowed it. Review it in Settings › Plugins.`, changed: true };
   // the integrity the user consented to (spec §3, §7.2), never the list's latest: a plugin changed on
   // disk gets the server's 409
   if (!integrity) return changed;
-  const r = await postJson("/api/plugins/secrets/set", { id: info.id, integrity, name, value });
+  const r = await postJson("/api/plugins/secrets/set", { id: info.id, integrity, name, value, ...(extra.host !== undefined ? { host: extra.host } : {}), ...(extra.username !== undefined ? { username: extra.username } : {}) });
   if (r.status === 409) {
     void load();
     return changed;
   }
   if (r.status !== 200) {
     const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
-    return { error: r.status === 500 || m.startsWith("Couldn't") ? m : `Couldn't save the key: ${m}` };
+    const noun = info.manifest?.secrets?.find((s) => s.id === name)?.scheme === "basic" ? "token" : "key";
+    // a site or user name the server refused: its sentence goes under that field (design §1)
+    if (r.status === 400 && (r.body.field === "host" || r.body.field === "username")) return { error: m, field: r.body.field };
+    return { error: r.status === 500 || m.startsWith("Couldn't") ? m : `Couldn't save the ${noun}: ${m}` };
   }
   await loadSecrets(info.id);
+  // the plugin refreshes on this, whoever saved it (its own Set, or Settings' Set… / Replace…)
+  bridgeIo.sendSecrets(info.id, name);
   return {};
 }
 
@@ -123,16 +154,25 @@ export async function saveSecret(info: PluginInfo, name: string, value: string, 
 export async function forgetSecret(id: string, name: string): Promise<string | undefined> {
   const r = await postJson("/api/plugins/secrets/delete", { id, name });
   await loadSecrets(id);
-  if (r.status === 200) return undefined;
+  if (r.status === 200) {
+    bridgeIo.sendSecrets(id, name);
+    return undefined;
+  }
   const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
   return m.startsWith("Couldn't") ? m : `Couldn't forget it: ${m}`;
 }
 
 /** Opens the secret dialog (Settings' Set… / Replace…, or a plugin's `secrets.request`). */
-export function askSecret(info: PluginInfo, decl: PluginSecretDecl): Promise<boolean> {
+export async function askSecret(info: PluginInfo, decl: PluginSecretDecl): Promise<boolean> {
   const m = info.manifest!;
-  if (usePluginUi.getState().secret) return Promise.resolve(false);
-  void loadSecrets(info.id);
+  if (usePluginUi.getState().secret) return false;
+  // a slot / basic secret prefills from the server's state, so it waits for it once (A2)
+  // (always the fresh state for those: the site may have changed in another window, code review N5)
+  const known = usePluginUi.getState().secrets[info.id];
+  const loading = loadSecrets(info.id);
+  const st = decl.userHost || decl.scheme ? ((await loading) ?? known) : known;
+  if (usePluginUi.getState().secret) return false;
+  const saved = st?.set[decl.id] ? st.saved[decl.id] : undefined;
   return new Promise((resolve) => {
     const set = usePluginUi.getState().secrets[info.id]?.set[decl.id] ?? false;
     usePluginUi.setState({
@@ -142,8 +182,11 @@ export function askSecret(info: PluginInfo, decl: PluginSecretDecl): Promise<boo
         version: m.version,
         integrity: usePlugins.getState().consents[info.id]?.integrity,
         decl,
-        links: linkHostsOf(m),
+        links: linkHostsFor(info),
         replace: set,
+        ...(slotOf(m, decl) ? { slot: slotOf(m, decl) } : {}),
+        ...(saved?.host ? { site: saved.host } : {}),
+        ...(saved?.username ? { username: saved.username } : {}),
         resolve: (saved) => {
           usePluginUi.setState({ secret: undefined });
           resolve(saved);
@@ -200,7 +243,7 @@ export function branchIssue(overview: GitOverview | undefined, branch: string | 
  * write, so checked again against its plugin's `links` / `network.hosts` (A1). Undefined → no browser entries.
  */
 export function issueUrl(issue: BranchIssue): string | undefined {
-  return allowedUrl(issue.url, linkHostsOf(infoOf(issue.plugin)?.manifest));
+  return allowedUrl(issue.url, linkHostsFor(infoOf(issue.plugin)));
 }
 
 // ── The adapters a running plugin gets ───────────────────────────────────────────────────────────
@@ -263,7 +306,17 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
   const id = info.id;
   const views: readonly PluginViewDecl[] = m.contributes?.views ?? [];
   return {
-    declared: { views, secrets: m.secrets ?? [], hosts: m.network?.hosts ?? [], links: linkHostsOf(m) },
+    // read at each call (A4): the site saved after the plugin started joins its hosts and links at once
+    declared: {
+      views,
+      secrets: m.secrets ?? [],
+      get hosts() {
+        return netHostsFor(info);
+      },
+      get links() {
+        return linkHostsFor(info);
+      },
+    },
     net: async (url, init) => {
       const r = await postJson("/api/plugins/fetch", { id, integrity: info.integrity, url, ...init });
       if (r.status === 200 && typeof r.body.status === "number") return ok({ status: r.body.status, ok: r.body.status >= 200 && r.body.status < 300, headers: r.body.headers ?? {}, body: r.body.body ?? "" });
@@ -275,6 +328,10 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
       has: async (name) => {
         const s = usePluginUi.getState().secrets[id] ?? (await loadSecrets(id));
         return !!s?.set[name];
+      },
+      host: async (name) => {
+        const s = usePluginUi.getState().secrets[id] ?? (await loadSecrets(id));
+        return (s?.set[name] && s.saved[name]?.host) || null;
       },
       request: async (name) => {
         const decl = m.secrets?.find((s) => s.id === name);
@@ -420,13 +477,20 @@ export function runViewAction(key: string, command: string, row?: string) {
 // ── Ticket tabs and documents (design §15–§16) ───────────────────────────────────────────────────
 
 function linksOf(key: string) {
-  return linkHostsOf(infoOf(splitKey(key).plugin)?.manifest);
+  return linkHostsFor(infoOf(splitKey(key).plugin));
 }
 function persistTabs() {
   const dir = root();
   if (!dir) return;
   const all = readSetting<Record<string, Record<string, ViewTabs>>>(TABS_KEY, {});
-  const mine = Object.fromEntries(Object.entries(usePluginViews.getState().tabs).filter(([, t]) => t.tabs.length).map(([k, t]) => [k, savedTabs(t)]));
+  const before = all[dir] ?? {};
+  // a URL not yet allowed on this page (its slot site still loading) stays saved: readTabs checks it again
+  const kept = (u: unknown) => (typeof u === "string" && u.length <= 2048 ? u : undefined);
+  const mine = Object.fromEntries(
+    Object.entries(usePluginViews.getState().tabs)
+      .filter(([, t]) => t.tabs.length)
+      .map(([k, t]) => [k, savedTabs(withSavedUrls(t, before[k], kept))]),
+  );
   writeSetting(TABS_KEY, putCapped(all, dir, Object.keys(mine).length ? mine : undefined, VIEW_LIMITS.savedTabProjects));
 }
 function setTabs(key: string, f: (t: ViewTabs) => ViewTabs) {
@@ -440,6 +504,46 @@ function setDoc(dk: string, d: DocState | undefined) {
     else delete docs[dk];
     return { docs };
   });
+}
+
+/** Closes every ticket tab of a plugin, drops its documents and forgets its answers still on the way. */
+function dropPluginTabs(id: string) {
+  for (const [n, p] of pending) {
+    if (p.plugin !== id) continue;
+    clearTimeout(p.timer);
+    pending.delete(n);
+  }
+  const { tabs, docs } = usePluginViews.getState();
+  const keys = Object.keys(tabs).filter((k) => splitKey(k).plugin === id);
+  const dks = Object.keys(docs).filter((dk) => keys.some((k) => dk.startsWith(`${k}|`)));
+  if (!keys.length && !dks.length) return;
+  usePluginViews.setState((s) => {
+    const nextTabs = { ...s.tabs };
+    for (const k of keys) delete nextTabs[k];
+    const nextDocs = { ...s.docs };
+    for (const dk of dks) delete nextDocs[dk];
+    return { tabs: nextTabs, docs: nextDocs };
+  });
+  persistTabs();
+}
+
+/** A plugin's links changed (its saved site loaded): restored tabs that came back without their URL get it, if allowed now. */
+function restoreTabUrls(id: string) {
+  const dir = root();
+  const saved = dir ? readSetting<Record<string, Record<string, unknown>>>(TABS_KEY, {})[dir] : undefined;
+  if (!saved) return;
+  const tabs = usePluginViews.getState().tabs;
+  const next = { ...tabs };
+  let changed = false;
+  for (const [k, vt] of Object.entries(tabs)) {
+    if (splitKey(k).plugin !== id) continue;
+    const links = linksOf(k);
+    const t = withSavedUrls(vt, saved[k], (u) => allowedUrl(u, links));
+    if (t === vt) continue;
+    next[k] = t;
+    changed = true;
+  }
+  if (changed) usePluginViews.setState({ tabs: next });
 }
 
 /** The project on screen changed: its saved tabs come back (headers only; nothing fetches by itself). */
@@ -558,6 +662,7 @@ export function startBridge() {
   // set while a project switch is handled: leaving the old project's workspace isn't a choice to save
   let switching = false;
   loadTabs();
+  preloadSlotSecrets();
   useExplorer.subscribe((s, prev) => {
     // the workspace saved per project (design §18); a project switch keeps the old project's entry,
     // so going back to it enters its workspace again (code review S3)
@@ -593,6 +698,8 @@ export function startBridge() {
   });
   usePlugins.subscribe((s, prev) => {
     if (s.list === prev.list && s.consents === prev.consents && s.runtime === prev.runtime && s.masterOff === prev.masterOff) return;
+    // the toolbar's ticket chip needs a slot plugin's saved site before its workspace opens (A4)
+    if (s.list !== prev.list || s.consents !== prev.consents) preloadSlotSecrets();
     const keys = new Set(sideViewItems().map((i) => i.key));
     const ex = useExplorer.getState();
     // a plugin turned off or removed: out of its workspace (its tabs are kept), its side view → Explorer
@@ -604,6 +711,12 @@ export function startBridge() {
     }
     if (!useExplorer.getState().pluginSpace) restoreSpace();
   });
+}
+
+/** Reads the secrets' state of every enabled plugin that has a host slot, once each. */
+function preloadSlotSecrets() {
+  const s = usePlugins.getState();
+  for (const p of s.list?.plugins ?? []) if (p.manifest?.network?.userHosts?.length && s.consents[p.id]?.on && !usePluginUi.getState().secrets[p.id]) void loadSecrets(p.id);
 }
 
 /** Saved filter values for a view's filters: a value no longer among the options falls back to the default. */

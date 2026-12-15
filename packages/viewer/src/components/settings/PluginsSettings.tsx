@@ -1,9 +1,9 @@
 import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@rae/design-system";
 import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconKey, IconLink, IconPlugin, IconRescan, IconServer, IconWarning } from "@rae/design-system/icons";
-import type { PluginInfo, PluginManifest, PluginPermission } from "@rae/schema/plugins";
-import { useEffect, useRef, useState } from "react";
+import { type PluginInfo, type PluginManifest, type PluginPermission, slotOf } from "@rae/schema/plugins";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
-import { PLUGIN_CHIP_COLOR } from "../../lib/pluginRules.ts";
+import { PLUGIN_CHIP_COLOR, secretKey, slotKey } from "../../lib/pluginRules.ts";
 import { askSecret, forgetSecret, loadSecrets, usePluginUi } from "../../lib/pluginBridge.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -53,9 +53,9 @@ function contributionChips(info: PluginInfo): string[] {
   ];
 }
 
-/** A permission's chip; network names its site ("Network: api.linear.app", "Network: 3 sites"). */
+/** A permission's chip; network names its site ("Network: api.linear.app", "Network: 3 sites", "Network: a site you choose"). */
 function permissionChip(p: PluginPermission, m: PluginManifest): { text: string; title?: string } {
-  const hosts = m.network?.hosts ?? [];
+  const hosts = [...(m.network?.hosts ?? []), ...(m.network?.userHosts ?? []).map(() => "a site you choose")];
   if (p === "network") return hosts.length === 1 ? { text: `Network: ${hosts[0]}` } : { text: `Network: ${hosts.length} sites`, title: hosts.join(", ") };
   return { text: PERMISSION_TEXT[p].chip };
 }
@@ -75,12 +75,23 @@ function SecretLines({ info, on }: { info: PluginInfo; on: boolean }) {
       {decls.map((d) => {
         const set = !!status?.set[d.id];
         const off = on ? undefined : `Turn ${m.name} on first`;
+        // a slot / basic secret says where it goes and as whom: " · bart@acme.test at acme.atlassian.net" (J6)
+        const saved = set ? status?.saved[d.id] : undefined;
+        const who = saved ? [saved.username, saved.host].filter(Boolean).join(" at ") : "";
+        const session = status?.backend === "session" ? " · kept until the app quits" : "";
         return (
           <Box key={d.id}>
             <Flex align="center" gap="1.5" h="22px" fontSize={textPx(12)} data-secret-line={d.id}>
               <IconKey size={12} />
               <Text color="fg">{d.label}</Text>
-              {set ? (
+              {set && who ? (
+                <Flex align="center" gap="1" color="fg.muted" minW="0" flex="0 1 auto">
+                  <StateDot state="done" size={6} /> Saved
+                  <Text as="span" color="fg.subtle" truncate title={`${who}${session}`}>
+                    {` · ${who}${session}`}
+                  </Text>
+                </Flex>
+              ) : set ? (
                 <Flex align="center" gap="1" color="fg.muted">
                   <StateDot state="done" size={6} /> {status?.backend === "session" ? "Saved · kept until the app quits" : "Saved"}
                 </Flex>
@@ -451,7 +462,9 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
   const perms = m.permissions ?? [];
   const backend = usePluginUi((s) => s.secrets[info.id]?.backend);
   const hosts = m.network?.hosts ?? [];
+  const slots = m.network?.userHosts ?? [];
   const links = m.links ?? [];
+  const linkLine = (slots.length ? (links.length === 1 ? `Opens links to ${links[0]} and your site in your browser` : "Opens links to these sites and your site in your browser") : links.length === 1 ? `Opens links to ${links[0]} in your browser` : "Opens links to these sites in your browser");
   return (
     <Modal
       open
@@ -488,21 +501,48 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
             It asks to:
           </Text>
           <Box as="ul" listStyleType="none" m="0" p="0" mb="3">
-            {perms.includes("network") && (
+            {perms.includes("network") && (hosts.length > 0 || !slots.length) && (
               <ConsentRow icon={IconServer} line="Connect to these sites" hint="Through the app, over HTTPS. It can reach nothing else." fresh={review && (!before.includes("network") || hosts.some((h) => isNew(`net:${h}`)))} mono={hosts} />
             )}
-            {links.length > 0 && <ConsentRow icon={IconLink} line={links.length === 1 ? `Opens links to ${links[0]} in your browser` : "Opens links to these sites in your browser"} hint="Only when you open one of its links." fresh={links.some((h) => isNew(`link:${h}`))} mono={links.length > 1 ? links : []} />}
-            {perms.includes("secrets") &&
-              (m.secrets ?? []).map((d) => (
+            {perms.includes("network") &&
+              slots.map((sl) => (
                 <ConsentRow
-                  key={d.id}
-                  icon={IconKey}
-                  line={`Send your ${d.label} to ${d.hosts.join(", ")} (${d.header} header)`}
-                  hint={backend === "session" ? "Kept until the app quits: this computer has no keychain. The plugin's code never sees it." : "Kept in your system keychain. The plugin's code never sees it."}
-                  fresh={isNew(`secret:${d.id}:${d.hosts.join(",")}:${d.header}:${d.format ?? "{secret}"}`)}
+                  key={`slot:${sl.id}`}
+                  icon={IconServer}
+                  line={
+                    <>
+                      Connect to a site you choose, ending in{" "}
+                      {sl.suffixes.map((x, i) => (
+                        <Fragment key={x}>
+                          {i > 0 && " or "}
+                          <Text as="code" fontFamily="mono">
+                            {x}
+                          </Text>
+                        </Fragment>
+                      ))}
+                    </>
+                  }
+                  hint="You type it with your token. Through the app, over HTTPS. It can reach nothing else."
+                  fresh={review && (!before.includes("network") || isNew(slotKey(sl)))}
                   mono={[]}
                 />
               ))}
+            {links.length > 0 && <ConsentRow icon={IconLink} line={linkLine} hint="Only when you open one of its links." fresh={links.some((h) => isNew(`link:${h}`))} mono={links.length > 1 ? links : []} />}
+            {perms.includes("secrets") &&
+              (m.secrets ?? []).map((d) => {
+                const slot = slotOf(m, d);
+                const them = d.username ? "them" : "it";
+                return (
+                  <ConsentRow
+                    key={d.id}
+                    icon={IconKey}
+                    line={slot ? `Send your ${d.label}${d.username ? ` and ${d.username.label.toLowerCase()}` : ""} to the ${slot.label} you choose (${d.header} header)` : `Send your ${d.label}${d.username ? ` and ${d.username.label.toLowerCase()}` : ""} to ${(d.hosts ?? []).join(", ")} (${d.header} header)`}
+                    hint={backend === "session" ? `Kept until the app quits: this computer has no keychain. The plugin's code never sees ${them}.` : `Kept in your system keychain. The plugin's code never sees ${them}.`}
+                    fresh={isNew(secretKey(d))}
+                    mono={[]}
+                  />
+                );
+              })}
             {perms.filter((p) => p !== "network" && p !== "secrets").map((p) => {
               const t = PERMISSION_TEXT[p];
               const Icon = t.icon;
@@ -544,7 +584,7 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
   );
 }
 
-function ConsentRow({ icon: Icon, line, hint, fresh, mono }: { icon: typeof IconFile; line: string; hint: string; fresh: boolean; mono: string[] }) {
+function ConsentRow({ icon: Icon, line, hint, fresh, mono }: { icon: typeof IconFile; line: ReactNode; hint: string; fresh: boolean; mono: string[] }) {
   return (
     <Box as="li" display="flex" gap="2" alignItems="flex-start" mb="1.5">
       <Box as="span" mt="0.5" display="inline-flex">

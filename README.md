@@ -34,6 +34,15 @@ Snapshots live in `<root>/.explorer/snapshots/<timestamp>.json`, and `index.json
 
 Performance (shadcn/ui `apps/v4`, 3.6k files, M-series Mac): about 0.6s without types, about 1.7s with types, a few ms for a warm rescan.
 
+## Issue tracker plugins (Linear, Jira)
+
+`plugins/linear` and `plugins/jira` list your issues in a side view (Assignee / Author / Status filters), open a ticket in a tab, and create a branch or start a Claude thread from it. Copy one into the plugins folder (`<data>/plugins`; `RAE_PLUGINS_DIR` overrides), turn it on in Settings › Plugins, then set its key from the plugin's view.
+
+- **Linear**: a personal API key (Linear › Settings › Security & access).
+- **Jira Cloud**: your site (`your-team.atlassian.net`), your Atlassian email and an API token from id.atlassian.com › Security › API tokens. Create the token **without scopes** (scoped tokens only work through api.atlassian.com, which isn't supported yet). Tokens expire within a year. Jira Server / Data Center aren't supported.
+
+Keys stay in the system keychain; a plugin's code never sees them, and the Jira token is sent only to the site you typed. Both plugins are read-only.
+
 ## Development
 
 ```bash

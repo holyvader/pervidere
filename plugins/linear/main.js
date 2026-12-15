@@ -227,9 +227,9 @@ const issueOf = (arg) => (arg && typeof arg.row === "string" ? known.get(arg.row
 const pick = () => rae.ui.notify("Pick an issue in the Linear view first.");
 
 rae.commands.register("refresh", () => refresh(true));
-rae.commands.register("connect", async () => {
-  if (await rae.secrets.request("api-key")) await refresh(true);
-});
+// the app sends secrets.onDidChange after every save or forget, from this dialog or Settings › Plugins: one refresh path
+rae.commands.register("connect", () => rae.secrets.request("api-key"));
+rae.secrets.onDidChange(() => refresh(true));
 rae.commands.register("branch", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();

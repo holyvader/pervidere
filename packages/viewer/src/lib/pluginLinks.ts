@@ -38,10 +38,10 @@ export function relTime(iso: string, now = Date.now()): string {
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-/** The secret field's rules, as the server's secretValueError (shown in the dialog, the value kept). */
-export function secretFieldError(v: string): string | undefined {
-  if (!v) return "Paste the key first.";
-  if ([...v].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return "The key can't contain line breaks or control characters.";
+/** The secret field's rules, as the server's secretValueError (shown in the dialog, the value kept). `noun`: "token" for a basic secret. */
+export function secretFieldError(v: string, noun = "key"): string | undefined {
+  if (!v) return `Paste the ${noun} first.`;
+  if ([...v].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return `The ${noun} can't contain line breaks or control characters.`;
   if (v.length > 4096) return "That's longer than 4,096 characters.";
   return undefined;
 }

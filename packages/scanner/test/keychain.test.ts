@@ -88,6 +88,13 @@ describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
     expect((await pluginsApi("/secrets/set", "POST", q(""), ctx, "text/plain", {})).status).toBe(415);
     expect((await pluginsApi("/secrets/set", "GET", q(""), ctx)).status).toBe(405);
   });
+  test("impl review N5 a pasted key is trimmed; only spaces is empty", async () => {
+    const { ctx } = setup();
+    const i = await integrity(ctx, "linear");
+    expect((await post(ctx, "/secrets/set", { id: "linear", integrity: i, name: "api-key", value: "  \t " })).status).toBe(400);
+    expect((await post(ctx, "/secrets/set", { id: "linear", integrity: i, name: "api-key", value: " lin_api_test \r\n" })).status).toBe(200);
+    expect(await ctx.secrets.store.get("linear/api-key")).toBe("lin_api_test");
+  });
   test("F3.3 / F3.5 the fetch uses the plugin's own entry only", async () => {
     const { ctx } = setup();
     await post(ctx, "/secrets/set", { id: "linear", integrity: await integrity(ctx, "linear"), name: "api-key", value: "lin_api_test" });

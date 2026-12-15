@@ -7,6 +7,7 @@ import { focusTicketTitle, openInBrowser } from "../../lib/pluginLinks.ts";
 import { cut, filterValues, RESET_FILTERS, usePluginViews, type ViewFilter, type ViewRow } from "../../lib/pluginViews.ts";
 import { useExplorer } from "../../store.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
+import { ListSkeleton } from "./PluginSkeleton.tsx";
 import { TONE_COLOR } from "./toneColor.ts";
 import "./pluginView.css";
 
@@ -28,6 +29,8 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
   const commands = m.contributes?.commands ?? [];
   const title = (id: string) => commands.find((c) => c.id === id)?.title ?? id;
   const busy = item.running && (!state || state.busy);
+  // a first load (nothing to show yet) gets the skeleton; a refresh of rows on screen keeps the thin bar
+  const firstLoad = busy && (!state || (!state.rows.length && !state.message));
   return (
     <>
       <PanelBar label={decl.title}>
@@ -38,7 +41,7 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
       </PanelBar>
       <div className="rae-pview" aria-busy={busy || undefined}>
         {item.running && state?.filters && <FilterStrip viewKey={key} title={decl.title} filters={state.filters} chosen={chosen} />}
-        {busy && <ProgressBar value={null} size="xs" label={`Loading ${decl.title}`} />}
+        {busy && !firstLoad && <ProgressBar value={null} size="xs" label={`Loading ${decl.title}`} />}
         <div className="rae-pview__body">
           {!item.running ? (
             <div className="rae-pview__message" role="status">
@@ -58,6 +61,8 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
                 )}
               </EmptyState>
             </div>
+          ) : firstLoad ? (
+            <ListSkeleton label={decl.title} />
           ) : state ? (
             <RowTree viewKey={key} label={decl.title} rows={state.rows} tabs={!!decl.tabs} title={title} icons={Object.fromEntries(commands.map((c) => [c.id, c.icon]))} shown={inSpace ? shown : undefined} />
           ) : null}

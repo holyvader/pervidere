@@ -66,5 +66,6 @@ export { tokenVar } from "./tokens.ts";
 export { SegmentedControl, type SegmentOption, SegmentedToggles, type ToggleItem, ToolGroup } from "./components/Toggles.tsx";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar.tsx";
 export { BrandMark } from "./components/BrandMark.tsx";
+export { BrandLoader } from "./components/BrandLoader.tsx";
 export { ColorField, type ColorFieldProps } from "./components/ColorField.tsx";
 export { FormField, type FormFieldProps } from "./components/FormField.tsx";

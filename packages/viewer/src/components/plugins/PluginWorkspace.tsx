@@ -8,6 +8,7 @@ import { renderPluginMarkdown } from "../../lib/pluginMarkdown.ts";
 import { type Detail, type DetailAttachment, type DetailField, docKey, type DocState, type TabHead, usePluginViews } from "../../lib/pluginViews.ts";
 import { useExplorer } from "../../store.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
+import { FieldsSkeleton, TicketSkeleton } from "./PluginSkeleton.tsx";
 import { STATUS_CHIP_COLOR } from "./toneColor.ts";
 import { hostOf, openInBrowser, relTime } from "../../lib/pluginLinks.ts";
 import "../views/views.css";
@@ -239,7 +240,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
         {url && <ActionIconButton label="Open in browser" icon={<IconOpen />} size="xs" color="fg.subtle" onClick={() => openInBrowser(url)} />}
         <ActionIconButton label="Refresh" icon={<IconRescan />} size="xs" color="fg.subtle" disabled={loading || !item.running} onClick={() => fetchDoc(viewKey, tab.row)} />
       </div>
-      {loading && <ProgressBar value={null} size="xs" label={`Loading ${kicker}`} />}
+      {loading && doc && <ProgressBar value={null} size="xs" label={`Loading ${kicker}`} />}
       <div ref={scroll} className="rae-pdoc__scroll" data-stuck={(loaded && stuck) || undefined}>
         {loaded && (
           <div className="rae-pdoc__stuckwrap" aria-hidden="true">
@@ -282,6 +283,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
               <IconOpen size={12} /> Open in browser <span className="rae-pdoc__host">{hostOf(url)}</span>
             </a>
           )}
+          {item.running && loading && !doc && <FieldsSkeleton />}
           {ready && doc!.fields.length > 0 && (
             <dl className="rae-pdoc__fields">
               {doc!.fields.map((f) => (
@@ -304,9 +306,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
               </Button>
             </Message>
           ) : !doc ? (
-            <p className="rae-pdoc__muted" role="status">
-              Loading {kicker}…
-            </p>
+            <TicketSkeleton label={kicker} />
           ) : doc.message ? (
             <Message icon={item.decl.icon} title={doc.message.title} description={doc.message.description}>
               {doc.message.action && (

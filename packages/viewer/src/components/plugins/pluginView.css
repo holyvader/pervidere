@@ -133,3 +133,19 @@
 .rae-pmedia { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; background: #0b0b0d; }
 .rae-pmedia img, .rae-pmedia video { max-width: 100%; max-height: 100%; object-fit: contain; }
 .rae-pmedia audio { width: min(560px, 100%); }
+
+/* first-load skeletons (PluginSkeleton.tsx, Bart 2026-12-15 "Cascade"): a pulse that runs down block by block */
+/* shown after 200 ms (no flash on fast loads); the pulse loops every 1.4 s, each block 70 ms after the one before */
+.rae-skel { --rae-skel-wait: 200ms; --rae-skel-loop: 1.4s; --rae-skel-step: 70ms; display: grid; animation: rae-skel-in var(--rae-dur-panel) var(--rae-ease) var(--rae-skel-wait) both; }
+.rae-skel__b { display: block; height: 10px; border-radius: 6px; background: var(--chakra-colors-bg-emphasized); animation: rae-skel-pulse var(--rae-skel-loop) ease-in-out infinite; animation-delay: calc(var(--i) * var(--rae-skel-step)); }
+.rae-skel--list { gap: 12px; padding: 10px 12px; }
+.rae-skel__row { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 5px 8px; align-items: center; }
+.rae-skel__row > .rae-skel__b:first-child { grid-row: span 2; }
+.rae-skel--fields { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 20px; margin-top: 16px; }
+.rae-skel--fields > div { display: grid; gap: 7px; }
+.rae-pdoc__band .rae-skel__b { background: var(--chakra-colors-border-emphasized); }
+.rae-skel--doc { gap: 10px; padding-top: 20px; }
+.rae-skel__gap { height: 10px; }
+@keyframes rae-skel-in { from { opacity: 0; } }
+@keyframes rae-skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .rae-skel, .rae-skel__b { animation: none; } }

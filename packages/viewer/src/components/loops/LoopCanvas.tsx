@@ -7,6 +7,8 @@ import { branchesOf, groupOf, groupSize, joinChip, edgeAria, nodeAria, whenWords
 import { GroupNode, type GroupFlowNode } from "./GroupNode.tsx";
 import { LoopEdge, type LoopFlowEdge } from "./LoopEdge.tsx";
 import { StepNode, type StepFlowNode } from "./StepNode.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { edgeEntries, paneEntries, stepEntries } from "./loopMenu.tsx";
 
 /*
  * The loop editor's canvas: its own React Flow instance (own provider, root class rae-loop-flow).
@@ -103,6 +105,9 @@ function Canvas({ graph, info }: { graph: LoopGraph; info: CanvasInfo }) {
       edgeTypes={edgeTypes}
       onNodesChange={onNodesChange}
       onPaneClick={() => useLoopEditor.getState().select(undefined)}
+      onNodeContextMenu={(e, n) => (useLoopEditor.getState().select(n.id), openMenu(e, () => stepEntries(n.id)))}
+      onEdgeContextMenu={(e, edge) => openMenu(e, () => edgeEntries(edge.id))}
+      onPaneContextMenu={(e) => openMenu(e, () => paneEntries(() => void fitView(FIT)))}
       onConnect={(c) => void useLoopEditor.getState().connect(c.source, c.target)}
       isValidConnection={valid}
       connectOnClick

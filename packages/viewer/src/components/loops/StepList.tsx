@@ -4,6 +4,8 @@ import type { LoopGraph } from "@rae/schema";
 import { useMemo, useRef } from "react";
 import { stepRows, useLoopEditor } from "../../lib/loopEditor.ts";
 import { branchesOf, groupOf, secondLine } from "../../lib/loopGraph.ts";
+import { openMenu } from "../menus/menuHost.ts";
+import { stepEntries } from "./loopMenu.tsx";
 
 const KIND = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "group" };
 
@@ -47,6 +49,7 @@ export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<
           key={n.id}
           role="listitem"
           data-step={n.id}
+          onContextMenu={(e) => (useLoopEditor.getState().select(n.id), openMenu(e, () => stepEntries(n.id), n.label))}
           tabIndex={i === Math.max(0, current) ? 0 : -1}
           aria-current={n.id === selected ? "true" : undefined}
           aria-label={`${n.label}, ${grp ? `step in parallel group ${grp.label}` : KIND[n.kind]}${graph.start === n.id ? ", start" : ""}${problems.has(n.id) ? `, problem: ${problems.get(n.id)}` : ""}`}

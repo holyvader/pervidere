@@ -3,6 +3,11 @@ import { useLiveText } from "../../lib/liveText.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { linkTarget, renderMarkdown } from "../../lib/markdownPreview.ts";
 import "./markdownPreview.css";
+import type { MenuEntry } from "@rae/design-system";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { pathCopySubmenu } from "../menus/fileMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { linkGroup, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 
 /**
@@ -25,7 +30,28 @@ export function MarkdownPreview({ file, root, sha }: { file: string; root: strin
     else openCode({ file: to.file, line: 1 });
   };
   return (
-    <div className="rae-mdprev" ref={box} aria-label={`Preview of ${file}`} onClick={onClick}>
+    <div
+      className="rae-mdprev"
+      ref={box}
+      aria-label={`Preview of ${file}`}
+      onClick={onClick}
+      onContextMenu={(e) => {
+        const a = (e.target as HTMLElement).closest("a");
+        const to = a ? linkTarget(file, a.getAttribute("href") ?? "") : undefined;
+        const link: MenuEntry[] =
+          to?.kind === "external"
+            ? linkGroup(to.url)
+            : to?.kind === "file"
+              ? [
+                  { type: "item", value: "open-file", label: "Open file", onSelect: () => openCode({ file: to.file, line: 1 }) },
+                  { type: "item", value: "copy-path", label: "Copy path", onSelect: () => copyText(to.file, "the path") },
+                ]
+              : to?.kind === "anchor"
+                ? [{ type: "item", value: "go", label: "Go to heading", onSelect: () => box.current?.querySelector(`[id="${CSS.escape(to.id)}"]`)?.scrollIntoView({ block: "start" }) }]
+                : [];
+        openMenu(e, () => groups(link, selectionGroup(selectedTextAt(e.target)), [{ type: "item", value: "copy-all", label: "Copy as Markdown", disabled: !text, onSelect: () => copyText(text ?? "", "the Markdown") }], [pathCopySubmenu(file)]));
+      }}
+    >
       {html === undefined ? <p className="rae-mdprev__empty">Reading {file}…</p> : html.trim() ? <div className="rae-mdprev__body" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="rae-mdprev__empty">Nothing to preview yet.</p>}
     </div>
   );

@@ -12,6 +12,10 @@ import { CodeFind } from "./CodeFind.tsx";
 import { NodeCodeView } from "./NodeCodeView.tsx";
 import { NodeDiffView } from "./NodeDiffView.tsx";
 import { ElementTree } from "./picker/ElementTree.tsx";
+import { openCode } from "../lib/codeEditor.ts";
+import { copyText, groups } from "./menus/elementMenu.tsx";
+import { openMenu } from "./menus/menuHost.ts";
+import { selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
 
 /** The dialog's project tree: open (else a thin strip), remembered. */
 const TREE_KEY = "rae.codeTreeOpen";
@@ -110,7 +114,45 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
         )}
         {/* the code, and ⌘F's bar over its top-right corner (it doesn't scroll with it) */}
         <Box position="relative" flex="1" minW="0" minH="0" display="flex">
-          <Flex ref={codeArea} direction="column" flex="1" minW="0" minH="0" overflowY="auto">
+          <Flex
+            ref={codeArea}
+            direction="column"
+            flex="1"
+            minW="0"
+            minH="0"
+            overflowY="auto"
+            onContextMenu={(e) => {
+              const t = e.target as HTMLElement;
+              const row = t.closest<HTMLElement>("[data-line], tr[data-type]");
+              const line = Number(row?.dataset.line ?? row?.dataset.b) || undefined;
+              const text = row?.querySelector(".rae-code, .rae-cdiff__code")?.textContent ?? "";
+              const goCode = (l: number) => {
+                useExplorer.getState().showCode(undefined);
+                const st = useExplorer.getState();
+                if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+                openCode({ file: node.filePath, line: l });
+              };
+              openMenu(
+                e,
+                () =>
+                  groups(
+                    selectionGroup(selectedTextAt(t)),
+                    row
+                      ? [
+                          ...(line ? [{ type: "item" as const, value: "go", label: "Open in Code at this line", onSelect: () => goCode(line) }] : []),
+                          { type: "item", value: "copy-line", label: "Copy line", onSelect: () => copyText(text, "the line") },
+                          ...(line ? [{ type: "item" as const, value: "copy-pl", label: "Copy path:line", onSelect: () => copyText(`${node.filePath}:${line}`, "path and line") }] : []),
+                        ]
+                      : [],
+                    [
+                      { type: "item", value: "tab", label: tab === "diff" ? "Show code" : "Show diff", disabled: tab !== "diff" && !canDiff, onSelect: () => useExplorer.getState().codeTab(tab !== "diff") },
+                      { type: "item", value: "tree", label: treeOpen ? "Hide the project tree" : "Show the project tree", onSelect: () => setTreeOpen(!treeOpen) },
+                    ],
+                  ),
+                row && line ? `${node.filePath.split("/").pop()}:${line}` : undefined,
+              );
+            }}
+          >
             {tab === "diff" ? <NodeDiffView node={node} snapshot={snapshot} /> : <NodeCodeView node={node} snapshot={snapshot} line={line} />}
           </Flex>
           <CodeFind area={codeArea} />

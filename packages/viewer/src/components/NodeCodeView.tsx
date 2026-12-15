@@ -74,7 +74,7 @@ export function NodeCodeView({ node, snapshot, line: at }: { node: GraphNode; sn
         {loaded?.text !== undefined && (
           <div className="rae-code-view" style={{ fontSize: textPx(12.5) }}>
             {lines.map((line, n) => (
-              <div className="rae-code-view__line" key={n} data-at={start + n === at || undefined} ref={start + n === at ? (el) => el?.scrollIntoView({ block: "center" }) : undefined}>
+              <div className="rae-code-view__line" key={n} data-line={start + n} data-at={start + n === at || undefined} ref={start + n === at ? (el) => el?.scrollIntoView({ block: "center" }) : undefined}>
                 <span className="rae-code-view__no" aria-hidden>
                   {start + n}
                 </span>

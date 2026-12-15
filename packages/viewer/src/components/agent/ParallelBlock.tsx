@@ -6,6 +6,9 @@ import { landMerged, laneActivity, laneStatus, outsideText } from "../../lib/age
 import { followEnd } from "../../lib/followClaude.ts";
 import { discardText, type ForkAction, finishFork, forkOpen, mergeWord, useForks } from "../../lib/forks.ts";
 import { DiscardConfirm } from "./DiscardConfirm.tsx";
+import { copyText } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { conversationText } from "./conversationMenu.tsx";
 
 /*
  * A loop graph's parallel group in the conversation (design §1.5, D10–D16): one bordered list, a row per
@@ -63,7 +66,24 @@ function Row({ id, lane, open, now, onToggle, renderItems }: { id: string; lane:
   const copy = useCalm(lane.copyFiles ? `${lane.copyFiles} ${lane.copyFiles === 1 ? "file" : "files"} in its copy` : "own copy");
   const detail = lane.merge && (lane.merge.outcome === "conflict" || lane.merge.outcome === "kept") ? lane.merge : undefined;
   return (
-    <Box role="listitem" borderTopWidth="1px" borderColor="border.muted" _first={{ borderTopWidth: 0 }} borderLeftWidth={st.needsYou ? "3px" : 0} borderLeftColor="diff.changed.solid" bg={st.needsYou ? "diff.changed.subtle" : undefined}>
+    <Box
+      role="listitem"
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest(`#${CSS.escape(`${id}-t`)}`)) return;
+        openMenu(
+          e,
+          [
+            { type: "item", value: "fold", label: open ? "Hide its transcript" : "Show its transcript", onSelect: onToggle },
+            { type: "separator" },
+            { type: "item", value: "copy-name", label: "Copy step name", onSelect: () => copyText(lane.label, "the name") },
+            { type: "item", value: "copy-log", label: "Copy its transcript", onSelect: () => copyText(conversationText(lane.items), "the transcript") },
+          ],
+          lane.label,
+        );
+      }}
+      borderTopWidth="1px"
+      borderColor="border.muted"
+      _first={{ borderTopWidth: 0 }} borderLeftWidth={st.needsYou ? "3px" : 0} borderLeftColor="diff.changed.solid" bg={st.needsYou ? "diff.changed.subtle" : undefined}>
       <chakra.button
         type="button"
         w="full"

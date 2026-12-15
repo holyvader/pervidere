@@ -6,6 +6,12 @@ import { useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { isScanning } from "../../lib/scanJob.ts";
 import { useExplorer } from "../../store.ts";
+import { IconCode, IconCodeDiff } from "@rae/design-system/icons";
+import { fileNodeOf } from "../../lib/changedElements.ts";
+import { openDiff } from "../../lib/gitStatus.ts";
+import { groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
+import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 type FileRow = { path: string; from?: string; status: "A" | "M" | "D" | "R"; additions?: number; deletions?: number };
 
@@ -87,7 +93,40 @@ export function ChangesReview() {
               const done = reviewedSet.has(r.path);
               const name = r.path.split("/").pop() ?? r.path;
               return (
-                <Flex key={r.path} role="listitem" className="rae-ai-change" data-change={KIND[r.status]} data-reviewed={done || undefined} align="center" gap="2" h="26px" pl="1" opacity={done ? 0.55 : 1}>
+                <Flex
+                  key={r.path}
+                  role="listitem"
+                  className="rae-ai-change"
+                  data-change={KIND[r.status]}
+                  data-reviewed={done || undefined}
+                  align="center"
+                  gap="2"
+                  h="26px"
+                  pl="1"
+                  opacity={done ? 0.55 : 1}
+                  onContextMenu={(e) =>
+                    openMenu(
+                      e,
+                      () => {
+                        const snap = useExplorer.getState().snapshot;
+                        const node = snap ? fileNodeOf(snap, r.path) : undefined;
+                        const showIn = node ? showInSubmenu(node.id) : undefined;
+                        return groups(
+                          r.status === "D"
+                            ? []
+                            : [
+                                { type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(r.path) },
+                                { type: "item", value: "open", label: "Open file", icon: <IconCode size={I} />, onSelect: () => (useExplorer.getState().setViewMode("code"), openCode({ file: r.path, line: 1 })) },
+                              ],
+                          [...(showIn ? [showIn] : []), pathCopySubmenu(r.path), ...(r.status === "D" ? [] : revealEntries(r.path))],
+                          [{ type: "item", value: "reviewed", label: done ? "Mark not reviewed" : "Mark reviewed", icon: <IconCheck size={I} />, disabled: running, onSelect: () => toggleReviewed(r.path) }],
+                          [{ type: "item", value: "discard", label: "Discard changes to this file", icon: <IconUndo size={I} />, disabled: !canDiscard || discarding, onSelect: () => void discardOne(r) }],
+                        );
+                      },
+                      name,
+                    )
+                  }
+                >
                   <Text as="span" fontFamily="mono" fontWeight="bold" w="3" flexShrink={0} color={`diff.${KIND[r.status]}.fg`}>
                     {r.status}
                   </Text>

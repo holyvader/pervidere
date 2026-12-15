@@ -6,6 +6,9 @@ import { MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
 import { type FormState, formOf, LibraryError, NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { useExplorer } from "../../store.ts";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
+import type { MenuEntry } from "@rae/design-system";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 /*
  * Agents & skills (the Claude panel's header button; opens like History, with a back arrow): the
@@ -96,9 +99,9 @@ export function Library() {
   );
 }
 
-function Row({ name, description, source, invalid, children, confirm }: { name: string; description: string; source: string; invalid?: string; children: React.ReactNode; confirm?: React.ReactNode }) {
+function Row({ name, description, source, invalid, children, confirm, menu }: { name: string; description: string; source: string; invalid?: string; children: React.ReactNode; confirm?: React.ReactNode; menu?: () => MenuEntry[] }) {
   return (
-    <Box role="listitem" aria-label={name} px="4" py="1.5" minH="44px" borderBottomWidth="1px" borderColor="border.muted" _last={{ borderBottomWidth: 0 }}>
+    <Box role="listitem" aria-label={name} onContextMenu={menu && !confirm ? (e) => openMenu(e, menu, name) : undefined} px="4" py="1.5" minH="44px" borderBottomWidth="1px" borderColor="border.muted" _last={{ borderBottomWidth: 0 }}>
       {confirm ?? (
         <Flex align="center" gap="2">
           <Box flex="1" minW="0">
@@ -156,7 +159,24 @@ function AgentList({ agents, onEdit, disabled }: { agents: AgentDef[]; onEdit: (
   return (
     <Box role="list" aria-label="Agents">
       {agents.map((a) => (
-        <Row key={`${a.source}:${a.id ?? a.name}`} name={a.name} description={a.description} source={a.source} invalid={a.invalid} confirm={a.source !== "builtin" && deleting === `${a.source}:${a.id ?? a.name}` ? <DeleteConfirm kind="agent" name={a.name} id={a.id ?? a.name} scope={a.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
+        <Row
+          key={`${a.source}:${a.id ?? a.name}`}
+          menu={() =>
+            groups(
+              a.source !== "builtin" ? [{ type: "item", value: "edit", label: "Edit", icon: <IconEdit size={14} />, disabled, onSelect: () => onEdit(a, false) }] : [],
+              [{ type: "item", value: "dup", label: "Duplicate", icon: <IconCopy size={14} />, disabled, onSelect: () => onEdit(a, true) }],
+              [
+                { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(a.name, "the name") },
+                ...(a.source !== "builtin" ? [{ type: "item" as const, value: "copy-path", label: "Copy file path", onSelect: () => copyText(`${scopeFolder(a.source as LibraryScope)}/agents/${a.id ?? a.name}.md`, "the path") }] : []),
+              ],
+              a.source !== "builtin" ? [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, disabled, onSelect: () => setDeleting(`${a.source}:${a.id ?? a.name}`) }] : [],
+            )
+          }
+          name={a.name}
+          description={a.description}
+          source={a.source}
+          invalid={a.invalid}
+          confirm={a.source !== "builtin" && deleting === `${a.source}:${a.id ?? a.name}` ? <DeleteConfirm kind="agent" name={a.name} id={a.id ?? a.name} scope={a.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
           {a.source !== "builtin" ? (
             <>
               <ActionIconButton label={`Edit ${a.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, false)} />
@@ -182,7 +202,30 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
   return (
     <Box role="list" aria-label="Skills">
       {skills.map((sk) => (
-        <Row key={`${sk.source}:${sk.id ?? sk.name}`} name={sk.name} description={sk.description} source={sk.source} invalid={sk.invalid} confirm={deleting === `${sk.source}:${sk.id ?? sk.name}` ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} scope={sk.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
+        <Row
+          key={`${sk.source}:${sk.id ?? sk.name}`}
+          menu={() =>
+            groups(
+              [
+                { type: "item", value: "use", label: "Use", disabled: !!sk.invalid, onSelect: () => useAgent.getState().insertText(`/${sk.name} `) },
+                { type: "item", value: "toggle", label: off.includes(sk.name) ? "Turn on" : "Turn off", disabled: !!sk.invalid, onSelect: () => useAgent.getState().setSkillOff(sk.name, !off.includes(sk.name)) },
+              ],
+              [
+                { type: "item", value: "edit", label: "Edit", icon: <IconEdit size={14} />, disabled, onSelect: () => onEdit(sk, false) },
+                { type: "item", value: "dup", label: "Duplicate", icon: <IconCopy size={14} />, disabled, onSelect: () => onEdit(sk, true) },
+              ],
+              [
+                { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(sk.name, "the name") },
+                { type: "item", value: "copy-path", label: "Copy file path", onSelect: () => copyText(`${scopeFolder(sk.source)}/skills/${sk.id ?? sk.name}/SKILL.md`, "the path") },
+              ],
+              [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, disabled, onSelect: () => setDeleting(`${sk.source}:${sk.id ?? sk.name}`) }],
+            )
+          }
+          name={sk.name}
+          description={sk.description}
+          source={sk.source}
+          invalid={sk.invalid}
+          confirm={deleting === `${sk.source}:${sk.id ?? sk.name}` ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} scope={sk.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
           {/* a name the servers refuse can't be switched off (it would break every turn) or used */}
           <Switch size="xs" checked={!off.includes(sk.name)} disabled={!!sk.invalid} label={`Use skill ${sk.name}`} onCheckedChange={(on) => useAgent.getState().setSkillOff(sk.name, !on)} />
           <Button size="2xs" variant="ghost" disabled={!!sk.invalid} onClick={() => useAgent.getState().insertText(`/${sk.name} `)} aria-label={`Use ${sk.name}`}>

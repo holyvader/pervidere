@@ -10,6 +10,8 @@ import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { createRoles, missingRoles, TEMPLATES, type TemplateId } from "../../lib/loopTemplates.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 /*
  * The Library's Loops tab: the project's `.claude/loops/*.json` and the user's `~/.claude/loops`
@@ -51,7 +53,37 @@ export function LoopList() {
         const scope = l.scope ?? "project";
         const id = `${scope}:${l.name}`;
         return (
-        <Box key={id} role="listitem" aria-label={l.name} px="4" py="1.5" minH="44px" borderBottomWidth="1px" borderColor="border.muted">
+        <Box
+          key={id}
+          role="listitem"
+          aria-label={l.name}
+          px="4"
+          py="1.5"
+          minH="44px"
+          borderBottomWidth="1px"
+          borderColor="border.muted"
+          onContextMenu={(e) =>
+            deleting !== id &&
+            openMenu(
+              e,
+              () =>
+                groups(
+                  "graph" in l && root
+                    ? [
+                        { type: "item", value: "open", label: "Open in the flow editor", onSelect: () => useLoopEditor.getState().openLoop(root, l.graph, l.graph, scope) },
+                        { type: "item", value: "run", label: "Run", icon: <IconPlay size={14} />, onSelect: () => void armLoop(root, l.graph, l.graph, scope) },
+                      ]
+                    : [],
+                  [
+                    { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(l.name, "the name") },
+                    { type: "item", value: "copy-path", label: "Copy file path", onSelect: () => copyText(`${scopeFolder(scope)}/loops/${l.name}.json`, "the path") },
+                  ],
+                  [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, onSelect: () => (setErr(undefined), setDeleting(id)) }],
+                ),
+              l.name,
+            )
+          }
+        >
           {deleting === id ? (
             <Box py="1">
               <Text mb="1.5">Delete {l.name}? This removes {scopeFolder(scope)}/loops/{l.name}.json.</Text>

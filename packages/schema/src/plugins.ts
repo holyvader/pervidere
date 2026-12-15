@@ -21,7 +21,7 @@ export const LANGUAGE_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 export const EXTENSION_RE = /^\.[a-z0-9]{1,12}$/;
 
 /** The icon names a plugin may use (mapped to design-system icons by the viewer). */
-export const PLUGIN_ICONS = ["issues", "list", "check", "circle", "dot", "branch", "agent", "link", "refresh", "key", "warning", "error", "user", "tag", "folder", "file", "plugin"] as const;
+export const PLUGIN_ICONS = ["issues", "list", "check", "circle", "dot", "branch", "agent", "link", "refresh", "key", "warning", "error", "user", "tag", "folder", "file", "plugin", "ticket", "kanban"] as const;
 export type PluginIcon = (typeof PLUGIN_ICONS)[number];
 export const PLUGIN_TONES = ["default", "muted", "success", "warning", "danger"] as const;
 export type PluginTone = (typeof PLUGIN_TONES)[number];

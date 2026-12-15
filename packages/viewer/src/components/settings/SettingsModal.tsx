@@ -23,7 +23,7 @@ import {
   useDiagramPalette,
   useTextSize,
 } from "@rae/design-system";
-import { IconClear, IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@rae/design-system/icons";
+import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@rae/design-system/icons";
 import { serverLogFile } from "../../lib/api.ts";
 import { openServerLog, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { Fragment, type ReactNode, useRef, useState } from "react";
@@ -47,7 +47,7 @@ const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
   { value: "square", label: "Squares" },
 ];
-const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "Debug", "This diagram"] as const;
+const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "Debug"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -169,10 +169,9 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
     applyAiToComposer(aiRoot);
   };
   const aiFirst = (mineValue: string | undefined, label: (v: string) => string) => ({ value: "", label: scope === "user" ? "Claude Code's default" : `Use my default (${mineValue ? label(mineValue) : "Claude Code's"})` });
-  const hasDiagram = useExplorer((s) => s.visible.length > 0);
   // the log buttons: a failure shows as a notice, the dialog stays open
   const logAction = (run: () => Promise<void>) => void run().catch((e: unknown) => useExplorer.getState().notify(e instanceof Error ? e.message : String(e)));
-  const { setShowAssets, setAnimateEdges, setConfirmAbove, setAddWithFile, setBigFile, setLayoutMode, clear, setSettingsOpen } = useExplorer.getState();
+  const { setShowAssets, setAnimateEdges, setConfirmAbove, setAddWithFile, setBigFile, setLayoutMode, setSettingsOpen } = useExplorer.getState();
 
   const open = useExplorer((s) => s.settingsOpen);
   const [keymap, setKeymap] = useKeymap();
@@ -456,18 +455,6 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             <IconOpen size={12} /> Open log
           </Button>
         </Flex>
-      ),
-    },
-    {
-      id: "clear",
-      section: "This diagram",
-      label: "Clear the canvas",
-      hint: "Takes every element off (⌘Z brings them back)",
-      keywords: "reset remove empty delete all",
-      control: (
-        <Button size="2xs" variant="outline" rounded="l2" color="red.fg" disabled={!hasDiagram} onClick={() => clear()}>
-          <IconClear size={12} /> Clear
-        </Button>
       ),
     },
   ];

@@ -7,6 +7,7 @@ import { focusTicketTitle, openInBrowser } from "../../lib/pluginLinks.ts";
 import { cut, filterValues, RESET_FILTERS, usePluginViews, type ViewFilter, type ViewRow } from "../../lib/pluginViews.ts";
 import { useExplorer } from "../../store.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
+import { TONE_COLOR } from "./toneColor.ts";
 import "./pluginView.css";
 
 /*
@@ -253,7 +254,8 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
     if (r.children?.length) return setOpen((o) => ({ ...o, [r.id]: !isOpen(r) }));
     if (tabs) {
       if (!opens(r)) return;
-      const label = r.label;
+      // a two-line row's tab names it as the list did: key and title
+      const label = r.kicker ? `${r.kicker} ${r.label}` : r.label;
       openTicket(viewKey, { row: r.id, title: label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}), ...(r.url ? { url: r.url } : {}) });
       if (how === "enter") focusTicketTitle();
       return;
@@ -295,6 +297,31 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
     } else return;
     e.preventDefault();
   };
+  /** A row's hover actions and its badge (a section's count). */
+  const rowTail = (r: ViewRow) => (
+    <>
+      {r.actions.length > 0 && (
+        <span className="rae-pview__actions">
+          {r.actions.map((a) => (
+            <ActionIconButton
+              key={a}
+              label={title(a)}
+              icon={<CommandIcon name={icons[a]} size={12} fallback={<span>{title(a).slice(0, 1)}</span>} />}
+              size="2xs"
+              color="fg.subtle"
+              tabIndex={-1}
+              tooltip="native"
+              onClick={(e) => {
+                e.stopPropagation();
+                runViewAction(viewKey, a, r.id);
+              }}
+            />
+          ))}
+        </span>
+      )}
+      {r.badge && <span className="rae-pview__desc rae-pview__badge">{r.badge}</span>}
+    </>
+  );
   if (!rows.length) return null;
   return (
     <div ref={tree} className="rae-pview__tree" role="tree" aria-label={label} tabIndex={0} onKeyDown={onKey} aria-activedescendant={current ? `rae-prow-${current.row.id}` : undefined}>
@@ -305,17 +332,19 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
             key={r.id}
             id={`rae-prow-${r.id}`}
             className="rae-pview__row"
+            data-section={r.section || undefined}
+            data-two={(!!r.kicker && !r.section) || undefined}
             role="treeitem"
             aria-level={f.level}
             aria-setsize={f.size}
             aria-posinset={f.pos}
             aria-expanded={r.children?.length ? isOpen(r) : undefined}
             aria-selected={i === focusIndex}
-            aria-label={r.description ? `${r.label}, ${r.description}` : r.label}
+            aria-label={[r.kicker, r.label].filter(Boolean).join(" ") + (r.description ? `, ${r.description}` : "") + (r.section && r.badge ? `, ${r.badge}` : "")}
             data-focused={i === focusIndex || undefined}
             data-shown={(tabs && shown === r.id) || undefined}
             data-row={r.id}
-            style={{ paddingLeft: 6 + (f.level - 1) * 12 }}
+            style={{ paddingLeft: r.section ? 6 : 6 + (f.level - (f.parent && rows.some((x) => x.id === f.parent && x.section) ? 2 : 1)) * 12 + (r.kicker ? 6 : 0) }}
             onClick={() => {
               setFocused(r.id);
               activate(r, "click");
@@ -326,33 +355,34 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
               setMenu({ at: { x: e.clientX, y: e.clientY }, row: r });
             }}
           >
-            <span className="rae-pview__chev" data-open={(r.children?.length && isOpen(r)) || undefined}>
-              {r.children?.length ? <IconChevronRight size={12} /> : null}
-            </span>
-            <PluginIcon name={r.icon} tone={r.tone} />
-            <span className="rae-pview__label">{r.label}</span>
-            {r.description && <span className="rae-pview__desc">{r.description}</span>}
-            <span className="rae-pview__spacer" />
-            {r.actions.length > 0 && (
-              <span className="rae-pview__actions">
-                {r.actions.map((a) => (
-                  <ActionIconButton
-                    key={a}
-                    label={title(a)}
-                    icon={<CommandIcon name={icons[a]} size={12} fallback={<span>{title(a).slice(0, 1)}</span>} />}
-                    size="2xs"
-                    color="fg.subtle"
-                    tabIndex={-1}
-                    tooltip="native"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      runViewAction(viewKey, a, r.id);
-                    }}
-                  />
-                ))}
-              </span>
+            {r.kicker && !r.section ? (
+              // two lines: the key and the status (in the icon's colour), then the title (design B, Bart 2026-12-15)
+              <>
+                <span className="rae-pview__line">
+                  <PluginIcon name={r.icon} tone={r.tone} size={12} />
+                  <span className="rae-pview__kicker">{r.kicker}</span>
+                  {r.description && (
+                    <span className="rae-pview__status" style={{ color: TONE_COLOR[r.tone ?? "default"] }}>
+                      · {r.description}
+                    </span>
+                  )}
+                  <span className="rae-pview__spacer" />
+                  {rowTail(r)}
+                </span>
+                <span className="rae-pview__title2">{r.label}</span>
+              </>
+            ) : (
+              <>
+                <span className="rae-pview__chev" data-open={(r.children?.length && isOpen(r)) || undefined}>
+                  {r.children?.length ? <IconChevronRight size={12} /> : null}
+                </span>
+                {!r.section && <PluginIcon name={r.icon} tone={r.tone} />}
+                <span className="rae-pview__label">{r.label}</span>
+                {r.description && <span className="rae-pview__desc">{r.description}</span>}
+                <span className="rae-pview__spacer" />
+                {rowTail(r)}
+              </>
             )}
-            {r.badge && <span className="rae-pview__desc">{r.badge}</span>}
           </div>
         );
       })}

@@ -156,6 +156,49 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
     io.observe(el);
     return () => io.disconnect();
   }, [loaded]);
+  const renderSection = (s: Detail["sections"][number]) => (
+    <div key={s.title} className="rae-pdoc__section">
+      <h2>
+        <Eyebrow>
+          {s.title}
+          {/* a section that is only its link ("Comments in Jira": the comments couldn't be loaded) has no count */}
+          {(s.rows ?? s.comments ?? []).length || !s.more ? ` · ${(s.rows ?? s.comments ?? []).length}` : ""}
+        </Eyebrow>
+      </h2>
+      {s.rows && (
+        <div className="rae-pview__tree rae-pdoc__rows" role="list">
+          {s.rows.map((r) => (
+            <div key={r.id} role="listitem" className="rae-pview__row" tabIndex={0} onClick={() => openTicket(viewKey, { row: r.id, title: r.label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}) })} onKeyDown={(e) => e.key === "Enter" && openTicket(viewKey, { row: r.id, title: r.label })}>
+              <PluginIcon name={r.icon} tone={r.tone} />
+              <span className="rae-pview__label">{r.label}</span>
+              {r.description && <span className="rae-pview__desc">{r.description}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      {s.comments?.map((c, i) => (
+        <div key={i} className="rae-pdoc__comment">
+          <h3 className="rae-pdoc__author">
+            <IconUser size={13} /> <strong>{c.author}</strong>
+            {c.time && (
+              <span className="rae-pdoc__muted" title={new Date(c.time).toLocaleString()}>
+                · {relTime(c.time)}
+              </span>
+            )}
+          </h3>
+          <Markdown text={c.body} links={links} />
+        </div>
+      ))}
+      {s.more && (
+        <a className="rae-pdoc__link" href={s.more.url} title={s.more.url} onClick={(e) => (e.preventDefault(), openInBrowser(s.more!.url))}>
+          {s.more.label} <IconOpen size={12} />
+        </a>
+      )}
+    </div>
+  );
+  // ticket lists go beside the description (when there's room); comments and links stay under it
+  const asideSections = doc?.sections.filter((s) => s.rows && !s.comments) ?? [];
+  const mainSections = doc?.sections.filter((s) => !(s.rows && !s.comments)) ?? [];
   const crumbs = [m.name, ...(doc?.crumbs ?? [])].join(" › ");
   const pinned = (doc?.fields ?? []).filter((f) => f.pin);
   const action = (a: string) => runViewAction(viewKey, a, tab.row);
@@ -273,52 +316,19 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                   </span>
                 </div>
               ) : null}
-              <div className="rae-pdoc__section">
-                <h2>
-                  <Eyebrow>Description</Eyebrow>
-                </h2>
-                {doc.body ? <Markdown text={doc.body} links={links} /> : <p className="rae-pdoc__muted">No description.</p>}
-              </div>
-              {doc.sections.map((s) => (
-                <div key={s.title} className="rae-pdoc__section">
-                  <h2>
-                    <Eyebrow>
-                      {s.title}
-                      {/* a section that is only its link ("Comments in Jira": the comments couldn't be loaded) has no count */}
-                      {(s.rows ?? s.comments ?? []).length || !s.more ? ` · ${(s.rows ?? s.comments ?? []).length}` : ""}
-                    </Eyebrow>
-                  </h2>
-                  {s.rows && (
-                    <div className="rae-pview__tree" role="list">
-                      {s.rows.map((r) => (
-                        <div key={r.id} role="listitem" className="rae-pview__row" tabIndex={0} onClick={() => openTicket(viewKey, { row: r.id, title: r.label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}) })} onKeyDown={(e) => e.key === "Enter" && openTicket(viewKey, { row: r.id, title: r.label })}>
-                          <PluginIcon name={r.icon} tone={r.tone} />
-                          <span className="rae-pview__label">{r.label}</span>
-                          {r.description && <span className="rae-pview__desc">{r.description}</span>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {s.comments?.map((c, i) => (
-                    <div key={i} className="rae-pdoc__comment">
-                      <h3 className="rae-pdoc__author">
-                        <IconUser size={13} /> <strong>{c.author}</strong>
-                        {c.time && (
-                          <span className="rae-pdoc__muted" title={new Date(c.time).toLocaleString()}>
-                            · {relTime(c.time)}
-                          </span>
-                        )}
-                      </h3>
-                      <Markdown text={c.body} links={links} />
-                    </div>
-                  ))}
-                  {s.more && (
-                    <a className="rae-pdoc__link" href={s.more.url} title={s.more.url} onClick={(e) => (e.preventDefault(), openInBrowser(s.more!.url))}>
-                      {s.more.label} <IconOpen size={12} />
-                    </a>
-                  )}
+              {/* ticket lists (Sub-tasks, linked issues) beside the description when there is room, under it when not */}
+              <div className="rae-pdoc__grid">
+                <div className="rae-pdoc__main">
+                  <div className="rae-pdoc__section">
+                    <h2>
+                      <Eyebrow>Description</Eyebrow>
+                    </h2>
+                    {doc.body ? <Markdown text={doc.body} links={links} /> : <p className="rae-pdoc__muted">No description.</p>}
+                  </div>
                 </div>
-              ))}
+                {asideSections.length > 0 && <aside className="rae-pdoc__aside">{asideSections.map(renderSection)}</aside>}
+                {mainSections.length > 0 && <div className="rae-pdoc__rest">{mainSections.map(renderSection)}</div>}
+              </div>
             </>
           )}
         </article>

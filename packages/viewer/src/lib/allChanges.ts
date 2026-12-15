@@ -7,7 +7,7 @@ import type { ChangedElement, RemovedDeclaration } from "./changedElements.ts";
  * Forward through it, the order "next change" walks, and the render tree's shared layouts. Pure.
  */
 
-export type ChangesViewKind = "diagram" | "render" | "calls" | "code";
+export type ChangesViewKind = "diagram" | "render" | "calls" | "code" | "preview";
 
 /** What the window is about: every change, one file, one declaration, or one the change removed. */
 export type ChangesScope = { kind: "all" } | { kind: "file"; path: string } | { kind: "el"; id: string; path: string } | { kind: "gone"; path: string; name: string; line: number };

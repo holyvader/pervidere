@@ -274,3 +274,17 @@ span.rae-allch__crumb:hover { text-decoration: none; }
 .rae-allch__submit, .rae-allch__claude { display: flex; flex-direction: column; gap: 6px; }
 .rae-allch__claude { border-top: 1px solid var(--chakra-colors-border-muted); padding-top: 10px; }
 .rae-allch__select { font: inherit; font-size: calc(11.5px * var(--rae-text-scale, 1)); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-panel); color: var(--chakra-colors-fg); }
+
+/* All changes → Live preview (ComparePreview.tsx): this branch, or your app beside it */
+.rae-cpreview { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.rae-cpreview__head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; }
+.rae-cpreview__panes { flex: 1; min-height: 0; display: flex; }
+.rae-cpreview__pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; position: relative; }
+.rae-cpreview__pane + .rae-cpreview__pane { border-left: 1px solid var(--chakra-colors-border-emphasized); }
+.rae-cpreview__pane > .rae-preview { flex: 1; min-width: 0; }
+.rae-cpreview__card { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; }
+.rae-cpreview__card p { display: inline-flex; align-items: center; gap: 8px; }
+.rae-cpreview__line { font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-cpreview[data-sides="both"] .rae-cpreview__pane:first-child .rae-preview__branch { color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-muted); }
+.rae-cpreview .rae-preview__branch { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.rae-cpreview .rae-preview__branch { display: inline-block; line-height: 22px; }

@@ -129,3 +129,7 @@ export function refreshComparison() {
   const c = useCompareDialog.getState().comparison;
   if (c) void openCompare(c.dir, c.request);
 }
+
+/** Opens the top bar's Compare list (the palette's command). */
+export const OPEN_COMPARE_EVENT = "rae:open-compare";
+export const openCompareList = () => window.dispatchEvent(new Event(OPEN_COMPARE_EVENT));

@@ -3,7 +3,7 @@ import { ActionIconButton, Box, BrandMark, Flex, Kbd, Spinner, Text, textPx, Too
 import { FolderSwitcher } from "./FolderSwitcher.tsx";
 import { ProjectTabs } from "./ProjectTabs.tsx";
 import { useOpenProjects } from "../lib/openProjects.ts";
-import { GitControls } from "./git/GitControls.tsx";
+import { CompareButton, GitControls } from "./git/GitControls.tsx";
 import { IconAgent, IconSearch } from "@rae/design-system/icons";
 import { openPalette } from "../lib/codeEditor.ts";
 import { MOD } from "../lib/views.tsx";
@@ -60,6 +60,7 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
       {hasProject && <CommandCenter />}
 
       <Flex flex="1 0 auto" justify="flex-end" align="center" gap="2">
+        <CompareButton />
         <ToolGroup>
           <AgentButton />
         </ToolGroup>

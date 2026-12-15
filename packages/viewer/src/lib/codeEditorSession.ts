@@ -4,7 +4,7 @@ import { openSearchPanel } from "@codemirror/search";
 import { type EditorState, type Text, Transaction } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import { type CodeHover, fetchCompletionDetail, fetchCompletions, fetchHover, fetchProblems, fetchSignature, searchInFiles } from "./api.ts";
-import { isStyleFile } from "./codeFiles.ts";
+import { hasCodeLanguage, isStyleFile } from "./codeFiles.ts";
 import { type CssVariable, cssVariablesIn } from "./cssValues.ts";
 import {
   checkerAnswers,
@@ -155,7 +155,8 @@ export async function saveCurrent(): Promise<void> {
   if (!c || !f || !b) return;
   const { dirty, conflict } = useCodeEditor.getState();
   if (!dirty[f.file] && conflict !== f.file) return;
-  if (formatOnSave()) await reformatCurrent(true);
+  // (a plain-text file, `.gitignore` or YAML, is saved as typed: no formatter runs on it)
+  if (formatOnSave() && hasCodeLanguage(f.file)) await reformatCurrent(true);
   if (session.current?.view !== c.view) return;
   const doc = c.view.state.doc;
   const text = doc.toString();

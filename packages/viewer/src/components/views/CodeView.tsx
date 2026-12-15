@@ -44,9 +44,10 @@ import {
 import { changeOf, isComparison, sourceOf } from "../../lib/diff.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
-import { editsAsCode, isMarkdownFile, opensInCode } from "../../lib/codeFiles.ts";
+import { isMarkdownFile, isRasterImage, isSvgFile, opensInCode } from "../../lib/codeFiles.ts";
 import { markdownModeOf, type MarkdownMode, setMarkdownMode, useMarkdownMode } from "../../lib/markdownPreview.ts";
 import { MarkdownPreview } from "./MarkdownPreview.tsx";
+import { ImagePreview, SvgPreview } from "./ImagePreview.tsx";
 import { useExplorer } from "../../store.ts";
 import { findInCurrent, saveCurrent } from "../../lib/codeEditorSession.ts";
 import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
@@ -226,7 +227,9 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   const exact = checkerAnswers(snapshot);
   // a Markdown file: its source, the preview, or both
   const mdByFile = useMarkdownMode((s) => s.byFile);
-  const mdMode = active && isMarkdownFile(active) ? markdownModeOf(mdByFile, active) : undefined;
+  // (an SVG too: its picture beside its text; another image is shown as its picture alone)
+  const mdMode = active && (isMarkdownFile(active) || isSvgFile(active)) ? markdownModeOf(mdByFile, active) : undefined;
+  const picture = !!active && isRasterImage(active);
   return (
     <section className="rae-codev__group-pane" data-focused={(split && focused) || undefined} aria-label={split ? `${side === "left" ? "Left" : "Right"} editor group` : undefined} onMouseDownCapture={here} onFocusCapture={here}>
       <ViewStrip
@@ -289,19 +292,22 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             </span>
             <ContextMenu at={pathMenu ?? null} onClose={() => setPathMenu(undefined)} title={active} entries={pathMenu ? pathMenuEntries(snapshot, active) : []} />
             {!exact && <ReadOnlyBadge why={readOnlyWhy(snapshot, source.label)} />}
-            {exact && !editsAsCode(active) && <ReadOnlyBadge why={NO_LANGUAGE} />}
             <ProblemsCount file={active} />
-            <DiffTools snapshot={snapshot} file={active} />
+            {!picture && <DiffTools snapshot={snapshot} file={active} />}
             {dirty[active] && <span className="rae-codev__unsaved">unsaved · {MOD}S</span>}
             {mdMode && (
               <span className="rae-codev__mdmode">
-                <SegmentedControl label="Markdown view" compact value={mdMode} options={MARKDOWN_MODES} onValueChange={(v) => setMarkdownMode(active, v as MarkdownMode)} />
+                <SegmentedControl label={isSvgFile(active) ? "SVG view" : "Markdown view"} compact value={mdMode} options={MARKDOWN_MODES} onValueChange={(v) => setMarkdownMode(active, v as MarkdownMode)} />
               </span>
             )}
           </div>
           <div className="rae-codev__scroll" data-md={mdMode}>
-            <Editor snapshot={snapshot} file={active} rev={rev} side={side} focused={focused} />
-            {mdMode && mdMode !== "code" && <MarkdownPreview file={active} root={snapshot.rootDir} sha={sourceOf(snapshot).sha} />}
+            {picture ? (
+              <ImagePreview root={snapshot.rootDir} file={active} sha={sourceOf(snapshot).sha} version={snapshot} />
+            ) : (
+              <Editor snapshot={snapshot} file={active} rev={rev} side={side} focused={focused} />
+            )}
+            {mdMode && mdMode !== "code" && (isSvgFile(active) ? <SvgPreview file={active} /> : <MarkdownPreview file={active} root={snapshot.rootDir} sha={sourceOf(snapshot).sha} />)}
           </div>
         </>
       )}
@@ -310,18 +316,12 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   );
 }
 
-/** A Markdown file's views: its source, both side by side, or the rendered page alone. */
+/** A Markdown or SVG file's views: its source, both side by side, or the rendered page / picture alone. */
 const MARKDOWN_MODES: SegmentOption[] = [
   { value: "code", label: "Code", icon: <IconCode size={13} />, title: "The Markdown source" },
   { value: "split", label: "Split", icon: <IconSplit size={13} />, title: "Source and preview side by side" },
   { value: "preview", label: "Preview", icon: <IconPreview size={13} />, title: "The rendered page alone" },
 ];
-
-/** Why a file the Code view has no language for (a README, `.gitignore`, YAML) is shown read only. */
-const NO_LANGUAGE: ReadOnlyWhy = {
-  why: "The Code view has no language for this kind of file: it's shown as plain text, read only.",
-  fix: "To edit it, add a plugin with a language for it (Settings → Plugins), or use another editor.",
-};
 
 /** Why a snapshot's files can't be edited, and how to get to ones that can. */
 function readOnlyWhy(s: Snapshot, label: string): ReadOnlyWhy {

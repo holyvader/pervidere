@@ -9,6 +9,7 @@ import { type Detail, type DetailAttachment, type DetailField, docKey, type DocS
 import { useExplorer } from "../../store.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
 import { FieldsSkeleton, TicketSkeleton } from "./PluginSkeleton.tsx";
+import { STATUS_CHIP_COLOR } from "./toneColor.ts";
 import { hostOf, openInBrowser, relTime } from "../../lib/pluginLinks.ts";
 import "../views/views.css";
 import "../views/markdownPreview.css";
@@ -269,7 +270,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
           <div className="rae-pdoc__kicker">
             <span>{kicker}</span>
             {doc?.state && (
-              <TagChip color="kind.module.solid">
+              <TagChip color={STATUS_CHIP_COLOR}>
                 <PluginIcon name={doc.state.icon} tone={doc.state.tone} size={12} /> {doc.state.label}
               </TagChip>
             )}

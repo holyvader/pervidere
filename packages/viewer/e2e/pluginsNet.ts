@@ -732,6 +732,53 @@ async function jiraSection() {
     const order = await space().locator(".rae-pdoc__grid > .rae-pdoc__section").evaluateAll((els) => els.map((e) => [e.textContent!.trim().slice(0, 12).toLowerCase(), getComputedStyle(e).borderTopWidth]));
     check(order[0]![0]!.startsWith("description") && order[1]![0]!.startsWith("attachments") && order[2]![0]!.startsWith("sub-tasks") && order.slice(1).every((o) => o[1] === "1px") && !(await space().locator(".rae-pdoc__aside").count()), `design D: Attachments, then Sub-tasks under the description, each after a divider (${order.map((o) => o.join(" ")).join(" | ")})`);
   }
+  // themes restyle the plugin views (Bart 2026-12-15): a custom theme's issue colours reach link badges,
+  // the header band, the status badge and the pills; unset ones keep the default look
+  {
+    const pill = space().locator('.rae-pdoc__md a[data-plugin-link]').first();
+    const band = space().locator("header.rae-pdoc__band");
+    const urgent = band.locator('.rae-pdoc__badge[data-tone="danger"]').first();
+    const look = async () => ({
+      link: await pill.evaluate((e) => getComputedStyle(e).color),
+      band: await band.evaluate((e) => getComputedStyle(e).borderImageSource),
+      urgent: await urgent.evaluate((e) => getComputedStyle(e).color),
+    });
+    const before = await look();
+    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Appearance"));
+    await dialog().getByRole("button", { name: /New theme/ }).click();
+    const set = async (label: string, hex: string) => {
+      const input = dialog().getByRole("textbox", { name: label, exact: true });
+      await input.fill(hex);
+      await input.press("Enter");
+    };
+    check((await dialog().getByRole("img", { name: "Issue tracker sample" }).count()) === 1 && (await dialog().getByText("Issue trackers", { exact: true }).count()) === 1, "themes: the editor has an Issue trackers group and a sample");
+    await set("Link badges", "#1f9d8b");
+    await set("Ticket header", "#203040");
+    await set("Urgent & blocked", "#ff5577");
+    await set("Status badge", "#c9a227");
+    const sample = await dialog().locator(".rae-theme-issue a[data-plugin-link]").evaluate((e) => getComputedStyle(e).color);
+    await dialog().locator(".rae-theme-issue").scrollIntoViewIfNeeded();
+    await shot("theme-editor");
+    await page.waitForTimeout(600);
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    const after = await look();
+    check(after.link !== before.link && after.link === sample, `themes: the link badge takes the theme's colour, as in the editor's sample (${before.link} → ${after.link})`);
+    check(after.band.includes("rgb(32, 48, 64)"), `themes: the ticket header band is the theme's (${after.band.slice(0, 60)})`);
+    check(after.urgent !== before.urgent, `themes: the urgent pill follows the theme (${before.urgent} → ${after.urgent})`);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rae.customThemes") ?? "[]").at(-1)?.colors ?? {});
+    check(stored.issueLink === "#1f9d8b" && stored.issueHeader === "#203040" && !("issueDone" in stored), "themes: stored with the theme; unset ones stay unset");
+    await shot("jira-themed");
+    // back to the default theme for the rest
+    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Appearance"));
+    // Settings opens on the theme still being edited: Done goes back to the tiles
+    const done = dialog().getByRole("button", { name: "Done", exact: true });
+    if (await done.isVisible().catch(() => false)) await done.click();
+    await dialog().getByRole("radio", { name: "Graphite", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    check(JSON.stringify(await look()) === JSON.stringify(before), "themes: back on Graphite, the default look returns");
+  }
   // the epic is a link that opens it in a new ticket tab here, not in the browser (owner feedback)
   const opened0 = (await page.evaluate(() => (window as any).__opened as string[])).length;
   const epicLink = space().locator(".rae-pdoc__fields").getByRole("link", { name: "ACME-90 Sign-in rework" });

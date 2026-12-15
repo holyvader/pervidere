@@ -36,12 +36,36 @@ export interface ThemeColors {
   string: string;
   punctuation: string;
   comment: string;
+  /**
+   * Issue trackers (the built-in Jira and Linear plugins, and any plugin view): optional, so themes
+   * made before them, and the built-ins, keep the look they had (`ISSUE_DEFAULTS`).
+   */
+  /** Link badges in a ticket's description and comments. */
+  issueLink?: string;
+  /** The band behind a ticket's title and fields. */
+  issueHeader?: string;
+  /** The status badge next to a ticket's key. */
+  issueStatus?: string;
+  /** Done: status icons and green pills. */
+  issueDone?: string;
+  /** In progress: status icons and amber pills (e.g. a high priority). */
+  issueActive?: string;
+  /** Urgent / blocked: status icons and red pills. */
+  issueUrgent?: string;
+  /** To do: neutral status icons and plain pills. */
+  issueTodo?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
 
-/** What each seed is called in the theme editor, in two groups. */
-export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: "Interface" | "Code" }[] = [
+/** The optional seeds for issue trackers (a theme without one keeps the default look). */
+export const ISSUE_COLOR_KEYS = ["issueLink", "issueHeader", "issueStatus", "issueDone", "issueActive", "issueUrgent", "issueTodo"] as const satisfies readonly (keyof ThemeColors)[];
+export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
+
+export type ThemeColorGroup = "Interface" | "Code" | "Issue trackers";
+
+/** What each seed is called in the theme editor, in three groups. */
+export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
   { key: "background", label: "Panels", group: "Interface" },
   { key: "sidebar", label: "Toolbar & tab strips", group: "Interface" },
   { key: "text", label: "Text", group: "Interface" },
@@ -54,7 +78,59 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "string", label: "Strings & numbers", group: "Code" },
   { key: "punctuation", label: "Punctuation", group: "Code" },
   { key: "comment", label: "Comments", group: "Code" },
+  { key: "issueLink", label: "Link badges", group: "Issue trackers" },
+  { key: "issueHeader", label: "Ticket header", group: "Issue trackers" },
+  { key: "issueStatus", label: "Status badge", group: "Issue trackers" },
+  { key: "issueTodo", label: "To do", group: "Issue trackers" },
+  { key: "issueActive", label: "In progress & high", group: "Issue trackers" },
+  { key: "issueDone", label: "Done & low", group: "Issue trackers" },
+  { key: "issueUrgent", label: "Urgent & blocked", group: "Issue trackers" },
 ];
+
+/**
+ * What an issue seed looks like when a theme doesn't set it: the colours the plugin views use
+ * by default (Chakra's pink / green / orange / red text shades, the neutral chip, a tinted band).
+ */
+export function issueDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact">): Record<IssueColorKey, string> {
+  const dark = theme.mode === "dark";
+  const t = themeTokens({ mode: theme.mode, colors: theme.colors });
+  return {
+    issueLink: dark ? "#f9a8d4" : "#a41752",
+    issueHeader: mix(t["bg.muted"]!, theme.colors.background, 0.35),
+    issueStatus: dark ? "#aeb1b8" : "#6f6c66",
+    issueTodo: t["fg.muted"]!,
+    issueActive: dark ? "#fdba74" : "#92310a",
+    issueDone: dark ? "#86efac" : "#116932",
+    issueUrgent: dark ? "#fca5a5" : "#991919",
+  };
+}
+
+/** `issueDone` → `done`: the token group (`issue.done.fg` …) a seed writes. */
+const ISSUE_TOKEN: Record<IssueColorKey, string> = { issueLink: "link", issueHeader: "header", issueStatus: "status", issueDone: "done", issueActive: "active", issueUrgent: "urgent", issueTodo: "todo" };
+
+/**
+ * The issue tokens a theme sets (only for the seeds it has; the plugin views' CSS falls back to
+ * the defaults): a pill's text (readable on the panel), its fill and its outline; the header band
+ * and the status chip take the seed as is.
+ */
+export function issueTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<string, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const out: Record<string, string> = {};
+  for (const k of ISSUE_COLOR_KEYS) {
+    const seed = c[k];
+    if (!seed) continue;
+    const name = ISSUE_TOKEN[k];
+    if (k === "issueHeader" || k === "issueStatus") {
+      out[`issue.${name}`] = seed;
+      continue;
+    }
+    out[`issue.${name}.fg`] = ensureContrast(seed, c.background, 4.5, c.text);
+    out[`issue.${name}.subtle`] = mix(c.background, seed, dark ? 0.2 : 0.12);
+    out[`issue.${name}.muted`] = mix(c.background, seed, dark ? 0.38 : 0.3);
+  }
+  return out;
+}
 
 export interface AppTheme {
   id: string;
@@ -203,20 +279,22 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries(themeTokens(theme)).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */
 export function themeWarnings(colors: ThemeColors): string[] {
   const out: string[] = [];
   const check = (fgKey: keyof ThemeColors, bgKey: keyof ThemeColors, min: number, what: string) => {
-    const r = contrast(colors[fgKey], colors[bgKey]);
+    const r = contrast(colors[fgKey]!, colors[bgKey]!);
     if (r < min) out.push(`${what}: ${r.toFixed(1)} : 1 (needs ${min})`);
   };
   check("text", "background", 4.5, "Text on panels");
   check("text", "sidebar", 4.5, "Text on the toolbar");
   for (const k of ["keyword", "type", "name", "string"] as const) check(k, "code", 4.5, `${THEME_COLOR_FIELDS.find((f) => f.key === k)!.label} on code`);
   check("comment", "code", 3, "Comments on code");
+  // a pill's text is moved until it reads, but a band too close to the text can't be fixed for it
+  if (colors.issueHeader) check("text", "issueHeader", 4.5, "Text on the ticket header");
   return out;
 }
 
@@ -262,6 +340,10 @@ export function toAppTheme(v: unknown, id?: string): AppTheme | undefined {
     const value = colors[k];
     if (!isString(value) || !isHex(value)) return undefined;
     out[k] = normalizeHex(value);
+  }
+  for (const k of ISSUE_COLOR_KEYS) {
+    const value = colors[k];
+    if (isString(value) && isHex(value)) out[k] = normalizeHex(value);
   }
   const label = isString(o.label) && o.label.trim() ? o.label.trim().slice(0, 40) : "Custom theme";
   const mode: ThemeMode = o.mode === "light" || o.mode === "dark" ? o.mode : isDark(out.background) ? "dark" : "light";
@@ -381,6 +463,11 @@ export function parseThemeFile(text: string): { theme: AppTheme; filled: string[
   const base = baseFor(mode).colors;
   const filled = THEME_COLOR_KEYS.filter((k) => !solidHex(given[k]));
   const colors = Object.fromEntries(THEME_COLOR_KEYS.map((k) => [k, solidHex(given[k]) ?? base[k]])) as unknown as ThemeColors;
+  // issue colours are optional: kept when given, left to the defaults when not
+  for (const k of ISSUE_COLOR_KEYS) {
+    const hex = solidHex(given[k]);
+    if (hex) colors[k] = hex;
+  }
   return { theme: toAppTheme({ ...(v as object), mode, colors }, newThemeId())!, filled };
 }
 

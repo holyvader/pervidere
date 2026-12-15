@@ -137,3 +137,15 @@ describe("project images as bytes (the Markdown preview's relative images)", () 
     expect((await raw(repo, "public/logo.png", "HEAD")).status).toBe(400);
   });
 });
+
+describe("any project file saves as text", () => {
+  test("a dotfile or YAML is written; git's own store never", async () => {
+    const { readFileSync } = await import("node:fs");
+    const r = await codeRequest("save", new URLSearchParams(), "POST", { path: plain, file: ".gitignore", text: "dist\n" });
+    expect(r.status).toBe(200);
+    expect(readFileSync(join(plain, ".gitignore"), "utf8")).toBe("dist\n");
+    expect((await codeRequest("save", new URLSearchParams(), "POST", { path: plain, file: "docker-compose.yaml", text: "services: {}\n" })).status).toBe(200);
+    expect((await codeRequest("save", new URLSearchParams(), "POST", { path: repo, file: ".git/config", text: "x" })).status).toBe(403);
+    expect((await codeRequest("buffer", new URLSearchParams(), "POST", { path: repo, file: ".ssh/id_rsa", text: "x" })).status).toBe(403);
+  });
+});

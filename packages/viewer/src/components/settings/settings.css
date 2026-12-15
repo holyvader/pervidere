@@ -34,3 +34,12 @@
 .rae-theme-note__close:hover { color: var(--chakra-colors-fg); }
 .rae-theme-note__close:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); border-radius: 3px; }
 .rae-theme-tile__plugin { display: block; font-size: calc(11px * var(--rae-text-scale, 1)); }
+
+/* the theme editor's issue tracker sample (plugin-view classes, clipped to the box) */
+.rae-theme-issue { margin-top: 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
+.rae-theme-issue .rae-theme-issue__band { margin: 0; padding: 10px 12px 12px; }
+.rae-theme-issue__title { margin: 4px 0 8px; font-size: calc(13.5px * var(--rae-text-scale, 1)); font-weight: 600; }
+.rae-theme-issue__pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.rae-theme-issue .rae-theme-issue__body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: calc(12.5px * var(--rae-text-scale, 1)); }
+.rae-theme-issue__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--chakra-colors-fg-muted); }
+.rae-theme-issue__row > span { display: inline-flex; align-items: center; gap: 4px; }

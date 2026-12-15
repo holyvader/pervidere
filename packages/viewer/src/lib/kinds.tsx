@@ -3,6 +3,7 @@ import {
   IconComponent,
   IconExternal,
   IconFile,
+  IconImage,
   IconFunction,
   IconHook,
   IconJsonFile,
@@ -13,13 +14,14 @@ import {
   IconType,
   type Icon,
 } from "@rae/design-system/icons";
-import { isJsonFile, isScriptFile, isStyleFile } from "./codeFiles.ts";
+import { isJsonFile, isRasterImage, isScriptFile, isStyleFile, isSvgFile } from "./codeFiles.ts";
 
 /** A file the scan didn't model (a plain file-tree row): a script, JSON or stylesheet by its own icon, anything else a page. */
 export function plainFileIcon(file: string): Icon {
   if (isJsonFile(file)) return IconJsonFile;
   if (isStyleFile(file)) return IconStyleFile;
   if (isScriptFile(file)) return IconModule;
+  if (isRasterImage(file) || isSvgFile(file)) return IconImage;
   return IconFile;
 }
 

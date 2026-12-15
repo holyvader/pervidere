@@ -12,6 +12,11 @@ import {
   getAppTheme,
   flushThemeEdits,
   isDark,
+  issueDefaults,
+  type IssueColorKey,
+  type ThemeColors,
+  ISSUE_COLOR_KEYS,
+  TagChip,
   parseThemeFile,
   saveCustomTheme,
   setAppTheme,
@@ -26,6 +31,9 @@ import {
 import { IconCopy, IconDownload, IconEdit, IconPlus, IconTrash, IconUpload } from "@rae/design-system/icons";
 import { useEffect, useRef, useState } from "react";
 import { EditorPreview } from "./EditorColours.tsx";
+import { PluginIcon } from "../plugins/pluginIcon.tsx";
+import { STATUS_CHIP_COLOR } from "../plugins/toneColor.ts";
+import "../plugins/pluginView.css";
 import { useExplorer } from "../../store.ts";
 import "./settings.css";
 
@@ -55,6 +63,55 @@ function ThemeSwatch({ theme }: { theme: AppTheme }) {
             <i style={{ background: c.comment, width: 26, opacity: 0.8 }} />
           </span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A ticket drawn small with the real plugin-view classes, so it shows the issue colours the theme
+ * in use (or the one being edited) sets: header band, status badge, priority pills, status icons,
+ * a link badge.
+ */
+function IssueSample() {
+  return (
+    <div className="rae-theme-issue" aria-label="Issue tracker sample" role="img">
+      <header className="rae-pdoc__band rae-theme-issue__band">
+        <div className="rae-pdoc__kicker">
+          <span>ABC-42</span>
+          <TagChip color={STATUS_CHIP_COLOR}>
+            <PluginIcon name="issues" tone="warning" size={12} /> In Progress
+          </TagChip>
+        </div>
+        <div className="rae-theme-issue__title">Checkout total is off by one cent</div>
+        <div className="rae-theme-issue__pills">
+          <span className="rae-pdoc__badge" data-tone="danger">Urgent</span>
+          <span className="rae-pdoc__badge" data-tone="warning">High</span>
+          <span className="rae-pdoc__badge" data-tone="success">Low</span>
+          <span className="rae-pdoc__badge" data-tone="default">Medium</span>
+        </div>
+      </header>
+      <div className="rae-pdoc__md rae-theme-issue__body">
+        <span className="rae-theme-issue__row">
+          {(
+            [
+              ["circle", "default", "To do"],
+              ["issues", "warning", "Doing"],
+              ["check", "success", "Done"],
+              ["error", "danger", "Blocked"],
+            ] as const
+          ).map(([icon, tone, label]) => (
+            <span key={label}>
+              <PluginIcon name={icon} tone={tone} size={12} /> {label}
+            </span>
+          ))}
+        </span>
+        <span>
+          See{" "}
+          <a data-plugin-link href="#" onClick={(e) => e.preventDefault()} tabIndex={-1}>
+            the design doc
+          </a>
+        </span>
       </div>
     </div>
   );
@@ -273,19 +330,49 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
       </Flex>
       <Flex gap="6" align="flex-start" wrap="wrap">
         <Box flex="1 1 250px" minW="0">
-          {(["Interface", "Code"] as const).map((group) => (
+          {(["Interface", "Code", "Issue trackers"] as const).map((group) => (
             <Box key={group} mt="2">
               <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
                 {group}
               </Text>
-              {THEME_COLOR_FIELDS.filter((f) => f.group === group).map((f) => (
-                <Flex key={f.key} align="center" gap="4" minH="34px">
-                  <Text flex="1" minW="0">
-                    {f.label}
-                  </Text>
-                  <ColorField label={f.label} value={theme.colors[f.key]} onValueChange={(hex) => update({ colors: { ...theme.colors, [f.key]: hex } })} />
-                </Flex>
-              ))}
+              {group === "Issue trackers" && (
+                <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
+                  Jira, Linear and other plugin ticket views. Unset colours keep the default look.
+                </Text>
+              )}
+              {THEME_COLOR_FIELDS.filter((f) => f.group === group).map((f) => {
+                const issue = (ISSUE_COLOR_KEYS as readonly string[]).includes(f.key);
+                const set = theme.colors[f.key] !== undefined;
+                const value = theme.colors[f.key] ?? issueDefaults(theme)[f.key as IssueColorKey];
+                return (
+                  <Flex key={f.key} align="center" gap="4" minH="34px">
+                    <Text flex="1" minW="0">
+                      {f.label}
+                      {issue && !set && (
+                        <Text as="span" ml="1.5" fontSize={textPx(11)} color="fg.subtle">
+                          default
+                        </Text>
+                      )}
+                    </Text>
+                    {issue && set && (
+                      <Button
+                        size="2xs"
+                        variant="ghost"
+                        color="fg.subtle"
+                        aria-label={`Reset ${f.label} to the default`}
+                        onClick={() => {
+                          const colors: Partial<ThemeColors> = { ...theme.colors };
+                          delete colors[f.key];
+                          update({ colors: colors as ThemeColors });
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                    <ColorField label={f.label} value={value} onValueChange={(hex) => update({ colors: { ...theme.colors, [f.key]: hex } })} />
+                  </Flex>
+                );
+              })}
             </Box>
           ))}
         </Box>
@@ -296,6 +383,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           <Box mx="-5">
             <EditorPreview lang="script" appColours />
           </Box>
+          <IssueSample />
           {warnings.length > 0 ? (
             <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize={textPx(11.5)} role="status">
               <Text fontWeight="600" mb="0.5">

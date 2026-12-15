@@ -12,12 +12,17 @@ export const isScriptFile = (file: string) => /\.(?:[mc]?[jt]sx?)$/i.test(file);
 export const isJsonFile = (file: string) => /\.jsonc?$/i.test(file);
 export const isStyleFile = (file: string) => /\.(?:css|scss|sass|less)$/i.test(file);
 export const isMarkdownFile = (file: string) => /\.(?:md|mdx|markdown)$/i.test(file);
+/** An SVG: text (edited as XML) with a picture preview beside it. */
+export const isSvgFile = (file: string) => /\.svg$/i.test(file);
+/** A picture the browser shows (not SVG, which is text): the Code view shows it instead of its bytes. */
+export const isRasterImage = (file: string) => /\.(?:png|jpe?g|gif|webp|avif|ico|bmp)$/i.test(file);
 
 /**
- * Whether the Code view has a language for this file, so it edits it: a script, JSON, a stylesheet,
- * Markdown (with its preview), a plugin language's. Any other file (a README, `.gitignore`, YAML) opens too, as plain text, read only.
+ * Whether the Code view has a language for this file (highlighting, its tools, the project's
+ * formatter): a script, JSON, a stylesheet, Markdown (with its preview), a plugin language's. Any
+ * other text file (`.gitignore`, YAML, `.env`) opens and edits too, as plain text: nothing formats it.
  */
-export const editsAsCode = (file: string) => isScriptFile(file) || isJsonFile(file) || isStyleFile(file) || isMarkdownFile(file) || !!pluginLanguageFor(file);
+export const hasCodeLanguage = (file: string) => isScriptFile(file) || isJsonFile(file) || isStyleFile(file) || isMarkdownFile(file) || !!pluginLanguageFor(file);
 
 /** A tree row that opens in the Code view: code, or a JSON / stylesheet / plugin-language file the project uses (A17: callers memo on the languages' version). */
 export const opensInCode = (n: GraphNode) => hasCode(n) || (!!n.asset && !n.missing && n.kind === "module" && (isJsonFile(n.filePath) || isStyleFile(n.filePath) || !!pluginLanguageFor(n.filePath)));

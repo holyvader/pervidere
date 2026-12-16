@@ -120,7 +120,7 @@ function DetailsNumbers({ node }: { node: GraphNode }) {
       )}
       {src && (
         <div className="rae-covdetails__dim">
-          from {src.snapshot.scope.label} · {ago(src.snapshot.at, now)}
+          {src.snapshot.scope.label.startsWith("from ") ? src.snapshot.scope.label : `from ${src.snapshot.scope.label}`} · {ago(src.snapshot.at, now)}
           {cov.stale || fc?.stale ? " · partly from before your edits" : ""}
         </div>
       )}

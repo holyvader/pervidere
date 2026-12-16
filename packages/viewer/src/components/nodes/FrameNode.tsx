@@ -131,6 +131,8 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
             </div>
             <div className="rae-file__path">{node.filePath.includes("/") ? node.filePath.slice(0, node.filePath.lastIndexOf("/") + 1) : "./"}</div>
           </div>
+          {/* D6: the file's coverage chip right after its name block */}
+          {data.cov && <CovChip state={data.cov.state} text={data.cov.chip} className="rae-cov--card" />}
           {data.review && <ReviewBadge id={element.id} {...data.review} />}
           {data.big && (
             <span className="rae-chip rae-chip--big" title={data.big.title}>

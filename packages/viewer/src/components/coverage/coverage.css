@@ -205,3 +205,4 @@
 .rae-tree__row[data-cov="partial"] { --c: var(--cov-dash-partial); }
 .rae-tree__cov { margin-left: auto; padding-left: 8px; font: calc(10px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
 .rae-tree__cov ~ .rae-tree__note { margin-left: 0; }
+.rae-file__header .rae-cov--card { margin-top: 4px; flex-shrink: 0; }

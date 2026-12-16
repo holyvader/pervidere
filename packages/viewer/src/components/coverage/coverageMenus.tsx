@@ -266,7 +266,7 @@ export function detailsRowMenu(text: string, file: string): MenuEntry[] {
 
 /** A Render tree / Call tree row's own coverage entries (added to the element menu's `own`). */
 export function treeRowCoverageOwn(site: { file: string; line: number } | undefined, label: string, missing: () => void): MenuEntry[] {
-  return [item("cov-go-site", label, () => site && openInCode(site.file, site.line), { icon: <IconCode size={I} />, disabled: !site }), item("cov-missing", "Show what's missing in it", missing)];
+  return [item("cov-go-site", label, () => site && openInCode(site.file, site.line), { icon: <IconCode size={I} />, disabled: !site }), item("cov-missing-in", "Show what's missing in it", missing)];
 }
 
 /** Copy ▸ coverage line (Render / Call tree rows). */

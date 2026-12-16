@@ -154,7 +154,17 @@ export function CoverageBar() {
         <IconCoverage size={14} aria-hidden /> Coverage
       </span>
       <RunPicker />
-      {total ? (
+      {callout ? (
+        // the last coverage run couldn't run (F8): said here first, whatever an older run shows
+        <span className="rae-covbar__note" role="note" aria-label="Coverage can't run" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => calloutMenu(callout))}>
+          Coverage needs <code>{callout.provider}</code>, which isn't installed in <code>{callout.package}</code>.{" "}
+          {callout.install && (
+            <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-bar-copy-command" onClick={() => copyText(callout.install, "the command")}>
+              <IconCopy size={12} /> Copy <code>{callout.install}</code>
+            </button>
+          )}
+        </span>
+      ) : total ? (
         <span className="rae-covbar__totals" data-act="cov-totals">
           <span>
             Statements <b>{pctText(total.statements)}%</b>
@@ -167,10 +177,6 @@ export function CoverageBar() {
           <span>
             Functions <b>{pctText(total.functions)}%</b>
           </span>
-        </span>
-      ) : callout ? (
-        <span className="rae-covbar__note">
-          Coverage needs <code>{callout.provider}</code>, which isn't installed in <code>{callout.package}</code>.
         </span>
       ) : (
         <>

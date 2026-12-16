@@ -25,7 +25,7 @@ export function missingItems(m: Missing): MissingItem[] {
   const runs = lineRanges(m.lines).split(", ").filter(Boolean);
   for (const r of runs) out.push({ key: `l:${r}`, line: Number(r.split("–")[0]), text: r, group: "lines" });
   for (const b of m.branches ?? []) out.push({ key: `b:${b.line}:${b.go.line}:${b.arm}`, line: b.go.line, col: b.go.col, text: `line ${b.line} · ${b.label}`, group: "branches" });
-  for (const f of m.functions) out.push({ key: `f:${f.line}:${f.name}`, line: f.line, col: f.range[1], text: `${f.name} · line ${f.line}`, group: "functions" });
+  for (const f of m.functions) out.push({ key: `f:${f.line}:${f.name}`, line: f.line, col: f.range[1], text: `${/^\(anonymous_\d+\)$/.test(f.name) ? "an anonymous function" : f.name} · line ${f.line}`, group: "functions" });
   return out;
 }
 

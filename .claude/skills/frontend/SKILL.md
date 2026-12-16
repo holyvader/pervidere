@@ -330,6 +330,12 @@ bun packages/server/src/server.ts --port 0 --snapshots $S/store/snapshots --stat
 ```
 Restart the server (a new port) with a fresh browser context to check that state survives a relaunch. Then, after `bun run desktop:build`, open the real app (`open -n …/React App Explorer.app`) and probe its sidecar with curl for anything server-side.
 
+## Tests workspace (lib/tests.ts, lib/testsView.ts, lib/testGutter.ts, components/tests/)
+- Rail item "Tests" (`TreeView "tests"`, a `SpaceView` drawn over the main column and kept mounted, `testsMounted` in App). Side panel (packages, runner chip, filter chips, tree of file → suite → test), workspace (Result / Output tabs, `RunLog` shared with Scripts), the **test bar** on top of Code for a source file whose test file matches (`barMatch`: `__tests__/x.(spec|test).ts`, sibling), and a gutter (`.cm-raeTest`, click runs, failure block widget).
+- Store `useTests` (lib/tests.ts): `loadTests`, `runTests(scope, mode)` (debug: follow the debugger and send breakpoints before the run starts), `stopTests`, events batched every 250 ms (`applyEvents`). Pure helpers and statuses in lib/testsView.ts (unit-tested in test/tests.test.ts). `COVERAGE_READY = false` hides the coverage buttons until stage 2.
+- Menus: components/tests/testsMenu.tsx (rows, packages, detail, frames, output, bar, gutter); the element menu has a Tests group. Keys: testRun ⌃⇧R, testDebug ⌃⇧D (`testKeyOf`); palette commands "Tests: …".
+- e2e: `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/tests.ts` (port 5247) on packages/fixtures/tests-app with `RAE_FAKE_TESTS=1` (a deterministic fake runner; exactly "1"). It holds the right-click steps for the Tests places (the contextMenus fixture has no tests).
+
 ## Run
 - The packaged desktop app serves this viewer from a Bun sidecar with the same `/api/*` endpoints as the Vite plugin; keep both in sync (see the `desktop` skill).
 ```bash

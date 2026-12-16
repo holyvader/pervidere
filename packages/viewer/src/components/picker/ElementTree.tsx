@@ -54,6 +54,8 @@ export interface ElementTreeProps {
   canAdd?: boolean;
   /** Browse mode: a row right-clicked (the file tree's menu), at that point. */
   onRowMenu?: (node: TreeNode, at: { x: number; y: number }) => void;
+  /** Browse mode: a key on a row before the tree's own (the file tree's ⌘C / ⌘V / F2…); true when it was handled. */
+  onRowKey?: (node: TreeNode, e: KeyboardEvent) => boolean;
   /** Shown when there are no rows at all (without a filter). */
   emptyText?: string;
   /**
@@ -93,7 +95,7 @@ function kindOfRow(n: TreeNode, nodes: Record<string, { kind: NodeKind }> | unde
  * The scanned model as a tree under a filter box. ↓ from the box steps into the tree; ↑/↓ move,
  * →/← (or the chevron) open/close, Enter or Space activates the row — folders included.
  */
-export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, section, drawn, selectedId, revealNonce, changesOnly, emptyText, commands, onRowMenu, picked, onPick, canAdd = true }: ElementTreeProps) {
+export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, section, drawn, selectedId, revealNonce, changesOnly, emptyText, commands, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
   const snapshot = useExplorer((s) => s.snapshot);
   const filter = useRelationFilter({ allGroups: true });
   const diffOverlay = useExplorer((s) => s.diffOverlay);
@@ -212,6 +214,11 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
 
   const onRowKey = (e: KeyboardEvent, i: number) => {
     const row = rows[i]!;
+    if (onRowKeyExtra?.(row.node, e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const actions: Record<string, () => void> = {
       ArrowDown: () => focusRow(Math.min(i + 1, rows.length - 1)),
       ArrowUp: () => (i === 0 ? inputRef.current?.focus() : focusRow(i - 1)),

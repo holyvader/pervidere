@@ -140,6 +140,9 @@ export {
   Paperclip as IconAttachment,
   Image as IconImage,
   Quote as IconQuote,
+  FilePlus as IconNewFile,
+  FolderPlus as IconNewFolder,
+  CopyPlus as IconDuplicate,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

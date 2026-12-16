@@ -1,7 +1,10 @@
 import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Panel, PanelBar, Text, textPx } from "@rae/design-system";
 import { IconFilter, IconLocate, IconPanelClose } from "@rae/design-system/icons";
 import { isComparison } from "../lib/diff.ts";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+/** The project's root folder, for the menu off the rows. */
+const ROOT: FileTarget = { path: "", folder: true };
 import { plainFileKey, type TreeNode } from "../graph/tree.ts";
 import { isPluginTreeView, relationFilterOf, TREE_WIDTH, useExplorer } from "../store.ts";
 import { sideViewItem } from "../lib/pluginBridge.ts";
@@ -15,6 +18,9 @@ import { useTreeReveal } from "../lib/treeReveal.ts";
 import { hasCallTree } from "../graph/callTree.ts";
 import { ElementTree } from "./picker/ElementTree.tsx";
 import { routesEntry, treeMenuEntries } from "./treeMenu.tsx";
+import { fileRowKey, plainRowMenu } from "./menus/fileTreeMenu.tsx";
+import { askDelete, canDelete } from "../lib/deleteFile.ts";
+import type { FileTarget } from "../lib/fileOps.ts";
 import { ChangesView } from "./git/ChangesView.tsx";
 import { ExplorerSection } from "./explorer/ExplorerSection.tsx";
 import { Outline } from "./explorer/Outline.tsx";
@@ -82,14 +88,18 @@ export function FileTree() {
     setPicked(new Set());
   }, [picked]);
   // a row's right-click menu (or the panel's own, off the rows: just the routes)
-  const [menu, setMenu] = useState<{ node?: TreeNode; at: { x: number; y: number } } | null>(null);
+  // (off the rows: `place` "files" is the project's root folder, "routes" the routes on the diagram)
+  const [menu, setMenu] = useState<{ node?: TreeNode; place?: "files" | "routes"; at: { x: number; y: number } } | null>(null);
   const onRowMenu = useCallback((node: TreeNode, at: { x: number; y: number }) => setMenu({ node, at }), []);
   const menuEntries = useMemo(() => {
     if (!menu) return [];
     if (menu.node) return treeMenuEntries(menu.node, showChanges);
-    const routes = routesEntry(showChanges);
+    if (menu.place === "files") return plainRowMenu(ROOT);
+    const routes = viewMode === "diagram" ? routesEntry(showChanges) : null;
     return routes ? [routes] : [];
-  }, [menu, showChanges]);
+  }, [menu, showChanges, viewMode]);
+  // a focused row's file keys (⌘C / ⌘X / ⌘V, ⌘D, F2, ⌘⌫): a scanned file's delete asks with its users listed
+  const onRowKey = useCallback((n: TreeNode, e: KeyboardEvent) => fileRowKey(n, e, n.id && canDelete(n.id) ? () => askDelete(n.id!) : undefined), []);
   useEffect(() => {
     if (filtering) inputRef.current?.focus();
   }, [filtering]);
@@ -187,10 +197,15 @@ export function FileTree() {
         minH="0"
         className="rae-filetree"
         onContextMenu={(e) => {
-          // off the rows (they open their own): the routes
-          if (e.defaultPrevented || !diagramView || !routesEntry(showChanges)) return;
+          // off the rows (they open their own): the Files section → the project's root folder; the
+          // Routes section and the changes → the routes, on the diagram only
+          if (e.defaultPrevented) return;
+          const section = (e.target as HTMLElement).closest<HTMLElement>("[data-xsection]")?.dataset.xsection;
+          const place = view === "project" && section !== "routes" && section !== "libraries" ? "files" : section === "routes" || showChanges ? "routes" : undefined;
+          if (!place || (place === "routes" && !(diagramView && routesEntry(showChanges)))) return;
           e.preventDefault();
-          setMenu({ at: { x: e.clientX, y: e.clientY } });
+          e.stopPropagation();
+          setMenu({ place, at: { x: e.clientX, y: e.clientY } });
         }}
         onKeyDownCapture={(e) => {
           // with rows picked, ⏎ adds them (not the focused row's own action), Esc lets them go
@@ -217,8 +232,8 @@ export function FileTree() {
         ) : (
           // the Explorer: its sections (VS Code's), the project's files first
           <div className="rae-xsections">
-            <ExplorerSection id="files" title={projectName} grow={3}>
-              <ElementTree mode="browse" section="files" onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Filter files…" hideFilter={!filtering} />
+            <ExplorerSection id="files" title={projectName} grow={3} menu={() => plainRowMenu(ROOT)}>
+              <ElementTree mode="browse" section="files" onRowKey={onRowKey} onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Filter files…" hideFilter={!filtering} />
             </ExplorerSection>
             {hasRoutes && (
               <ExplorerSection id="routes" title="Routes" grow={1}>
@@ -251,7 +266,7 @@ export function FileTree() {
           </Button>
         </Flex>
       )}
-      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(null)} entries={menuEntries} title={menu?.node?.name} />
+      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(null)} entries={menuEntries} title={menu?.node?.name ?? (menu?.place === "files" ? projectName : undefined)} />
     </Panel>
   );
 }

@@ -10,6 +10,7 @@ import { AgentPanel } from "./components/agent/AgentPanel.tsx";
 import { Canvas } from "./components/Canvas.tsx";
 import { ConfirmExpansion } from "./components/ConfirmExpansion.tsx";
 import { DeleteFileDialog } from "./components/DeleteFileDialog.tsx";
+import { FileActionDialog } from "./components/FileActionDialog.tsx";
 import { DetailsPanel } from "./components/DetailsPanel.tsx";
 import { SettingsModal } from "./components/settings/SettingsModal.tsx";
 import { CallTreeView } from "./components/views/CallTreeView.tsx";
@@ -495,6 +496,7 @@ export function App() {
       <LoopEditorDialog />
       <ConfirmExpansion />
       <DeleteFileDialog />
+      <FileActionDialog />
       <PluginDialogs />
     </ReactFlowProvider>
   );

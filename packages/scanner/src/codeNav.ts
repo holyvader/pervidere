@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
@@ -328,6 +328,81 @@ export function deleteFile(root: string, file: string, trash = process.platform 
     return { deleted: true, trashed };
   } catch (e) {
     return { deleted: false, error: (e as Error).message };
+  }
+}
+
+export type FileAction = "new-file" | "new-folder" | "rename" | "copy" | "delete";
+export const FILE_ACTIONS: readonly FileAction[] = ["new-file", "new-folder", "rename", "copy", "delete"];
+
+/** A relative path inside the project that file actions may touch (no `..`, not absolute, never .git or credential folders). */
+const actionPath = (p: unknown): p is string => typeof p === "string" && !!p && !isAbsolute(p) && !p.split(/[\\/]/).includes("..") && isOpenableFile(p);
+
+/** The real path of `path`'s nearest existing folder stays inside the project's (no link leading out). */
+function insideProject(top: string, path: string): boolean {
+  const realTop = realpathSync(top);
+  let dir = dirname(path);
+  while (!existsSync(dir) && dir !== dirname(dir)) dir = dirname(dir);
+  const real = realpathSync(dir);
+  return real === realTop || real.startsWith(realTop + sep);
+}
+
+/** The Trash (macOS) or removed: a file or a whole folder. */
+function trashOrRemove(path: string, trash = process.platform === "darwin" ? join(homedir(), ".Trash") : undefined): boolean {
+  if (trash && existsSync(trash)) {
+    const name = basename(path);
+    const dot = name.lastIndexOf(".");
+    let to = join(trash, name);
+    for (let i = 2; existsSync(to); i++) to = join(trash, dot > 0 ? `${name.slice(0, dot)} ${i}${name.slice(dot)}` : `${name} ${i}`);
+    try {
+      renameSync(path, to);
+      return true;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw new Error(`Couldn't move it to the Trash: ${(e as Error).message}`);
+    }
+  }
+  rmSync(path, { recursive: true, force: true });
+  return false;
+}
+
+/**
+ * The file tree's file actions (IDE-style): a new empty file or folder, rename / move (`to`), copy
+ * (`to`, a file or a whole folder), delete (a file or a folder: to the Trash on macOS, else removed).
+ * Paths are relative to the project; nothing outside it, nothing over an existing path.
+ */
+export function fileAction(root: string, action: FileAction, file: unknown, to?: unknown, opts: { trash?: string } = {}): { ok: boolean; path?: string; trashed?: boolean; error?: string } {
+  const top = resolve(root);
+  if (!actionPath(file)) return { ok: false, error: "A path inside the project is required" };
+  const path = join(top, file);
+  try {
+    if (!insideProject(top, path)) return { ok: false, error: "That isn't inside the project" };
+    if (action === "new-file" || action === "new-folder") {
+      if (existsSync(path)) return { ok: false, error: `${file} already exists` };
+      mkdirSync(action === "new-folder" ? path : dirname(path), { recursive: true });
+      if (action === "new-file") writeFileSync(path, "", { flag: "wx" });
+      return { ok: true, path: file };
+    }
+    if (!existsSync(path) && !lstatSync(path, { throwIfNoEntry: false })) return { ok: false, error: `${file} doesn't exist` };
+    if (action === "delete") {
+      if (path === top) return { ok: false, error: "The project itself can't be deleted here" };
+      const folder = lstatSync(path).isDirectory();
+      const trashed = trashOrRemove(path, "trash" in opts ? opts.trash : undefined);
+      if (!folder) setBuffer(root, file, null);
+      return { ok: true, path: file, trashed };
+    }
+    if (!actionPath(to)) return { ok: false, error: "A destination inside the project is required" };
+    const dest = join(top, to);
+    if (!insideProject(top, dest)) return { ok: false, error: "The destination isn't inside the project" };
+    if (dest === path) return { ok: false, error: "That's the same place" };
+    if (existsSync(dest)) return { ok: false, error: `${to} already exists` };
+    if (lstatSync(path).isDirectory() && (dest + sep).startsWith(path + sep)) return { ok: false, error: "A folder can't go inside itself" };
+    mkdirSync(dirname(dest), { recursive: true });
+    if (action === "rename") {
+      renameSync(path, dest);
+      setBuffer(root, file, null);
+    } else cpSync(path, dest, { recursive: true, errorOnExist: true, force: false });
+    return { ok: true, path: to };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
   }
 }
 
@@ -1785,6 +1860,14 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     if (typeof b.path !== "string" || typeof b.file !== "string" || !b.file || b.file.split(/[\\/]/).includes("..") || isAbsolute(b.file)) return { status: 400, body: { error: "path and a file inside it are required" } };
     const r = deleteFile(b.path, b.file);
     return { status: r.error ? 400 : 200, body: r };
+  }
+  if (op === "file") {
+    // the file tree's actions: new file / folder, rename, copy, delete (POST only)
+    if (method !== "POST") return { status: 405, body: { error: "POST only" } };
+    const b = (body ?? {}) as { path?: unknown; action?: unknown; file?: unknown; to?: unknown };
+    if (typeof b.path !== "string" || !FILE_ACTIONS.includes(b.action as FileAction)) return { status: 400, body: { error: "path and an action are required" } };
+    const r = fileAction(b.path, b.action as FileAction, b.file, b.to);
+    return { status: r.ok ? 200 : 400, body: r };
   }
   if (op === "formatter" || op === "format") {
     // the project's formatter: which one and its indentation (GET); a text linted (safe fixes) and formatted with it (POST)

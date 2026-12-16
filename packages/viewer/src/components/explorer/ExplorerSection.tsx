@@ -16,7 +16,7 @@ export function ExplorerSection({ id, title, grow = 1, defaultOpen = true, actio
   // the header's right-click: fold, then the section's own actions
   const headMenu = menuOn(() => groups([{ type: "item", value: "fold", label: open ? "Collapse section" : "Expand section", onSelect: () => setOpen(!open) }], menu?.()), typeof title === "string" ? title : undefined);
   return (
-    <section className="rae-xsection" data-open={open || undefined} style={open ? { flexGrow: grow } : undefined} aria-label={typeof title === "string" ? title : undefined}>
+    <section className="rae-xsection" data-xsection={id} data-open={open || undefined} style={open ? { flexGrow: grow } : undefined} aria-label={typeof title === "string" ? title : undefined}>
       <div className="rae-xsection__head" onContextMenu={headMenu}>
         <button type="button" className="rae-xsection__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <IconChevronDown size={14} aria-hidden /> : <IconChevronRight size={14} aria-hidden />}

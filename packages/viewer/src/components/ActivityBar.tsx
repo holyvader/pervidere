@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Flex, textPx } from "@rae/design-system";
-import { IconDiff, IconFiles, IconGitGraph, IconScripts, IconSearch, IconSettings } from "@rae/design-system/icons";
+import { IconDiff, IconFiles, IconGitGraph, IconScripts, IconSearch, IconSettings, IconTests } from "@rae/design-system/icons";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
 import { useExplorer } from "../store.ts";
@@ -12,6 +12,7 @@ import { usePlugins } from "../lib/plugins.ts";
 import { sideViewItems, treeViewOf } from "../lib/pluginBridge.ts";
 import { usePluginViews } from "../lib/pluginViews.ts";
 import { PluginIcon } from "./plugins/pluginIcon.tsx";
+import { useTests } from "../lib/tests.ts";
 
 const MOD = isMac ? "⌘" : "Ctrl+";
 const SHIFT_MOD = isMac ? "⌘⇧" : "Ctrl+Shift+";
@@ -42,6 +43,10 @@ export function ActivityBar() {
   const pluginItems = sideViewItems();
   const badges = usePluginViews((s) => s.states);
   const space = useExplorer((s) => s.pluginSpace?.view);
+  // Tests (design §2.1): shown when a package has tests; the badge counts failures, the run tone while running
+  const hasTests = useTests((s) => !!s.info?.packages.length);
+  const testsFailed = useTests((s) => Object.values(s.results).filter((r) => r.status === "failed").length + Object.values(s.fileResults).filter((f) => f.status === "failed" && !!f.errors?.length).length);
+  const testsRunning = useTests((s) => s.run?.status === "running");
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;
   return (
     <Flex data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
@@ -59,6 +64,16 @@ export function ActivityBar() {
           <Item label="Scripts (in the panel)" active={scriptsShown} icon={<IconScripts />} badge={running || undefined} badgeTone="run" onClick={() => (scriptsShown ? hidePanel() : showPanel("scripts"))} />
           {/* the Git panel (its log, branches, a commit's changes): the same toggle as Scripts; no badge (D11) */}
           <Item label={`Git (${keyHint("gitLog")})`} active={!space && gitShown} icon={<IconGitGraph />} onClick={() => toggleGitPanel()} />
+          {hasTests && (
+            <Item
+              label={testsFailed ? `Tests, ${testsFailed} failed` : testsRunning ? "Tests, running" : "Tests"}
+              active={space === "tests"}
+              icon={<IconTests />}
+              badge={testsFailed || (testsRunning ? true : undefined)}
+              badgeTone={testsRunning ? "run" : "fail"}
+              onClick={() => pickSideView("tests", true)}
+            />
+          )}
           {pluginItems.length > 0 && <Box w="16px" h="1px" bg="border" my="2" />}
           {pluginItems.map((it) => {
             const tv = treeViewOf(it.key);
@@ -81,22 +96,24 @@ export function ActivityBar() {
   );
 }
 
-function Item({ label, active, icon, badge, badgeTone, onClick }: { label: string; active: boolean; icon: ReactNode; badge?: number; badgeTone?: "run"; onClick: () => void }) {
+function Item({ label, active, icon, badge, badgeTone, onClick }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail"; onClick: () => void }) {
   return (
     <Box position="relative" w="full" display="flex" justifyContent="center">
       {/* the active view's marker on the edge */}
       <Box position="absolute" left="0" top="1" bottom="1" w="2px" borderRadius="full" bg={active ? "fg" : "transparent"} />
       <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" color={active ? "fg" : "fg.subtle"} onClick={onClick} />
+      {/* a number, or `true`: a dot in the tone (a test run in progress with nothing failed yet, design §2.1) */}
       {badge !== undefined && (
         <Box
+          data-badge={badge === true ? "dot" : badge}
           position="absolute"
-          right="3px"
-          bottom="2px"
-          minW="14px"
-          h="14px"
-          px="1"
+          right={badge === true ? "6px" : "3px"}
+          bottom={badge === true ? "5px" : "2px"}
+          minW={badge === true ? "8px" : "14px"}
+          h={badge === true ? "8px" : "14px"}
+          px={badge === true ? "0" : "1"}
           borderRadius="full"
-          bg={badgeTone === "run" ? "diff.added.solid" : "diff.changed.solid"}
+          bg={badgeTone === "run" ? "diff.added.solid" : badgeTone === "fail" ? "tests.failed.solid" : "diff.changed.solid"}
           color="white"
           fontSize={textPx(9)}
           fontWeight="bold"
@@ -104,7 +121,7 @@ function Item({ label, active, icon, badge, badgeTone, onClick }: { label: strin
           textAlign="center"
           pointerEvents="none"
         >
-          {badge > 99 ? "99+" : badge}
+          {badge === true ? null : badge > 99 ? "99+" : badge}
         </Box>
       )}
     </Box>

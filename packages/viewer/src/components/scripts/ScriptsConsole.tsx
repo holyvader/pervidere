@@ -1,12 +1,12 @@
 import { ActionIconButton, Box, chakra, Flex, Link, Text, textPx } from "@rae/design-system";
 import { IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@rae/design-system/icons";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { firstScript, isInstall, portOf, type RunView, runWords, scriptLabel, scriptPort, useScripts } from "../../lib/scripts.ts";
 import { FreePortButton } from "./FreePort.tsx";
+import { RunLog } from "./RunLog.tsx";
 import "./scripts.css";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
-import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -199,54 +199,9 @@ export function ScriptsConsole() {
             ))}
           {current && !isInstall(current) && port !== undefined && <FreePortButton port={port} />}
         </Flex>
-        <RunLog view={view} script={current} />
+        <RunLog log={view?.log ?? ""} resetKey={current} empty={view ? "…" : current ? (isInstall(current) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${current}".`) : ""} />
       </Flex>
     </chakra.section>
-  );
-}
-
-/** The output, following the end unless scrolled up. */
-function RunLog({ view, script }: { view?: RunView; script?: string }) {
-  const box = useRef<HTMLPreElement>(null);
-  const atEnd = useRef(true);
-  const log = view?.log ?? "";
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
-  }, [log, script]);
-  return (
-    <pre
-      ref={box}
-      className="rae-scripts__log"
-      onContextMenu={(e) =>
-        openMenu(e, () =>
-          groups(selectionGroup(selectedTextAt(e.target)), [
-            { type: "item", value: "copy-all", label: "Copy all output", disabled: !log, onSelect: () => copyText(log, "the output") },
-            {
-              type: "item",
-              value: "select-all",
-              label: "Select all",
-              disabled: !log,
-              onSelect: () => {
-                const el = box.current;
-                if (!el) return;
-                const range = document.createRange();
-                range.selectNodeContents(el);
-                window.getSelection()?.removeAllRanges();
-                window.getSelection()?.addRange(range);
-              },
-            },
-          ]),
-        )
-      }
-      aria-live="off"
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-      }}
-    >
-      {view ? log || "…" : script ? (isInstall(script) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${script}".`) : ""}
-    </pre>
   );
 }
 

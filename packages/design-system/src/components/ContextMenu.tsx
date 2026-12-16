@@ -28,6 +28,25 @@ export interface ContextMenuProps {
   container?: RefObject<HTMLElement | null>;
 }
 
+/*
+ * Where focus was when a menu was asked for (a right-click focuses its row first; ⇧F10 dispatches a
+ * contextmenu on the focused element): it goes back there when the menu closes and leaves focus on
+ * nothing (Escape, an entry that opens nothing), so the keyboard carries on from the same row (design
+ * §5). Recorded in the capture phase, before any handler opens a menu.
+ */
+let focusBefore: { el: HTMLElement | null; at: number } = { el: null, at: 0 };
+/** Menus open now: focus never goes back while another menu has opened meanwhile. */
+let openNow = 0;
+if (typeof window !== "undefined")
+  window.addEventListener(
+    "contextmenu",
+    () => {
+      const a = document.activeElement;
+      focusBefore = { el: a instanceof HTMLElement && a !== document.body ? a : null, at: Date.now() };
+    },
+    true,
+  );
+
 /** A right-click menu at a point, with nested submenus. One instance serves the whole canvas. */
 export function ContextMenu({ at, onClose, entries, title, container }: ContextMenuProps) {
   // a click into a frame (Live preview's page) never reaches this document as an outside click; the
@@ -41,7 +60,24 @@ export function ContextMenu({ at, onClose, entries, title, container }: ContextM
     if (!open) return;
     const onBlur = () => close.current();
     window.addEventListener("blur", onBlur);
-    return () => window.removeEventListener("blur", onBlur);
+    // (a menu opened some other way than a right-click / ⇧F10 has nothing to go back to)
+    const back = Date.now() - focusBefore.at < 1000 ? focusBefore.el : null;
+    openNow++;
+    return () => {
+      openNow--;
+      window.removeEventListener("blur", onBlur);
+      // once the menu has gone (it fades out holding focus, then focus falls to nothing), and only
+      // then: a dialog an entry opened, or another menu, keeps the focus it took
+      if (!back) return;
+      const t0 = Date.now();
+      const tick = () => {
+        if (openNow || !back.isConnected || Date.now() - t0 > 1500) return;
+        const a = document.activeElement;
+        if (!a || a === document.body) return back.focus({ preventScroll: true });
+        if (a.closest("[role=menu]")) setTimeout(tick, 30);
+      };
+      setTimeout(tick, 30);
+    };
   }, [open]);
   return (
     <Menu.Root

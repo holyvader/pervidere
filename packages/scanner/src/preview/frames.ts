@@ -48,6 +48,12 @@ export interface Resolver {
   sourcesOf(url: string): Promise<string[]>;
   /** Forgets what's read of a script (rebuilt under the same URL: Turbopack's server chunks). */
   forget?(url: string): void;
+  /**
+   * The source map the runtime names for a script (CDP scriptParsed's `sourceMapURL`), used when its
+   * code can't be read (a Node loader that transforms on the fly: vitest runs `price.ts` as other
+   * code under the same `file://` URL). Only an inline `data:` map is taken.
+   */
+  inlineMap?(url: string, sourceMapURL: string): void;
   /** Where a script's code isn't the project's (CDP blackboxed ranges: stepping skips them); [] without a map. */
   ignoreRanges?(url: string): Promise<{ lineNumber: number; columnNumber: number }[]>;
 }
@@ -85,6 +91,8 @@ export function createResolver(upstream: string, self: string, root: string, get
   const latest = new Map<string, string>();
   /** The generated code of each mapped script (where a breakpoint can go). */
   const codes = new Map<string, string>();
+  /** The runtime's inline maps (`inlineMap`): preferred to the file on disk, which isn't what ran. */
+  const inlines = new Map<string, RawMap>();
   const selfOrigin = parsed(self)?.origin;
   const upstreamOrigin = parsed(upstream)?.origin;
   const realRoot = (() => {
@@ -155,6 +163,10 @@ export function createResolver(upstream: string, self: string, root: string, get
         latest.set(path, script);
       }
       p = (async () => {
+        // the runtime's own map whenever it gave one (m9, R6): the code was transformed as it loaded, so
+        // the file on disk isn't what runs — also for a plain .js file there (vitest hoists its imports)
+        const runtime = inlines.get(script);
+        if (runtime) return decodeMap(runtime, script);
         const code = await readScript(script);
         if (code === undefined) return null;
         codes.set(script, code);
@@ -247,9 +259,17 @@ export function createResolver(upstream: string, self: string, root: string, get
         return o;
       });
     },
+    inlineMap: (url, sourceMapURL) => {
+      const raw = sourceMapURL.startsWith("data:") ? dataMap(sourceMapURL) : undefined;
+      if (!raw) return;
+      inlines.set(url, raw);
+      maps.delete(url);
+      codes.delete(url);
+    },
     forget: (url) => {
       maps.delete(url);
       codes.delete(url);
+      inlines.delete(url);
     },
   };
 }

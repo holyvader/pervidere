@@ -1,3 +1,4 @@
+import { TestBar } from "../tests/TestBar.tsx";
 import { ActionIconButton, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@rae/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@rae/design-system/icons";
@@ -302,6 +303,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
               </span>
             )}
           </div>
+          {exact && !picture && <TestBar file={active} />}
           <div className="rae-codev__scroll" data-md={mdMode}>
             {picture ? (
               <ImagePreview root={snapshot.rootDir} file={active} sha={sourceOf(snapshot).sha} version={snapshot} />

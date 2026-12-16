@@ -1,3 +1,4 @@
+import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, useTests } from "./tests.ts";
 import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
 import { useAgent } from "./agent.ts";
 import { reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
@@ -31,12 +32,31 @@ export interface Command {
 
 const SHIFT_MOD = isMac ? "⌘⇧" : "Ctrl+Shift+";
 
+/** Tests: … (F10, design §2.16), while the project has tests. */
+export function testsCommands(): Command[] {
+  if (!useTests.getState().info?.packages.length) return [];
+  const st = useTests.getState();
+  const running = st.run?.status === "running";
+  // as the toolbar's Run failed: a failed test, or a file that failed as a whole (F10 AC 3)
+  const anyFailed = Object.values(st.results).some((r) => r.status === "failed") || Object.values(st.fileResults).some((f) => f.status === "failed" && !!f.errors?.length);
+  return [
+    { id: "tests.show", label: "Tests: Show", run: () => showTests() },
+    { id: "tests.runAll", label: "Tests: Run all", run: () => void runAll() },
+    ...(anyFailed ? [{ id: "tests.runFailed", label: "Tests: Run failed", run: () => void runFailed() }] : []),
+    ...(running ? [{ id: "tests.stop", label: "Tests: Stop", run: () => void stopTests() }] : []),
+    { id: "tests.runFile", label: "Tests: Run tests for this file", keys: keyHint("testRun"), run: () => runInContext("run") },
+    { id: "tests.debugFile", label: "Tests: Debug tests for this file", keys: keyHint("testDebug"), run: () => runInContext("debug") },
+    { id: "tests.refresh", label: "Tests: Refresh tests", run: () => void loadTests(true) },
+  ];
+}
+
 export function listCommands(): Command[] {
   const st = useExplorer.getState();
   const out: Command[] = VIEWS.map((v, i) => ({ id: `view.${v.value}`, label: `View: ${v.label}`, keys: `${MOD}${i + 1}`, run: () => useExplorer.getState().setViewMode(v.value) }));
   out.push(
     { id: "side.explorer", label: "View: Explorer", keys: `${SHIFT_MOD}E`, run: () => showSideView("project") },
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
+    ...testsCommands(),
     // ⌃⇧G flips between the project and a comparison when there's one (lib/workspace.ts)
     ...(canFlip()
       ? [

@@ -38,6 +38,7 @@
     "./branch-run": "./src/branchRun.ts",
     "./threads": "./src/threads.ts",
     "./forks": "./src/forks.ts",
+    "./tests": "./src/tests.ts",
     "./plugins": "./src/plugins.ts",
     "./review-write": "./src/reviewWrite.ts"
   }

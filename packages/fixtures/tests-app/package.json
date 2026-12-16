@@ -1,0 +1,1 @@
+{ "name": "tests-app", "private": true, "workspaces": ["packages/*"] }

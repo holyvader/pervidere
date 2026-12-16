@@ -1,3 +1,6 @@
+import { TestsSidePanel } from "./tests/TestsSidePanel.tsx";
+import { ErrorBoundary } from "./errors/ErrorBoundary.tsx";
+import { RECOVERY } from "./errors/recovery.ts";
 import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Panel, PanelBar, Text, textPx } from "@rae/design-system";
 import { IconFilter, IconLocate, IconPanelClose } from "@rae/design-system/icons";
 import { isComparison } from "../lib/diff.ts";
@@ -153,6 +156,14 @@ export function FileTree() {
   if (!snapshot) return null;
   // a plugin's side view (design §1): its own bar, filters and rows
   const pluginItem = isPluginTreeView(view) ? sideViewItem(view.slice("plugin:".length)) : undefined;
+  if (view === "tests")
+    return (
+      <Panel resize={{ width, onWidthChange: setTreeWidth, min: 200, max: 560, defaultWidth: TREE_WIDTH, side: "left" }} collapse={{ collapsed: !open, strip: null, width: 0 }} display="flex" flexDirection="column" overflowY="hidden">
+        <ErrorBoundary area="Tests" kind="panel" recovery={RECOVERY.tests}>
+          <TestsSidePanel />
+        </ErrorBoundary>
+      </Panel>
+    );
   if (pluginItem)
     return (
       <Panel resize={{ width, onWidthChange: setTreeWidth, min: 200, max: 560, defaultWidth: TREE_WIDTH, side: "left" }} collapse={{ collapsed: !open, strip: null, width: 0 }} display="flex" flexDirection="column" overflowY="hidden">

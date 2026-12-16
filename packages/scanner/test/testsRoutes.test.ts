@@ -1,0 +1,195 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { planRun, relPathOk, testsEvents, testsRequest } from "../src/tests.ts";
+import { getRun, runningIn, startTestRun, stateOf, stopAllTestRuns, titlePattern } from "../src/testsRun.ts";
+
+/* A15: every gate of /api/tests, in order, on the shared handler (testsParity.test.ts: both servers). */
+const fixture = join(import.meta.dir, "../../fixtures/tests-app");
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-routes-")));
+const root = join(tmp, "proj");
+const ctx = { knownRoot: (d: string) => d === root, env: { RAE_FAKE_TESTS: "1" } };
+const J = "application/json";
+const post = (sub: string, body: unknown, type = J) => testsRequest(sub, "POST", new URLSearchParams(), type, body, ctx);
+const run = (scope: unknown, mode?: string) => post("/run", { path: root, scope, ...(mode ? { mode } : {}) });
+
+beforeAll(() => {
+  cpSync(fixture, root, { recursive: true });
+  symlinkSync("/etc", join(root, "packages/shop/src/out"));
+});
+afterAll(async () => {
+  await stopAllTestRuns(0);
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+describe("gates", () => {
+  test("method 405, content type 415, unknown sub-route 404", async () => {
+    expect((await testsRequest("", "POST", new URLSearchParams({ path: root }), J, {}, ctx)).status).toBe(405);
+    expect((await testsRequest("/run", "GET", new URLSearchParams(), "", undefined, ctx)).status).toBe(405);
+    expect((await post("/run", { path: root }, "text/plain")).status).toBe(415);
+    expect((await post("/nope", {})).status).toBe(404);
+    expect((await post("/run", undefined)).status).toBe(400);
+  });
+  test("a project the app doesn't have open: 403, GETs too", async () => {
+    for (const r of [await testsRequest("", "GET", new URLSearchParams({ path: tmp }), "", undefined, ctx), await testsRequest("/state", "GET", new URLSearchParams({ path: "/etc" }), "", undefined, ctx), await post("/run", { path: "/", scope: { package: "" } }), await post("/clear", { path: tmp })]) {
+      expect(r.status).toBe(403);
+      expect(r.body).toEqual({ error: "Not a project open in the app" });
+    }
+    expect((await testsRequest("", "GET", new URLSearchParams(), "", undefined, ctx)).status).toBe(400);
+  });
+  test("files: relative, no .., inside the project on disk: 400", async () => {
+    for (const f of ["/etc/passwd", "../x.test.ts", "packages/shop/../../x.test.ts", "packages/shop/src/out/passwd", "C:/x.test.ts", ""]) {
+      const r = await run({ package: "packages/shop", files: [f] });
+      expect(r.status).toBe(400);
+    }
+    expect(relPathOk(root, "packages/shop/src/price.test.ts")).toBe(true);
+    expect(relPathOk(root, "packages/shop/src/out/passwd")).toBe(false);
+  });
+  test("not a test file discovery found / not a known test id: 400", async () => {
+    expect((await run({ package: "packages/shop", files: ["packages/shop/src/price.ts"] })).body).toEqual({ error: "Not a test file of this project" });
+    expect((await run({ package: "packages/shop", files: ["packages/vt/src/v.test.ts"] })).body).toEqual({ error: "Not a test file of this project" });
+    expect((await run({ package: "packages/shop", tests: ["packages/shop/src/price.test.ts::nope"] })).status).toBe(400);
+  });
+  test("at most 200 files and 200 ids", async () => {
+    const files = Array.from({ length: 201 }, () => "packages/shop/src/price.test.ts");
+    expect((await run({ package: "packages/shop", files })).body).toEqual({ error: "files: a list of at most 200" });
+    expect((await run({ package: "packages/shop", tests: files })).body).toEqual({ error: "tests: a list of at most 200" });
+  });
+  test("package and mode checks: unknown, not installed, unsupported, coverage later, bad mode", async () => {
+    expect((await run({ package: "nope" })).status).toBe(400);
+    expect((await run({ package: "packages/vt" })).body).toEqual({ error: "vitest isn't installed here. Run install." });
+    expect((await run({ package: "packages/pw" })).status).toBe(400);
+    expect((await run({ package: "packages/shop" }, "coverage")).body).toEqual({ error: "Coverage comes in a later version" });
+    expect((await run({ package: "packages/shop" }, "nope")).status).toBe(400);
+    expect((await run({ package: "packages/shop", failed: true })).body).toEqual({ error: "No failed tests to run" });
+  });
+  test("dismiss needs an id; stop with nothing running is fine; events of an unknown run: missing", async () => {
+    expect((await post("/dismiss", { path: root })).status).toBe(400);
+    expect((await post("/stop", { path: root })).status).toBe(200);
+    expect(testsEvents(new URLSearchParams({ id: "trun-x" }), ctx)).toEqual({ missing: true });
+  });
+});
+
+describe("info, state, run failed", () => {
+  test("GET: packages without absolute paths, files with trees, links, the fake flag", async () => {
+    const r = await testsRequest("", "GET", new URLSearchParams({ path: root }), "", undefined, ctx);
+    const info = r.body as { fake?: true; packages: Record<string, unknown>[]; links: Record<string, { test: string; by: string }[]> };
+    expect(info.fake).toBe(true);
+    expect(JSON.stringify(info.packages)).not.toContain(tmp);
+    expect(info.links["packages/shop/src/price.ts"]).toEqual([{ test: "packages/shop/src/price.test.ts", by: "name" }]);
+    expect(info.links["packages/shop/src/Cart.tsx"]).toEqual([{ test: "packages/shop/src/__tests__/Cart.spec.tsx", by: "name" }]);
+  });
+  test("a run's results are kept in state; Run failed reruns just the failed one; clear empties them", async () => {
+    const r = await run({ package: "packages/shop", files: ["packages/shop/src/price.test.ts"] });
+    expect(r.status).toBe(200);
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const state = (await testsRequest("/state", "GET", new URLSearchParams({ path: root }), "", undefined, ctx)).body as { runs: { status: string }[]; results: { status: string }[] };
+    expect(state.runs[0]!.status).toBe("failed");
+    expect(state.results.filter((x) => x.status === "failed").length).toBe(1);
+    const again = await run({ package: "packages/shop", failed: true });
+    expect((again.body as { label: string }).label).toBe("1 failed test");
+    await new Promise((ok) => setTimeout(ok, 1000));
+    expect((await post("/clear", { path: root })).status).toBe(200);
+    const after = (await testsRequest("/state", "GET", new URLSearchParams({ path: root }), "", undefined, ctx)).body as { runs: unknown[]; results: unknown[] };
+    expect(after).toEqual({ runs: [], results: [], fileResults: [] } as never);
+  });
+});
+
+describe("a package with Playwright beside its unit runner (code review B1)", () => {
+  const info = async () => (await testsRequest("", "GET", new URLSearchParams({ path: root, refresh: "1" }), "", undefined, ctx)).body as { packages: { dir: string; runner: string }[]; files: { file: string; package: string; e2e?: true }[] };
+  test("both entries are listed; test files say which one they belong to", async () => {
+    const i = await info();
+    expect(i.packages.filter((p) => p.dir === "packages/mixed").map((p) => p.runner)).toEqual(["playwright", "fake"]);
+    expect(i.files.find((f) => f.file === "packages/mixed/src/sum.test.ts")).toMatchObject({ package: "packages/mixed" });
+    expect(i.files.find((f) => f.file === "packages/mixed/src/sum.test.ts")!.e2e).toBeUndefined();
+    expect(i.files.find((f) => f.file === "packages/mixed/e2e/home.spec.ts")).toMatchObject({ package: "packages/mixed", e2e: true });
+  });
+  test("its unit tests run (the unit runner is picked); an e2e file says why it can't run", async () => {
+    const r = await run({ package: "packages/mixed" });
+    expect(r.status).toBe(200);
+    expect((r.body as { runner: string; files: string[] }).runner).toBe("fake");
+    expect((r.body as { files: string[] }).files).toEqual(["packages/mixed/src/sum.test.ts"]);
+    await new Promise((ok) => setTimeout(ok, 800));
+    await stopAllTestRuns(0);
+    const e2e = await run({ package: "packages/mixed", files: ["packages/mixed/e2e/home.spec.ts"] });
+    expect(e2e).toEqual({ status: 400, body: { error: "End-to-end tests (Playwright) are listed, not run from here yet" } });
+  });
+  test("a test of an e2e file, by id, says why too (impl review R2), not \"refresh the tests\"", async () => {
+    await info();
+    const r = await run({ package: "packages/mixed", tests: ["packages/mixed/e2e/home.spec.ts::opens the home page"] });
+    expect(r).toEqual({ status: 400, body: { error: "End-to-end tests (Playwright) are listed, not run from here yet" } });
+  });
+});
+
+/** Every run of the project stopped and ended (stopAllTestRuns(0) doesn't wait for the close). */
+async function idle() {
+  await stopAllTestRuns(300);
+  for (let i = 0; i < 100 && runningIn(root); i++) await new Promise((ok) => setTimeout(ok, 20));
+}
+
+describe("one run per project, even when two start at once (code review S1)", () => {
+  test("two /run requests together: one starts, the other answers 409", async () => {
+    await idle();
+    const body = { package: "packages/shop", files: ["packages/shop/src/price.test.ts"] };
+    const [a, b] = await Promise.all([run(body), run(body)]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect(stateOf(root).runs.filter((r) => r.status === "running").length).toBe(1);
+    await idle();
+  });
+  test("two startTestRun calls together: the root is taken before the first await", async () => {
+    await idle();
+    const input = { root, pkg: { dir: "packages/shop", abs: join(root, "packages/shop"), runner: "fake" as const }, mode: "run" as const, label: "x", files: ["packages/shop/src/price.test.ts"], guard: { files: new Set(["packages/shop/src/price.test.ts"]) }, plan: { tests: [] } };
+    const [a, b] = await Promise.all([startTestRun(input), startTestRun(input)]);
+    expect([a, b].map((x) => ("id" in x ? "ok" : x.error)).sort()).toEqual(["A run is in progress", "ok"]);
+    expect(stateOf(root).runs.filter((r) => r.status === "running").length).toBe(1);
+    await idle();
+  });
+});
+
+describe("a runner that can't be spawned (code review S2)", () => {
+  test("the run ends crashed with the reason, and the next run can start", async () => {
+    await idle();
+    // a NUL in an argument: spawn throws at once
+    const r = await startTestRun({ root, pkg: { dir: "", abs: tmp, runner: "vitest", entry: join(tmp, "vitest.mjs") }, mode: "run", label: "x", files: ["packages/shop/src/price.test.ts"], guard: { files: new Set(["packages/shop/src/price.test.ts"]) }, pattern: "a\0b" });
+    expect(r).toHaveProperty("id");
+    const s = getRun((r as { id: string }).id)!;
+    expect(s.status).toBe("crashed");
+    expect(s.note).toMatch(/null bytes/);
+    expect(runningIn(root)).toBeUndefined();
+    expect((await run({ package: "packages/shop", files: ["packages/shop/src/price.test.ts"] })).status).toBe(200);
+    await idle();
+  });
+  test("a control character in a title never reaches the argv: the pattern escapes it", () => {
+    const p = titlePattern([{ title: "nul\0x\ty" }]);
+    // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
+    expect(p).not.toMatch(/[\0-\x1f]/);
+    expect(new RegExp(p).test("nul\0x\ty")).toBe(true);
+  });
+});
+
+describe("code review N6, N11", () => {
+  test("refresh=0 reads the cache; refresh=1 reads the tests again", async () => {
+    const get = async (q: Record<string, string>) => ((await testsRequest("", "GET", new URLSearchParams({ path: root, ...q }), "", undefined, ctx)).body as { files: { file: string }[] }).files.map((f) => f.file);
+    await get({ refresh: "1" });
+    writeFileSync(join(root, "packages/shop/src/later.test.ts"), 'it("later", () => {});');
+    try {
+      expect(await get({ refresh: "0" })).not.toContain("packages/shop/src/later.test.ts");
+      expect(await get({ refresh: "1" })).toContain("packages/shop/src/later.test.ts");
+    } finally {
+      rmSync(join(root, "packages/shop/src/later.test.ts"));
+      await get({ refresh: "1" });
+    }
+  });
+  test("a fake debugEntry outside its package is not used", () => {
+    const cfg = join(root, "packages/nocov/rae-fake.json");
+    const was = readFileSync(cfg, "utf8");
+    writeFileSync(cfg, JSON.stringify({ debugEntry: "../../../../etc/hosts" }));
+    try {
+      const plan = planRun(root, { info: { root, packages: [], files: [{ file: "packages/nocov/src/a.test.ts", package: "packages/nocov", tests: 1, sources: [], nodes: [] }], links: {} }, packages: [{ dir: "packages/nocov", abs: join(root, "packages/nocov"), runner: "fake", evidence: [], state: "ready", can: { run: true, debug: true, coverage: true, branches: true, live: true }, manager: "bun" }] }, { package: "packages/nocov" }, "debug", ctx.env);
+      expect("plan" in plan && plan.plan?.debugEntry).toBeFalsy();
+    } finally {
+      writeFileSync(cfg, was);
+    }
+  });
+});

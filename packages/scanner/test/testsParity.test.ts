@@ -1,0 +1,142 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { type ChildProcess, spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+/*
+ * A15 parity, behaviourally: the desktop server (packages/server) and the Vite plugin answer the same
+ * /api/tests requests the same way: every gate, a body over the cap, a fake run and its events.
+ */
+const repoRoot = join(import.meta.dir, "../../..");
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-parity-")));
+const projects = { desktop: join(tmp, "proj-d"), vite: join(tmp, "proj-v") };
+const procs: ChildProcess[] = [];
+const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
+/** A project the app had open whose folder is gone: reading its tests throws (the 500 row). */
+const gone = join(tmp, "gone");
+
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
+  return new Promise((ok, fail) => {
+    let out = "";
+    const on = (d: Buffer) => {
+      out += d;
+      const m = re.exec(out.replace(ANSI, ""));
+      if (m) ok(m[1]!);
+    };
+    p.stdout!.on("data", on);
+    p.stderr!.on("data", on);
+    setTimeout(() => fail(new Error(`server didn't start: ${out.slice(-500)}`)), ms);
+  });
+}
+
+beforeAll(async () => {
+  for (const [name, dir] of Object.entries(projects)) {
+    cpSync(join(repoRoot, "packages/fixtures/tests-app"), dir, { recursive: true });
+    symlinkSync("/etc", join(dir, "packages/shop/src/out"));
+    const snaps = join(tmp, `snap-${name}`);
+    mkdirSync(snaps);
+    writeFileSync(join(snaps, "index.json"), JSON.stringify([{ kind: "full", rootDir: dir, file: "x.json", project: "tests-app" }, { kind: "full", rootDir: gone, file: "y.json", project: "gone" }]));
+  }
+  const env = { ...process.env, RAE_FAKE_TESTS: "1", RAE_THREADS_DIR: join(tmp, "threads") };
+  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
+  const port = 5500 + Math.floor(Math.random() * 90);
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, "snap-vite") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  procs.push(desktop, vite);
+  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
+}, 40000);
+afterAll(() => {
+  for (const p of procs) {
+    try {
+      process.kill(-p.pid!, "SIGTERM");
+    } catch {
+      /* gone */
+    }
+  }
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+type Name = "desktop" | "vite";
+const call = async (name: Name, path: string, init?: RequestInit) => {
+  const res = await fetch(`${urls[name].replace(/\/$/, "")}${path.replaceAll("$P", encodeURIComponent(projects[name]))}`, init && typeof init.body === "string" ? { ...init, body: init.body.replaceAll("$P", projects[name]) } : init);
+  const text = await res.text();
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = { text };
+  }
+  return { status: res.status, body };
+};
+const json = (body: unknown, type = "application/json"): RequestInit => ({ method: "POST", headers: { "Content-Type": type }, body: JSON.stringify(body) });
+
+describe("both servers answer /api/tests alike (A15)", () => {
+  test("every gate", async () => {
+    const cases: [string, RequestInit | undefined, number][] = [
+      ["/api/tests?path=$P", undefined, 200],
+      ["/api/tests/?path=$P", undefined, 200],
+      ["/api/tests/state?path=$P", undefined, 200],
+      ["/api/tests?path=$P", { method: "PUT" }, 405],
+      ["/api/tests/run", { method: "GET" }, 405],
+      ["/api/tests/run", json({ path: "$P" }, "text/plain"), 415],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop" }, pad: "a".repeat(70 * 1024) }), 413],
+      [`/api/tests?path=${encodeURIComponent(tmp)}`, undefined, 403],
+      ["/api/tests/run", json({ path: "/", scope: { package: "" } }), 403],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["../x.test.ts"] } }), 400],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["/etc/passwd"] } }), 400],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["packages/shop/src/price.ts"] } }), 400],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", tests: Array(201).fill("x") } }), 400],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop" }, mode: "coverage" }), 400],
+      ["/api/tests/nope", json({ path: "$P" }), 404],
+    ];
+    for (const [path, init, status] of cases) {
+      const d = await call("desktop", path, init);
+      const v = await call("vite", path, init);
+      expect([path, d.status]).toEqual([path, status]);
+      expect([path, v.status]).toEqual([path, status]);
+      if (status !== 200) expect([path, v.body]).toEqual([path, d.body]);
+    }
+    const events = await Promise.all((["desktop", "vite"] as const).map((n) => call(n, "/api/tests/events?id=trun-nope&from=0")));
+    for (const e of events) expect(e.body).toEqual({ type: "missing" });
+  }, 30000);
+
+  test("trust, a symlink out, the gate order before the body cap, an exception (code review S10, S11, S3)", async () => {
+    const big = "a".repeat(70 * 1024);
+    const raw = (method: string, type: string, headers: Record<string, string> = {}): RequestInit => ({ method, headers: { "Content-Type": type, ...headers }, body: big });
+    const cases: [string, RequestInit | undefined, number, boolean][] = [
+      // spec AC 9 (S10): an untrusted origin, a cross-site fetch, a symlink inside the root that points out
+      ["/api/tests?path=$P", { headers: { Origin: "http://evil.example" } }, 403, false],
+      ["/api/tests?path=$P", { headers: { "sec-fetch-site": "cross-site" } }, 403, false],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["packages/shop/src/out/passwd"] } }), 400, true],
+      // A15 order (S11): 405, then 415, then 413
+      ["/api/tests/state", raw("POST", "application/json"), 405, true],
+      ["/api/tests/run", raw("POST", "text/plain"), 415, true],
+      ["/api/tests/nope", raw("POST", "application/json"), 404, true],
+      ["/api/tests/run", raw("POST", "application/json"), 413, false],
+      // S3: an exception answers 500 on both (the Vite route is guarded)
+      [`/api/tests?path=${encodeURIComponent(gone)}`, undefined, 500, true],
+    ];
+    for (const [path, init, status, sameBody] of cases) {
+      const d = await call("desktop", path, init);
+      const v = await call("vite", path, init);
+      expect([path, d.status]).toEqual([path, status]);
+      expect([path, v.status]).toEqual([path, status]);
+      if (sameBody) expect([path, v.body]).toEqual([path, d.body]);
+    }
+  }, 30000);
+
+  test("a run and its events, the same in both", async () => {
+    const out: Record<string, string[]> = {};
+    for (const name of ["desktop", "vite"] as const) {
+      const r = await call(name, "/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["packages/shop/src/price.test.ts"] }, mode: "run" }));
+      expect(r.status).toBe(200);
+      const ev = await call(name, `/api/tests/events?id=${r.body.id}&from=0`);
+      const lines = String(ev.body.text ?? JSON.stringify(ev.body)).trim().split("\n").map((l) => JSON.parse(l));
+      out[name] = lines.filter((l) => l.type === "test").map((l) => `${l.result.status} ${l.result.titles.join(" > ")}`);
+      expect(lines.at(-1)).toMatchObject({ type: "exit", run: { status: "failed" } });
+    }
+    expect(out.desktop!.length).toBe(7);
+    expect(out.vite).toEqual(out.desktop);
+  }, 30000);
+});

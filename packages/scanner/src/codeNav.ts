@@ -1412,7 +1412,7 @@ const SEARCH_FILE_MAX = 1_000_000;
 const SKIP_DIRS = new Set(["node_modules", ".git", ".explorer", "dist", "build", ".next", "out", "coverage", ".turbo"]);
 
 /** The project's files: git's (tracked and untracked, ignored left out), else a walk past the usual build folders. */
-async function projectFiles(root: string): Promise<string[]> {
+export async function projectFiles(root: string): Promise<string[]> {
   try {
     const { stdout } = await promisify(execFile)("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: root, maxBuffer: 64 * 1024 * 1024 });
     const files = stdout.split("\0").filter(Boolean);

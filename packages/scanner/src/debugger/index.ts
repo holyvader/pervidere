@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { DebugBinding, DebugBreakpoint, DebugConsoleEntry, DebugEvent, DebugPaused, DebugServer, DebugStatus, LiveValue } from "@rae/schema";
 import { createResolver, type Resolver } from "../preview/frames.ts";
 import { previews } from "../preview/proxy.ts";
-import { onInspector } from "../scripts.ts";
+import { type InspectorOptions, onInspector } from "../scripts.ts";
 import { browserSocketUrl, Cdp, type CdpEvent, socketTransport, type Transport } from "./cdp.ts";
 import { type Send, ScriptSession, type SessionHost } from "./session.ts";
 
@@ -398,7 +398,7 @@ class Debugger {
   }
 
   /** Attaches to a Node process's inspector (`url`: ws://…) of a script run in `dir`. */
-  async addServer(url: string, dir: string): Promise<void> {
+  async addServer(url: string, dir: string, opts: InspectorOptions = {}): Promise<void> {
     if (this.servers.has(url)) return;
     // a script run in a package of the project: its paths still start at the project's folder
     const root = this.root && inside(this.root, dir) ? this.root : dir;
@@ -426,6 +426,7 @@ class Debugger {
         return ok;
       },
       host: this.hostFor(),
+      ...(opts.holdOnLoad ? { holdOnLoad: true, root } : {}),
     });
     server.session = session;
     this.servers.set(url, server);
@@ -571,7 +572,7 @@ const g = globalThis as { __raeDebugger?: Debugger };
 const dbg = (g.__raeDebugger ??= new Debugger());
 
 // a script run with Debug: each Node process it starts is attached as it says where its inspector is
-onInspector((url, dir) => void dbg.addServer(url, dir).catch(() => {}), (url) => dbg.removeServer(url));
+onInspector((url, dir, opts) => void dbg.addServer(url, dir, opts).catch(() => {}), (url) => dbg.removeServer(url));
 
 /** POST /api/debug {op, …}: the viewer's requests. */
 export async function debugRequest(body: unknown): Promise<{ status: number; body: unknown }> {

@@ -462,3 +462,97 @@ describe("plugin themes (F4, A9)", () => {
     expect(saved.tokens.graphql.keyword.color).toBe("#ff0000");
   });
 });
+
+describe("test colours (Tests & coverage)", () => {
+  beforeEach(() => {
+    store.clear();
+    attrs.clear();
+    byId.clear();
+  });
+
+  test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
+    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage"]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS]);
+    expect(themes.isOptionalColorKey("diffBase")).toBe(true);
+    expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
+    const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");
+    expect(fields.map((f) => [f.key, f.label])).toEqual([
+      ["testPassed", "Passed"],
+      ["testFailed", "Failed"],
+      ["testSkipped", "Skipped & todo"],
+      ["testRunning", "Running"],
+    ]);
+    for (const k of themes.TEST_COLOR_KEYS) expect(themes.isOptionalColorKey(k)).toBe(true);
+    expect(themes.isOptionalColorKey("background")).toBe(false);
+  });
+
+  test("defaults are what tests show without a seed: the diff text colours, the theme's quiet text", () => {
+    const graphite = themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!;
+    const paper = themes.BUILT_IN_THEMES.find((x) => x.id === "paper")!;
+    // diff.added.fg / diff.removed.fg in theme.ts (statusTones.ts DIFF_TONES), as hex
+    expect(themes.testDefaults(paper).testPassed).toBe(color.oklch(0.45, 0.13, 150));
+    expect(themes.testDefaults(graphite).testPassed).toBe(color.oklch(0.84, 0.13, 150));
+    expect(themes.testDefaults(paper).testFailed).toBe(color.oklch(0.5, 0.17, 25));
+    expect(themes.testDefaults(graphite).testFailed).toBe(color.oklch(0.82, 0.12, 25));
+    for (const t of themes.BUILT_IN_THEMES) {
+      const d = themes.testDefaults(t);
+      expect(d.testSkipped).toBe(themes.themeTokens(t)["fg.subtle"]!);
+      expect(d.testRunning).toBe(d.testSkipped);
+      expect(themes.optionalDefaults(t).testFailed).toBe(d.testFailed);
+    }
+  });
+
+  test("built-in themes write no test variables (theme.ts's tests.* keep the look they had)", () => {
+    themes.applyStoredAppTheme();
+    for (const t of themes.BUILT_IN_THEMES) {
+      expect(themes.testTokens(t)).toEqual({});
+      themes.setAppTheme(t.id);
+      expect(css()).not.toContain("--chakra-colors-tests-");
+    }
+  });
+
+  test("WCAG in every built-in theme: icons ≥ 3 : 1 on the panel and on their tint, text ≥ 4.5 : 1 on the tint", async () => {
+    const { DIFF_TONES } = await import("../../design-system/src/statusTones.ts");
+    const hex = ([l, c, h]: readonly [number, number, number]) => color.oklch(l, c, h);
+    for (const t of themes.BUILT_IN_THEMES) {
+      const side = t.mode === "dark" ? 1 : 0;
+      const d = themes.testDefaults(t);
+      const tok = themes.themeTokens(t);
+      // the tints tests use by default: diff.*.subtle for passed / failed, bg.muted otherwise
+      const tint = { testPassed: hex(DIFF_TONES.added.subtle[side]), testFailed: hex(DIFF_TONES.removed.subtle[side]), testSkipped: tok["bg.muted"]!, testRunning: tok["bg.muted"]! };
+      for (const k of themes.TEST_COLOR_KEYS) {
+        const at = `${t.id} ${k}`;
+        expect([at, color.contrast(d[k], t.colors.background) >= 3]).toEqual([at, true]);
+        expect([at, color.contrast(d[k], tint[k]) >= 3]).toEqual([at, true]);
+        expect([at, color.contrast(t.colors.text, tint[k]) >= 4.5]).toEqual([at, true]);
+      }
+    }
+  });
+
+  test("a custom theme's seeds: solid as picked, fg moved until it reads, a tint; stored, exported and read back", () => {
+    themes.applyStoredAppTheme();
+    const base = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "paper")!, "Tests");
+    // a pale yellow "failed" would not read on white: its fg is moved toward the text
+    const t = { ...base, colors: { ...base.colors, testFailed: "#ffee88", testPassed: "#118844" } };
+    themes.saveCustomTheme(t);
+    themes.setAppTheme(t.id);
+    for (const v of ["failed-solid", "failed-fg", "failed-subtle", "passed-solid", "passed-fg", "passed-subtle"]) expect(css()).toContain(`--chakra-colors-tests-${v}:`);
+    expect(css()).not.toContain("--chakra-colors-tests-skipped");
+    const tokens = themes.testTokens(t);
+    expect(tokens["tests.failed.solid"]).toBe("#ffee88");
+    expect(color.contrast(tokens["tests.failed.fg"]!, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(tokens["tests.passed.fg"]).toBe("#118844");
+    expect(color.contrast(base.colors.text, tokens["tests.failed.subtle"]!)).toBeGreaterThanOrEqual(4.5);
+    themes.applyStoredAppTheme();
+    expect(themes.getAppTheme().colors.testFailed).toBe("#ffee88");
+    const r = themes.parseThemeFile(themes.themeFile(themes.getAppTheme()));
+    expect("theme" in r && r.theme.colors.testPassed).toBe("#118844");
+    expect("theme" in r && r.filled).toEqual([]);
+    // junk is dropped, never filled from a default
+    const bad = themes.parseThemeFile(JSON.stringify({ colors: { background: "#ffffff", testFailed: "red", testSkipped: "#999" } }));
+    if (!("theme" in bad)) throw new Error(bad.error);
+    expect(bad.theme.colors.testFailed).toBeUndefined();
+    expect(bad.theme.colors.testSkipped).toBe("#999999");
+    expect(bad.filled).not.toContain("testFailed");
+  });
+});

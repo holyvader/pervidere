@@ -1,4 +1,6 @@
 import type { DebugBreakpoint, DebugConsoleEntry, DebugFrame, DebugPaused, DebugStatus, LiveValue } from "@rae/schema";
+import { isAbsolute, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Resolver } from "../preview/frames.ts";
 
 /*
@@ -68,6 +70,15 @@ export interface SessionOptions {
   /** Scripts of the project (breakpoints are bound in them). */
   wants: (url: string) => boolean;
   host: SessionHost;
+  /**
+   * Test debug runs (A2): breakpoints bound before the runtime's code runs. (a) predicted ones by URL
+   * (`Debugger.setBreakpointByUrl` on the file under `root`) sent before the runtime is released;
+   * (b) an instrumentation pause before each script with a source map, held until its breakpoints
+   * are bound, never shown.
+   */
+  holdOnLoad?: boolean;
+  /** The project folder breakpoints' paths start at (for the predicted URLs). */
+  root?: string;
 }
 
 export class ScriptSession {
@@ -89,6 +100,12 @@ export class ScriptSession {
   /** The last command was a step (a stop in code with no source steps on: VS Code's smartStep). */
   private stepping: "stepOver" | "stepInto" | "stepOut" | "pause" | undefined;
   private smartSteps = 0;
+  private holdOnLoad: boolean;
+  private root: string | undefined;
+  /** Predicted breakpoints (A2a): ours → [CDP id, url]. */
+  private predicted = new Map<string, { cdp: string; url: string }>();
+  /** Scripts whose breakpoints are being bound (an instrumentation pause waits for them). */
+  private binding = new Map<string, Promise<void>>();
 
   constructor(o: SessionOptions) {
     this.key = o.key;
@@ -97,6 +114,40 @@ export class ScriptSession {
     this.resolver = o.resolver;
     this.wants = o.wants;
     this.host = o.host;
+    this.holdOnLoad = !!o.holdOnLoad;
+    this.root = o.root;
+  }
+
+  /** A breakpoint's file URL as the runtime names an untransformed file (A2a). */
+  private urlOf(file: string): string | undefined {
+    if (isAbsolute(file)) return pathToFileURL(file).href;
+    return this.root ? pathToFileURL(join(this.root, file)).href : undefined;
+  }
+
+  /** A2: predicted breakpoints and the instrumentation pause, before the runtime is released. */
+  private async holdBreakpoints() {
+    await this.send("Debugger.setInstrumentationBreakpoint", { instrumentation: "beforeScriptWithSourceMapExecution" }).catch(() => {});
+    for (const b of this.host.breakpoints()) {
+      if (!b.enabled || this.predicted.has(b.id)) continue;
+      const url = this.urlOf(b.file);
+      if (!url) continue;
+      const condition = conditionOf(b);
+      try {
+        const r = await this.send<{ breakpointId: string }>("Debugger.setBreakpointByUrl", { url, lineNumber: b.line - 1, ...(condition ? { condition } : {}) });
+        this.predicted.set(b.id, { cdp: r.breakpointId, url });
+        this.byCdp.set(r.breakpointId, b.id);
+      } catch {
+        /* that location takes no breakpoint */
+      }
+    }
+  }
+
+  private async dropPredicted(bpId: string) {
+    const p = this.predicted.get(bpId);
+    if (!p) return;
+    this.predicted.delete(bpId);
+    this.byCdp.delete(p.cdp);
+    await this.send("Debugger.removeBreakpoint", { breakpointId: p.cdp }).catch(() => {});
   }
 
   /** An id handed out, tagged with this session; `own` reads one back (undefined: another session's). */
@@ -110,6 +161,7 @@ export class ScriptSession {
 
   /** Breakpoints of ours bound here. */
   has(bpId: string): boolean {
+    if (this.predicted.has(bpId)) return true;
     for (const s of this.scripts.values()) if (s.bound.has(bpId)) return true;
     return false;
   }
@@ -133,12 +185,15 @@ export class ScriptSession {
       this.send("Debugger.setBlackboxPatterns", { patterns: BLACKBOX }).catch(() => {}),
       this.send("Debugger.setPauseOnExceptions", { state: pauseOnExceptions }),
     ]);
+    // a test run (A2): its breakpoints in place before its first line runs
+    if (this.holdOnLoad) await this.holdBreakpoints();
     // a target that waited for us goes on
     await this.send("Runtime.runIfWaitingForDebugger").catch(() => {});
   }
 
   /** Forgets everything (the runtime is gone): a pause it had ends. */
   drop() {
+    this.predicted.clear();
     this.scripts.clear();
     this.urls.clear();
     this.byCdp.clear();
@@ -170,7 +225,15 @@ export class ScriptSession {
             this.forgetScript(oldId);
           }
         this.scripts.set(id, { url, bound: new Map() });
-        await this.bindScript(id);
+        // a module transformed as it loaded (vitest's .ts): its lines are the runtime's map's, not the file's (m9)
+        if (typeof params.sourceMapURL === "string" && params.sourceMapURL.startsWith("data:")) this.resolver()?.inlineMap?.(url, params.sourceMapURL);
+        const p = this.bindScript(id);
+        this.binding.set(id, p);
+        try {
+          await p;
+        } finally {
+          this.binding.delete(id);
+        }
         return;
       }
       case "Debugger.paused":
@@ -210,6 +273,7 @@ export class ScriptSession {
   }
 
   async unbind(bpId: string) {
+    await this.dropPredicted(bpId);
     for (const s of this.scripts.values()) {
       const cdpId = s.bound.get(bpId);
       if (!cdpId) continue;
@@ -231,6 +295,17 @@ export class ScriptSession {
       if (files.size && !files.has(b.file)) continue;
       const at = (await resolver.generated(script.url, b.file, b.line).catch(() => []))[0];
       if (!at) continue;
+      // A2a: the predicted breakpoint already stands at this very place (an untransformed file): kept;
+      // bound through a source map somewhere else: the predicted one goes (it would pause on the wrong line)
+      const pred = this.predicted.get(b.id);
+      if (pred) {
+        if (pred.url === script.url.replace(/[?#].*$/, "") && at.line === b.line - 1) {
+          this.host.bound(b.id, undefined);
+          changed = true;
+          continue;
+        }
+        await this.dropPredicted(b.id);
+      }
       const condition = conditionOf(b);
       try {
         const r = await this.send<{ breakpointId: string; actualLocation: { lineNumber: number; columnNumber?: number } }>("Debugger.setBreakpoint", {
@@ -272,6 +347,14 @@ export class ScriptSession {
 
   // ── pausing ───────────────────────────────────────────────────────────────────────────────────
   private async onPaused(p: Record<string, unknown>) {
+    // A2b: the pause before a script runs, held until its breakpoints are bound; never shown
+    if (p.reason === "instrumentation") {
+      const sid = (p.data as { scriptId?: string } | undefined)?.scriptId ?? (p.callFrames as CdpCallFrame[] | undefined)?.[0]?.location.scriptId;
+      const pending = sid ? this.binding.get(sid) : undefined;
+      if (pending) await pending.catch(() => {});
+      void this.send("Debugger.resume").catch(() => {});
+      return;
+    }
     const callFrames = (p.callFrames ?? []) as CdpCallFrame[];
     const hits = (p.hitBreakpoints ?? []) as string[];
     const hit = hits.map((id) => this.byCdp.get(id)).find(Boolean);

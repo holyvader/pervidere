@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./match": "./src/match.ts",
-    "./plugins": "./src/plugins.ts"
+    "./plugins": "./src/plugins.ts",
+    "./tests": "./src/tests.ts"
   }
 }

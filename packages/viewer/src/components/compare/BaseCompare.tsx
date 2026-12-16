@@ -30,7 +30,7 @@ import "./baseCompare.css";
  * Compare with master, in place (lib/baseCompare.ts): the letter every view puts on an element
  * changed since the base branch, and the comparison it opens: the diagram's popover, the render
  * tree's strip, the details' section. Colours: diff.added / diff.changed for the letters and rows,
- * diff.base for the base's chip (a theme key, "Base branch" in the themes editor).
+ * diff.master for the base's chip (a theme key, "Base branch" in the themes editor).
  */
 
 

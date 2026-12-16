@@ -37,6 +37,8 @@ export interface ElementCov {
   chip: string;
   /** Numbers from before your edits. */
   stale?: boolean;
+  /** Changed lines mode (F17): some of its changed lines never ran or ran partly (⚠). */
+  risk?: boolean;
 }
 
 /** Kinds that never carry a mark: a type, a package, a route, an asset. */
@@ -130,6 +132,8 @@ export interface RowCov {
   conds: (ConditionCoverage | undefined)[];
   /** The tooltip's lines. */
   tip: string[];
+  /** Changed lines mode (F17): ⚠ after the glyph. */
+  risk?: boolean;
 }
 
 /** The condition of a site that a pill stands for: same kind and words, with its `at`. */
@@ -194,6 +198,8 @@ export interface CallCov {
   pills: CallPill[];
   /** "This call ran 1×", or why it is not measured. */
   sentence: string;
+  /** Changed lines mode (F17): ⚠ after the glyph. */
+  risk?: boolean;
 }
 
 const armState = (n: number, others: number): CallPill["state"] => (n === 0 ? "missed" : others === 0 ? "partial" : "covered");

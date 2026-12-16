@@ -11,6 +11,7 @@ import { type DiffLine, diffLines, foldUnchanged } from "../../lib/lineDiff.ts";
 import { type NodeDiff, useColoured } from "../../lib/nodeDiff.ts";
 import { plural } from "../../lib/text.ts";
 import { InlineRow } from "../DiffCode.tsx";
+import { lineWords, useChangesCov } from "./changesCoverage.ts";
 import "../nodeDiff.css";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
@@ -241,6 +242,13 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
   const lines = useMemo(() => state?.diff?.lines ?? [], [state]);
   const marked = useMemo(() => markedRows(lines, element, goneLine), [lines, element, goneLine]);
   const review = useContext(CodeReviewContext);
+  // the window's Coverage switch (F17): each new-side row's mark, ⚠ on changed lines that didn't fully run
+  const covLines = useChangesCov()?.lines.get(f.path);
+  const covOf = (l: DiffLine) => {
+    if (l.type === "del") return undefined;
+    const m = covLines?.get(l.b);
+    return m ? { ...m, title: m.risk ? `⚠ ${lineWords(f.path, l.b, m)}: changed and not fully run` : lineWords(f.path, l.b, m) } : undefined;
+  };
   // this file's threads and drafts by where they are (threads on lines the code moved past: at the top)
   const { at, loose } = useMemo(() => reviewPlaces(review, f), [review, f]);
   const [composing, setComposing] = useState<string>();
@@ -327,7 +335,7 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
                 ) : (
                   <Fragment key={i}>
                     {p.rows.map((r, k) => {
-                      if (!review) return <InlineRow key={k} line={r.line} coloured={coloured} mark={r.mark} />;
+                      if (!review) return <InlineRow key={k} line={r.line} coloured={coloured} mark={r.mark} cov={covOf(r.line)} />;
                       const pl = placeOf(r.line);
                       const key = placeKey(pl.side, pl.line);
                       const here = at.get(key);
@@ -337,6 +345,7 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
                             line={r.line}
                             coloured={coloured}
                             mark={r.mark}
+                            cov={covOf(r.line)}
                             gutter={
                               <button type="button" className="rae-cdiff__add" aria-label={`Comment on line ${pl.line}${pl.side === "old" ? " (base)" : ""}`} title="Comment on this line" onClick={() => setComposing(key)}>
                                 +

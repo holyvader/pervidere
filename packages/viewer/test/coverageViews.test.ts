@@ -221,7 +221,7 @@ describe("menus (CLAUDE.md: every surface)", () => {
     expect(t.type === "item" ? t.hint : undefined).toBe(keyHint("coverageLens"));
     expect(["⌃⇧L", "Ctrl+Shift+F8"]).toContain(keyHint("coverageLens"));
     const sub = lensSubmenu();
-    expect(sub.type === "submenu" && labels(sub.entries)).toEqual(["Off", "All code"]);
+    expect(sub.type === "submenu" && labels(sub.entries)).toEqual(["Off", "All code", "Changed lines (no changes to show coverage for)"]);
     expect(lensKeyOf({ key: "F8", code: "F8", ctrlKey: true, shiftKey: true, metaKey: false, altKey: false }, false)).toBe(true);
     expect(lensKeyOf({ key: "L", code: "KeyL", ctrlKey: true, shiftKey: true, metaKey: false, altKey: false }, true)).toBe(true);
     expect(lensKeyOf({ key: "L", code: "KeyL", ctrlKey: true, shiftKey: true, metaKey: true, altKey: false }, true)).toBe(false);

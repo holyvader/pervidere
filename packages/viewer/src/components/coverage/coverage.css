@@ -137,6 +137,7 @@
 /* the Coverage tab (F8) */
 .rae-covtab { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 24px; min-height: 0; overflow: auto; flex: 1; }
 .rae-covtab__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rae-covtab__changed { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; }
 .rae-covtab__meters { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; }
 .rae-covtab__meter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; outline: none; }
 .rae-covtab__meter-row { display: flex; justify-content: space-between; gap: 6px; }
@@ -217,3 +218,39 @@
 .rae-tree__cov { margin-left: auto; padding-left: 8px; font: calc(10px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
 .rae-tree__cov ~ .rae-tree__note { margin-left: 0; }
 .rae-file__header .rae-cov--card { margin-top: 4px; flex-shrink: 0; }
+
+/* Side by side (F16, design §2.12): the site a tree row opened, flashed in Code (1.2 s; reduced motion:
+   until the next act), and the rows / cards a pick in Code lands on (data-cov-focus, 1.6 s). */
+.cm-raeCovSite { border-radius: 2px; outline: 1px solid var(--cov-missed); background: color-mix(in srgb, var(--cov-missed) 30%, transparent); animation: rae-cov-site 1.2s ease-out forwards; }
+.cm-raeCovSite[data-state="covered"] { outline-color: var(--cov-covered); background: color-mix(in srgb, var(--cov-covered) 30%, transparent); }
+.cm-raeCovSite[data-state="partial"] { outline-color: var(--cov-partial); background: color-mix(in srgb, var(--cov-partial) 30%, transparent); }
+.cm-raeCovSite[data-state="none"] { outline-color: var(--cov-none); background: color-mix(in srgb, var(--cov-none) 30%, transparent); }
+@keyframes rae-cov-site { 0%, 60% { opacity: 1; } 100% { background-color: transparent; outline-color: transparent; } }
+[data-cov-focus] { outline: 2px solid var(--cov-missed); outline-offset: -2px; animation: rae-cov-focus 1.6s ease-out forwards; }
+[data-cov-focus][data-cov="covered"] { outline-color: var(--cov-covered); }
+[data-cov-focus][data-cov="partial"] { outline-color: var(--cov-partial); }
+[data-cov-focus][data-cov="none"], [data-cov-focus]:not([data-cov]) { outline-color: var(--cov-none); }
+/* (the value alternates a / b with each pick, so a second pick on the same row starts the fade again) */
+[data-cov-focus="b"] { animation-name: rae-cov-focus-b; }
+@keyframes rae-cov-focus { 0%, 70% { outline-width: 2px; } 100% { outline-width: 0; } }
+@keyframes rae-cov-focus-b { 0%, 70% { outline-width: 2px; } 100% { outline-width: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cm-raeCovSite, [data-cov-focus] { animation: none; }
+}
+/* Changed lines (F17, design §2.13): ⚠ on a changed row / card that didn't fully run */
+.rae-cov-risk { color: var(--chakra-colors-coverage-missed-fg); font-size: 10px; margin: 0 2px; }
+/* F17's precedence: an added / removed row keeps the diff's colour and drops the coverage tint (the glyph stays) */
+[data-change="added"][data-cov-row], [data-change="removed"][data-cov-row] { background: none; }
+/* Follow between the panes (F16): a text toggle, underlined when on */
+.rae-covbar__follow[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+.rae-covbar__follow[aria-pressed="false"] { color: var(--chakra-colors-fg-muted); }
+/* The All changes window with Coverage on (F17): a 3 px bar at the left of each new-side row's sign
+   cell (width-coded as the strip), ⚠ beside it on a changed line that didn't fully run */
+.rae-cdiff__sign { position: relative; }
+.rae-cdiff__cov { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; font-size: 9px; line-height: 1.6; color: var(--chakra-colors-coverage-missed-fg); }
+.rae-cdiff__cov[data-cov="covered"] { background: var(--cov-covered); width: 2px; }
+.rae-cdiff__cov[data-cov="missed"] { background: var(--cov-missed); }
+.rae-cdiff__cov[data-cov="partial"] { background: var(--cov-dash-partial); }
+.rae-cdiff__cov[data-cov="stale"] { background: repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px); }
+.rae-cdiff__cov:not(:empty) { text-indent: 5px; overflow: visible; white-space: nowrap; }
+.rae-cdiff tr[data-risk] .rae-cdiff__sign { padding-left: 14px !important; }

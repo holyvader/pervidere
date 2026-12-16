@@ -23,6 +23,10 @@ import {
   rollup,
   summaryOf,
   worstState,
+  addPatches,
+  patchLine,
+  patchOf,
+  patchRuleLine,
 } from "@rae/schema/coverage";
 
 /*
@@ -310,5 +314,36 @@ describe("edits since the run (F11 AC 3)", () => {
     const b = lineStates(runB("src/Badge.tsx"), firstColsOf(t));
     const d = deltaOf(a, b, lineMapOf(t, t));
     expect(Object.entries(d).filter(([, v]) => v === "gained").map(([l]) => Number(l))).toEqual([6, 9, 11, 12, 13, 14, 15, 16]);
+  });
+});
+
+describe("patchOf (F17 AC 1): the e2e's 8 changed lines against run A", () => {
+  const CHANGED: Record<string, number[]> = { "src/checkout.ts": [1, 3, 4], "src/fees.ts": [2, 4, 5, 6], "src/Badge.tsx": [20] };
+  const patch = (f: string) => {
+    const d = runA(f);
+    const firstCols = firstColsOf(text(f));
+    return patchOf(lineStates(d, firstCols), CHANGED[f]!, d, { firstCols });
+  };
+  test("per file: checkout 3, 4 partly and 1 not measured; fees 2 partly, 4–6 never; Badge 20 ran", () => {
+    const c = patch("src/checkout.ts");
+    expect([c.ran, c.partly, c.never, c.none, c.risk]).toEqual([0, 2, 0, 1, [3, 4]]);
+    const f = patch("src/fees.ts");
+    expect([f.ran, f.partly, f.never, f.none, f.risk]).toEqual([0, 1, 3, 0, [2, 4, 5, 6]]);
+    const b = patch("src/Badge.tsx");
+    expect([b.ran, b.partly, b.never, b.none, b.risk]).toEqual([1, 0, 0, 0, []]);
+  });
+  test("all of it: 8 changed lines · 3 never ran · 3 partly · 1 ran; runner rule 3 of 4 (75%)", () => {
+    const all = addPatches(Object.keys(CHANGED).map(patch));
+    expect(all.changed).toBe(8);
+    expect(patchLine(all)).toBe("8 changed lines · 3 never ran · 3 partly · 1 ran");
+    expect(all.rule).toEqual({ total: 4, covered: 3 });
+    expect(patchRuleLine(all)).toBe("By the runner's line rule: 3 of 4 changed lines that hold a statement ran (75%)");
+  });
+  test("not in the run: every changed line not measured; stale lines counted apart; blank lines left out", () => {
+    expect(patchOf({}, [1, 2])).toMatchObject({ changed: 2, none: 2, risk: [] });
+    const d = runA("src/fees.ts");
+    const firstCols = firstColsOf(text("src/fees.ts"));
+    expect(patchOf(lineStates(d, firstCols), [4, 5], d, { firstCols, stale: [5] })).toMatchObject({ changed: 2, never: 1, stale: 1, rule: { total: 0, covered: 0 } });
+    expect(patchOf(lineStates(d, firstCols), [5, 99], d, { firstCols }).changed).toBe(1);
   });
 });

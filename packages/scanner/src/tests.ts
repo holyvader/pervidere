@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { isE2eRunner, isTestFile, pathMatches, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
+import { type ChangedRunAnswer, isE2eRunner, isTestFile, pathMatches, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
 import { type Answer } from "./agentLibrary.ts";
 import { projectFiles } from "./codeNav.ts";
 import { fakeConfig, type FakePlan, type FakePlanTest } from "./fakeTests.ts";
@@ -27,6 +27,7 @@ export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
  *   GET  /api/tests?path=[&refresh=1]         → TestsInfo (packages, test files and trees, links)
  *   GET  /api/tests/state?path=                → TestsState (runs, stored results)
  *   POST /api/tests/run {path, scope, mode}    → TestRunSummary (409 {error, running} when one runs)
+ *   POST /api/tests/run-changed {path, files, mode} → ChangedRunAnswer: the linked tests of changed files, one run (F17)
  *   POST /api/tests/stop {path, id?} · dismiss {path, id} · clear {path}
  *   GET  /api/tests/events?id=&from=           → TestRunEvent NDJSON (each server streams it; see testsEvents)
  *   GET  /api/tests/coverage?path=&file=[&snapshot=] → FileCoverage (404: that run has no such file)
@@ -129,6 +130,43 @@ export interface PlannedRun {
   label: string;
   note?: string;
   plan?: { tests: FakePlanTest[]; debugEntry?: string; coverage?: FakePlan["coverage"] };
+}
+
+/** run-changed's answer when nothing is linked (F17 AC 7). */
+export const NO_LINKED = "No tests are linked to the changed files";
+
+/**
+ * Run tests for my changes (F17): the changed files' linked tests (F5's links: by name or direct
+ * import) plus the changed test files themselves, as one scope. A scope is one package: the package
+ * with the most of them runs (a tie: the first named), the others are answered in `more`. Changed
+ * source files with no linked test: `unlinked`. Every file is checked against the project (pure).
+ */
+export function planChanged(root: string, k: Known, files: unknown): { scope: TestScope; more: string[]; unlinked: string[] } | Answer {
+  if (!Array.isArray(files) || !files.length || files.length > MAX_SCOPE) return fail(400, `files: a list of 1 to ${MAX_SCOPE} paths`);
+  const tests: string[] = [];
+  const unlinked: string[] = [];
+  const known = new Map(k.info.files.filter((f) => !f.e2e).map((f) => [f.file, f]));
+  for (const f of files) {
+    if (!relPathOk(root, f)) return fail(400, "files: relative paths inside the project");
+    // a file deleted meanwhile has nothing to run
+    if (!existsSync(join(root, f))) continue;
+    if (isTestFile(f)) {
+      if (known.has(f) && !tests.includes(f)) tests.push(f);
+      continue;
+    }
+    const linked = (k.info.links[f] ?? []).map((l) => l.test).filter((t) => known.has(t));
+    if (!linked.length) unlinked.push(f);
+    for (const t of linked) if (!tests.includes(t)) tests.push(t);
+  }
+  if (!tests.length) return fail(400, NO_LINKED, { unlinked });
+  const byPkg = new Map<string, string[]>();
+  for (const t of tests) {
+    const pkg = known.get(t)!.package;
+    byPkg.set(pkg, [...(byPkg.get(pkg) ?? []), t]);
+  }
+  let best: string | undefined;
+  for (const [pkg, list] of byPkg) if (best === undefined || list.length > byPkg.get(best)!.length) best = pkg;
+  return { scope: { package: best!, files: byPkg.get(best!)! }, more: [...byPkg.keys()].filter((p) => p !== best), unlinked };
 }
 
 /** Checks a scope against what discovery found and turns it into a run (pure but for fakeConfig). */
@@ -268,7 +306,7 @@ function rootOf(p: unknown, ctx: TestsContext): string | Answer {
 }
 
 const GET_ROUTES = new Set(["", "/", "/state", "/coverage", "/coverage/snapshots", "/coverage/summary"]);
-const POST_ROUTES = new Set(["/run", "/stop", "/dismiss", "/clear", "/coverage/files", "/coverage/pin", "/coverage/delete", "/coverage/clear-all"]);
+const POST_ROUTES = new Set(["/run", "/run-changed", "/stop", "/dismiss", "/clear", "/coverage/files", "/coverage/pin", "/coverage/delete", "/coverage/clear-all"]);
 /**
  * The gates before the body (A15 order: 404 · 405 · 415, then the server's 413): both servers call
  * this before they read a POST body (code review S11), and testsRequest starts with it too.
@@ -306,7 +344,7 @@ export async function testsRequest(sub: string, method: string | undefined, para
   const root = rootOf(body.path, ctx);
   if (typeof root !== "string") return root;
   if (sub.startsWith("/coverage")) return coveragePost(sub, root, body, ctx);
-  if (sub === "/run") {
+  if (sub === "/run" || sub === "/run-changed") {
     const mode = body.mode ?? "run";
     if (mode !== "run" && mode !== "debug" && mode !== "coverage") return fail(400, "mode: run, debug or coverage");
     const busy = runningIn(root);
@@ -316,11 +354,16 @@ export async function testsRequest(sub: string, method: string | undefined, para
     if (!release) return fail(409, "A run is in progress: stop it first");
     try {
       const k = await testsInfo(root, env);
-      const plan = planRun(root, k, body.scope, mode, env);
+      // run-changed (F17): the changed files' linked tests become the scope, then the same gates as /run
+      const changed = sub === "/run-changed" ? planChanged(root, k, body.files) : undefined;
+      if (changed && "status" in changed) return changed;
+      const scope = changed ? changed.scope : body.scope;
+      const plan = planRun(root, k, scope, mode, env);
       if ("status" in plan) return plan;
-      const keepCoverage = mode === "coverage" ? coverageKeeper(root, plan, ctx, body.scope) : undefined;
-      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}), ...(keepCoverage ? { keepCoverage } : {}) }, true);
-      return "error" in r ? fail(runningIn(root) ? 409 : 400, r.error) : { status: 200, body: r };
+      const keepCoverage = mode === "coverage" ? coverageKeeper(root, plan, ctx, scope) : undefined;
+      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: changed ? `Tests for my changes (${plan.label})` : plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}), ...(keepCoverage ? { keepCoverage } : {}) }, true);
+      if ("error" in r) return fail(runningIn(root) ? 409 : 400, r.error);
+      return { status: 200, body: changed ? ({ ...r, more: changed.more, unlinked: changed.unlinked } satisfies ChangedRunAnswer) : r };
     } finally {
       release();
     }

@@ -112,6 +112,11 @@ export interface TestScope {
   failed?: true;
 }
 export type TestRunMode = "run" | "debug" | "coverage";
+/** POST /api/tests/run-changed's answer (F17): the run, the other packages the changes touch, the changed source files no test is linked to. */
+export interface ChangedRunAnswer extends TestRunSummary {
+  more?: string[];
+  unlinked?: string[];
+}
 export interface TestCounts {
   passed: number;
   failed: number;

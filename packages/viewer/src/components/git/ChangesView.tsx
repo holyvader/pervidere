@@ -1,5 +1,5 @@
 import { ActionIconButton, type MenuEntry, SegmentedControl, Spinner } from "@rae/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCopy, IconFile, IconOpen, IconRescan, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCopy, IconFile, IconOpen, IconPlay, IconRescan, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
 import type { GitStatusFile, Snapshot } from "@rae/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { revertFile, revertFiles } from "../../lib/api.ts";
@@ -10,6 +10,7 @@ import { useExplorer } from "../../store.ts";
 import { ExplorerSection } from "../explorer/ExplorerSection.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
 import { openAllChanges } from "../../lib/compareDialog.ts";
+import { runChangedTests } from "../../lib/testsChanged.ts";
 import { CompareSideView } from "./GitControls.tsx";
 import { useAgent } from "../../lib/agent.ts";
 import { copyText, elementMenu, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
@@ -62,6 +63,8 @@ export function ChangesView() {
         title={files.length ? `Changes · ${files.length}` : "Changes"}
         menu={() => [
           { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, disabled: !files.length, onSelect: openAllChanges },
+          // F17: the changed files' linked tests in one run
+          { type: "item", value: "run-changed", label: "Run tests for my changes", icon: <IconPlay size={I} />, disabled: !files.length, onSelect: () => void runChangedTests("run") },
           { type: "item", value: "refresh", label: "Refresh", icon: <IconRescan size={I} />, onSelect: () => void refreshGitStatus() },
         ]}
         grow={3}

@@ -33,6 +33,7 @@ import { copyCoverageLineItem, pillMenu, treeRowCoverageOwn } from "../coverage/
 import { pillCoverage, stepRows, useRenderTreeCoverage } from "../coverage/treeCoverage.ts";
 import { entryCountText, pillText, rowRightText, STATE_WORD } from "../../lib/coverageLens.ts";
 import { openMenu } from "../menus/menuHost.ts";
+import { focusElement, type FocusRow, focusRows, noteAway, pickCondition, pickSite, siteToOpen, useFocusFor } from "../../lib/coverageSplit.ts";
 
 
 /** What a click or key does in the render tree (the status bar's keys). */
@@ -64,6 +65,8 @@ interface WhenRow {
   /** The elements under it and the conditions it shows (the coverage lens's chip: F13). */
   items: StackNode[];
   texts: string[];
+  /** The branches it's under: opened to reveal it (a coverage focus, F16). */
+  up: string[];
 }
 
 interface ElRow {
@@ -248,7 +251,7 @@ export function RenderTreeView() {
           const key = `${keyOf(x.path)}~w${b - a > 1 ? `${depth}` : ""}`;
           const own = ownOf !== undefined && group.every((g) => !handedTo(g.k, ownOf));
           const at = out.length;
-          out.push({ kind: "when", key, depth, text, count: 0, own, items: group.map((g) => g.k), texts: b - a > 1 ? [head] : x.conds });
+          out.push({ kind: "when", key, depth, text, count: 0, own, items: group.map((g) => g.k), texts: b - a > 1 ? [head] : x.conds, up });
           emit(b - a > 1 ? group.map((g) => ({ ...g, conds: g.conds.slice(1) })) : [{ ...x, conds: [] }], depth + 1, above, [...up, key], ownOf);
           (out[at] as WhenRow).count = out.length - at - 1;
         }
@@ -367,6 +370,45 @@ export function RenderTreeView() {
     return out;
   }, [all, openKeys, folded]);
 
+  // side by side (F16): a mark picked in Code lands on the rows with a site or condition there (or the
+  // element around the line); their branches open, the first scrolls into view, the selection stays
+  const covFocus = useFocusFor("tree");
+  const covHits = useMemo(() => {
+    if (!covFocus) return [] as string[];
+    const input: FocusRow[] = all.flatMap((r): FocusRow[] =>
+      r.kind === "el"
+        ? [{ key: r.key, id: r.node.id, ...(r.node.sites ? { sites: r.node.sites } : {}) }]
+        : r.kind === "when"
+          ? [{ key: r.key, id: "", sites: r.items.flatMap((k) => k.sites ?? []), conds: r.items.flatMap((k) => k.sites?.[0]?.conds ?? []), ...(r.items[0]?.sites?.[0] ? { file: r.items[0].sites[0].file } : {}) }]
+          : [],
+    );
+    return focusRows(input, covFocus, focusElement(covFocus));
+  }, [covFocus, all]);
+  const [seenCov, setSeenCov] = useState(0);
+  if (covFocus && covFocus.seq !== seenCov) {
+    setSeenCov(covFocus.seq);
+    if (covHits.length) {
+      const next = new Set(openKeys);
+      const unfold = new Set(folded);
+      for (const r of all)
+        if ((r.kind === "el" || r.kind === "when") && covHits.includes(r.key))
+          for (const up of r.up) {
+            if (isPill(up)) unfold.delete(up);
+            else next.add(up);
+          }
+      setKeys(next);
+      setFolded(unfold);
+    }
+  }
+  const covMarks = useMemo(() => new Set(covFocus ? covHits : []), [covFocus, covHits]);
+  const covMarkValue = covFocus ? (covFocus.seq % 2 ? "a" : "b") : undefined;
+  useEffect(() => {
+    if (!covFocus) return;
+    if (!covHits.length) return noteAway(focusElement(covFocus), "tree", covFocus.seq);
+    list.current?.querySelector<HTMLElement>("[data-cov-focus]")?.scrollIntoView({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per focus
+  }, [covFocus?.seq]);
+
   if (!snapshot) return null;
   if (!forest?.entries.length)
     return (
@@ -382,7 +424,13 @@ export function RenderTreeView() {
   const isRoutes = snapshot.nodes[forest.entries[0]!.id]?.kind === "route";
   // an entry file by its path (`routes/_shell/wiki.tsx`): they're told apart by where they are
   const nameOf = (el: GraphNode | undefined, id: string, entry: boolean) => (el ? (el.kind === "external" ? el.name.replace(/^next\//, "") : entry && el.kind === "module" ? el.filePath.replace(/^src\//, "") : displayName(el)) : id);
-  const openRow = (r: ElRow) => r.el && r.el.kind !== "external" && showDetails(r.el.id);
+  // the lens with Code beside (F16): Code goes to the row's site (the JSX that renders it), once (A33)
+  const openRow = (r: ElRow) => {
+    if (!r.el || r.el.kind === "external") return;
+    const rc = cov?.get(r.node);
+    if (rc && pickSite(r.el.id, siteToOpen(r.node.sites, rc.ran), rc.state, "jsx", "tree")) return;
+    showDetails(r.el.id);
+  };
   const onKey = (e: KeyboardEvent, r: ElRow) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -526,6 +574,7 @@ export function RenderTreeView() {
               const pc = pillCoverage(cov, r.items, r.texts);
               const pcSite = r.items[0]?.sites?.[0];
               const pillCopy = pc.chip ? pillText(r.text, pc.chip) : `when ${r.text}`;
+              const pcAt = pcSite?.conds.find((c) => c.at && r.texts.includes(formatCondition(c)))?.at;
               return (
                 <div
                   key={r.key}
@@ -536,9 +585,11 @@ export function RenderTreeView() {
                   className="rae-rtree__row rae-rtree__when"
                   data-own={r.own || undefined}
                   data-cov={pc.chip?.state}
+                  data-cov-focus={covMarks.has(r.key) ? covMarkValue : undefined}
                   data-menu=""
                   style={{ paddingLeft: 8 + r.depth * 18 }}
-                  onClick={(e) => toggleOnce(r.key, e.timeStamp)}
+                  // side by side (F16): a pill click goes to its condition in Code (the chevron still folds)
+                  onClick={(e) => (pcSite && pcAt && pickCondition(pcSite.file, pcAt, pc.chip?.state ?? "none") ? undefined : toggleOnce(r.key, e.timeStamp))}
                   onKeyDown={branchKeys}
                   onContextMenu={(e) => openMenu(e, () => pillMenu(pcSite?.file ?? r.items[0]?.id ?? "", pcSite?.line ?? 1, pillCopy, { open: isOpen, toggle: () => toggle(r.key) }), `when ${clip(r.text)}`)}
                   title={[`What's under it renders when ${r.text}`, ...pc.lines].join("\n")}
@@ -546,7 +597,15 @@ export function RenderTreeView() {
                   {guides(r.depth)}
                   <span className="rae-rtree__line">
                     <span className="rae-rtree__pill">
-                      {isOpen ? <IconChevronDown size={12} aria-hidden /> : <IconChevronRight size={12} aria-hidden />}
+                      <span
+                        aria-hidden
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleOnce(r.key, e.timeStamp);
+                        }}
+                      >
+                        {isOpen ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
+                      </span>
                       <span aria-hidden>◇</span> when {clip(r.text)}
                     </span>
                     {r.own && <span className="rae-rtree__own">own</span>}
@@ -588,6 +647,8 @@ export function RenderTreeView() {
                 data-change={change}
                 data-cov={rc?.state}
                 data-cov-row={rc && rc.state !== "none" ? rc.state : undefined}
+                data-cov-focus={covMarks.has(r.key) ? covMarkValue : undefined}
+                data-risk={rc?.risk || undefined}
                 data-ai={freshSet.has(r.node.id) ? "fresh" : undefined}
                 style={{ paddingLeft: 8 + r.depth * 18 }}
                 aria-label={rc ? `${name}, ${STATE_WORD[rc.state]}${rc.state === "none" ? "" : `, rendered ${rc.ran.reduce((a, b) => a + b, 0)} times`}` : undefined}
@@ -612,6 +673,11 @@ export function RenderTreeView() {
                 </span>
                 <span className="rae-rtree__line">
                 {rc && <CovGlyph state={rc.state} />}
+                {rc?.risk && (
+                  <span className="rae-cov-risk" title="Changed and not fully run">
+                    ⚠
+                  </span>
+                )}
                 {change && (
                   <span className="rae-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
                     {CHANGE_LETTER[change]}

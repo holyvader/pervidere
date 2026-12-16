@@ -1,6 +1,6 @@
 import { Alert, Popover, SegmentedControl } from "@rae/design-system";
 import { IconClose, IconCopy, IconCoverage, IconPlay, IconRestart } from "@rae/design-system/icons";
-import { addTotals, type CoverageState, pctText } from "@rae/schema/coverage";
+import { addTotals, type CoverageMode, type CoverageState, patchLine, patchRuleLine, pctText } from "@rae/schema/coverage";
 import { useEffect, useState } from "react";
 import { ago, gitLabel, type ProviderCallout as Callout, setCoverageMode, showSnapshot, shownSummaries, useCoverage, useFileCoverage } from "../../lib/coverage.ts";
 import { runAll, useNow, useTests } from "../../lib/tests.ts";
@@ -11,7 +11,12 @@ import { CovGlyph } from "./CovGlyph.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
 import { calloutMenu, coverageAreaMenu, coverageBarMenu, legendHelpMenu, runAgain, runPickerRowMenu } from "./coverageMenus.tsx";
 import { MissingList } from "./MissingList.tsx";
-import { LEGEND_NOTES, runLabel } from "../../lib/coverageView.ts";
+import { LEGEND_NOTES, lensModes, runLabel } from "../../lib/coverageView.ts";
+import { totalPatch, useChangedFiles, useChangedLines } from "../../lib/coverageChanged.ts";
+import { SPLIT_LABEL } from "../../lib/coverageSplit.ts";
+import { followInView } from "../views/follow.ts";
+import { openMenuBelow, sideBySideEntries } from "./coverageMenus.tsx";
+import { setCoverageSync } from "../../lib/coverage.ts";
 import "./coverage.css";
 
 const LEGEND: { state: CoverageState | "stale"; word: string }[] = [
@@ -19,10 +24,6 @@ const LEGEND: { state: CoverageState | "stale"; word: string }[] = [
   { state: "partial", word: "Partly" },
   { state: "missed", word: "Not covered" },
   { state: "stale", word: "Not measured" },
-];
-const MODES = [
-  { value: "off", label: "Off" },
-  { value: "all", label: "All code" },
 ];
 
 /** D12: under 1500 px of window the legend keeps its swatches and drops its words (to the tooltips). */
@@ -145,9 +146,15 @@ export function CoverageBar() {
   const running = useTests((s) => s.run?.status === "running" || !!s.starting);
   const canCover = useTests((s) => !!s.info?.packages.some((p) => p.state === "ready" && p.can.coverage));
   const wide = useWide();
+  const reason = useChangedLines((s) => s.reason);
+  const changedFiles = useChangedFiles();
+  const cache = useCoverage((s) => s.files);
+  const sync = useCoverage((s) => s.sync);
+  const away = useCoverage((s) => s.away);
   if (mode === "off" || !project) return null;
   const list = shownSummaries({ summaries });
   const total = list.length ? addTotals(list.map((x) => x.snapshot.total)) : undefined;
+  const patch = mode === "changed" && total ? totalPatch(changedFiles, { summaries, files: cache }) : undefined;
   return (
     <div className="rae-covbar" role="region" aria-label="Coverage" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, coverageBarMenu, "Coverage")}>
       <span className="rae-covbar__title">
@@ -163,6 +170,24 @@ export function CoverageBar() {
               <IconCopy size={12} /> Copy <code>{callout.install}</code>
             </button>
           )}
+        </span>
+      ) : mode === "changed" && reason ? (
+        <span className="rae-covbar__note" role="note">
+          {reason}
+        </span>
+      ) : patch ? (
+        // Changed lines (F17): the patch line, the runner's rule in the tooltip
+        <span className="rae-covbar__totals" data-act="cov-patch" title={patchRuleLine(patch)}>
+          <b>{patchLine(patch).split(" · ")[0]}</b>
+          {patch.never > 0 && (
+            <>
+              {" · "}
+              <span className="rae-cov-risk">⚠</span> {patch.never} never ran
+            </>
+          )}
+          {patch.partly > 0 && ` · ${patch.partly} partly`}
+          {patch.ran > 0 && ` · ${patch.ran} ran`}
+          {patch.stale > 0 && ` · ${patch.stale} not measured yet`}
         </span>
       ) : total ? (
         <span className="rae-covbar__totals" data-act="cov-totals">
@@ -196,7 +221,19 @@ export function CoverageBar() {
         <LegendHelp />
       </span>
       <span className="rae-covbar__spacer" />
-      <SegmentedControl label="Coverage" tone="coverage.covered" value={mode} options={MODES} onValueChange={(v) => setCoverageMode(v as "off" | "all")} />
+      {away && (
+        // F16 AC 7: the focus isn't in the part shown: a plain one-action button (exempt from the menu rule, said in the PR)
+        <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-away" onClick={() => (useCoverage.setState({ away: undefined }), away.view === "diagram" ? useExplorer.getState().addNodes([away.id], { focus: away.id }) : followInView(away.id))}>
+          Show <code>{away.name}</code> in the {away.view === "diagram" ? "diagram" : "tree"}
+        </button>
+      )}
+      <SegmentedControl label="Coverage" tone="coverage.covered" value={mode} options={lensModes(reason)} onValueChange={(v) => setCoverageMode(v as CoverageMode)} />
+      <button type="button" className="rae-covbar__btn" data-act="cov-split" aria-haspopup="menu" title={`Side by side: ${Object.values(SPLIT_LABEL).join(", ")} beside Code`} onClick={(e) => openMenuBelow(e.currentTarget, sideBySideEntries(), "Side by side")}>
+        Side by side ▾
+      </button>
+      <button type="button" className="rae-covbar__btn rae-covbar__follow" data-act="cov-follow" aria-pressed={sync} title="Follow between the panes: a pick in one marks the other" onClick={() => setCoverageSync(!sync)}>
+        Follow
+      </button>
       <button type="button" className="rae-covbar__btn" data-act="cov-run-again" disabled={running || !canCover} title="Run again with coverage (the shown run's tests)" onClick={() => runAgain(list[0])}>
         <IconRestart size={12} /> Run again
       </button>

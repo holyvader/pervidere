@@ -214,6 +214,22 @@ export function bannerMenu(): MenuEntry[] {
   return groups([item("copy", "Copy", () => copyText("Test runner: fake (RAE_FAKE_TESTS=1)", "the banner"))], p ? [item("setup", "Show setup", () => showSetup(p))] : []);
 }
 
+/** "Also changed: lcov · Run" (F17, A42): Run · Copy package path. */
+export function alsoChangedMenu(pkg: string): MenuEntry[] {
+  const busy = useTests.getState().run?.status === "running" || !!useTests.getState().starting;
+  return groups([item("run", "Run", () => void runAll("run", pkg), { icon: <IconPlay size={I} />, disabled: busy })], [item("copy", "Copy package path", () => copyText(pkg, "the package path"), { icon: <IconCopy size={I} /> })]);
+}
+
+/** "1 changed file has no linked test: fees.ts" (F17, A42): Open <file> in Code · Ask Claude to write tests for <file> · Copy. */
+export function unlinkedMenu(files: readonly string[]): MenuEntry[] {
+  const base = (f: string) => f.split("/").pop() ?? f;
+  return groups(
+    files.map((f) => item(`open:${f}`, `Open ${base(f)} in Code`, () => openInCode(f), { icon: <IconOpen size={I} /> })),
+    files.map((f) => item(`ask:${f}`, `Ask Claude to write tests for ${base(f)}`, () => askClaudeAbout(`${f} changed and no test is linked to it. Please write tests for it.`), { icon: <IconAgent size={I} /> })),
+    [item("copy", "Copy", () => copyText(`${files.length} changed ${files.length === 1 ? "file has" : "files have"} no linked test: ${files.join(", ")}`, "the note"), { icon: <IconCopy size={I} /> })],
+  );
+}
+
 /** A stack frame row of the detail. */
 export function frameMenu(f: TestFrame, open: boolean, toggle: () => void): MenuEntry[] {
   return groups([item("open-at", "Open at line", () => openInCode(f.file, f.line), { icon: <IconOpen size={I} />, disabled: !f.own }), item("snippet", open ? "Hide snippet" : "Show snippet", toggle, { disabled: !f.own })], [item("copy-line", "Copy path:line", () => copyText(`${f.file}:${f.line}`, "path and line"), { icon: <IconCopy size={I} /> })]);

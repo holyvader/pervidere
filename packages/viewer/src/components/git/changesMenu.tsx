@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconBack, IconCode, IconCodeDiff, IconComment, IconCopy, IconForward, IconSelect, IconViewOptions } from "@rae/design-system/icons";
+import { IconAgent, IconBack, IconCode, IconCodeDiff, IconComment, IconCopy, IconCoverage, IconForward, IconPlay, IconSelect, IconViewOptions } from "@rae/design-system/icons";
 import type { Snapshot } from "@rae/schema";
 import type { ReactNode } from "react";
 import { CALLERS } from "../../graph/callTree.ts";
@@ -9,6 +9,9 @@ import { closeCompareDialog } from "../../lib/compareDialog.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { useExplorer } from "../../store.ts";
 import { useAgent } from "../../lib/agent.ts";
+import { setCoverageMode, useCoverage } from "../../lib/coverage.ts";
+import { runChangedFiles } from "../../lib/tests.ts";
+import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { copySubmenu, copyText, groups, I } from "../menus/elementMenu.tsx";
 import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
@@ -46,6 +49,10 @@ export interface ChangesMenuContext {
   worktree: boolean;
   /** Paths of the changed files (a file not in it is unchanged). */
   changed: ReadonlySet<string>;
+  /** The window's Coverage switch (F17): on, why it can't be, flip it. */
+  coverage?: { on: boolean; reason?: string; toggle: () => void };
+  /** Run tests for my changes (the working tree only). */
+  runChanged?: () => void;
 }
 
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
@@ -166,8 +173,55 @@ export function windowEntries(ctx: ChangesMenuContext): MenuEntry[] {
     [
       { type: "submenu", value: "view", label: "View", icon: <IconViewOptions size={I} />, entries: ctx.views.map((v) => ({ type: "item" as const, value: `view:${v.value}`, label: v.label, icon: v.icon, hint: v.value === ctx.view ? "✓" : undefined, onSelect: () => ctx.go({ view: v.value }) })) },
       { type: "item", value: "files", label: ctx.allFiles ? "List only changed files" : "List all files", onSelect: () => ctx.setAllFiles(!ctx.allFiles) },
+      ...(ctx.coverage ? [{ type: "item" as const, value: "coverage", label: "Coverage", icon: <IconCoverage size={I} />, hint: ctx.coverage.on ? "✓" : undefined, disabled: !!ctx.coverage.reason, onSelect: ctx.coverage.toggle }] : []),
+      ...(ctx.runChanged ? [{ type: "item" as const, value: "run-changed", label: "Run tests for my changes", icon: <IconPlay size={I} />, onSelect: ctx.runChanged }] : []),
     ],
   );
+}
+
+/**
+ * A diff line's Coverage ▸ (F17, the window's switch on: the row carries `data-cov`): Show what's
+ * missing in this file · Run its tests with coverage · Copy "fees.ts:5 never ran" · Ask Claude to
+ * write a test for the changed lines that never ran.
+ */
+export function lineCoverageEntries(ctx: ChangesMenuContext, row: HTMLElement, path: string): MenuEntry[] {
+  if (!row.dataset.cov) return [];
+  const b = Number(row.dataset.b) || 1;
+  const words = (row.querySelector<HTMLElement>(".rae-cdiff__cov")?.title || row.title || "").replace(/^⚠ /, "").replace(/: changed and not fully run$/, "");
+  const risky = [...(row.closest("section[data-path]")?.querySelectorAll<HTMLElement>("tr[data-risk]") ?? [])].map((r) => Number(r.dataset.b)).filter(Boolean);
+  const entries: MenuEntry[] = [
+    ...(ctx.worktree
+      ? [
+          {
+            type: "item" as const,
+            value: "cov:missing",
+            label: "Show what's missing in this file",
+            icon: <IconCode size={I} />,
+            onSelect: () => {
+              if (useCoverage.getState().mode === "off") setCoverageMode("changed");
+              openInMainCode(path, risky[0] ?? b);
+            },
+          },
+          { type: "item" as const, value: "cov:run", label: "Run its tests with coverage", icon: <IconPlay size={I} />, onSelect: () => void runChangedFiles([path], "coverage") },
+        ]
+      : []),
+    ...(words ? [{ type: "item" as const, value: "cov:copy", label: `Copy "${words}"`, icon: <IconCopy size={I} />, onSelect: () => copyText(words, "the line's coverage") }] : []),
+    ...(risky.length
+      ? [
+          {
+            type: "item" as const,
+            value: "cov:ask",
+            label: "Ask Claude to write a test for the changed lines that never ran",
+            icon: <IconAgent size={I} />,
+            onSelect: () => {
+              closeCompareDialog();
+              askClaudeAbout(`${path}: changed lines ${risky.join(", ")} never ran (or ran partly) in the last coverage run. Please write a test that runs them.`);
+            },
+          },
+        ]
+      : []),
+  ];
+  return entries.length ? [{ type: "submenu", value: "coverage", label: "Coverage", icon: <IconCoverage size={I} />, entries }] : [];
 }
 
 /** A diff line's menu: comment (when a request is open), copy, open at it. */
@@ -188,6 +242,7 @@ function lineEntries(ctx: ChangesMenuContext, row: HTMLElement, path: string): M
     [
       ...(ctx.worktree && b ? [{ type: "item" as const, value: "main-code", label: "Open in Code at this line", icon: <IconCode size={I} />, onSelect: () => openInMainCode(path, b) }] : []),
       ...(fold ? [{ type: "item" as const, value: "whole", label: "Show every line", onSelect: () => fold.click() }] : []),
+      ...lineCoverageEntries(ctx, row, path),
     ],
   );
 }

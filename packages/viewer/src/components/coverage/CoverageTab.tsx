@@ -3,7 +3,8 @@ import { IconCode, IconCoverage, IconPlay } from "@rae/design-system/icons";
 import { addTotals, type CoverageCounts, type CoverageSummaryRow, missingOf, missingWords, pct, pctText } from "@rae/schema/coverage";
 import { isTestFile } from "@rae/schema/tests";
 import { Fragment, type KeyboardEvent, useMemo, useState } from "react";
-import { shownSummaries, useCoverage, useFileCoverage } from "../../lib/coverage.ts";
+import { fileCoverageOf, shownSummaries, useCoverage, useFileCoverage } from "../../lib/coverage.ts";
+import { filePatch, useChangedFiles } from "../../lib/coverageChanged.ts";
 import { stateOfTotals } from "../../lib/coverageLens.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { runAll, useTests } from "../../lib/tests.ts";
@@ -43,7 +44,7 @@ function Expanded({ row }: { row: CoverageSummaryRow }) {
   const fc = useFileCoverage(row.file);
   return (
     <tr className="rae-covtab__expand">
-      <td colSpan={6}>
+      <td colSpan={7}>
         {fc ? (
           <div className="rae-covtab__expand-grid">
             <MissingList file={row.file} fc={fc} go={(line) => openInCode(row.file, line)} inline />
@@ -71,12 +72,29 @@ export function CoverageTab() {
     writeSetting(SORT_KEY, s);
   };
   const [filter, setFilter] = useState("");
+  // Changed lines (F17): "Changed files only", on by default in that mode (no key: a view of the mode)
+  const changedMode = useCoverage((s) => s.mode === "changed");
+  const changedFiles = useChangedFiles();
+  const covFiles = useCoverage((s) => s.files);
+  const [changedOnlySet, setChangedOnly] = useState<{ mode: boolean; on: boolean }>({ mode: changedMode, on: changedMode });
+  if (changedOnlySet.mode !== changedMode) setChangedOnly({ mode: changedMode, on: changedMode });
+  const changedOnly = changedMode && changedOnlySet.on;
+  const toggleChangedOnly = changedMode ? () => setChangedOnly({ mode: changedMode, on: !changedOnly }) : undefined;
+  const notRun = useMemo(() => {
+    const out = new Map<string, number>();
+    if (!changedMode) return out;
+    for (const [file, c] of Object.entries(changedFiles)) {
+      const p = filePatch(fileCoverageOf(file, { summaries, files: covFiles }), c.added, c.text);
+      out.set(file, p.never + p.partly);
+    }
+    return out;
+  }, [changedMode, changedFiles, summaries, covFiles]);
   const [picked, setPicked] = useState<string>();
   const [open, setOpen] = useState<Record<string, true>>({});
   const list = shownSummaries({ summaries });
   const rows = useMemo(() => list.flatMap((x) => x.files), [list]);
   const total = list.length ? addTotals(list.map((x) => x.snapshot.total)) : undefined;
-  const shownRows = useMemo(() => sortRows(rows.filter((r) => !filter || r.file.toLowerCase().includes(filter.toLowerCase())), sort), [rows, sort, filter]);
+  const shownRows = useMemo(() => sortRows(rows.filter((r) => (!filter || r.file.toLowerCase().includes(filter.toLowerCase())) && (!changedOnly || notRun.has(r.file))), sort), [rows, sort, filter, changedOnly, notRun]);
   // the package's source files no test loaded
   const notMeasured = useMemo(() => {
     if (!snapshot || !list.length) return [];
@@ -121,6 +139,11 @@ export function CoverageTab() {
       <div className="rae-covtab__head">
         <RunPicker variant="tab" />
         <SearchInput size="xs" placeholder="Filter by path" value={filter} onValueChange={setFilter} aria-label="Filter files by path" />
+        {toggleChangedOnly && (
+          <label className="rae-covtab__changed" data-act="cov-changed-only" data-menu="" onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort, { on: changedOnly, toggle: toggleChangedOnly }))}>
+            <input type="checkbox" checked={changedOnly} onChange={toggleChangedOnly} /> Changed files only
+          </label>
+        )}
         <span className="rae-tests__spacer" />
         {runButton}
       </div>
@@ -138,8 +161,9 @@ export function CoverageTab() {
           <col style={{ width: 92 }} />
           <col style={{ width: 92 }} />
           <col style={{ width: 220 }} />
+          {changedMode && <col style={{ width: 130 }} />}
         </colgroup>
-        <thead onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort))}>
+        <thead onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort, toggleChangedOnly && { on: changedOnly, toggle: toggleChangedOnly }))}>
           <tr>
             {/* a button per header: Tab reaches it, Enter / Space sorts, ⇧F10 opens Sort by (m1) */}
             {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
@@ -150,6 +174,7 @@ export function CoverageTab() {
                 </button>
               </th>
             ))}
+            {changedMode && <th title="Changed lines that never ran or ran partly">Changed lines not run</th>}
           </tr>
         </thead>
         <tbody>
@@ -185,6 +210,7 @@ export function CoverageTab() {
                   <td className="num">{cell(r.functions)}</td>
                   <td className="num">{cell(r.lines)}</td>
                   <td>{r.missing ? missingWords(r.missing) : ""}</td>
+                  {changedMode && <td className="num" data-act="cov-notrun">{notRun.get(r.file) ? `⚠ ${notRun.get(r.file)}` : notRun.has(r.file) ? "0" : ""}</td>}
                 </tr>
                 {expanded && <Expanded row={r} />}
               </Fragment>

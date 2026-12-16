@@ -45,6 +45,7 @@ describe("coverage menus (R3)", () => {
       "Next uncovered",
       "Previous uncovered",
       "|",
+      "Show this in",
       "Run this file's tests with coverage",
       "Coverage lens: off",
       "|",

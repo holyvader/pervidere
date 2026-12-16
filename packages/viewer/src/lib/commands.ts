@@ -1,5 +1,6 @@
 import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
+import { chooseRunToCompare, compareWithPrevious } from "./coverageCompareOpen.ts";
 import { runChangedTests } from "./testsChanged.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
@@ -72,6 +73,8 @@ export function coverageCommands(): Command[] {
     // side by side (F16), Run tests for my changes (F17)
     { id: "coverage.splitTree", label: "Coverage: Side by side with the Render tree", run: () => openCoverageSplit("tree") },
     { id: "coverage.splitCalls", label: "Coverage: Side by side with the Call tree", run: () => openCoverageSplit("calls") },
+    // comparing two runs (F18)
+    ...(any ? [{ id: "coverage.comparePrevious", label: "Coverage: Compare with the previous run", run: () => void compareWithPrevious() }, { id: "coverage.compareChoose", label: "Coverage: Compare runs…", run: chooseRunToCompare }] : []),
     ...(useChangedLines.getState().reason ? [] : [{ id: "tests.runChanged", label: "Tests: Run tests for my changes", run: () => void runChangedTests("run") }]),
   ];
 }

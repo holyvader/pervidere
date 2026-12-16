@@ -15,6 +15,8 @@ import { CovGlyph } from "./CovGlyph.tsx";
 import { ProviderCallout, RunPicker } from "./CoverageBar.tsx";
 import { coverageAreaMenu, coverageHeaderMenu, coverageRowMenu, metersMenu, openWithLens, SORT_LABEL, type SortKey } from "./coverageMenus.tsx";
 import { MissingList } from "./MissingList.tsx";
+import { compareWithEntries } from "./compareMenus.tsx";
+import { openMenuBelow } from "../menus/menuHost.ts";
 import { DEFAULT_SORT, type Sort, SORT_KEY, sortRows } from "../../lib/coverageView.ts";
 import "./coverage.css";
 
@@ -138,6 +140,10 @@ export function CoverageTab() {
       {callout && <ProviderCallout c={callout} />}
       <div className="rae-covtab__head">
         <RunPicker variant="tab" />
+        {/* F18: compare the shown run with another (a dropdown: Compare with ▸'s entries) */}
+        <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-tab-compare" aria-haspopup="menu" title="Compare this run with another: gained ▲ and lost ▼" onClick={(e) => openMenuBelow(e.currentTarget, compareWithEntries(), "Compare with")}>
+          Compare ▾
+        </button>
         <SearchInput size="xs" placeholder="Filter by path" value={filter} onValueChange={setFilter} aria-label="Filter files by path" />
         {toggleChangedOnly && (
           <label className="rae-covtab__changed" data-act="cov-changed-only" data-menu="" onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort, { on: changedOnly, toggle: toggleChangedOnly }))}>

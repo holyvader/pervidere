@@ -21,14 +21,19 @@ function Feeder({ store, snapshot, placed, opts }: { store: CovStore; snapshot: 
   return null;
 }
 
-export function DiagramCovProvider({ snapshot, placed, opts, children }: { snapshot: Snapshot | undefined; placed: readonly { element: { id: string } }[]; opts?: { on: boolean; changed?: ChangedFiles }; children: ReactNode }) {
+/** `marks`: given outright (comparing two runs, F18: the newer run's state and "60% → 80% ▲") instead of the lens's. */
+export function DiagramCovProvider({ snapshot, placed, opts, marks, children }: { snapshot: Snapshot | undefined; placed: readonly { element: { id: string } }[]; opts?: { on: boolean; changed?: ChangedFiles }; marks?: ReadonlyMap<string, ElementCov>; children: ReactNode }) {
   const [store] = useState(createCovStore);
   return (
     <CovContext.Provider value={store}>
-      <Feeder store={store} snapshot={snapshot} placed={placed} opts={opts} />
+      {marks ? <Given store={store} marks={marks} /> : <Feeder store={store} snapshot={snapshot} placed={placed} opts={opts} />}
       {children}
     </CovContext.Provider>
   );
+}
+function Given({ store, marks }: { store: CovStore; marks: ReadonlyMap<string, ElementCov> }) {
+  useLayoutEffect(() => store.set(marks), [store, marks]);
+  return null;
 }
 
 /**

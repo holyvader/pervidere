@@ -17,6 +17,7 @@ import { SPLIT_LABEL } from "../../lib/coverageSplit.ts";
 import { followInView } from "../views/follow.ts";
 import { openMenuBelow, sideBySideEntries } from "./coverageMenus.tsx";
 import { setCoverageSync } from "../../lib/coverage.ts";
+import { compareWithEntries } from "./compareMenus.tsx";
 import "./coverage.css";
 
 const LEGEND: { state: CoverageState | "stale"; word: string }[] = [
@@ -230,6 +231,9 @@ export function CoverageBar() {
       <SegmentedControl label="Coverage" tone="coverage.covered" value={mode} options={lensModes(reason)} onValueChange={(v) => setCoverageMode(v as CoverageMode)} />
       <button type="button" className="rae-covbar__btn" data-act="cov-split" aria-haspopup="menu" title={`Side by side: ${Object.values(SPLIT_LABEL).join(", ")} beside Code`} onClick={(e) => openMenuBelow(e.currentTarget, sideBySideEntries(), "Side by side")}>
         Side by side ▾
+      </button>
+      <button type="button" className="rae-covbar__btn" data-act="cov-compare" aria-haspopup="menu" title="Compare this run with another: gained ▲ and lost ▼, side by side" onClick={(e) => openMenuBelow(e.currentTarget, compareWithEntries(), "Compare with")}>
+        Compare ▾
       </button>
       <button type="button" className="rae-covbar__btn rae-covbar__follow" data-act="cov-follow" aria-pressed={sync} title="Follow between the panes: a pick in one marks the other" onClick={() => setCoverageSync(!sync)}>
         Follow

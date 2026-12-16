@@ -67,8 +67,14 @@ describe("coverage menus (R3)", () => {
   test("the legend's ?: Copy this note · Coverage lens ▸", () => {
     expect(labels(legendHelpMenu("note"))).toEqual(["Copy this note", "|", "Coverage lens"]);
   });
-  test("the status item: Coverage lens ▸ · Run all with coverage · Show in Tests", () => {
+  test("the status item: Coverage lens ▸ · Run all with coverage · Compare with ▸ (once a run is shown) · Show in Tests", () => {
+    const st = labels(coverageStatusMenu());
+    // F18: Compare with ▸ once a run is shown
+    expect(st).toEqual(["Coverage lens", "|", "Run all with coverage", "Compare with", "|", "Show in Tests"]);
+    const kept = useCoverage.getState().summaries;
+    useCoverage.setState({ summaries: {} });
     expect(labels(coverageStatusMenu())).toEqual(["Coverage lens", "|", "Run all with coverage", "|", "Show in Tests"]);
+    useCoverage.setState({ summaries: kept });
   });
   test("the Coverage tab's empty area: Run all with coverage · Clear coverage", () => {
     expect(labels(coverageAreaMenu())).toEqual(["Run all with coverage", "|", "Clear coverage"]);

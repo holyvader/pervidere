@@ -301,7 +301,7 @@ describe("fix round 1 (stage 2 test report m4, m6, rename)", () => {
   test("rename: a kept run's picker row has Rename…, asked in the app; the name rules match the server's", async () => {
     const info = { ...summary().snapshot, pinned: "master" };
     const row = labels(runPickerRowMenu(info, true));
-    expect(row).toEqual(["Show this run", "|", "Rename the kept run…", "Unpin", "|", "Copy summary", "|", "Delete"]);
+    expect(row).toEqual(["Show this run", "Compare with the shown one", "|", "Rename the kept run…", "Unpin", "|", "Copy summary", "|", "Delete"]);
     select(runPickerRowMenu(info, true), "Rename the kept run…");
     await Bun.sleep(5);
     expect(useRenameRun.getState().run?.pinned).toBe("master");

@@ -258,7 +258,7 @@ describe("menus (CLAUDE.md: a unit test for each new menu's entries)", () => {
     useCoverage.setState({ summaries: {} });
   });
   test("the Coverage bar: lens ▸ │ Side by side with ▸ · Follow │ Run again · Keep · Run tests for my changes │ Copy · Show in Tests │ Clear", () => {
-    expect(labels(coverageBarMenu())).toEqual(["Coverage", "|", "Side by side with", "Follow between the panes", "|", "Run again with coverage", "Keep this run as a baseline…", "Run tests for my changes", "|", "Copy summary", "Show in Tests", "|", "Clear coverage"]);
+    expect(labels(coverageBarMenu())).toEqual(["Coverage", "|", "Side by side with", "Follow between the panes", "|", "Run again with coverage", "Keep this run as a baseline…", "Compare with", "Run tests for my changes", "|", "Copy summary", "Show in Tests", "|", "Clear coverage"]);
   });
   test("Side by side ▾: the three views (✓ on the open one) and Close the split", () => {
     useExplorer.setState({ viewMode: "calls", beside: "code" });

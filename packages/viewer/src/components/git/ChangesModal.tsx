@@ -16,13 +16,22 @@ import { runAll, runChangedFiles, useTests } from "../../lib/tests.ts";
 import { patchLine, patchRuleLine } from "@rae/schema/coverage";
 import { type ChangesCov, ChangesCovContext, changesElementCov, coverageUnavailable, riskCount, useChangesCoverage, useChangesCov } from "./changesCoverage.ts";
 import { CovGlyph } from "../coverage/CovGlyph.tsx";
+import { ARROW, callMark, type CompareData, coverageSource, type DeltaMark, elementMark, elementRows, otherRuns, renderMark, totalsDelta, totalsText } from "../../lib/coverageCompare.ts";
+import { type ElementCov, elementCoverage } from "../../lib/coverageLens.ts";
+import { type CompareMarks, CompareMarksContext, useCompareMarks } from "./compareMarks.ts";
+import { ensureRunFiles, fetchRunFiles, fetchRunSummary, runFileOf } from "../../lib/coverage.ts";
+import { useRunChooser } from "../../lib/coverageCompareOpen.ts";
+import { compareElementMenu, type CompareFilter, type CompareMenuContext, compareWindowMenu } from "../coverage/compareMenus.tsx";
+import { CompareFileList, CompareHeader } from "./CompareRunsParts.tsx";
+import { CoverageCompare } from "./CoverageCompare.tsx";
+import type { CoverageSummary } from "@rae/schema/coverage";
 import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, type ListedFile, listedFiles, projectFiles, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts } from "../../lib/allChanges.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { useGitStatus } from "../../lib/gitStatus.ts";
-import { closeCompareDialog, type Comparison, refreshComparison, useCompareDialog } from "../../lib/compareDialog.ts";
+import { closeCompareDialog, type Comparison, openRunsCompare, refreshComparison, useCompareDialog } from "../../lib/compareDialog.ts";
 import { runBranch, runnableSha, stopBranchRun, useBranchRun } from "../../lib/branchRun.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { usePersistentState } from "../../lib/settings.ts";
@@ -212,6 +221,7 @@ export function ChangesModal() {
   const cmpIndex = comparison?.index;
   const cmp = useMemo(() => (cmpSnap && cmpIndex ? comparisonSource(cmpSnap, cmpIndex) : undefined), [cmpSnap, cmpIndex]);
   const comparing = source === "compare" && !!comparison;
+  const runs = useCompareDialog((s) => (s.source === "coverage" ? s.coverage : undefined));
   if (!comparing && (!snapshot || !index)) return null;
   const onOpenChange = (o: boolean) => !o && closeCompareDialog();
   return (
@@ -224,15 +234,17 @@ export function ChangesModal() {
         const el = useCompareDialog.getState().returnFocus;
         return el?.isConnected ? el : null;
       }}
-      title={comparing ? <CompareTitle comparison={comparison} /> : "All changes"}
-      description={comparing ? compareDescription(comparison) : status?.compared ? `Working tree against ${status.compared.ref === "HEAD" ? "the last commit (HEAD)" : status.compared.ref} · read only` : "Read only"}
+      title={runs ? "Coverage runs" : comparing ? <CompareTitle comparison={comparison} /> : "All changes"}
+      description={runs ? "Two coverage runs compared: the older on the left, the newer on the right · ▲ gained · ▼ lost · read only" : comparing ? compareDescription(comparison) : status?.compared ? `Working tree against ${status.compared.ref === "HEAD" ? "the last commit (HEAD)" : status.compared.ref} · read only` : "Read only"}
       size="cover"
       height="calc(100dvh - 80px)"
       flush
       compactHeader
       headerActions={comparing ? <CompareActions comparison={comparison} /> : undefined}
     >
-      {comparing ? (
+      {runs && snapshot && index ? (
+        <CoverageRuns key={`${runs.base}|${runs.head}`} base={runs.base} head={runs.head} snapshot={snapshot} index={index} />
+      ) : comparing ? (
         cmp ? (
           <AllChanges key={comparison.file} src={cmp} comparison={comparison} />
         ) : (
@@ -1115,11 +1127,14 @@ function ChangesDiagram({
   onShowIn,
   menuHost,
   cov,
+  marks,
 }: {
   snapshot: Snapshot;
   index: GraphIndex;
   /** The window's Coverage switch (F17): patch marks on the changed cards; off: undefined. */
   cov?: ChangesCov;
+  /** Comparing two coverage runs (F18): each card's mark given outright. */
+  marks?: ReadonlyMap<string, ElementCov>;
   /** A request's review threads by element: badges on the cards. */
   review: Map<string, ReviewThread[]>;
   all: ReadonlySet<string>;
@@ -1268,7 +1283,7 @@ function ChangesDiagram({
   }, [menu, snapshot, changes, focus, only, aroundSetting, cutDown, onOpen, onOnly, onShowIn, onAll, setAround]);
   const covOpts = useMemo(() => ({ on: !!cov, changed: cov?.changed }), [cov]);
   return (
-    <DiagramCovProvider snapshot={snapshot} placed={placed} opts={covOpts}>
+    <DiagramCovProvider snapshot={snapshot} placed={placed} opts={covOpts} marks={marks}>
     <div className="rae-allch__diagram rae-canvas" ref={shell} data-selection={selection.length ? "" : undefined} data-lod={lod}>
       <div className="rae-allch__tools">
         <label className="rae-allch__check" title="Also draw what the changed elements use and what uses them (dimmed)">
@@ -1459,6 +1474,8 @@ function specialOf(snapshot: Snapshot, id: string): string | undefined {
 
 function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghosts, picked, onOpen, onOpenRemoved }: TreeViewProps & { ghosts: Map<string, RemovedHere[]>; picked: Scope }) {
   const filter = useRelationFilter();
+  // comparing two coverage runs (F18): each row's delta, and a row with one opens like a change
+  const cmp = useCompareMarks();
   const ghostById = useMemo(() => new Map([...ghosts.values()].flat().map((r) => [ghostId(r), r])), [ghosts]);
   const { trees, loose, placed } = useMemo(() => {
     // removed components hang under what rendered them, and are kept by the cut like a change
@@ -1528,6 +1545,8 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
     const Icon = el ? KIND_META[el.kind]?.icon : undefined;
     const change = changes.get(n.id);
     const conds = n.conditions;
+    const cm = cmp?.render(n);
+    const opens = !!change || (!!cm && !!el && cmp!.opens(n.id));
     rows.push(
       <div
         key={key}
@@ -1539,14 +1558,16 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
         data-m-el={el ? n.id : undefined}
         data-kind={el?.kind}
         data-change={change}
+        data-cov={cm?.state}
+        data-delta={cm?.delta}
         data-dim={!ids.has(n.id) || undefined}
         data-focus={focus?.has(n.id) || undefined}
         style={{ paddingLeft: 8 + depth * 18 }}
-        title={[el ? displayName(el) : n.id, el?.filePath, change ? `${change}: click to go to it` : undefined, conds?.length ? `rendered ${conds.map(formatCondition).join(" ∧ ")}` : undefined].filter(Boolean).join(" · ")}
-        data-opens={change ? "" : undefined}
-        onClick={() => (change ? onOpen(n.id) : branch && flip(key))}
+        title={[el ? displayName(el) : n.id, el?.filePath, change ? `${change}: click to go to it` : undefined, cm?.title, conds?.length ? `rendered ${conds.map(formatCondition).join(" ∧ ")}` : undefined].filter(Boolean).join(" · ")}
+        data-opens={opens ? "" : undefined}
+        onClick={() => (opens ? onOpen(n.id) : branch && flip(key))}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && change) onOpen(n.id);
+          if (e.key === "Enter" && opens) onOpen(n.id);
           else if ((e.key === "ArrowRight" && branch && !isOpen) || (e.key === "ArrowLeft" && branch && isOpen)) flip(key);
         }}
       >
@@ -1556,7 +1577,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
           {Icon && el?.kind !== "component" && <Icon size={13} className="rae-rtree__icon" aria-hidden />}
           <span className="rae-rtree__name">{n.tag ? `<${n.tag} />` : elementName(el, n.id)}</span>
           <ChangeMark change={change} />
-          {change && <TreeCov el={el} />}
+          {cm ? <DeltaBadge m={cm} /> : change && <TreeCov el={el} />}
           {conds?.length ? <span className="rae-rtree__pill">when {conds.map(formatCondition).join(" ∧ ")}</span> : null}
           {n.via === "calls" && <span className="rae-allch__dim">calls</span>}
           {depth === 0 && el?.kind !== "route" && n.kids.length > 1 && n.kids.every((k) => snapshot.nodes[k.id]?.kind === "route") && <span className="rae-allch__dim">shared by {n.kids.length} routes</span>}
@@ -1582,7 +1603,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
   }
   return (
     <div className="rae-view rae-rtree rae-allch__scroll" aria-label="Render tree of the changes" ref={box}>
-      <p className="rae-view__note rae-allch__lead">Every entry point's render tree, cut down to the branches that lead to a change, then the changes no route reaches. Unchanged elements on the way are dimmed.</p>
+      <p className="rae-view__note rae-allch__lead">{cmp ? cmp.lead.render : "Every entry point's render tree, cut down to the branches that lead to a change, then the changes no route reaches. Unchanged elements on the way are dimmed."}</p>
       <div className="rae-rtree__list" role="tree" aria-label="Render tree">
         {routeRows || loose.length ? rows : <p className="rae-view__note rae-rtree__empty">Nothing changed here is rendered (hooks, functions and types show in the Call tree and Diagram).</p>}
       </div>
@@ -1608,6 +1629,21 @@ function TreeCov({ el }: { el: GraphNode | undefined }) {
   );
 }
 
+/** A tree row's coverage change between two runs (F18): the newer run's glyph, ▲ / ▼, and "0× → 1×". */
+function DeltaBadge({ m }: { m: DeltaMark }) {
+  return (
+    <span className="rae-allch__tcov" data-cov={m.state === "none" ? undefined : m.state} data-delta={m.delta} title={m.title}>
+      <CovGlyph state={m.state} />
+      {m.delta && (
+        <span className="rae-cdelta rae-allch__tdelta" data-delta={m.delta} aria-label={m.delta}>
+          {ARROW[m.delta]}
+        </span>
+      )}
+      <span className="rae-allch__tcovchip">{m.chip}</span>
+    </span>
+  );
+}
+
 /* ---------------------------------------------------------------- Call tree */
 
 const CALL_OPEN_DEPTH = 2;
@@ -1623,6 +1659,7 @@ function rendersOf(snapshot: Snapshot, index: GraphIndex, id: string): { by: str
 
 function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen, onOpenRemoved }: TreeViewProps) {
   const box = useScrollToFocus(focus);
+  const cmp = useCompareMarks();
   const roots = useMemo(
     () =>
       [...ids]
@@ -1647,10 +1684,10 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
     return n.kind === "component" ? `<${name} />` : n.kind === "hook" || n.kind === "function" || n.kind === "serverAction" ? `${name}()` : name;
   };
   const rows: ReactNode[] = [];
-  const row = (key: string, depth: number, branch: boolean, body: ReactNode, extra?: { change?: ElementChange; title?: string; id?: string }) => {
+  const row = (key: string, depth: number, branch: boolean, body: ReactNode, extra?: { change?: ElementChange; title?: string; id?: string; mark?: DeltaMark }) => {
     const open = isOpen(key, depth);
-    // an added or changed element: go to it; anything else opens or closes its branch
-    const opens = extra?.change && extra.id ? extra.id : undefined;
+    // an added or changed element (or one with a coverage delta, F18): go to it; anything else opens or closes its branch
+    const opens = (extra?.change || (extra?.mark && cmp?.opens(extra.id ?? ""))) && extra.id ? extra.id : undefined;
     rows.push(
       <div
         key={key}
@@ -1663,10 +1700,12 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         data-m-copy={extra?.id ? undefined : ""}
         data-root={depth === 0 || undefined}
         data-change={extra?.change}
+        data-cov={extra?.mark?.state}
+        data-delta={extra?.mark?.delta}
         data-focus={(depth === 0 && extra?.id && focus?.has(extra.id)) || undefined}
         data-opens={opens ? "" : undefined}
         style={{ paddingLeft: 8 + depth * 18 } as CSSProperties}
-        title={[extra?.title, opens ? `${extra!.change}: click to go to it` : undefined].filter(Boolean).join(" · ")}
+        title={[extra?.title, extra?.mark?.title, opens && extra?.change ? `${extra.change}: click to go to it` : undefined].filter(Boolean).join(" · ")}
         onClick={() => (opens ? onOpen(opens) : branch && flip(key))}
         onKeyDown={(e) => {
           if (e.key === "Enter" && opens) onOpen(opens);
@@ -1690,6 +1729,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
       case "el": {
         const n = snapshot.nodes[r.id];
         const change = changes.get(r.id);
+        const mark = cmp?.call(r);
         const open = row(
           key,
           depth,
@@ -1700,10 +1740,10 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
               {r.member && n ? `${displayName(n)}.${r.member}` : label(n, r.id)}
             </span>
             <ChangeMark change={change} />
-            {change && <TreeCov el={n} />}
+            {mark ? <DeltaBadge m={mark} /> : change && <TreeCov el={n} />}
             <span className="rae-calls__dim">{n?.filePath.split("/").pop()}</span>
           </>,
-          { change, title: n?.filePath, id: r.id },
+          { change, title: n?.filePath, id: r.id, mark },
         );
         if (open) r.kids.forEach((k, i) => walk(k, `${key}.${i}`, depth + 1));
         return;
@@ -1784,6 +1824,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
     const callers = callersOf(snapshot, index, n.id);
     const rendering = n.kind === "component" ? rendersOf(snapshot, index, n.id) : undefined;
     const change = changes.get(n.id);
+    const mark = cmp?.element(n.id);
     const open = row(
       key,
       0,
@@ -1795,12 +1836,13 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           {label(n, n.id)}
         </span>
         <ChangeMark change={change} />
+        {mark && <DeltaBadge m={mark} />}
         <span className="rae-calls__dim">
           {n.filePath} · calls {tree.rows.length} · called by {callers.length}
           {rendering && ` · renders ${rendering.renders.length} · rendered by ${rendering.by.length}`}
         </span>
       </>,
-      { change, title: n.filePath, id: n.id },
+      { change, title: n.filePath, id: n.id, mark },
     );
     if (!open) return;
     tree.rows.forEach((r, j) => walk(r, `${key}.${j}`, 1));
@@ -1857,11 +1899,228 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
   });
   return (
     <div className="rae-view rae-calls rae-allch__scroll" aria-label="Call tree of the changes" ref={box}>
-      <p className="rae-view__note rae-allch__lead">What each changed component, hook and function calls, and who calls and renders it. Changed calls are marked.</p>
+      <p className="rae-view__note rae-allch__lead">{cmp ? cmp.lead.calls : "What each changed component, hook and function calls, and who calls and renders it. Changed calls are marked."}</p>
       <div className="rae-rtree__list" role="tree" aria-label="Call trees">
         {rows}
       </div>
       <RemovedList removed={removed} onOpen={onOpenRemoved} />
     </div>
   );
+}
+
+/* ---------------------------------------------------------------- Coverage runs (F18) */
+
+const RUN_VIEWS: ViewKind[] = ["diagram", "render", "calls", "code"];
+
+/**
+ * Two coverage runs compared (F18) in this window's shell (no window of its own): the file list left
+ * (filters, losses first, the folded No change), the header (both runs, totals with ▲ / ▼, banners),
+ * and the views: the Code tab's split tables (CoverageCompare.tsx, each run on its own text), the
+ * Render tree, Call tree and Diagram with the newer run's marks and a delta per row / card (both runs
+ * placed on the code now: A36 b). Its own Back / Forward and F7; the app's lens is never touched.
+ */
+function CoverageRuns({ base, head, snapshot, index }: { base: string; head: string; snapshot: Snapshot; index: GraphIndex }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [sums, setSums] = useState<{ base: CoverageSummary; head: CoverageSummary } | { error: string }>();
+  useEffect(() => {
+    let live = true;
+    void Promise.all([fetchRunSummary(base), fetchRunSummary(head)])
+      .then(([b, h]) => live && setSums({ base: b, head: h }))
+      .catch((e: Error) => live && setSums({ error: e.message }));
+    return () => {
+      live = false;
+    };
+  }, [base, head]);
+  if (!sums) return <div className="rae-allch__note"><Spinner size="sm" /> Reading both runs…</div>;
+  if ("error" in sums) return <div className="rae-allch__note">Couldn't read the runs: {sums.error}</div>;
+  return <CoverageRunsLoaded root={root} sums={sums} snapshot={snapshot} index={index} />;
+}
+
+function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<HTMLDivElement | null>; sums: { base: CoverageSummary; head: CoverageSummary }; snapshot: Snapshot; index: GraphIndex }) {
+  const src = useMemo(() => coverageSource(sums.base, sums.head, fetchRunFiles), [sums]);
+  const files = src.files;
+  const changed = useMemo(() => files.filter((f) => f.flag !== "same"), [files]);
+  const snapshots = useCoverage((s) => s.snapshots);
+  const others = useMemo(() => otherRuns(snapshots, sums.base.snapshot, sums.head.snapshot), [snapshots, sums]);
+  // both runs placed on the code now, for the trees, the diagram and the element list (A36 b)
+  const paths = useMemo(() => files.filter((f) => f.flag !== "only-old" || !!snapshot.nodes[f.file]).map((f) => f.file), [files, snapshot]);
+  useEffect(() => {
+    void ensureRunFiles(sums.base.snapshot.id, paths);
+    void ensureRunFiles(sums.head.snapshot.id, paths);
+  }, [sums, paths]);
+  const cache = useCoverage((s) => s.files);
+  const data = useMemo<CompareData>(() => {
+    const pick = (snap: string) => new Map(paths.flatMap((p) => { const fc = runFileOf(snap, p, cache); return fc === undefined ? [] : [[p, fc] as const]; }));
+    return { snapshot, base: sums.base, head: sums.head, baseFiles: pick(sums.base.snapshot.id), headFiles: pick(sums.head.snapshot.id) };
+  }, [snapshot, sums, paths, cache]);
+  const changedPaths = useMemo(() => new Set(changed.map((f) => f.file)), [changed]);
+  // the elements of the files whose coverage changed: what the trees and the diagram are about
+  const ids = useMemo<ReadonlySet<string>>(() => new Set(Object.values(snapshot.nodes).filter((n) => changedPaths.has(n.filePath) && isProjectElement(n)).map((n) => n.id)), [snapshot, changedPaths]);
+  const elements = useMemo(() => elementRows(data, [...changedPaths]), [data, changedPaths]);
+  const [filter, setFilter] = useState<CompareFilter>("all");
+  const [chooser, setChooser] = useState<"base" | "head" | undefined>(() => useRunChooser.getState().side);
+  useEffect(() => useRunChooser.setState({ side: undefined }), []);
+  const [lastView, setLastView] = usePersistentState<ViewKind>("rae.coverageCompareView", "code");
+  const [history, setHistory] = useState<ChangesHistory>(() => ({ stack: [{ scope: { kind: "all" }, view: RUN_VIEWS.includes(lastView) ? lastView : "code" }], i: 0 }));
+  const { scope, view } = history.stack[history.i]!;
+  useEffect(() => setLastView(view), [view, setLastView]);
+  const go = useCallback((p: Partial<ChangesPlace>) => setHistory((h) => pushPlace(h, { ...h.stack[h.i]!, ...p })), []);
+  const back = useCallback(() => setHistory(goBackIn), []);
+  const forward = useCallback(() => setHistory(goForwardIn), []);
+  useOwnHistoryKeys(back, forward);
+  const views = RUN_VIEWS.map((value) => {
+    const v = VIEWS.find((x) => x.value === CHANGE_VIEWS.find(([k]) => k === value)![1])!;
+    return { value, label: v.label, icon: v.icon };
+  });
+  const totals = useMemo(() => totalsDelta(sums.base.snapshot.total, sums.head.snapshot.total), [sums]);
+  const ctx: CompareMenuContext = {
+    base: sums.base.snapshot,
+    head: sums.head.snapshot,
+    scope,
+    view,
+    views,
+    go,
+    back: history.i > 0 ? back : undefined,
+    forward: history.i < history.stack.length - 1 ? forward : undefined,
+    filter,
+    setFilter,
+    swap: () => openRunsCompare(sums.head.snapshot.id, sums.base.snapshot.id),
+    choose: setChooser,
+    chooser,
+    summary: `${totalsText(totals)} (${sums.base.snapshot.scope.label} → ${sums.head.snapshot.scope.label})`,
+  };
+  const onPick = (side: "base" | "head", id: string) => (side === "base" ? openRunsCompare(id, sums.head.snapshot.id) : openRunsCompare(sums.base.snapshot.id, id));
+  const marks = useMemo<CompareMarks>(
+    () => ({
+      render: (n) => (ids.has(n.id) || n.sites?.some((x) => changedPaths.has(x.file)) ? renderMark(data, n) : undefined),
+      call: (r) => (ids.has(r.id) ? callMark(data, r) : undefined),
+      element: (id) => (ids.has(id) ? elementMark(data, id) : undefined),
+      opens: (id) => ids.has(id),
+      lead: { render: "Every entry point's render tree, cut down to the branches that reach a file whose coverage changed. Each row: the newer run's mark, ▲ gained or ▼ lost since the older run, and how often it rendered there.", calls: "What each element of the files whose coverage changed calls, and who calls it. Each row: the newer run's mark, ▲ / ▼ and how often the call ran in each run." },
+    }),
+    [data, ids, changedPaths],
+  );
+  const cardMarks = useMemo(() => {
+    const m = new Map<string, ElementCov>();
+    for (const id of ids) {
+      const d = elementMark(data, id);
+      if (!d || d.state === "none") continue;
+      const now = elementCoverage(snapshot.nodes[id], data.head.files.find((r) => r.file === snapshot.nodes[id]!.filePath), data.headFiles.get(snapshot.nodes[id]!.filePath));
+      if (now) m.set(id, { ...now, chip: `${d.chip}${d.delta ? ` ${ARROW[d.delta]}` : ""}` });
+    }
+    return m;
+  }, [ids, data, snapshot]);
+  const focus = useMemo<ReadonlySet<string> | undefined>(() => {
+    if (scope.kind === "all") return undefined;
+    if (scope.kind === "el") return new Set([scope.id]);
+    return new Set([...ids].filter((id) => snapshot.nodes[id]?.filePath === (scope as { path: string }).path));
+  }, [scope, ids, snapshot]);
+  const openEl = useCallback(
+    (id: string) => {
+      const n = snapshot.nodes[id];
+      if (!n) return;
+      const next: Scope = isFileLikeNode(n) ? { kind: "file", path: n.filePath } : { kind: "el", id, path: n.filePath };
+      setHistory((h) => pushPlace(h, { ...h.stack[h.i]!, scope: sameScope(h.stack[h.i]!.scope, next) ? { kind: "all" } : next }));
+    },
+    [snapshot],
+  );
+  const codeFiles = scope.kind === "all" ? changed.filter((f) => filter === "all" || filter === "elements" || (filter === "gained" ? f.flag === "gained" || f.flag === "mixed" : f.flag === "lost" || f.flag === "mixed")) : files.filter((f) => f.file === scope.path);
+  const showInTree = (file: string, line: number) => {
+    const at = elementAtLineOf(snapshot, file, line);
+    go({ scope: at ? { kind: "el", id: at, path: file } : { kind: "file", path: file }, view: "render" });
+  };
+  // F7 / ⇧F7: the next / previous row with a delta (Code), else the next / previous file whose coverage changed
+  const step = (d: 1 | -1) => {
+    if (view === "code") {
+      const rows = [...(root.current?.querySelectorAll<HTMLElement>('tr[data-delta="gained"], tr[data-delta="lost"], tr[data-delta="new"]') ?? [])];
+      if (!rows.length) return;
+      const at = rows.indexOf(document.activeElement as HTMLElement);
+      const next = rows[at < 0 ? (d > 0 ? 0 : rows.length - 1) : (at + d + rows.length) % rows.length]!;
+      next.focus();
+      next.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const order = changed.map((f) => ({ kind: "file", path: f.file }) as Scope);
+    const next = stepPick(order, scope, d);
+    if (next) go({ scope: next });
+  };
+  const counts = { gained: files.filter((f) => f.flag === "gained" || f.flag === "mixed").length, lost: files.filter((f) => f.flag === "lost" || f.flag === "mixed").length };
+  const [side, setSide] = usePersistentState("rae.allChangesSide", SIDE_WIDTH);
+  return (
+    <div
+      className="rae-allch"
+      ref={root}
+      data-act="cmp-window"
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey || e.key !== "F7") return;
+        e.preventDefault();
+        step(e.shiftKey ? -1 : 1);
+      }}
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        if (e.defaultPrevented || isTyping(e.target)) return;
+        const el = (e.target as HTMLElement).closest<HTMLElement>("[data-m-el]")?.dataset.mEl;
+        if (el && snapshot.nodes[el]) {
+          const m = elementMark(data, el);
+          return openMenu(e, compareElementMenu(ctx, el, m ? m.title : undefined), displayName(snapshot.nodes[el]!));
+        }
+        openMenu(e, compareWindowMenu(ctx), "Coverage runs");
+      }}
+    >
+      <aside className="rae-allch__side" aria-label="Files compared" style={{ width: side }}>
+        <CompareFileList ctx={ctx} files={files} elements={elements} />
+        <SideSash width={side} onWidth={setSide} />
+      </aside>
+      <section className="rae-allch__main">
+        <CompareHeader ctx={ctx} totals={totals} banners={src.banners} counts={counts} others={others} onPick={onPick} container={root} />
+        <div className="rae-allch__bar">
+          <span className="rae-allch__nav">
+            <ActionIconButton label="Back (⌘ [ · Alt+←)" icon={<IconBack size={14} />} size="2xs" onClick={back} disabled={history.i === 0} />
+            <ActionIconButton label="Forward (⌘ ] · Alt+→)" icon={<IconForward size={14} />} size="2xs" onClick={forward} disabled={history.i >= history.stack.length - 1} />
+          </span>
+          <SegmentedControl label="View" value={view} onValueChange={(v) => go({ view: v as ViewKind })} options={views} />
+          <Crumbs snapshot={snapshot} scope={scope} element={scope.kind === "el" ? snapshot.nodes[scope.id] : undefined} onScope={(s) => go({ scope: s })} />
+          <span className="rae-allch__legend">
+            <span className="rae-cdelta" data-delta="gained">▲</span> <span className="rae-allch__word">gained</span>
+            <span className="rae-cdelta" data-delta="lost">▼</span> <span className="rae-allch__word">lost</span>
+            <span className="rae-cdelta" data-delta="new">+</span> <span className="rae-allch__word">new line</span>
+          </span>
+        </div>
+        <CompareMarksContext.Provider value={marks}>
+          <div className="rae-allch__view">
+            {view === "code" ? (
+              <CoverageCompare source={src} files={codeFiles} ctx={ctx} showInTree={showInTree} />
+            ) : !ids.size ? (
+              <div className="rae-allch__note">No scanned element is in a file whose coverage changed: see Code.</div>
+            ) : view === "diagram" ? (
+              <ReactFlowProvider>
+                <ChangesDiagram snapshot={snapshot} index={index} review={NO_REVIEW} all={ids} max={DIAGRAM_MAX} pickAny focus={focus} only={false} onOnly={() => undefined} changes={NO_CHANGES} removed={[]} onOpen={openEl} onOpenRemoved={() => undefined} onAll={() => go({ scope: { kind: "all" } })} onShowIn={(id, v) => go({ scope: { kind: "el", id, path: snapshot.nodes[id]?.filePath ?? "" }, view: v })} menuHost={root} marks={cardMarks} />
+              </ReactFlowProvider>
+            ) : view === "render" ? (
+              <ChangesRenderTree snapshot={snapshot} index={index} ids={ids} focus={focus} changes={NO_CHANGES} removed={[]} ghosts={NO_GHOSTS} picked={scope} onOpen={openEl} onOpenRemoved={() => undefined} />
+            ) : (
+              <ChangesCallTree snapshot={snapshot} index={index} ids={ids} focus={focus} changes={NO_CHANGES} removed={[]} onOpen={openEl} onOpenRemoved={() => undefined} />
+            )}
+          </div>
+        </CompareMarksContext.Provider>
+      </section>
+    </div>
+  );
+}
+
+const NO_CHANGES = new Map<string, ElementChange>();
+const NO_GHOSTS = new Map<string, RemovedHere[]>();
+const isFileLikeNode = (n: GraphNode) => n.kind === "module" || !!n.file;
+
+/** The innermost declaration of `file` holding `line` (Show in the Render tree tab). */
+function elementAtLineOf(snapshot: Snapshot, file: string, line: number): string | undefined {
+  let best: GraphNode | undefined;
+  for (const n of Object.values(snapshot.nodes)) {
+    if (n.filePath !== file || !n.loc || isFileLikeNode(n)) continue;
+    const end = n.endLine ?? n.loc.line;
+    if (line < n.loc.line || line > end) continue;
+    if (!best || n.loc.line >= best.loc!.line) best = n;
+  }
+  return best?.id;
 }

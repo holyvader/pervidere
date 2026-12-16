@@ -86,7 +86,7 @@ export interface CoverageSummary {
 export interface FileCoverage {
   snapshot: string;
   data: CoverageFileData;
-  /** The file on disk no longer has `data.hash`. `text` is then the file as it was at the run (when kept). */
+  /** The file on disk no longer has `data.hash` (`text`, the file as it was at the run when kept, is then remapped onto it). */
   stale: boolean;
   text?: string;
 }

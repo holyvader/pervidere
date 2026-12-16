@@ -247,7 +247,8 @@ export function fileCoverage(dataDir: string | undefined, root: string, file: st
   const data = s?.files.find((f) => f.file === file);
   if (!s || !data) return undefined;
   const stale = !data.hash || data.hash !== hashOf(join(root, file));
-  const text = stale ? s.texts?.[file] : undefined;
+  // the file as it was at the run (when kept): the words of What's missing, and remapping a stale file
+  const text = s.texts?.[file];
   return { snapshot: info.id, data, stale, ...(text !== undefined ? { text } : {}) };
 }
 

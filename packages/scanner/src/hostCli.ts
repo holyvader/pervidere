@@ -42,16 +42,37 @@ class ToolError extends Error {
   constructor(
     message: string,
     readonly code?: number,
+    /** What it printed (stderr, then stdout): `auth status` names the hosts it knows. */
+    readonly output = "",
   ) {
     super(message);
   }
 }
 
-/** Runs `gh` / `glab` (no shell); `input` goes to its standard input (`api --input -`). */
-export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_000, input?: string): Promise<string> {
+/**
+ * The host a CLI call is for, in its environment too (`GH_HOST` for gh, `GITLAB_HOST` for glab): the
+ * calls name it already (`--hostname`, `-R host/owner/repo`, `-R https://host/path`), the variable
+ * covers anything that falls back to the default host (gitlab.com / github.com). Verified with glab
+ * 1.140 and gh 2.89: `glab api` with `GITLAB_HOST=h` asks https://h/api/v4/…, `gh api` with
+ * `GH_HOST=h` asks https://h/api/v3/….
+ */
+export function hostEnv(tool: HostTool, host: string | undefined): Record<string, string> {
+  if (!host || !/^[a-z0-9][a-z0-9.-]*(:\d{1,5})?$/i.test(host)) return {};
+  return tool === "gh" ? { GH_HOST: host } : { GITLAB_HOST: host };
+}
+
+/** A failed CLI's one-line reason: its first real line (not glab's "ERROR" banner or a deprecation warning). */
+export function failureLine(tool: HostTool, stderr: string): string {
+  const lines = stderr.split("\n").map((l) => l.trim()).filter((l) => l && l !== "ERROR" && !/^DEPRECATION WARNING/i.test(l));
+  return lines[0] ?? `${tool} failed`;
+}
+
+/** Runs `gh` / `glab` (no shell); `input` goes to its standard input (`api --input -`); `host` → `hostEnv`. */
+export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_000, input?: string, host?: string): Promise<string> {
   const bin = toolPath(tool);
   if (!bin) return Promise.reject(new ToolError(`${tool} isn't installed`));
-  if (fakeHostOn()) return fakeHostRun(tool, args, timeoutMs).catch((e: Error) => Promise.reject(new ToolError(e.message, 1)));
+  const forHost = hostEnv(tool, host);
+  if (fakeHostOn()) return fakeHostRun(tool, args, timeoutMs, forHost).catch((e: Error) => Promise.reject(new ToolError(e.message, 1, e.message)));
   return new Promise((ok, fail) => {
     const child = execFile(
       bin,
@@ -62,12 +83,12 @@ export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_
         maxBuffer: 64 * 1024 * 1024,
         windowsHide: true,
         // never prompt, never page, never check for updates, plain output
-        env: { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", GH_PAGER: "", NO_COLOR: "1", NO_PROMPT: "1", GLAB_CHECK_UPDATE: "false", GLAB_NO_PROMPT: "1", PAGER: "cat" },
+        env: { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", GH_PAGER: "", NO_COLOR: "1", NO_PROMPT: "1", GLAB_CHECK_UPDATE: "false", GLAB_NO_PROMPT: "1", PAGER: "cat", ...forHost },
       },
       (err, stdout, stderr) => {
         if (!err) return ok(String(stdout));
-        const msg = err.killed ? `${tool} timed out` : (String(stderr).trim().split("\n").find(Boolean) ?? `${tool} failed`);
-        fail(new ToolError(msg, typeof err.code === "number" ? err.code : undefined));
+        const msg = err.killed ? `${tool} timed out` : failureLine(tool, String(stderr));
+        fail(new ToolError(msg, typeof err.code === "number" ? err.code : undefined, `${String(stderr)}\n${String(stdout)}`));
       },
     );
     if (input !== undefined) child.stdin?.end(input);
@@ -97,12 +118,23 @@ export async function toolStatus(tool: HostTool, host: string | undefined, cwd: 
   );
   if (!host) return { installed: true, path, version, authed: false, error: "No origin remote to log in to" };
   // glab prints its status to stderr and exits non-zero when not logged in; gh likewise
-  const authed = await run(tool, ["auth", "status", "--hostname", host], cwd, 15_000).then(
-    () => true,
-    () => false,
+  const status = await run(tool, ["auth", "status", "--hostname", host], cwd, 15_000, undefined, host).then(
+    () => ({ authed: true, configured: false, why: "" }),
+    (e: ToolError) => ({ authed: false, configured: namesHost(e.output ?? "", host), why: e.message }),
   );
-  return { installed: true, path, version, authed, ...(authed ? {} : { error: `${tool} isn't logged in to ${host}: run \`${tool} auth login --hostname ${host}\`` }) };
+  if (status.authed) return { installed: true, path, version, authed: true };
+  // the host is in the CLI's config, but logging in failed (an expired token, the host unreachable)
+  if (status.configured) return { installed: true, path, version, authed: false, configured: true, error: `${tool} couldn't log in to ${host}: ${status.why}. Run \`${tool} auth login --hostname ${host}\`` };
+  return { installed: true, path, version, authed: false, error: `${tool} isn't logged in to ${host}: run \`${tool} auth login --hostname ${host}\`` };
 }
+
+/**
+ * Whether `auth status --hostname H`'s output names H as a host it has in its config: both CLIs print
+ * the host alone on a line, then its checks (glab 1.140: "x H: API call failed…"; gh 2.89: "X Failed
+ * to log in to H account …"). A host it doesn't know is only named inside a sentence ("x H has not been
+ * authenticated with glab", "You are not logged into any GitHub hosts").
+ */
+export const namesHost = (output: string, host: string): boolean => output.split("\n").some((l) => l.trim().toLowerCase() === host.toLowerCase());
 
 interface GhPr {
   number: number;
@@ -118,7 +150,7 @@ interface GhPr {
 
 /** Open pull requests, newest first, from `gh pr list` (the repo named explicitly: `-R host/owner/repo`). */
 export async function listViaGh(root: string, remote: { host: string; path: string }, limit = 100): Promise<GitRequest[]> {
-  const out = await run("gh", ["pr", "list", "-R", `${remote.host}/${remote.path}`, "--state", "open", "--limit", String(limit), "--json", "number,title,author,headRefOid,headRefName,baseRefName,isDraft,url,updatedAt"], root);
+  const out = await run("gh", ["pr", "list", "-R", `${remote.host}/${remote.path}`, "--state", "open", "--limit", String(limit), "--json", "number,title,author,headRefOid,headRefName,baseRefName,isDraft,url,updatedAt"], root, undefined, undefined, remote.host);
   const list = JSON.parse(out) as GhPr[];
   return list
     .filter((p) => Number.isInteger(p.number) && typeof p.headRefOid === "string")
@@ -153,7 +185,7 @@ interface GlabMr {
 
 /** Open merge requests, newest first, from `glab mr list` (the project named by its URL: self-hosted GitLab works). */
 export async function listViaGlab(root: string, remote: { host: string; path: string }, limit = 100): Promise<GitRequest[]> {
-  const out = await run("glab", ["mr", "list", "-R", `https://${remote.host}/${remote.path}`, "--per-page", String(limit), "--output", "json"], root);
+  const out = await run("glab", ["mr", "list", "-R", `https://${remote.host}/${remote.path}`, "--per-page", String(limit), "--output", "json"], root, undefined, undefined, remote.host);
   const list = JSON.parse(out) as GlabMr[];
   return list
     .filter((m) => Number.isInteger(m.iid) && typeof m.sha === "string")
@@ -223,7 +255,7 @@ export async function requestsOfCommitViaGh(root: string, remote: { host: string
   const repo = hostProjectPath("gh", remote.path);
   if (!repo) throw new Error("The origin remote isn't an owner/repository path");
   if (!COMMIT_SHA.test(sha)) throw new Error("Not a commit sha");
-  const out = await run("gh", ["api", "--method", "GET", "--hostname", remote.host, `repos/${repo}/commits/${sha}/pulls`], root);
+  const out = await run("gh", ["api", "--method", "GET", "--hostname", remote.host, `repos/${repo}/commits/${sha}/pulls`], root, undefined, undefined, remote.host);
   const list = JSON.parse(out) as GhCommitPull[];
   if (!Array.isArray(list)) throw new Error("gh answered something unexpected");
   return list
@@ -249,7 +281,7 @@ export async function requestsOfCommitViaGlab(root: string, remote: { host: stri
   const project = hostProjectPath("glab", remote.path);
   if (!project) throw new Error("The origin remote isn't a GitLab project path");
   if (!COMMIT_SHA.test(sha)) throw new Error("Not a commit sha");
-  const out = await run("glab", ["api", "--method", "GET", "--hostname", remote.host, `projects/${encodeURIComponent(project)}/repository/commits/${sha}/merge_requests`], root);
+  const out = await run("glab", ["api", "--method", "GET", "--hostname", remote.host, `projects/${encodeURIComponent(project)}/repository/commits/${sha}/merge_requests`], root, undefined, undefined, remote.host);
   const list = JSON.parse(out) as GlabCommitMr[];
   if (!Array.isArray(list)) throw new Error("glab answered something unexpected");
   return list
@@ -315,7 +347,7 @@ export async function reviewViaGh(root: string, remote: { host: string; path: st
   for (let page = 0; page < 5; page++) {
     const args = ["api", "graphql", "--hostname", remote.host, "-f", `query=${GH_THREADS}`, "-f", `owner=${owner}`, "-f", `name=${rest.join("/")}`, "-F", `number=${number}`];
     if (after) args.push("-f", `after=${after}`);
-    const res = JSON.parse(await run("gh", args, root, 30_000)) as {
+    const res = JSON.parse(await run("gh", args, root, 30_000, undefined, remote.host)) as {
       data?: { repository?: { pullRequest?: { reviewThreads?: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: GhThread[] } } } };
     };
     const threads = res.data?.repository?.pullRequest?.reviewThreads;
@@ -353,7 +385,7 @@ export async function reviewViaGlab(root: string, remote: { host: string; path: 
   const project = encodeURIComponent(remote.path);
   const out: HostThread[] = [];
   for (let page = 1; page <= 5; page++) {
-    const list = JSON.parse(await run("glab", ["api", "--hostname", remote.host, `projects/${project}/merge_requests/${iid}/discussions?per_page=100&page=${page}`], root, 30_000)) as { id: string; notes: GlabNote[] }[];
+    const list = JSON.parse(await run("glab", ["api", "--hostname", remote.host, `projects/${project}/merge_requests/${iid}/discussions?per_page=100&page=${page}`], root, 30_000, undefined, remote.host)) as { id: string; notes: GlabNote[] }[];
     for (const d of list) {
       const notes = d.notes.filter((n) => !n.system);
       const first = notes[0];

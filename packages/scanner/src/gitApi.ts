@@ -1,16 +1,16 @@
 import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@rae/schema";
-import { type HostTool, listViaGh, listViaGlab, remoteRepo, requestsOfCommitViaGh, requestsOfCommitViaGlab, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolStatus } from "./hostCli.ts";
+import { type HostTool, listViaGh, listViaGlab, remoteRepo, requestsOfCommitViaGh, requestsOfCommitViaGlab, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolPath, toolStatus } from "./hostCli.ts";
 import type { ScanDiffRequest } from "./job.ts";
 import { fakeHostOn } from "./fakeHost.ts";
-import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef } from "./git.ts";
+import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef, urlProvider } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
 
 import { readBranchIssues } from "./gitBranch.ts";
 
 export { gitPath, isBranchName, removeTrees };
-export { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitCreateBranch, readBranchIssues } from "./gitBranch.ts";
+export { GIT_BRANCH_BODY_MAX, GIT_BRANCH_ROUTES, gitBranchRequest, gitCreateBranch, gitSetProvider, readBranchIssues } from "./gitBranch.ts";
 export { GIT_LOG_ROUTES, gitLogRequest } from "./gitLog.ts";
 export { GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchAt, gitSwitch, gitSwitchCheck, gitWriteRequest, type GitWriteCtx } from "./gitWrite.ts";
 
@@ -131,53 +131,98 @@ export function refreshTools() {
   resetToolPaths();
 }
 
-/** The host CLIs for the folder's repo, and what Auto picks: the host's CLI when installed and logged in, else git. */
-export async function gitTools(path: string): Promise<GitTools> {
-  const info = await repoOf(folderOf(path)).catch(() => undefined);
-  const remote = info?.remote ? remoteRepo(info.remote.url) : undefined;
-  const cwd = info?.root ?? folderOf(path);
-  const [ghStatus, glabStatus] = await Promise.all([cachedStatus("gh", remote?.host, cwd), cachedStatus("glab", remote?.host, cwd)]);
-  const statuses = { gh: ghStatus, glab: glabStatus };
-  const auto = toolFor(info?.remote?.provider).find((t) => statuses[t].installed && statuses[t].authed) ?? "git";
-  return { host: remote?.host, gh: ghStatus, glab: glabStatus, auto, ...(fakeHostOn() ? { fake: true as const } : {}) };
+/** The provider of a host the URL doesn't name: the CLI logged in to it (glab first, then gh), else the one that has it in its config. */
+export function loginProvider(s: { gh: GitToolStatus; glab: GitToolStatus }): "github" | "gitlab" | undefined {
+  if (s.glab.installed && s.glab.authed) return "gitlab";
+  if (s.gh.installed && s.gh.authed) return "github";
+  if (s.glab.configured) return "gitlab";
+  if (s.gh.configured) return "github";
+  return undefined;
 }
 
-const NO_HOST = "No GitHub or GitLab remote";
+/** What the Git panel says about a host neither the URL, the setting nor a CLI's login names (Bart: never "Couldn't ask GitLab: No GitHub or GitLab remote"). */
+export const unknownHostMessage = (host: string | undefined) => `${host ?? "This remote's host"} isn't a known GitHub or GitLab host. Log in with glab/gh, or set the provider.`;
+/** The answer when the remote's provider is set to None: nothing is asked of a host. */
+export const PROVIDER_NONE = "This remote's provider is set to None: no pull or merge requests are asked for";
+
+/**
+ * The host CLIs for the folder's repo, the remote's provider and what Auto picks. The provider, in
+ * order: the per-remote setting (`remote.origin.raeprovider`), the URL (github / gitlab in it), a CLI
+ * logged in to the host (`auth status --hostname`, cached per host for a minute: `cachedStatus`),
+ * else unknown. Auto = the provider's CLI when installed and logged in, else git; with the setting
+ * None, git (and nothing is asked: see `gitRequests`).
+ */
+export async function gitTools(path: string): Promise<GitTools> {
+  const info = await repoOf(folderOf(path)).catch(() => undefined);
+  const r = info?.remote;
+  const remote = r ? remoteRepo(r.url) : undefined;
+  const cwd = info?.root ?? folderOf(path);
+  // None: not even `auth status` (it asks the host's API): only whether the CLIs are there
+  const quiet = (t: HostTool): GitToolStatus => (toolPath(t) ? { installed: true, path: toolPath(t)!, authed: false } : { installed: false });
+  const [ghStatus, glabStatus] = r?.setting === "none" ? [quiet("gh"), quiet("glab")] : await Promise.all([cachedStatus("gh", remote?.host, cwd), cachedStatus("glab", remote?.host, cwd)]);
+  const statuses = { gh: ghStatus, glab: glabStatus };
+  // what Auto finds, the setting aside: the URL, else a CLI logged in to the host
+  const byUrl = r ? urlProvider(r.url) : undefined;
+  const byLogin = r && remote && !byUrl ? loginProvider(statuses) : undefined;
+  const detected: GitTools["detected"] = byUrl ? { provider: byUrl, from: "url" } : byLogin ? { provider: byLogin, from: "login" } : undefined;
+  let provider = r?.provider;
+  let providerFrom: GitTools["providerFrom"] = r?.providerFrom;
+  if (r && !provider && r.setting !== "none" && detected) {
+    provider = detected.provider;
+    providerFrom = detected.from;
+  }
+  const auto = provider && r?.setting !== "none" ? (toolFor(provider).find((t) => statuses[t].installed && statuses[t].authed) ?? "git") : "git";
+  return {
+    host: remote?.host,
+    ...(r ? { remote: r.name } : {}),
+    ...(provider ? { provider, providerFrom } : {}),
+    ...(r?.setting ? { setting: r.setting } : {}),
+    ...(detected ? { detected } : {}),
+    gh: ghStatus,
+    glab: glabStatus,
+    auto,
+    ...(fakeHostOn() ? { fake: true as const } : {}),
+  };
+}
 
 /**
  * Pull / merge requests on origin. `git`: the refs the host publishes (`ls-remote`: open and closed,
  * no titles). `gh` / `glab`: open ones with title, author, target branch. `auto` (default): the
  * host's CLI when installed and logged in, else git — and git when the CLI fails (`fallback` says why).
+ * Auto's git listing is for a known GitHub / GitLab host only; the provider set to None: nothing at all.
  */
 export async function gitRequests(path: string, source: RequestSource = "auto"): Promise<GitRequestList> {
   if (!SOURCES.includes(source)) return { requests: [], source: "git", error: `Unknown source: ${source}` };
-  const viaGit = async (fallback?: string): Promise<GitRequestList> => {
+  const info = await repoOf(folderOf(path)).catch(() => undefined);
+  const named = source === "auto" ? "git" : source;
+  if (!info) return { requests: [], source: named, error: "Not in a git repository" };
+  if (info.remote?.setting === "none") return { requests: [], source: named, fallback: PROVIDER_NONE };
+  // a known provider's own kind of refs only (a GitLab host's refs/pull/* aren't its merge requests)
+  const viaGit = async (fallback?: string, provider = info.remote?.provider): Promise<GitRequestList> => {
     try {
-      const info = await repoOf(folderOf(path));
-      if (!info) return { requests: [], source: "git", error: "Not in a git repository", fallback };
       if (!info.remote) return { requests: [], source: "git", error: "No origin remote", fallback };
-      return { requests: (await listRequests(info.root)).slice(0, 200).map((r) => ({ ...r, source: "git" as const })), source: "git", ...(fallback ? { fallback } : {}) };
+      const refs = (await listRequests(info.root)).filter((r) => !provider || r.provider === provider);
+      return { requests: refs.slice(0, 200).map((r) => ({ ...r, source: "git" as const })), source: "git", ...(fallback ? { fallback } : {}) };
     } catch (e) {
       return { requests: [], source: "git", error: (e as Error).message, fallback };
     }
   };
   if (source === "git") return viaGit();
-  const info = await repoOf(folderOf(path)).catch(() => undefined);
-  if (!info) return { requests: [], source: source === "auto" ? "git" : source, error: "Not in a git repository" };
-  // Auto's git listing is for a GitHub or GitLab origin only: another host's refs/pull/* are no pull
-  // requests of ours (spec F9.6: no host, no chips; test report m5). An explicit `git` still lists them.
-  const autoGit = (fallback?: string) => (!info.remote || info.remote.provider ? viaGit(fallback) : Promise.resolve<GitRequestList>({ requests: [], source: "git", fallback: fallback ?? NO_HOST }));
   const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
-  if (!remote) return source === "auto" ? autoGit() : { requests: [], source, error: "No origin remote" };
+  if (!remote) return source === "auto" ? viaGit() : { requests: [], source, error: "No origin remote" };
 
   let tool: HostTool;
+  // Auto's git listing is for a GitHub or GitLab host only: another host's refs/pull/* are no pull
+  // requests of ours (spec F9.6: no host, no chips; test report m5). An explicit `git` still lists them.
+  let known = info.remote?.provider;
+  const autoGit = (fallback?: string) => (known ? viaGit(fallback, known) : Promise.resolve<GitRequestList>({ requests: [], source: "git", fallback: fallback ?? unknownHostMessage(remote.host) }));
   if (source === "auto") {
     const tools = await gitTools(path);
+    known = tools.provider;
+    if (!tools.provider) return autoGit();
     if (tools.auto === "git") {
-      const wanted = toolFor(info.remote?.provider)[0]!;
-      if (info.remote && !info.remote.provider) return autoGit();
-      const why = tools[wanted].installed ? tools[wanted].error : `${wanted} isn't installed`;
-      return autoGit(why);
+      const wanted = toolFor(tools.provider)[0]!;
+      return autoGit(tools[wanted].installed ? (tools[wanted].error ?? `${wanted} isn't logged in to ${remote.host}`) : `${wanted} isn't installed`);
     }
     tool = tools.auto;
   } else tool = source;
@@ -199,11 +244,13 @@ export async function gitRequests(path: string, source: RequestSource = "auto"):
 export async function gitCommitRequests(path: string, sha: string): Promise<GitRequestList> {
   const info = await repoOf(folderOf(path)).catch(() => undefined);
   if (!info) return { requests: [], source: "git", error: "Not in a git repository" };
+  if (info.remote?.setting === "none") return { requests: [], source: "git", fallback: PROVIDER_NONE };
   const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
-  if (!remote || !info.remote?.provider) return { requests: [], source: "git", fallback: NO_HOST };
+  if (!remote) return { requests: [], source: "git", fallback: "No origin remote" };
   const tools = await gitTools(path);
+  if (!tools.provider) return { requests: [], source: "git", fallback: unknownHostMessage(remote.host) };
   if (tools.auto === "git") {
-    const wanted = toolFor(info.remote.provider)[0]!;
+    const wanted = toolFor(tools.provider)[0]!;
     return { requests: [], source: "git", fallback: tools[wanted].installed ? (tools[wanted].error ?? `${wanted} isn't logged in`) : `${wanted} isn't installed` };
   }
   const tool = tools.auto;
@@ -226,12 +273,14 @@ export async function gitReviewThreads(path: string, provider: "github" | "gitla
   if (!info) return { threads: [], error: "Not in a git repository" };
   const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
   if (!remote) return { threads: [], error: "No origin remote" };
+  if (info.remote?.setting === "none") return { threads: [], error: "This remote's provider is set to None: review comments aren't read" };
   const tool: HostTool = provider === "github" ? "gh" : "glab";
   const status = await cachedStatus(tool, remote.host, info.root);
   if (!status.installed) return { threads: [], source: tool, error: `${tool} isn't installed: review comments are read through it` };
   if (!status.authed) return { threads: [], source: tool, error: status.error ?? `${tool} isn't logged in` };
   try {
-    const safeUrl = url && isRequestUrl(url) ? url : undefined;
+    // the notes' links are built on it: only the request's page on this remote's own host and project
+    const safeUrl = url && isRequestUrl(url, { host: remote.host, provider, path: remote.path }) ? url : undefined;
     const threads = tool === "gh" ? await reviewViaGh(info.root, remote, number) : await reviewViaGlab(info.root, remote, number, safeUrl);
     // repo-relative → relative to the opened folder (which may be a package inside the repo)
     // (symlinked folders, /tmp → /private/tmp: whichever spelling sits inside the root)
@@ -253,11 +302,21 @@ export async function gitReviewThreads(path: string, provider: "github" | "gitla
   }
 }
 
-/** A pull / merge request's page (what the CLIs link to): https, and a PR / MR path — nothing else is opened. */
-export function isRequestUrl(raw: string): boolean {
+/**
+ * A pull / merge request's page (what the CLIs link to): https, and a PR / MR path — nothing else is
+ * opened. With `only` (the project's remote: its host, provider and path, from git config), also on
+ * that host (no other port), in that project, with that provider's kind of path: a self-hosted
+ * GitLab's MR page is accepted there because it's this project's detected host, never because a
+ * request named it (no widening by what a caller sends).
+ */
+export function isRequestUrl(raw: string, only?: { host: string; provider: "github" | "gitlab"; path?: string }): boolean {
   try {
     const u = new URL(raw);
-    return u.protocol === "https:" && !u.username && !u.password && /^\/[^?#]+\/(pull|-\/merge_requests)\/\d+\/?$/.test(u.pathname);
+    if (!(u.protocol === "https:" && !u.username && !u.password && /^\/[^?#]+\/(pull|-\/merge_requests)\/\d+\/?$/.test(u.pathname))) return false;
+    if (!only) return true;
+    if (u.hostname.toLowerCase() !== only.host.toLowerCase() || u.port) return false;
+    const kind = only.provider === "github" ? /\/pull\/\d+\/?$/ : /\/-\/merge_requests\/\d+\/?$/;
+    return kind.test(u.pathname) && (!only.path || u.pathname.toLowerCase().startsWith(`/${only.path.toLowerCase()}/`));
   } catch {
     return false;
   }

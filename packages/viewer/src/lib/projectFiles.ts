@@ -78,3 +78,16 @@ export async function loadDir(root: string, dir: string): Promise<void> {
   }
   useLoadedDirs.setState((s) => ({ byRoot: { ...s.byRoot, [root]: { ...s.byRoot[root], [dir]: listing } } }));
 }
+
+/**
+ * A path of the working tree is taken (a file, a folder holding files, an ignored folder or one read
+ * so far), by the last listing: a new name avoids it (`x copy.ts`). The server refuses what's taken anyway.
+ */
+export function pathTaken(root: string, path: string): boolean {
+  const list = cache.get(`${root}|worktree`);
+  const loaded = useLoadedDirs.getState().byRoot[root] ?? {};
+  if (!list) return false;
+  const under = `${path}/`;
+  const any = (xs: readonly string[]) => xs.some((f) => f === path || f.startsWith(under));
+  return any(list.files) || any(list.ignoredFiles) || any(list.ignoredDirs) || Object.entries(loaded).some(([dir, l]) => dir === path || l.files.some((f) => `${dir}/${f}` === path) || l.dirs.some((d) => `${dir}/${d}` === path));
+}

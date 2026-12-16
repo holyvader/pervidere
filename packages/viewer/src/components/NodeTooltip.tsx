@@ -14,6 +14,8 @@ import { TipDiff } from "./TipDiff.tsx";
 import { plural } from "../lib/text.ts";
 import { boundaryOf } from "../lib/boundary.ts";
 import { displayName } from "../lib/displayName.ts";
+import { elementCoverageNow, useCoverage } from "../lib/coverage.ts";
+import { coverageLine } from "../lib/coverageLens.ts";
 
 /** Characters a laid-out type may take in the tooltip. */
 const TIP_COLUMNS = 52;
@@ -485,6 +487,16 @@ export function NodeTooltip(props: NodeTooltipProps) {
   );
 }
 
+/** The lens's line (F15): "Coverage: 3 of 5 statements · 7 of 11 branches · entered 1×". */
+function TipCoverage({ id }: { id: string }) {
+  const on = useCoverage((s) => s.mode !== "off");
+  const summaries = useCoverage((s) => s.summaries);
+  const files = useCoverage((s) => s.files);
+  const cov = on ? elementCoverageNow(id, { summaries, files }) : undefined;
+  if (!cov) return null;
+  return <div className="rae-tip__path rae-tip__cov" data-cov={cov.state}>Coverage: {coverageLine(cov)}{cov.stale ? " · partly from before your edits" : ""}</div>;
+}
+
 function TooltipBox({ tip, snapshot, index, n, diffCode = false, onOpenDiff, onPointerEnter, onPointerLeave }: NodeTooltipProps & { n: GraphNode }) {
   if (!tip || !snapshot || !index) return null;
   const meta = KIND_META[n.kind];
@@ -508,6 +520,7 @@ function TooltipBox({ tip, snapshot, index, n, diffCode = false, onOpenDiff, onP
         <div className="rae-tip__title">{displayName(n)}</div>
         <div className="rae-tip__caption">{caption}</div>
         {diff && <div className="rae-tip__path">{path}</div>}
+        <TipCoverage id={n.id} />
       </div>
     </div>
   );

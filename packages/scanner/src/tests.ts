@@ -3,11 +3,16 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { isE2eRunner, isTestFile, pathMatches, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
 import { type Answer } from "./agentLibrary.ts";
 import { projectFiles } from "./codeNav.ts";
-import { fakeConfig, type FakePlanTest } from "./fakeTests.ts";
+import { fakeConfig, type FakePlan, type FakePlanTest } from "./fakeTests.ts";
 import { isInside } from "./threads.ts";
 import { type DetectedPackage, detectPackages, packageOf, publicPackage } from "./testsDetect.ts";
 import { discoverTests, linkTests } from "./testsDiscover.ts";
-import { clearResults, dismissTestRun, failedOf, getRun, namePattern, reserveRoot, runningIn, type ScopeGuard, startTestRun, stateOf, stopTestRun } from "./testsRun.ts";
+import { createHash } from "node:crypto";
+import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
+import { git } from "./git.ts";
+import { readCoverageDir } from "./testsCoverage.ts";
+import { clearAllCoverage, coverageSummary, deleteCoverage, fileCoverage, listCoverage, newestPerPackage, pinCoverage, saveCoverage, SNAPSHOT_ID } from "./testsCoverageStore.ts";
+import { type StartInput, clearResults, dismissTestRun, failedOf, getRun, namePattern, reserveRoot, runningIn, type ScopeGuard, startTestRun, stateOf, stopTestRun } from "./testsRun.ts";
 
 export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
 
@@ -24,6 +29,13 @@ export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
  *   POST /api/tests/run {path, scope, mode}    → TestRunSummary (409 {error, running} when one runs)
  *   POST /api/tests/stop {path, id?} · dismiss {path, id} · clear {path}
  *   GET  /api/tests/events?id=&from=           → TestRunEvent NDJSON (each server streams it; see testsEvents)
+ *   GET  /api/tests/coverage?path=&file=[&snapshot=] → FileCoverage (404: that run has no such file)
+ *   POST /api/tests/coverage/files {path, files, snapshot?} → FileCoverage[] (≤ 200 files)
+ *   GET  /api/tests/coverage/snapshots?path=   → CoverageSnapshotInfo[] (newest first)
+ *   GET  /api/tests/coverage/summary?path=&snapshot= → CoverageSummary
+ *   POST /api/tests/coverage/pin {path, snapshot, name | null} · delete {path, snapshot | "all"}
+ *   POST /api/tests/coverage/clear-all {} → every project's coverage deleted (Clear user data)
+ * A snapshot id must match SNAPSHOT_ID and be in the root's own index (400): it is never joined into a path from the request.
  */
 
 export const TESTS_BODY_MAX = 64 * 1024;
@@ -33,6 +45,8 @@ export interface TestsContext {
   /** The project is one the app has open (indexed). */
   knownRoot: (root: string) => boolean;
   env?: Record<string, string | undefined>;
+  /** The app's data folder (coverage snapshots live in `<dataDir>/coverage`); none: kept in memory only. */
+  dataDir?: string;
 }
 
 const fail = (status: number, error: string, extra: Record<string, unknown> = {}): Answer => ({ status, body: { error, ...extra } });
@@ -114,7 +128,7 @@ export interface PlannedRun {
   all?: boolean;
   label: string;
   note?: string;
-  plan?: { tests: FakePlanTest[]; debugEntry?: string };
+  plan?: { tests: FakePlanTest[]; debugEntry?: string; coverage?: FakePlan["coverage"] };
 }
 
 /** Checks a scope against what discovery found and turns it into a run (pure but for fakeConfig). */
@@ -127,7 +141,12 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
   const e2eWhy = k.packages.find((p) => p.dir === s.package && isE2eRunner(p.runner))?.why;
   if (pkg.state !== "ready" || !pkg.can.run) return fail(400, pkg.why ?? `${pkg.runner} can't be run from here`);
   if (mode === "debug" && !pkg.can.debug) return fail(400, pkg.runner === "bun" ? "Debugging bun tests isn't supported yet" : `${pkg.runner} can't be debugged from here`);
-  if (mode === "coverage") return fail(400, "Coverage comes in a later version");
+  if (mode === "coverage") {
+    if (!pkg.can.coverage) return fail(400, `${pkg.runner} can't measure coverage from here`);
+    // F8: vitest without its coverage provider: nothing is spawned, the page shows the install command
+    const cp = pkg.coverageProvider;
+    if (pkg.runner === "vitest" && cp && !cp.installed) return fail(409, "coverage-provider", { provider: cp.name, package: pkg.dir, ...(cp.install ? { install: cp.install } : {}) });
+  }
   if (s.files !== undefined && (!Array.isArray(s.files) || s.files.length > MAX_SCOPE)) return fail(400, `files: a list of at most ${MAX_SCOPE}`);
   if (s.tests !== undefined && (!Array.isArray(s.tests) || s.tests.length > MAX_SCOPE)) return fail(400, `tests: a list of at most ${MAX_SCOPE}`);
   const e2eFile = (f: string) => k.info.files.some((x) => x.file === f && x.package === pkg.dir && x.e2e);
@@ -201,6 +220,12 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
     // the debug entry must be inside its package (N11)
     const entry = cfg?.debugEntry ? join(pkg.abs, cfg.debugEntry) : undefined;
     run.plan = { tests, ...(entry && isInside(pkg.abs, entry) ? { debugEntry: entry } : {}) };
+    if (mode === "coverage") {
+      const c = cfg?.coverage;
+      const src = c && c !== "missing" && c !== "lcov" ? join(pkg.abs, c) : c === "lcov" ? join(pkg.abs, "coverage.fake.lcov") : undefined;
+      if (src && !isInside(pkg.abs, src)) return fail(400, "The fake coverage file must be inside its package");
+      run.plan.coverage = c === "missing" ? { kind: "missing", pkgDir: pkg.abs } : c === "lcov" ? { kind: "lcov", source: src, pkgDir: pkg.abs } : src ? { kind: "json", source: src, pkgDir: pkg.abs } : { kind: "missing", pkgDir: pkg.abs };
+    }
   }
   return run;
 }
@@ -242,8 +267,8 @@ function rootOf(p: unknown, ctx: TestsContext): string | Answer {
   return ctx.knownRoot(root) ? root : fail(403, NOT_OPEN);
 }
 
-const GET_ROUTES = new Set(["", "/", "/state"]);
-const POST_ROUTES = new Set(["/run", "/stop", "/dismiss", "/clear"]);
+const GET_ROUTES = new Set(["", "/", "/state", "/coverage", "/coverage/snapshots", "/coverage/summary"]);
+const POST_ROUTES = new Set(["/run", "/stop", "/dismiss", "/clear", "/coverage/files", "/coverage/pin", "/coverage/delete", "/coverage/clear-all"]);
 /**
  * The gates before the body (A15 order: 404 · 405 · 415, then the server's 413): both servers call
  * this before they read a POST body (code review S11), and testsRequest starts with it too.
@@ -264,13 +289,23 @@ export async function testsRequest(sub: string, method: string | undefined, para
   if (GET_ROUTES.has(sub)) {
     const root = rootOf(params.get("path"), ctx);
     if (typeof root !== "string") return root;
-    if (sub === "/state") return { status: 200, body: stateOf(root) satisfies TestsState };
+    if (sub === "/state") {
+      const coverage = newestPerPackage(ctx.dataDir, root).flatMap((x) => coverageSummary(ctx.dataDir, root, x.id) ?? []);
+      return { status: 200, body: { ...stateOf(root), coverage } satisfies TestsState };
+    }
+    if (sub.startsWith("/coverage")) return coverageGet(sub, root, params, ctx);
     const k = params.get("refresh") !== "1" && known.get(root);
     return { status: 200, body: (k || (await testsInfo(root, env))).info };
   }
   if (!isObj(body)) return fail(400, "Invalid JSON body");
+  // Clear user data (F11): every project's coverage, whether or not one is open (S6)
+  if (sub === "/coverage/clear-all") {
+    clearAllCoverage(ctx.dataDir);
+    return { status: 200, body: { ok: true } };
+  }
   const root = rootOf(body.path, ctx);
   if (typeof root !== "string") return root;
+  if (sub.startsWith("/coverage")) return coveragePost(sub, root, body, ctx);
   if (sub === "/run") {
     const mode = body.mode ?? "run";
     if (mode !== "run" && mode !== "debug" && mode !== "coverage") return fail(400, "mode: run, debug or coverage");
@@ -283,7 +318,8 @@ export async function testsRequest(sub: string, method: string | undefined, para
       const k = await testsInfo(root, env);
       const plan = planRun(root, k, body.scope, mode, env);
       if ("status" in plan) return plan;
-      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}) }, true);
+      const keepCoverage = mode === "coverage" ? coverageKeeper(root, plan, ctx, body.scope) : undefined;
+      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}), ...(keepCoverage ? { keepCoverage } : {}) }, true);
       return "error" in r ? fail(runningIn(root) ? 409 : 400, r.error) : { status: 200, body: r };
     } finally {
       release();
@@ -300,6 +336,84 @@ export async function testsRequest(sub: string, method: string | undefined, para
   if (run && run.root !== root) return fail(400, "That run isn't in this project");
   const r = sub === "/stop" ? stopTestRun(id) : dismissTestRun(id);
   return "error" in r ? fail(sub === "/dismiss" ? 409 : 400, r.error) : { status: 200, body: r };
+}
+
+// ── coverage (F8, F11) ──────────────────────────────────────────────────────────────────────────
+
+/** What a coverage run's scope is called ("all tests in shop", "from price.test.ts") and its key ("all", or a hash of what it ran). */
+export function coverageScope(plan: Pick<PlannedRun, "all" | "label" | "files" | "guard" | "pkg">, asked?: unknown): CoverageSnapshotInfo["scope"] {
+  if (plan.all) return { label: `all tests in ${plan.pkg.name ?? (plan.pkg.dir || "the project")}`, key: "all" };
+  const what = [...plan.files].sort().join("\n") + "\n" + (plan.guard.nodes ?? []).map((n) => n.id).sort().join("\n");
+  // what was asked for, as planRun checked it (S7: Run again runs the same files and tests)
+  const a = isObj(asked) ? asked : {};
+  const strs = (v: unknown) => (Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? { list: v as string[] } : undefined);
+  const files = strs(a.files)?.list;
+  const tests = strs(a.tests)?.list;
+  return { label: `from ${plan.label}`, key: createHash("sha1").update(what).digest("hex").slice(0, 16), ...(files ? { files } : {}), ...(tests ? { tests } : {}) };
+}
+
+/** Where the checkout is: branch, short sha, uncommitted changes (best effort, a few seconds at most). */
+async function gitFacts(root: string): Promise<{ branch?: string; sha?: string; dirty: boolean } | undefined> {
+  try {
+    const [branch, sha, status] = await Promise.all([git(root, ["rev-parse", "--abbrev-ref", "HEAD"], undefined, 3000), git(root, ["rev-parse", "--short", "HEAD"], undefined, 3000), git(root, ["status", "--porcelain", "--untracked-files=no"], undefined, 3000)]);
+    return { ...(branch.trim() && branch.trim() !== "HEAD" ? { branch: branch.trim() } : {}), ...(sha.trim() ? { sha: sha.trim() } : {}), dirty: !!status.trim() };
+  } catch {
+    return undefined;
+  }
+}
+
+function coverageKeeper(root: string, plan: PlannedRun, ctx: TestsContext, asked: unknown): NonNullable<StartInput["keepCoverage"]> {
+  return async (dir, summary) => {
+    const r = readCoverageDir(dir, root, plan.pkg.abs, summary.startedAt);
+    if (!("files" in r)) return { note: r.note };
+    const facts = await gitFacts(root);
+    const provider = r.files[0]?.provider ?? (plan.pkg.runner === "bun" ? "lcov" : "v8");
+    const snapshot = saveCoverage(ctx.dataDir, root, { run: summary.id, root, package: plan.pkg.dir, at: Date.now(), scope: coverageScope(plan, asked), runner: plan.pkg.runner, provider, ...(facts ? { git: facts } : {}) }, r.files, r.texts);
+    return { snapshot };
+  };
+}
+
+/** A snapshot id the page sent: the right shape AND one of this root's (A15 rule 7: never joined into a path from the request). */
+function snapshotOk(root: string, v: unknown, ctx: TestsContext): v is string {
+  return typeof v === "string" && SNAPSHOT_ID.test(v) && listCoverage(ctx.dataDir, root).some((x) => x.id === v);
+}
+const BAD_SNAPSHOT = "Not a coverage run of this project";
+
+function coverageGet(sub: string, root: string, params: URLSearchParams, ctx: TestsContext): Answer {
+  const snap = params.get("snapshot");
+  if (snap !== null && !snapshotOk(root, snap, ctx)) return fail(400, BAD_SNAPSHOT);
+  if (sub === "/coverage/snapshots") return { status: 200, body: listCoverage(ctx.dataDir, root) };
+  if (sub === "/coverage/summary") {
+    if (snap === null) return fail(400, "snapshot is required");
+    return { status: 200, body: coverageSummary(ctx.dataDir, root, snap) };
+  }
+  const file = params.get("file");
+  if (!relPathOk(root, file)) return fail(400, "file: a relative path inside the project");
+  const fc = fileCoverage(ctx.dataDir, root, file, snap ?? undefined);
+  return fc ? { status: 200, body: fc } : fail(404, "No coverage for this file in that run");
+}
+
+function coveragePost(sub: string, root: string, body: Record<string, unknown>, ctx: TestsContext): Answer {
+  if (sub === "/coverage/files") {
+    const files = body.files;
+    if (!Array.isArray(files) || files.length > MAX_SCOPE) return fail(400, `files: a list of at most ${MAX_SCOPE}`);
+    if (!files.every((f) => relPathOk(root, f))) return fail(400, "files: relative paths inside the project");
+    if (body.snapshot !== undefined && !snapshotOk(root, body.snapshot, ctx)) return fail(400, BAD_SNAPSHOT);
+    const out = (files as string[]).flatMap((f) => fileCoverage(ctx.dataDir, root, f, body.snapshot as string | undefined) ?? []);
+    return { status: 200, body: out };
+  }
+  if (sub === "/coverage/pin") {
+    if (!snapshotOk(root, body.snapshot, ctx)) return fail(400, BAD_SNAPSHOT);
+    const name = body.name;
+    // oxlint-disable-next-line no-control-regex -- refusing control characters
+    if (name !== null && (typeof name !== "string" || !name.trim() || name.length > 40 || /[\x00-\x1f\x7f]/.test(name))) return fail(400, "name: 1 to 40 characters, no control characters, or null");
+    const r = pinCoverage(ctx.dataDir, root, body.snapshot, name === null ? null : (name as string).trim());
+    return "error" in r ? fail(400, r.error) : { status: 200, body: r };
+  }
+  // /coverage/delete
+  if (body.snapshot !== "all" && !snapshotOk(root, body.snapshot, ctx)) return fail(400, BAD_SNAPSHOT);
+  deleteCoverage(ctx.dataDir, root, body.snapshot as string);
+  return { status: 200, body: { ok: true } };
 }
 
 /** /api/tests/events: the run to follow, or the answer to send instead (an unknown run: `{type:"missing"}` as NDJSON). */

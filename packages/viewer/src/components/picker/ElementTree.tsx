@@ -10,6 +10,8 @@ import type { NodeKind } from "@rae/schema";
 import { KIND_META, nodeIcon, plainFileIcon, renderingLabel } from "../../lib/kinds.tsx";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { setDragGhost, TREE_DRAG_TYPE } from "../../lib/treeDrag.ts";
+import { useExplorerCoverage } from "../coverage/explorerCoverage.ts";
+import { coverageLine } from "../../lib/coverageLens.ts";
 import "./picker.css";
 
 export type TickState = "off" | "on" | "file" | "all" | "partial";
@@ -153,6 +155,8 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const closedNow = closed.filter === filterKey ? closed.keys : undefined;
   const shownRoots = useMemo(() => (filesOnly ? withoutFileChildren(roots) : roots), [roots, filesOnly]);
   const { rows, truncated } = useMemo(() => visibleRows(shownRoots, open, query, keep, accept, closedNow), [shownRoots, open, query, keep, accept, closedNow]);
+  // the coverage lens (F15): the Explorer's rows only (browse mode)
+  const covs = useExplorerCoverage(mode === "browse" ? snapshot : undefined, rows);
 
   // browse mode: a newly selected element's row comes into sight (its folders opened)
   const [revealed, setRevealed] = useState<string>();
@@ -338,6 +342,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
           // what adding this row adds: its element, or the folder
           const addKey = n.id ?? (n.kind === "folder" ? n.key : undefined);
           const gitFile = changesOnly && (n.kind === "file" || n.file) ? fileChanges.get(n.path) : undefined;
+          const cov = covs?.get(n.key);
           return (
             <button
               key={n.key}
@@ -386,6 +391,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 })
               }
               onKeyDown={(e) => onRowKey(e, i)}
+              data-cov={cov?.state}
               data-plain={n.plain ? "" : undefined}
               data-ignored={n.ignored ? "" : undefined}
               data-placeholder={n.placeholder ? "" : undefined}
@@ -421,6 +427,11 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               {big && (
                 <span className="rae-tree__big" title={big.title} aria-label={big.title}>
                   {big.label}
+                </span>
+              )}
+              {cov && (
+                <span className="rae-tree__cov" data-cov={cov.state} title={`Coverage: ${coverageLine(cov)}`}>
+                  {cov.chip}
                 </span>
               )}
               {dirChanged && <span className="rae-tree__change" data-change="dir" title={n.kind === "file" ? "Unchanged file: elements in it changed" : "Changes inside"} />}

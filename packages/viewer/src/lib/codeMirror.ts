@@ -1,4 +1,5 @@
 import { testGutter } from "./testGutter.ts";
+import { coverageLens } from "./coverageGutter.ts";
 import { cssCompletionSource } from "@codemirror/lang-css";
 import { pluginSnippetSource } from "./pluginSnippets.ts";
 import { editorLanguage } from "./editorThemes.ts";
@@ -852,6 +853,8 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     EditorState.readOnly.of(readOnly),
     breakpointGutter(file),
     breakpointTheme,
+    // the coverage lens's strip sits left of the numbers; the diff strip stays right of them (F9)
+    readOnly ? [] : coverageLens(file),
     lineNumbers(),
     readOnly ? [] : testGutter(file),
     diffGutter,

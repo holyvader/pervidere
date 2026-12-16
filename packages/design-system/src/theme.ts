@@ -3,7 +3,7 @@ import { textPx } from "./textSize.ts";
 import { KIND_HUES, paperTokens } from "./diagramPalettes.ts";
 import { GRAPH_LANES } from "./appThemes.ts";
 import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
-import { DIFF_TONES, type TonePair } from "./statusTones.ts";
+import { COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, type TonePair } from "./statusTones.ts";
 
 /**
  * Design tokens for Explorer ("Explorer Final" in Claude Design: Graphite shell, Paper light mode).
@@ -18,6 +18,7 @@ const v = (light: string, dark: string) => ({ value: { _light: light, _dark: dar
 const tone = ([light, dark]: TonePair) => v(ok(...light), ok(...dark));
 /** Another colour token's value (it follows that token: a theme or palette that sets it, both modes). */
 const ref = (path: string) => ({ value: `{colors.${path}}` });
+const cov = (state: "covered" | "missed", part: "solid" | "subtle" | "fg") => v(ok(...COVERAGE_TONES.light[state][part]), ok(...COVERAGE_TONES.dark[state][part]));
 
 const HUE = KIND_HUES;
 
@@ -161,6 +162,15 @@ const config = defineConfig({
           failed: { solid: ref("diff.removed.solid"), fg: ref("diff.removed.fg"), subtle: ref("diff.removed.subtle") },
           skipped: { solid: ref("fg.subtle"), fg: ref("fg.subtle"), subtle: ref("bg.muted") },
           running: { solid: ref("fg.subtle"), fg: ref("fg.subtle"), subtle: ref("bg.muted") },
+        },
+        // Coverage (the lens, design D1): teal = ran, magenta = never ran, partly = a stripe of covered and
+        // `partial` (magenta unless a theme's coveragePartial seed says otherwise), none = not measured /
+        // stale. A theme's Tests & coverage seeds override them (appThemes.ts coverageTokens).
+        coverage: {
+          covered: { solid: cov("covered", "solid"), subtle: cov("covered", "subtle"), fg: cov("covered", "fg") },
+          missed: { solid: cov("missed", "solid"), subtle: cov("missed", "subtle"), fg: cov("missed", "fg") },
+          partial: { solid: cov("missed", "solid"), subtle: cov("missed", "subtle") },
+          none: { solid: v(COVERAGE_NONE[0], COVERAGE_NONE[1]), subtle: ref("bg.muted"), fg: ref("fg.subtle") },
         },
         // Edge stroke, edge label, filter dot and details badge all use these.
         relation: {

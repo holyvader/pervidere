@@ -110,7 +110,11 @@
        "conditions": [
         {
          "kind": "switch-case",
-         "expr": "view === \"home\""
+         "expr": "view === \"home\"",
+         "at": {
+          "line": 9,
+          "col": 3
+         }
         }
        ],
        "loc": {
@@ -132,7 +136,11 @@
        "conditions": [
         {
          "kind": "switch-case",
-         "expr": "view === \"settings\""
+         "expr": "view === \"settings\"",
+         "at": {
+          "line": 9,
+          "col": 3
+         }
         }
        ],
        "loc": {
@@ -579,7 +587,8 @@
    "specifiers": [
     "useState"
    ],
-   "line": 7
+   "line": 7,
+   "col": 27
   },
   {
    "from": "src/App.tsx#App",
@@ -677,7 +686,8 @@
     "useState",
     "useEffect"
    ],
-   "line": 4
+   "line": 4,
+   "col": 27
   },
   {
    "from": "src/main.tsx",

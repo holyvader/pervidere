@@ -39,6 +39,7 @@ export {
   RotateCcw as IconRestart,
   SquareTerminal as IconScripts,
   FlaskConical as IconTests,
+  ShieldCheck as IconCoverage,
   Settings2 as IconSettings,
   Search as IconSearch,
   X as IconClose,

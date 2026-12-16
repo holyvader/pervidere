@@ -1,0 +1,237 @@
+import { Alert, Popover, SegmentedControl } from "@rae/design-system";
+import { IconClose, IconCopy, IconCoverage, IconPlay, IconRestart } from "@rae/design-system/icons";
+import { addTotals, type CoverageState, pctText } from "@rae/schema/coverage";
+import { useEffect, useState } from "react";
+import { ago, gitLabel, type ProviderCallout as Callout, setCoverageMode, showSnapshot, shownSummaries, useCoverage, useFileCoverage } from "../../lib/coverage.ts";
+import { runAll, useNow, useTests } from "../../lib/tests.ts";
+import { useExplorer } from "../../store.ts";
+import { copyText } from "../menus/elementMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { CovGlyph } from "./CovGlyph.tsx";
+import { openInCode } from "../tests/testsMenu.tsx";
+import { calloutMenu, coverageAreaMenu, coverageBarMenu, legendHelpMenu, runAgain, runPickerRowMenu } from "./coverageMenus.tsx";
+import { MissingList } from "./MissingList.tsx";
+import { LEGEND_NOTES, runLabel } from "../../lib/coverageView.ts";
+import "./coverage.css";
+
+const LEGEND: { state: CoverageState | "stale"; word: string }[] = [
+  { state: "covered", word: "Covered" },
+  { state: "partial", word: "Partly" },
+  { state: "missed", word: "Not covered" },
+  { state: "stale", word: "Not measured" },
+];
+const MODES = [
+  { value: "off", label: "Off" },
+  { value: "all", label: "All code" },
+];
+
+/** D12: under 1500 px of window the legend keeps its swatches and drops its words (to the tooltips). */
+function useWide(px = 1500): boolean {
+  const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= px);
+  useEffect(() => {
+    const on = () => setWide(window.innerWidth >= px);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, [px]);
+  return wide;
+}
+
+
+/** The run picker (F11): which run each package's marks come from. */
+export function RunPicker({ variant = "bar" }: { variant?: "bar" | "tab" }) {
+  const [open, setOpen] = useState(false);
+  const snapshots = useCoverage((s) => s.snapshots);
+  const summaries = useCoverage((s) => s.summaries);
+  const now = useNow();
+  const list = Object.values(summaries).sort((a, b) => b.snapshot.at - a.snapshot.at);
+  const shownIds = new Set(list.map((x) => x.snapshot.id));
+  const git = list.length === 1 ? gitLabel(list[0]!.snapshot) : "";
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      label="Coverage runs"
+      width="360px"
+      placement="bottom-start"
+      trigger={
+        <button type="button" className="rae-covbar__btn" data-act="cov-runs" data-outline={variant === "tab" ? "" : undefined} title="Which run the marks come from" onClick={() => setOpen(!open)}>
+          {runLabel(list, now)}
+          {variant === "tab" && git ? ` · ${git}` : ""} ▾
+        </button>
+      }
+    >
+      <div className="rae-covpick" role="list" style={{ padding: 6, maxHeight: 360, overflowY: "auto" }} onContextMenu={(e) => openMenu(e, coverageAreaMenu)}>
+        {!snapshots.length && <div className="rae-covmiss__empty">No coverage runs kept yet.</div>}
+        {snapshots.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="listitem"
+            className="rae-covpick__row"
+            data-menu=""
+            aria-current={shownIds.has(s.id)}
+            onClick={() => {
+              setOpen(false);
+              void showSnapshot(s.id, true);
+            }}
+            onContextMenu={(e) => openMenu(e, () => runPickerRowMenu(s, shownIds.has(s.id)))}
+          >
+            <span>
+              {s.pinned ? `★ ${s.pinned} · ` : ""}
+              {s.scope.label}
+            </span>
+            <span className="rae-covpick__sub">
+              {ago(s.at, now)}
+              {gitLabel(s) ? ` · ${gitLabel(s)}` : ""} · Statements {pctText(s.total.statements)}% · Branches {s.total.branches ? `${pctText(s.total.branches)}%` : "–"}
+            </span>
+          </button>
+        ))}
+      </div>
+    </Popover>
+  );
+}
+
+/** "Coverage needs @vitest/coverage-v8, which isn't installed in packages/nocov." + the command (F8, A21). */
+export function ProviderCallout({ c }: { c: Callout }) {
+  return (
+    <div className="rae-covcallout" data-menu="" tabIndex={-1} role="note" aria-label="Coverage can't run" onContextMenu={(e) => openMenu(e, () => calloutMenu(c))}>
+      <Alert status="warning" title={<>Coverage needs <code>{c.provider}</code>, which isn't installed {c.package ? <>in <code>{c.package}</code></> : "in this project"}.</>}>
+        <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <code data-act="cov-install">{c.install}</code>
+          <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-copy-command" onClick={() => copyText(c.install, "the command")}>
+            <IconCopy size={12} /> Copy command
+          </button>
+          <span>Then press Coverage again.</span>
+        </span>
+      </Alert>
+    </div>
+  );
+}
+
+function LegendHelp() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      label="About the coverage lens"
+      width="340px"
+      trigger={
+        <button type="button" className="rae-covbar__btn" aria-label="About the coverage lens" title="About the coverage lens" onClick={() => setOpen(!open)}>
+          ?
+        </button>
+      }
+    >
+      <div className="rae-covbar__help" style={{ padding: 10 }}>
+        {LEGEND_NOTES.map((n) => (
+          <p key={n} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => legendHelpMenu(n))}>
+            {n}
+          </p>
+        ))}
+      </div>
+    </Popover>
+  );
+}
+
+/**
+ * The Coverage bar (F12, design §2.6): under the Git bar while the lens is on, in every view. Which run,
+ * its totals, the legend, the switch, Run again and ✕. One right-click region (`data-menu`).
+ */
+export function CoverageBar() {
+  const mode = useCoverage((s) => s.mode);
+  const summaries = useCoverage((s) => s.summaries);
+  const callout = useCoverage((s) => s.callout);
+  const project = useExplorer((s) => !!s.snapshot);
+  const running = useTests((s) => s.run?.status === "running" || !!s.starting);
+  const canCover = useTests((s) => !!s.info?.packages.some((p) => p.state === "ready" && p.can.coverage));
+  const wide = useWide();
+  if (mode === "off" || !project) return null;
+  const list = shownSummaries({ summaries });
+  const total = list.length ? addTotals(list.map((x) => x.snapshot.total)) : undefined;
+  return (
+    <div className="rae-covbar" role="region" aria-label="Coverage" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, coverageBarMenu, "Coverage")}>
+      <span className="rae-covbar__title">
+        <IconCoverage size={14} aria-hidden /> Coverage
+      </span>
+      <RunPicker />
+      {callout ? (
+        // the last coverage run couldn't run (F8): said here first, whatever an older run shows
+        <span className="rae-covbar__note" role="note" aria-label="Coverage can't run" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => calloutMenu(callout))}>
+          Coverage needs <code>{callout.provider}</code>, which isn't installed {callout.package ? <>in <code>{callout.package}</code></> : "in this project"}.{" "}
+          {callout.install && (
+            <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-bar-copy-command" onClick={() => copyText(callout.install, "the command")}>
+              <IconCopy size={12} /> Copy <code>{callout.install}</code>
+            </button>
+          )}
+        </span>
+      ) : total ? (
+        <span className="rae-covbar__totals" data-act="cov-totals">
+          <span>
+            Statements <b>{pctText(total.statements)}%</b>
+          </span>
+          ·
+          <span>
+            Branches <b>{total.branches ? `${pctText(total.branches)}%` : "–"}</b>
+          </span>
+          ·
+          <span>
+            Functions <b>{pctText(total.functions)}%</b>
+          </span>
+        </span>
+      ) : (
+        <>
+          <span className="rae-covbar__note">No coverage yet</span>
+          <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-run-all" disabled={running || !canCover} onClick={() => void runAll("coverage")}>
+            <IconPlay size={12} /> Run all with coverage
+          </button>
+        </>
+      )}
+      <span className="rae-covbar__legend" aria-label="Legend">
+        {LEGEND.map((k) => (
+          <span key={k.state} className="rae-covbar__key" title={k.word}>
+            <span className="rae-cov-strip" data-cov={k.state === "stale" ? "stale" : k.state} aria-hidden />
+            {wide && k.word}
+          </span>
+        ))}
+        <LegendHelp />
+      </span>
+      <span className="rae-covbar__spacer" />
+      <SegmentedControl label="Coverage" tone="coverage.covered" value={mode} options={MODES} onValueChange={(v) => setCoverageMode(v as "off" | "all")} />
+      <button type="button" className="rae-covbar__btn" data-act="cov-run-again" disabled={running || !canCover} title="Run again with coverage (the shown run's tests)" onClick={() => runAgain(list[0])}>
+        <IconRestart size={12} /> Run again
+      </button>
+      <button type="button" className="rae-covbar__btn" aria-label="Turn the coverage lens off" title="Turn the coverage lens off" onClick={() => setCoverageMode("off")}>
+        <IconClose size={13} />
+      </button>
+    </div>
+  );
+}
+
+/** What's missing in a file, as a popover at a point (the test bar's link, the strip's menu). */
+export function MissingPopover() {
+  const at = useCoverage((s) => s.missingFor);
+  const fc = useFileCoverage(at?.file);
+  if (!at) return null;
+  const close = () => useCoverage.setState({ missingFor: undefined });
+  return (
+    <Popover open={!!at} onOpenChange={(o) => !o && close()} at={{ x: at.x, y: at.y }} label={`What's missing in ${at.file.split("/").pop()}`} width="360px" placement="bottom-start">
+      <div style={{ padding: 10, maxHeight: 420, overflowY: "auto" }}>
+        {fc ? (
+          <MissingList
+            file={at.file}
+            fc={fc}
+            go={(line, col) => {
+              close();
+              openInCode(at.file, line);
+              void col;
+            }}
+          />
+        ) : (
+          <div className="rae-covmiss__empty">{fc === null ? "This file isn't in the coverage run." : "Reading coverage…"}</div>
+        )}
+      </div>
+    </Popover>
+  );
+}
+
+export { CovGlyph };

@@ -88,7 +88,8 @@ export class JsxAnalyzer {
     const renders: RawRef[] = [];
     const collect = (nodes: RawJsxNode[], acc: Condition[]) => {
       for (const n of nodes) {
-        const conds = n.conditions.length ? [...acc, ...n.conditions] : acc;
+        // fresh `{ kind, expr }` copies: `at` / `side` belong to the render tree only, never to edges (review A29)
+        const conds = n.conditions.length ? [...acc, ...n.conditions.map((c) => ({ kind: c.kind, expr: c.expr }))] : acc;
         if (n.ref) renders.push({ local: n.ref.local, member: n.ref.member, conditions: conds });
         collect(n.children, conds);
       }
@@ -129,9 +130,10 @@ export class JsxAnalyzer {
           return true;
         case "IfStatement": {
           const test = this.src.slice(stmt.test);
+          const at = this.src.loc(stmt.start);
           const thenReturns = this.walkStatements(
             [stmt.consequent],
-            [...current, { kind: "if", expr: test }],
+            [...current, { kind: "if", expr: test, at, side: 0 }],
             out,
             vars,
             depth, base);
@@ -139,21 +141,23 @@ export class JsxAnalyzer {
           if (stmt.alternate) {
             elseReturns = this.walkStatements(
               [stmt.alternate],
-              [...current, { kind: "if", expr: `!(${test})` }],
+              [...current, { kind: "if", expr: `!(${test})`, at, side: 1 }],
               out,
               vars,
               depth, base);
           }
           if (thenReturns && elseReturns) return true;
-          if (thenReturns) current = [...current, { kind: "early-return", expr: test }];
-          else if (elseReturns) current = [...current, { kind: "early-return", expr: `!(${test})` }];
+          // past an `if` whose then returns, the else arm (1) was taken; past a returning else, the then arm (0)
+          if (thenReturns) current = [...current, { kind: "early-return", expr: test, at, side: 1 }];
+          else if (elseReturns) current = [...current, { kind: "early-return", expr: `!(${test})`, at, side: 0 }];
           break;
         }
         case "SwitchStatement": {
           const disc = this.src.slice(stmt.discriminant);
+          const at = this.src.loc(stmt.start);
           for (const c of stmt.cases) {
             const expr = c.test ? `${disc} === ${this.src.slice(c.test)}` : `default`;
-            this.walkStatements(c.consequent, [...current, { kind: "switch-case", expr }], out, vars, depth, base);
+            this.walkStatements(c.consequent, [...current, { kind: "switch-case", expr, at }], out, vars, depth, base);
           }
           break;
         }
@@ -211,18 +215,20 @@ export class JsxAnalyzer {
       }
       case "LogicalExpression": {
         const left = this.src.slice(e.left);
+        const at = this.src.loc(e.start);
         if (e.operator === "&&") {
-          this.visitExpr(e.right, [...conds, { kind: "and", expr: left }], out, vars, depth);
+          this.visitExpr(e.right, [...conds, { kind: "and", expr: left, at }], out, vars, depth);
         } else {
           this.visitExpr(e.left, conds, out, vars, depth);
-          this.visitExpr(e.right, [...conds, { kind: "or", expr: `!(${left})` }], out, vars, depth);
+          this.visitExpr(e.right, [...conds, { kind: "or", expr: `!(${left})`, at }], out, vars, depth);
         }
         return;
       }
       case "ConditionalExpression": {
         const test = this.src.slice(e.test);
-        this.visitExpr(e.consequent, [...conds, { kind: "ternary-true", expr: test }], out, vars, depth);
-        this.visitExpr(e.alternate, [...conds, { kind: "ternary-false", expr: test }], out, vars, depth);
+        const at = this.src.loc(e.start);
+        this.visitExpr(e.consequent, [...conds, { kind: "ternary-true", expr: test, at }], out, vars, depth);
+        this.visitExpr(e.alternate, [...conds, { kind: "ternary-false", expr: test, at }], out, vars, depth);
         return;
       }
       case "CallExpression": {
@@ -233,7 +239,7 @@ export class JsxAnalyzer {
             const params = cb.params.map((p: N) => this.src.slice(p, 40)).join(", ");
             this.visitFnBody(
               cb,
-              [...conds, { kind: "map", expr: `${this.src.slice(callee.object, 80)}.${callee.property.name}((${params}) => …)` }],
+              [...conds, { kind: "map", expr: `${this.src.slice(callee.object, 80)}.${callee.property.name}((${params}) => …)`, at: this.src.loc(cb.start) }],
               out,
               vars,
               depth,
@@ -244,7 +250,7 @@ export class JsxAnalyzer {
       }
       case "ArrowFunctionExpression":
       case "FunctionExpression":
-        this.visitFnBody(e, [...conds, { kind: "render-prop", expr: this.paramsText(e) }], out, vars, depth);
+        this.visitFnBody(e, [...conds, { kind: "render-prop", expr: this.paramsText(e), at: this.src.loc(e.start) }], out, vars, depth);
         return;
       case "ArrayExpression":
         for (const el of e.elements) if (el) this.visitExpr(el, conds, out, vars, depth);

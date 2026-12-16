@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
 import type { TestCounts, TestFileResult, TestResult, TestRunEvent, TestRunMode, TestRunSummary, TestRunnerId } from "@rae/schema/tests";
 import { type PathTitle, pathMatches, testId } from "@rae/schema/tests";
 import { FAKE_RUNNER_SOURCE, type FakePlan } from "./fakeTests.ts";
@@ -249,6 +250,8 @@ export interface StartInput {
   /** Fake only. */
   plan?: Omit<FakePlan, "files">;
   note?: string;
+  /** A coverage run: keeps the run folder's report as a snapshot (F11) once the run ended with results. */
+  keepCoverage?: (coverageDir: string, summary: TestRunSummary) => Promise<{ snapshot?: CoverageSnapshotInfo; note?: string }>;
 }
 
 interface Run {
@@ -330,7 +333,18 @@ function emit(run: Run, e: TestRunEvent) {
       run.events.splice(i, 1);
     }
   }
-  for (const l of run.listeners) l(e);
+  tell(run, e);
+}
+
+/** Each listener in turn: one that throws (a closed stream) neither stops the others nor the run's ending (N8). */
+function tell(run: Run, e: TestRunEvent) {
+  for (const l of run.listeners) {
+    try {
+      l(e);
+    } catch {
+      run.listeners.delete(l);
+    }
+  }
 }
 
 function drop(run: Run) {
@@ -340,7 +354,7 @@ function drop(run: Run) {
   } catch {
     /* gone */
   }
-  for (const l of run.listeners) l({ type: "exit", seq: run.seq, run: run.summary });
+  tell(run, { type: "exit", seq: run.seq, run: run.summary });
   run.listeners.clear();
 }
 
@@ -526,14 +540,35 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     for (const ws of summary.inspectors ?? []) inspectorHooks()?.remove(ws);
     const filesWithoutResult = i.files.filter((f) => !run.seenFiles.has(f) && !fileCases.has(f)).length;
     const ending = spawnError ? { status: "crashed" as const, note: spawnError } : run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, lastStderr });
-    summary.status = ending.status;
-    if (ending.note) summary.note = summary.note ? `${summary.note} · ${ending.note}` : ending.note;
-    summary.exitCode = code;
-    if (signal) summary.signal = signal;
-    summary.endedAt = Date.now();
-    emit(run, { type: "exit", seq: next(), run: summary });
-    run.listeners.clear();
-    retain(i.root);
+    const finish = (extraNote?: string) => {
+      summary.status = ending.status;
+      const notes = [ending.note, extraNote].filter(Boolean).join(" · ");
+      if (notes) summary.note = summary.note ? `${summary.note} · ${notes}` : notes;
+      summary.exitCode = code;
+      if (signal) summary.signal = signal;
+      summary.endedAt = Date.now();
+      emit(run, { type: "exit", seq: next(), run: summary });
+      run.listeners.clear();
+      retain(i.root);
+    };
+    // a coverage run that ended with results: its report becomes a snapshot before the exit event (F8, F11)
+    // (a crashed run keeps what its report holds: vitest writes it on failure, the fake too)
+    if (i.mode === "coverage" && i.keepCoverage && ending.status !== "stopped" && !spawnError && !run.overflow && !provider) {
+      i.keepCoverage(join(runDir, "coverage"), summary).then(
+        (c) => {
+          if (c.snapshot) {
+            summary.coverage = c.snapshot.id;
+            emit(run, { type: "coverage", seq: next(), snapshot: c.snapshot });
+          }
+          finish(c.note);
+        },
+        (e: Error) => finish(`Coverage couldn't be kept: ${String(e?.message ?? e).slice(0, 200)}`),
+      ).catch(() => {
+        /* finish itself can't throw now (listeners are guarded); never an unhandled rejection (N8) */
+      });
+      return;
+    }
+    finish();
   };
   run.finish = end;
   let child: ChildProcess;

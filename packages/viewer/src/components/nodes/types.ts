@@ -1,3 +1,4 @@
+import type { ElementCov } from "../../lib/coverageLens.ts";
 import type { ChangeKind, GraphNode } from "@rae/schema";
 import type { Node } from "@xyflow/react";
 import type { DrawnElement } from "../../graph/drawn.ts";
@@ -30,6 +31,8 @@ export type ElementNodeData = {
   undrawnContents?: number;
   /** Diff snapshots (overlay on): how it changed against the base. */
   change?: ChangeKind;
+  /** The coverage lens (F15): its state and chip; undefined while the lens is off or it isn't measured. */
+  cov?: ElementCov;
   /** Zoomed out, a frame drawn as one block: how many drawn elements it hides (graph/collapse.ts). */
   collapsed?: number;
   /** Frame refuses the card being dragged over it. */

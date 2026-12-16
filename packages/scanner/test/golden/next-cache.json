@@ -1097,7 +1097,8 @@
    "specifiers": [
     "useEffect"
    ],
-   "line": 3
+   "line": 3,
+   "col": 31
   },
   {
    "from": "app/deals/page.tsx",
@@ -1118,13 +1119,15 @@
    "from": "app/deals/page.tsx#Deals",
    "to": "lib/catalog.ts#getDeals",
    "kind": "invokes",
-   "line": 2
+   "line": 2,
+   "col": 47
   },
   {
    "from": "app/deals/page.tsx#Deals",
    "to": "lib/catalog.ts#getStock",
    "kind": "invokes",
-   "line": 2
+   "line": 2,
+   "col": 65
   },
   {
    "from": "app/feed/loading.tsx",

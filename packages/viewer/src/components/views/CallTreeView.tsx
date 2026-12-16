@@ -21,6 +21,11 @@ import { BaseCallsStrip, BaseLetter } from "../compare/BaseCompare.tsx";
 import { baseDelta, useBaseCompare } from "../../lib/baseCompare.ts";
 import type { DeltaRow } from "../../lib/baseDelta.ts";
 import { StatusKeys, StatusSlot, StatusText, ToolIcon } from "../StatusBar.tsx";
+import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
+import { callPillMenu, copyCoverageLineItem, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
+import { callKey, stepRows, useCallTreeCoverage } from "../coverage/treeCoverage.ts";
+import { type CallCov, callLine } from "../../lib/coverageLens.ts";
+import { openMenu } from "../menus/menuHost.ts";
 
 /** Plain kinds are marked by the kind's icon, as everywhere else; the rest (method, query, HTTP…) keep a word. */
 const PLAIN = new Set(["COMP", "FN", "HOOK", "ACTION", "MODULE"]);
@@ -213,6 +218,19 @@ export function CallTreeView() {
     }
     return out;
   }, [all, openKeys]);
+  // the coverage lens (F14): did each call run, was the callee entered, the branches it sits under;
+  // and (callers direction) the call inside each caller
+  const covRows = useMemo(() => {
+    const out: { id: string; site?: { from: string; line: number; col?: number } }[] = [];
+    for (const f of rows) if (f.row.kind === "el") out.push({ id: f.row.id, ...(f.row.site ? { site: f.row.site } : {}) });
+    if (snapshot && index && root)
+      for (const c of callersOf(snapshot, index, root)) {
+        const e = (index.in.get(root) ?? []).find((x) => x.from === c && x.line);
+        out.push({ id: root, ...(e ? { site: { from: c, line: e.line!, ...(e.col ? { col: e.col } : {}) } } : {}) });
+      }
+    return out;
+  }, [rows, snapshot, index, root]);
+  const ccov = useCallTreeCoverage(snapshot ?? undefined, covRows);
 
   if (!snapshot || !index) return null;
   const rootNode = root ? snapshot.nodes[root] : undefined;
@@ -294,10 +312,17 @@ export function CallTreeView() {
       </>
     );
   };
-  const rowMenu = (e: MouseEvent, id: string) => {
+  /** `callee`: a Callers row stands for a call of the root (N3): its lens entries are about that call. */
+  const rowMenu = (e: MouseEvent, id: string, site?: { from: string; line: number; col?: number }, callee = id) => {
     e.preventDefault();
     const pin = pinEntry(id);
-    setMenu({ at: { x: e.clientX, y: e.clientY }, entries: viewMenuEntries(id, [{ type: "item", value: "start", label: "Focus call tree here", icon: <IconFocus size={14} />, onSelect: () => setRoot(id) }, ...(pin ? [pin] : [])]), title: <ElementMenuTitle id={id} /> });
+    // the lens: go to this call · what's missing in the callee · Copy its coverage line
+    const c = ccov?.get(callKey({ id: callee, ...(site ? { site } : {}) }));
+    const file = site ? snapshot.nodes[site.from]?.filePath : undefined;
+    const lens: MenuEntry[] = c
+      ? [...treeRowCoverageOwn(site && file ? { file, line: site.line } : undefined, "Go to this call in Code", () => (useExplorer.getState().setDetailsOpen(true), showDetails(callee))).map((x) => (x.type === "item" && x.value === "cov-missing-in" ? { ...x, label: "Show what's missing in the callee" } : x)), copyCoverageLineItem(callLine(snapshot.nodes[id]?.name ?? id, site, c, file))]
+      : [];
+    setMenu({ at: { x: e.clientX, y: e.clientY }, entries: viewMenuEntries(id, [{ type: "item", value: "start", label: "Focus call tree here", icon: <IconFocus size={14} />, onSelect: () => setRoot(id) }, ...(pin ? [pin] : []), ...lens]), title: <ElementMenuTitle id={id} /> });
   };
   // where a call is: `:111`, a click opens that code at that line (in the caller's file)
   const siteLink = (from: string | undefined, line: number | undefined) => {
@@ -321,14 +346,15 @@ export function CallTreeView() {
   };
   const keyText = (key: string[]) => `[${key.map((k) => (k.startsWith("{") ? k : `'${k}'`)).join(", ")}]`;
   // the gutter: the call's line (in the caller's file); a click opens the code there
-  const lineNo = (from: string | undefined, line: number | undefined) => {
+  const lineNo = (from: string | undefined, line: number | undefined, cov?: CallCov) => {
     const n = from ? snapshot.nodes[from] : undefined;
     if (!n || !line) return <span className="rae-calls__ln" />;
     return (
       <button
         type="button"
         className="rae-calls__ln"
-        title={`${n.filePath}:${line} — open the code here`}
+        data-cov={cov?.state}
+        title={`${cov ? `${cov.sentence}\n` : ""}${n.filePath}:${line} — open the code here`}
         aria-label={`Open ${n.filePath} at line ${line}`}
         onClick={(e) => {
           e.stopPropagation();
@@ -336,6 +362,8 @@ export function CallTreeView() {
         }}
         onDoubleClick={(e) => e.stopPropagation()}
       >
+        {/* the lens: the strip in front of the number, as in Code (no extra column: F14 AC 6) */}
+        {cov && cov.state !== "none" && <span className="rae-cov-strip" data-cov={cov.state} aria-hidden />}
         {line}
       </button>
     );
@@ -399,7 +427,7 @@ export function CallTreeView() {
       {baseOpen === rootNode.id && <BaseCallsStrip id={rootNode.id} />}
       <div className="rae-view__scroll">
         {dir === "callees" && (
-        <div className="rae-rtree__list rae-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-rae-lang={editorLanguage(rootNode.filePath)}>
+        <div className="rae-rtree__list rae-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-rae-lang={editorLanguage(rootNode.filePath)} onKeyDown={(e) => stepRows(e, e.currentTarget)}>
           {rows.length === 0 && (
             <p className="rae-view__note rae-rtree__empty">
               {isFile ? "Nothing in this file calls anything" : "It calls nothing"} of the project's or a library's.
@@ -556,6 +584,9 @@ export function CallTreeView() {
             const decl = isFile && f.depth === 0 && row.id !== rootNode.id;
             const note = row.id === rootNode.id ? undefined : [decl ? undefined : file, query?.key ? `query ${keyText(query.key)}` : mutation ? "mutation" : undefined, row.via === "action" || n?.kind === "serverAction" ? "server action" : undefined].filter(Boolean).join(" · ");
             const baseRow = !isFile && f.depth === 0 && n ? baseCalls?.byName.get(row.member ?? n.name) : undefined;
+            const cc = ccov?.get(callKey(row));
+            const entered = cc?.entered === undefined ? "none" : cc.entered === 0 ? "missed" : "covered";
+            const callerFile = row.site ? snapshot.nodes[row.site.from]?.filePath : undefined;
             return (
               <Fragment key={f.key}>
               {baseRow?.sign === "~" && baseRow.was && <WasLine row={{ ...baseRow, text: baseRow.was }} indent={indent} />}
@@ -568,7 +599,9 @@ export function CallTreeView() {
                 className="rae-rtree__row rae-calls__row"
                 data-change={change}
                 data-base={baseRow?.sign}
-                title={`${n ? signatureText(n, row.member) : ""}${n?.filePath ?? row.id} · double-click or ⌥↵: start here`}
+                data-cov={cc?.state}
+                data-cov-row={cc && cc.state !== "none" ? cc.state : undefined}
+                title={`${n ? signatureText(n, row.member) : ""}${n?.filePath ?? row.id} · double-click or ⌥↵: start here${cc ? `\n${callLine(n?.name ?? row.id, row.site, cc, callerFile)}` : ""}`}
                 onClick={() => showDetails(row.id)}
                 onDoubleClick={() => setRoot(row.id)}
                 onKeyDown={(e) => {
@@ -578,9 +611,9 @@ export function CallTreeView() {
                     setRoot(row.id);
                   } else if (e.key === "Enter") showDetails(row.id);
                 }}
-                onContextMenu={(e) => rowMenu(e, row.id)}
+                onContextMenu={(e) => rowMenu(e, row.id, row.site)}
               >
-                {lineNo(row.site?.from, row.site?.line)}
+                {lineNo(row.site?.from, row.site?.line, cc)}
                 {fold}
                 {src(
                   <>
@@ -589,6 +622,7 @@ export function CallTreeView() {
                       <Tok k="cmt">// top-level code</Tok>
                     ) : (
                       <span className="rae-calls__callee" data-change={change}>
+                        {cc && <span title={entered === "none" ? "not measured" : cc.entered === 0 ? "never entered" : `entered ${cc.entered}×`}><CovGlyph state={entered} /></span>}
                         <CallName name={row.member && n ? `${displayName(n)}.${row.member}` : n ? displayName(n) : row.id} />
                         {n ? <CallSignature owner={n} member={row.member} /> : <Tok k="punct">()</Tok>}
                       </span>
@@ -599,6 +633,16 @@ export function CallTreeView() {
                       </span>
                     )}
                     {!change && row.id !== rootNode.id && <BaseLetter id={row.id} where="calls" />}
+                    {cc?.pills.map((p) => (
+                      <span key={`${p.line}:${p.col}`} data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => callPillMenu(callerFile ?? "", p.line, p.label), p.label))}>
+                        <CovChip state={p.state} text={p.label} title={`${p.label} (line ${p.line})`} />
+                      </span>
+                    ))}
+                    {cc?.own && (
+                      <span className="rae-cov-pct" title={cc.own.chip === "0×" ? "never entered" : `${cc.own.totals.statements.covered} of ${cc.own.totals.statements.total} statements`}>
+                        <CovGlyph state={cc.own.state} size={10} /> {cc.own.chip}
+                      </span>
+                    )}
                   </>,
                   note || undefined,
                 )}
@@ -616,16 +660,22 @@ export function CallTreeView() {
             {byRender ? "Rendered by" : "Called by"} <b>{label(rootNode, rootNode.id)}</b>
             <span className="rae-calls__dim">{callers.length ? `${callers.length}` : "nothing of the project's"}</span>
           </div>
-          {callers.map((c) => (
-            <div key={c} className="rae-calls__caller" onContextMenu={(e) => rowMenu(e, c)}>
+          {callers.map((c) => {
+            const e0 = (index.in.get(rootNode.id) ?? []).find((e) => e.from === c && e.line);
+            const site = e0 ? { from: c, line: e0.line!, ...(e0.col ? { col: e0.col } : {}) } : undefined;
+            const cc = byRender ? undefined : ccov?.get(callKey({ id: rootNode.id, ...(site ? { site } : {}) }));
+            return (
+            <div key={c} className="rae-calls__caller" data-cov={cc?.state} data-cov-row={cc && cc.state !== "none" ? cc.state : undefined} title={cc ? callLine(snapshot.nodes[c]?.name ?? c, site, cc, snapshot.nodes[c]?.filePath) : undefined} onContextMenu={(e) => rowMenu(e, c, site, rootNode.id)}>
               <button type="button" className="rae-calls__caller-open" onClick={() => setRoot(c)} title="Start the call tree here">
                 <Mark n={snapshot.nodes[c]} badge={badgeOf(snapshot.nodes[c])} />
                 {nameEl(c)}
                 <span className="rae-calls__dim">{snapshot.nodes[c]?.filePath.split("/").pop()}</span>
               </button>
               {siteLink(c, (index.in.get(rootNode.id) ?? []).find((e) => e.from === c && e.line)?.line ?? (byRender ? rendersAt(c) : undefined))}
+              {cc && cc.state !== "none" && <CovGlyph state={cc.state} />}
             </div>
-          ))}
+            );
+          })}
         </div>
         )}
       </div>

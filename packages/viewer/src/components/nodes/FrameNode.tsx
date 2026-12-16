@@ -1,3 +1,4 @@
+import { CovMark, NodeCovChip } from "../coverage/diagramCovStore.tsx";
 import { motionMs } from "@rae/design-system/motion";
 import { IconFile, IconFolder, IconLock } from "@rae/design-system/icons";
 import { Handle, type NodeProps, Position, useReactFlow, useStoreApi } from "@xyflow/react";
@@ -86,13 +87,15 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
   const room = useRoomAsCanvas();
   const { fitView } = useReactFlow();
   // zoomed out: the title only (larger, canvas.css), no chips or actions
-  const detailed = useLod() === "full";
+  const lod = useLod();
+  const detailed = lod === "full";
   const title = !folder && !route && node ? node.filePath : element.name;
   // zoomed far out: one block (what's inside hidden, graph/collapse.ts), selected and dragged anywhere;
   // a double-click zooms in until it opens
   if (data.collapsed) {
     return (
       <div className="rae-frame" data-kind={folder ? "folder" : route ? "route" : "module"} data-collapsed="" data-change={data.change} data-ai={data.ai}>
+        <CovMark id={id} from={data.cov} />
         <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
         <div
           className={`rae-frame__block ${FRAME_HANDLE}`}
@@ -103,7 +106,12 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
           }}
         >
           <div className="rae-frame__block-title">{title}</div>
-          <div className="rae-frame__block-count">{data.collapsed} inside</div>
+          <div className="rae-frame__block-count">
+            {data.collapsed} inside
+            {/* N1 (fix round 2): zoomed out, the block still carries its coverage (D6's chip, sized to the
+                block); far out the count line is hidden (canvas.css), so the fill and bar say it alone */}
+            {lod !== "far" && <NodeCovChip id={id} from={data.cov} className="rae-cov--card rae-cov--block" />}
+          </div>
         </div>
         <Handle type="source" position={Position.Bottom} isConnectable={false} style={HIDDEN_HANDLE} />
       </div>
@@ -111,6 +119,7 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
   }
   return (
     <div className="rae-frame" data-kind={folder ? "folder" : route ? "route" : "module"} data-refused={refused || undefined} data-change={data.change} data-ai={data.ai}>
+      <CovMark id={id} from={data.cov} />
       {data.change && (
         <span className="rae-change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
           {CHANGE_LETTER[data.change]}
@@ -129,6 +138,8 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
             </div>
             <div className="rae-file__path">{node.filePath.includes("/") ? node.filePath.slice(0, node.filePath.lastIndexOf("/") + 1) : "./"}</div>
           </div>
+          {/* D6: the file's coverage chip right after its name block */}
+          <NodeCovChip id={id} from={data.cov} className="rae-cov--card" />
           {data.review && <ReviewBadge id={element.id} {...data.review} />}
           {data.big && (
             <span className="rae-chip rae-chip--big" title={data.big.title}>
@@ -171,6 +182,7 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
           {/* a folder by its name: one mono line */}
           <div className="rae-name" title={data.path ?? node?.filePath}>
             {title}
+            <NodeCovChip id={id} from={data.cov} className="rae-cov--card" />
           </div>
           {route && <div className="rae-sub">{routeCaption(route)}</div>}
           {folder && data.scannedCount !== undefined && <div className="rae-sub">{data.scannedCount} elements</div>}

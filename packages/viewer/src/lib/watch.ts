@@ -39,6 +39,9 @@ export function followed(s: Snapshot | undefined): { dir: string; settings: Pick
  */
 export const claudeWorking = (dir: string) => turnWorkingIn(dir) || followLoading();
 
+/** Told of every changed file the watcher reports (project-relative), whoever is editing (coverage: A38). */
+export const changeListeners = new Set<(dir: string, files: readonly string[]) => void>();
+
 let current: { key: string; stop: AbortController } | undefined;
 let pending = false;
 let reading = false;
@@ -78,6 +81,7 @@ async function follow(key: string, dir: string, stop: AbortController) {
       await readNdjson<WatchEvent>(res.body, (e) => {
         // its package.json: the project's name in the tabs (whoever is editing, Claude too)
         if (e.type === "changed" && e.files.some(isRootPackageJson)) void refreshProjectLabel(dir);
+        if (e.type === "changed") for (const l of changeListeners) l(dir, e.files);
         if (e.type === "changed" && current?.key === key && !claudeWorking(dir)) void refresh();
       });
     } catch {

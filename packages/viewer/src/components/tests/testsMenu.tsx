@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCopy, IconDebug, IconFile, IconOpen, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
+import { IconAgent, IconCopy, IconCoverage, IconDebug, IconFile, IconOpen, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
 import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult, TestRunSummary } from "@rae/schema/tests";
 import { openCode } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -23,8 +23,10 @@ import {
   type TestsTab,
   useTests,
 } from "../../lib/tests.ts";
-import { COVERAGE_READY, debugRunLine, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
+import { debugRunLine, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
+import { rowFor, useCoverage } from "../../lib/coverage.ts";
+import { lensToggleItem } from "../coverage/coverageMenus.tsx";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { askClaudeAbout, selectionGroup } from "../menus/textMenu.tsx";
@@ -53,12 +55,15 @@ export function failureText(r: Pick<TestResult, "file" | "titles" | "line" | "er
 }
 const askFix = (r: Pick<TestResult, "file" | "titles" | "line" | "errors">): MenuEntry => item("ask-fix", "Ask Claude to fix", () => askClaudeAbout(failureText(r)), { icon: <IconAgent size={I} /> });
 
-function runGroup(run: () => void, debug: (() => void) | undefined, failedHere?: () => void): MenuEntry[] {
+/** The package can run with coverage (vitest without its provider still offers it: the callout says what to install). */
+export const canCoverPackage = (dir: string) => !!useTests.getState().info?.packages.some((p) => p.dir === dir && p.state === "ready" && p.can.coverage);
+
+function runGroup(run: () => void, debug: (() => void) | undefined, failedHere?: () => void, coverage?: () => void): MenuEntry[] {
   const busy = running();
   return [
     item("run", "Run", run, { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy }),
     item("debug", "Debug", debug ?? (() => {}), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || !debug }),
-    ...(COVERAGE_READY ? [item("coverage", "Run with coverage", () => {}, { disabled: true })] : []),
+    ...(coverage ? [item("coverage", "Run with coverage", coverage, { icon: <IconCoverage size={I} />, disabled: busy })] : []),
     ...(failedHere ? [item("run-failed", "Run failed here", failedHere, { disabled: busy })] : []),
   ];
 }
@@ -72,7 +77,7 @@ export function nodeMenu(file: TestFile, node: TestNode, result?: TestResult): M
       item("open", "Open test", () => openInCode(file.file, node.line), { icon: <IconOpen size={I} /> }),
       ...(sources.length ? [{ type: "submenu" as const, value: "open-source", label: "Open source file", icon: <IconFile size={I} />, entries: sources.map((s) => item(`src:${s}`, s, () => openInCode(s))) }] : []),
     ],
-    runGroup(() => void runNodes([node.id]), canDebugPackage(file.package) ? () => void runNodes([node.id], "debug") : undefined),
+    runGroup(() => void runNodes([node.id]), canDebugPackage(file.package) ? () => void runNodes([node.id], "debug") : undefined, undefined, canCoverPackage(file.package) ? () => void runNodes([node.id], "coverage") : undefined),
     [
       {
         type: "submenu",
@@ -103,7 +108,7 @@ export function fileMenu(file: TestFile): MenuEntry[] {
       item("open", "Open test", () => openInCode(file.file), { icon: <IconOpen size={I} /> }),
       ...(sources.length ? [{ type: "submenu" as const, value: "open-source", label: "Open source file", icon: <IconFile size={I} />, entries: sources.map((s) => item(`src:${s}`, s, () => openInCode(s))) }] : []),
     ],
-    runGroup(() => void runFiles([file.file]), canDebugPackage(file.package) ? () => void runFiles([file.file], "debug") : undefined, failed.length ? () => void runNodes(failed.map((r) => r.id)) : undefined),
+    runGroup(() => void runFiles([file.file]), canDebugPackage(file.package) ? () => void runFiles([file.file], "debug") : undefined, failed.length ? () => void runNodes(failed.map((r) => r.id)) : undefined, canCoverPackage(file.package) ? () => void runFiles([file.file], "coverage") : undefined),
     [pathCopySubmenu(file.file), { type: "submenu", value: "show-in", label: "Show in", entries: [item("show-in:code", "Code", () => openInCode(file.file))] }, ...revealEntries(file.file)],
     failed[0] ? [askFix(failed[0])] : [],
   );
@@ -119,7 +124,7 @@ export function packageMenu(p: TestPackage): MenuEntry[] {
       [item("copy-why", "Copy why", () => copyText(p.why ?? "", "why")), item("open-pkg", "Open package.json", () => openInCode(json))],
     );
   return groups(
-    runGroup(() => void runAll("run", p.dir), p.can.debug ? () => void runAll("debug", p.dir) : undefined, () => void runFailed(p.dir)),
+    runGroup(() => void runAll("run", p.dir), p.can.debug ? () => void runAll("debug", p.dir) : undefined, () => void runFailed(p.dir), p.can.coverage ? () => void runAll("coverage", p.dir) : undefined),
     [item("setup", "Show setup", () => showSetup(p))],
     [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy:name", "Name", () => copyText(p.name ?? (p.dir || "project"), "name")), item("copy:rel", "Relative path", () => copyText(p.dir || ".", "relative path"))] }],
   );
@@ -140,7 +145,7 @@ export function treeAreaMenu(place: MenuEntry[] = []): MenuEntry[] {
     [
       item("run-all", "Run all", () => void runAll(), { icon: <IconPlay size={I} />, disabled: busy }),
       item("run-failed", "Run failed", () => void runFailed(), { disabled: busy || !anyFailed }),
-      ...(COVERAGE_READY ? [item("run-coverage", "Run all with coverage", () => {}, { disabled: true })] : []),
+      item("run-coverage", "Run all with coverage", () => void runAll("coverage"), { icon: <IconCoverage size={I} />, disabled: busy || !coverDefault() }),
       item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
     ],
     [item("refresh", "Refresh", () => void loadTests(true)), item("collapse", "Collapse all", collapseAll)],
@@ -149,6 +154,13 @@ export function treeAreaMenu(place: MenuEntry[] = []): MenuEntry[] {
     // destructive last (CLAUDE.md group order)
     [item("clear", "Clear results", () => void clearTestResults(), { disabled: busy })],
   );
+}
+
+/** The package "Run all with coverage" means can run with coverage. */
+function coverDefault(): boolean {
+  const st = useTests.getState();
+  const ready = st.info?.packages.filter((p) => p.state === "ready" && p.can.coverage) ?? [];
+  return ready.length > 0;
 }
 
 export function collapseAll() {
@@ -256,10 +268,14 @@ export function panelBarMenu(): MenuEntry[] {
   return treeAreaMenu([item("hide-side", "Hide the side panel", () => useExplorer.getState().setTreeOpen(false))]);
 }
 
-/** The Result / Output strip's gaps and its Copy button (impl review R3): Result · Output │ Copy command line. */
+/** The Result / Output / Coverage strip's gaps and its Copy button (impl review R3): the tabs │ Copy command line. */
 export function detailTabsMenu(tab: TestsTab, command: string | undefined): MenuEntry[] {
   return groups(
-    [item("tab-result", "Show Result", () => setTestsTab("result"), { disabled: tab === "result" }), item("tab-output", "Show Output", () => setTestsTab("output"), { disabled: tab === "output" })],
+    [
+      item("tab-result", "Show Result", () => setTestsTab("result"), { disabled: tab === "result" }),
+      item("tab-output", "Show Output", () => setTestsTab("output"), { disabled: tab === "output" }),
+      item("tab-coverage", "Show Coverage", () => setTestsTab("coverage"), { disabled: tab === "coverage" }),
+    ],
     command ? [item("copy-command", "Copy command line", () => copyText(command, "the command line"), { icon: <IconCopy size={I} /> })] : [],
   );
 }
@@ -279,9 +295,13 @@ export function barMenu(file: string, tests: readonly TestFile[], sources: reado
     [
       item("run", "Run", () => void runFiles(files), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy || pkg === undefined || !canRunPackage(pkg) }),
       item("debug", "Debug", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || pkg === undefined || !canDebugPackage(pkg) }),
-      ...(COVERAGE_READY ? [item("coverage", "Run with coverage", () => {}, { disabled: true })] : []),
+      item("coverage", "Run with coverage", () => void runFiles(files, "coverage"), { icon: <IconCoverage size={I} />, disabled: busy || pkg === undefined || !canCoverPackage(pkg) }),
       item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
       ...(tests[0] && packageOfFile(useTests.getState().info, tests[0])?.state === "notInstalled" ? [item("install", "Install", () => installRunner(), { disabled: busy })] : []),
+    ],
+    [
+      lensToggleItem(),
+      item("missing", "Show what's missing", () => useCoverage.setState({ missingFor: { file: isTest ? (sources[0] ?? file) : file, x: Math.round(window.innerWidth / 2), y: 120 } }), { disabled: !rowFor(isTest ? (sources[0] ?? file) : file) }),
     ],
     [
       { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [...files.map((f) => item(`copy-test:${f}`, `Test path ${f.split("/").pop()}`, () => copyText(f, "the test path"))), ...(isTest ? sources : [file]).map((s) => item(`copy-src:${s}`, `Source path ${s.split("/").pop()}`, () => copyText(s, "the source path")))] },
@@ -311,7 +331,7 @@ export function gutterMenu(file: TestFile, node: TestNode): MenuEntry[] {
     [
       item("run", `Run ${node.title}`, () => void runNodes([node.id]), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy }),
       item("debug", `Debug ${node.title}`, () => void runNodes([node.id], "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || !canDebugPackage(file.package) }),
-      ...(COVERAGE_READY ? [item("coverage", "Run with coverage", () => {}, { disabled: true })] : []),
+      item("coverage", "Run with coverage", () => void runNodes([node.id], "coverage"), { icon: <IconCoverage size={I} />, disabled: busy || !canCoverPackage(file.package) }),
     ],
     [item("show-in-tests", "Show in Tests", () => showTests(node.id), { icon: <IconTests size={I} /> })],
     [item("copy-name", "Copy test name", () => copyText(node.titles.join(" > "), "the test name"), { icon: <IconCopy size={I} /> })],

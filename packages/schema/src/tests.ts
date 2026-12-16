@@ -1,3 +1,4 @@
+import type { CoverageSnapshotInfo, CoverageSummary } from "./coverage.ts";
 import type { PackageManager } from "./index.ts";
 
 /*
@@ -146,6 +147,7 @@ export type TestRunEvent =
   | { type: "out"; seq: number; text: string; stream: "stdout" | "stderr" }
   | { type: "file"; seq: number; file: string; state: "running" | "done"; result?: TestFileResult }
   | { type: "test"; seq: number; result: TestResult }
+  | { type: "coverage"; seq: number; snapshot: CoverageSnapshotInfo }
   | { type: "exit"; seq: number; run: TestRunSummary };
 
 export interface TestLink {
@@ -166,6 +168,8 @@ export interface TestsState {
   runs: TestRunSummary[];
   results: TestResult[];
   fileResults: TestFileResult[];
+  /** The newest coverage snapshot of each package (stage 2), with its per-file rows. */
+  coverage?: CoverageSummary[];
 }
 
 /** A test file by name: `*.test.*`, `*.spec.*`, or a script inside a `__tests__` folder. */

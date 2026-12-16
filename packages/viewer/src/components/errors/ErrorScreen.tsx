@@ -1,6 +1,7 @@
 import { IconChevronRight, IconCopy, IconRescan, IconRestart, IconTrash, IconWarning } from "@rae/design-system/icons";
 import { useState } from "react";
 import { clearUserData } from "../../lib/storage.ts";
+import { clearAllCoverage } from "../../lib/coverage.ts";
 import "./errorScreen.css";
 
 /*
@@ -83,9 +84,11 @@ export function ErrorScreen({ area, kind, error, componentStack, tries, onRetry,
     }
     onRetry();
   };
-  const forget = async (keys: (key: string) => boolean) => {
+  const forget = async (keys: (key: string) => boolean, all = false) => {
     setBusy("Clearing…");
     await clearUserData(keys);
+    // Clear user data also deletes the coverage runs kept on disk, every project's (spec §F11, A37; code review S6)
+    if (all) await clearAllCoverage().catch(() => {});
     toDiagram();
     location.reload();
   };
@@ -116,7 +119,7 @@ export function ErrorScreen({ area, kind, error, componentStack, tries, onRetry,
                 : `Forget ${recovery?.reset?.what}. The window reloads on the diagram.`}
             </p>
             <div className="rae-error__actions">
-              <button type="button" className="rae-error__btn" data-variant="danger" disabled={!!busy} onClick={() => void forget(confirm === "clear" ? () => true : recovery!.reset!.keys)}>
+              <button type="button" className="rae-error__btn" data-variant="danger" disabled={!!busy} onClick={() => void (confirm === "clear" ? forget(() => true, true) : forget(recovery!.reset!.keys))}>
                 <IconTrash size={14} /> {busy ?? (confirm === "clear" ? "Clear and reload" : "Reset and reload")}
               </button>
               <button type="button" className="rae-error__btn" disabled={!!busy} onClick={() => setConfirm(undefined)}>

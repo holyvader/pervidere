@@ -14,6 +14,8 @@ import type { GraphIndex } from "./relations.ts";
 export interface CallSite {
   from: string;
   line: number;
+  /** 1-based column of the call (snapshots from EXTRACT_VERSION 34): the coverage lens's "did this call run" (F14). */
+  col?: number;
 }
 
 export type CallRow =
@@ -67,20 +69,20 @@ export function hasCallTree(s: Snapshot, index: GraphIndex, id: string): boolean
  * source order: a class's methods each on their own (`member`). `inMember`: only the calls made from
  * that method of it (a class).
  */
-export function calleesOf(s: Snapshot, index: GraphIndex, id: string, inMember?: string): { id: string; via: "hook" | "call" | "action"; line?: number; member?: string }[] {
+export function calleesOf(s: Snapshot, index: GraphIndex, id: string, inMember?: string): { id: string; via: "hook" | "call" | "action"; line?: number; col?: number; member?: string }[] {
   const seen = new Set<string>();
-  const out: { id: string; via: "hook" | "call" | "action"; line?: number; member?: string }[] = [];
+  const out: { id: string; via: "hook" | "call" | "action"; line?: number; col?: number; member?: string }[] = [];
   for (const e of index.out.get(id) ?? []) {
     const via = CALLS[e.kind];
     const to = s.nodes[e.to];
     if (!via || !to || to.kind === "external" || to.kind === "type" || to.kind === "module") continue;
     // calls the snapshot tells apart (methods: theirs and the caller's); else the edge as one call
-    const calls = e.calls?.filter((c) => inMember === undefined || c.in === inMember) ?? (inMember === undefined || !e.calls ? [{ line: e.line ?? 0, member: undefined }] : []);
+    const calls = e.calls?.filter((c) => inMember === undefined || c.in === inMember) ?? (inMember === undefined || !e.calls ? [{ line: e.line ?? 0, col: e.col, member: undefined }] : []);
     for (const c of calls) {
       const key = `${e.to}.${c.member ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ id: e.to, via, line: c.line || e.line, member: c.member });
+      out.push({ id: e.to, via, line: c.line || e.line, ...(c.line ? (c.col ? { col: c.col } : {}) : e.col ? { col: e.col } : {}), member: c.member });
     }
   }
   return out.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
@@ -158,7 +160,7 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
       }
       rows.push({ kind: "el", id: to, via, kids: grow(to, next, depth + 1, called), site, member: called });
     };
-    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: id, line: c.line } : undefined, c.member);
+    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member);
     return rows;
   };
   const rows = grow(rootId, new Set(), 0);

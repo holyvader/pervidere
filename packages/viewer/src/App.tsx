@@ -11,6 +11,7 @@ import { Canvas } from "./components/Canvas.tsx";
 import { ConfirmExpansion } from "./components/ConfirmExpansion.tsx";
 import { DeleteFileDialog } from "./components/DeleteFileDialog.tsx";
 import { FileActionDialog } from "./components/FileActionDialog.tsx";
+import { RenameRunDialog } from "./components/coverage/RenameRunDialog.tsx";
 import { DetailsPanel } from "./components/DetailsPanel.tsx";
 import { SettingsModal } from "./components/settings/SettingsModal.tsx";
 import { CallTreeView } from "./components/views/CallTreeView.tsx";
@@ -45,7 +46,9 @@ import { FileTree } from "./components/FileTree.tsx";
 import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
 import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
 import { runInContext, startTests } from "./lib/tests.ts";
-import { testKeyOf } from "./lib/testsView.ts";
+import { lensKeyOf, testKeyOf } from "./lib/testsView.ts";
+import { CoverageBar, MissingPopover } from "./components/coverage/CoverageBar.tsx";
+import { toggleCoverageLens } from "./lib/coverage.ts";
 import { PluginDialogs } from "./components/plugins/PluginDialogs.tsx";
 import { LibrariesModal } from "./components/LibrariesModal.tsx";
 import { ScanModal } from "./components/ScanModal.tsx";
@@ -309,6 +312,12 @@ export function App() {
         runInContext(testKey);
         return;
       }
+      // ⌃⇧L (Ctrl+Shift+F8 off the Mac): the coverage lens, off ⇄ the last mode (F10, F12)
+      if (useExplorer.getState().snapshot && lensKeyOf(e, isMac)) {
+        e.preventDefault();
+        toggleCoverageLens();
+        return;
+      }
       // ⌥⇧D: compare the element shown with master, in the view you're in (lib/baseCompare.ts)
       if (e.code === "KeyD" && e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && useExplorer.getState().snapshot) {
         if (toggleBaseCompare()) e.preventDefault();
@@ -354,6 +363,7 @@ export function App() {
         <Toolbar list={list} onScan={() => setScanOpen(true)} onScanPath={(path) => void read(path, {})} onManageSnapshots={() => setSnapshotsOpen(true)} />
         {snapshot?.diff && <DiffBar diff={snapshot.diff} />}
         {snapshot?.commit && !snapshot.diff && <BranchBar commit={snapshot.commit} />}
+        <CoverageBar />
         {error && (
           <Box px="4" py="2" bg="red.subtle" color="red.fg" fontSize="sm">
             {error}
@@ -528,6 +538,7 @@ export function App() {
         {/* the window's foot, whatever the view: scripts, then the view's information and tools */}
         <StatusBar />
       </Flex>
+      <MissingPopover />
       <SettingsModal onLibraries={() => setLibrariesOpen(true)} />
       <LibrariesModal open={librariesOpen} onOpenChange={setLibrariesOpen} />
       <ErrorBoundary area="All changes" kind="panel" resetKeys={[snapshot]}>
@@ -545,6 +556,7 @@ export function App() {
       <ConfirmExpansion />
       <DeleteFileDialog />
       <FileActionDialog />
+      <RenameRunDialog />
       <PluginDialogs />
     </ReactFlowProvider>
   );

@@ -513,9 +513,10 @@ try {
     // R3: the Result / Output strip's gap and its Copy button (a run is on screen: its command line)
     const strip = page.getByRole("tablist", { name: "Test detail" });
     const sb = (await strip.boundingBox())!;
-    const tb = (await strip.getByRole("tab", { name: "Output" }).boundingBox())!;
+    // the last tab (stage 2 added Coverage after Output): the gap is to its right
+    const tb = (await strip.getByRole("tab", { name: "Coverage" }).boundingBox())!;
     await page.mouse.click(tb.x + tb.width + 12, sb.y + sb.height / 2, { button: "right" });
-    check(has(await labelsOr(), "Show Result", "Show Output", "Copy command line"), "R3: the Result / Output strip's gap menu");
+    check(has(await labelsOr(), "Show Result", "Show Output", "Show Coverage", "Copy command line"), "R3: the Result / Output strip's gap menu");
     const copyCmd = strip.getByRole("button", { name: "Copy the command line" });
     await copyCmd.click({ button: "right" });
     check(has(await labelsOr(), "Copy command line", "Show Result"), "R3: the Copy the command line button's menu");

@@ -1,0 +1,219 @@
+/* The coverage lens (F9, F12–F15; design §1, D3, D4): marks shared by Code, the trees, the diagram, the
+   Explorer, Details and the Tests workspace. Colours are the coverage.* tokens (a theme's Tests &
+   coverage seeds); never raw colours. Every tint has a second cue: a strip width, dashes, a glyph or a word.
+   The aliases are declared again on every element a palette sets coverage colours on (Graphite's cards):
+   a var() alias is resolved where it is declared, so a :root-only alias would keep the page's colours. */
+:root, .rae-card {
+  --cov-covered: var(--chakra-colors-coverage-covered-solid);
+  --cov-missed: var(--chakra-colors-coverage-missed-solid);
+  --cov-partial: var(--chakra-colors-coverage-partial-solid);
+  --cov-none: var(--chakra-colors-coverage-none-solid);
+  /* D3: not covered is the loud one */
+  --cov-tint-covered: color-mix(in srgb, var(--chakra-colors-coverage-covered-subtle) 45%, transparent);
+  --cov-tint-missed: color-mix(in srgb, var(--chakra-colors-coverage-missed-subtle) 85%, transparent);
+  --cov-tint-partial: repeating-linear-gradient(135deg, color-mix(in srgb, var(--chakra-colors-coverage-covered-subtle) 60%, transparent) 0 5px, color-mix(in srgb, var(--chakra-colors-coverage-partial-subtle) 75%, transparent) 5px 10px);
+  --cov-dash-partial: repeating-linear-gradient(180deg, var(--cov-covered) 0 4px, var(--cov-partial) 4px 8px);
+  --cov-dash-partial-x: repeating-linear-gradient(90deg, var(--cov-covered) 0 4px, var(--cov-partial) 4px 8px);
+}
+
+.rae-cov-glyph { flex-shrink: 0; display: inline-block; vertical-align: -1px; }
+
+/* a chip: glyph + words, on the state's tint */
+.rae-cov {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  height: 16px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.rae-cov[data-cov="covered"] { background: var(--chakra-colors-coverage-covered-subtle); color: var(--chakra-colors-coverage-covered-fg); }
+.rae-cov[data-cov="missed"] { background: var(--chakra-colors-coverage-missed-subtle); color: var(--chakra-colors-coverage-missed-fg); }
+.rae-cov[data-cov="partial"] { background: var(--chakra-colors-coverage-partial-subtle); color: var(--chakra-colors-coverage-missed-fg); }
+.rae-cov[data-cov="none"] { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-subtle); }
+/* derived (&& / ||): a hollow look, the state stays */
+.rae-cov[data-derived] { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+
+/* rows (trees, Explorer, the Coverage table): tint + a left bar; the glyph and words carry the state */
+[data-cov-row="covered"] { background: var(--cov-tint-covered); }
+[data-cov-row="missed"] { background: var(--cov-tint-missed); }
+[data-cov-row="partial"] { background: var(--cov-tint-partial); }
+.rae-cov-bar { position: relative; }
+.rae-cov-bar::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; }
+.rae-cov-bar[data-cov="covered"]::before { background: var(--cov-covered); width: 2px; }
+.rae-cov-bar[data-cov="missed"]::before { background: var(--cov-missed); }
+.rae-cov-bar[data-cov="partial"]::before { background: var(--cov-dash-partial); }
+.rae-cov-pct { margin-left: auto; padding-left: 6px; font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; flex-shrink: 0; }
+.rae-cov-entry { margin-left: auto; padding: 0 6px; font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+.rae-cov-entry:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
+.rae-cov-entry + .rae-cov-pct { margin-left: 0; }
+
+/* a strip (the Call tree's line cell, the legend, the theme sample): width-coded */
+.rae-cov-strip { display: inline-block; width: 4px; height: 14px; border-radius: 1px; vertical-align: middle; flex-shrink: 0; }
+.rae-cov-strip[data-cov="covered"] { background: var(--cov-covered); width: 2px; margin-right: 2px; }
+.rae-cov-strip[data-cov="missed"] { background: var(--cov-missed); }
+.rae-cov-strip[data-cov="partial"] { background: var(--cov-dash-partial); }
+.rae-cov-strip[data-cov="stale"] { width: 3px; margin-right: 1px; background: repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px); }
+.rae-cov-strip[data-cov="none"] { background: transparent; }
+
+/* the Coverage bar (F12, design §2.6) */
+.rae-covbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px 0 12px;
+  flex-shrink: 0;
+  min-width: 0;
+  background: var(--chakra-colors-bg-subtle);
+  border-top: 2px solid var(--cov-covered);
+  border-bottom: 1px solid var(--chakra-colors-border);
+  font-size: 12px;
+  color: var(--chakra-colors-fg-muted);
+  outline: none;
+}
+.rae-covbar:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
+.rae-covbar__title { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--chakra-colors-fg); flex-shrink: 0; }
+.rae-covbar__totals { display: inline-flex; gap: 8px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rae-covbar__totals b { color: var(--chakra-colors-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rae-covbar__legend { display: inline-flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.rae-covbar__key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rae-covbar__spacer { flex: 1; min-width: 4px; }
+.rae-covbar__btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--chakra-colors-fg);
+  flex-shrink: 0;
+}
+.rae-covbar__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
+.rae-covbar__btn:disabled { opacity: 0.45; cursor: default; }
+.rae-covbar__btn:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.rae-covbar__btn[data-outline] { border: 1px solid var(--chakra-colors-border); }
+.rae-covbar__note { color: var(--chakra-colors-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-covbar__help { font-size: 12px; display: flex; flex-direction: column; gap: 6px; padding: 2px; }
+.rae-covbar__help p { margin: 0; }
+
+/* the What's missing list (F9, one component for the bar's popover, the Coverage tab and Details) */
+.rae-covmiss { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.rae-covmiss__group { display: flex; flex-direction: column; gap: 1px; }
+.rae-covmiss__head { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--chakra-colors-fg-subtle); font-weight: 600; padding: 2px 4px; }
+.rae-covmiss__item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: var(--chakra-fonts-mono);
+  font-size: 11.5px;
+  color: var(--chakra-colors-fg);
+}
+.rae-covmiss__item:hover, .rae-covmiss__item:focus-visible { background: var(--chakra-colors-bg-muted); }
+.rae-covmiss__item:focus-visible { outline: 1px solid var(--chakra-colors-selection-solid); }
+.rae-covmiss__lines { padding: 2px 6px; font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg); }
+.rae-covmiss__empty { color: var(--chakra-colors-fg-muted); padding: 2px 4px; }
+.rae-covmiss__snippet { margin: 2px 0 4px 18px; padding: 4px 8px; border-radius: 4px; background: var(--chakra-colors-bg-subtle); font-family: var(--chakra-fonts-mono); font-size: 11.5px; white-space: pre; overflow-x: auto; }
+.rae-covmiss__snippet [data-hit] { background: var(--cov-tint-missed); display: block; }
+
+/* the status bar item (F10) */
+.rae-covstatus[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--cov-covered); border-radius: 4px; }
+
+/* the Coverage tab (F8) */
+.rae-covtab { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 24px; min-height: 0; overflow: auto; flex: 1; }
+.rae-covtab__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rae-covtab__meters { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; }
+.rae-covtab__meter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; outline: none; }
+.rae-covtab__meter-row { display: flex; justify-content: space-between; gap: 6px; }
+.rae-covtab__meter-row span:last-child { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
+.rae-covtab table { border-collapse: collapse; width: 100%; font-size: 12px; table-layout: fixed; }
+.rae-covtab th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--chakra-colors-fg-muted); padding: 4px 6px; border-bottom: 1px solid var(--chakra-colors-border); white-space: nowrap; cursor: pointer; user-select: none; }
+.rae-covtab__sort { all: unset; cursor: pointer; border-radius: 3px; }
+.rae-covtab__sort:focus-visible { outline: 2px solid var(--chakra-colors-accent-focus-ring, var(--chakra-colors-blue-500)); outline-offset: 1px; }
+.rae-covtab__sortmark { font-size: 9px; }
+.rae-covtab td { padding: 3px 6px; border-bottom: 1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rae-covtab td.num { font-family: var(--chakra-fonts-mono); font-variant-numeric: tabular-nums; }
+.rae-covtab tr[data-row] { cursor: default; outline: none; }
+.rae-covtab tr[data-row]:hover { background: var(--chakra-colors-bg-muted); }
+.rae-covtab tr[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
+.rae-covtab tr[data-row]:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
+.rae-covtab__file { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.rae-covtab__expand td { white-space: normal; background: var(--chakra-colors-bg-subtle); }
+.rae-covtab__expand-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 0; }
+.rae-covtab__foot { font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.rae-covtab__empty { flex: 1; outline: none; }
+.rae-covcallout { display: flex; flex-direction: column; gap: 6px; outline: none; }
+.rae-covcallout code { font-family: var(--chakra-fonts-mono); font-size: 12px; padding: 1px 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
+
+/* the run picker */
+.rae-covpick { display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
+.rae-covpick__row { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+.rae-covpick__row:hover, .rae-covpick__row:focus-visible { background: var(--chakra-colors-bg-muted); }
+.rae-covpick__row[aria-current="true"] { background: var(--chakra-colors-bg-emphasized); }
+.rae-covpick__sub { color: var(--chakra-colors-fg-muted); font-size: 11px; }
+
+/* Details "Tests & coverage" */
+.rae-covdetails { display: flex; flex-direction: column; gap: 8px; font-size: 12px; outline: none; }
+.rae-covdetails__head { font-size: 11px; font-weight: 600; color: var(--chakra-colors-fg-muted); }
+.rae-covdetails__tests, .rae-covdetails__numbers { display: flex; flex-direction: column; gap: 5px; }
+.rae-covdetails__links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.rae-covdetails__links li { display: flex; gap: 8px; align-items: baseline; }
+.rae-covdetails__actions { display: flex; gap: 6px; }
+.rae-covdetails__row { display: grid; grid-template-columns: 74px 104px 1fr; align-items: center; gap: 8px; outline: none; }
+.rae-covdetails__value { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
+.rae-covdetails__dim { color: var(--chakra-colors-fg-muted); }
+.rae-covdetails__dim[data-st="failed"], .rae-covdetails__dim[data-st="error"] { color: var(--chakra-colors-red-fg); }
+.rae-covdetails__link { all: unset; cursor: pointer; text-decoration: underline; color: var(--chakra-colors-fg); font-family: var(--chakra-fonts-mono); }
+.rae-covdetails__lens { all: unset; cursor: pointer; display: inline-flex; gap: 5px; align-items: center; align-self: flex-start; color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); }
+.rae-covdetails__lens:hover { text-decoration: underline; }
+
+/* the theme editor's sample */
+.rae-theme-cov { margin-top: 10px; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); display: flex; flex-direction: column; gap: 2px; font-family: var(--chakra-fonts-mono); font-size: 11.5px; outline: none; }
+.rae-theme-cov__line { display: flex; align-items: center; gap: 6px; padding-right: 6px; }
+.rae-theme-cov__chips { display: flex; gap: 6px; padding-top: 4px; font-family: var(--chakra-fonts-body); }
+
+/* the Render tree / Call tree rows with the lens on: the chip and % at the right end */
+[role="treeitem"][data-cov] > .rae-rtree__line { flex: 1; min-width: 0; }
+.rae-rtree__covchip { margin-left: auto; }
+
+/* the diagram (F15, D6): a 3 px bar inside the card's left edge, the chip right after the name, a fill
+   that leaves the diff's own fills alone (added / removed keep theirs) */
+.rae-cov--card { margin-left: 6px; vertical-align: 1px; }
+.rae-card[data-cov], .rae-frame[data-cov], .rae-row[data-cov] { --c: var(--cov-none); }
+.rae-card[data-cov="covered"], .rae-frame[data-cov="covered"], .rae-row[data-cov="covered"] { --c: var(--cov-covered); --c-bg: var(--chakra-colors-coverage-covered-subtle); }
+.rae-card[data-cov="missed"], .rae-frame[data-cov="missed"], .rae-row[data-cov="missed"] { --c: var(--cov-missed); --c-bg: var(--chakra-colors-coverage-missed-subtle); }
+.rae-card[data-cov="partial"], .rae-frame[data-cov="partial"], .rae-row[data-cov="partial"] { --c: var(--cov-dash-partial); --c-bg: var(--chakra-colors-coverage-partial-subtle); }
+.rae-cov-cardbar { position: absolute; left: 3px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--c); pointer-events: none; }
+.rae-card[data-cov]:not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in oklab, var(--c-bg) 55%, var(--chakra-colors-card-bg)); }
+.rae-row[data-cov] { position: relative; }
+/* R2 (fix round 2): inset past the row's own 4 px mark (selected, related, the diff's change), so both show */
+.rae-row[data-cov]::after { content: ""; position: absolute; left: 6px; top: 3px; bottom: 3px; width: 3px; border-radius: 1px; background: var(--c); pointer-events: none; }
+/* N1 (fix round 2): a collapsed frame (zoomed out) keeps its mark: the fill, a bar to scale, the chip under the title */
+.rae-frame[data-collapsed][data-cov]:not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in oklab, var(--c-bg) 55%, var(--chakra-colors-card-bg)); }
+.rae-frame[data-collapsed] > .rae-cov-cardbar { left: 4%; top: 8%; bottom: 8%; width: max(3px, 2.5%); }
+.rae-cov--block { font-size: 1em; margin-left: 0.4em; vertical-align: 0.1em; }
+
+/* the Explorer (F15): the 3 px bar at the row's left, a dim % at the right */
+.rae-tree__row[data-cov] { position: relative; }
+.rae-tree__row[data-cov]::before { content: ""; position: absolute; left: 1px; top: 4px; bottom: 4px; width: 3px; border-radius: 1px; background: var(--c); }
+.rae-tree__row[data-cov="covered"] { --c: var(--cov-covered); }
+.rae-tree__row[data-cov="missed"] { --c: var(--cov-missed); }
+.rae-tree__row[data-cov="partial"] { --c: var(--cov-dash-partial); }
+.rae-tree__cov { margin-left: auto; padding-left: 8px; font: calc(10px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.rae-tree__cov ~ .rae-tree__note { margin-left: 0; }
+.rae-file__header .rae-cov--card { margin-top: 4px; flex-shrink: 0; }

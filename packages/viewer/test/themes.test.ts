@@ -148,6 +148,9 @@ describe("the chosen theme", () => {
     expect(css()).toContain('html[data-theme="midnight"]');
     expect(css()).toContain("--chakra-colors-bg: #151b27;");
     expect(css()).toContain("--chakra-colors-syntax-keyword:");
+    // N3: declared again on every element that re-opens Chakra's token scope (React Flow's root
+    // carries .dark / .light), or the built-in values come back inside the diagram
+    expect(css()).toContain('html[data-theme="midnight"] :is(.light, .dark, .chakra-theme)');
     themes.setAppTheme("graphite");
     expect(attrs.has("data-theme")).toBe(false);
     expect(css()).toBe("");
@@ -472,7 +475,7 @@ describe("test colours (Tests & coverage)", () => {
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
     expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");
@@ -481,6 +484,10 @@ describe("test colours (Tests & coverage)", () => {
       ["testFailed", "Failed"],
       ["testSkipped", "Skipped & todo"],
       ["testRunning", "Running"],
+      ["coverageCovered", "Covered"],
+      ["coverageMissed", "Not covered"],
+      ["coveragePartial", "Partly covered (stripe)"],
+      ["coverageNone", "Not measured"],
     ]);
     for (const k of themes.TEST_COLOR_KEYS) expect(themes.isOptionalColorKey(k)).toBe(true);
     expect(themes.isOptionalColorKey("background")).toBe(false);

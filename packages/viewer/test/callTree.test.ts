@@ -110,13 +110,13 @@ describe("call tree", () => {
     const lib = rows.find((r): r is Extract<CallRow, { kind: "lib" }> => r.kind === "lib" && r.name === "route.useSearch");
     expect(lib?.lib && s.nodes[lib.lib]!.name).toBe("@tanstack/react-router");
   });
-  test("each call's site: the caller and the line", () => {
+  test("each call's site: the caller, the line and the column (EXTRACT_VERSION 34)", () => {
     const [hook] = callTree(s, buildIndex(s), id("RenameButton")).rows as Extract<CallRow, { kind: "el" }>[];
-    expect(hook!.site).toEqual({ from: id("RenameButton"), line: 11 });
+    expect(hook!.site).toEqual({ from: id("RenameButton"), line: 11, col: 56 });
     const normalize = hook!.kids.find((r) => r.kind === "el" && r.id === id("normalize")) as Extract<CallRow, { kind: "el" }>;
     const trim = normalize.kids.find((r) => r.kind === "el" && r.id === id("trim")) as Extract<CallRow, { kind: "el" }>;
     const userById = trim.kids.find((r) => r.kind === "el" && r.id === id("userById")) as Extract<CallRow, { kind: "el" }>;
-    expect(userById.site).toEqual({ from: id("trim"), line: 8 });
+    expect(userById.site).toEqual({ from: id("trim"), line: 8, col: 28 });
   });
   test("a hook's context reads, with who provides them; its helpers as rows", () => {
     expect(text(callTree(s, buildIndex(s), id("Themed")).rows)).toEqual(["useTheme", "  context ThemeContext from ThemeRoot", "  trimmed"]);

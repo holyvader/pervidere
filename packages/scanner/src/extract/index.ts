@@ -553,7 +553,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         const key = `${callee?.name}.@${at ?? ""}`;
         if (callee?.type === "Identifier" && !seenCalls.has(key)) {
           seenCalls.add(key);
-          decl.calls.push({ local: callee.name, line: src.loc(n.start).line, in: at });
+          const l = src.loc(n.start);
+          decl.calls.push({ local: callee.name, line: l.line, col: l.col, in: at });
         }
       } else if (n.type === "CallExpression") {
         const callee = unwrap(n.callee);
@@ -582,7 +583,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           const key = `${local}.${member ?? ""}@${at ?? ""}`;
           if (!seenCalls.has(key)) {
             seenCalls.add(key);
-            decl.calls.push({ local, member, line: src.loc(n.start).line, in: at, via });
+            const l = src.loc(n.start);
+            decl.calls.push({ local, member, line: l.line, col: l.col, in: at, via });
           }
         }
       } else if (n.type === "Identifier" && !seenCalls.has(`${n.name}.`)) {

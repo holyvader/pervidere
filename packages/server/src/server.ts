@@ -693,7 +693,7 @@ async function api(req: Request, url: URL): Promise<Response> {
 
   // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the Vite plugin
   if (path === "/api/tests" || path.startsWith("/api/tests/")) {
-    const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d) };
+    const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d), dataDir: dirname(snapshotsDir) };
     if (path === "/api/tests/events") {
       if (req.method !== "GET") return json({ error: "GET only" }, 405);
       const at = testsEvents(url.searchParams, ctx);

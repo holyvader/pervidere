@@ -120,7 +120,11 @@
        "conditions": [
         {
          "kind": "ternary-true",
-         "expr": "tab === \"chart\""
+         "expr": "tab === \"chart\"",
+         "at": {
+          "line": 9,
+          "col": 20
+         }
         }
        ],
        "loc": {
@@ -137,7 +141,11 @@
        "conditions": [
         {
          "kind": "ternary-false",
-         "expr": "tab === \"chart\""
+         "expr": "tab === \"chart\"",
+         "at": {
+          "line": 9,
+          "col": 20
+         }
         }
        ],
        "loc": {
@@ -288,7 +296,12 @@
      "conditions": [
       {
        "kind": "if",
-       "expr": "!user"
+       "expr": "!user",
+       "at": {
+        "line": 8,
+        "col": 3
+       },
+       "side": 0
       }
      ],
      "loc": {
@@ -304,7 +317,12 @@
      "conditions": [
       {
        "kind": "early-return",
-       "expr": "!user"
+       "expr": "!user",
+       "at": {
+        "line": 8,
+        "col": 3
+       },
+       "side": 1
       }
      ],
      "loc": {
@@ -335,7 +353,11 @@
        "conditions": [
         {
          "kind": "and",
-         "expr": "user.isAdmin"
+         "expr": "user.isAdmin",
+         "at": {
+          "line": 14,
+          "col": 8
+         }
         }
        ],
        "loc": {
@@ -536,7 +558,11 @@
        "conditions": [
         {
          "kind": "ternary-true",
-         "expr": "on"
+         "expr": "on",
+         "at": {
+          "line": 16,
+          "col": 8
+         }
         }
        ],
        "loc": {
@@ -552,7 +578,11 @@
        "conditions": [
         {
          "kind": "ternary-false",
-         "expr": "on"
+         "expr": "on",
+         "at": {
+          "line": 16,
+          "col": 8
+         }
         }
        ],
        "loc": {
@@ -641,7 +671,11 @@
        "conditions": [
         {
          "kind": "map",
-         "expr": "points.map((p, i) => …)"
+         "expr": "points.map((p, i) => …)",
+         "at": {
+          "line": 6,
+          "col": 19
+         }
         }
        ],
        "loc": {
@@ -770,7 +804,11 @@
        "conditions": [
         {
          "kind": "ternary-true",
-         "expr": "subtitle"
+         "expr": "subtitle",
+         "at": {
+          "line": 9,
+          "col": 8
+         }
         }
        ],
        "loc": {
@@ -1039,7 +1077,11 @@
        "conditions": [
         {
          "kind": "and",
-         "expr": "todos.length === 0"
+         "expr": "todos.length === 0",
+         "at": {
+          "line": 8,
+          "col": 8
+         }
         }
        ],
        "loc": {
@@ -1065,7 +1107,11 @@
        "conditions": [
         {
          "kind": "map",
-         "expr": "todos.map((todo) => …)"
+         "expr": "todos.map((todo) => …)",
+         "at": {
+          "line": 9,
+          "col": 18
+         }
         }
        ],
        "loc": {
@@ -1493,7 +1539,8 @@
    "from": "app/actions/todos.ts",
    "to": "lib/data.ts#db",
    "kind": "invokes",
-   "line": 7
+   "line": 7,
+   "col": 9
   },
   {
    "from": "app/dashboard/page.tsx",
@@ -1607,7 +1654,8 @@
    "from": "app/page.tsx",
    "to": "lib/data.ts#getUser",
    "kind": "invokes",
-   "line": 7
+   "line": 7,
+   "col": 22
   },
   {
    "from": "app/page.tsx",
@@ -1674,13 +1722,15 @@
    "specifiers": [
     "useToggle"
    ],
-   "line": 7
+   "line": 7,
+   "col": 26
   },
   {
    "from": "components/AddTodoForm.tsx",
    "to": "app/actions/todos.ts",
    "kind": "invokesAction",
-   "line": 9
+   "line": 9,
+   "col": 11
   },
   {
    "from": "components/Header.tsx",
@@ -1754,13 +1804,15 @@
    "specifiers": [
     "useState"
    ],
-   "line": 8
+   "line": 8,
+   "col": 27
   },
   {
    "from": "components/TodoItem.tsx",
    "to": "lib/format.ts",
    "kind": "invokes",
-   "line": 13
+   "line": 13,
+   "col": 14
   },
   {
    "from": "components/TodoList.tsx",
@@ -1784,7 +1836,8 @@
    "from": "components/TodoList.tsx",
    "to": "lib/data.ts#getTodos",
    "kind": "invokes",
-   "line": 5
+   "line": 5,
+   "col": 23
   },
   {
    "from": "components/TodoList.tsx",
@@ -1815,7 +1868,8 @@
     "useState",
     "useCallback"
    ],
-   "line": 4
+   "line": 4,
+   "col": 23
   },
   {
    "from": "lib/data.ts",
@@ -1877,7 +1931,8 @@
    "from": "lib/store.ts#createStore",
    "to": "lib/store.ts#TodoStore",
    "kind": "invokes",
-   "line": 9
+   "line": 9,
+   "col": 10
   },
   {
    "from": "route:/",

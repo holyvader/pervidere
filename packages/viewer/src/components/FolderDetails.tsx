@@ -23,6 +23,7 @@ import { useExplorer, SIDEBAR_WIDTH } from "../store.ts";
 import { SidebarTabs } from "./SidebarTabs.tsx";
 import { openLinked } from "./views/follow.ts";
 import { Section } from "./Section.tsx";
+import { FolderCoverage } from "./coverage/DetailsCoverage.tsx";
 import { openElementMenu } from "./menus/elementMenuHost.ts";
 import { openMenu } from "./menus/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
@@ -116,6 +117,7 @@ export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?
         )}
       </PanelHeader>
 
+      <FolderCoverage path={path} />
       <Section title="Contains">
         <Wrap gap="1.5">
           {KIND_ORDER.filter((k) => c.countsByKind[k]).map((k) => {

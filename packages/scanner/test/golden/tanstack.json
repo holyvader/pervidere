@@ -621,7 +621,11 @@
      "conditions": [
       {
        "kind": "render-prop",
-       "expr": "() => …"
+       "expr": "() => …",
+       "at": {
+        "line": 1,
+        "col": 55
+       }
       }
      ],
      "loc": {

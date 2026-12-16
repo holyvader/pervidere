@@ -14,6 +14,8 @@
  * Blue (hue 262) stays the selection's in every palette.
  */
 import { useSyncExternalStore } from "react";
+import { COVERAGE_TONES } from "./statusTones.ts";
+import { inTokenScopes } from "./tokens.ts";
 
 const ok = (l: number, c: number, h: number, a?: number) => `oklch(${l} ${c} ${h}${a != null ? ` / ${a}` : ""})`;
 
@@ -141,6 +143,15 @@ const graphite: PaletteSpec = {
   diff: { added: DIFF.added, changed: DIFF.changed, removed: [DIFF.removed[0], ok(0.72, 0.17, 25)] },
 };
 
+/** "Not covered" on Graphite's slate cards (the mode's magenta is under 3 : 1 there). */
+const GRAPHITE_MISSED = [0.71, 0.19, 340] as const;
+
+/**
+ * A coverage tone on Graphite's cards (R1): a custom theme's seed, lifted for the slate card
+ * (`card-coverage.*`, appThemes.coverageTokens), else the palette's own tone.
+ */
+const onCard = (path: string, tone: string) => `var(${cssVar(`card-coverage.${path}`)}, ${tone})`;
+
 /** Graphite's cards, by mode: their fill, outline and everything drawn on them. */
 const GRAPHITE_CARDS = (side: 0 | 1): Record<string, string> => {
   const light = side === 0;
@@ -187,8 +198,27 @@ const GRAPHITE_CARDS = (side: 0 | 1): Record<string, string> => {
       [cssVar("diff.changed.fg")]: ok(0.86, 0.12, 85),
       [cssVar("diff.removed.fg")]: ok(0.82, 0.12, 25),
     });
+    // the coverage lens on a dark card: the dark-mode values (review A39)
+    const d = COVERAGE_TONES.dark;
+    for (const st of ["covered", "missed"] as const) for (const part of ["solid", "subtle", "fg"] as const) out[cssVar(`coverage.${st}.${part}`)] = onCard(`${st}.${part}`, ok(...d[st][part]));
+    out[cssVar("coverage.partial.subtle")] = onCard("partial.subtle", ok(...d.missed.subtle));
   }
+  // slate cards: "not covered" a step lighter, so its strip and glyph keep 3 : 1 on them
+  out[cssVar("coverage.missed.solid")] = onCard("missed.solid", ok(...GRAPHITE_MISSED));
+  out[cssVar("coverage.partial.solid")] = onCard("partial.solid", ok(...GRAPHITE_MISSED));
   return out;
+};
+
+/**
+ * What each palette paints under a card's marks, by mode (0 light, 1 dark): the canvas and the
+ * card's fill (Graphite's cards their own), and whether a light-mode card takes the dark-mode marks.
+ * For the colour tests (coverageTokens.test.ts).
+ */
+export const PALETTE_SURFACES: Record<DiagramPaletteId, { canvas: Pair; card: Pair; darkCardsInLight: boolean; cardMissed?: readonly [number, number, number] }> = {
+  paper: { canvas: paper.canvas, card: paper.card, darkCardsInLight: false },
+  tinted: { canvas: tinted.canvas, card: tinted.card, darkCardsInLight: false },
+  ink: { canvas: ink.canvas, card: ink.card, darkCardsInLight: false },
+  graphite: { canvas: graphite.canvas, card: ["#323943", "#3A414C"], darkCardsInLight: true, cardMissed: GRAPHITE_MISSED },
 };
 
 export type DiagramPaletteId = "paper" | "tinted" | "ink" | "graphite";
@@ -253,7 +283,7 @@ function variablesOf(p: PaletteSpec, side: 0 | 1): Record<string, string> {
  * The CSS of the palettes other than the default: their variables on <html> by `data-palette`,
  * light then dark (`html.dark[…]` is the more specific). Graphite's cards get theirs on the cards.
  */
-const diagramPaletteCss: Record<string, Record<string, string>> = (() => {
+export const diagramPaletteCss: Record<string, Record<string, string>> = (() => {
   const css: Record<string, Record<string, string>> = {};
   for (const [id, p] of Object.entries(SPECS)) {
     if (id === DEFAULT_DIAGRAM_PALETTE) continue;
@@ -282,14 +312,23 @@ function read(): DiagramPaletteId {
 
 const STYLE_ID = "rae-diagram-palettes";
 
+/**
+ * The palettes' style sheet: the <html> rules declared again in every nested Chakra token scope
+ * (`inTokenScopes`: React Flow's root carries `.dark` / `.light`, which would bring the built-in
+ * values back inside the canvas); the card rules stay on the cards.
+ */
+export function diagramPaletteStyle(): string {
+  return Object.entries(diagramPaletteCss)
+    .map(([selector, vars]) => `${selector.includes(" ") ? selector : inTokenScopes(selector)} {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`)
+    .join("\n");
+}
+
 /** Adds the palettes' CSS to the page once, unlayered (see the top of this file). */
 function installDiagramPalettes() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = Object.entries(diagramPaletteCss)
-    .map(([selector, vars]) => `${selector} {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`)
-    .join("\n");
+  style.textContent = diagramPaletteStyle();
   document.head.appendChild(style);
 }
 

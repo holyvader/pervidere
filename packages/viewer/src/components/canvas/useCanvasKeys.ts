@@ -1,5 +1,5 @@
 import { CANVAS_ADD } from "../../lib/features.ts";
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect } from "react";
 import { isFolder } from "../../graph/drawn.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -29,15 +29,23 @@ const noteModal = (e: KeyboardEvent) => {
 const notOurs = (e: KeyboardEvent) =>
   pressedInModal === e || !!document.querySelector(MODAL) || e.composedPath().some((n) => n instanceof Element && n.matches(OWN_KEYS));
 
-export function useCanvasKeys() {
+export function useCanvasKeys(canvasRef: RefObject<HTMLElement | null>) {
   const setMenu = useExplorer.getState().openMenu;
-  /** ⌘ / Ctrl / Shift held: a click adds to the selection (the cursor says so). */
-  const [adding, setAdding] = useState(false);
-  /** Shift held: a drag on empty space draws a selection box (crosshair). */
-  const [boxing, setBoxing] = useState(false);
+  /*
+   * On the canvas element, written directly (N2, fix round 2: as state, every ⌘ / Ctrl / Shift press
+   * re-rendered the whole diagram, ~100 ms on 600 files, before any shortcut such as ⌃⇧F8 ran):
+   * `data-adding` ⌘ / Ctrl / Shift held: a click adds to the selection (the cursor says so);
+   * `data-boxing` Shift held: a drag on empty space draws a selection box (crosshair).
+   */
 
   // Keyboard shortcuts on the diagram.
   useEffect(() => {
+    const flag = (name: string, on: boolean) => {
+      const el = canvasRef.current;
+      if (el && el.hasAttribute(name) !== on) el.toggleAttribute(name, on);
+    };
+    const setAdding = (on: boolean) => flag("data-adding", on);
+    const setBoxing = (on: boolean) => flag("data-boxing", on);
     const onKey = (e: KeyboardEvent) => {
       const s = useExplorer.getState();
       // Esc closes what's open (picker, quick add, menu) — even from inside it — else clears the selection.
@@ -87,6 +95,5 @@ export function useCanvasKeys() {
       window.removeEventListener("keyup", onModifier);
       window.removeEventListener("blur", onBlur);
     };
-  }, [setMenu]);
-  return { adding, boxing };
+  }, [setMenu, canvasRef]);
 }

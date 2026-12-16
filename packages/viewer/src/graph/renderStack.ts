@@ -38,6 +38,12 @@ export interface StackNode {
   cut?: boolean;
   /** Leaves under it (1 for a leaf): its width in the icicle. */
   leaves: number;
+  /**
+   * Where its parent's JSX writes it (file, 1-based line and column) and the conditions down to there,
+   * with their `at` (the coverage lens: did this render run, F13). None for JSX handed in or written
+   * in a helper.
+   */
+  sites?: { file: string; line: number; col: number; conds: Condition[] }[];
 }
 
 export interface StackRoot {
@@ -228,9 +234,15 @@ function computeStack(s: Snapshot, index: GraphIndex, rootId: string, filter: Li
       own.add(h.to);
       if (!add(h.to, "renders", h.conditions)) break;
     }
+    // where its JSX writes each kid (the coverage lens asks whether that render ran: F13, A30)
+    const file = s.nodes[id]?.filePath;
     for (const k of node.kids) {
       const i = mine.findIndex((p) => p.jsx.targetId === k.id && (!k.tag || p.jsx.tag === k.tag));
       at.set(k, i < 0 ? Infinity : i);
+      if (file && !k.handedAs && k.via === "renders") {
+        const sites = mine.filter((p) => p.jsx.targetId === k.id && (!k.tag || p.jsx.tag === k.tag)).map((p) => ({ file, line: p.jsx.loc.line, col: p.jsx.loc.col, conds: p.conds }));
+        if (sites.length) k.sites = sites;
+      }
     }
     // what it was handed: each piece among its own render where it renders that prop, or at the end;
     // a compound's parts (`<AppShell.Header>`, `<AppShell.Main>`: one node) each by their tag

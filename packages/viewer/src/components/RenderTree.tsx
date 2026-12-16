@@ -10,6 +10,13 @@ import { SourceCode } from "./Code.tsx";
 import { openMenu } from "./menus/menuHost.ts";
 import { copyText, elementMenu } from "./menus/elementMenu.tsx";
 import type { MenuEntry } from "@rae/design-system";
+import type { CoverageFileData } from "@rae/schema/coverage";
+import { useFilesCoverage, useLensOn } from "../lib/coverage.ts";
+import { jsxNodeCoverage, STATE_WORD } from "../lib/coverageLens.ts";
+import { CovChip, CovGlyph } from "./coverage/CovGlyph.tsx";
+
+/** The lens's facts for the tree (A31): the element's file data while the lens is on. */
+type TreeCov = { data: CoverageFileData; staleLines?: readonly number[] } | undefined;
 
 /** Children shown per element before "… N more". */
 const MAX_CHILDREN = 40;
@@ -29,8 +36,12 @@ const OPEN_DEPTH = 1;
  * Collapsible JSX render tree including native elements, props and render conditions (code
  * colours). Folded at first below two levels; "Expand all" opens every branch.
  */
-export function RenderTree({ nodes }: { nodes: JsxNode[] }) {
+export function RenderTree({ nodes, file }: { nodes: JsxNode[]; file?: string }) {
   const [all, setAll] = useState(false);
+  // the lens (A31): each element, natives included, is its own site in this file
+  const on = useLensOn();
+  const fc = useFilesCoverage(file ? [file] : [], on && !!file).get(file ?? "");
+  const cov: TreeCov = on && fc ? { data: fc.data, ...(fc.staleLines ? { staleLines: fc.staleLines } : {}) } : undefined;
   // only worth a button when something starts folded
   const deep = depthOf(nodes) > OPEN_DEPTH + 1;
   return (
@@ -38,7 +49,7 @@ export function RenderTree({ nodes }: { nodes: JsxNode[] }) {
       {/* remounted on toggle: every branch takes the new default */}
       <Box key={all ? "all" : "some"} fontFamily="mono" fontSize="xs" mx="-2">
         {nodes.map((n, i) => (
-          <RenderTreeNode key={i} node={n} depth={0} openDepth={all ? Infinity : OPEN_DEPTH} />
+          <RenderTreeNode key={i} node={n} depth={0} openDepth={all ? Infinity : OPEN_DEPTH} cov={cov} />
         ))}
       </Box>
       {deep && (
@@ -50,7 +61,7 @@ export function RenderTree({ nodes }: { nodes: JsxNode[] }) {
   );
 }
 
-function RenderTreeNode({ node, depth, openDepth }: { node: JsxNode; depth: number; openDepth: number }) {
+function RenderTreeNode({ node, depth, openDepth, cov }: { node: JsxNode; depth: number; openDepth: number; cov: TreeCov }) {
   const [open, setOpen] = useState(depth < openDepth);
   const [all, setAll] = useState(false);
   const [showProps, setShowProps] = useState(false);
@@ -60,6 +71,7 @@ function RenderTreeNode({ node, depth, openDepth }: { node: JsxNode; depth: numb
   const hasChildren = node.children.length > 0;
   const prop = node.conditions.find((c) => c.kind === "prop")?.expr;
   const indent = depth * 14;
+  const jc = cov ? jsxNodeCoverage(node, cov.data, cov.staleLines) : undefined;
 
   return (
     <Box>
@@ -73,6 +85,10 @@ function RenderTreeNode({ node, depth, openDepth }: { node: JsxNode; depth: numb
         rounded="l1"
         transition={`background ${dur("hover")} ease`}
         _hover={{ bg: "bg.subtle" }}
+        className="rae-jsxrow"
+        data-cov={jc?.state}
+        data-cov-row={jc && jc.state !== "none" ? jc.state : undefined}
+        title={jc ? `<${node.tag}>: ${STATE_WORD[jc.state]}${jc.ran !== undefined ? `, ran ${jc.ran}×` : ""}` : undefined}
         onContextMenu={(e) => {
           const own: MenuEntry[] = [
             ...(hasChildren ? [{ type: "item" as const, value: "fold", label: open ? "Collapse" : "Expand", onSelect: () => setOpen((o) => !o) }] : []),
@@ -93,6 +109,7 @@ function RenderTreeNode({ node, depth, openDepth }: { node: JsxNode; depth: numb
         >
           {open ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
         </Box>
+        {jc && <CovGlyph state={jc.state} />}
         {/* handed to the element above as a prop: the prop's name first, as in the render tree view */}
         {prop && (
           <Text as="span" fontFamily="mono" fontSize="2xs" color="fg.muted" bg="bg.emphasized" px="1.5" py="0.5" rounded="l1" title={`passed as the prop "${prop}"`}>
@@ -129,6 +146,7 @@ function RenderTreeNode({ node, depth, openDepth }: { node: JsxNode; depth: numb
             {formatCondition(c)}
           </TagChip>
         ))}
+        {jc?.conds.map((c, i) => <CovChip key={`cov${i}`} state={c.state} text={c.hint === c.chip ? c.chip : `${c.hint.replace(/ in the tests$/, "")} · ${c.chip}`} title={`${c.hint} (${c.chip})`} derived={!!c.derived} />)}
         {hasChildren && !open && (
           <Text as="span" color="fg.subtle" title={`${countElements(node.children)} elements inside`}>
             · {countElements(node.children)}
@@ -153,7 +171,7 @@ function RenderTreeNode({ node, depth, openDepth }: { node: JsxNode; depth: numb
           ))}
         </Box>
       )}
-      {open && (all ? node.children : node.children.slice(0, MAX_CHILDREN)).map((c, i) => <RenderTreeNode key={i} node={c} depth={depth + 1} openDepth={openDepth} />)}
+      {open && (all ? node.children : node.children.slice(0, MAX_CHILDREN)).map((c, i) => <RenderTreeNode key={i} node={c} depth={depth + 1} openDepth={openDepth} cov={cov} />)}
       {open && !all && node.children.length > MAX_CHILDREN && (
         <Text as="button" pl={`${indent + 32}px`} color="fg.muted" onClick={() => setAll(true)}>
           … {node.children.length - MAX_CHILDREN} more

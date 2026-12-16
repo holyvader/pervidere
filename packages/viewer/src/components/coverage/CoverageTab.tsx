@@ -103,10 +103,7 @@ export function CoverageTab() {
         </div>
       </div>
     );
-  const sortable = (key: SortKey) => ({
-    "aria-sort": sort.key === key ? (sort.desc ? "descending" : "ascending") : "none",
-    onClick: () => setSort({ key, desc: sort.key === key ? !sort.desc : false }),
-  }) as const;
+  const sortBy = (key: SortKey) => setSort({ key, desc: sort.key === key ? !sort.desc : false });
   const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, r: CoverageSummaryRow) => {
     if (e.key === "Enter") openWithLens(r.file);
     else if (e.key === "ArrowRight") setOpen({ ...open, [r.file]: true });
@@ -142,11 +139,15 @@ export function CoverageTab() {
           <col style={{ width: 92 }} />
           <col style={{ width: 220 }} />
         </colgroup>
-        <thead data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort))}>
+        <thead onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort))}>
           <tr>
+            {/* a button per header: Tab reaches it, Enter / Space sorts, ⇧F10 opens Sort by (m1) */}
             {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
-              <th key={k} {...sortable(k)}>
-                {SORT_LABEL[k]}
+              <th key={k} aria-sort={sort.key === k ? (sort.desc ? "descending" : "ascending") : "none"}>
+                <button type="button" className="rae-covtab__sort" data-menu="" data-sort={k} onClick={() => sortBy(k)}>
+                  {SORT_LABEL[k]}
+                  <span aria-hidden className="rae-covtab__sortmark">{sort.key === k ? (sort.desc ? " ▼" : " ▲") : ""}</span>
+                </button>
               </th>
             ))}
           </tr>

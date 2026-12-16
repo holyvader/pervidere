@@ -19,6 +19,7 @@ import { keyHint } from "../src/lib/keymap.ts";
 import { lensKeyOf } from "../src/lib/testsView.ts";
 import { RECOVERY } from "../src/components/errors/recovery.ts";
 import { useExplorer } from "../src/store.ts";
+import { renameRunMenu, runNameOk, useRenameRun } from "../src/components/coverage/runName.ts";
 import { withCoverage } from "../src/components/canvas/nodes.ts";
 import { buildIndex } from "../src/graph/relations.ts";
 
@@ -261,5 +262,62 @@ describe("menus (CLAUDE.md: every surface)", () => {
   test("Reset Tests also forgets the lens and the table's sort", () => {
     expect(RECOVERY.tests.reset!.keys("rae.coverageMode")).toBe(true);
     expect(RECOVERY.tests.reset!.keys("rae.coverageSort")).toBe(true);
+  });
+});
+
+describe("fix round 1 (stage 2 test report m4, m6, rename)", () => {
+  const select = (es: MenuEntry[], label: string) => {
+    const e = es.find((x) => x.type === "item" && x.label === label);
+    if (e?.type !== "item") throw new Error(`no entry ${label}: ${labels(es).join(" · ")}`);
+    e.onSelect?.();
+  };
+  test("m4: the Coverage bar's menu keeps the shown run as a baseline (asks for its name in the app)", async () => {
+    const sum = summary();
+    useCoverage.setState({ summaries: { "packages/shop": sum } });
+    const bar = labels(coverageBarMenu());
+    expect(bar).toContain("Keep this run as a baseline…");
+    // after Run again, before Copy summary
+    expect(bar.indexOf("Keep this run as a baseline…")).toBe(bar.indexOf("Run again with coverage") + 1);
+    // never window.prompt: the name is asked in the app's own dialog
+    const g = globalThis as { prompt?: unknown };
+    const prompt = g.prompt;
+    let prompted = false;
+    g.prompt = () => ((prompted = true), null);
+    try {
+      select(coverageBarMenu(), "Keep this run as a baseline…");
+      // (after the menu has closed)
+      await Bun.sleep(5);
+    } finally {
+      g.prompt = prompt;
+    }
+    expect(prompted).toBe(false);
+    expect(useRenameRun.getState().run?.id).toBe(sum.snapshot.id);
+    useRenameRun.setState({ run: undefined });
+    // a kept run: Rename… and Unpin in its place
+    useCoverage.setState({ summaries: { "packages/shop": { ...sum, snapshot: { ...sum.snapshot, pinned: "master" } } } });
+    expect(labels(coverageBarMenu())).toEqual(expect.arrayContaining(["Rename the kept run…", "Unpin"]));
+    useCoverage.setState({ summaries: {} });
+  });
+  test("rename: a kept run's picker row has Rename…, asked in the app; the name rules match the server's", async () => {
+    const info = { ...summary().snapshot, pinned: "master" };
+    const row = labels(runPickerRowMenu(info, true));
+    expect(row).toEqual(["Show this run", "|", "Rename the kept run…", "Unpin", "|", "Copy summary", "|", "Delete"]);
+    select(runPickerRowMenu(info, true), "Rename the kept run…");
+    await Bun.sleep(5);
+    expect(useRenameRun.getState().run?.pinned).toBe("master");
+    useRenameRun.setState({ run: undefined });
+    expect(labels(runPickerRowMenu(summary().snapshot, false))).toContain("Keep as a baseline…");
+    expect(runNameOk("  release 1.2  ")).toBe("release 1.2");
+    expect(runNameOk("")).toBeUndefined();
+    expect(runNameOk("x".repeat(41))).toBeUndefined();
+    expect(runNameOk("a\u0007b")).toBeUndefined();
+    expect(labels(renameRunMenu("master", () => {}, true))).toEqual(["Rename", "Cancel", "|", "Copy the name"]);
+  });
+  test("m6: Badge's uncalled .map callback reads \"the function at line 13\" (F15 AC 5)", () => {
+    const items = missingItems(missingOf(data("src/Badge.tsx"), src("src/Badge.tsx")));
+    const fns = items.filter((i) => i.group === "functions");
+    // (Row, never entered in run A, is the file's other one; Details cuts the list to Badge's lines)
+    expect(fns.map((i) => i.text)).toEqual(["Row · line 1", "the function at line 13"]);
+    expect(fns[1]!.line).toBe(13);
   });
 });

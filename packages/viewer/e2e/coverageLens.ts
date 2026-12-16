@@ -192,13 +192,42 @@ try {
   check(JSON.stringify(stops) === "[2,3,5,9,13,17,2]", `F7: 2, 3, 5, 9, 13, 17, then wraps to 2 (${stops})`);
   await shot("02-code-lens");
 
+  // m2 / m3 (fix round 1): the underline's and the strip's words in the editor's own tooltip, one line, apart from TypeScript's hover
+  await page.mouse.move(5, 5);
+  const under = page.locator(".cm-raeCovMiss", { hasText: "qty * 9" }).first();
+  await under.hover();
+  const covTip = page.locator(".cm-tooltip .cm-raeCovTip").first();
+  await covTip.waitFor({ timeout: 3000 }).catch(() => {});
+  const underTipText = (await covTip.count()) ? (await covTip.innerText()).replace(/\n/g, " ⏎ ") : "";
+  check(underTipText === "Never the value when true (qty * 9) (1 of 2 branches taken)", `the underline's tooltip on one line (${underTipText})`);
+  const shared = await page.evaluate(() => {
+    const t = document.querySelector(".cm-tooltip .cm-raeCovTip")?.closest(".cm-tooltip");
+    return t ? t.querySelectorAll(".cm-tooltip-section").length + (t.classList.contains("cm-tooltip-hover") ? 1 : 0) : -1;
+  });
+  check(shared === 0, `the coverage tooltip is its own, not stacked with TypeScript's hover (${shared})`);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(200);
+  const strip6 = await page.evaluate(() => {
+    const num = [...document.querySelectorAll<HTMLElement>(".cm-lineNumbers .cm-gutterElement")].find((n) => n.innerText === "6");
+    const top = num?.getBoundingClientRect().top ?? -1;
+    const g = [...document.querySelectorAll<HTMLElement>(".cm-raeCovGutter .cm-gutterElement")].find((x) => Math.abs(x.getBoundingClientRect().top - top) < 2);
+    const r = g?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2, title: g!.querySelector(".cm-raeCov")?.getAttribute("title") ?? null } : null;
+  });
+  check(!!strip6 && strip6.title === null, `the strip has no native title (${JSON.stringify(strip6)})`);
+  if (strip6) await page.mouse.move(strip6.x, strip6.y);
+  await covTip.waitFor({ timeout: 3000 }).catch(() => {});
+  const stripTip = (await covTip.count()) ? await covTip.innerText() : "";
+  check(stripTip === "Ran 5 times", `hovering the strip on line 6: the editor's tooltip reads "Ran 5 times" (${stripTip})`);
+  await page.mouse.move(5, 5);
+
   // menus of the strip, the bar, the status item
   await page.locator(".cm-raeCovGutter .cm-gutterElement").nth(3).click({ button: "right" });
   const stripL = await labelsOr();
   check(stripL.length > 2, `the strip's menu (${stripL.join(" · ")})`);
   await covBar.click({ button: "right", position: { x: 5, y: 5 } });
   const barL = await labelsOr();
-  check(has(barL, "Coverage", "Run again with coverage", "Copy summary", "Clear coverage"), `the Coverage bar's menu (${barL.join(" · ")})`);
+  check(has(barL, "Coverage", "Run again with coverage", "Keep this run as a baseline", "Copy summary", "Clear coverage"), `the Coverage bar's menu, with Keep this run as a baseline (${barL.join(" · ")})`);
   const barK = await shiftF10(covBar);
   check(has(barK, "Coverage", "Run again with coverage"), `⇧F10 on the Coverage bar (${barK.join(" · ")})`);
   const status = page.locator("[aria-label^='Coverage '][aria-pressed]");
@@ -233,6 +262,22 @@ try {
   check(has(await menuLabels(), "Copy"), "a Coverage table row's menu");
   await tab.locator("th").nth(1).click({ button: "right" });
   check((await labelsOr()).some((l) => l.startsWith("Sort")), "the table header's menu");
+  // m1 (fix round 1): the headers sort from the keyboard, aria-sort follows; ⇧F10 on one opens Sort by
+  const linesHead = tab.locator("th", { hasText: "Lines" }).first();
+  const linesBtn = linesHead.locator("button");
+  check((await linesBtn.count()) === 1, "a header is a button (Tab reaches it)");
+  if (await linesBtn.count()) {
+    await linesBtn.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(100);
+    const s1 = await linesHead.getAttribute("aria-sort");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(100);
+    const s2 = await linesHead.getAttribute("aria-sort");
+    check(s1 === "ascending" && s2 === "descending", `Enter on the Lines header sorts: ${s1}, then ${s2}`);
+    const headK = await shiftF10(linesBtn);
+    check(has(headK, "Sort by", "Reset sort"), `⇧F10 on a header: Sort by · Reset sort (${headK.join(" · ")})`);
+  }
   await shot("03-coverage-tab");
 
   // ── F13: the Render tree ─────────────────────────────────────────────────────────────────────────
@@ -249,11 +294,25 @@ try {
   await rtRow.click({ button: "right" });
   check(has(await menuLabels(), "Show what's missing in it"), "Render tree row menu: the lens's entries");
   await shot("03-render-tree");
+  // m5 (fix round 1): from main.tsx (in no run): Badge not measured but reads its own 60%; the entry row reads "1 never"
+  await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.select(id); s.setViewMode("diagram"); }, `${P}/main.tsx`);
+  await page.waitForTimeout(200);
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("tree"));
+  const badgeRow = page.locator('.rae-rtree__list [role=treeitem][data-cov="none"]', { hasText: "Badge" }).first();
+  await badgeRow.waitFor({ timeout: 8000 }).catch(() => {});
+  const badgePct = (await badgeRow.count()) ? await badgeRow.locator(".rae-cov-pct").innerText() : "";
+  check(badgePct === "60%", `Render tree: Badge (not measured here) reads its own 60% at its right (${badgePct})`);
+  const entry = page.locator(".rae-rtree__list .rae-cov-entry").first();
+  const entryText = (await entry.count()) ? await entry.innerText() : "";
+  check(entryText === "1 never", `Render tree: the entry row reads "1 never" (${entryText})`);
+  await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.select(id); }, `${P}/Badge.tsx#Badge`);
 
   // ── F14: the Call tree ───────────────────────────────────────────────────────────────────────────
   await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.select(id); s.setViewMode("calls"); }, `${P}/checkout.ts#checkout`);
   await page.locator(".rae-calls [role=treeitem][data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
   const auditRow = page.locator(".rae-calls [role=treeitem][data-cov]", { hasText: "audit(msg)" }).first();
+  // (the rows' data comes per file: wait for audit's own mark, not just the first row's)
+  await page.locator('.rae-calls [role=treeitem][data-cov="missed"]', { hasText: "audit(msg)" }).first().waitFor({ timeout: 8000 }).catch(() => {});
   check((await auditRow.getAttribute("data-cov")) === "missed", "Call tree: audit's first call never ran");
   const feeRow = page.locator(".rae-calls [role=treeitem][data-cov]", { hasText: "fee(n)" }).first();
   check(["covered", "partial"].includes((await feeRow.getAttribute("data-cov")) ?? ""), "Call tree: fee ran");
@@ -302,6 +361,21 @@ try {
     await page.locator(".rae-covdetails__row").first().click({ button: "right" });
     check(has(await menuLabels(), "Copy", "Ask Claude to write a test for this"), "a Details coverage row's menu");
   }
+  // m6 (fix round 1): the .map callback is "the function at line 13"
+  check(detText.includes("the function at line 13") && !detText.includes("anonymous"), "Details: What's missing names the function at line 13");
+  // A31: Details' render tree marks each JSX element, natives included
+  const jsx = async (tag: string) => {
+    const r = page.locator(".rae-jsxrow", { has: page.locator(`text="${tag}"`) }).first();
+    return (await r.count()) ? await r.getAttribute("data-cov") : null;
+  };
+  const jsxMarks = { b: await jsx("b"), p: await jsx("p"), span: await jsx("span") };
+  check(jsxMarks.b === "missed" && jsxMarks.p === "covered" && jsxMarks.span === "missed", `Details' render tree: b missed, p covered, span missed (${JSON.stringify(jsxMarks)})`);
+  const bRow = page.locator(".rae-jsxrow", { has: page.locator('text="b"') }).first();
+  check((await bRow.count()) > 0 && (await bRow.innerText()).includes("0 of 1"), "Details' render tree: b's pill reads 0 of 1");
+  if (await bRow.count()) {
+    await bRow.click({ button: "right" });
+    check(has(await menuLabels(), "Copy tag"), "a Details render tree row's menu");
+  }
   await shot("06-details");
 
   // ── Graphite's cards: the card bar and glyphs take the card's own coverage colours (code review S5) ──
@@ -344,6 +418,41 @@ try {
   await rtRow2.waitFor({ timeout: 8000 }).catch(() => {});
   check((await rtRow2.count()) > 0, "after the save: the Render tree's Row is still marked not covered at its new site");
   await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
+
+  // ── m4 + rename (fix round 1): keep the shown run from the bar's menu, rename it from the picker, both asked in the app ──
+  page.on("dialog", (d) => (errors.push(`a browser dialog opened: ${d.type()}`), void d.dismiss()));
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await openFromTree(`${P}/price.ts`);
+  await covBar.waitFor({ timeout: 5000 });
+  await covBar.click({ button: "right", position: { x: 5, y: 5 } });
+  await menu.locator("[role=menuitem]", { hasText: "Keep this run as a baseline" }).first().click().catch(() => {});
+  const nameBox = page.locator("[data-run-name]");
+  await nameBox.waitFor({ timeout: 4000 }).catch(() => {});
+  check((await nameBox.count()) > 0, "Keep this run as a baseline asks for a name in the app");
+  if (await nameBox.count()) {
+    await page.locator("[role=dialog]").last().locator("p").first().click({ button: "right" });
+    const dlgL = await labelsOr();
+    check(has(dlgL, "Keep as a baseline", "Cancel", "Copy the name"), `the name dialog's menu (${dlgL.join(" · ")})`);
+    await nameBox.fill("release");
+    await page.keyboard.press("Enter");
+  }
+  await waitC('C.getState().snapshots.some((x) => x.pinned === "release")', 5000).catch(() => {});
+  await covBar.locator("[data-act=cov-runs]").click();
+  const keptRow = page.locator(".rae-covpick__row", { hasText: "★ release" }).first();
+  await keptRow.waitFor({ timeout: 4000 }).catch(() => {});
+  check((await keptRow.count()) > 0, "the run picker shows the kept run as ★ release");
+  if (await keptRow.count()) {
+    await keptRow.click({ button: "right" });
+    await menu.locator("[role=menuitem]", { hasText: "Rename the kept run" }).first().click().catch(() => {});
+    await nameBox.waitFor({ timeout: 4000 }).catch(() => {});
+    if (await nameBox.count()) {
+      await nameBox.fill("rc 2");
+      await page.keyboard.press("Enter");
+    }
+  }
+  await waitC('C.getState().snapshots.some((x) => x.pinned === "rc 2")', 5000).catch(() => {});
+  check(await page.evaluate(() => (window as any).__raeCoverage.getState().snapshots.some((x: any) => x.pinned === "rc 2")), "Rename… renames the kept run to rc 2");
+  await page.keyboard.press("Escape");
 
   // ── F11 / F12: the provider-missing callout (packages/nocov) ─────────────────────────────────────
   await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));

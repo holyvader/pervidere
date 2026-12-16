@@ -31,7 +31,7 @@ import { StatusIcon, StatusKeys, StatusSlot, ToolIcon } from "../StatusBar.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
 import { copyCoverageLineItem, pillMenu, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
 import { pillCoverage, stepRows, useRenderTreeCoverage } from "../coverage/treeCoverage.ts";
-import { pillText, STATE_WORD } from "../../lib/coverageLens.ts";
+import { entryCountText, pillText, rowRightText, STATE_WORD } from "../../lib/coverageLens.ts";
 import { openMenu } from "../menus/menuHost.ts";
 
 
@@ -272,6 +272,17 @@ export function RenderTreeView() {
   // the coverage lens (F13): each row's site against its parent's file, its own numbers, the pills' chips
   const covNodes = useMemo(() => elements.map((r) => r.node), [elements]);
   const cov = useRenderTreeCoverage(snapshot ?? undefined, covNodes);
+  // an entry row's "5 ran · 3 never": the component rows under it (F13)
+  const entryCounts = useMemo(() => {
+    const out = new Map<string, string>();
+    if (!cov) return out;
+    for (const e of elements) {
+      if (!(e.depth === 0 || /^r\.\d+$/.test(e.key))) continue;
+      const text = entryCountText(elements.filter((r) => r.up.includes(e.key) && r.el?.kind === "component").map((r) => cov.get(r.node)?.state ?? "none"));
+      if (text) out.set(e.key, text);
+    }
+    return out;
+  }, [cov, elements]);
   // what's open, per tree (a new snapshot or filter starts over); the "not reached" branch starts closed
   // (each tab keeps its own: back on a tab, it's as you left it)
   // (what the open rows belong to: the tab's tree and how it's drawn — not the row list, rebuilt on every switch)
@@ -696,7 +707,22 @@ export function RenderTreeView() {
                   </span>
                 )}
                 {!change && <BaseLetter id={r.node.id} where="tree" row={r.key} />}
-                {rc && <span className="rae-cov-pct">{rc.state === "none" ? "not measured" : (rc.own?.chip ?? "")}</span>}
+                {entryCounts.get(r.key) && (
+                  <span
+                    className="rae-cov-entry"
+                    title="Rows under this entry that ran / never ran in the tests (a click goes to the first that never ran)"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const row = (e.currentTarget as HTMLElement).closest<HTMLElement>("[role=treeitem]");
+                      const all = [...(row?.parentElement?.querySelectorAll<HTMLElement>("[role=treeitem]") ?? [])];
+                      const at = row ? all.indexOf(row) : -1;
+                      all.slice(at + 1).find((x) => x.dataset.cov === "missed")?.focus();
+                    }}
+                  >
+                    {entryCounts.get(r.key)}
+                  </span>
+                )}
+                {rc && <span className="rae-cov-pct">{rowRightText(rc)}</span>}
                 </span>
                 {el && <CodeActions id={el.id} />}
               </div>

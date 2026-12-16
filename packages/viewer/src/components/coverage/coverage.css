@@ -50,6 +50,9 @@
 .rae-cov-bar[data-cov="missed"]::before { background: var(--cov-missed); }
 .rae-cov-bar[data-cov="partial"]::before { background: var(--cov-dash-partial); }
 .rae-cov-pct { margin-left: auto; padding-left: 6px; font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; flex-shrink: 0; }
+.rae-cov-entry { margin-left: auto; padding: 0 6px; font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+.rae-cov-entry:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
+.rae-cov-entry + .rae-cov-pct { margin-left: 0; }
 
 /* a strip (the Call tree's line cell, the legend, the theme sample): width-coded */
 .rae-cov-strip { display: inline-block; width: 4px; height: 14px; border-radius: 1px; vertical-align: middle; flex-shrink: 0; }
@@ -140,8 +143,9 @@
 .rae-covtab__meter-row span:last-child { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
 .rae-covtab table { border-collapse: collapse; width: 100%; font-size: 12px; table-layout: fixed; }
 .rae-covtab th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--chakra-colors-fg-muted); padding: 4px 6px; border-bottom: 1px solid var(--chakra-colors-border); white-space: nowrap; cursor: pointer; user-select: none; }
-.rae-covtab th[aria-sort="ascending"]::after { content: " ▲"; font-size: 9px; }
-.rae-covtab th[aria-sort="descending"]::after { content: " ▼"; font-size: 9px; }
+.rae-covtab__sort { all: unset; cursor: pointer; border-radius: 3px; }
+.rae-covtab__sort:focus-visible { outline: 2px solid var(--chakra-colors-accent-focus-ring, var(--chakra-colors-blue-500)); outline-offset: 1px; }
+.rae-covtab__sortmark { font-size: 9px; }
 .rae-covtab td { padding: 3px 6px; border-bottom: 1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rae-covtab td.num { font-family: var(--chakra-fonts-mono); font-variant-numeric: tabular-nums; }
 .rae-covtab tr[data-row] { cursor: default; outline: none; }

@@ -12,6 +12,7 @@ import { copyText, groups, I, later, revealInProjectTree } from "../menus/elemen
 import { pathCopySubmenu } from "../menus/fileMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInView } from "../views/follow.ts";
+import { askRunName } from "./runName.ts";
 import { canCoverPackage, openInCode, showSetup } from "../tests/testsMenu.tsx";
 
 /*
@@ -78,12 +79,18 @@ export function showCoverageTab() {
   showTests();
 }
 
-/** The Coverage bar (F12 AC 9): Coverage ▸ │ Run again │ Copy summary · Show in Tests │ Clear coverage. */
+/** Keep as a baseline… (a name, asked in the app) / Rename… · Unpin for a kept run (F11 AC 7). */
+function keepEntries(info: CoverageSnapshotInfo | undefined, keepLabel: string): MenuEntry[] {
+  if (!info) return [item("keep", keepLabel, () => {}, { disabled: true })];
+  return info.pinned ? [item("rename", "Rename the kept run…", later(() => askRunName(info))), item("unpin", "Unpin", () => void pinSnapshot(info.id, null))] : [item("keep", keepLabel, later(() => askRunName(info)))];
+}
+
+/** The Coverage bar (F12 AC 9): Coverage ▸ │ Run again · Keep this run as a baseline │ Copy summary · Show in Tests │ Clear coverage. */
 export function coverageBarMenu(): MenuEntry[] {
   const shown = shownSummaries()[0];
   return groups(
     [lensSubmenu("Coverage")],
-    [item("run-again", "Run again with coverage", () => runAgain(shown), { icon: <IconPlay size={I} />, disabled: running() })],
+    [item("run-again", "Run again with coverage", () => runAgain(shown), { icon: <IconPlay size={I} />, disabled: running() }), ...keepEntries(shown?.snapshot, "Keep this run as a baseline…")],
     [item("copy-summary", "Copy summary", () => copyText(shown ? summaryText(shown) : "", "the summary"), { icon: <IconCopy size={I} />, disabled: !shown }), item("show-tests", "Show in Tests", showCoverageTab, { icon: <IconTests size={I} /> })],
     [item("clear", "Clear coverage", () => void clearCoverage(), { icon: <IconTrash size={I} />, disabled: !shown })],
   );
@@ -200,11 +207,11 @@ export function calloutMenu(c: ProviderCallout): MenuEntry[] {
   );
 }
 
-/** A run picker row: Show this run │ Keep as a baseline / Unpin │ Copy summary │ Delete. */
+/** A run picker row: Show this run │ Keep as a baseline… / Rename… · Unpin │ Copy summary │ Delete. */
 export function runPickerRowMenu(info: CoverageSnapshotInfo, shown: boolean): MenuEntry[] {
   return groups(
     [item("show", "Show this run", () => void showSnapshot(info.id, true), { disabled: shown })],
-    [info.pinned ? item("unpin", "Unpin", () => void pinSnapshot(info.id, null)) : item("pin", "Keep as a baseline", () => void pinSnapshot(info.id, info.git?.branch ?? "baseline"))],
+    keepEntries(info, "Keep as a baseline…"),
     [item("copy-summary", "Copy summary", () => copyText(summaryText({ snapshot: info, files: [] }), "the summary"), { icon: <IconCopy size={I} /> })],
     [item("delete", "Delete", () => void deleteSnapshot(info.id), { icon: <IconTrash size={I} /> })],
   );

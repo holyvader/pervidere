@@ -467,9 +467,15 @@ export interface MissingBranch {
   /** The hover's sentence, ending with "(1 of 2 branches taken)". */
   sentence: string;
 }
+/** istanbul's / v8's name for a function with none: `(anonymous_2)`. */
+export const ANONYMOUS = /^\(anonymous(_\d+)?\)$/;
 export interface MissingFn {
   name: string;
+  /** The line the list names: the declaration's, an anonymous function's body's. */
   line: number;
+  /** Where to go (the list): the same place. */
+  go: { line: number; col: number };
+  /** The declaration (Code's underline). */
   range: CovRange;
 }
 export interface Missing {
@@ -562,7 +568,14 @@ export function missingOf(d: CoverageFileData, text?: string): Missing {
     }
     branches.sort((x, y) => x.line - y.line || x.go.line - y.go.line || x.arm - y.arm);
   }
-  const functions = d.f.filter((f) => f.n === 0).map((f) => ({ name: f.name, line: f.decl[0], range: f.decl })).sort((a, b) => a.line - b.line);
+  // an anonymous function (a `.map` callback) is where its body is: its `decl` is where the call is written (F15 AC 5)
+  const functions = d.f
+    .filter((f) => f.n === 0)
+    .map((f) => {
+      const at = ANONYMOUS.test(f.name) ? f.body : f.decl;
+      return { name: f.name, line: at[0], go: { line: at[0], col: at[1] }, range: f.decl };
+    })
+    .sort((a, b) => a.line - b.line);
   return { lines: never, branches, functions };
 }
 

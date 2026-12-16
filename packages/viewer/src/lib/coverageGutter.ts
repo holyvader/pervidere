@@ -1,5 +1,5 @@
 import { type EditorState, type Extension, Facet, RangeSet, StateEffect, StateField, type Text, type Transaction } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, hoverTooltip, keymap, ViewPlugin } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keymap, showTooltip, type Tooltip, ViewPlugin } from "@codemirror/view";
 import { type CoverageFileData, type FileCoverage, firstColsOf, hitsAt, type LineState, lineMapOf, lineStates, type MissingBranch, missingOf, placeCoverage, remapCoverage, toLf } from "@rae/schema/coverage";
 import { openMenu } from "../components/menus/menuHost.ts";
 import { codeStripMenu } from "../components/coverage/coverageMenus.tsx";
@@ -87,8 +87,8 @@ export function coverageModel(fc: Pick<FileCoverage, "data" | "stale" | "text" |
     unders.push({ line: b.range[0], col: b.range[1], endLine: b.range[2], endCol: b.range[3], sentence: b.sentence, branch: b });
   }
   for (const f of m.functions) {
-    if (staleSet.has(f.line)) continue;
-    const name = fnName(f.line, f.name);
+    if (staleSet.has(f.range[0])) continue;
+    const name = fnName(f.range[0], f.name);
     unders.push({ line: f.range[0], col: f.range[1], endLine: f.range[2], endCol: f.range[3], sentence: name === "this function" ? "This function was never called" : `\`${name}()\` was never called` });
   }
   return { base: text, lines, unders };
@@ -118,7 +118,8 @@ class CovMarker extends GutterMarker {
     const el = document.createElement("div");
     el.className = "cm-raeCov";
     el.dataset.state = this.m.state;
-    el.title = this.words;
+    // (the words show in the editor's own tooltip, covTips: no native title)
+    el.dataset.words = this.words;
     el.setAttribute("aria-hidden", "true");
     return el;
   }
@@ -331,23 +332,80 @@ const tip = (title: string, sub?: string) => {
   return el;
 };
 
-const covHover = hoverTooltip(
-  (view, pos) => {
-    const shown = view.state.field(covField, false);
-    if (!shown?.model) return null;
-    const u = shown.unders.find((x) => pos >= x.from && pos <= x.to);
-    if (u) {
-      const m = /^(.*?)( \(\d+ of \d+ branches taken\))?$/.exec(u.sentence)!;
-      return { pos: u.from, end: u.to, above: true, create: () => ({ dom: tip(m[1]!, m[2] ? `${m[2].slice(2, -1)} · line ${u.line}` : `line ${u.line}`) }) };
-    }
-    // the leading whitespace of a marked line: the strip's words
-    const line = view.state.doc.lineAt(pos);
-    const mark = shown.now.get(line.number);
-    const lead = line.text.search(/\S/);
-    if (!mark || lead < 0 || pos - line.from > lead) return null;
-    return { pos: line.from, end: line.from + lead, above: true, create: () => ({ dom: tip(mark.words) }) };
+/**
+ * The lens's hovers (F9 AC 3): the strip, a marked line's leading whitespace and an underline get the
+ * editor's tooltip (300 ms, as CodeMirror's hovers), a tooltip of its own: CodeMirror's `hoverTooltip`
+ * stacks every hover source into one box, and the coverage words must not share it with TypeScript's.
+ */
+const setCovTip = StateEffect.define<Tooltip | null>();
+/** CodeMirror puts its `cm-tooltip` class on the dom it is given: the words go inside a box of their own. */
+const boxed = (el: HTMLElement) => {
+  const box = document.createElement("div");
+  box.appendChild(el);
+  return box;
+};
+const covTipField = StateField.define<Tooltip | null>({
+  create: () => null,
+  update(v, tr) {
+    for (const e of tr.effects) if (e.is(setCovTip)) v = e.value;
+    return tr.docChanged ? null : v;
   },
-  { hoverTime: 300 },
+  provide: (f) => showTooltip.from(f),
+});
+
+
+/** What the pointer is over: a key (the same key keeps the tooltip) and the tooltip; null: nothing of the lens. */
+function covTipAt(view: EditorView, e: MouseEvent): { key: string; tip: Tooltip } | null {
+  const shown = view.state.field(covField, false);
+  if (!shown?.model) return null;
+  const target = e.target as HTMLElement;
+  if (target.closest?.(".cm-raeCovGutter")) {
+    const block = view.lineBlockAtHeight(e.clientY - view.documentTop);
+    const line = view.state.doc.lineAt(block.from);
+    const mark = shown.now.get(line.number);
+    return mark ? { key: `s${line.number}`, tip: { pos: line.from, above: true, create: () => ({ dom: boxed(tip(mark.words)) }) } } : null;
+  }
+  if (!target.closest?.(".cm-content")) return null;
+  const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
+  if (pos === null) return null;
+  const u = shown.unders.find((x) => pos >= x.from && pos <= x.to);
+  if (u) return { key: `u${u.from}`, tip: { pos: u.from, end: u.to, above: true, create: () => ({ dom: boxed(tip(u.sentence)) }) } };
+  // the leading whitespace of a marked line: the strip's words
+  const line = view.state.doc.lineAt(pos);
+  const mark = shown.now.get(line.number);
+  const lead = line.text.search(/\S/);
+  if (!mark || lead < 0 || pos - line.from > lead) return null;
+  return { key: `l${line.number}`, tip: { pos: line.from, end: line.from + lead, above: true, create: () => ({ dom: boxed(tip(mark.words)) }) } };
+}
+
+const covTips = ViewPlugin.fromClass(
+  class {
+    key: string | undefined;
+    timer: ReturnType<typeof setTimeout> | undefined;
+    constructor(readonly view: EditorView) {
+      view.dom.addEventListener("mousemove", this.move);
+      view.dom.addEventListener("mouseleave", this.leave);
+    }
+    move = (e: MouseEvent) => {
+      const at = covTipAt(this.view, e);
+      if (at?.key === this.key) return;
+      this.clear();
+      if (!at) return;
+      this.key = at.key;
+      this.timer = setTimeout(() => this.view.dispatch({ effects: setCovTip.of(at.tip) }), 300);
+    };
+    leave = () => this.clear();
+    clear() {
+      clearTimeout(this.timer);
+      this.key = undefined;
+      if (this.view.state.field(covTipField, false)) this.view.dispatch({ effects: setCovTip.of(null) });
+    }
+    destroy() {
+      clearTimeout(this.timer);
+      this.view.dom.removeEventListener("mousemove", this.move);
+      this.view.dom.removeEventListener("mouseleave", this.leave);
+    }
+  },
 );
 
 /** The editors with the lens (the palette's Next uncovered goes to the focused one, else the newest). */
@@ -423,7 +481,8 @@ export function coverageLens(file: string): Extension {
         contextmenu: (view, line, event) => stripMenu(view, event as MouseEvent, view.state.doc.lineAt(line.from).number),
       },
     }),
-    covHover,
+    covTipField,
+    covTips,
     EditorView.domEventHandlers({
       contextmenu: (e, view) => {
         const el = (e.target as HTMLElement).closest?.(".cm-raeCovMiss");

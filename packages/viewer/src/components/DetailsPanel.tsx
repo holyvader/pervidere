@@ -412,7 +412,7 @@ export function DetailsPanel() {
 
       {node.renderTree && node.renderTree.length > 0 && (
         <Section title="Render tree" count={countElements(node.renderTree)}>
-          <RenderTree nodes={node.renderTree} />
+          <RenderTree nodes={node.renderTree} file={node.filePath} />
         </Section>
       )}
 

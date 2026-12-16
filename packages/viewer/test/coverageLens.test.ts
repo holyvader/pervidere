@@ -7,7 +7,7 @@ import { scan } from "../../scanner/src/scan.ts";
 import { callTree, type CallRow } from "../src/graph/callTree.ts";
 import { renderStack, type StackNode } from "../src/graph/renderStack.ts";
 import { buildIndex } from "../src/graph/relations.ts";
-import { callLine, callRowCoverage, coverageLine, declCov, elementCoverage, folderCov, pillChip, pillText, renderRowCoverage } from "../src/lib/coverageLens.ts";
+import { callLine, callRowCoverage, coverageLine, declCov, elementCoverage, entryCountText, folderCov, jsxNodeCoverage, pillChip, pillText, renderRowCoverage, rowRightText } from "../src/lib/coverageLens.ts";
 import { pillCoverage } from "../src/components/coverage/treeCoverage.ts";
 
 /*
@@ -85,6 +85,23 @@ describe("the Render tree (F13)", () => {
     const rc = renderRowCoverage(row, "Row", data("src/Badge.tsx"), cov(P("src/Badge.tsx#Row")));
     expect(rc.state).toBe("missed");
     expect(rc.own?.chip).toBe("0×");
+  });
+  test("a not measured row keeps its own numbers: Badge reads 60% at its right, not \"not measured\" (F13 AC 1, fix round m5)", () => {
+    const { badge } = rows();
+    const rc = renderRowCoverage(badge, "Badge", undefined, cov(P("src/Badge.tsx#Badge")));
+    expect(rc.state).toBe("none");
+    expect(rowRightText(rc)).toBe("60%");
+    expect(rc.tip.join(" / ")).toContain("Own code: 3 of 5 statements");
+    // nothing known about it at all: then it says so
+    expect(rowRightText(renderRowCoverage(badge, "Badge", undefined, undefined))).toBe("not measured");
+    const row = renderRowCoverage(rows().row, "Row", data("src/Badge.tsx"), cov(P("src/Badge.tsx#Row")));
+    expect(rowRightText(row)).toBe("0×");
+  });
+  test("the entry row counts the component rows under it: run A reads 1 never (F13 AC 5, fix round m5)", () => {
+    // main.tsx's tree in run A: Badge not measured, Row never rendered
+    expect(entryCountText(["none", "missed"])).toBe("1 never");
+    expect(entryCountText(["covered", "partial", "missed", "none"])).toBe("2 ran · 1 never");
+    expect(entryCountText(["none"])).toBeUndefined();
   });
   test("Row's pills: the early return 1 of 1 partial, the ternary 0 of 1 missed, the map never reached (AC 2)", () => {
     const { row } = rows();
@@ -214,5 +231,26 @@ describe("a when pill over sites with different `at` (A30, code review S10)", ()
     expect(p.chip).toBeUndefined();
     expect(p.lines.length).toBe(2);
     expect(pillCoverage(m, [a], ["open"]).chip?.state).toBe("covered");
+  });
+});
+
+describe("Details' render tree: each JSX element is its own site (A31, F13 AC 3)", () => {
+  test("Badge: span missed, div covered, b missed 0 of 1, ul missed, i covered with a partial pill, em covered (never hidden), p covered", () => {
+    const d = data("src/Badge.tsx");
+    const out: string[] = [];
+    const walk = (ns: readonly import("@rae/schema").JsxNode[]) => {
+      for (const n of ns) {
+        const c = jsxNodeCoverage(n, d);
+        if (n.native) out.push(`${n.tag} ${c.state}${c.conds.length ? ` ${c.conds.map((x) => `${x.chip} ${x.state}${x.derived ? ` (${x.hint})` : ""}`).join(",")}` : ""}`);
+        walk(n.children);
+      }
+    };
+    walk(node(P("src/Badge.tsx#Badge")).renderTree ?? []);
+    // (span and div carry the early return's pill too: span is its never-taken side, div the side that always ran)
+    expect(out).toEqual(["span missed 0 of 1 missed", "div covered 1 of 1 partial", "b missed 0 of 1 missed (never shown in the tests)", "ul missed 0 of 1 missed", "i covered 1 of 1 partial", "em covered 1 of 1 covered (never hidden in the tests)", "p covered"]);
+    // nothing for a file not in the run, or a line changed since it
+    expect(jsxNodeCoverage(node(P("src/Badge.tsx#Badge")).renderTree![0]!, undefined).state).toBe("none");
+    const div = node(P("src/Badge.tsx#Badge")).renderTree!.find((n) => n.tag === "div")!;
+    expect(jsxNodeCoverage(div, d, [div.loc.line]).state).toBe("none");
   });
 });

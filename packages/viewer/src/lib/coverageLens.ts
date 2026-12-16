@@ -1,4 +1,4 @@
-import type { Condition, GraphNode, Snapshot } from "@rae/schema";
+import type { Condition, GraphNode, JsxNode, Snapshot } from "@rae/schema";
 import {
   addTotals,
   BRANCH_LABEL,
@@ -142,11 +142,13 @@ function siteCond(site: NonNullable<StackNode["sites"]>[number], c: Condition): 
  * the run, or not fetched; the row is then "not measured", whatever its own file says).
  */
 export function renderRowCoverage(row: Pick<StackNode, "sites" | "conditions">, name: string, parent: CoverageFileData | undefined, own: ElementCov | undefined, staleLines?: readonly number[]): RowCov {
-  const none: RowCov = { state: "none", ran: [], conds: (row.conditions ?? []).map(() => undefined), tip: [`${name}: not measured in this run`] };
+  // "not measured" is about this render (its parent's file): the component's own numbers still stand (F13 AC 1)
+  const ownTip = own ? [`Own code: ${own.totals.statements.covered} of ${own.totals.statements.total} statements`] : [];
+  const none: RowCov = { state: "none", ran: [], ...(own?.entered !== undefined ? { entered: own.entered } : {}), ...(own ? { own } : {}), conds: (row.conditions ?? []).map(() => undefined), tip: [`${name}: not measured in this run`, ...ownTip] };
   const sites = row.sites;
   if (!parent || !sites?.length) return none;
   // a site on a line changed since the run: what ran there is unknown (B1), never another line's count
-  if (staleLines?.length && sites.some((x) => staleLines.includes(x.line))) return { ...none, tip: [`${name}: ${STALE_WORDS.toLowerCase()}`] };
+  if (staleLines?.length && sites.some((x) => staleLines.includes(x.line))) return { ...none, tip: [`${name}: ${STALE_WORDS.toLowerCase()}`, ...ownTip] };
   const ran = sites.map((s) => hitsAt(parent, s.line, s.col - 1) ?? 0);
   const entered = own?.entered;
   const some = ran.some((n) => n > 0);
@@ -162,7 +164,7 @@ export function renderRowCoverage(row: Pick<StackNode, "sites" | "conditions">, 
     `${state === "missed" ? `${name} never rendered here` : state === "partial" && entered === 0 ? `${name} created but never entered` : `${name} rendered here`}`,
     `Rendered here ${ran.join(" + ")}× (${sites.map((s) => `${base}:${s.line}`).join(", ")})`,
     ...(entered !== undefined ? [`\`${name}\` entered ${entered}×`] : []),
-    ...(own ? [`Own code: ${own.totals.statements.covered} of ${own.totals.statements.total} statements`] : []),
+    ...ownTip,
   ];
   return { state, ran, ...(entered !== undefined ? { entered } : {}), ...(own ? { own } : {}), conds, tip };
 }
@@ -268,3 +270,28 @@ export const uncoveredOf = <T>(rows: readonly T[], state: (r: T) => CoverageStat
 
 /** The snapshot node of a file path (its module). */
 export const moduleOf = (s: Snapshot, file: string) => s.nodes[file];
+
+/** The dim text at a Render tree row's right end (F13): the component's own %, or `0×`. */
+export const rowRightText = (rc: RowCov): string => rc.own?.chip ?? (rc.state === "none" ? "not measured" : "");
+
+/** An entry row's count of the component rows under it (F13): `5 ran · 3 never`; nothing measured: none. */
+export function entryCountText(states: readonly CoverageState[]): string | undefined {
+  const ran = states.filter((s) => s === "covered" || s === "partial").length;
+  const never = states.filter((s) => s === "missed").length;
+  const parts = [ran ? `${ran} ran` : "", never ? `${never} never` : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : undefined;
+}
+
+/** A JSX element of Details' render tree as its own site (A31): did it run, and its conditions' chips. */
+export interface JsxCov {
+  state: CoverageState;
+  ran?: number;
+  conds: ConditionCoverage[];
+}
+export function jsxNodeCoverage(n: JsxNode, d: CoverageFileData | undefined, staleLines?: readonly number[]): JsxCov {
+  if (!d || d.lines || staleLines?.includes(n.loc.line)) return { state: "none", conds: [] };
+  const ran = hitsAt(d, n.loc.line, n.loc.col - 1);
+  if (ran === undefined) return { state: "none", conds: [] };
+  const conds = n.conditions.flatMap((c) => (c.kind === "prop" ? [] : (conditionCoverage(d, c, { line: n.loc.line, col: n.loc.col }) ?? [])));
+  return { state: ran > 0 ? "covered" : "missed", ran, conds };
+}

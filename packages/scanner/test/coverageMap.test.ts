@@ -180,7 +180,7 @@ describe("what's missing (F9 AC 1, AC 4; F15 AC 5)", () => {
     expect(m.branches![2]!.sentence).toBe('`case "half":` never matched (1 of 3 branches taken)');
     expect(m.branches![3]!.sentence).toBe("`default:` never ran (1 of 3 branches taken)");
     expect(m.branches![3]!.go.line).toBe(13);
-    expect(m.functions).toEqual([{ name: "unused", line: 17, range: [17, 16, 17, 22] }]);
+    expect(m.functions).toEqual([{ name: "unused", line: 17, go: { line: 17, col: 16 }, range: [17, 16, 17, 22] }]);
     expect(missingWords({ lines: 4, branches: 4, functions: 1 })).toBe("4 lines · 4 branches · 1 function");
   });
   test("Badge: no item for v8's default parameter; ?? and && name their operator", () => {
@@ -191,7 +191,8 @@ describe("what's missing (F9 AC 1, AC 4; F15 AC 5)", () => {
       [9, "&& · right side never evaluated"],
       [10, "?: · never the value when true"],
     ]);
-    expect(m.functions.map((f) => [f.name, f.line])).toEqual([["(anonymous_2)", 12]]);
+    // the .map callback is where its body is (line 13, F15 AC 5), not where `.map(` is written (its decl, line 12)
+    expect(m.functions.map((f) => [f.name, f.line])).toEqual([["(anonymous_2)", 13]]);
   });
   test("lineRanges joins consecutive lines", () => {
     expect(lineRanges([20, 21, 22, 24, 3])).toBe("3, 20–22, 24");

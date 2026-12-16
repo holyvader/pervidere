@@ -1,0 +1,339 @@
+/**
+ * Headless end-to-end test of coverage and the lens (stage 2: F8–F15, F10) against the fake runner
+ * (RAE_FAKE_TESTS=1), which writes Appendix C's coverage (covered lines, a partial branch in
+ * conditional JSX, never-run call sites; packages/nocov: the provider is missing). Self-contained: a
+ * copy of packages/fixtures/tests-app in a temp folder (git repo), scanned, its own dev server on PORT
+ * (default 5249), stopped at the end (its process group); coverage is kept under the copy's .explorer.
+ * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/coverageLens.ts [outDir]
+ * It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright-core";
+
+const repo = resolve(import.meta.dir, "../../..");
+const port = Number(process.env.PORT ?? 5249);
+const url = `http://localhost:${port}/`;
+const outDir = process.argv[2];
+const keep = process.env.KEEP === "1";
+const t0 = Date.now();
+
+// ── Setup ─────────────────────────────────────────────────────────────────────────────────────────
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-cov-e2e-")));
+const proj = join(tmp, "tests-app");
+cpSync(join(repo, "packages/fixtures/tests-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
+const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+writeFileSync(join(proj, ".gitignore"), ".explorer/\nnode_modules/\n");
+git("init", "-q");
+git("add", "-A");
+git("commit", "-qm", "init");
+const snapshots = join(proj, ".explorer", "snapshots");
+execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
+
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_TESTS: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+let serverLog = "";
+server.stdout!.on("data", (d) => (serverLog += d));
+server.stderr!.on("data", (d) => (serverLog += d));
+process.on("exit", () => {
+  if (keep) return console.log(`(KEEP=1: server pid ${server.pid} on ${url}, project ${proj})`);
+  try {
+    process.kill(-server.pid!, "SIGTERM");
+  } catch {
+    /* gone */
+  }
+  rmSync(tmp, { recursive: true, force: true });
+});
+for (let i = 0; i < 150; i++) {
+  try {
+    if ((await fetch(`${url}api/agent`)).ok) break;
+  } catch {
+    /* not yet */
+  }
+  await Bun.sleep(200);
+}
+
+// ── Browser and helpers ───────────────────────────────────────────────────────────────────────────
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const errors: string[] = [];
+page.on("pageerror", (e) => errors.push(`${e.message} ${e.stack ?? ""}`.trim()));
+page.on("console", async (m) => {
+  if (m.type() !== "error" || /^Failed to load resource: the server responded with a status of 4\d\d/.test(m.text())) return;
+  errors.push(`${m.text()} @ ${m.location().url}:${m.location().lineNumber}`);
+  const i = errors.length - 1;
+  // ("%o" and the like: the arguments say what it was)
+  const args = await Promise.all(m.args().map((a) => a.evaluate((v) => (v instanceof Error ? v.stack ?? v.message : String(v))).catch(() => "?")));
+  errors[i] = `${m.text()} ${args.join(" ")} @ ${m.location().url}:${m.location().lineNumber}`;
+});
+const bad: string[] = [];
+page.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.request().method()} ${r.url()}`));
+let failures = 0;
+const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
+const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
+
+const T = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", `return ${r}`)((window as any).__raeTests, (window as any).__rae), read) as Promise<R>;
+const waitT = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", `return ${c}`)((window as any).__raeTests, (window as any).__rae), cond, { timeout, polling: 100 });
+// the end of a run started after the last one this waited for (not the previous run, still in the store until the new one is)
+let endedRun = "";
+const waitRunEnd = async () => {
+  await waitT(`T.store.getState().run && T.store.getState().run.id !== ${JSON.stringify(endedRun)} && T.store.getState().run.status !== "running"`, 20000);
+  endedRun = await T<string>("T.store.getState().run.id");
+};
+const menu = page.locator("[role=menu]").last();
+async function menuLabels(): Promise<string[]> {
+  await menu.waitFor({ timeout: 4000 });
+  const labels = await menu.locator("[role=menuitem]").allInnerTexts();
+  // Escape is the menu's once focus is in it (pressed before, it reaches nothing and the menu stays)
+  await page.waitForFunction(() => document.activeElement?.closest("[role=menu]"), null, { timeout: 1000 }).catch(() => {});
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
+  return labels.map((l) => l.split("\n")[0]!.trim());
+}
+/** The open menu's labels, or none when no menu opened (a step that would otherwise wait and crash). */
+const labelsOr = () => menuLabels().catch(() => [] as string[]);
+const shiftF10 = async (target: import("playwright-core").Locator) => {
+  await target.focus();
+  await page.keyboard.press("Shift+F10");
+  return labelsOr();
+};
+/** Opens a file from the Project tree (its folders opened first): `file:<path>` rows, or the file's own id when scanned. */
+const openFromTree = async (path: string) => {
+  const parts = path.split("/");
+  for (let k = 1; k < parts.length; k++) {
+    const dir = page.locator(`[role=treeitem][data-id="dir:${parts.slice(0, k).join("/")}"]`).first();
+    if (!(await dir.count())) continue;
+    if ((await dir.getAttribute("aria-expanded")) !== "true") await dir.click();
+    await page.waitForTimeout(150);
+  }
+  await page.locator(`[role=treeitem][data-id="file:${path}"], [role=treeitem][data-id="${path}"]`).first().click();
+  await page.waitForTimeout(800);
+};
+const has = (labels: string[], ...want: string[]) => want.every((w) => labels.some((l) => l.startsWith(w)));
+const P = "packages/shop/src";
+
+const waitC = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("C", "E", `return ${c}`)((window as any).__raeCoverage, (window as any).__rae), cond, { timeout, polling: 100 });
+const lineStates = () =>
+  page.evaluate(() => {
+    const out: Record<string, number[]> = {};
+    for (const m of document.querySelectorAll<HTMLElement>(".cm-raeCovGutter .cm-raeCov[data-state]")) {
+      const el = m.closest(".cm-gutterElement") as HTMLElement;
+      const top = el.getBoundingClientRect().top;
+      // the line whose number sits at the same height
+      const num = [...document.querySelectorAll<HTMLElement>(".cm-lineNumbers .cm-gutterElement")].find((n) => Math.abs(n.getBoundingClientRect().top - top) < 2);
+      const l = Number(num?.innerText);
+      if (l) (out[m.dataset.state!] ??= []).push(l);
+    }
+    for (const k of Object.keys(out)) out[k]!.sort((a, b) => a - b);
+    return out;
+  });
+/** The caret's line: the active line's number in the gutter (highlightActiveLineGutter). */
+const caretLine = () => page.evaluate(() => Number((document.querySelector(".cm-lineNumbers .cm-activeLineGutter") as HTMLElement | null)?.innerText ?? 0));
+
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeTests && (window as any).__raeCoverage, null, { timeout: 30000 });
+  await waitT("T.store.getState().info?.packages.length > 0");
+
+  // ── F8: a run with coverage from the test bar; the chip ─────────────────────────────────────────
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await openFromTree(`${P}/price.ts`);
+  const bar = page.getByRole("toolbar", { name: "Tests for price.ts" });
+  await bar.waitFor({ timeout: 8000 });
+  check(await bar.locator("[data-act=bar-coverage]").isEnabled(), "the test bar's Coverage button is live");
+  await bar.locator("[data-act=bar-coverage]").click();
+  await waitRunEnd();
+  check((await T<string>("T.store.getState().run.mode")) === "coverage", "the run was a coverage run");
+  await waitC('Object.keys(C.getState().summaries).includes("packages/shop")');
+  const chip = bar.locator("[data-act=bar-cov-chip]");
+  await chip.waitFor({ timeout: 5000 });
+  const chipText = await chip.innerText();
+  check(/Lines \d+(\.\d)?% · Branches \d+(\.\d)?%/.test(chipText), `the bar's chip: ${chipText}`);
+  check((await bar.locator("[data-act=bar-cov-missing]").innerText()) === "4 branches missing", "the bar says 4 branches missing");
+
+  // What's missing popover (F9 AC 4)
+  await bar.locator("[data-act=bar-cov-missing]").click();
+  const miss = page.locator(".rae-covmiss").last();
+  await miss.waitFor({ timeout: 5000 });
+  const missText = await miss.innerText();
+  check(missText.toLowerCase().includes("lines never run · 4") && missText.toLowerCase().includes("functions never called") && missText.includes("unused · line 17"), `What's missing: lines, branches, functions (${missText.replace(/\n/g, " | ").slice(0, 300)})`);
+  await miss.locator(".rae-covmiss__item", { hasText: "default:" }).first().click();
+  await page.waitForTimeout(400);
+  check((await caretLine()) === 13, `clicking 'line 8 · switch · default:' puts the caret on line 13 (${await caretLine()})`);
+  await shot("01-missing");
+  await bar.locator("[data-act=bar-cov-missing]").click();
+  await page.locator(".rae-covmiss__item", { hasText: "default:" }).first().click({ button: "right" });
+  check(has(await menuLabels(), "Go to line", "Copy"), "a missing item's menu");
+  await page.keyboard.press("Escape");
+
+  // ── F12: the lens ────────────────────────────────────────────────────────────────────────────────
+  await chip.click();
+  await waitC('C.getState().mode === "all"');
+  const covBar = page.getByRole("region", { name: "Coverage" });
+  await covBar.waitFor({ timeout: 5000 });
+  check((await covBar.innerText()).includes("Branches"), "the Coverage bar shows totals with branches");
+  await page.locator(".cm-raeCov").first().waitFor({ timeout: 8000 });
+  const st = await lineStates();
+  check(JSON.stringify(st.missed) === "[3,9,10,13,14,17,18,19]", `Code strip: missed on 3, 9, 10, 13, 14, 17, 18, 19 (${st.missed})`);
+  check(JSON.stringify(st.partial) === "[2,5]", `Code strip: partial on 2, 5 (${st.partial})`);
+  check(JSON.stringify(st.covered) === "[1,4,6,7,8,11,12,15,16]", `Code strip: covered on 1, 4, 6–8, 11, 12, 15, 16 (${st.covered})`);
+  check((await page.locator(".cm-raeCovLine[data-state=missed]").count()) === 8, "the same lines carry the tint");
+  check((await page.locator(".cm-raeCovMiss").count()) >= 4, "untaken arms are underlined");
+  // F7 steps through uncovered lines (AC 6)
+  await page.locator(".cm-content .cm-line").first().click();
+  const stops: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    await page.keyboard.press("F7");
+    await page.waitForTimeout(120);
+    stops.push(await caretLine());
+  }
+  check(JSON.stringify(stops) === "[2,3,5,9,13,17,2]", `F7: 2, 3, 5, 9, 13, 17, then wraps to 2 (${stops})`);
+  await shot("02-code-lens");
+
+  // menus of the strip, the bar, the status item
+  await page.locator(".cm-raeCovGutter .cm-gutterElement").nth(3).click({ button: "right" });
+  const stripL = await labelsOr();
+  check(stripL.length > 2, `the strip's menu (${stripL.join(" · ")})`);
+  await covBar.click({ button: "right", position: { x: 5, y: 5 } });
+  const barL = await labelsOr();
+  check(has(barL, "Coverage", "Run again with coverage", "Copy summary", "Clear coverage"), `the Coverage bar's menu (${barL.join(" · ")})`);
+  const barK = await shiftF10(covBar);
+  check(has(barK, "Coverage", "Run again with coverage"), `⇧F10 on the Coverage bar (${barK.join(" · ")})`);
+  const status = page.locator("[aria-label^='Coverage '][aria-pressed]");
+  check(await status.isVisible(), "the status bar's coverage item");
+  await status.click({ button: "right" });
+  check((await menuLabels()).length > 0, "the status item's menu");
+
+  // stale: an edit makes the touched line 'not measured', undo brings the mark back
+  await page.locator(".cm-content .cm-line").nth(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" // edit");
+  await page.waitForTimeout(300);
+  check((await lineStates()).missed?.includes(3) === false, "an edited line loses its mark");
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check((await lineStates()).missed?.includes(3) === true, "undo brings it back");
+
+  // ── F8: run all with coverage from the Tests workspace; the Coverage tab ─────────────────────────
+  await page.getByRole("tab", { name: /^Tests/ }).click();
+  await waitT('E.getState().pluginSpace?.view === "tests"');
+  await page.locator("[data-act=run-coverage]").click();
+  await waitRunEnd();
+  await waitC('C.getState().summaries["packages/shop"]?.snapshot.scope.key === "all"');
+  await page.getByRole("tab", { name: "Coverage" }).click();
+  const tab = page.getByTestId("coverage-tab");
+  await tab.waitFor({ timeout: 5000 });
+  const tabText = await tab.innerText();
+  check(tabText.includes("Badge.tsx") && tabText.includes("price.ts") && tabText.includes("fees.ts"), "Coverage tab: the measured files are listed");
+  check(/Not measured in this run: .*main\.tsx/.test(tabText), "Coverage tab: main.tsx is not measured (no test loaded it)");
+  const firstRow = tab.locator("tbody tr").first();
+  await firstRow.click({ button: "right" });
+  check(has(await menuLabels(), "Copy"), "a Coverage table row's menu");
+  await tab.locator("th").nth(1).click({ button: "right" });
+  check((await labelsOr()).some((l) => l.startsWith("Sort")), "the table header's menu");
+  await shot("03-coverage-tab");
+
+  // ── F13: the Render tree ─────────────────────────────────────────────────────────────────────────
+  await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.leavePluginSpace?.(); s.inspect(undefined); s.select(id); s.setViewMode("tree"); }, `${P}/Badge.tsx#Badge`);
+  const rtRow = page.locator('.rae-rtree__list [role=treeitem][data-cov="missed"]', { hasText: "Row" }).first();
+  await rtRow.waitFor({ timeout: 8000 }).catch(() => {});
+  check((await rtRow.count()) > 0 && (await rtRow.innerText()).includes("Row"), "Render tree: Row (never rendered) is marked not covered");
+  const pill = page.locator(".rae-rtree__list [data-cov][data-menu]").first();
+  check((await pill.count()) > 0, "Render tree: the when-pills carry coverage");
+  if (await pill.count()) {
+    await pill.click({ button: "right" });
+    check((await labelsOr()).length > 0, "a pill's menu");
+  }
+  await rtRow.click({ button: "right" });
+  check(has(await menuLabels(), "Show what's missing in it"), "Render tree row menu: the lens's entries");
+  await shot("03-render-tree");
+
+  // ── F14: the Call tree ───────────────────────────────────────────────────────────────────────────
+  await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.select(id); s.setViewMode("calls"); }, `${P}/checkout.ts#checkout`);
+  await page.locator(".rae-calls [role=treeitem][data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  const auditRow = page.locator(".rae-calls [role=treeitem][data-cov]", { hasText: "audit(msg)" }).first();
+  check((await auditRow.getAttribute("data-cov")) === "missed", "Call tree: audit's first call never ran");
+  const feeRow = page.locator(".rae-calls [role=treeitem][data-cov]", { hasText: "fee(n)" }).first();
+  check(["covered", "partial"].includes((await feeRow.getAttribute("data-cov")) ?? ""), "Call tree: fee ran");
+  await auditRow.click({ button: "right" });
+  check(has(await menuLabels(), "Show what's missing in it"), "Call tree row menu: the lens's entries");
+  await shot("04-call-tree");
+
+  // ── F15: the Diagram, Explorer, Details, tooltip ─────────────────────────────────────────────────
+  await page.evaluate((ids) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.setViewMode("diagram"); s.addNodes(ids, { fit: true }); }, [`${P}/Badge.tsx#Badge`, `${P}/Badge.tsx#Row`, `${P}/fees.ts#audit`, `${P}/main.tsx`]);
+  await page.locator(".rae-card[data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  // declarations drawn as rows of their file's card; the file frame carries the file's mark
+  const mark = (id: string) => page.locator(`.react-flow__node[data-id="${id}"] [data-cov]`).first();
+  check((await mark(`${P}/Badge.tsx#Badge`).getAttribute("data-cov")) === "partial" && (await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx#Badge"] .rae-cov`).first().innerText()).includes("60%"), "Diagram: Badge ◐ 60%");
+  check((await mark(`${P}/Badge.tsx#Row`).getAttribute("data-cov")) === "missed" && (await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx#Row"] .rae-cov`).first().innerText()).includes("0×"), "Diagram: Row ○ 0×");
+  check((await mark(`${P}/fees.ts#audit`).getAttribute("data-cov")) === "missed", "Diagram: audit ○ 0×");
+  check((await mark(`${P}/Badge.tsx`).getAttribute("data-cov")) === "partial" && (await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx"] .rae-file__header .rae-cov`).first().innerText()).includes("50%"), "Diagram: the Badge.tsx file ◐ 50%");
+  check((await page.locator(`.react-flow__node[data-id="${P}/main.tsx"] [data-cov]`).count()) === 0, "Diagram: main.tsx has no mark");
+  await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx#Badge"]`).first().click({ button: "right" });
+  const cardL = await menuLabels();
+  check(has(cardL, "Show what's missing", "Open in Code with the lens", "Copy coverage"), "a card's menu: the Coverage group");
+  await page.locator(".react-flow__pane").click({ button: "right", position: { x: 30, y: 300 } });
+  check(has(await menuLabels(), "Coverage lens"), "the empty canvas menu: Coverage lens ▸");
+  await shot("05-diagram");
+  // Details: Tests & coverage
+  await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx#Badge"] .rae-name`).first().click();
+  await page.waitForTimeout(300);
+  if ((await page.evaluate(() => (window as any).__rae.getState().selectedId)) !== `${P}/Badge.tsx#Badge`) await page.evaluate((id) => (window as any).__rae.getState().select(id), `${P}/Badge.tsx#Badge`);
+  await page.evaluate(() => (window as any).__rae.getState().setDetailsOpen(true));
+  const det = page.locator(".rae-covdetails").first();
+  await det.waitFor({ timeout: 6000 }).catch(() => {});
+  const detText = (await det.count()) ? await det.innerText() : "";
+  check(detText.includes("3 / 5 · 60%") && detText.includes("7 / 11 · 63.6%") && detText.includes("Entered 1×"), `Details: Statements 3 / 5 · 60%, Branches 7 / 11 · 63.6%, Entered 1× (${detText.slice(0, 120).replace(/\n/g, " | ")})`);
+  if (await det.count()) {
+    await page.locator(".rae-covdetails__row").first().click({ button: "right" });
+    check(has(await menuLabels(), "Copy", "Ask Claude to write a test for this"), "a Details coverage row's menu");
+  }
+  await shot("06-details");
+
+  // ── F11 / F12: the provider-missing callout (packages/nocov) ─────────────────────────────────────
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await openFromTree("packages/nocov/src/a.ts");
+  const nbar = page.getByRole("toolbar", { name: "Tests for a.ts" });
+  await nbar.waitFor({ timeout: 8000 });
+  await nbar.locator("[data-act=bar-coverage]").click();
+  await waitRunEnd();
+  const nrun = await T<any>("T.store.getState().run");
+  check(nrun.mode === "coverage" && nrun.status === "failed" && /isn't installed/.test(nrun.note ?? ""), `nocov: the coverage run fails with the provider note (${nrun.mode}, ${nrun.status}, ${nrun.note})`);
+  const barNote = covBar.getByRole("note", { name: "Coverage can't run" });
+  await barNote.waitFor({ timeout: 6000 }).catch(() => {});
+  const barNoteText = (await barNote.count()) ? await barNote.innerText() : "";
+  check(barNoteText.includes("@vitest/coverage-v8") && barNoteText.includes("packages/nocov"), `the Coverage bar says the provider is missing (${barNoteText.replace(/\n/g, " ")})`);
+  if (await barNote.count()) {
+    await barNote.click({ button: "right" });
+    check(has(await menuLabels(), "Copy"), "the bar's callout menu");
+  }
+  await page.getByRole("tab", { name: /^Tests/ }).click();
+  await waitT('E.getState().pluginSpace?.view === "tests"');
+  await page.getByRole("tab", { name: "Coverage" }).click();
+  const callout = page.getByTestId("coverage-tab").getByRole("note", { name: "Coverage can't run" });
+  await callout.waitFor({ timeout: 6000 }).catch(() => {});
+  const calloutText = (await callout.count()) ? await callout.innerText() : "";
+  check(calloutText.includes("@vitest/coverage-v8") && calloutText.includes("Then press Coverage again."), `the Coverage tab's provider-missing callout (${calloutText.slice(0, 100).replace(/\n/g, " | ")})`);
+  if (await callout.count()) {
+    await callout.click({ button: "right" });
+    check(has(await menuLabels(), "Copy"), "the callout's menu");
+  }
+  await shot("07-callout");
+
+  await page.waitForTimeout(300);
+  check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
+  const unexpected = bad.filter((b) => !/\/api\/(code|git)\//.test(b));
+  check(unexpected.length === 0, `no unexpected 4xx${unexpected.length ? `: ${unexpected.slice(0, 3).join(" | ")}` : ""}`);
+} catch (e) {
+  failures++;
+  process.exitCode = 1;
+  console.error("✖ crashed:", (e as Error).message);
+  await shot("crash");
+  if (process.env.DEBUG) console.error(serverLog.slice(-3000));
+} finally {
+  await browser.close();
+  console.log(`${failures ? `✖ ${failures} failed` : "✓ all passed"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  process.exit(process.exitCode ?? 0);
+}

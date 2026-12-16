@@ -1,5 +1,5 @@
 import type { GraphNode } from "@rae/schema";
-import { fuzzyScore } from "./fuzzy.ts";
+import { fuzzyMatches, fuzzyScore } from "./fuzzy.ts";
 import { hasCode } from "./nodeDiff.ts";
 import { pluginLanguageFor } from "./pluginLanguages.ts";
 
@@ -60,6 +60,22 @@ const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
  * files, A-Z; with one, the project's files best match first. Then the plugin-language files the
  * project doesn't import (A16, `extra`), noted so.
  */
+/**
+ * The letters to bold in a ⌘P file row, split into its name and its folder path (shown dimmed): the
+ * name's match when the query matches the name (as `quickOpenFiles` ranks it), else the match spread
+ * over the whole path, so a file found by its folders shows why.
+ */
+export function quickOpenMarks(file: string, query: string): { name: number[]; dir: number[] } {
+  const q = query.trim();
+  const name = baseName(file);
+  if (!q) return { name: [], dir: [] };
+  const inName = fuzzyMatches(name, q);
+  if (inName.length) return { name: inName, dir: [] };
+  const start = file.length - name.length;
+  const all = fuzzyMatches(file, q);
+  return { name: all.filter((i) => i >= start).map((i) => i - start), dir: all.filter((i) => i < start - 1) };
+}
+
 export function quickOpenFiles(files: string[], tabs: string[], extra: string[], query: string): { file: string; note?: "not imported" }[] {
   const q = query.trim();
   const scored = q

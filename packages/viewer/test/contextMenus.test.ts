@@ -5,6 +5,7 @@ import { type ChangesMenuContext, elementEntries, fileEntries, goneEntries, gone
 import { conversationText, itemEntries, itemText } from "../src/components/agent/conversationMenu.tsx";
 import { edgeEntries, paneEntries, stepEntries } from "../src/components/loops/loopMenu.tsx";
 import { absolutePath, pathCopySubmenu } from "../src/components/menus/fileMenu.tsx";
+import { paletteAreaEntries, paletteRowEntries } from "../src/components/menus/paletteMenu.tsx";
 import { closeMenu, dialogOf, menuOn, openMenu, useMenuHost } from "../src/components/menus/menuHost.ts";
 import { linkGroup, selectionGroup } from "../src/components/menus/textMenu.tsx";
 import type { AgentItem } from "../src/lib/agent.ts";
@@ -92,6 +93,35 @@ describe("file menu helpers", () => {
   test("Copy ▸ name, relative, absolute, path:line", () => {
     const c = pathCopySubmenu("src/a.ts", { line: 4 });
     expect(c.type === "submenu" && labels(c.entries)).toEqual(["Name", "Relative path", "Absolute path", "Path:line"]);
+  });
+});
+
+describe("quick open (⌘P) rows and list", () => {
+  test("a file the snapshot doesn't hold: Open · Copy ▸ paths", () => {
+    let opened = 0;
+    const es = paletteRowEntries({ kind: "file", path: "README.md", open: () => void opened++ });
+    expect(labels(es)).toEqual(["Open", "|", "Copy"]);
+    expect(labels(sub(es, "copy"))).toEqual(["Name", "Relative path", "Absolute path"]);
+    item(es, "open")!.onSelect();
+    expect(opened).toBe(1);
+  });
+  test("a command: Run command · Copy ▸ Command name", () => {
+    let ran = 0;
+    const es = paletteRowEntries({ kind: "command", label: "Toggle panel", run: () => void ran++ });
+    expect(labels(es)).toEqual(["Run command", "|", "Copy"]);
+    expect(labels(sub(es, "copy"))).toEqual(["Command name"]);
+    item(es, "run")!.onSelect();
+    expect(ran).toBe(1);
+  });
+  test("the line row: its one action", () => {
+    expect(labels(paletteRowEntries({ kind: "line", label: "Go to line 4", run: () => {} }))).toEqual(["Go to line 4"]);
+  });
+  test("the list's empty space: the other pickers, then Close", () => {
+    let closed = 0;
+    const es = paletteAreaEntries(() => {}, () => void closed++);
+    expect(labels(es)).toEqual(["Go to file…", "Go to symbol in the project…", "Go to symbol in this file…", "Go to line…", "Show all commands…", "|", "Close"]);
+    item(es, "close")!.onSelect();
+    expect(closed).toBe(1);
   });
 });
 

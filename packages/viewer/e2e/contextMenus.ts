@@ -122,6 +122,20 @@ await expectMenu("selected text in a dialog", para, ["Copy", "Ask Claude about s
 await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
+// quick open (⌘P): a scanned file row is an element (the shared menu), a command row and the empty list have the palette's own
+const quickOpen = async (text: string) => {
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+p" : "Control+p");
+  await page.locator(".rae-quickopen input").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator(".rae-quickopen input").fill(text).catch(() => {});
+  await page.waitForTimeout(200);
+};
+await quickOpen("page");
+await expectMenu("quick open: file row", page.locator(".rae-quickopen .rae-codev__palette-item"), ["Show file code", "Copy"]);
+await quickOpen(">");
+await expectMenu("quick open: command row", page.locator(".rae-quickopen .rae-codev__palette-item"), ["Run command", "Copy"]);
+await quickOpen("zzqqxxnomatch");
+await expectMenu("quick open: empty list", page.locator(".rae-quickopen .rae-codev__palette-empty"), ["Go to file…", "Go to line…", "Close"]);
+await page.keyboard.press("Escape");
 // a link outside any menu of its own: Open link / Copy link (the window's fallback)
 await page.evaluate(() => {
   const a = document.createElement("a");

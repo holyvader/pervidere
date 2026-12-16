@@ -1,13 +1,16 @@
 import type { GraphNode } from "@rae/schema";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type CodePos, openCode, openPalette, useCodeEditor } from "../../lib/codeEditor.ts";
 import { openLinked } from "./follow.ts";
 import { fuzzyMatches, fuzzyScore } from "../../lib/fuzzy.ts";
 import { listCommands } from "../../lib/commands.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
-import { insideProject, opensInCode, quickOpenFiles } from "../../lib/codeFiles.ts";
+import { insideProject, opensInCode, quickOpenFiles, quickOpenMarks } from "../../lib/codeFiles.ts";
 import { useExplorer } from "../../store.ts";
+import { openElementMenu } from "../menus/elementMenuHost.ts";
+import { openMenu } from "../menus/menuHost.ts";
+import { paletteAreaEntries, paletteRowEntries } from "../menus/paletteMenu.tsx";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 
 const LIMIT = 60;
@@ -31,7 +34,11 @@ interface Item {
   hint?: string;
   /** At the row's right, quieter: why a file isn't in the tree ("not imported", A16). */
   note?: string;
+  /** The letters to bold in the label and in the dimmed detail (a file found by its folders); else the label's fuzzy match. */
+  marks?: { name: number[]; dir: number[] };
   run: () => void;
+  /** Its right-click menu (CLAUDE.md: every row has one): an element's shared menu, else the palette's own. */
+  menu: (e: ReactMouseEvent | MouseEvent) => void;
 }
 
 /**
@@ -98,7 +105,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
   const items = useMemo((): Item[] => {
     const close = () => openPalette(undefined);
     if (palette === "files") {
-      const row = (f: string, note?: string): Item => ({ key: f, label: baseName(f), kind: "module" as const, detail: f.slice(0, -baseName(f).length - 1), note, run: () => (close(), reach(fileIds.get(f), { file: f, line: 1 })) });
+      const row = (f: string, note?: string): Item => ({ key: f, label: baseName(f), kind: "module" as const, detail: f.slice(0, -baseName(f).length - 1), note, marks: quickOpenMarks(f, query), run: () => (close(), reach(fileIds.get(f), { file: f, line: 1 })), menu: (e) => { const id = fileIds.get(f); if (id) openElementMenu(e, id); else openMenu(e, paletteRowEntries({ kind: "file", path: f, open: () => (close(), reach(undefined, { file: f, line: 1 })) })); } });
       return quickOpenFiles(
         files.map((n) => n.filePath),
         tabs,
@@ -118,6 +125,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
         kind: n.kind,
         detail: `${KIND_META[n.kind].label.toLowerCase()} · :${n.loc!.line}`,
         run: () => (close(), file && reach(n.id, { file, line: n.loc!.line, col: n.loc!.col - 1 })),
+        menu: (e) => openElementMenu(e, n.id),
       }));
     }
     if (palette === "project") {
@@ -135,12 +143,13 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
         kind: n.kind,
         detail: `${KIND_META[n.kind].label.toLowerCase()} · ${n.filePath}:${n.loc!.line}`,
         run: () => (close(), reach(n.id, { file: n.filePath, line: n.loc!.line, col: n.loc!.col - 1 })),
+        menu: (e) => openElementMenu(e, n.id),
       }));
     }
     if (palette === "commands") {
       const q = query.trim();
       const found = q ? commands.map((c) => ({ c, s: fuzzyScore(c.label, q) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).map((x) => x.c) : commands;
-      return found.slice(0, LIMIT).map((c) => ({ key: c.id, label: c.label, detail: c.detail, hint: c.keys, run: () => (close(), c.run()) }));
+      return found.slice(0, LIMIT).map((c) => ({ key: c.id, label: c.label, detail: c.detail, hint: c.keys, run: () => (close(), c.run()), menu: (e) => openMenu(e, paletteRowEntries({ kind: "command", label: c.label, run: () => (close(), c.run()) })) }));
     }
     if (palette === "routes") {
       const q = query.trim();
@@ -152,6 +161,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
         kind: "route" as const,
         detail: n.route!.kind === "api" ? "api" : n.route!.kind === "segment" ? "layout" : undefined,
         run: () => (close(), reach(n.id, { file: n.filePath, line: n.loc?.line ?? 1 })),
+        menu: (e) => openElementMenu(e, n.id),
       }));
     }
     if (palette === "line") {
@@ -159,7 +169,9 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
       if (!m || !file) return [];
       const line = Number(m[1]);
       const col = m[2] ? Number(m[2]) - 1 : undefined;
-      return [{ key: "line", label: `Go to line ${line}${col !== undefined ? `, column ${col + 1}` : ""}`, run: () => (close(), reach(undefined, { file, line, col })) }];
+      const label = `Go to line ${line}${col !== undefined ? `, column ${col + 1}` : ""}`;
+      const run = () => (close(), reach(undefined, { file, line, col }));
+      return [{ key: "line", label, run, menu: (e) => openMenu(e, paletteRowEntries({ kind: "line", label, run })) }];
     }
     return [];
   }, [palette, query, files, fileIds, tabs, symbols, declarations, file, commands, routes, extra]);
@@ -181,12 +193,25 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
           else if (e.key === "ArrowDown") setAt(Math.min(pick + 1, items.length - 1));
           else if (e.key === "ArrowUp") setAt(Math.max(pick - 1, 0));
           else if (e.key === "Enter") items[pick]?.run();
-          else return;
+          else if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
+            // ⇧F10 / the Menu key: the highlighted row's menu (the focus stays in the field; lib/menuKey.ts would take the diagram's)
+            e.nativeEvent.stopPropagation();
+            const r = list.current?.querySelector(`[data-i="${pick}"]`)?.getBoundingClientRect();
+            if (r && items[pick]) items[pick].menu(new MouseEvent("contextmenu", { clientX: r.left + 24, clientY: r.top + r.height / 2 }));
+          } else return;
           e.preventDefault();
           list.current?.querySelector(`[data-i="${e.key === "ArrowDown" ? pick + 1 : pick - 1}"]`)?.scrollIntoView({ block: "nearest" });
         }}
       />
-      <div className="rae-codev__palette-list" ref={list} role="listbox">
+      <div
+        className="rae-codev__palette-list"
+        ref={list}
+        role="listbox"
+        // a right / middle press keeps the field's focus, so the picker is still there for the contextmenu event
+        onMouseDown={(e) => e.button !== 0 && e.preventDefault()}
+        // a row opens its own (it stops the event); the list's empty space and the "No … matches" line: the pickers
+        onContextMenu={(e) => openMenu(outsidePalette(e), paletteAreaEntries((mode) => openPalette(mode), () => openPalette(undefined)))}
+      >
         {items.map((it, i) => (
           <div
             key={it.key}
@@ -195,14 +220,15 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
             data-i={i}
             className="rae-codev__palette-item"
             // before the input's blur closes the picker
-            onMouseDown={(e) => (e.preventDefault(), it.run())}
+            onMouseDown={(e) => (e.preventDefault(), e.button === 0 && it.run())}
+            onContextMenu={(e) => (e.stopPropagation(), it.menu(outsidePalette(e)))}
             onMouseMove={() => i !== pick && setAt(i)}
           >
             {it.kind && <PaletteIcon kind={it.kind} />}
             <span className="rae-codev__palette-label">
-              <Marked text={it.label} q={query.trim()} />
+              <Marked text={it.label} q={query.trim()} at={it.marks?.name} />
             </span>
-            {it.detail && <span className="rae-codev__palette-detail">{it.detail}</span>}
+            {it.detail && <span className="rae-codev__palette-detail">{it.marks ? <Marked text={it.detail} q="" at={it.marks.dir} /> : it.detail}</span>}
             {it.note && <span className="rae-codev__palette-detail">{it.note}</span>}
             {it.hint && <kbd className="rae-codev__palette-hint">{it.hint}</kbd>}
           </div>
@@ -217,6 +243,14 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
   );
 }
 
+/**
+ * The right-click as if it weren't in the palette: the menu takes the focus, the field's blur closes
+ * the palette, and a menu rendered inside it (as menus in a dialog are, `dialogOf`) would go with it.
+ */
+function outsidePalette(e: ReactMouseEvent): MouseEvent {
+  return { clientX: e.clientX, clientY: e.clientY, target: document.body, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() } as unknown as MouseEvent;
+}
+
 function PaletteIcon({ kind }: { kind: GraphNode["kind"] }) {
   const Icon = KIND_META[kind].icon;
   return (
@@ -226,9 +260,9 @@ function PaletteIcon({ kind }: { kind: GraphNode["kind"] }) {
   );
 }
 
-/** The label with the letters the query matched in bold (VS Code's quick open). */
-function Marked({ text, q }: { text: string; q: string }) {
-  const at = q ? new Set(fuzzyMatches(text, q)) : undefined;
+/** The text with the letters the query matched in bold (VS Code's quick open); `at` gives them when already known. */
+function Marked({ text, q, at: given }: { text: string; q: string; at?: number[] }) {
+  const at = given ? new Set(given) : q ? new Set(fuzzyMatches(text, q)) : undefined;
   if (!at?.size) return <>{text}</>;
   return <>{[...text].map((ch, i) => (at.has(i) ? <b key={i}>{ch}</b> : ch))}</>;
 }

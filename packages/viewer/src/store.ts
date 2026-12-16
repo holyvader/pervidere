@@ -86,14 +86,18 @@ export interface ScanState {
 
 /** The diff view: nothing marked, the overlay (colours, ghosts), or the overlay plus the selection's changed lines. */
 export type DiffMode = "off" | "overlay" | "code";
-export type TreeView = "project" | "diff" | "search" | `plugin:${string}`;
-/** The plugin workspace (design §18): a `tabs` plugin view replacing the main area, and what to go back to. */
+export type TreeView = "project" | "diff" | "search" | "tests" | `plugin:${string}`;
+/** A side view that brings a workspace over the main area: the Tests workspace, or a plugin's `tabs` view. */
+export type SpaceView = "tests" | `plugin:${string}`;
+/** The workspace over the main area (design §18; Tests: D11): a `tabs` plugin view or Tests, and what to go back to. */
 export interface PluginSpace {
-  /** `plugin:<pluginId>/<viewId>` */
-  view: `plugin:${string}`;
+  /** `tests`, or `plugin:<pluginId>/<viewId>` */
+  view: SpaceView;
   back: { treeView: TreeView; treeOpen: boolean };
 }
 export const isPluginTreeView = (v: TreeView): v is `plugin:${string}` => v.startsWith("plugin:");
+/** A side view with a workspace of its own (A5: Tests is one, though it isn't a plugin's). */
+export const isSpaceView = (v: TreeView): v is SpaceView => v === "tests" || isPluginTreeView(v);
 /** What fills the middle: the diagram, or one entry point's render tree — as a stack (an icicle) or as a tree. */
 export type ViewMode = "diagram" | "calls" | "tree" | "code" | "preview";
 /** The views that can sit beside the main one. */
@@ -309,7 +313,7 @@ interface ExplorerState {
   setTreeView: (view: TreeView) => void;
   setViewMode: (mode: ViewMode) => void;
   /** Enters the plugin workspace for a `tabs` view (another one switches; `back` stays the built-in state). */
-  enterPluginSpace: (view: `plugin:${string}`) => void;
+  enterPluginSpace: (view: SpaceView) => void;
   /** Leaves it: the side panel goes back to what it was (unless the caller shows another view next). */
   leavePluginSpace: (restore?: boolean) => void;
   /** Shows a view beside the main one (`undefined` closes it); the main view moves off it when it's the same. */
@@ -796,7 +800,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       const ps = get().pluginSpace;
       if (!ps) return;
       set({ pluginSpace: null, ...(restore ? { treeView: ps.back.treeView, treeOpen: ps.back.treeOpen } : { treeOpen: ps.back.treeOpen }) });
-      if (!restore && isPluginTreeView(get().treeView)) set({ treeView: ps.back.treeView });
+      if (!restore && isSpaceView(get().treeView)) set({ treeView: ps.back.treeView });
     },
 
     setViewMode: (mode) => {
@@ -873,7 +877,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     },
 
     setTreeView: (view) => {
-      if (!isPluginTreeView(view)) get().leavePluginSpace(false);
+      if (!isSpaceView(view)) get().leavePluginSpace(false);
       set({ treeView: view });
       if (!get().treeOpen) get().setTreeOpen(true);
       if (view === "diff" && get().snapshot && isComparison(get().snapshot!) && !get().diffOverlay) get().setDiffMode("overlay");

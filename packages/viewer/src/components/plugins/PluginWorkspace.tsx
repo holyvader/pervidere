@@ -46,7 +46,7 @@ export function PluginWorkspace() {
   usePlugins((s) => s.list);
   // kept (hidden by App) after leaving, on the last entered view, so the ticket's scroll stays (D58)
   const [last, setLast] = useState<string>();
-  const entered = space?.view.slice("plugin:".length);
+  const entered = space?.view.startsWith("plugin:") ? space.view.slice("plugin:".length) : undefined;
   if (entered && entered !== last) setLast(entered);
   const key = entered ?? last;
   const item = key ? sideViewItem(key) : undefined;

@@ -1,0 +1,377 @@
+import { ActionIconButton, PanelBar, Popover, SearchInput, TagChip } from "@rae/design-system";
+import { IconCollapseAll, IconDebug, IconPanelClose, IconPlay, IconRescan, IconStop } from "@rae/design-system/icons";
+import type { TestFile, TestNode, TestPackage } from "@rae/schema/tests";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { defaultPackage, fileKey, loadTests, pickRow, pkgKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
+import { COVERAGE_READY, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
+import { useExplorer } from "../../store.ts";
+import { menuOn, openMenu } from "../menus/menuHost.ts";
+import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
+import "./tests.css";
+
+/** A status as a glyph (plain CSS, drawn by the hundred); `paused` shows ‖ (D14), `stale` dims it (D13). */
+export function StatusIcon({ status, paused, stale }: { status: Status; paused?: boolean; stale?: boolean }) {
+  const glyph = { passed: "✓", failed: "✗", skipped: "⊘", todo: "◌", notrun: "○", running: "", error: "!" }[status];
+  return (
+    <span className="rae-tests__st" data-st={status} data-paused={(paused && status === "running") || undefined} data-stale={stale || undefined} title={stale ? "Edited since this run" : undefined} aria-hidden>
+      {status === "running" ? (paused ? "‖" : <span className="rae-tests__spin" />) : glyph}
+    </span>
+  );
+}
+
+/** Text that changes at most once a second while `busy` (the live region's calm budget, D9). */
+function useCalm(text: string, busy: boolean): string {
+  const [shown, setShown] = useState(text);
+  const last = useRef(0);
+  useEffect(() => {
+    if (!busy) return;
+    const wait = Math.max(0, 1000 - (Date.now() - last.current));
+    const t = setTimeout(() => {
+      last.current = Date.now();
+      setShown(text);
+    }, wait);
+    return () => clearTimeout(t);
+  }, [text, busy]);
+  return busy ? shown : text;
+}
+
+const runnerLabel = (p: TestPackage) => (p.runner === "fake" ? `fake runner · ${p.name ?? (p.dir || "project")}` : `${p.runner}${p.version ? ` ${p.version}` : ""}`);
+
+/** The Tests side panel (F4, design §2.2): toolbar, filter, the summary line, the tree. */
+export function TestsSidePanel() {
+  const info = useTests((s) => s.info);
+  const loading = useTests((s) => s.loading);
+  const error = useTests((s) => s.error);
+  const filter = useTests((s) => s.filter);
+  const folded = useTests((s) => s.folded);
+  const picked = useTests((s) => s.picked);
+  const starting = useTests((s) => s.starting);
+  const setupFor = useTests((s) => s.setupFor);
+  const c = useRunCtx();
+  const paused = usePausedSite();
+  const busy = c.run?.status === "running" || !!starting;
+  const now = useNow();
+  useEffect(() => {
+    if (!info && !loading) void loadTests();
+  }, [info, loading]);
+
+  const packages = shownPackages(info);
+  const ready = packages.filter((p) => p.state === "ready");
+  const defaultDir = defaultPackage();
+  const chip = ready.find((p) => p.dir === defaultDir) ?? ready[0];
+  const allFiles = useMemo(() => info?.files ?? [], [info]);
+  const counts = useMemo(() => countLeaves(allFiles, c), [allFiles, c]);
+  const summary = useCalm(summaryLine(c.run, c, now, paused), busy);
+  const anyFailed = counts.failed > 0 || Object.values(c.fileResults).some((f) => f.status === "failed" && f.errors?.length);
+  const setupPkg = setupFor !== undefined ? info?.packages.find((p) => p.dir === setupFor) : undefined;
+
+  // the visible rows, in order (keyboard moves through them)
+  const rows: { key: string; level: number; el: React.ReactNode }[] = [];
+  for (const p of packages) {
+    const key = pkgKey(p.dir);
+    const files = filesOf(info, p.dir);
+    const open = !folded[key];
+    const shownFiles = files.map((f) => ({ f, fv: fileView(f, c) })).filter(({ f, fv }) => fileShown(fv, f.file, c, filter));
+    if ((filter.text || filter.status) && !shownFiles.length && p.state === "ready") continue;
+    const pStatus: Status = p.state !== "ready" ? "notrun" : rollupOf(shownFiles.map((x) => x.fv.status));
+    rows.push({ key, level: 1, el: <PackageRow key={key} p={p} status={pStatus} open={open} picked={picked === key} count={files.length} /> });
+    if (!open || p.state !== "ready") continue;
+    for (const { f, fv } of shownFiles) {
+      const fk = fileKey(f.file);
+      const fOpen = !folded[fk];
+      const stale = isStale(f, c);
+      rows.push({ key: fk, level: 2, el: <FileRow key={fk} f={f} pkg={p} status={fv.status} open={fOpen} picked={picked === fk} stale={stale} paused={!!paused} /> });
+      if (!fOpen) continue;
+      const nodes = filter.text || filter.status ? filterNodes(fv.nodes, f.file, c, filter) : fv.nodes;
+      const walk = (list: readonly TestNode[], level: number) => {
+        for (const n of list) {
+          const nOpen = !folded[n.id];
+          rows.push({ key: n.id, level, el: <NodeRow key={n.id} f={f} n={n} level={level} c={c} open={nOpen} picked={picked === n.id} stale={stale} paused={!!paused} /> });
+          if (n.children?.length && nOpen) walk(n.children, level + 1);
+        }
+      };
+      walk(nodes, 3);
+    }
+  }
+
+  const onTreeKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=treeitem]")];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+      next?.focus();
+      if (next?.dataset.key) pickRow(next.dataset.key);
+    }
+  };
+
+  return (
+    <>
+      <PanelBar label="Tests">
+        {/* the runner of the package Run all means; the others are in the tree (and their setup) */}
+        {chip && (
+          <TagChip color="fg.muted" mono title={`${ready.map(runnerLabel).join(", ")}. Click for the setup.`} onClick={() => useTests.setState({ setupFor: chip.dir })} onContextMenu={(e) => openMenu(e, () => runnerMenu(chip))}>
+            {runnerLabel(chip)}
+            {ready.length > 1 ? ` +${ready.length - 1}` : ""}
+          </TagChip>
+        )}
+        <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
+      </PanelBar>
+      {info?.fake && (
+        <div className="rae-tests__banner" role="note" onContextMenu={menuOn(bannerMenu)}>
+          Test runner: fake
+        </div>
+      )}
+      <div className="rae-tests__toolbar" role="toolbar" aria-label="Tests" onContextMenu={menuOn(treeAreaMenu)}>
+        <button type="button" className="rae-tests__btn" data-act="run-all" disabled={busy || !ready.length} title={busy ? "A run is in progress" : "Run all"} onClick={() => void runAll()}>
+          <IconPlay size={13} /> Run all
+        </button>
+        <button type="button" className="rae-tests__btn" data-act="run-failed" disabled={busy || !anyFailed} title={busy ? "A run is in progress" : "Run failed"} onClick={() => void runFailed()}>
+          Run failed
+        </button>
+        {COVERAGE_READY && (
+          <button type="button" className="rae-tests__btn" disabled title="Run all with coverage">
+            Run with coverage
+          </button>
+        )}
+        <span className="rae-tests__spacer" />
+        <ActionIconButton label="Stop" icon={<IconStop />} size="2xs" color={busy ? "diff.removed.fg" : "fg.subtle"} disabled={c.run?.status !== "running"} onClick={() => void stopTests()} />
+        <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />
+        <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="2xs" color="fg.subtle" onClick={collapseAll} />
+      </div>
+      <div className="rae-tests__filter">
+        <SearchInput size="xs" placeholder="Filter tests and files" value={filter.text} onValueChange={(text) => setTestsFilter({ ...filter, text })} aria-label="Filter tests and files" />
+        <div className="rae-tests__chips">
+          {(["failed", "passed", "skipped", "notrun"] as StatusFilter[]).map((st) => (
+            <button
+              key={st}
+              type="button"
+              className="rae-tests__chip"
+              data-st={st}
+              data-menu=""
+              aria-pressed={filter.status === st}
+              onClick={() => setTestsFilter({ ...filter, ...(filter.status === st ? { status: undefined } : { status: st }) })}
+              onContextMenu={(e) => openMenu(e, () => chipMenu(st))}
+            >
+              {st === "notrun" ? "Not run" : st[0]!.toUpperCase() + st.slice(1)} {st === "skipped" ? counts.skipped + counts.todo : counts[st]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="rae-tests__summary" aria-live="polite" data-st={c.run?.status} data-menu="" tabIndex={-1} onContextMenu={menuOn(treeAreaMenu)}>
+        {summary}
+      </div>
+      <div
+        className="rae-tests__tree"
+        role="tree"
+        aria-label="Tests"
+        onKeyDown={onTreeKey}
+        onContextMenu={(e) => {
+          if ((e.target as HTMLElement).closest("[role=treeitem]")) return;
+          openMenu(e, treeAreaMenu);
+        }}
+      >
+        {error && <div className="rae-tests__empty">Couldn't read the tests: {error}</div>}
+        {!error && info && !allFiles.length && (
+          <div className="rae-tests__empty">
+            <b>No test files yet</b>
+            <span>Looked for *.test.* / *.spec.* / __tests__/</span>
+          </div>
+        )}
+        {!info && !error && <div className="rae-tests__empty">Looking for tests…</div>}
+        {rows.map((r) => r.el)}
+      </div>
+      {setupPkg && <SetupPopover p={setupPkg} onClose={() => useTests.setState({ setupFor: undefined })} />}
+    </>
+  );
+}
+
+function rollupOf(list: Status[]): Status {
+  if (!list.length) return "notrun";
+  if (list.includes("failed") || list.includes("error")) return "failed";
+  if (list.includes("running")) return "running";
+  if (list.includes("passed")) return "passed";
+  if (list.every((s) => s === "skipped" || s === "todo")) return "skipped";
+  return "notrun";
+}
+
+function rowKeys(e: KeyboardEvent<HTMLElement>, key: string, act: { run: () => void; open: () => void; toggle?: (open?: boolean) => void }) {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") return (e.preventDefault(), act.run());
+  if (e.key === "F4" || e.key === "Enter") return (e.preventDefault(), e.key === "Enter" ? pickRow(key) : act.open());
+  if (e.key === "ArrowRight" && act.toggle) return (e.preventDefault(), act.toggle(true));
+  if (e.key === "ArrowLeft" && act.toggle) return (e.preventDefault(), act.toggle(false));
+}
+
+function PackageRow({ p, status, open, picked, count }: { p: TestPackage; status: Status; open: boolean; picked: boolean; count: number }) {
+  const key = pkgKey(p.dir);
+  const name = p.name ?? (p.dir || "project");
+  if (p.state !== "ready")
+    return (
+      <div className="rae-tests__row" data-key={key} data-dim="" role="treeitem" aria-level={1} aria-selected={picked} tabIndex={picked ? 0 : -1} data-menu="" style={{ paddingLeft: 6 }} onClick={() => pickRow(key)} onContextMenu={(e) => openMenu(e, () => packageMenu(p), name)}>
+        <span className="rae-tests__name">{name}</span>
+        <span className="rae-tests__why">{p.why}</span>
+        {p.state === "notInstalled" && (
+          <button type="button" className="rae-tests__link" onClick={(e) => (e.stopPropagation(), useTests.setState({ setupFor: p.dir }))}>
+            Install
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <div
+      className="rae-tests__row"
+      data-key={key}
+      data-kind="package"
+      role="treeitem"
+      aria-level={1}
+      aria-expanded={open}
+      aria-selected={picked}
+      aria-label={`${name}, ${STATUS_WORD[status]}`}
+      tabIndex={picked ? 0 : -1}
+      data-menu=""
+      style={{ paddingLeft: 6 }}
+      onClick={() => pickRow(key)}
+      onKeyDown={(e) => rowKeys(e, key, { run: () => void runAll("run", p.dir), open: () => openInCode(p.dir ? `${p.dir}/package.json` : "package.json"), toggle: (o) => toggleRow(key, o) })}
+      onContextMenu={(e) => openMenu(e, () => packageMenu(p), name)}
+    >
+      <Twisty open={open} onClick={() => toggleRow(key)} />
+      <StatusIcon status={status} />
+      <span className="rae-tests__name rae-tests__pkg">{name}</span>
+      <span className="rae-tests__dim">{count} {count === 1 ? "file" : "files"}</span>
+      <RowActions run={() => void runAll("run", p.dir)} debug={p.can.debug ? () => void runAll("debug", p.dir) : undefined} what={name} />
+    </div>
+  );
+}
+
+function FileRow({ f, pkg, status, open, picked, stale, paused }: { f: TestFile; pkg: TestPackage; status: Status; open: boolean; picked: boolean; stale: boolean; paused: boolean }) {
+  const key = fileKey(f.file);
+  const rel = pkg.dir ? f.file.slice(pkg.dir.length + 1) : f.file;
+  const cut = rel.lastIndexOf("/");
+  const fr = useTests((s) => s.fileResults[f.file]);
+  return (
+    <div
+      className="rae-tests__row"
+      data-key={key}
+      data-kind="file"
+      data-file={f.file}
+      role="treeitem"
+      aria-level={2}
+      aria-expanded={f.nodes.length ? open : undefined}
+      aria-selected={picked}
+      aria-label={`${rel}, ${STATUS_WORD[status]}`}
+      tabIndex={picked ? 0 : -1}
+      data-menu=""
+      style={{ paddingLeft: 22 }}
+      onClick={() => pickRow(key)}
+      onDoubleClick={() => openInCode(f.file)}
+      onKeyDown={(e) => rowKeys(e, key, { run: () => void runFiles([f.file]), open: () => openInCode(f.file), toggle: (o) => toggleRow(key, o) })}
+      onContextMenu={(e) => openMenu(e, () => fileMenu(f), f.file)}
+    >
+      {f.nodes.length ? <Twisty open={open} onClick={() => toggleRow(key)} /> : <span className="rae-tests__twisty" />}
+      <StatusIcon status={status} stale={stale} paused={paused} />
+      <span className="rae-tests__name">
+        {cut >= 0 && <span className="rae-tests__dim">{rel.slice(0, cut + 1)}</span>}
+        {rel.slice(cut + 1)}
+      </span>
+      {f.parseError && <span className="rae-tests__why" title={f.parseError}>can't be read</span>}
+      <span className="rae-tests__dur">{fr?.durationMs !== undefined ? dur(fr.durationMs) : ""}</span>
+      <RowActions run={() => void runFiles([f.file])} debug={pkg.can.debug ? () => void runFiles([f.file], "debug") : undefined} what={rel} />
+    </div>
+  );
+}
+
+function NodeRow({ f, n, level, c, open, picked, stale, paused }: { f: TestFile; n: TestNode; level: number; c: RunCtx; open: boolean; picked: boolean; stale: boolean; paused: boolean }) {
+  const status = nodeStatus(n, f.file, c);
+  const r = c.results[n.id];
+  const pkg = useTests((s) => s.info?.packages.find((p) => p.dir === f.package));
+  const label = `${n.title}, ${STATUS_WORD[status]}${r?.durationMs !== undefined ? `, ${dur(r.durationMs)}` : ""}`;
+  return (
+    <div
+      className="rae-tests__row"
+      data-key={n.id}
+      data-kind={n.kind}
+      role="treeitem"
+      aria-level={level}
+      aria-expanded={n.children?.length ? open : undefined}
+      aria-selected={picked}
+      aria-label={label}
+      tabIndex={picked ? 0 : -1}
+      data-menu=""
+      style={{ paddingLeft: 6 + (level - 1) * 16 }}
+      onClick={() => pickRow(n.id)}
+      onDoubleClick={() => openInCode(f.file, n.line)}
+      onKeyDown={(e) => rowKeys(e, n.id, { run: () => void runNodes([n.id]), open: () => openInCode(f.file, n.line), ...(n.children?.length ? { toggle: (o?: boolean) => toggleRow(n.id, o) } : {}) })}
+      onContextMenu={(e) => openMenu(e, () => nodeMenu(f, n, r), n.title)}
+    >
+      {n.children?.length ? <Twisty open={open} onClick={() => toggleRow(n.id)} /> : <span className="rae-tests__twisty" />}
+      <StatusIcon status={status} stale={stale} paused={paused} />
+      <span className="rae-tests__name" data-mode={n.mode}>
+        {n.title}
+      </span>
+      <span className="rae-tests__dur" data-slow={(r?.durationMs ?? 0) >= 300 || undefined}>
+        {r?.durationMs !== undefined ? dur(r.durationMs) : ""}
+      </span>
+      {n.found === "static" && <RowActions run={() => void runNodes([n.id])} debug={pkg?.can.debug ? () => void runNodes([n.id], "debug") : undefined} what={n.title} />}
+    </div>
+  );
+}
+
+function Twisty({ open, onClick }: { open: boolean; onClick: () => void }) {
+  return (
+    <span
+      className="rae-tests__twisty"
+      data-open={open || undefined}
+      aria-hidden
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      ›
+    </span>
+  );
+}
+
+function RowActions({ run, debug, what }: { run: () => void; debug?: () => void; what: string }) {
+  const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
+  return (
+    <span className="rae-tests__acts" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <ActionIconButton label={busy ? "A run is in progress" : `Run ${what}`} tooltip="native" icon={<IconPlay />} size="2xs" color="diff.added.fg" disabled={busy} onClick={run} />
+      {debug && <ActionIconButton label={busy ? "A run is in progress" : `Debug ${what}`} tooltip="native" icon={<IconDebug />} size="2xs" color="fg.subtle" disabled={busy} onClick={debug} />}
+    </span>
+  );
+}
+
+/** Setup: the runner, why we think so, the config carried, what isn't (F1). */
+function SetupPopover({ p, onClose }: { p: TestPackage; onClose: () => void }) {
+  const name = p.name ?? (p.dir || "project");
+  return (
+    <Popover open onOpenChange={(o) => !o && onClose()} at={{ x: 260, y: 90 }} label={`Test setup of ${name}`} width="380px">
+      <div className="rae-tests__setup" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => runnerMenu(p))}>
+        <div className="rae-tests__setup-title">
+          {name} · {runnerLabel(p)}
+        </div>
+        {p.why && <div className="rae-tests__why">{p.why}</div>}
+        <div className="rae-tests__setup-h">Found by</div>
+        {p.evidence.map((line) => (
+          <div key={line} className="rae-tests__setup-line" onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => evidenceMenu(p, line)))}>
+            {line}
+          </div>
+        ))}
+        {p.config && (
+          <>
+            <div className="rae-tests__setup-h">Config</div>
+            <div className="rae-tests__setup-line">{p.config}</div>
+          </>
+        )}
+        {p.notCarried?.length ? (
+          <>
+            <div className="rae-tests__setup-h">Not carried from the script</div>
+            <div className="rae-tests__setup-line">{p.notCarried.join(" ")}</div>
+          </>
+        ) : null}
+        {p.state === "notInstalled" && <div className="rae-tests__setup-line">Run `{p.manager} install` in the Scripts panel, then Refresh.</div>}
+      </div>
+    </Popover>
+  );
+}

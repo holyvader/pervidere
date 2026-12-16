@@ -1,0 +1,421 @@
+import type { TestFileResult, TestResult, TestRunEvent, TestRunMode, TestRunSummary, TestScope, TestsInfo, TestsState } from "@rae/schema/tests";
+import { useEffect, useMemo, useState } from "react";
+import { create } from "zustand";
+import { useExplorer } from "../store.ts";
+import { readSetting, writeSetting } from "./settings.ts";
+import { debugCommand, followDebugger, sendBreakpoints, setBreakpoint, shortSite, useDebugger } from "./debugger.ts";
+import { useCodeEditor } from "./codeEditor.ts";
+import type { Filter, RunCtx } from "./testsView.ts";
+
+/*
+ * The Tests workspace's state (F4): what the server detected and discovered (/api/tests), the stored
+ * results, the run on screen and its output. Events are taken in batches of 250 ms (D9: at most 4
+ * renders a second, the last one at the end). Persisted: the filter (rae.testsFilter), the open rows
+ * and the pick per project (rae.testsOpen:<root>, rae.testsPicked:<root>), the detail tab (rae.testsTab).
+ */
+
+export type TestsTab = "result" | "output";
+/** A row of the tree: a package (`pkg:<dir>`), a file (`file:<path>`) or a test / suite (its id). */
+export type RowKey = string;
+export const pkgKey = (dir: string) => `pkg:${dir}`;
+export const fileKey = (file: string) => `file:${file}`;
+
+interface TestsStore extends RunCtx {
+  root?: string;
+  info?: TestsInfo;
+  loading: boolean;
+  error?: string;
+  runs: TestRunSummary[];
+  output: string;
+  picked?: RowKey;
+  /** Rows folded (the tree starts open). */
+  folded: Record<RowKey, true>;
+  filter: Filter;
+  tab: TestsTab;
+  /** The run being started (the button's "Starting…" until the server answers). */
+  starting?: TestRunMode;
+  /** The package whose setup popover is open (its dir). */
+  setupFor?: string;
+}
+
+const OUTPUT_KEEP = 400_000;
+const FILTER_KEY = "rae.testsFilter";
+const TAB_KEY = "rae.testsTab";
+const pickedKey = (root: string) => `rae.testsPicked:${root}`;
+const foldedKey = (root: string) => `rae.testsOpen:${root}`;
+
+export const useTests = create<TestsStore>(() => ({
+  loading: false,
+  results: {},
+  fileResults: {},
+  done: {},
+  runs: [],
+  output: "",
+  folded: {},
+  filter: readSetting<Filter>(FILTER_KEY, { text: "" }),
+  tab: readSetting<TestsTab>(TAB_KEY, "result"),
+}));
+
+const rootNow = () => useExplorer.getState().snapshot?.rootDir;
+
+async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  const data = (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))) as T | { error: string };
+  if (!res.ok || (data && typeof data === "object" && "error" in (data as object))) {
+    const err = new Error((data as { error?: string }).error ?? `HTTP ${res.status}`) as Error & { status?: number; body?: unknown };
+    err.status = res.status;
+    err.body = data;
+    throw err;
+  }
+  return data as T;
+}
+const post = <T>(sub: string, body: Record<string, unknown>) => getJson<T>(`/api/tests${sub}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: rootNow(), ...body }) });
+
+/** Loads what the server knows of the open project's tests (detection, discovery, links). */
+export async function loadTests(refresh = false) {
+  const root = rootNow();
+  if (!root) return;
+  if (useTests.getState().root !== root) switchRoot(root);
+  useTests.setState({ loading: true });
+  try {
+    const info = await getJson<TestsInfo>(`/api/tests?path=${encodeURIComponent(root)}${refresh ? "&refresh=1" : ""}`);
+    if (rootNow() !== root) return;
+    useTests.setState({ info, loading: false, error: undefined });
+  } catch (e) {
+    if (rootNow() === root) useTests.setState({ loading: false, error: (e as Error).message });
+  }
+}
+
+/** The stored results and runs (a reload, another tab of the app): the running run is followed again. */
+export async function loadTestState() {
+  const root = rootNow();
+  if (!root) return;
+  try {
+    const st = await getJson<TestsState>(`/api/tests/state?path=${encodeURIComponent(root)}`);
+    if (rootNow() !== root) return;
+    const results: Record<string, TestResult> = {};
+    for (const r of st.results) results[r.id] = r;
+    const fileResults: Record<string, TestFileResult> = {};
+    for (const f of st.fileResults) fileResults[f.file] = f;
+    const run = st.runs[0];
+    useTests.setState({ results, fileResults, runs: st.runs, run, done: {} });
+    if (run?.status === "running") void follow(run, 0);
+  } catch {
+    /* the server may not have the route (an older sidecar) */
+  }
+}
+
+function switchRoot(root: string) {
+  stopFollowing();
+  useTests.setState({ root, info: undefined, results: {}, fileResults: {}, run: undefined, runs: [], output: "", done: {}, picked: readSetting<string | undefined>(pickedKey(root), undefined), folded: readSetting<Record<string, true>>(foldedKey(root), {}), error: undefined });
+}
+
+// ── following a run ───────────────────────────────────────────────────────────────────────────────
+
+let abort: AbortController | undefined;
+let queue: TestRunEvent[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
+const FRAME_MS = 250;
+
+function stopFollowing() {
+  abort?.abort();
+  abort = undefined;
+  queue = [];
+  clearTimeout(flushTimer);
+  flushTimer = undefined;
+}
+
+/** Applies a batch of events in one state change (D9). */
+export function applyEvents(events: readonly TestRunEvent[]) {
+  if (!events.length) return;
+  const s = useTests.getState();
+  let results = s.results;
+  let fileResults = s.fileResults;
+  let done = s.done;
+  let output = s.output;
+  let run = s.run;
+  let runs = s.runs;
+  for (const e of events) {
+    if (e.type === "test") {
+      if (results === s.results) results = { ...results };
+      results[e.result.id] = e.result;
+    } else if (e.type === "file" && e.state === "done") {
+      if (done === s.done) done = { ...done };
+      done[e.file] = true;
+      if (e.result) {
+        if (fileResults === s.fileResults) fileResults = { ...fileResults };
+        fileResults[e.file] = e.result;
+      }
+    } else if (e.type === "out") output = (output + e.text).slice(-OUTPUT_KEEP);
+    else if (e.type === "exit") {
+      run = e.run;
+      runs = [e.run, ...runs.filter((r) => r.id !== e.run.id)];
+    }
+  }
+  useTests.setState({ results, fileResults, done, output, run, runs });
+}
+
+async function follow(run: TestRunSummary, from: number) {
+  stopFollowing();
+  const mine = new AbortController();
+  abort = mine;
+  const take = (e: TestRunEvent | { type: "missing" }) => {
+    if (e.type === "missing") return;
+    queue.push(e);
+    if (e.type === "exit") return flush();
+    flushTimer ??= setTimeout(flush, FRAME_MS);
+  };
+  const flush = () => {
+    clearTimeout(flushTimer);
+    flushTimer = undefined;
+    const batch = queue;
+    queue = [];
+    applyEvents(batch);
+  };
+  try {
+    const res = await fetch(`/api/tests/events?id=${encodeURIComponent(run.id)}&from=${from}`, { signal: mine.signal });
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest += decoder.decode(value, { stream: true });
+      const lines = rest.split("\n");
+      rest = lines.pop()!;
+      for (const line of lines) if (line) take(JSON.parse(line));
+    }
+    flush();
+  } catch {
+    /* aborted, or the server went away */
+  }
+}
+
+// ── actions ───────────────────────────────────────────────────────────────────────────────────────
+
+/** Starts a run of `scope` (F3). Debug sends the breakpoints first (A4) and shows the run's output. */
+export async function runTests(scope: TestScope, mode: TestRunMode = "run"): Promise<TestRunSummary | undefined> {
+  const root = rootNow();
+  if (!root || useTests.getState().starting) return undefined;
+  useTests.setState({ starting: mode });
+  try {
+    if (mode === "debug") {
+      // pauses come through the debugger's events (the Debug tab); breakpoints are sent first (A4)
+      followDebugger();
+      await sendBreakpoints();
+    }
+    const run = await post<TestRunSummary>("/run", { scope, mode });
+    useTests.setState({ run, runs: [run, ...useTests.getState().runs], output: "", done: {}, starting: undefined });
+    void follow(run, 0);
+    return run;
+  } catch (e) {
+    useTests.setState({ starting: undefined });
+    const err = e as Error & { status?: number; body?: { running?: TestRunSummary } };
+    if (err.status === 409 && err.body?.running) {
+      useTests.setState({ run: err.body.running });
+      void follow(err.body.running, 0);
+    }
+    useExplorer.getState().notify(err.message);
+    return undefined;
+  }
+}
+
+export async function stopTests() {
+  const run = useTests.getState().run;
+  if (!run || run.status !== "running") return;
+  try {
+    await post("/stop", { id: run.id });
+  } catch (e) {
+    useExplorer.getState().notify((e as Error).message);
+  }
+}
+
+export async function clearTestResults() {
+  try {
+    await post("/clear", {});
+    useTests.setState({ results: {}, fileResults: {}, runs: [], run: undefined, output: "", done: {} });
+  } catch (e) {
+    useExplorer.getState().notify((e as Error).message);
+  }
+}
+
+export function pickRow(key: RowKey | undefined) {
+  useTests.setState({ picked: key });
+  const root = useTests.getState().root;
+  if (root) writeSetting(pickedKey(root), key ?? null);
+}
+export function toggleRow(key: RowKey, open?: boolean) {
+  const folded = { ...useTests.getState().folded };
+  const willOpen = open ?? !!folded[key];
+  if (willOpen) delete folded[key];
+  else folded[key] = true;
+  useTests.setState({ folded });
+  const root = useTests.getState().root;
+  if (root) writeSetting(foldedKey(root), Object.keys(folded).length ? folded : null);
+}
+export function setFolded(folded: Record<RowKey, true>) {
+  useTests.setState({ folded });
+  const root = useTests.getState().root;
+  if (root) writeSetting(foldedKey(root), Object.keys(folded).length ? folded : null);
+}
+export function setTestsFilter(filter: Filter) {
+  useTests.setState({ filter });
+  writeSetting(FILTER_KEY, filter.text || filter.status ? filter : null);
+}
+export function setTestsTab(tab: TestsTab) {
+  useTests.setState({ tab });
+  writeSetting(TAB_KEY, tab);
+}
+
+/** Opens the Tests workspace (the rail item, "Show in Tests"), with a row picked. */
+export function showTests(pick?: RowKey) {
+  const ex = useExplorer.getState();
+  if (ex.pluginSpace?.view !== "tests") ex.enterPluginSpace("tests");
+  if (pick) {
+    pickRow(pick);
+    // its parents open
+    const folded = { ...useTests.getState().folded };
+    const file = pick.startsWith("file:") ? pick.slice(5) : pick.includes("::") ? pick.slice(0, pick.indexOf("::")) : undefined;
+    const f = file ? useTests.getState().info?.files.find((x) => x.file === file) : undefined;
+    if (f) {
+      delete folded[pkgKey(f.package)];
+      if (!pick.startsWith("file:")) delete folded[fileKey(f.file)];
+      setFolded(folded);
+    }
+  }
+}
+export function leaveTests() {
+  const ex = useExplorer.getState();
+  if (ex.pluginSpace?.view === "tests") ex.leavePluginSpace();
+}
+
+/** Where the debugger is paused in a debug test run ("debug-me.mjs:2", D14), else undefined. */
+export function pausedSite(): string | undefined {
+  const run = useTests.getState().run;
+  const p = useDebugger.getState().status?.paused;
+  if (!p || run?.mode !== "debug" || run.status !== "running" || p.where !== "server") return undefined;
+  const f = p.frames.find((x) => x.file && x.line) ?? p.frames[0];
+  return shortSite(f?.file, f?.line) || "a breakpoint";
+}
+export const usePausedSite = () => {
+  useDebugger((s) => s.status?.paused);
+  useTests((s) => s.run);
+  return pausedSite();
+};
+
+// ── wiring ────────────────────────────────────────────────────────────────────────────────────────
+
+let started = false;
+/** Loads on the first project and on each switch; reads the tests again after files are written (D13). */
+export function startTests() {
+  if (started) return;
+  started = true;
+  // the e2e's handle (e2e/tests.ts), as `__rae` is the store's
+  if (import.meta.env.DEV) (window as unknown as { __raeTests: unknown }).__raeTests = { store: useTests, setBreakpoint, debugCommand, debugger: useDebugger };
+  let root = rootNow();
+  if (root) {
+    void loadTests();
+    void loadTestState();
+  }
+  useExplorer.subscribe((s) => {
+    const now = s.snapshot?.rootDir;
+    if (now === root) return;
+    root = now;
+    if (now) {
+      void loadTests();
+      void loadTestState();
+    } else stopFollowing();
+  });
+  let written = useCodeEditor.getState().written;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  useCodeEditor.subscribe((s) => {
+    if (s.written === written) return;
+    written = s.written;
+    clearTimeout(timer);
+    timer = setTimeout(() => void loadTests(true), 400);
+  });
+  if (typeof window !== "undefined") window.addEventListener("focus", () => useTests.getState().info && void loadTests(true));
+}
+
+// ── scopes the UI runs ────────────────────────────────────────────────────────────────────────────
+
+/** The package "Run all" means: the picked row's, else the one with the most test files that can run. */
+export function defaultPackage(): string | undefined {
+  const { info, picked } = useTests.getState();
+  if (!info) return undefined;
+  const ready = new Set(info.packages.filter((p) => p.state === "ready" && p.can.run).map((p) => p.dir));
+  const pickedPkg = picked?.startsWith("pkg:") ? picked.slice(4) : info.files.find((f) => picked === fileKey(f.file) || picked?.startsWith(`${f.file}::`))?.package;
+  if (pickedPkg !== undefined && ready.has(pickedPkg)) return pickedPkg;
+  const count = new Map<string, number>();
+  for (const f of info.files) if (ready.has(f.package)) count.set(f.package, (count.get(f.package) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+export const canRunPackage = (dir: string) => !!useTests.getState().info?.packages.some((p) => p.dir === dir && p.state === "ready" && p.can.run);
+export const canDebugPackage = (dir: string) => !!useTests.getState().info?.packages.some((p) => p.dir === dir && p.state === "ready" && p.can.debug);
+
+export function runAll(mode: TestRunMode = "run", pkg = defaultPackage()) {
+  if (pkg !== undefined) return runTests({ package: pkg }, mode);
+  useExplorer.getState().notify("No tests here can be run");
+  return Promise.resolve(undefined);
+}
+export function runFailed(pkg = defaultPackage()) {
+  return pkg !== undefined ? runTests({ package: pkg, failed: true }) : Promise.resolve(undefined);
+}
+/** Runs test files (one package: the first file's). */
+export function runFiles(files: readonly string[], mode: TestRunMode = "run") {
+  const info = useTests.getState().info;
+  const pkg = info?.files.find((f) => f.file === files[0])?.package;
+  if (pkg === undefined) return Promise.resolve(undefined);
+  const mine = files.filter((f) => info!.files.some((x) => x.file === f && x.package === pkg));
+  return runTests({ package: pkg, files: mine }, mode);
+}
+/** Runs tests / suites by id (one file's package). */
+export function runNodes(ids: readonly string[], mode: TestRunMode = "run") {
+  const file = ids[0]?.slice(0, ids[0].indexOf("::"));
+  const pkg = useTests.getState().info?.files.find((f) => f.file === file)?.package;
+  return pkg !== undefined ? runTests({ package: pkg, tests: [...ids] }, mode) : Promise.resolve(undefined);
+}
+
+/**
+ * ⌃⇧R / ⌃⇧D (testRun / testDebug): the picked row while the Tests workspace is shown, else the file
+ * open in Code (its tests). Nothing to run says so.
+ */
+export function runInContext(mode: "run" | "debug") {
+  const ex = useExplorer.getState();
+  const st = useTests.getState();
+  if (st.run?.status === "running") return void ex.notify("A run is in progress: Stop it in Tests");
+  if (ex.pluginSpace?.view === "tests" && st.picked) {
+    const p = st.picked;
+    if (p.startsWith("pkg:")) return void runAll(mode, p.slice(4));
+    if (p.startsWith("file:")) return void runFiles([p.slice(5)], mode);
+    return void runNodes([p], mode);
+  }
+  const file = useCodeEditor.getState().active;
+  const info = st.info;
+  if (file && info && (ex.viewMode === "code" || ex.beside === "code")) {
+    const own = info.files.find((f) => f.file === file);
+    const linked = (info.links[file] ?? []).map((l) => l.test);
+    const files = own ? [own.file] : linked;
+    if (files.length) return void runFiles(files, mode);
+  }
+  ex.notify("No tests for this file: open a test file or one with tests, or pick a test in Tests");
+}
+
+/** The store's run context, for the pure helpers (lib/testsView.ts). */
+export function useRunCtx(): RunCtx {
+  const results = useTests((s) => s.results);
+  const fileResults = useTests((s) => s.fileResults);
+  const run = useTests((s) => s.run);
+  const done = useTests((s) => s.done);
+  return useMemo(() => ({ results, fileResults, done, ...(run ? { run } : {}) }), [results, fileResults, run, done]);
+}
+
+/** The time, moved on every `ms` ("2 min ago"). */
+export function useNow(ms = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}

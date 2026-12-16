@@ -1,0 +1,302 @@
+import type { MenuEntry } from "@rae/design-system";
+import { IconAgent, IconCopy, IconDebug, IconFile, IconOpen, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
+import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult } from "@rae/schema/tests";
+import { openCode } from "../../lib/codeEditor.ts";
+import { keyHint } from "../../lib/keymap.ts";
+import {
+  canDebugPackage,
+  canRunPackage,
+  clearTestResults,
+  fileKey,
+  loadTests,
+  pkgKey,
+  runAll,
+  runFailed,
+  runFiles,
+  runNodes,
+  setFolded,
+  setTestsFilter,
+  setTestsTab,
+  showTests,
+  stopTests,
+  type TestsTab,
+  useTests,
+} from "../../lib/tests.ts";
+import { COVERAGE_READY, type StatusFilter } from "../../lib/testsView.ts";
+import { useExplorer } from "../../store.ts";
+import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { askClaudeAbout, selectionGroup } from "../menus/textMenu.tsx";
+
+/*
+ * The Tests surfaces' right-click menus (design §4), in the group order of CLAUDE.md: navigate · own
+ * actions · copy / reveal · Ask Claude · destructive. Test files aren't elements (A20): openMenu, not
+ * the element menu. Every builder is pure over the store so test/testsMenu.test.ts can list entries.
+ */
+
+const running = () => useTests.getState().run?.status === "running";
+const item = (value: string, label: string, onSelect: () => void, extra: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect, ...extra });
+
+/** Opens a project file in Code (the app is the IDE), leaving the Tests workspace. */
+export function openInCode(file: string, line?: number) {
+  const st = useExplorer.getState();
+  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  else st.leavePluginSpace();
+  openCode({ file, line: line ?? 1 });
+}
+
+/** The words Claude gets for a failed test: where, the message, expected / received. */
+export function failureText(r: Pick<TestResult, "file" | "titles" | "line" | "errors">): string {
+  const e = r.errors?.[0];
+  return [`The test "${r.titles.join(" > ")}" in ${r.file}${r.line ? `:${r.line}` : ""} fails. Please fix it.`, e?.message, e?.expected !== undefined ? `Expected:\n${e.expected}` : "", e?.actual !== undefined ? `Received:\n${e.actual}` : ""].filter(Boolean).join("\n\n");
+}
+const askFix = (r: Pick<TestResult, "file" | "titles" | "line" | "errors">): MenuEntry => item("ask-fix", "Ask Claude to fix", () => askClaudeAbout(failureText(r)), { icon: <IconAgent size={I} /> });
+
+function runGroup(run: () => void, debug: (() => void) | undefined, failedHere?: () => void): MenuEntry[] {
+  const busy = running();
+  return [
+    item("run", "Run", run, { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy }),
+    item("debug", "Debug", debug ?? (() => {}), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || !debug }),
+    ...(COVERAGE_READY ? [item("coverage", "Run with coverage", () => {}, { disabled: true })] : []),
+    ...(failedHere ? [item("run-failed", "Run failed here", failedHere, { disabled: busy })] : []),
+  ];
+}
+
+/** A test / suite row (or a gutter marker's node). */
+export function nodeMenu(file: TestFile, node: TestNode, result?: TestResult): MenuEntry[] {
+  const sources = Object.entries(useTests.getState().info?.links ?? {}).filter(([, ls]) => ls.some((l) => l.test === file.file)).map(([s]) => s);
+  const full = node.titles.join(" > ");
+  return groups(
+    [
+      item("open", "Open test", () => openInCode(file.file, node.line), { icon: <IconOpen size={I} /> }),
+      ...(sources.length ? [{ type: "submenu" as const, value: "open-source", label: "Open source file", icon: <IconFile size={I} />, entries: sources.map((s) => item(`src:${s}`, s, () => openInCode(s))) }] : []),
+    ],
+    runGroup(() => void runNodes([node.id]), canDebugPackage(file.package) ? () => void runNodes([node.id], "debug") : undefined),
+    [
+      {
+        type: "submenu",
+        value: "copy",
+        label: "Copy",
+        icon: <IconCopy size={I} />,
+        entries: [
+          item("copy:name", "Name", () => copyText(node.title, "the test name")),
+          item("copy:full", "Full name", () => copyText(full, "the full name")),
+          item("copy:rel", "Relative path", () => copyText(file.file, "relative path")),
+          ...(node.line ? [item("copy:line", "Path:line", () => copyText(`${file.file}:${node.line}`, "path and line"))] : []),
+        ],
+      },
+      { type: "submenu", value: "show-in", label: "Show in", entries: [item("show-in:code", "Code", () => openInCode(file.file, node.line))] },
+      ...revealEntries(file.file),
+    ],
+    result?.status === "failed" ? [askFix(result)] : [],
+  );
+}
+
+/** A file row. */
+export function fileMenu(file: TestFile): MenuEntry[] {
+  const st = useTests.getState();
+  const sources = Object.entries(st.info?.links ?? {}).filter(([, ls]) => ls.some((l) => l.test === file.file)).map(([s]) => s);
+  const failed = Object.values(st.results).filter((r) => r.file === file.file && r.status === "failed");
+  return groups(
+    [
+      item("open", "Open test", () => openInCode(file.file), { icon: <IconOpen size={I} /> }),
+      ...(sources.length ? [{ type: "submenu" as const, value: "open-source", label: "Open source file", icon: <IconFile size={I} />, entries: sources.map((s) => item(`src:${s}`, s, () => openInCode(s))) }] : []),
+    ],
+    runGroup(() => void runFiles([file.file]), canDebugPackage(file.package) ? () => void runFiles([file.file], "debug") : undefined, failed.length ? () => void runNodes(failed.map((r) => r.id)) : undefined),
+    [pathCopySubmenu(file.file), { type: "submenu", value: "show-in", label: "Show in", entries: [item("show-in:code", "Code", () => openInCode(file.file))] }, ...revealEntries(file.file)],
+    failed[0] ? [askFix(failed[0])] : [],
+  );
+}
+
+/** A package row; an unsupported / not installed one has its own. */
+export function packageMenu(p: TestPackage): MenuEntry[] {
+  const json = p.dir ? `${p.dir}/package.json` : "package.json";
+  if (p.state !== "ready")
+    return groups([item("setup", "Show setup", () => showSetup(p))], [item("copy-why", "Copy why", () => copyText(p.why ?? "", "why")), item("open-pkg", "Open package.json", () => openInCode(json))]);
+  return groups(
+    runGroup(() => void runAll("run", p.dir), p.can.debug ? () => void runAll("debug", p.dir) : undefined, () => void runFailed(p.dir)),
+    [item("setup", "Show setup", () => showSetup(p))],
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy:name", "Name", () => copyText(p.name ?? (p.dir || "project"), "name")), item("copy:rel", "Relative path", () => copyText(p.dir || ".", "relative path"))] }],
+  );
+}
+
+/** The setup popover's target (TestsSidePanel listens). */
+export function showSetup(p: TestPackage) {
+  useTests.setState({ setupFor: p.dir });
+}
+
+/** The tree's empty area and the summary line. */
+export function treeAreaMenu(): MenuEntry[] {
+  const busy = running();
+  const st = useTests.getState();
+  const anyFailed = Object.values(st.results).some((r) => r.status === "failed");
+  const firstPkg = st.info?.packages.find((p) => p.state === "ready");
+  return groups(
+    [
+      item("run-all", "Run all", () => void runAll(), { icon: <IconPlay size={I} />, disabled: busy, hint: keyHint("testRun") }),
+      item("run-failed", "Run failed", () => void runFailed(), { disabled: busy || !anyFailed }),
+      ...(COVERAGE_READY ? [item("run-coverage", "Run all with coverage", () => {}, { disabled: true })] : []),
+      item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
+    ],
+    [
+      item("refresh", "Refresh", () => void loadTests(true)),
+      item("collapse", "Collapse all", collapseAll),
+      item("clear", "Clear results", () => void clearTestResults(), { disabled: busy }),
+    ],
+    firstPkg ? [item("setup", "Show setup", () => showSetup(firstPkg))] : [],
+  );
+}
+
+export function collapseAll() {
+  const info = useTests.getState().info;
+  if (!info) return;
+  const folded: Record<string, true> = {};
+  for (const p of info.packages) folded[pkgKey(p.dir)] = true;
+  for (const f of info.files) folded[fileKey(f.file)] = true;
+  setFolded(folded);
+}
+
+/** A filter chip. */
+export function chipMenu(status: StatusFilter): MenuEntry[] {
+  const f = useTests.getState().filter;
+  return [item("only", "Only this", () => setTestsFilter({ ...f, status })), item("clear-filter", "Clear filter", () => setTestsFilter({ text: "" }), { disabled: !f.status && !f.text })];
+}
+
+/** A runner chip / the setup popover. */
+export function runnerMenu(p: TestPackage): MenuEntry[] {
+  const json = p.dir ? `${p.dir}/package.json` : "package.json";
+  const what = `${p.runner}${p.version ? ` ${p.version}` : ""}`;
+  return groups(
+    [item("setup", "Show setup", () => showSetup(p))],
+    [item("copy-runner", "Copy runner and version", () => copyText(what, "the runner"))],
+    [...(p.state === "notInstalled" ? [item("install", "Install", () => installHint(p))] : []), item("open-pkg", "Open package.json", () => openInCode(json))],
+  );
+}
+/** One evidence line of the setup popover. */
+export function evidenceMenu(p: TestPackage, line: string): MenuEntry[] {
+  return groups([item("copy-evidence", "Copy evidence line", () => copyText(line, "the line")), item("copy-runner", "Copy runner and version", () => copyText(`${p.runner}${p.version ? ` ${p.version}` : ""}`, "the runner"))], [item("open-pkg", "Open package.json", () => openInCode(p.dir ? `${p.dir}/package.json` : "package.json"))]);
+}
+/** Not installed: the package manager's install, in the Scripts panel (the user runs it). */
+export function installHint(p: TestPackage) {
+  copyText(`${p.manager} install`, "the install command");
+}
+
+/** The fake runner banner. */
+export function bannerMenu(): MenuEntry[] {
+  const p = useTests.getState().info?.packages.find((x) => x.runner === "fake");
+  return groups([item("copy", "Copy", () => copyText("Test runner: fake (RAE_FAKE_TESTS=1)", "the banner"))], p ? [item("setup", "Show setup", () => showSetup(p))] : []);
+}
+
+/** A stack frame row of the detail. */
+export function frameMenu(f: TestFrame, open: boolean, toggle: () => void): MenuEntry[] {
+  return groups([item("open-at", "Open at line", () => openInCode(f.file, f.line), { icon: <IconOpen size={I} />, disabled: !f.own }), item("snippet", open ? "Hide snippet" : "Show snippet", toggle, { disabled: !f.own })], [item("copy-line", "Copy path:line", () => copyText(`${f.file}:${f.line}`, "path and line"), { icon: <IconCopy size={I} /> })]);
+}
+
+/** Expected / received. */
+export function expectedMenu(e: TestError, selection: string): MenuEntry[] {
+  return groups(
+    selectionGroup(selection),
+    [
+      item("copy-expected", "Copy expected", () => copyText(e.expected ?? "", "expected"), { disabled: e.expected === undefined }),
+      item("copy-received", "Copy received", () => copyText(e.actual ?? "", "received"), { disabled: e.actual === undefined }),
+      item("copy-diff", "Copy diff", () => copyText(`- Expected\n+ Received\n\n${(e.expected ?? "").split("\n").map((l) => `- ${l}`).join("\n")}\n${(e.actual ?? "").split("\n").map((l) => `+ ${l}`).join("\n")}`, "the diff")),
+    ],
+  );
+}
+
+/** The detail's header and empty area: the picked test / file. */
+export function detailMenu(target: { file: TestFile; node?: TestNode; result?: TestResult } | undefined, command?: string): MenuEntry[] {
+  if (!target) return groups(treeAreaMenu());
+  const { file, node, result } = target;
+  const run = () => void (node ? runNodes([node.id]) : runFiles([file.file]));
+  const debug = canDebugPackage(file.package) ? () => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug")) : undefined;
+  return groups(
+    runGroup(run, debug).slice(0, 2).concat([item("open", "Open test", () => openInCode(file.file, node?.line), { icon: <IconOpen size={I} /> })]),
+    command ? [item("copy-command", "Copy command line", () => copyText(command, "the command line"), { icon: <IconCopy size={I} /> })] : [],
+    result?.status === "failed" ? [askFix(result)] : [],
+  );
+}
+
+/** The Result / Output tabs. */
+export function tabMenu(tab: TestsTab): MenuEntry[] {
+  return [item("show", "Show", () => setTestsTab(tab))];
+}
+
+/** The test bar (F6) for `file` in Code: its tests and its sources. */
+export function barMenu(file: string, tests: readonly TestFile[], sources: readonly string[], failed: readonly TestResult[]): MenuEntry[] {
+  const busy = running();
+  const pkg = tests[0]?.package;
+  const files = tests.map((t) => t.file);
+  const isTest = tests.length === 1 && tests[0]!.file === file;
+  return groups(
+    [
+      ...(isTest
+        ? sources.map((s) => item(`open-src:${s}`, `Open source file ${s.split("/").pop()}`, () => openInCode(s), { icon: <IconFile size={I} /> }))
+        : [{ type: "submenu" as const, value: "open-test", label: "Open test file", icon: <IconOpen size={I} />, entries: files.map((f) => item(`open:${f}`, f, () => openInCode(f))) }]),
+    ],
+    [
+      item("run", "Run", () => void runFiles(files), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy || pkg === undefined || !canRunPackage(pkg) }),
+      item("debug", "Debug", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || pkg === undefined || !canDebugPackage(pkg) }),
+      ...(COVERAGE_READY ? [item("coverage", "Run with coverage", () => {}, { disabled: true })] : []),
+      item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
+    ],
+    [
+      { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [...files.map((f) => item(`copy-test:${f}`, `Test path ${f.split("/").pop()}`, () => copyText(f, "the test path"))), ...(isTest ? sources : [file]).map((s) => item(`copy-src:${s}`, `Source path ${s.split("/").pop()}`, () => copyText(s, "the source path")))] },
+      item("show-in-tests", "Show in Tests", () => showTests(fileKey(files[0]!)), { icon: <IconTests size={I} /> }),
+    ],
+    [
+      ...(failed[0] ? [item("ask-fix", "Ask Claude to fix the failing tests", () => askClaudeAbout(failed.map(failureText).join("\n\n---\n\n")), { icon: <IconAgent size={I} /> })] : []),
+      item("ask-write", "Ask Claude to write tests for this file", () => askClaudeAbout(`Please write tests for ${isTest ? (sources[0] ?? file) : file}${files.length ? ` (existing tests: ${files.join(", ")})` : ""}.`), { icon: <IconAgent size={I} /> }),
+    ],
+  );
+}
+
+/** A row of the "N test files" popover. */
+export function popoverRowMenu(f: TestFile): MenuEntry[] {
+  const busy = running();
+  return groups(
+    [item("open", "Open test", () => openInCode(f.file), { icon: <IconOpen size={I} /> })],
+    [item("run", "Run", () => void runFiles([f.file]), { disabled: busy }), item("debug", "Debug", () => void runFiles([f.file], "debug"), { disabled: busy || !canDebugPackage(f.package) }), item("show-in-tests", "Show in Tests", () => showTests(fileKey(f.file)))],
+    [pathCopySubmenu(f.file)],
+  );
+}
+
+/** A gutter run marker (D: Run · Debug │ Show in Tests │ Copy test name). */
+export function gutterMenu(file: TestFile, node: TestNode): MenuEntry[] {
+  const busy = running();
+  return groups(
+    [
+      item("run", `Run ${node.title}`, () => void runNodes([node.id]), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy }),
+      item("debug", `Debug ${node.title}`, () => void runNodes([node.id], "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || !canDebugPackage(file.package) }),
+      ...(COVERAGE_READY ? [item("coverage", "Run with coverage", () => {}, { disabled: true })] : []),
+    ],
+    [item("show-in-tests", "Show in Tests", () => showTests(node.id), { icon: <IconTests size={I} /> })],
+    [item("copy-name", "Copy test name", () => copyText(node.titles.join(" > "), "the test name"), { icon: <IconCopy size={I} /> })],
+  );
+}
+
+/** The failure widget under a failing line. */
+export function failureMenu(file: TestFile, r: TestResult): MenuEntry[] {
+  return groups(
+    [item("show-in-tests", "Show in Tests", () => showTests(r.id), { icon: <IconTests size={I} /> }), item("debug", "Debug", () => void runNodes([r.id], "debug"), { icon: <IconDebug size={I} />, disabled: running() || !canDebugPackage(file.package) })],
+    [item("copy-message", "Copy message", () => copyText(r.errors?.[0]?.message ?? "", "the message"), { icon: <IconCopy size={I} /> })],
+    [askFix(r)],
+  );
+}
+
+/** The element menu's Tests group (a source element whose file has tests): Run tests · Debug tests · Show in Tests. */
+export function elementTestsGroup(filePath: string | undefined): MenuEntry[] {
+  if (!filePath) return [];
+  const info = useTests.getState().info;
+  const links = info?.links[filePath];
+  const tests = (links ?? []).map((l) => info!.files.find((f) => f.file === l.test)).filter((f): f is TestFile => !!f);
+  if (!tests.length) return [];
+  const busy = running();
+  const files = tests.map((t) => t.file);
+  return [
+    item("tests-run", "Run tests", () => void runFiles(files), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy }),
+    item("tests-debug", "Debug tests", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, disabled: busy || !canDebugPackage(tests[0]!.package) }),
+    item("tests-show", "Show in Tests", () => showTests(fileKey(files[0]!)), { icon: <IconTests size={I} /> }),
+  ];
+}
+

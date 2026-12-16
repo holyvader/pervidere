@@ -454,8 +454,11 @@ describe("test colours (Tests & coverage)", () => {
     byId.clear();
   });
 
-  test("the group: Passed, Failed, Skipped & todo, Running, after Issue trackers, all optional", () => {
-    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Issue trackers", "Tests & coverage"]);
+  test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
+    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Issue trackers", "Tests & coverage"]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.TEST_COLOR_KEYS]);
+    expect(themes.isOptionalColorKey("diffBase")).toBe(true);
+    expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");
     expect(fields.map((f) => [f.key, f.label])).toEqual([
       ["testPassed", "Passed"],

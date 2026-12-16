@@ -123,6 +123,11 @@ describe("theme editor: a group's live sample", () => {
     const copy = find(set, "copy")!;
     expect(copy.type === "submenu" && labels(copy.entries)).toEqual(["Tests & coverage colours as JSON"]);
     expect(labels(colorGroupMenu("Issue trackers", paper.colors, defaults, () => {})).at(-1)).toBe("Reset Issue trackers colours");
+    // the Changes sample (the "vs master" chip): its one seed, diffBase
+    expect(find(colorGroupMenu("Changes", paper.colors, defaults, () => {}), "reset")).toMatchObject({ disabled: true });
+    const changes = colorGroupMenu("Changes", { ...paper.colors, diffBase: "#123456" }, defaults, () => {});
+    expect(labels(changes)).toEqual(["Copy", "|", "Reset Changes colours"]);
+    expect(find(changes, "reset")).toMatchObject({ disabled: false });
   });
 
   test("a colour row: Reset to the default (a set optional seed only), then Copy ▸ the colour and its key", async () => {

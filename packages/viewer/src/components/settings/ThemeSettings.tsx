@@ -37,6 +37,7 @@ import { STATUS_CHIP_COLOR } from "../plugins/toneColor.ts";
 import "../plugins/pluginView.css";
 import { StatusIcon } from "../tests/StatusIcon.tsx";
 import { useExplorer } from "../../store.ts";
+import "../compare/baseCompare.css";
 import "./settings.css";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
@@ -78,6 +79,17 @@ function ThemeSwatch({ theme }: { theme: AppTheme }) {
  * in use (or the one being edited) sets: header band, status badge, priority pills, status icons,
  * a link badge.
  */
+/** The Changes group's seed as the compare view shows it: the "vs master" chip (diff.base tokens, live). */
+function ChangesSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  return (
+    <div className="rae-theme-changes" aria-label="Changes sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+      <span className="rae-base-chip">
+        vs master <code>1a2b3c4</code>
+      </span>
+    </div>
+  );
+}
+
 function IssueSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
   return (
     <div className="rae-theme-issue" aria-label="Issue tracker sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
@@ -159,6 +171,7 @@ function TestsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) =
 
 /** What each optional group is for, under its title in the editor. */
 const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
+  Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
   "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter and the status item. Unset colours keep the default look.",
 };
@@ -474,6 +487,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           <Box mx="-5">
             <EditorPreview lang="script" appColours />
           </Box>
+          <ChangesSample onContextMenu={sampleMenu("Changes")} />
           <IssueSample onContextMenu={sampleMenu("Issue trackers")} />
           <TestsSample onContextMenu={sampleMenu("Tests & coverage")} />
           {warnings.length > 0 ? (

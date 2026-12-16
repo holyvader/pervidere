@@ -147,6 +147,8 @@ const config = defineConfig({
           added: { solid: paperTokens.diff.added, subtle: tone(DIFF_TONES.added.subtle), fg: tone(DIFF_TONES.added.fg) },
           changed: { solid: paperTokens.diff.changed, subtle: tone(DIFF_TONES.changed.subtle), fg: tone(DIFF_TONES.changed.fg) },
           removed: { solid: paperTokens.diff.removed, subtle: tone(DIFF_TONES.removed.subtle), fg: tone(DIFF_TONES.removed.fg) },
+          // The base branch (master) when comparing one change with it in place: chip, column header.
+          base: { solid: v(ok(0.55, 0.15, 295), ok(0.74, 0.12, 295)), subtle: v(ok(0.95, 0.03, 295), ok(0.3, 0.05, 295)), fg: v(ok(0.45, 0.15, 295), ok(0.84, 0.09, 295)) },
         },
         // Tests (and, in stage 2, coverage): a theme's Tests & coverage seeds override these
         // (appThemes.ts testTokens); unset, they are the diff and quiet-text colours tests always had.

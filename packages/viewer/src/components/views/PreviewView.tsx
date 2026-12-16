@@ -1,5 +1,5 @@
 import { ActionIconButton, Button, ContextMenu, type MenuEntry, Select, Spinner } from "@rae/design-system";
-import { IconBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@rae/design-system/icons";
+import { IconBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconStop, IconDiff, IconSplit, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@rae/design-system/icons";
 import { motionMs } from "@rae/design-system/motion";
 import type { GraphIndex } from "../../graph/relations.ts";
 import type { LiveValue, PreviewFromPage, PreviewItem, PreviewMark, PreviewShotStep, PreviewToPage, Snapshot } from "@rae/schema";
@@ -18,7 +18,7 @@ import { PreviewCrumbs } from "./PreviewCrumbs.tsx";
 import { isInstall, useScripts } from "../../lib/scripts.ts";
 import { readSetting, usePersistentState, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
-import { isMac } from "../../lib/keymap.ts";
+import { isMac, keyHint } from "../../lib/keymap.ts";
 import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
 import { ViewStrip, ViewTab } from "./ViewStrip.tsx";
 import { Watermark } from "./Watermark.tsx";
@@ -34,10 +34,12 @@ const PREVIEW_KEYS = [
 const INSPECT_KEY = isMac ? "⌘⇧C" : "Ctrl+Shift+C";
 import { ReadOnlyBadge } from "./ReadOnlyBadge.tsx";
 import { DEV_SCRIPTS, runnableSha, useBranchRun } from "../../lib/branchRun.ts";
+import { allChangesSinceBase, runBase, setPreviewPath, setPreviewSide, stopBase, useBaseCompare } from "../../lib/baseCompare.ts";
+import { openMenu } from "../menus/menuHost.ts";
 import { NodeTooltip, type TipState } from "../NodeTooltip.tsx";
 import { revealInTree } from "../../lib/treeReveal.ts";
 import { showDetails } from "./showDetails.ts";
-import { elementMenu } from "../menus/elementMenu.tsx";
+import { elementMenu, groups, later } from "../menus/elementMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import "./preview.css";
 
@@ -141,8 +143,95 @@ function ShotToast({ shot, onClose, onHold }: { shot: ShotResult; onClose: () =>
  */
 export function PreviewView({ active = true }: { active?: boolean }) {
   const snapshot = useExplorer((s) => s.snapshot);
+  // compare with master (lib/baseCompare.ts): the base branch running beside this one
+  const side = useBaseCompare((s) => s.previewSide && !!s.base);
   if (!snapshot) return null;
-  return <Preview key={snapshot.rootDir} snapshot={snapshot} active={active} />;
+  // (one tree either way: the page in the frame isn't reloaded when master comes and goes)
+  return (
+    <div className="rae-base-preview" data-side={side || undefined} style={side && !active ? { display: "none" } : undefined}>
+      <div className="rae-base-preview__pane">
+        <Preview key={snapshot.rootDir} snapshot={snapshot} active={active} />
+      </div>
+      {/* on the right, so the view tabs stay where they are */}
+      {side ? (
+        <div className="rae-base-preview__pane rae-base-preview__pane--base" onContextMenu={(e) => openMenu(e, basePaneMenu, "Master beside")} data-menu tabIndex={-1}>
+          <BasePreviewPane snapshot={snapshot} active={active} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Master beside's own menu: run or stop it, close it, every change since it. */
+function basePaneMenu(): MenuEntry[] {
+  const st = useBaseCompare.getState();
+  const run = useBranchRun.getState();
+  const on = !!run.base && run.sha === st.sha && !!run.phase && run.phase !== "failed";
+  return groups(
+    [on ? { type: "item", value: "base-stop", label: `Stop ${st.base}`, icon: <IconStop size={14} />, onSelect: stopBase } : { type: "item", value: "base-run", label: `Run ${st.base}`, icon: <IconPlay size={14} />, onSelect: runBase }],
+    [{ type: "item", value: "base-all", label: `All changes since ${st.base}`, icon: <IconDiff size={14} />, onSelect: later(allChangesSinceBase) }],
+    [{ type: "item", value: "base-close", label: `Close ${st.base}`, hint: keyHint("compareBase"), icon: <IconClose size={14} />, onSelect: () => setPreviewSide(false) }],
+  );
+}
+
+/** Master beside this branch: its commit in a copy of its own, its own dev server, following this branch's page. */
+function BasePreviewPane({ snapshot, active }: { snapshot: Snapshot; active: boolean }) {
+  const base = useBaseCompare((s) => s.base);
+  const sha = useBaseCompare((s) => s.sha);
+  const changes = useBaseCompare((s) => s.changes);
+  const path = useBaseCompare((s) => s.path);
+  const shown = useExplorer((s) => s.inspectedId ?? s.selectedId);
+  const index = useExplorer((s) => s.index);
+  const run = useBranchRun();
+  const mine = !!sha && run.sha === sha && run.rootDir === snapshot.rootDir;
+  const url = mine && run.phase === "running" ? run.url : undefined;
+  // what this branch changed that master has: outlined on master's page too
+  const marks = useMemo(() => new Map([...changes].filter(([, c]) => c === "changed").map(([id]) => [id, "changed" as const])), [changes]);
+  const [go, setGo] = useState<{ path: string; n: number }>();
+  if (path && path !== go?.path) setGo({ path, n: (go?.n ?? 0) + 1 });
+  const label = `${base} · ${sha?.slice(0, 7) ?? ""}`;
+  const empty = (
+    <div className="rae-base-preview__card">
+      {mine && run.phase === "failed" ? (
+        <>
+          <p>Couldn't run {base}: {run.error ?? run.line}</p>
+          <Button size="xs" variant="outline" onClick={runBase}>
+            <IconPlay size={12} /> Try again
+          </Button>
+        </>
+      ) : mine && run.phase ? (
+        <>
+          <p>
+            <Spinner size="xs" /> {run.phase === "cloning" ? `Copying ${base}` : run.phase === "installing" ? "Installing its dependencies" : "Starting its dev server"}…
+          </p>
+          {run.line && <p className="rae-base-preview__line">{run.line}</p>}
+        </>
+      ) : (
+        <>
+          <p>
+            Run {base} beside this branch: a copy of it (where this branch left it) gets its dependencies and its own dev server. Your checkout and your dev server aren&apos;t touched.
+          </p>
+          <Button size="xs" variant="solid" onClick={runBase}>
+            <IconPlay size={12} /> Run {base}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+  return (
+    <>
+      <ViewStrip label={`${base} beside`} views={false} tools={<ActionIconButton label={`Close ${base} (${keyHint("compareBase")})`} icon={<IconClose />} size="2xs" onClick={() => setPreviewSide(false)} />}>
+        <ViewTab icon={<IconDiff size={13} aria-hidden />}>{label}</ViewTab>
+      </ViewStrip>
+      <div className="rae-base-preview__body">
+        <EmbeddedPreview
+          snapshot={snapshot}
+          active={active}
+          embed={{ target: url, empty, label, index: index ?? undefined, onPick: selectInInspector, shown, changes: marks, goTo: go, storeKey: `${snapshot.rootDir}|base`, menu: basePaneMenu }}
+        />
+      </div>
+    </>
+  );
 }
 
 /**
@@ -171,6 +260,8 @@ export interface PreviewEmbed {
   storeKey: string;
   /** Menus open inside this (a dialog's). */
   container?: RefObject<HTMLElement | null>;
+  /** More for the page's right-click menu (master beside: stop it, close it). */
+  menu?: () => MenuEntry[];
 }
 
 /** A Live preview inside another window (see PreviewEmbed). */
@@ -187,6 +278,8 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   });
   const pick = (id: string) => pickRef.current(id);
   const isEmbed = !!embed;
+  const baseName = useBaseCompare((b) => b.base);
+  const baseSide = useBaseCompare((b) => b.previewSide);
   const storeIndex = useExplorer((s) => s.index);
   const index = embed ? embed.index : storeIndex;
   const runs = useScripts((s) => s.runs);
@@ -570,7 +663,8 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
     if (goTo && goTo.path !== path) go(goTo.path);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- each request once
   }, [goTo?.n]);
-  const onPath = embed?.onPath;
+  // (the main page's path: master beside follows it, lib/baseCompare.ts)
+  const onPath = embed ? embed.onPath : setPreviewPath;
   useEffect(() => {
     if (page.href) onPath?.(path);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the page moves
@@ -638,6 +732,16 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         <input className="rae-preview__path" aria-label="Path" title={embed ? target : undefined} key={path} defaultValue={path} disabled={!proxyUrl} onKeyDown={(e) => e.key === "Enter" && go(e.currentTarget.value.trim() || "/")} />
         </div>
         <span className="rae-preview__sep" />
+        {!embed && baseName && (
+          <ActionIconButton
+            label={baseSide ? `Close ${baseName} beside (${keyHint("compareBase")})` : `Compare with ${baseName}: run it beside this branch, on the same page (${keyHint("compareBase")})`}
+            icon={<IconSplit />}
+            size="2xs"
+            variant={baseSide ? "subtle" : "ghost"}
+            aria-pressed={baseSide}
+            onClick={() => setPreviewSide(!baseSide)}
+          />
+        )}
         <ActionIconButton
           label={inspect ? `Inspect (${INSPECT_KEY}): on — click a component to select it (then it turns off; ⌥-click picks any time)` : `Inspect (${INSPECT_KEY}): pick a component to see its details (or ⌥-click one any time)`}
           icon={<IconInspect />}
@@ -762,7 +866,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         container={embed?.container}
         onClose={() => setMenu(undefined)}
         title={menu?.id ? <ElementMenuTitle id={menu.id} /> : undefined}
-        entries={!menu ? [] : menu.id && embed ? [{ type: "item", value: "pick", label: "Show here", icon: <IconInspect size={14} />, onSelect: () => pick(menu.id!) }, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)] : menu.id ? previewMenu(menu.id, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)) : (screenshotMenu() as { entries: MenuEntry[] }).entries}
+        entries={!menu ? [] : groups(menu.id && embed ? [{ type: "item", value: "pick", label: "Show here", icon: <IconInspect size={14} />, onSelect: () => pick(menu.id!) }, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)] : menu.id ? previewMenu(menu.id, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)) : (screenshotMenu() as { entries: MenuEntry[] }).entries, embed?.menu?.())}
       />
       {active && shot && <ShotToast shot={shot} onClose={() => showShot(undefined)} onHold={() => clearTimeout(shotTimer.current)} />}
     </div>

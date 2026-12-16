@@ -61,6 +61,8 @@ export interface ThemeColors {
   issueMention?: string;
   /** @mentions of you, the "Mentions you" chip and the comments that mention you. */
   issueMentionYou?: string;
+  /** Optional too: the base branch (master) when comparing a change with it in place (chip, header). */
+  diffBase?: string;
   /**
    * Tests & coverage (the Tests workspace, the test bar, the gutter's run markers, the status item):
    * optional too; unset, tests keep the diff and quiet-text colours they always had (`testDefaults`).
@@ -87,17 +89,17 @@ export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
 export const TEST_COLOR_KEYS = ["testPassed", "testFailed", "testSkipped", "testRunning"] as const satisfies readonly (keyof ThemeColors)[];
 export type TestColorKey = (typeof TEST_COLOR_KEYS)[number];
 
-/** Every optional seed: a theme without one keeps that part's default look. */
-export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, ...TEST_COLOR_KEYS] as const;
+/** Every optional seed: the issue trackers', the Changes group's and the tests' (a theme without one keeps that part's default look). */
+export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...TEST_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
-export type ThemeColorGroup = "Interface" | "Code" | "Issue trackers" | "Tests & coverage";
+export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Issue trackers" | "Tests & coverage";
 
 /** The editor's groups, in order. */
-export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Issue trackers", "Tests & coverage"];
+export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Issue trackers", "Tests & coverage"];
 
-/** What each seed is called in the theme editor, in three groups. */
+/** What each seed is called in the theme editor, by group (THEME_COLOR_GROUPS). */
 export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
   { key: "background", label: "Panels", group: "Interface" },
   { key: "sidebar", label: "Toolbar & tab strips", group: "Interface" },
@@ -111,6 +113,7 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "string", label: "Strings & numbers", group: "Code" },
   { key: "punctuation", label: "Punctuation", group: "Code" },
   { key: "comment", label: "Comments", group: "Code" },
+  { key: "diffBase", label: "Base branch (master)", group: "Changes" },
   { key: "issueLink", label: "Link badges", group: "Issue trackers" },
   { key: "issueHeader", label: "Ticket header", group: "Issue trackers" },
   { key: "issueStatus", label: "Status badge", group: "Issue trackers" },
@@ -171,6 +174,11 @@ export function issueTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     out[`issue.${name}.subtle`] = mix(c.background, seed, dark ? 0.2 : 0.12);
     out[`issue.${name}.muted`] = mix(c.background, seed, dark ? 0.38 : 0.3);
   }
+  if (c.diffBase) {
+    out["diff.base.solid"] = c.diffBase;
+    out["diff.base.fg"] = ensureContrast(c.diffBase, c.background, 4.5, c.text);
+    out["diff.base.subtle"] = mix(c.background, c.diffBase, dark ? 0.2 : 0.12);
+  }
   return out;
 }
 
@@ -214,7 +222,7 @@ export function testTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<str
 
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact">): Record<OptionalColorKey, string> {
-  return { ...issueDefaults(theme), ...testDefaults(theme) };
+  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...testDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -548,7 +556,7 @@ export function parseThemeFile(text: string): { theme: AppTheme; filled: string[
   const base = baseFor(mode).colors;
   const filled = THEME_COLOR_KEYS.filter((k) => !solidHex(given[k]));
   const colors = Object.fromEntries(THEME_COLOR_KEYS.map((k) => [k, solidHex(given[k]) ?? base[k]])) as unknown as ThemeColors;
-  // issue and test colours are optional: kept when given, left to the defaults when not
+  // issue, base-branch and test colours are optional: kept when given, left to the defaults when not
   for (const k of OPTIONAL_COLOR_KEYS) {
     const hex = solidHex(given[k]);
     if (hex) colors[k] = hex;

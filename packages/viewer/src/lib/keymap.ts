@@ -53,6 +53,8 @@ const KEYS = {
   /** Tests (design §3): the file in Code / the picked row, run or debugged (App.tsx). */
   testRun: isMac ? "⌃⇧R" : "Ctrl+Shift+F10",
   testDebug: isMac ? "⌃⇧D" : "Ctrl+Shift+F9",
+  /** Compare the element shown with master, in the view you're in (lib/baseCompare.ts; ⌥⌘D hides the Dock on macOS). */
+  compareBase: `${ALT}${SHIFT}D`,
 } as const;
 export type KeyAction = keyof typeof KEYS;
 

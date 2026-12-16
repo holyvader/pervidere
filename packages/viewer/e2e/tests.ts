@@ -257,6 +257,11 @@ try {
     await shot("05-theme-tests");
     await dialog().getByRole("img", { name: "Tests sample" }).click({ button: "right" });
     check(has(await menuLabels(), "Reset Tests & coverage colours", "Copy"), "themes: the Tests sample's menu: Reset Tests & coverage colours │ Copy");
+    // the Changes group (main's base-branch seed) keeps its row and gets a sample with the same menus
+    await dialog().getByRole("img", { name: "Changes sample" }).click({ button: "right" });
+    check(has(await menuLabels(), "Reset Changes colours", "Copy"), "themes: the Changes sample's menu: Reset Changes colours │ Copy");
+    await dialog().locator('[aria-label="Base branch (master) colour"]').click({ button: "right", position: { x: 4, y: 8 } });
+    check(has(await menuLabels(), "Copy"), "themes: the Base branch row's menu: Copy");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
     await page.keyboard.press("Escape");

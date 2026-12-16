@@ -44,6 +44,7 @@
 .rae-theme-issue__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--chakra-colors-fg-muted); }
 .rae-theme-issue__row > span { display: inline-flex; align-items: center; gap: 4px; }
 /* the theme editor's Tests sample: real Tests rows and badges (tests.css) in a small frame */
+.rae-theme-changes { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
 .rae-theme-tests { margin-top: 10px; padding: 4px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
 .rae-theme-tests .rae-tests__row { padding-left: 10px; padding-right: 10px; }
 .rae-theme-tests .rae-tests__row:hover { background: none; }

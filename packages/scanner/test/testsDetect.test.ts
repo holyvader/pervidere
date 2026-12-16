@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { candidatePackages, commandOf, type DetectFs, detectPackages, packageOf } from "../src/testsDetect.ts";
+
+/* F1: runner detection "based on project setup", over an in-memory filesystem. */
+const R = "/p";
+function memFs(files: Record<string, string>): DetectFs {
+  const all = new Map(Object.entries(files).map(([k, v]) => [join(R, k), v]));
+  return {
+    read: (p) => all.get(p),
+    exists: (p) => all.has(p) || [...all.keys()].some((k) => k.startsWith(`${p}/`)),
+    list(dir) {
+      const out = new Map<string, boolean>();
+      for (const k of all.keys()) {
+        if (!k.startsWith(`${dir}/`)) continue;
+        const [name, ...rest] = k.slice(dir.length + 1).split("/");
+        out.set(name!, out.get(name!) || rest.length > 0);
+      }
+      return [...out].map(([name, d]) => ({ name, dir: d }));
+    },
+  };
+}
+const pj = (o: object) => JSON.stringify(o);
+const detect = (files: Record<string, string>, env: Record<string, string> = {}, hasImport?: (d: string, s: string) => boolean) => detectPackages(R, { fs: memFs(files), env, ...(hasImport ? { hasImport } : {}) }).packages;
+const vitestInstalled = (v = "3.2.4", at = "") => ({ [`${at}node_modules/vitest/package.json`]: pj({ version: v, bin: { vitest: "vitest.mjs" } }) });
+
+describe("F1 detection", () => {
+  test("vitest by config, installed: ready with its entry and evidence", () => {
+    const [p] = detect({ "package.json": pj({ devDependencies: { vitest: "^3" }, scripts: { test: "vitest run" } }), "vitest.config.ts": "export default {}", ...vitestInstalled() });
+    expect(p).toMatchObject({ dir: "", runner: "vitest", state: "ready", version: "3.2.4", entry: "/p/node_modules/vitest/vitest.mjs" });
+    expect(p!.evidence).toEqual(["vitest.config.ts", "devDependencies.vitest", "scripts.test: vitest run"]);
+    expect(p!.can).toEqual({ run: true, debug: true, coverage: true, branches: true, live: true });
+  });
+  test("vite.config with a test block counts as vitest", () => {
+    const [p] = detect({ "package.json": pj({}), "vite.config.ts": "export default { test: { globals: true } }", ...vitestInstalled() });
+    expect(p!.evidence).toEqual(["vite.config.ts (test block)"]);
+  });
+  test("vitest not installed: notInstalled with the sentence", () => {
+    const [p] = detect({ "package.json": pj({ devDependencies: { vitest: "^3" } }) });
+    expect(p).toMatchObject({ runner: "vitest", state: "notInstalled", why: "vitest isn't installed here. Run install." });
+    expect(p!.can.run).toBe(false);
+  });
+  test("vitest 2: unsupported", () => {
+    const [p] = detect({ "package.json": pj({ devDependencies: { vitest: "^2" } }), ...vitestInstalled("2.1.0") });
+    expect(p!.state).toBe("unsupported");
+  });
+  test("coverage provider missing: the exact install command for the package manager (AC4)", () => {
+    const [p] = detect({ "package.json": pj({ packageManager: "bun@1.2.0", devDependencies: { vitest: "^3" } }), ...vitestInstalled() });
+    expect(p!.coverageProvider).toEqual({ name: "@vitest/coverage-v8", installed: false, install: "bun add -D @vitest/coverage-v8@3.2.4" });
+    const [n] = detect({ "package.json": pj({ devDependencies: { vitest: "^3" } }), "vitest.config.ts": "coverage: { provider: 'istanbul' }", ...vitestInstalled() });
+    expect(n!.coverageProvider?.install).toBe("npm install -D @vitest/coverage-istanbul@3.2.4");
+  });
+  test("jest by the package.json key, a config, a script", () => {
+    const [p] = detect({ "package.json": pj({ jest: {}, devDependencies: { jest: "^29" }, scripts: { test: "cross-env CI=1 jest --ci" } }), "node_modules/jest/package.json": pj({ version: "29.7.0", bin: "./bin/jest.js" }) });
+    expect(p).toMatchObject({ runner: "jest", state: "ready", version: "29.7.0", notCarried: ["--ci"] });
+    expect(p!.evidence).toEqual(['package.json "jest"', "devDependencies.jest", "scripts.test: cross-env CI=1 jest --ci"]);
+    expect(p!.can.live).toBe(false);
+  });
+  test("a script's --config inside the package is carried; one outside is not (AC3)", () => {
+    const base = { "node_modules/jest/package.json": pj({ version: "29.7.0" }), "jest.unit.js": "" };
+    expect(detect({ ...base, "package.json": pj({ scripts: { test: "jest --config jest.unit.js" } }) })[0]!.config).toBe("jest.unit.js");
+    const out = detect({ ...base, "package.json": pj({ scripts: { test: "jest --config=../shared/jest.js" } }) })[0]!;
+    expect(out.config).toBeUndefined();
+    expect(out.notCarried).toEqual(["--config=../shared/jest.js"]);
+  });
+  test("CRA's react-scripts test: unsupported", () => {
+    const [p] = detect({ "package.json": pj({ scripts: { test: "react-scripts test" } }) });
+    expect(p).toMatchObject({ runner: "jest", state: "unsupported" });
+  });
+  test("bun: by script, by bunfig [test], by a bun:test import beside a bun.lock; debug is off", () => {
+    expect(detect({ "package.json": pj({ scripts: { test: "bun test" } }) })[0]).toMatchObject({ runner: "bun", state: "ready", can: { debug: false, branches: false } });
+    expect(detect({ "package.json": pj({}), "bunfig.toml": "[test]\npreload = []" })[0]!.evidence).toEqual(["bunfig.toml [test]"]);
+    expect(detect({ "package.json": pj({}), "bun.lock": "" }, {}, (_d, s) => s === "bun:test")[0]!.evidence).toEqual(["bun.lock + a test file imports bun:test"]);
+    expect(detect({ "package.json": pj({}) }, {}, (_d, s) => s === "bun:test")).toEqual([]);
+  });
+  test("node --test: listed, unsupported", () => {
+    expect(detect({ "package.json": pj({ scripts: { test: "node --test" } }) })[0]).toMatchObject({ runner: "node", state: "unsupported" });
+  });
+  test("vitest wins over jest when both have evidence", () => {
+    const [p] = detect({ "package.json": pj({ devDependencies: { vitest: "^3", jest: "^29" } }), ...vitestInstalled() });
+    expect(p!.runner).toBe("vitest");
+    expect(p!.evidence).toEqual(["devDependencies.vitest"]);
+  });
+  test("playwright and cypress: separate unsupported entries next to a unit runner", () => {
+    const ps = detect({ "package.json": pj({ devDependencies: { "@playwright/test": "1", cypress: "13", vitest: "^3" } }), "playwright.config.ts": "export default { testDir: './specs' }", ...vitestInstalled() });
+    expect(ps.map((p) => `${p.runner}:${p.state}`)).toEqual(["playwright:unsupported", "cypress:unsupported", "vitest:ready"]);
+    expect(ps[0]!.e2eDirs).toEqual(["specs"]);
+  });
+  test("the fake runner only with the flag, ahead of everything", () => {
+    const files = { "package.json": pj({ scripts: { test: "rae-fake" }, devDependencies: { vitest: "^3" } }), "rae-fake.json": "{}", ...vitestInstalled() };
+    expect(detect(files)[0]!.runner).toBe("vitest");
+    expect(detect(files, { RAE_FAKE_TESTS: "1" })[0]).toMatchObject({ runner: "fake", state: "ready", evidence: ["rae-fake.json", "scripts.test: rae-fake"] });
+  });
+  test("workspaces (array, {packages}, pnpm-workspace.yaml) and the walk without them", () => {
+    const pkgs = { "a/x/package.json": pj({ name: "x" }), "a/y/package.json": pj({}), "z/package.json": pj({}) };
+    expect(candidatePackages(memFs({ "package.json": pj({ workspaces: ["a/*"] }), ...pkgs }), R).dirs).toEqual(["/p", "/p/a/x", "/p/a/y"]);
+    expect(candidatePackages(memFs({ "package.json": pj({ workspaces: { packages: ["z"] } }), ...pkgs }), R).dirs).toEqual(["/p", "/p/z"]);
+    expect(candidatePackages(memFs({ "package.json": pj({}), "pnpm-workspace.yaml": "packages:\n  - 'a/**'\n  - '!a/y'\n", ...pkgs }), R).dirs).toEqual(["/p", "/p/a/x", "/p/a/y"]);
+    expect(candidatePackages(memFs({ "package.json": pj({}), ...pkgs, "node_modules/q/package.json": "{}" }), R).dirs).toEqual(["/p", "/p/a/x", "/p/a/y", "/p/z"]);
+  });
+  test("a runner installed only at the root of a monorepo is found from a package; never above the project", () => {
+    const ps = detect({ "package.json": pj({ workspaces: ["w"] }), "w/package.json": pj({ devDependencies: { vitest: "^3" } }), ...vitestInstalled() });
+    expect(ps[0]).toMatchObject({ dir: "w", state: "ready" });
+  });
+  test("commandOf drops wrappers", () => {
+    expect(commandOf("cross-env A=1 npx vitest run")).toEqual(["vitest", "run"]);
+    expect(commandOf("pnpm exec jest --ci")).toEqual(["jest", "--ci"]);
+    expect(commandOf("NODE_ENV=test bunx vitest")).toEqual(["vitest"]);
+  });
+  test("packageOf: the nearest unit package; a playwright file goes to its e2e entry", () => {
+    const ps = detect({ "package.json": pj({ workspaces: ["w"], devDependencies: { vitest: "^3", "@playwright/test": "1" } }), "w/package.json": pj({ devDependencies: { vitest: "^3" } }), ...vitestInstalled() });
+    expect(packageOf(ps, "w/a.test.ts")?.dir).toBe("w");
+    expect(packageOf(ps, "src/a.test.ts")?.runner).toBe("vitest");
+    expect(packageOf(ps, "e2e/login.spec.ts")?.runner).toBe("playwright");
+    expect(packageOf(ps, "src/b.spec.ts", () => "import { test } from '@playwright/test'")?.runner).toBe("playwright");
+  });
+});

@@ -4,17 +4,19 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import { saveCode } from "../lib/api.ts";
 import { useCodeEditor } from "../lib/codeEditor.ts";
 import { closeProject, switchTo, unsavedTexts, useClaudeTabStates, useOpenProjects, workspaceLabels } from "../lib/openProjects.ts";
-import { projectName } from "../lib/paths.ts";
+import { ensureProjectLabels, labelOf, notePackage, useLabels } from "../lib/projectLabels.ts";
 import { textHash } from "../lib/textHash.ts";
 import { useExplorer } from "../store.ts";
 import "./tabs.css";
 import { useWheelScrollX } from "../lib/wheelScroll.ts";
-import { groups } from "./menus/elementMenu.tsx";
-import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
 import { openMenu } from "./menus/menuHost.ts";
+import { tabMenuEntries, tabsToClose } from "./menus/projectMenu.tsx";
 
 
-/** Projects with a script running (A7: one GET per open project every 5 s, only while two or more are open). */
+/**
+ * Projects with a script running (A7: one GET per open project every 5 s, only while two or more are
+ * open). The same answer carries each one's package.json name and version: the tab labels follow it.
+ */
 function useScriptRoots(order: string[]): Set<string> {
   const [running, setRunning] = useState<Set<string>>(new Set());
   const key = order.join("\n");
@@ -25,7 +27,9 @@ function useScriptRoots(order: string[]): Set<string> {
       const on = new Set<string>();
       await Promise.all(
         order.map(async (root) => {
-          const r = await fetch(`/api/scripts?path=${encodeURIComponent(root)}`).then((x) => x.json() as Promise<{ runs?: { status: string }[] }>).catch(() => ({}) as { runs?: { status: string }[] });
+          const r = await fetch(`/api/scripts?path=${encodeURIComponent(root)}`).then((x) => x.json() as Promise<{ runs?: { status: string }[]; name?: string; version?: string; error?: string }>).catch(() => undefined);
+          if (!r) return;
+          if (!stop) notePackage(root, r);
           if (r.runs?.some((x) => x.status === "running")) on.add(root);
         }),
       );
@@ -56,6 +60,9 @@ export function ProjectTabs({ switcher }: { switcher: React.ReactNode }) {
   const dirty = useCodeEditor((s) => s.dirty);
   const claude = useClaudeTabStates((s) => s);
   const scripts = useScriptRoots(order);
+  const labelFor = useLabels();
+  // the open projects' names (package.json), read once each: a reload brings only the active one back
+  useEffect(() => ensureProjectLabels(order), [order]);
   const [closing, setClosing] = useState<string>();
   const strip = useRef<HTMLDivElement>(null);
   const [fade, setFade] = useState<string>();
@@ -122,7 +129,7 @@ export function ProjectTabs({ switcher }: { switcher: React.ReactNode }) {
           const unsaved = unsavedOf(root);
           const state = stateOf(root);
           const ws = workspaceLabels.of(root);
-          const name = ws ? ws.title : projectName(root);
+          const name = ws ? ws.title : labelFor(root);
           const label = `${ws ? `${ws.title}, thread of ${ws.project}` : name}${state ? `, ${STATE_WORDS[state]}` : ""}${unsaved.length ? ", unsaved changes" : ""}`;
           const tip = `${root}${unsaved.length ? `\nUnsaved: ${unsaved.map((f) => f.split("/").pop()).join(", ")}` : state ? `\n${STATE_WORDS[state]}` : ""}`;
           return (
@@ -133,6 +140,7 @@ export function ProjectTabs({ switcher }: { switcher: React.ReactNode }) {
                 aria-selected={selected}
                 aria-label={label}
                 tabIndex={selected ? 0 : -1}
+                data-menu
                 data-claude={state}
                 data-unsaved={unsaved.length ? "true" : undefined}
                 onClick={() => void switchTo(root)}
@@ -140,20 +148,7 @@ export function ProjectTabs({ switcher }: { switcher: React.ReactNode }) {
                 onAuxClick={(e) => e.button === 1 && askClose(root)}
                 onContextMenu={(e) => {
                   const i = order.indexOf(root);
-                  openMenu(
-                    e,
-                    groups(
-                      selected ? [] : [{ type: "item", value: "open", label: "Switch to it", onSelect: () => void switchTo(root) }],
-                      [
-                        { type: "item", value: "close", label: "Close", onSelect: () => askClose(root) },
-                        { type: "item", value: "close-others", label: "Close others", disabled: order.length < 2, onSelect: () => order.filter((r) => r !== root).forEach(askClose) },
-                        { type: "item", value: "close-right", label: "Close to the right", disabled: i === order.length - 1, onSelect: () => order.slice(i + 1).forEach(askClose) },
-                        { type: "item", value: "close-all", label: "Close all", onSelect: () => [...order].forEach(askClose) },
-                      ],
-                      [pathCopySubmenu(root, { root }), ...revealEntries(root)],
-                    ),
-                    name,
-                  );
+                  openMenu(e, tabMenuEntries(root, { selected, last: i === order.length - 1, count: order.length, switchTo: () => void switchTo(root), close: askClose, closeMany: (which) => tabsToClose(order, root, which).forEach(askClose) }), name);
                 }}
               >
                 <Box as="span" color="fg.subtle" display="inline-flex">
@@ -191,7 +186,7 @@ export function ProjectTabs({ switcher }: { switcher: React.ReactNode }) {
 function CloseConfirm({ root, files, onDone }: { root?: string; files: string[]; onDone: () => void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
-  const name = root ? projectName(root) : "";
+  const name = root ? labelOf(root) : "";
   const shown = useMemo(() => files.slice(0, 6), [files]);
   const saveAll = async () => {
     if (!root) return;

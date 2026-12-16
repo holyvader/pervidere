@@ -4,7 +4,7 @@ import { useExplorer } from "../store.ts";
 import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, keptHistory, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
 import { busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
-import { projectName } from "./paths.ts";
+import { labelOf } from "./projectLabels.ts";
 
 /*
  * Claude threads in the viewer (F2.2): each project's threads (GET /api/threads), which one the panel
@@ -401,7 +401,7 @@ useAgent.subscribe((s, p) => (s.running !== p.running || s.items !== p.items) &&
 workspaceLabels.of = (dir) => {
   const self = useThreads.getState().self[dir] ?? findSelf(useThreads.getState(), dir);
   const rec = self && useThreads.getState().byProject[self.rootDir]?.list.find((t) => t.id === self.id);
-  return rec ? { project: projectName(rec.rootDir), title: rec.title } : undefined;
+  return rec ? { project: labelOf(rec.rootDir), title: rec.title } : undefined;
 };
 
 if (typeof window !== "undefined")

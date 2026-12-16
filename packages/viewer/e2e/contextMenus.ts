@@ -74,10 +74,21 @@ await expectMenu("details panel (a section)", page.getByText("Render tree", { ex
 await expectMenu("diagram breadcrumb element", page.locator(".rae-crumbs button.rae-crumbs__seg"), ["Show details", "Copy"]);
 await expectMenu("diagram breadcrumb folder", page.locator(".rae-crumbs span.rae-crumbs__seg").nth(1), ["Copy"]);
 // project tabs (the strip shows once a project is open in it)
-if (await page.locator(".rae-ttab").count()) await expectMenu("project tab", page.locator(".rae-ttab"), ["Close", "Close others", "Copy"]);
+if (await page.locator(".rae-ttab").count()) await expectMenu("project tab", page.locator(".rae-ttab"), ["Close", "Close others", "Open package.json", "Copy"]);
 else console.log("· no project tab strip in this layout: skipped");
 // the project switcher in the title bar
-await expectMenu("project switcher", page.locator('[aria-haspopup="dialog"][aria-label^="Folder:"]'), ["Switch folder…", "Copy"]);
+await expectMenu("project switcher", page.locator('[aria-haspopup="dialog"][aria-label^="Folder:"]'), ["Switch folder…", "Open package.json", "Copy"]);
+// the switcher's list: the current project's row (named from its package.json), then Manage projects' rows (a dialog)
+await page.keyboard.press(process.platform === "darwin" ? "Meta+o" : "Control+o");
+const switcher = page.getByRole("dialog", { name: "Switch folder" });
+await switcher.waitFor({ timeout: 5000 }).catch(() => {});
+await expectMenu("folder switcher: current project", switcher.getByText("fixture-next-app", { exact: true }), ["Refresh", "Open package.json", "Copy"], { inDialog: true });
+await switcher.getByText("Manage projects…").click().catch(() => {});
+const manage = page.getByRole("dialog", { name: "Projects" });
+await manage.waitFor({ timeout: 5000 }).catch(() => {});
+await expectMenu("Manage projects row (in its dialog)", manage.locator("[data-menu]").filter({ hasText: "fixture-next-app" }), ["Select", "Open package.json", "Copy", "Remove…"], { inDialog: true });
+await page.keyboard.press("Escape");
+await page.waitForTimeout(300);
 // the Explorer's section header
 await expectMenu("Explorer section header", page.locator(".rae-xsection__head"), [/Collapse section|Expand section/]);
 // the bottom panel: its tabs, the Scripts list and output

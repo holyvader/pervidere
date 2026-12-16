@@ -216,6 +216,9 @@ e2e/writers.ts          parallel writers: a worktree per branch, merged back, th
 - Tests: test/contextMenus.test.ts (builders), e2e/contextMenus.ts (right-clicks each place against the smoke test's server).
 - ⇧F10 and the Menu key open the focused row's / tab's / editor caret's menu, else the selected diagram element's (lib/menuKey.ts: it dispatches a `contextmenu` event; mark a focusable target with `data-menu`).
 
+## Project names
+- A project is named by `lib/projectLabels.ts` wherever the app names it (project tabs, folder switcher + recent, Manage projects, palette, AI settings, New thread): package.json `name` + `version` unless 0.0.0 ("my-app 1.2.0"), else the folder name; the full path stays in tooltips. Use `useProjectLabel(root)` / `useLabels()` in components, `labelOf(root)` elsewhere, never `projectName()` for a project's display name (it's the folder; the file tree header and path breadcrumbs keep it). Read through `/api/scripts` (`name`, `version`), cached in `rae.projectLabels`, refreshed on project switch, on a root package.json change (watch.ts), by the tabs' 5 s scripts poll and once per session for recent folders. Project menus: `components/menus/projectMenu.tsx`.
+
 ## Details sidebar & filters
 - The details panel minimizes (header button "Minimize the details") to a strip (`DetailsStrip`: open button, the element's tile, its name written down the strip; a click anywhere opens it). `detailsOpen` in the store, kept as `rae.detailsOpen`. The file tree folds the same way (`Panel` collapse).
 - Components: one "Props" section (`ComponentProps`): each prop when known one by one, else the parameter's type (`props: ButtonProps`, linked), generics first. No "Output": a component returns an element. Other functions keep "Inputs & output".

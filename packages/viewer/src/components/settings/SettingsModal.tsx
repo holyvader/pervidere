@@ -24,6 +24,7 @@ import {
   useTextSize,
 } from "@rae/design-system";
 import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@rae/design-system/icons";
+import { labelOf } from "../../lib/projectLabels.ts";
 import { serverLogFile } from "../../lib/api.ts";
 import { openServerLog, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { Fragment, type ReactNode, useRef, useState } from "react";
@@ -256,9 +257,9 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             id: "ai-scope",
             section: "Claude" as const,
             label: "Settings for",
-            hint: scope === "user" ? "Every project, unless a project sets its own" : `Only ${aiRoot.split("/").pop()}: each field set here wins over yours`,
+            hint: scope === "user" ? "Every project, unless a project sets its own" : `Only ${labelOf(aiRoot)}: each field set here wins over yours`,
             keywords: "claude ai scope user project me",
-            control: <SegmentedControl label="Settings for" value={scope} onValueChange={(v) => setAiScope(v as AiScope)} options={[{ value: "user", label: "Me" }, { value: "project", label: `This project (${aiRoot.split("/").pop()})` }]} />,
+            control: <SegmentedControl label="Settings for" value={scope} onValueChange={(v) => setAiScope(v as AiScope)} options={[{ value: "user", label: "Me" }, { value: "project", label: `This project (${labelOf(aiRoot)})` }]} />,
           },
         ]
       : []),

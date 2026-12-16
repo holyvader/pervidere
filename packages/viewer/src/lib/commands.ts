@@ -1,6 +1,6 @@
 import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
-import { chooseRunToCompare, compareWithPrevious } from "./coverageCompareOpen.ts";
+import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
 import { runChangedTests } from "./testsChanged.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
@@ -57,6 +57,13 @@ export function testsCommands(): Command[] {
   ];
 }
 
+/** "Coverage: Keep this run as a baseline…": the shown run, while it isn't kept yet. */
+function keepCommand(): Command[] {
+  const run = shownRun();
+  if (!run || run.pinned) return [];
+  return [{ id: "coverage.keep", label: "Coverage: Keep this run as a baseline…", run: () => void import("../components/coverage/runName.ts").then((m) => m.askRunName(run)) }];
+}
+
 /** Coverage: … (F10, F12): Toggle always with a project; the others once a run is kept. */
 export function coverageCommands(): Command[] {
   if (!useExplorer.getState().snapshot) return [];
@@ -75,6 +82,8 @@ export function coverageCommands(): Command[] {
     { id: "coverage.splitCalls", label: "Coverage: Side by side with the Call tree", run: () => openCoverageSplit("calls") },
     // comparing two runs (F18)
     ...(any ? [{ id: "coverage.comparePrevious", label: "Coverage: Compare with the previous run", run: () => void compareWithPrevious() }, { id: "coverage.compareChoose", label: "Coverage: Compare runs…", run: chooseRunToCompare }] : []),
+    // a kept run is a baseline to compare with (F11 AC 7's dialog, in the app)
+    ...keepCommand(),
     ...(useChangedLines.getState().reason ? [] : [{ id: "tests.runChanged", label: "Tests: Run tests for my changes", run: () => void runChangedTests("run") }]),
   ];
 }

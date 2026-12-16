@@ -366,6 +366,16 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
   await closeWindow();
+  // "Coverage: Keep this run as a baseline…": the app's own name dialog
+  await page.keyboard.press("Control+Shift+P");
+  await page.keyboard.type("Coverage: Keep this run");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Enter");
+  const keepDlg = page.locator("[role=dialog]", { hasText: "Keep this run as a baseline" });
+  await keepDlg.waitFor({ timeout: 5000 }).catch(() => {});
+  check(await keepDlg.isVisible(), "the palette's Keep this run as a baseline… opens the name dialog");
+  await page.keyboard.press("Escape");
+  await keepDlg.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
   check((await ev<string>("C.getState().mode")) === lensBefore, "the lens mode never moved");
 
   check(errors.length === 0, `no console errors (${errors.slice(0, 3).join(" | ")})`);

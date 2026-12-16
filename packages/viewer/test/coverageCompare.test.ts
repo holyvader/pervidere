@@ -370,4 +370,17 @@ describe("menus (CLAUDE.md: a unit test for each new menu's entries)", () => {
     const none = compareWithEntries();
     expect(none.every((e) => e.type !== "item" || e.disabled)).toBe(true);
   });
+  test("the palette: Compare with the previous run · Compare runs… · Keep this run as a baseline… (not for a kept run)", async () => {
+    const { coverageCommands } = await import("../src/lib/commands.ts");
+    const ids = () => coverageCommands().map((c) => c.label).filter((l) => /Compare|Keep/.test(l));
+    const head = info("cov-b", 2000);
+    useExplorer.setState({ snapshot: snap });
+    useCoverage.setState({ summaries: { "packages/shop": { ...B, snapshot: head } }, snapshots: [head, info("cov-a", 1000)] });
+    expect(ids()).toEqual(["Coverage: Compare with the previous run", "Coverage: Compare runs…", "Coverage: Keep this run as a baseline…"]);
+    useCoverage.setState({ summaries: { "packages/shop": { ...B, snapshot: { ...head, pinned: "main" } } } });
+    expect(ids()).toEqual(["Coverage: Compare with the previous run", "Coverage: Compare runs…"]);
+    useCoverage.setState({ summaries: {}, snapshots: [] });
+    expect(ids()).toEqual([]);
+    useExplorer.setState({ snapshot: undefined });
+  });
 });

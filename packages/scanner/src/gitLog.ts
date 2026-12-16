@@ -396,11 +396,16 @@ export async function gitLog(path: string, q: LogQuery): Promise<GitLogPage | { 
       const hit = pages.get(key);
       if (hit) return await hit;
       const run = (async (): Promise<GitLogPage> => {
-        const out = await git(at.root, logArgs({ ...q, follow }, file, { skip: q.skip, max: q.limit + 1 }), file ? { GIT_LITERAL_PATHSPECS: "1" } : undefined, logTimeout);
-        const list = parseLog(out);
+        // --follow switches to the old name only when it *shows* the rename commit: with --skip past
+        // it, git keeps looking for the new name and finds nothing (code review B1). A followed file's
+        // history is read from the top and sliced (it's small, and cached by fp).
+        const skip = follow ? 0 : q.skip;
+        const drop = follow ? q.skip : 0;
+        const out = await git(at.root, logArgs({ ...q, follow }, file, { skip, max: drop + q.limit + 1 }), file ? { GIT_LITERAL_PATHSPECS: "1" } : undefined, logTimeout);
+        const list = parseLog(out).slice(drop);
         const commits = list.slice(0, q.limit);
         if (follow && file && commits.length) {
-          const names = parseFollowNames(await git(at.root, logArgs({ ...q, follow }, file, { skip: q.skip, max: q.limit, names: true }), { GIT_LITERAL_PATHSPECS: "1" }, logTimeout));
+          const names = parseFollowNames(await git(at.root, logArgs({ ...q, follow }, file, { skip, max: drop + q.limit, names: true }), { GIT_LITERAL_PATHSPECS: "1" }, logTimeout));
           for (const c of commits) {
             const name = names.get(c.sha);
             if (name && name !== file) c.path = toProject({ path: name, status: "modified", additions: 0, deletions: 0 } as FileChange, at.root, at.dir).path;
@@ -412,7 +417,10 @@ export async function gitLog(path: string, q: LogQuery): Promise<GitLogPage | { 
       run.catch(() => pages.delete(key));
       return await run;
     } catch (e) {
-      return { commits: [], more: false, fingerprint: "", filtered, error: why(e) };
+      const error = why(e);
+      // a ref of the filter that's gone (deleted, pruned): named, so the client can drop it (code review B3)
+      const gone = /bad revision '([^']+)'/.exec(error)?.[1];
+      return { commits: [], more: false, fingerprint: "", filtered, error, ...(gone && q.refs.includes(gone) ? { code: "bad_ref" as const, ref: gone } : {}) };
     }
   });
 }
@@ -445,8 +453,9 @@ export async function gitCommit(path: string, sha: string, against?: string): Pr
       parent
         ? changedFiles(at.root, parent, sha, { whitespace: true })
         : Promise.all([
-            git(at.root, ["show", "--no-color", "--format=", "-z", "-M", "--name-status", "--end-of-options", sha, "--"]),
-            git(at.root, ["show", "--no-color", "--format=", "-z", "-M", "--numstat", "--end-of-options", sha, "--"]),
+            // diff-tree --root: `git show` follows the user's log.showRoot (code review N8)
+            git(at.root, ["diff-tree", "--root", "--no-commit-id", "-r", "-z", "-M", "--name-status", "--end-of-options", sha, "--"]),
+            git(at.root, ["diff-tree", "--root", "--no-commit-id", "-r", "-z", "-M", "--numstat", "--end-of-options", sha, "--"]),
           ]).then(([n, c]) => parseChanges(n.replace(/^\0+/, ""), c.replace(/^\0+/, ""))),
       git(at.root, ["for-each-ref", "--count=22", `--contains=${sha}`, "--format=%(refname)", "refs/heads", "refs/remotes"]),
     ]);
@@ -477,19 +486,26 @@ async function describe(root: string, shas: string[]): Promise<Map<string, GitCo
   return new Map(parseLog(out).map((c) => [c.sha, c]));
 }
 
-/** What a typed text could be: a sha (prefix) candidate, a name candidate, both or neither (pure). */
-export function resolveCandidates(raw: string): { sha?: string; name?: string } | { error: string } {
+/** HEAD or a name, then `~N` / `^N` steps: a revision relative to it (code review N7). */
+const REL_REV = /^(.+?)((?:~\d{0,6}|\^[0-9]?)+)$/;
+/**
+ * What a typed text could be: a sha (prefix) candidate, a name candidate, a relative revision
+ * (HEAD, HEAD~2, main^), some of these or none (pure).
+ */
+export function resolveCandidates(raw: string): { sha?: string; name?: string; rev?: string } | { error: string } {
   const q = raw.trim();
   if (hasControlChar(raw)) return { error: "Invalid text" };
   if (!q || q.length > 250) return {};
-  return { ...(/^[0-9a-fA-F]{4,64}$/.test(q) ? { sha: q.toLowerCase() } : {}), ...(isBranchName(q) ? { name: q } : {}) };
+  const m = REL_REV.exec(q);
+  const rev = q === "HEAD" || (m && (m[1] === "HEAD" || isBranchName(m[1]!))) ? q : undefined;
+  return { ...(/^[0-9a-fA-F]{4,64}$/.test(q) ? { sha: q.toLowerCase() } : {}), ...(isBranchName(q) && q !== "HEAD" ? { name: q } : {}), ...(rev ? { rev } : {}) };
 }
 
 /** GET /api/git/resolve: at most 4 git processes (A2). */
 export async function gitResolve(path: string, raw: string): Promise<GitResolve | { status: 400; error: string }> {
   const c = resolveCandidates(raw);
   if ("error" in c) return { status: 400, error: c.error };
-  if (!c.sha && !c.name) return { matches: [] };
+  if (!c.sha && !c.name && !c.rev) return { matches: [] };
   if (!gitPath()) return { matches: [], error: GIT_MISSING };
   const at = await repoAt(path);
   if (!at) return { matches: [], error: "Not in a git repository" };
@@ -500,8 +516,9 @@ export async function gitResolve(path: string, raw: string): Promise<GitResolve 
       await Promise.all([
         (async () => {
           if (!c.sha) return;
-          // every object with the prefix, typed in one cat-file (A2c), commits kept
-          const objs = (await git(at.root, ["rev-parse", "--disambiguate=" + c.sha]).catch(() => "")).split("\n").filter((s) => SHA.test(s)).slice(0, 50);
+          // every object with the prefix, typed in one cat-file (A2c), commits kept; the cap is
+          // applied to commits, not before typing them (blobs crowd a short prefix: code review N7)
+          const objs = (await git(at.root, ["rev-parse", "--disambiguate=" + c.sha]).catch(() => "")).split("\n").filter((s) => SHA.test(s)).slice(0, 5000);
           if (!objs.length) return;
           const typed = await git(at.root, ["cat-file", "--batch-check=%(objectname) %(objecttype)"], undefined, 15_000, objs.join("\n") + "\n");
           const commitShas = typed
@@ -511,6 +528,11 @@ export async function gitResolve(path: string, raw: string): Promise<GitResolve 
             .map(([s]) => s!);
           if (commitShas.length > 1) ambiguous = true;
           for (const s of commitShas.slice(0, 20)) found.push({ kind: "commit", sha: s });
+        })(),
+        (async () => {
+          if (!c.rev) return;
+          const sha = (await git(at.root, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${c.rev}^{commit}`]).catch(() => "")).trim();
+          if (SHA.test(sha)) found.push({ kind: "commit", sha });
         })(),
         (async () => {
           if (!c.name) return;
@@ -557,6 +579,7 @@ export async function gitLocate(path: string, sha: string, q: LogQuery): Promise
 /**
  * GET /api/git/branch-flow (A20): `mergedBy` = the oldest first-parent commit of the base that has
  * the tip as an ancestor; `forkPoint` = merge-base(mergedBy^1, tip) when merged, else (base, tip).
+ * A tip that is itself on the base's first-parent line (fast-forwarded) is `inBase`, with neither.
  */
 export async function gitBranchFlow(path: string, ref: string, base?: string): Promise<GitBranchFlow> {
   if (!gitPath()) return { error: GIT_MISSING };
@@ -582,6 +605,9 @@ export async function gitBranchFlow(path: string, ref: string, base?: string): P
       let fork = "";
       if (merged) {
         const first = (await git(at.root, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${merged}^1`]).catch(() => "")).trim();
+        // the tip already on the base's first-parent line (fast-forwarded): the walk ended at the
+        // commit after it, which merged nothing (code review S2)
+        if (first && (await git(at.root, ["merge-base", "--is-ancestor", tip, first]).then(() => true, () => false))) return { base: baseName, inBase: true };
         fork = first ? (await git(at.root, ["merge-base", first, tip]).catch(() => "")).trim() : "";
       } else fork = (await git(at.root, ["merge-base", baseSha, tip]).catch(() => "")).trim();
       const d = await describe(at.root, [merged, fork].filter((s): s is string => !!s && SHA.test(s)));
@@ -624,7 +650,8 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
     if (!SHA.test(sha)) return bad("Not a commit sha");
     // gitApi imports this module (its re-export): loaded on use, no import cycle at start
     const { gitCommitRequests } = await import("./gitApi.ts");
-    return answer(await gitCommitRequests(path, sha));
+    // under the read-only guard as every read route (spec F1, code review N2)
+    return answer(await readOnlyGit("the commit's requests", () => gitCommitRequests(path, sha)));
   }
   if (sub === "/branch-flow") {
     const ref = sp.get("ref") ?? "";

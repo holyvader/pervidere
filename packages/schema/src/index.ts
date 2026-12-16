@@ -925,6 +925,9 @@ export interface GitLogPage {
   /** Not in a repository. */
   repo?: null;
   error?: string;
+  /** `bad_ref`: `ref`, one of the asked refs, doesn't exist (deleted, pruned); the client drops it from its filter. */
+  code?: "bad_ref";
+  ref?: string;
 }
 
 export interface GitRefBranch extends GitBranch {
@@ -1004,6 +1007,8 @@ export interface GitLocate {
 export interface GitBranchFlow {
   forkPoint?: GitCommit;
   mergedBy?: GitCommit;
+  /** The tip is on the base's first-parent line: it arrived by fast-forward (or was made there), no merge commit. */
+  inBase?: true;
   /** The base it was measured against (a name). */
   base?: string;
   error?: string;

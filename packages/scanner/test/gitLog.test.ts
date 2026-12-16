@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve } from "@rae/schema";
@@ -170,6 +170,47 @@ describe("refs and log against the fixture", () => {
     expect((await log({ file: ":(exclude)src" })).commits).toEqual([]);
     expect((await log({ file: "src/components", follow: "1" })).commits.length).toBeGreaterThan(2);
   });
+  test("F10 file history pages past a rename (--follow with paging, code review B1)", async () => {
+    const repo = join(tmp, "follow-pages");
+    mkdirSync(repo);
+    git(repo, "init", "-q", "-b", "main");
+    const commit = (m: string) => git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-am", m);
+    for (let i = 1; i <= 3; i++) {
+      writeFileSync(join(repo, "a.txt"), `${"line\n".repeat(20)}${i}\n`);
+      if (i === 1) git(repo, "add", "a.txt");
+      commit(`a${i}`);
+    }
+    git(repo, "mv", "a.txt", "b.txt");
+    commit("rename");
+    for (let i = 4; i <= 5; i++) {
+      writeFileSync(join(repo, "b.txt"), `${"line\n".repeat(20)}${i}\n`);
+      commit(`b${i}`);
+    }
+    const whole = (await log({ file: "b.txt", follow: "1" }, repo)).commits.map((c) => c.subject);
+    expect(whole).toEqual(["b5", "b4", "rename", "a3", "a2", "a1"]);
+    const got: [string, string | undefined][] = [];
+    for (let skip = 0; ; skip += 2) {
+      const p = (await call<GitLogPage>("/log", { file: "b.txt", follow: "1", limit: "2", skip: String(skip) }, repo)).body;
+      got.push(...p.commits.map((c): [string, string | undefined] => [c.subject, c.path]));
+      if (!p.more) break;
+      expect(skip).toBeLessThan(10);
+    }
+    expect(got).toEqual([
+      ["b5", undefined],
+      ["b4", undefined],
+      ["rename", undefined],
+      ["a3", "a.txt"],
+      ["a2", "a.txt"],
+      ["a1", "a.txt"],
+    ]);
+    // locate under the same query still finds a commit from before the rename
+    expect((await call<GitLocate>("/locate", { sha: git(repo, "rev-parse", "HEAD~5"), file: "b.txt", follow: "1" }, repo)).body).toEqual({ index: 5 });
+  });
+  test("a ref of the filter that's gone is named in the answer (code review B3)", async () => {
+    const p = await log({ ref: ["refs/heads/gone/x", "refs/heads/main"] });
+    expect([p.commits.length, p.code, p.ref]).toEqual([0, "bad_ref", "refs/heads/gone/x"]);
+    expect(p.error).toContain("bad revision");
+  });
   test("F1.6 hostile input answers 400 with no git process", async () => {
     const before = gitStats.calls;
     const cases: [string, Record<string, string | string[]>][] = [
@@ -249,6 +290,17 @@ describe("commit, resolve, locate, flow", () => {
     // A7: against must be a parent
     expect((await call("/commit", { sha: S.M1!, against: S.A! })).status).toBe(400);
   });
+  test("a root commit lists its files whatever log.showRoot says (code review N8)", async () => {
+    const repo = join(tmp, "showroot");
+    mkdirSync(repo);
+    git(repo, "init", "-q", "-b", "main");
+    git(repo, "config", "log.showRoot", "false");
+    writeFileSync(join(repo, "a.txt"), "a\n");
+    git(repo, "add", "a.txt");
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "first");
+    const d = (await call<GitCommitDetails>("/commit", { sha: git(repo, "rev-parse", "HEAD") }, repo)).body;
+    expect(d.files).toEqual([{ path: "a.txt", status: "added", additions: 1, deletions: 0 }]);
+  });
   test("files outside a sub-folder project are marked outside", async () => {
     const r = (await call<GitCommitDetails>("/commit", { sha: S.D! }, join(fx.root, "src"))).body;
     expect(r.files.find((f) => f.path === "components/Login.tsx")?.outside).toBeUndefined();
@@ -272,6 +324,12 @@ describe("commit, resolve, locate, flow", () => {
     expect((await res("feat")).matches).toEqual([]); // A2a: prefixes of names don't match
     expect((await res("nope")).matches).toEqual([]);
     expect((await res("ab")).matches).toEqual([]);
+    // HEAD and relative revisions, as IntelliJ's Go to takes them (code review N7)
+    expect((await res("HEAD")).matches.map((m) => m.commit.sha)).toEqual([git(fx.root, "rev-parse", "HEAD")]);
+    expect((await res("HEAD~1")).matches.map((m) => m.commit.sha)).toEqual([git(fx.root, "rev-parse", "HEAD~1")]);
+    expect((await res("feat/search^")).matches.map((m) => m.commit.sha)).toEqual([git(fx.root, "rev-parse", "feat/search^")]);
+    expect((await res("main~999")).matches).toEqual([]);
+    expect((await res("HEAD~1:README.md")).matches).toEqual([]);
   });
   test("F1.11 /locate", async () => {
     const whole = (await log()).commits.map((c) => c.sha);
@@ -290,6 +348,20 @@ describe("commit, resolve, locate, flow", () => {
     expect((await flow("refs/heads/exp/x")).mergedBy?.sha).toBe(S.M2);
     expect((await flow("refs/remotes/origin/release/1.0")).mergedBy?.sha).toBe(S.M2);
     expect((await flow("refs/heads/orphan/docs")).forkPoint).toBeUndefined();
+  });
+  test("A20 /branch-flow: a fast-forwarded branch has no merge commit (code review S2)", async () => {
+    const repo = join(tmp, "ff-flow");
+    mkdirSync(repo);
+    git(repo, "init", "-q", "-b", "main");
+    const commit = (m: string) => git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", m);
+    commit("A");
+    git(repo, "switch", "-q", "-c", "feat");
+    commit("B");
+    git(repo, "switch", "-q", "main");
+    git(repo, "merge", "-q", "--ff-only", "feat");
+    commit("C");
+    const f = (await call<GitBranchFlow>("/branch-flow", { ref: "refs/heads/feat" }, repo)).body;
+    expect({ merged: f.mergedBy?.subject, fork: f.forkPoint?.subject, inBase: f.inBase, base: f.base }).toEqual({ merged: undefined, fork: undefined, inBase: true, base: "main" });
   });
   test("F1.12 not a repo, no commit yet, no git, no path", async () => {
     const plain = join(tmp, "plain");

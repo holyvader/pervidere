@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { isTestFile, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
+import { isE2eRunner, isTestFile, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
 import { type Answer } from "./agentLibrary.ts";
 import { projectFiles } from "./codeNav.ts";
 import { fakeConfig, type FakePlanTest } from "./fakeTests.ts";
@@ -65,7 +65,10 @@ export async function testsInfo(root: string, env: Record<string, string | undef
   };
   const { packages, truncated: pTrunc } = detectPackages(root, { env, hasImport });
   const runnable = packages.filter((p) => p.runner !== "node");
-  const { files: testFiles, truncated: fTrunc } = discoverTests(root, files, (file, text) => packageOf(runnable, file, text)?.dir);
+  const { files: testFiles, truncated: fTrunc } = discoverTests(root, files, (file, text) => {
+    const p = packageOf(runnable, file, text);
+    return p && { dir: p.dir, e2e: isE2eRunner(p.runner) };
+  });
   const info: TestsInfo = {
     root,
     packages: packages.map(publicPackage),
@@ -118,14 +121,17 @@ export interface PlannedRun {
 export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMode, env: Record<string, string | undefined> = process.env): PlannedRun | Answer {
   if (!isObj(scope) || typeof scope.package !== "string") return fail(400, "scope.package is required");
   const s = scope as Partial<TestScope> & { package: string };
-  const pkg = k.packages.find((p) => p.dir === s.package);
+  // a folder may hold a unit runner and an e2e one (B1): the unit runner is the one that runs
+  const pkg = k.packages.find((p) => p.dir === s.package && !isE2eRunner(p.runner)) ?? k.packages.find((p) => p.dir === s.package);
   if (!pkg) return fail(400, "No such test package in this project");
+  const e2eWhy = k.packages.find((p) => p.dir === s.package && isE2eRunner(p.runner))?.why;
   if (pkg.state !== "ready" || !pkg.can.run) return fail(400, pkg.why ?? `${pkg.runner} can't be run from here`);
   if (mode === "debug" && !pkg.can.debug) return fail(400, pkg.runner === "bun" ? "Debugging bun tests isn't supported yet" : `${pkg.runner} can't be debugged from here`);
   if (mode === "coverage") return fail(400, "Coverage comes in a later version");
   if (s.files !== undefined && (!Array.isArray(s.files) || s.files.length > MAX_SCOPE)) return fail(400, `files: a list of at most ${MAX_SCOPE}`);
   if (s.tests !== undefined && (!Array.isArray(s.tests) || s.tests.length > MAX_SCOPE)) return fail(400, `tests: a list of at most ${MAX_SCOPE}`);
-  const mine = new Map(k.info.files.filter((f) => f.package === pkg.dir).map((f) => [f.file, f]));
+  const e2eFile = (f: string) => k.info.files.some((x) => x.file === f && x.package === pkg.dir && x.e2e);
+  const mine = new Map(k.info.files.filter((f) => f.package === pkg.dir && !!f.e2e === isE2eRunner(pkg.runner)).map((f) => [f.file, f]));
   const nodes = new Map<string, Walked & { file: TestFile }>();
   for (const f of mine.values()) for (const [id, w] of walk(f.nodes)) nodes.set(id, { ...w, file: f });
 
@@ -158,7 +164,7 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
     files = [];
     for (const f of s.files) {
       if (!relPathOk(root, f)) return fail(400, "files: relative paths inside the project");
-      if (!mine.has(f)) return fail(400, NOT_TEST);
+      if (!mine.has(f)) return fail(400, e2eFile(f) && e2eWhy ? e2eWhy : NOT_TEST);
       if (!files.includes(f)) files.push(f);
     }
     label = files.length === 1 ? base(files[0]!) : `${files.length} test files`;

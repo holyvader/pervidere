@@ -106,6 +106,9 @@ try {
   check(await row(`file:${P}/__tests__/Cart.spec.tsx`).isVisible(), "Cart.spec.tsx under __tests__ is listed");
   check(await row("pkg:packages/vt").innerText().then((t) => t.includes("isn't installed here")), "vitest not installed: its sentence");
   check(await row("pkg:packages/pw").innerText().then((t) => t.includes("End-to-end")), "playwright: listed, not run");
+  // B1: Playwright beside a unit runner in one package: two rows of their own, the unit one runs
+  check((await row("pkg:packages/mixed").count()) === 1 && (await row("pkg:packages/mixed#playwright").innerText()).includes("End-to-end"), "mixed package: a unit row and a Playwright row (unique keys)");
+  check(await row("file:packages/mixed/src/sum.test.ts").isVisible(), "mixed package: its unit test file is listed under the unit row");
   await shot("01-workspace");
 
   // run one file: price.test.ts (7 results, 1 failed)

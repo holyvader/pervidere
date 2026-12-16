@@ -3,8 +3,8 @@ import type { MenuEntry } from "@rae/design-system";
 import type { Snapshot } from "@rae/schema";
 import { type TestFile, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@rae/schema/tests";
 import { barMenu, chipMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
-import { applyEvents, useTests } from "../src/lib/tests.ts";
-import { ago, barMatch, barStatus, countLeaves, dur, fileShown, fileView, filterNodes, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
+import { applyEvents, canRunPackage, defaultPackage, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
+import { ago, barMatch, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 import { pickSideView } from "../src/lib/sideViews.ts";
 
@@ -209,5 +209,25 @@ describe("menus (CLAUDE.md: every surface)", () => {
     expect(runItem.disabled).toBe(true);
     expect(stop.disabled).toBe(false);
     expect(runItem.hint).toBeTruthy();
+  });
+});
+
+describe("a package with an e2e runner beside its unit runner (code review B1)", () => {
+  const e2eFile: TestFile = { file: "e2e/home.spec.ts", package: "", e2e: true, tests: 1, sources: [], nodes: [] };
+  const mixed: TestsInfo = { ...info, packages: [{ ...pkg, runner: "playwright", state: "unsupported", why: "End-to-end tests (Playwright) are listed, not run from here yet", can: { ...pkg.can, run: false, debug: false } }, pkg], files: [file, e2eFile] };
+  test("each entry has its own row key; files and the package of a file follow the entry", () => {
+    expect(mixed.packages.map(pkgRowKey)).toEqual(["pkg:#playwright", "pkg:"]);
+    expect(parsePkgKey("pkg:#playwright")).toEqual({ dir: "", e2e: true });
+    expect(parsePkgKey("pkg:packages/shop")).toEqual({ dir: "packages/shop", e2e: false });
+    expect(filesOf(mixed, mixed.packages[1]!).map((f) => f.file)).toEqual([F]);
+    expect(filesOf(mixed, mixed.packages[0]!).map((f) => f.file)).toEqual(["e2e/home.spec.ts"]);
+    expect(packageOfFile(mixed, file)?.runner).toBe("fake");
+    expect(packageOfFile(mixed, e2eFile)?.runner).toBe("playwright");
+  });
+  test("Run all / the default package means the unit runner", () => {
+    useTests.setState({ info: mixed, picked: "pkg:#playwright" });
+    expect(defaultPackage()).toBe("");
+    expect(canRunPackage("")).toBe(true);
+    useTests.setState({ info: undefined, picked: undefined });
   });
 });

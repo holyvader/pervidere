@@ -1,4 +1,4 @@
-import { isTestFile, mergeResults, type TestFile, type TestFileResult, type TestNode, type TestPackage, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@rae/schema/tests";
+import { isE2eRunner, isTestFile, mergeResults, type TestFile, type TestFileResult, type TestNode, type TestPackage, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@rae/schema/tests";
 
 /*
  * The Tests workspace's pure parts (no store, no DOM): statuses rolled up the tree, the summary line,
@@ -65,12 +65,21 @@ export function fileView(f: TestFile, c: RunCtx): { nodes: TestNode[]; status: S
   return { nodes, status: s === "notrun" && fileRunning(c, f.file) ? "running" : s };
 }
 
-/** Test files of a package, in path order. */
-export const filesOf = (info: TestsInfo | undefined, pkg: string) => (info?.files ?? []).filter((f) => f.package === pkg);
+/**
+ * Test files of a package entry, in path order. A folder may have a unit runner and an e2e one (two
+ * entries, one `dir`, B1): a dir alone means its unit runner's files.
+ */
+export const filesOf = (info: TestsInfo | undefined, pkg: string | Pick<TestPackage, "dir" | "runner">) => {
+  const dir = typeof pkg === "string" ? pkg : pkg.dir;
+  const e2e = typeof pkg !== "string" && isE2eRunner(pkg.runner);
+  return (info?.files ?? []).filter((f) => f.package === dir && !!f.e2e === e2e);
+};
+/** The package entry a test file belongs to (its unit runner, or the e2e entry for an e2e file). */
+export const packageOfFile = (info: TestsInfo | undefined, f: Pick<TestFile, "package" | "e2e">): TestPackage | undefined => info?.packages.find((p) => p.dir === f.package && isE2eRunner(p.runner) === !!f.e2e);
 
 /** Packages that hold test files or say why they can't run (a runner with no files and nothing to say is left out). */
 export function shownPackages(info: TestsInfo | undefined): TestPackage[] {
-  return (info?.packages ?? []).filter((p) => p.state !== "ready" || filesOf(info, p.dir).length > 0 || p.runner === "playwright" || p.runner === "cypress");
+  return (info?.packages ?? []).filter((p) => p.state !== "ready" || filesOf(info, p).length > 0 || isE2eRunner(p.runner));
 }
 
 export interface Counts {

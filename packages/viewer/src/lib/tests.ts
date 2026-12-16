@@ -1,11 +1,11 @@
-import type { TestFileResult, TestResult, TestRunEvent, TestRunMode, TestRunSummary, TestScope, TestsInfo, TestsState } from "@rae/schema/tests";
+import { isE2eRunner, type TestFileResult, type TestPackage, type TestResult, type TestRunEvent, type TestRunMode, type TestRunSummary, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { debugCommand, followDebugger, sendBreakpoints, setBreakpoint, shortSite, useDebugger } from "./debugger.ts";
 import { useCodeEditor } from "./codeEditor.ts";
-import type { Filter, RunCtx } from "./testsView.ts";
+import { type Filter, packageOfFile, type RunCtx } from "./testsView.ts";
 
 /*
  * The Tests workspace's state (F4): what the server detected and discovered (/api/tests), the stored
@@ -18,6 +18,12 @@ export type TestsTab = "result" | "output";
 /** A row of the tree: a package (`pkg:<dir>`), a file (`file:<path>`) or a test / suite (its id). */
 export type RowKey = string;
 export const pkgKey = (dir: string) => `pkg:${dir}`;
+/** A package entry's row: `pkg:<dir>` for the unit runner, `pkg:<dir>#playwright` for an e2e entry of the same folder (B1). */
+export const pkgRowKey = (p: Pick<TestPackage, "dir" | "runner">) => (isE2eRunner(p.runner) ? `pkg:${p.dir}#${p.runner}` : pkgKey(p.dir));
+export function parsePkgKey(key: string): { dir: string; e2e: boolean } {
+  const m = /^pkg:(.*?)(#(?:playwright|cypress))?$/.exec(key);
+  return { dir: m?.[1] ?? key.slice(4), e2e: !!m?.[2] };
+}
 export const fileKey = (file: string) => `file:${file}`;
 
 interface TestsStore extends RunCtx {
@@ -34,7 +40,7 @@ interface TestsStore extends RunCtx {
   tab: TestsTab;
   /** The run being started (the button's "Starting…" until the server answers). */
   starting?: TestRunMode;
-  /** The package whose setup popover is open (its dir). */
+  /** The package whose setup popover is open (its row key, `pkgRowKey`). */
   setupFor?: string;
 }
 
@@ -278,7 +284,8 @@ export function showTests(pick?: RowKey) {
     const file = pick.startsWith("file:") ? pick.slice(5) : pick.includes("::") ? pick.slice(0, pick.indexOf("::")) : undefined;
     const f = file ? useTests.getState().info?.files.find((x) => x.file === file) : undefined;
     if (f) {
-      delete folded[pkgKey(f.package)];
+      const owner = packageOfFile(useTests.getState().info, f);
+      delete folded[owner ? pkgRowKey(owner) : pkgKey(f.package)];
       if (!pick.startsWith("file:")) delete folded[fileKey(f.file)];
       setFolded(folded);
     }
@@ -344,10 +351,10 @@ export function defaultPackage(): string | undefined {
   const { info, picked } = useTests.getState();
   if (!info) return undefined;
   const ready = new Set(info.packages.filter((p) => p.state === "ready" && p.can.run).map((p) => p.dir));
-  const pickedPkg = picked?.startsWith("pkg:") ? picked.slice(4) : info.files.find((f) => picked === fileKey(f.file) || picked?.startsWith(`${f.file}::`))?.package;
+  const pickedPkg = picked?.startsWith("pkg:") ? parsePkgKey(picked).dir : info.files.find((f) => picked === fileKey(f.file) || picked?.startsWith(`${f.file}::`))?.package;
   if (pickedPkg !== undefined && ready.has(pickedPkg)) return pickedPkg;
   const count = new Map<string, number>();
-  for (const f of info.files) if (ready.has(f.package)) count.set(f.package, (count.get(f.package) ?? 0) + 1);
+  for (const f of info.files) if (ready.has(f.package) && !f.e2e) count.set(f.package, (count.get(f.package) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 export const canRunPackage = (dir: string) => !!useTests.getState().info?.packages.some((p) => p.dir === dir && p.state === "ready" && p.can.run);
@@ -386,7 +393,11 @@ export function runInContext(mode: "run" | "debug") {
   if (st.run?.status === "running") return void ex.notify("A run is in progress: Stop it in Tests");
   if (ex.pluginSpace?.view === "tests" && st.picked) {
     const p = st.picked;
-    if (p.startsWith("pkg:")) return void runAll(mode, p.slice(4));
+    if (p.startsWith("pkg:")) {
+      const { dir, e2e } = parsePkgKey(p);
+      if (e2e) return void ex.notify(st.info?.packages.find((x) => pkgRowKey(x) === p)?.why ?? "End-to-end tests are listed, not run from here yet");
+      return void runAll(mode, dir);
+    }
     if (p.startsWith("file:")) return void runFiles([p.slice(5)], mode);
     return void runNodes([p], mode);
   }

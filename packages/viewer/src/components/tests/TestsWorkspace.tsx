@@ -1,9 +1,9 @@
 import { ActionIconButton, EmptyState } from "@rae/design-system";
 import { IconAgent, IconCopy, IconDebug, IconOpen, IconPlay } from "@rae/design-system/icons";
-import type { TestError, TestFile, TestFrame, TestNode, TestResult } from "@rae/schema/tests";
+import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult } from "@rae/schema/tests";
 import { useEffect, useMemo, useState } from "react";
 import { fetchSource } from "../../lib/api.ts";
-import { canDebugPackage, pickRow, runAll, runFiles, runNodes, setTestsTab, type TestsTab, useRunCtx, useTests } from "../../lib/tests.ts";
+import { canDebugPackage, pickRow, pkgRowKey, runAll, runFiles, runNodes, setTestsTab, type TestsTab, useRunCtx, useTests } from "../../lib/tests.ts";
 import { crumbs, dur, fileView, filesOf, findNode, nodeStatus, type RunCtx, sideBySide, snippet, STATUS_WORD } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";
@@ -15,13 +15,16 @@ import { detailMenu, expectedMenu, failureText, frameMenu, openInCode, tabMenu }
 import "./tests.css";
 
 /** The picked row resolved: a package, a file, or a test / suite of a file. */
-function usePicked(): { pkg?: string; file?: TestFile; node?: TestNode } {
+function usePicked(): { pkg?: TestPackage; file?: TestFile; node?: TestNode } {
   const picked = useTests((s) => s.picked);
   const info = useTests((s) => s.info);
   const c = useRunCtx();
   return useMemo(() => {
     if (!picked || !info) return {};
-    if (picked.startsWith("pkg:")) return { pkg: picked.slice(4) };
+    if (picked.startsWith("pkg:")) {
+      const pkg = info.packages.find((p) => pkgRowKey(p) === picked);
+      return pkg ? { pkg } : {};
+    }
     if (picked.startsWith("file:")) {
       const file = info.files.find((f) => f.file === picked.slice(5));
       return file ? { file } : {};
@@ -87,11 +90,11 @@ function ResultPane() {
   const info = useTests((s) => s.info);
   if (node && file) return <NodeDetail file={file} node={node} c={c} />;
   if (file) return <FileDetail file={file} c={c} />;
-  if (pkg !== undefined) {
+  if (pkg) {
     const files = filesOf(info, pkg);
     return (
       <div className="rae-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu(undefined))}>
-        <div className="rae-testsws__title">{info?.packages.find((p) => p.dir === pkg)?.name ?? (pkg || "project")}</div>
+        <div className="rae-testsws__title">{pkg.name ?? (pkg.dir || "project")}</div>
         <TestTable rows={files.map((f) => ({ key: `file:${f.file}`, name: f.file, status: fileView(f, c).status, ms: c.fileResults[f.file]?.durationMs }))} />
       </div>
     );

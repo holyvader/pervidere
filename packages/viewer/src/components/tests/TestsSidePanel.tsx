@@ -2,8 +2,8 @@ import { ActionIconButton, PanelBar, Popover, SearchInput, TagChip } from "@rae/
 import { IconCollapseAll, IconDebug, IconPanelClose, IconPlay, IconRescan, IconStop } from "@rae/design-system/icons";
 import type { TestFile, TestNode, TestPackage } from "@rae/schema/tests";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
-import { defaultPackage, fileKey, loadTests, pickRow, pkgKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
-import { COVERAGE_READY, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
+import { defaultPackage, fileKey, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
+import { COVERAGE_READY, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
 import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
@@ -54,13 +54,13 @@ export function TestsSidePanel() {
   const counts = useMemo(() => countLeaves(allFiles, c), [allFiles, c]);
   const summary = useCalm(summaryLine(c.run, c, now, paused), busy);
   const anyFailed = counts.failed > 0 || Object.values(c.fileResults).some((f) => f.status === "failed" && f.errors?.length);
-  const setupPkg = setupFor !== undefined ? info?.packages.find((p) => p.dir === setupFor) : undefined;
+  const setupPkg = setupFor !== undefined ? info?.packages.find((p) => pkgRowKey(p) === setupFor) : undefined;
 
   // the visible rows, in order (keyboard moves through them)
   const rows: { key: string; level: number; el: React.ReactNode }[] = [];
   for (const p of packages) {
-    const key = pkgKey(p.dir);
-    const files = filesOf(info, p.dir);
+    const key = pkgRowKey(p);
+    const files = filesOf(info, p);
     const open = !folded[key];
     const shownFiles = files.map((f) => ({ f, fv: fileView(f, c) })).filter(({ f, fv }) => fileShown(fv, f.file, c, filter));
     if ((filter.text || filter.status) && !shownFiles.length && p.state === "ready") continue;
@@ -101,7 +101,7 @@ export function TestsSidePanel() {
       <PanelBar label="Tests">
         {/* the runner of the package Run all means; the others are in the tree (and their setup) */}
         {chip && (
-          <TagChip color="fg.muted" mono title={`${ready.map(runnerLabel).join(", ")}. Click for the setup.`} onClick={() => useTests.setState({ setupFor: chip.dir })} onContextMenu={(e) => openMenu(e, () => runnerMenu(chip))}>
+          <TagChip color="fg.muted" mono title={`${ready.map(runnerLabel).join(", ")}. Click for the setup.`} onClick={() => useTests.setState({ setupFor: pkgRowKey(chip) })} onContextMenu={(e) => openMenu(e, () => runnerMenu(chip))}>
             {runnerLabel(chip)}
             {ready.length > 1 ? ` +${ready.length - 1}` : ""}
           </TagChip>
@@ -194,7 +194,7 @@ function rowKeys(e: KeyboardEvent<HTMLElement>, key: string, act: { run: () => v
 }
 
 function PackageRow({ p, status, open, picked, count }: { p: TestPackage; status: Status; open: boolean; picked: boolean; count: number }) {
-  const key = pkgKey(p.dir);
+  const key = pkgRowKey(p);
   const name = p.name ?? (p.dir || "project");
   if (p.state !== "ready")
     return (
@@ -202,7 +202,7 @@ function PackageRow({ p, status, open, picked, count }: { p: TestPackage; status
         <span className="rae-tests__name">{name}</span>
         <span className="rae-tests__why">{p.why}</span>
         {p.state === "notInstalled" && (
-          <button type="button" className="rae-tests__link" onClick={(e) => (e.stopPropagation(), useTests.setState({ setupFor: p.dir }))}>
+          <button type="button" className="rae-tests__link" onClick={(e) => (e.stopPropagation(), useTests.setState({ setupFor: key }))}>
             Install
           </button>
         )}
@@ -274,7 +274,7 @@ function FileRow({ f, pkg, status, open, picked, stale, paused }: { f: TestFile;
 function NodeRow({ f, n, level, c, open, picked, stale, paused }: { f: TestFile; n: TestNode; level: number; c: RunCtx; open: boolean; picked: boolean; stale: boolean; paused: boolean }) {
   const status = nodeStatus(n, f.file, c);
   const r = c.results[n.id];
-  const pkg = useTests((s) => s.info?.packages.find((p) => p.dir === f.package));
+  const pkg = useTests((s) => packageOfFile(s.info, f));
   const label = `${n.title}, ${STATUS_WORD[status]}${r?.durationMs !== undefined ? `, ${dur(r.durationMs)}` : ""}`;
   return (
     <div

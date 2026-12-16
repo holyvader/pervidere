@@ -165,7 +165,7 @@ const caches: Map<string, Map<string, Cached>> = ((globalThis as { __raeTestsDis
  * Discovers the test files of `root` among `files` (project-relative). `packageOf(file, text)` names
  * each one's package dir (undefined: no runner, left out). Changed files only are parsed again.
  */
-export function discoverTests(root: string, files: readonly string[], packageOf: (file: string, text: () => string) => string | undefined): { files: TestFile[]; truncated: boolean } {
+export function discoverTests(root: string, files: readonly string[], packageOf: (file: string, text: () => string) => string | { dir: string; e2e?: boolean } | undefined): { files: TestFile[]; truncated: boolean } {
   const all = new Set(files);
   const tests = files.filter((f) => SCRIPT.test(f) && isTestFile(f) && !f.split("/").includes("node_modules")).sort();
   const cache: Map<string, Cached> = caches.get(root) ?? new Map<string, Cached>();
@@ -192,16 +192,18 @@ export function discoverTests(root: string, files: readonly string[], packageOf:
       hit = { stamp, mtimeMs, parsed: parseTestFile(file, text) };
       cache.set(file, hit);
     }
-    const pkg = packageOf(file, () => {
+    const owner = packageOf(file, () => {
       try {
         return (text ??= readFileSync(abs, "utf8"));
       } catch {
         return "";
       }
     });
-    if (pkg === undefined) continue;
+    if (owner === undefined) continue;
+    const pkg = typeof owner === "string" ? owner : owner.dir;
+    const e2e = typeof owner === "object" && !!owner.e2e;
     const sources = [...new Set(hit.parsed.specifiers.map((s) => resolveImport(file, s, all)).filter((s): s is string => !!s && !isTestFile(s)))];
-    out.push({ file, package: pkg, mtimeMs: hit.mtimeMs, tests: countTests(hit.parsed.nodes), nodes: hit.parsed.nodes, ...(hit.parsed.parseError ? { parseError: hit.parsed.parseError } : {}), sources });
+    out.push({ file, package: pkg, ...(e2e ? { e2e: true as const } : {}), mtimeMs: hit.mtimeMs, tests: countTests(hit.parsed.nodes), nodes: hit.parsed.nodes, ...(hit.parsed.parseError ? { parseError: hit.parsed.parseError } : {}), sources });
   }
   for (const k of cache.keys()) if (!keep.has(k)) cache.delete(k);
   return { files: out, truncated: tests.length > MAX_FILES };

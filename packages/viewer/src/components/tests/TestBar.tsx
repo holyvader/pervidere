@@ -3,7 +3,7 @@ import { IconDebug, IconPlay, IconStop, IconTests } from "@rae/design-system/ico
 import type { TestFile } from "@rae/schema/tests";
 import { useRef, useState } from "react";
 import { canDebugPackage, canRunPackage, fileKey, runFiles, showTests, stopTests, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
-import { barMatch, barStatus, COVERAGE_READY } from "../../lib/testsView.ts";
+import { barMatch, barStatus, COVERAGE_READY, packageOfFile } from "../../lib/testsView.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { barMenu, openInCode, popoverRowMenu } from "./testsMenu.tsx";
 import "./tests.css";
@@ -27,7 +27,7 @@ export function TestBar({ file }: { file: string }) {
   const tests: TestFile[] = m.kind === "test" ? [m.file] : m.tests;
   const sources = m.kind === "test" ? m.sources : [file];
   const files = tests.map((t) => t.file);
-  const pkg = info!.packages.find((p) => p.dir === tests[0]!.package);
+  const pkg = packageOfFile(info, tests[0]!);
   const running = c.run?.status === "running";
   const mine = running && c.run!.files.some((f) => files.includes(f));
   const status = barStatus(tests, c, now, mine ? paused : undefined);

@@ -9,7 +9,7 @@ import {
   clearTestResults,
   fileKey,
   loadTests,
-  pkgKey,
+  pkgRowKey,
   runAll,
   runFailed,
   runFiles,
@@ -122,7 +122,7 @@ export function packageMenu(p: TestPackage): MenuEntry[] {
 
 /** The setup popover's target (TestsSidePanel listens). */
 export function showSetup(p: TestPackage) {
-  useTests.setState({ setupFor: p.dir });
+  useTests.setState({ setupFor: pkgRowKey(p) });
 }
 
 /** The tree's empty area and the summary line. */
@@ -151,7 +151,7 @@ export function collapseAll() {
   const info = useTests.getState().info;
   if (!info) return;
   const folded: Record<string, true> = {};
-  for (const p of info.packages) folded[pkgKey(p.dir)] = true;
+  for (const p of info.packages) folded[pkgRowKey(p)] = true;
   for (const f of info.files) folded[fileKey(f.file)] = true;
   setFolded(folded);
 }

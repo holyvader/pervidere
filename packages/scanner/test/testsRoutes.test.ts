@@ -95,3 +95,24 @@ describe("info, state, run failed", () => {
     expect(after).toEqual({ runs: [], results: [], fileResults: [] } as never);
   });
 });
+
+describe("a package with Playwright beside its unit runner (code review B1)", () => {
+  const info = async () => (await testsRequest("", "GET", new URLSearchParams({ path: root, refresh: "1" }), "", undefined, ctx)).body as { packages: { dir: string; runner: string }[]; files: { file: string; package: string; e2e?: true }[] };
+  test("both entries are listed; test files say which one they belong to", async () => {
+    const i = await info();
+    expect(i.packages.filter((p) => p.dir === "packages/mixed").map((p) => p.runner)).toEqual(["playwright", "fake"]);
+    expect(i.files.find((f) => f.file === "packages/mixed/src/sum.test.ts")).toMatchObject({ package: "packages/mixed" });
+    expect(i.files.find((f) => f.file === "packages/mixed/src/sum.test.ts")!.e2e).toBeUndefined();
+    expect(i.files.find((f) => f.file === "packages/mixed/e2e/home.spec.ts")).toMatchObject({ package: "packages/mixed", e2e: true });
+  });
+  test("its unit tests run (the unit runner is picked); an e2e file says why it can't run", async () => {
+    const r = await run({ package: "packages/mixed" });
+    expect(r.status).toBe(200);
+    expect((r.body as { runner: string; files: string[] }).runner).toBe("fake");
+    expect((r.body as { files: string[] }).files).toEqual(["packages/mixed/src/sum.test.ts"]);
+    await new Promise((ok) => setTimeout(ok, 800));
+    await stopAllTestRuns(0);
+    const e2e = await run({ package: "packages/mixed", files: ["packages/mixed/e2e/home.spec.ts"] });
+    expect(e2e).toEqual({ status: 400, body: { error: "End-to-end tests (Playwright) are listed, not run from here yet" } });
+  });
+});

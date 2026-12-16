@@ -8,6 +8,8 @@ import type { PackageManager } from "./index.ts";
  */
 
 export type TestRunnerId = "vitest" | "jest" | "bun" | "node" | "playwright" | "cypress" | "fake";
+/** End-to-end runners: listed (an entry of their own beside a package's unit runner, same `dir`), not run. */
+export const isE2eRunner = (r: TestRunnerId) => r === "playwright" || r === "cypress";
 
 /** A package that has tests: its folder (relative to the project, "" = the root) and how they run. */
 export interface TestPackage {
@@ -51,6 +53,8 @@ export interface TestFile {
   file: string;
   /** Its package's dir. */
   package: string;
+  /** It belongs to the package's end-to-end entry (Playwright / Cypress), not its unit runner. */
+  e2e?: true;
   /** Tests in it (a template counts once). */
   tests: number;
   nodes: TestNode[];

@@ -104,6 +104,8 @@ describe("both servers answer /api/tests alike (A15)", () => {
       ["/api/tests/coverage/summary?path=$P&snapshot=cov-not-this-root", undefined, 400],
       ["/api/tests/coverage/files", json({ path: "$P", files: Array(201).fill("a.ts") }), 400],
       ["/api/tests/coverage/files", json({ path: "$P", files: ["packages/shop/src/price.ts"] }), 200],
+      ["/api/tests/coverage/files", json({ path: "$P", files: ["packages/shop/src/price.ts"], raw: 1 }), 400],
+      ["/api/tests/coverage/files", json({ path: "$P", files: ["packages/shop/src/price.ts"], raw: true }), 200],
       ["/api/tests/coverage/pin", json({ path: "$P", snapshot: "cov-nope-12345", name: "x" }), 400],
       ["/api/tests/coverage/delete", { method: "GET" }, 405],
       ["/api/tests/coverage/snapshots", json({ path: "$P" }), 405],

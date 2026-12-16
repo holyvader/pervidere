@@ -285,7 +285,7 @@ function snapshotFor(dataDir: string | undefined, root: string, file: string, id
  * line diff from the run's text), with the lines nothing could be placed on in `staleLines`; without
  * the run's text, every line is stale.
  */
-export function fileCoverage(dataDir: string | undefined, root: string, file: string, id?: string): FileCoverage | undefined {
+export function fileCoverage(dataDir: string | undefined, root: string, file: string, id?: string, raw = false): FileCoverage | undefined {
   const info = snapshotFor(dataDir, root, file, id);
   if (!info) return undefined;
   const s = loadCoverage(dataDir, root, info.id);
@@ -293,6 +293,8 @@ export function fileCoverage(dataDir: string | undefined, root: string, file: st
   if (!s || !data) return undefined;
   const runText = s.texts?.[file];
   const stale = !data.hash || data.hash !== hashOf(join(root, file));
+  // F18: a run as it was (its ranges on its own text, the text when kept), for comparing two runs
+  if (raw) return { snapshot: info.id, data, stale, raw: true, ...(runText !== undefined ? { text: toLf(runText) } : {}) };
   if (!stale) return { snapshot: info.id, data, stale, ...(runText !== undefined ? { text: toLf(runText) } : {}) };
   const now = readCappedFile(join(root, file), TEXT_MAX * 4);
   if (now === null) return { snapshot: info.id, data: placeCoverage(data, undefined, "").data, stale, staleLines: [] };
@@ -314,7 +316,7 @@ export function coverageSummary(dataDir: string | undefined, root: string, id: s
   if (!s) return undefined;
   const files: CoverageSummaryRow[] = s.files.map((d) => {
     const stale = !d.hash || d.hash !== hashOf(join(root, d.file));
-    return { file: d.file, ...summaryOf(d), missing: missingOfData(d), ...(stale ? { stale: true as const } : {}) };
+    return { file: d.file, ...summaryOf(d), missing: missingOfData(d), ...(d.hash ? { hash: d.hash } : {}), ...(stale ? { stale: true as const } : {}) };
   });
   return { snapshot: s.info, files };
 }

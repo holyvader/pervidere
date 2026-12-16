@@ -162,6 +162,17 @@ describe("the store (F11 AC 1, A37)", () => {
     // the summary's numbers stay the run's, marked from before your edits
     expect(coverageSummary(data, sroot, listCoverage(data, sroot)[0]!.id)!.files[0]).toMatchObject({ stale: true, statements: { total: 2, covered: 1 } });
   });
+  test("raw (F18): the run's own ranges and text, not placed on the file now; the summary row carries the hash", () => {
+    deleteCoverage(data, sroot, "all");
+    writeFileSync(join(sroot, "p/b.ts"), `// a note\n${two}`);
+    const info0 = saveCoverage(data, sroot, info(), [twoData], { "p/b.ts": two });
+    const fc = fileCoverage(data, sroot, "p/b.ts", undefined, true)!;
+    expect([fc.raw, fc.stale, fc.text, fc.staleLines, fc.data.s.map((x) => x.at[0])]).toEqual([true, true, two, undefined, [1, 2]]);
+    expect(coverageSummary(data, sroot, info0.id)!.files[0]!.hash).toBe(sha(two));
+    const bare = saveCoverage(data, sroot, info("p", 9), [twoData], {});
+    const none = fileCoverage(data, sroot, "p/b.ts", bare.id, true)!;
+    expect([none.raw, none.text, none.data.s.length]).toEqual([true, undefined, 2]);
+  });
   test("a stale file without the run's text: nothing placed, every line with text stale (B1)", () => {
     deleteCoverage(data, sroot, "all");
     writeFileSync(join(sroot, "p/b.ts"), `// a note\n${two}`);
@@ -336,6 +347,9 @@ describe("coverage routes' gates (F11 AC 8)", () => {
     const ok = await post("/coverage/files", { files: ["packages/shop/src/price.ts", "packages/shop/src/lonely.ts"] });
     expect(ok.status).toBe(200);
     expect((ok.body as FileCoverage[]).map((f) => f.data.file)).toEqual(["packages/shop/src/price.ts"]);
+    expect((await post("/coverage/files", { files: ["packages/shop/src/price.ts"], raw: "yes" })).status).toBe(400);
+    const raw = await post("/coverage/files", { files: ["packages/shop/src/price.ts"], raw: true });
+    expect((raw.body as FileCoverage[]).map((f) => [f.data.file, f.raw])).toEqual([["packages/shop/src/price.ts", true]]);
   });
   test("pin: a 41-character name 400, a control character 400, null unpins; delete", async () => {
     const id = listCoverage(dataDir, root)[0]!.id;

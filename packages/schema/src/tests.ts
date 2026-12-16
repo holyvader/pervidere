@@ -57,6 +57,8 @@ export interface TestFile {
   parseError?: string;
   /** Project files it imports with a relative specifier (F2): what import links come from. */
   sources: string[];
+  /** When it was last written (D13: results older than this are "Edited since this run"). */
+  mtimeMs?: number;
 }
 
 export type TestStatus = "passed" | "failed" | "skipped" | "todo";
@@ -166,3 +168,36 @@ export const isTestFile = (path: string) => TEST_FILE.test(path);
 
 /** A TestNode id from its file and titles (A26: joined by \u0000, never " > "). */
 export const testId = (file: string, titles: readonly string[]) => `${file}::${titles.join("\u0000")}`;
+
+/** A template title as a regex (placeholders `%s %d %i %f %j %o %# %%`, `$name` and `${expr}` → `.*`). */
+export function templateRe(title: string): string {
+  return title
+    .split(/(%[sdifjo#%]|\$\{[^}]*\}|\$[\w.]+)/)
+    .map((part, i) => (i % 2 ? ".*" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+    .join("");
+}
+
+/**
+ * Results merged into the static tree (F2): a result matching a static node updates it; one matching
+ * a template becomes its child (`found: "run"`); anything else is added under its suite. Returns a new tree.
+ */
+export function mergeResults(file: string, nodes: readonly TestNode[], results: readonly Pick<TestResult, "titles" | "id">[]): TestNode[] {
+  const clone = (n: TestNode): TestNode => ({ ...n, ...(n.children ? { children: n.children.map(clone) } : {}) });
+  const tree = nodes.map(clone);
+  const byId = new Map<string, TestNode>();
+  const walk = (list: TestNode[]) => list.forEach((n) => (byId.set(n.id, n), n.children && walk(n.children)));
+  walk(tree);
+  for (const r of results) {
+    if (byId.has(testId(file, r.titles)) || byId.has(r.id)) continue;
+    const parentTitles = r.titles.slice(0, -1);
+    const parent = parentTitles.length ? byId.get(testId(file, parentTitles)) : undefined;
+    const siblings = parent ? (parent.children ??= []) : tree;
+    const last = r.titles.at(-1)!;
+    const template = siblings.find((s) => s.template && s.kind === "test" && new RegExp(`^${templateRe(s.title)}$`).test(last));
+    const node: TestNode = { id: testId(file, r.titles), kind: "test", title: last, titles: [...r.titles], found: "run" };
+    if (template) (template.children ??= []).push(node);
+    else siblings.push(node);
+    byId.set(node.id, node);
+  }
+  return tree;
+}

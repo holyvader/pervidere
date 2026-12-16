@@ -74,7 +74,7 @@ describe("gates", () => {
 describe("info, state, run failed", () => {
   test("GET: packages without absolute paths, files with trees, links, the fake flag", async () => {
     const r = await testsRequest("", "GET", new URLSearchParams({ path: root }), "", undefined, ctx);
-    const info = r.body as { fake?: true; packages: Record<string, unknown>[]; links: Record<string, { test: string }[]> };
+    const info = r.body as { fake?: true; packages: Record<string, unknown>[]; links: Record<string, { test: string; by: string }[]> };
     expect(info.fake).toBe(true);
     expect(JSON.stringify(info.packages)).not.toContain(tmp);
     expect(info.links["packages/shop/src/price.ts"]).toEqual([{ test: "packages/shop/src/price.test.ts", by: "name" }]);

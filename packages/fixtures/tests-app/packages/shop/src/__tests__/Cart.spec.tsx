@@ -3,6 +3,6 @@ import { Cart } from "../Cart";
 it("renders the items", () => {
   expect(Cart({ items: ["a"] })).toBeTruthy();
 });
-it("waits for the slow api [slow:1500]", async () => {
+it("waits for the slow api [slow:4000]", async () => {
   expect(Cart({ items: [] })).toBeTruthy();
 });

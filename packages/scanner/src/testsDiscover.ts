@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseSync } from "oxc-parser";
-import { isTestFile, type TestFile, type TestLink, type TestNode, type TestResult, testId } from "@rae/schema/tests";
+import { isTestFile, type TestFile, type TestLink, type TestNode, testId } from "@rae/schema/tests";
 
 /*
  * Test discovery (F2) and source ↔ test matching (F5). Test files come from the project's files
@@ -156,6 +156,7 @@ export function resolveImport(from: string, specifier: string, files: ReadonlySe
 
 interface Cached {
   stamp: string;
+  mtimeMs: number;
   parsed: ReturnType<typeof parseTestFile>;
 }
 const caches: Map<string, Map<string, Cached>> = ((globalThis as { __raeTestsDiscover?: Map<string, Map<string, Cached>> }).__raeTestsDiscover ??= new Map());
@@ -174,10 +175,12 @@ export function discoverTests(root: string, files: readonly string[], packageOf:
   for (const file of tests.slice(0, MAX_FILES)) {
     const abs = join(root, file);
     let stamp: string;
+    let mtimeMs: number;
     try {
       const st = statSync(abs);
       if (!st.isFile() || st.size > 2_000_000) continue;
       stamp = `${st.mtimeMs}-${st.size}`;
+      mtimeMs = Math.round(st.mtimeMs);
     } catch {
       continue;
     }
@@ -186,7 +189,7 @@ export function discoverTests(root: string, files: readonly string[], packageOf:
     let text: string | undefined;
     if (!hit || hit.stamp !== stamp) {
       text = readFileSync(abs, "utf8");
-      hit = { stamp, parsed: parseTestFile(file, text) };
+      hit = { stamp, mtimeMs, parsed: parseTestFile(file, text) };
       cache.set(file, hit);
     }
     const pkg = packageOf(file, () => {
@@ -198,7 +201,7 @@ export function discoverTests(root: string, files: readonly string[], packageOf:
     });
     if (pkg === undefined) continue;
     const sources = [...new Set(hit.parsed.specifiers.map((s) => resolveImport(file, s, all)).filter((s): s is string => !!s && !isTestFile(s)))];
-    out.push({ file, package: pkg, tests: countTests(hit.parsed.nodes), nodes: hit.parsed.nodes, ...(hit.parsed.parseError ? { parseError: hit.parsed.parseError } : {}), sources });
+    out.push({ file, package: pkg, mtimeMs: hit.mtimeMs, tests: countTests(hit.parsed.nodes), nodes: hit.parsed.nodes, ...(hit.parsed.parseError ? { parseError: hit.parsed.parseError } : {}), sources });
   }
   for (const k of cache.keys()) if (!keep.has(k)) cache.delete(k);
   return { files: out, truncated: tests.length > MAX_FILES };
@@ -268,35 +271,4 @@ export function linkTests(testFiles: readonly TestFile[], allFiles: readonly str
   return links;
 }
 
-/** A template title as a regex (placeholders `%s %d %i %f %j %o %# %%`, `$name` and `${expr}` → `.*`). */
-export function templateRe(title: string): string {
-  return title
-    .split(/(%[sdifjo#%]|\$\{[^}]*\}|\$[\w.]+)/)
-    .map((part, i) => (i % 2 ? ".*" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
-    .join("");
-}
-
-/**
- * Results merged into the static tree (F2): a result matching a static node updates it; one matching
- * a template becomes its child (`found: "run"`); anything else is added under its suite. Returns a new tree.
- */
-export function mergeResults(file: string, nodes: readonly TestNode[], results: readonly Pick<TestResult, "titles" | "id">[]): TestNode[] {
-  const clone = (n: TestNode): TestNode => ({ ...n, ...(n.children ? { children: n.children.map(clone) } : {}) });
-  const tree = nodes.map(clone);
-  const byId = new Map<string, TestNode>();
-  const walk = (list: TestNode[]) => list.forEach((n) => (byId.set(n.id, n), n.children && walk(n.children)));
-  walk(tree);
-  for (const r of results) {
-    if (byId.has(testId(file, r.titles)) || byId.has(r.id)) continue;
-    const parentTitles = r.titles.slice(0, -1);
-    const parent = parentTitles.length ? byId.get(testId(file, parentTitles)) : undefined;
-    const siblings = parent ? (parent.children ??= []) : tree;
-    const last = r.titles.at(-1)!;
-    const template = siblings.find((s) => s.template && s.kind === "test" && new RegExp(`^${templateRe(s.title)}$`).test(last));
-    const node: TestNode = { id: testId(file, r.titles), kind: "test", title: last, titles: [...r.titles], found: "run" };
-    if (template) (template.children ??= []).push(node);
-    else siblings.push(node);
-    byId.set(node.id, node);
-  }
-  return tree;
-}
+export { mergeResults, templateRe } from "@rae/schema/tests";

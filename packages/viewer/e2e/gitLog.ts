@@ -717,6 +717,87 @@ try {
   await row(newSha).waitFor({ timeout: 15000 });
   check((await gl<string[]>("s.selected")).join() === fx.shas.D, "F3.7 the new commit shows after focus; the selection stays");
 
+  // ── F11 safe writes (new branch at a commit, switch branch: always confirmed) ──
+  {
+    const headWas = gitIn("rev-parse", "HEAD");
+    const statusWas = gitIn("status", "--porcelain=v2");
+    const posts = () => count(/^POST \/api\/git\/(branch-at|switch)\b/);
+    const writeDialog = (kind: string) => page.getByRole("dialog").filter({ has: page.locator(`[data-git-write="${kind}"]`) });
+    const openNew = async () => {
+      await row(fx.shas.D!).click({ button: "right" });
+      await page.getByRole("menuitem", { name: /^New branch from here…/ }).click();
+      await writeDialog("new").waitFor({ timeout: 5000 });
+    };
+    await row(fx.shas.D!).click({ button: "right" });
+    check(has(await menuItems(), /^New branch from here…/), "F11 the commit row's menu: Git actions ▸ New branch from here…");
+    await openNew();
+    const nb = writeDialog("new");
+    check((await nb.innerText()).includes(`From ${fx.shas.D!.slice(0, 7)} Validate the login form`), "F11 the New branch dialog says From <sha> <subject>");
+    const nameIn = nb.locator("[data-new-branch-name]");
+    const okNew = nb.locator("[data-git-write-ok]");
+    await nameIn.fill("a b");
+    check((await nb.innerText()).includes("Spaces aren't allowed") && (await okNew.isDisabled()), "F11.2 a name with a space: the reason shown, Create disabled");
+    await nameIn.fill("feat/login");
+    check((await nb.innerText()).includes("That name is taken") && (await okNew.isDisabled()), "F11.2 a taken name: That name is taken");
+    // the dialog's own right-click menu, rendered inside the dialog
+    await nb.locator('[data-git-write="new"]').click({ button: "right", position: { x: 4, y: 4 } });
+    await page.getByRole("menu").first().waitFor({ timeout: 3000 });
+    const inDialog = await page.evaluate(() => !!document.querySelector("[role=dialog] [role=menu]"));
+    const dItems = await menuItems();
+    check(inDialog && has(dItems, /^Create branch/) && has(dItems, /^Cancel/) && has(dItems, /^Copy/), `F11 the dialog's menu renders in the dialog (${dItems.join(" / ")})`);
+    // F11.11 Esc cancels: nothing sent, focus back in the panel
+    if (!(await nb.count())) await openNew();
+    await nameIn.focus();
+    await page.keyboard.press("Escape");
+    await nb.waitFor({ state: "detached", timeout: 5000 });
+    await page.waitForTimeout(100);
+    check(posts() === 0 && (await page.evaluate(() => !!document.activeElement?.closest(".rae-gitlog"))), "F11.11 Esc cancels: nothing sent, focus back in the panel");
+    // F11.1 create try/x at D without switching
+    await openNew();
+    await writeDialog("new").locator("[data-new-branch-name]").fill("try/x");
+    await writeDialog("new").locator("[data-git-write-ok]").click();
+    await writeDialog("new").waitFor({ state: "detached", timeout: 10000 });
+    await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs?.local.some((b: any) => b.name === "try/x"), null, { timeout: 10000 });
+    await brow("try/x").waitFor({ timeout: 10000 });
+    check(gitIn("rev-parse", "refs/heads/try/x") === fx.shas.D && gitIn("rev-parse", "HEAD") === headWas && gitIn("status", "--porcelain=v2") === statusWas && gitIn("symbolic-ref", "--short", "HEAD") === "main", "F11.1 try/x = D; HEAD, branch and status unchanged; the branch is in the pane");
+
+    // F11.5 / A21 a switch with a modified file: refused in the dialog
+    const readme = join(fx.root, "README.md");
+    const was = readFileSync(readme, "utf8");
+    appendFileSync(readme, "\nedited\n");
+    await brow("fix/typo").click({ button: "right" });
+    const sItems = await menuItems(false);
+    check(has(sItems, /^Switch to this branch…/) && has(sItems, /^New branch from here…/), "F11 a local branch row's menu: Switch to this branch… · New branch from here…");
+    await page.getByRole("menuitem", { name: /^Switch to this branch…/ }).click();
+    const sw = writeDialog("switch");
+    await sw.locator('[data-refusal="dirty"]').waitFor({ timeout: 10000 });
+    check((await sw.innerText()).includes("There are uncommitted changes: commit or stash them first.") && (await sw.innerText()).includes("README.md") && (await sw.locator("[data-git-write-ok]").isDisabled()), "F11.5 dirty: the refusal lists README.md and Switch is disabled");
+    await sw.locator("[data-switch-from-to]").click({ button: "right" });
+    check(has(await menuItems(), /^Switch/), "F11 the Switch dialog's menu");
+    await page.keyboard.press("Escape");
+    await sw.waitFor({ state: "detached", timeout: 5000 });
+    writeFileSync(readme, was);
+    check(posts() === 1 && gitIn("symbolic-ref", "--short", "HEAD") === "main", "F11.5 nothing switched");
+
+    // F11.4 a clean switch: from → to, the count, then HEAD and the markers follow
+    const differ = gitIn("diff", "--name-only", "--no-renames", "HEAD", "fix/typo").split("\n").filter(Boolean).length;
+    await brow("fix/typo").click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Switch to this branch…/ }).click();
+    await sw.locator("[data-switch-files]", { hasText: "differ." }).waitFor({ timeout: 10000 });
+    const swText = (await sw.innerText()).replace(/\s+/g, " ");
+    check(swText.includes("Switch to fix/typo?") && swText.includes("main → fix/typo") && swText.includes("Your files on disk will change to match fix/typo.") && swText.includes(`${differ} file${differ === 1 ? "" : "s"} differ.`), `F11.4 the dialog: from → to, the files, ${differ} differ (${swText.slice(0, 160)})`);
+    await sw.locator("[data-git-write-ok]").click();
+    await sw.waitFor({ state: "detached", timeout: 10000 });
+    await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs?.repo?.branch === "fix/typo", null, { timeout: 15000 });
+    await page.locator('.rae-gitlog__tree [data-branch="fix/typo"][data-current]').first().waitFor({ timeout: 10000 });
+    await page.locator('[aria-label^="Branch fix/typo"]').first().waitFor({ state: "attached", timeout: 15000 });
+    check(gitIn("symbolic-ref", "--short", "HEAD") === "fix/typo", "F11.4 HEAD is fix/typo; the pane's marker and the top bar's chip follow without a reload");
+    // back to main for the steps below (as a terminal would)
+    gitIn("switch", "-q", "main");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs?.repo?.branch === "main", null, { timeout: 15000 });
+  }
+
   // F3.10 a render error in the panel: the panel's boundary with its reset
   const nErr = errors.length;
   await page.evaluate(() => (window as any).__raeGitLog.setState({ commits: [null], rows: [null] }));

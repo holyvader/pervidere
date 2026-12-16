@@ -178,3 +178,12 @@
 .rae-gitlog__host { margin: 2px 0 6px; color: var(--chakra-colors-fg-subtle); font-size: calc(12px * var(--rae-text-scale, 1)); outline: none; }
 .rae-gitlog__host:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
 .rae-gitlog__hostreq { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* F11 dialogs: a refusal's file list */
+.rae-gitlog__refusal-files {
+  margin: 4px 0 2px;
+  padding-left: 16px;
+  max-height: 160px;
+  overflow: auto;
+  list-style: disc;
+}

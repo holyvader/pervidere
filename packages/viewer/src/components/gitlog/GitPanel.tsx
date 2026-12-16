@@ -12,6 +12,8 @@ import { CommitPane } from "./CommitPane.tsx";
 import { clearAndGo, headerMenu, hostChipMenu, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
 import { LogTable } from "./LogTable.tsx";
 import { LogFilters } from "./LogFilters.tsx";
+import { GitWriteDialogs } from "./GitWriteDialogs.tsx";
+import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
 import { hostChip, usePanelDir } from "./gitLogView.ts";
 import "./gitlog.css";
 
@@ -51,6 +53,18 @@ export function GitPanel() {
       off();
     };
   }, []);
+
+  // the safe writes (F11): offered only for the home project, never while a comparison is shown (F11.12)
+  useEffect(() => {
+    if (away) return;
+    panelHooks.newBranch = askNewBranch;
+    panelHooks.switchTo = askSwitch;
+    return () => {
+      panelHooks.newBranch = undefined;
+      panelHooks.switchTo = undefined;
+    };
+  }, [away]);
+  useEffect(() => () => void (useGitWrite.getState().ask && closeGitWrite()), []);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     markUserInput();
@@ -112,6 +126,7 @@ export function GitPanel() {
       ) : (
         <Panes />
       )}
+      <GitWriteDialogs />
     </div>
   );
 }

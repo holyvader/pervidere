@@ -36,6 +36,8 @@ import { useExplorer } from "../../store.ts";
 import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import type { MouseEvent as ReactMouseEvent } from "react";
 
 /*
  * The Git panel's right-click menus (design §7, CLAUDE.md: every surface has one). Builders read
@@ -248,7 +250,7 @@ export function commitMenu(shas: readonly string[]): MenuEntry[] {
         ],
   );
   const ask = item("ask", many ? "Ask Claude about these commits" : "Ask Claude about this commit", () => askClaudeAbout(shas.map(commitQuote).join("\n")), { icon: <IconAgent size={I} /> });
-  const writes: MenuEntry[] = panelHooks.newBranch ? [{ type: "label", label: "Git actions" }, item("new-branch", "New branch from here…", later(() => panelHooks.newBranch!(sha, `${shortSha(sha)} ${c?.subject ?? ""}`.trim())), { icon: <IconBranch size={I} />, ...needOne })] : [];
+  const writes: MenuEntry[] = panelHooks.newBranch && !isAwayNow() ? [{ type: "label", label: "Git actions" }, item("new-branch", "New branch from here…", later(() => panelHooks.newBranch!(sha, `${shortSha(sha)} ${c?.subject ?? ""}`.trim())), { icon: <IconBranch size={I} />, ...needOne })] : [];
   return groups(nav, own, [copy], [ask], writes);
 }
 
@@ -504,6 +506,44 @@ export function showAllRowMenu(t: { showAll: () => void; collapse: () => void })
 export function branchesEmptyMenu(clear?: () => void): MenuEntry[] {
   const repo = useGitLog.getState().refs?.repo;
   return [item("refresh", "Refresh", () => void refresh("button"), { icon: <IconRescan size={I} /> }), item("fetch", "Fetch", () => void fetchRepo(), { icon: <IconDownload size={I} />, disabled: !repo?.remote }), item("clear-filter", "Clear the filter", () => clear?.(), { disabled: !clear })];
+}
+
+// ── the F11 dialogs' content (renders inside the dialog: menuHost's `container`) ────────────────
+
+/** The Switch dialog: Switch · Cancel │ Copy ▸ (Branch name · From → to · the refused files). With a text selection, its menu first. */
+export function switchDialogMenu(t: { branch: string; from: string; blocked: boolean; files?: readonly string[]; confirm: () => void; cancel: () => void }, target: EventTarget | null = null): MenuEntry[] {
+  return groups(
+    selectionGroup(selectedTextAt(target)),
+    [item("confirm", "Switch", t.confirm, { icon: <IconBranch size={I} />, hint: "⏎", disabled: t.blocked }), item("cancel", "Cancel", t.cancel, { hint: "Esc" })],
+    [
+      copyMenu([
+        item("copy:branch", "Branch name", () => copyText(t.branch, "the branch name")),
+        item("copy:from-to", "From → to", () => copyText(`${t.from} → ${t.branch}`, "from → to")),
+        ...(t.files?.length ? [item("copy:files", "The files listed", () => copyText(t.files!.join("\n"), plural(t.files!.length, "path")))] : []),
+      ]),
+    ],
+  );
+}
+
+/** The New branch dialog: Create branch / Create and switch · Cancel │ Copy ▸ (Hash · Name). */
+export function newBranchDialogMenu(t: { sha: string; name: string; doSwitch: boolean; disabled: boolean; files?: readonly string[]; confirm: () => void; cancel: () => void }, target: EventTarget | null = null): MenuEntry[] {
+  return groups(
+    selectionGroup(selectedTextAt(target)),
+    [item("confirm", t.doSwitch ? "Create and switch" : "Create branch", t.confirm, { icon: <IconBranch size={I} />, hint: "⏎", disabled: t.disabled }), item("cancel", "Cancel", t.cancel, { hint: "Esc" })],
+    [
+      copyMenu([
+        item("copy:hash", "Hash", () => copyText(t.sha, "the hash")),
+        ...(t.name ? [item("copy:name", "Name", () => copyText(t.name, "the name"))] : []),
+        ...(t.files?.length ? [item("copy:files", "The files listed", () => copyText(t.files!.join("\n"), plural(t.files!.length, "path")))] : []),
+      ]),
+    ],
+  );
+}
+
+/** A right-click in an F11 dialog: text fields keep the browser's menu; anything else gets `entries` (inside the dialog). */
+export function onDialogMenu(e: ReactMouseEvent, entries: (target: EventTarget | null) => MenuEntry[]) {
+  if ((e.target as HTMLElement).closest?.("input, textarea")) return void e.stopPropagation();
+  openMenu(e, entries(e.target));
 }
 
 const isAwayNow = () => {

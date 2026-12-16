@@ -298,7 +298,7 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
       else if (current.parent) setFocused(current.parent);
       else return;
     } else if (e.key === "Enter") activate(r, "enter");
-    else if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
+    else if ((e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === "ContextMenu") {
       const el = tree.current?.querySelector<HTMLElement>("[data-focused]")?.getBoundingClientRect();
       setMenu({ at: { x: (el?.left ?? 0) + 24, y: el?.bottom ?? 0 }, row: r });
     } else return;

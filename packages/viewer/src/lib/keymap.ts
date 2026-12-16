@@ -50,6 +50,9 @@ const KEYS = {
   modeCycle: `${MOD}.`,
   /** The open projects, most recently used first (App.tsx; the desktop app: a browser keeps Ctrl+Tab). */
   switchProject: isMac ? "⌃Tab" : "Ctrl+Tab",
+  /** Tests (design §3): the file in Code / the picked row, run or debugged (App.tsx). */
+  testRun: isMac ? "⌃⇧R" : "Ctrl+Shift+F10",
+  testDebug: isMac ? "⌃⇧D" : "Ctrl+Shift+F9",
 } as const;
 export type KeyAction = keyof typeof KEYS;
 

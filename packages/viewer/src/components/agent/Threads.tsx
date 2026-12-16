@@ -121,7 +121,7 @@ export function ThreadStrip() {
                     e.preventDefault();
                     selectThread(rec.id);
                   }
-                  if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
+                  if ((e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === "ContextMenu") {
                     e.preventDefault();
                     const r = e.currentTarget.getBoundingClientRect();
                     setMenu({ at: { x: r.left, y: r.bottom }, id: rec.id });

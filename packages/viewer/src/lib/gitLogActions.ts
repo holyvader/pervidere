@@ -1,4 +1,5 @@
-import type { GitCommit, GitRefBranch, GitRequest } from "@rae/schema";
+import type { GitAncestor, GitCommit, GitRefBranch, GitRequest } from "@rae/schema";
+import { create } from "zustand";
 import type { ChangesScope } from "./allChanges.ts";
 import { openCompare } from "./compareDialog.ts";
 import { branchRequest, checkoutRequest, branchBase, commitLabel, commitRequest, compareTwoRequest, currentRequest, isAncestorIn, rangeLabel, rangeRequest, rangeText, requestForm, requestOf, worktreeRequest } from "./gitCompare.ts";
@@ -30,16 +31,54 @@ export function showCommitChanges(sha: string, path?: string) {
 }
 
 /**
+ * The server's answers to "is `older` an ancestor of `newer`" for ranges the loaded log can't tell
+ * (a filtered log has gaps, impl review N5), by folder and pair. "unknown": asked, no answer.
+ */
+export const useRelations = create<Record<string, boolean | "unknown">>(() => ({}));
+const relationKey = (d: string, older: string, newer: string) => `${d}\n${older}\n${newer}`;
+
+/**
  * The selected commits, newest first (log order), the oldest one's commit, and whether the two ends
- * are on one line (`related`: the oldest is an ancestor of the newest; undefined when unknown).
+ * are on one line (`related`: the oldest is an ancestor of the newest; from the loaded log, else the
+ * server's answer; undefined when unknown).
  */
 export function selectionEnds(shas: readonly string[]) {
   const s = useGitLog.getState();
   const order = inLogOrder(s.index, shas);
   const newest = order[0];
   const oldest = order.at(-1);
-  const related = newest && oldest ? isAncestorIn(s.commits, s.index, oldest, newest) : undefined;
+  let related = newest && oldest ? isAncestorIn(s.commits, s.index, oldest, newest) : undefined;
+  if (related === undefined && newest && oldest && s.dir) {
+    const known = useRelations.getState()[relationKey(s.dir, oldest, newest)];
+    if (typeof known === "boolean") related = known;
+  }
   return { order, newest, oldest: oldest ? commitOf(oldest) : undefined, related };
+}
+
+/** Whether the selection's ends are known not to be on one line, or not known at all (asked, no answer). */
+export function relationUnknown(shas: readonly string[]): boolean {
+  const { newest, oldest, related } = selectionEnds(shas);
+  const d = dir();
+  return related === undefined && !!newest && !!oldest && !!d && useRelations.getState()[relationKey(d, oldest.sha, newest)] === "unknown";
+}
+
+/** Asks the server when the loaded log can't tell whether the ends are on one line (once per pair). */
+export async function loadRelation(shas: readonly string[]): Promise<boolean | undefined> {
+  const { newest, oldest, related } = selectionEnds(shas);
+  const d = dir();
+  if (related !== undefined || !newest || !oldest || !d) return related;
+  const key = relationKey(d, oldest.sha, newest);
+  if (useRelations.getState()[key] === "unknown") return undefined;
+  let answer: boolean | "unknown" = "unknown";
+  try {
+    const res = await fetch(`/api/git/ancestor?${new URLSearchParams({ path: d, older: oldest.sha, newer: newest })}`, { cache: "no-store" });
+    const body = (await res.json().catch(() => ({}))) as GitAncestor;
+    if (res.ok && typeof body.ancestor === "boolean") answer = body.ancestor;
+  } catch {
+    // no answer: stays unknown
+  }
+  useRelations.setState({ [key]: answer });
+  return typeof answer === "boolean" ? answer : undefined;
 }
 
 /**
@@ -54,9 +93,12 @@ export function rangeAction(shas: readonly string[], suffix = "") {
 }
 
 /** The changes of the selected range (oldest's parent .. newest; not on one line: newest since they split, m6). */
-export function showRangeChanges(shas: readonly string[]) {
-  const { newest, oldest, related } = selectionEnds(shas);
+export async function showRangeChanges(shas: readonly string[]) {
   const d = dir();
+  // a filtered log can't tell: the server says which form is honest before the dialog opens (N5)
+  await loadRelation(shas);
+  if (dir() !== d) return;
+  const { newest, oldest, related } = selectionEnds(shas);
   const r = newest && oldest && rangeRequest(newest, oldest, related);
   if (!d || !r || !newest || !oldest) return;
   void openCompare(d, r, { label: rangeLabel(newest, oldest.sha, related) });

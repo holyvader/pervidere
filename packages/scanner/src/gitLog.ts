@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { GitBranchFlow, GitCommit, GitCommitDetails, GitCommitFile, GitLocate, GitLogPage, GitRefBranch, GitRefLabel, GitRefs, GitResolve, GitTag } from "@rae/schema";
+import type { GitAncestor, GitBranchFlow, GitCommit, GitCommitDetails, GitCommitFile, GitLocate, GitLogPage, GitRefBranch, GitRefLabel, GitRefs, GitResolve, GitTag } from "@rae/schema";
 import { hasControlChar } from "@rae/schema/plugins";
 import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, repoOf, repoRootOf, changedFiles, type FileChange } from "./git.ts";
 
@@ -618,13 +618,32 @@ export async function gitBranchFlow(path: string, ref: string, base?: string): P
   });
 }
 
+/**
+ * GET /api/git/ancestor: whether `older` is an ancestor of `newer`, for a range the client's log
+ * can't tell (a filtered log has gaps, impl review N5). Exit 1 means no; anything else is an error.
+ */
+export async function gitAncestor(path: string, older: string, newer: string): Promise<GitAncestor> {
+  if (!gitPath()) return { error: GIT_MISSING };
+  const at = await repoAt(path);
+  if (!at) return { error: "Not in a git repository" };
+  return ro(async () => {
+    try {
+      await git(at.root, ["merge-base", "--is-ancestor", older, newer]);
+      return { ancestor: true };
+    } catch (e) {
+      const m = why(e);
+      return m === "git merge-base failed" ? { ancestor: false } : { error: m };
+    }
+  });
+}
+
 // ── the router both servers call ──────────────────────────────────────────────────────────────────
 
 const bad = (error: string): Answer => ({ status: 400, body: { error } });
 const answer = (r: unknown): Answer => (r && typeof r === "object" && "status" in r && (r as { status: number }).status === 400 ? bad((r as unknown as { error: string }).error) : { status: 200, body: r });
 
 /** The read routes this module answers (paths under /api/git). */
-export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests"]);
+export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor"]);
 
 /**
  * GET /api/git/<sub> of the Git panel, for both servers (one function: they can't drift). Null when
@@ -652,6 +671,12 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
     const { gitCommitRequests } = await import("./gitApi.ts");
     // under the read-only guard as every read route (spec F1, code review N2)
     return answer(await readOnlyGit("the commit's requests", () => gitCommitRequests(path, sha)));
+  }
+  if (sub === "/ancestor") {
+    const older = sp.get("older") ?? "";
+    const newer = sp.get("newer") ?? "";
+    if (!SHA.test(older) || !SHA.test(newer)) return bad("Not a commit sha");
+    return answer(await gitAncestor(path, older, newer));
   }
   if (sub === "/branch-flow") {
     const ref = sp.get("ref") ?? "";

@@ -62,14 +62,21 @@ export function rangeRequest(newest: string, oldest: { sha: string; parents: rea
   return { base: `${oldest.sha}~1`, head: newest, against: "base" };
 }
 
-/** The range action's words: `a^..b`, or for two commits not on one line, b's changes since they split (m6). */
+/** The range action's words: `a^..b`, for two commits not on one line b's changes since they split (m6), unknown: from a to b. */
 export function rangeText(newest: string, oldest: string, related?: boolean): string {
-  return related === false ? `Show changes on ${short(newest)} since it split from ${short(oldest)}` : `Show changes ${short(oldest)}^..${short(newest)}`;
+  if (related === false) return `Show changes on ${short(newest)} since it split from ${short(oldest)}`;
+  // unknown (a filtered log, the server not asked yet or no answer): no claim either way (impl review N5)
+  return related ? `Show changes ${short(oldest)}^..${short(newest)}` : `Show changes from ${short(oldest)} to ${short(newest)}`;
 }
 
 /** The multi-selection summary's note for two commits not on one line (m6). */
 export function unrelatedNote(newest: string, oldest: string): string {
   return `${short(oldest)} isn't an ancestor of ${short(newest)}: the changes shown are ${short(newest)}'s since the two split, without ${short(oldest)}'s own. Compare the two shows every difference between them.`;
+}
+
+/** The summary's note when nothing says whether the two are on one line (a filtered log, no server answer, N5). */
+export function unknownRelationNote(newest: string, oldest: string): string {
+  return `The log is filtered and git didn't say whether ${short(oldest)} is an ancestor of ${short(newest)}: the changes shown are everything from ${short(oldest)}'s parent to ${short(newest)}, which takes in other lines if the two aren't on one. Compare the two shows every difference between them.`;
 }
 
 /** "Compare the two": the newer against the older. */

@@ -349,6 +349,20 @@ describe("commit, resolve, locate, flow", () => {
     expect((await flow("refs/remotes/origin/release/1.0")).mergedBy?.sha).toBe(S.M2);
     expect((await flow("refs/heads/orphan/docs")).forkPoint).toBeUndefined();
   });
+  test("/ancestor: whether a commit is on another's line, for a range the filtered log can't tell (impl review N5)", async () => {
+    const anc = async (older: string, newer: string) => (await call<{ ancestor?: boolean; error?: string }>("/ancestor", { older, newer })).body;
+    expect(await anc(S.B!, S.D!)).toEqual({ ancestor: true });
+    expect(await anc(S.D!, S.B!)).toEqual({ ancestor: false });
+    expect(await anc(S.D!, git(fx.root, "rev-parse", "refs/heads/orphan/docs"))).toEqual({ ancestor: false });
+    expect(await anc(S.E!, git(fx.root, "rev-parse", "refs/heads/feat/login"))).toEqual({ ancestor: false }); // fix/typo's fork point, off feat/login
+    expect(await anc(S.D!, S.D!)).toEqual({ ancestor: true });
+    // not a sha → 400 before any git process; an unknown commit is an error, not "unrelated"
+    const before = gitStats.calls;
+    expect((await call("/ancestor", { older: "HEAD", newer: S.D! })).status).toBe(400);
+    expect((await call("/ancestor", { older: S.B! })).status).toBe(400);
+    expect(gitStats.calls).toBe(before);
+    expect((await anc("f".repeat(40), S.D!)).error).toBeTruthy();
+  });
   test("A20 /branch-flow: a fast-forwarded branch has no merge commit (code review S2)", async () => {
     const repo = join(tmp, "ff-flow");
     mkdirSync(repo);

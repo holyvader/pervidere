@@ -996,6 +996,12 @@ export interface GitResolve {
 }
 
 /** GET /api/git/locate */
+/** GET /api/git/ancestor: whether `older` is an ancestor of `newer` (`merge-base --is-ancestor`). */
+export interface GitAncestor {
+  ancestor?: boolean;
+  error?: string;
+}
+
 export interface GitLocate {
   index: number;
   /** Not within the first LOCATE_MAX (10,000) commits. */

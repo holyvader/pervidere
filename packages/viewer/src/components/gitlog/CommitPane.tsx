@@ -3,9 +3,9 @@ import { IconChevronLeft, IconChevronRight, IconCopy } from "@rae/design-system/
 import type { GitCommitDetails, GitRequest } from "@rae/schema";
 import { Fragment, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { goToCommit, hostAsks, loadCommitRequests, loadDetails, retryCommitRequests, showAgainst, useGitLog } from "../../lib/gitLog.ts";
-import { commitOf, compareWithWorktree, rangeAction, selectionEnds, showCommitChanges, showRangeChanges, showRequestChanges, compareTwo } from "../../lib/gitLogActions.ts";
+import { commitOf, compareWithWorktree, loadRelation, rangeAction, relationUnknown, selectionEnds, showCommitChanges, showRangeChanges, showRequestChanges, compareTwo, useRelations } from "../../lib/gitLogActions.ts";
 import { fullDate, shortSha } from "../../lib/gitLogModel.ts";
-import { ROOT_REASON, unrelatedNote } from "../../lib/gitCompare.ts";
+import { ROOT_REASON, unknownRelationNote, unrelatedNote } from "../../lib/gitCompare.ts";
 import { linkSegments, requestRefs, requestUrl } from "../../lib/gitRequestLinks.ts";
 import { openRequestPage } from "../../lib/openPage.ts";
 import { usePersistentState } from "../../lib/settings.ts";
@@ -388,7 +388,10 @@ function BranchChip({ name }: { name: string }) {
 function MultiSummary({ shas }: { shas: string[] }) {
   const { order } = selectionEnds(shas);
   const authors = [...new Set(order.map((s) => commitOf(s)?.author).filter(Boolean))];
+  useRelations(); // the server's answer for a filtered log redraws the words (impl review N5)
   const range = rangeAction(shas, " in All changes");
+  const key = shas.join(",");
+  useEffect(() => void loadRelation(key.split(",")), [key]);
   return (
     <div className="rae-gitlog__dhead" data-multi={shas.length}>
       <div className="rae-gitlog__dsubject">{shas.length} commits selected</div>
@@ -397,6 +400,11 @@ function MultiSummary({ shas }: { shas: string[] }) {
         // two commits not on one line: say what the range shows (test report m6)
         <div className="rae-gitlog__unrelated" data-unrelated="">
           {unrelatedNote(range.newest, range.oldest.sha)}
+        </div>
+      )}
+      {relationUnknown(shas) && range.newest && range.oldest && (
+        <div className="rae-gitlog__unrelated" data-unrelated="unknown">
+          {unknownRelationNote(range.newest, range.oldest.sha)}
         </div>
       )}
       <div className="rae-gitlog__dactions">

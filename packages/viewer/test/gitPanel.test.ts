@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { RECOVERY } from "../src/components/errors/recovery.ts";
-import { hostChip, paneLayout } from "../src/components/gitlog/gitLogView.ts";
+import { hostChip, paneLayout, providerOptions, providerValue, unknownHostText } from "../src/components/gitlog/gitLogView.ts";
+import { hostAsks, panelProvider } from "../src/lib/gitLog.ts";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { keyHint } from "../src/lib/keymap.ts";
 import { hidePanel, isMaximized, showPanel, toggleGitPanel, usePanel } from "../src/lib/panel.ts";
@@ -62,17 +63,52 @@ describe("recovery (A24)", () => {
   });
 });
 
-describe("host chip (design §3)", () => {
+describe("host chip (design §3; self-hosted, Bart 2026-12-16)", () => {
   const refs = (provider?: "github" | "gitlab") => ({ repo: { root: "/r", head: "x", remote: { name: "origin", url: "u", provider } }, local: [], remote: [], tags: [] }) as unknown as GitRefs;
   const ok = { installed: true, authed: true };
-  const tools = (gh: object, glab: object = ok): GitTools => ({ gh, glab, auto: "gh" }) as GitTools;
+  const off = { installed: true, authed: false };
+  const tools = (gh: object, glab: object = ok, more: Partial<GitTools> = { provider: "github", providerFrom: "url", host: "github.com" }): GitTools => ({ remote: "origin", gh, glab, auto: "gh", ...more }) as GitTools;
   test("states and tooltips", () => {
-    expect(hostChip(refs("github"), tools(ok), undefined)).toEqual({ label: "GitHub · gh", tip: "Pull requests from the GitHub CLI", ok: true });
-    expect(hostChip(refs("gitlab"), tools(ok, ok), undefined)?.label).toBe("GitLab · glab");
+    expect(hostChip(refs("github"), tools(ok), undefined)).toEqual({ label: "GitHub · gh", tip: "Pull requests from the GitHub CLI", ok: true, state: "ok" });
+    expect(hostChip(refs("gitlab"), tools(ok, ok, { provider: "gitlab", providerFrom: "url", host: "gitlab.com" }), undefined)?.label).toBe("GitLab · glab");
     expect(hostChip(refs("github"), tools({ installed: false }), undefined)?.tip).toBe("gh isn't installed: pull requests are matched from git's refs, without titles.");
     expect(hostChip(refs("github"), tools({ installed: true, authed: false, error: "gh isn't logged in" }), undefined)).toMatchObject({ label: "git only", tip: "gh isn't logged in" });
     expect(hostChip(refs("github"), tools(ok), { requests: [], source: "git", fallback: "gh: error connecting to api.github.com" })?.tip).toBe("Couldn't ask GitHub: gh: error connecting to api.github.com");
-    expect(hostChip(refs(undefined), tools(ok), undefined)).toBeUndefined();
+    expect(hostChip(undefined, tools(ok), undefined)).toBeUndefined();
+    expect(hostChip(refs("github"), undefined, undefined)).toBeUndefined();
+  });
+  test("a self-hosted GitLab found by glab's login: the chip names the host", () => {
+    const t = tools(off, ok, { provider: "gitlab", providerFrom: "login", host: "repo.system4travel.com", auto: "glab" });
+    expect(hostChip(refs(undefined), t, undefined)).toEqual({ label: "GitLab · glab (repo.system4travel.com)", tip: "Merge requests from the GitLab CLI (glab is logged in to repo.system4travel.com)", ok: true, state: "ok" });
+    // set by hand, no login yet: git only, with glab's own words
+    const set = tools(off, { ...off, error: "glab isn't logged in to repo.system4travel.com: run `glab auth login --hostname repo.system4travel.com`" }, { provider: "gitlab", providerFrom: "setting", setting: "gitlab", host: "repo.system4travel.com", auto: "git" });
+    expect(hostChip(refs("gitlab"), set, undefined)).toMatchObject({ label: "git only", state: "git-only", tip: expect.stringContaining("glab auth login --hostname repo.system4travel.com") });
+  });
+  test("an unknown host: the honest message (never “Couldn't ask GitLab: No GitHub or GitLab remote”)", () => {
+    const t = tools(off, off, { host: "repo.system4travel.com", auto: "git" });
+    const chip = hostChip(refs(undefined), t, { requests: [], source: "git", fallback: "repo.system4travel.com isn't a known GitHub or GitLab host. Log in with glab/gh, or set the provider." })!;
+    expect(chip).toEqual({ label: "Unknown host", tip: "repo.system4travel.com isn't a known GitHub or GitLab host. Log in with glab/gh, or set the provider.", ok: false, state: "unknown" });
+    expect(unknownHostText(undefined)).toBe("This remote's host isn't a known GitHub or GitLab host. Log in with glab/gh, or set the provider.");
+    expect(chip.tip).not.toMatch(/Couldn't ask/);
+    // and Auto asks no host for "brought in by": the commit pane's line stays away
+    expect(hostAsks(t)).toBeUndefined();
+  });
+  test("the provider set to None: a quiet chip, nothing asked", () => {
+    const t = tools(ok, ok, { setting: "none", host: "repo.system4travel.com", auto: "git", detected: { provider: "gitlab", from: "login" } });
+    expect(hostChip(refs(undefined), t, undefined)).toEqual({ label: "No provider", tip: "The provider of origin is set to None: no pull or merge requests are asked for.", ok: false, state: "none" });
+    expect(hostAsks(t)).toBeUndefined();
+    expect(panelProvider(refs(undefined), t)).toBeUndefined();
+  });
+  test("the Provider dropdown: Auto says what it finds; the value is the setting", () => {
+    expect(providerOptions(tools(off, ok, { detected: { provider: "gitlab", from: "login" } })).map((o) => o.label)).toEqual(["Auto (GitLab via glab)", "GitLab", "GitHub", "None"]);
+    expect(providerOptions(tools(ok, off, { detected: { provider: "github", from: "url" } }))[0]!.label).toBe("Auto (GitHub by its URL)");
+    expect(providerOptions(undefined)[0]!.label).toBe("Auto (unknown host)");
+    expect([providerValue(undefined), providerValue(tools(ok, ok, { setting: "gitlab" })), providerValue(tools(ok, ok, { setting: "none" }))]).toEqual(["auto", "gitlab", "none"]);
+  });
+  test("panelProvider: /tools when it's in (a login counts), else the repo's own", () => {
+    expect(panelProvider(refs("github"), undefined)).toBe("github");
+    expect(panelProvider(refs(undefined), tools(off, ok, { provider: "gitlab", providerFrom: "login" }))).toBe("gitlab");
+    expect(panelProvider(refs(undefined), undefined)).toBeUndefined();
   });
 });
 

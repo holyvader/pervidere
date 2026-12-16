@@ -16,6 +16,12 @@
 .rae-gitlog__textbtn { all: unset; cursor: pointer; text-decoration: underline; color: inherit; }
 .rae-gitlog__textbtn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 .rae-gitlog__spacer { flex: 1; }
+/* a host nothing names (self-hosted, no login, no setting): the honest line and Set provider… */
+.rae-gitlog__hostmsg { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.rae-gitlog__hostmsg-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-gitlog__hostmsg .rae-gitlog__textbtn { color: var(--chakra-colors-fg); flex-shrink: 0; }
+.rae-gitlog__hostmsg:focus-visible, [data-host-chip]:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; border-radius: 4px; }
+.rae-gitlog__provider { flex-shrink: 0; max-width: 260px; }
 
 /* the three panes */
 /* widths never add up past the panel (fitPanes, logColumns): nothing here scrolls the window sideways */

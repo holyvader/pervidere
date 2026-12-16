@@ -89,6 +89,11 @@ describe("both servers answer /api/tests alike (A15)", () => {
       ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", tests: Array(201).fill("x") } }), 400],
       ["/api/tests/run", json({ path: "$P", scope: { package: "packages/vt" }, mode: "coverage" }), 400],
       ["/api/tests/nope", json({ path: "$P" }), 404],
+      // run-changed (F17 AC 7): the same gates on both servers
+      ["/api/tests/run-changed", { method: "GET" }, 405],
+      ["/api/tests/run-changed", json({ path: "$P", files: ["../x.ts"] }), 400],
+      ["/api/tests/run-changed", json({ path: "$P", files: ["packages/shop/src/lonely.ts"] }), 400],
+      ["/api/tests/run-changed", json({ path: "/", files: ["a.ts"] }), 403],
       // coverage routes (F11 AC 8, A37)
       ["/api/tests/coverage/snapshots?path=$P", undefined, 200],
       [`/api/tests/coverage/snapshots?path=${encodeURIComponent(tmp)}`, undefined, 403],

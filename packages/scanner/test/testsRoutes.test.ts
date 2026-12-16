@@ -96,6 +96,41 @@ describe("info, state, run failed", () => {
   });
 });
 
+describe("Run tests for my changes (F17 AC 6, 7)", () => {
+  const changed = (files: unknown, mode?: string) => post("/run-changed", { path: root, files, ...(mode ? { mode } : {}) });
+  test("a file outside the root, a bad list: 400; only lonely.ts (no linked test): 400 with the reason", async () => {
+    for (const f of ["/etc/passwd", "../x.ts", "packages/shop/src/out/passwd"]) expect((await changed([f])).status).toBe(400);
+    expect((await changed([])).status).toBe(400);
+    expect((await changed("x")).status).toBe(400);
+    const r = await changed(["packages/shop/src/lonely.ts"]);
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: "No tests are linked to the changed files", unlinked: ["packages/shop/src/lonely.ts"] });
+  });
+  test("checkout.ts, fees.ts, Badge.tsx: one run of checkout.test.ts and Badge.test.tsx; fees.ts has no linked test", async () => {
+    const r = await changed(["packages/shop/src/checkout.ts", "packages/shop/src/fees.ts", "packages/shop/src/Badge.tsx"], "coverage");
+    expect(r.status).toBe(200);
+    const body = r.body as { id: string; package: string; files?: string[]; more: string[]; unlinked: string[]; label: string };
+    expect(body.package).toBe("packages/shop");
+    expect(body.more).toEqual([]);
+    expect(body.unlinked).toEqual(["packages/shop/src/fees.ts"]);
+    expect(body.label).toBe("Tests for my changes (2 test files)");
+    for (let i = 0; i < 50 && runningIn(root); i++) await new Promise((ok) => setTimeout(ok, 100));
+    const state = (await testsRequest("/state", "GET", new URLSearchParams({ path: root }), "", undefined, ctx)).body as { results: { file: string; status: string }[] };
+    const files = [...new Set(state.results.filter((x) => x.status !== "notRun").map((x) => x.file))].sort();
+    expect(files).toEqual(["packages/shop/src/Badge.test.tsx", "packages/shop/src/checkout.test.ts"]);
+  });
+  test("files of shop and lcov: a run of shop, lcov answered in `more`; a changed test file runs itself", async () => {
+    const r = await changed(["packages/shop/src/checkout.ts", "packages/lcov/src/b.ts"]);
+    expect(r.status).toBe(200);
+    expect((r.body as { package: string; more: string[] }).package).toBe("packages/shop");
+    expect((r.body as { more: string[] }).more).toEqual(["packages/lcov"]);
+    for (let i = 0; i < 50 && runningIn(root); i++) await new Promise((ok) => setTimeout(ok, 100));
+    const t = await changed(["packages/shop/src/price.test.ts"]);
+    expect((t.body as { label: string }).label).toBe("Tests for my changes (price.test.ts)");
+    for (let i = 0; i < 50 && runningIn(root); i++) await new Promise((ok) => setTimeout(ok, 100));
+  });
+});
+
 describe("a package with Playwright beside its unit runner (code review B1)", () => {
   const info = async () => (await testsRequest("", "GET", new URLSearchParams({ path: root, refresh: "1" }), "", undefined, ctx)).body as { packages: { dir: string; runner: string }[]; files: { file: string; package: string; e2e?: true }[] };
   test("both entries are listed; test files say which one they belong to", async () => {

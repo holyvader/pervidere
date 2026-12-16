@@ -17,7 +17,7 @@ import { SPLIT_LABEL } from "../../lib/coverageSplit.ts";
 import { followInView } from "../views/follow.ts";
 import { openMenuBelow, sideBySideEntries } from "./coverageMenus.tsx";
 import { setCoverageSync } from "../../lib/coverage.ts";
-import { compareWithEntries } from "./compareMenus.tsx";
+import { compareWithEntries } from "./compareWith.tsx";
 import "./coverage.css";
 
 const LEGEND: { state: CoverageState | "stale"; word: string }[] = [

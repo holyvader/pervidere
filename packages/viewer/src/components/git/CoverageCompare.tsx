@@ -133,7 +133,7 @@ function FileTable({ source, f, ctx, showInTree }: { source: CoverageSource; f: 
                   part.type === "fold" ? (
                     <tr key={`f${i}`} className="rae-cdiff__fold" onContextMenu={(e) => openMenu(e, () => compareFoldMenu(() => setWhole(true)))}>
                       <td colSpan={7}>
-                        <button type="button" onClick={() => setWhole(true)}>
+                        <button type="button" data-menu="" onClick={() => setWhole(true)}>
                           {part.count} unchanged lines
                         </button>
                       </td>

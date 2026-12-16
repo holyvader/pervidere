@@ -459,6 +459,8 @@ export function coverageSource(base: CoverageSummary, head: CoverageSummary, fet
     if (!p) {
       p = rowOf(sum, file) ? fetch(sum.snapshot.id, [file], true).then((xs) => xs.find((x) => x.data.file === file) ?? null) : Promise.resolve(null);
       cache.set(k, p);
+      // a failed read is asked again next time (the file is shown again, the window reopened)
+      p.catch(() => cache.delete(k));
     }
     return p;
   };

@@ -17,7 +17,7 @@ import { useChangedLines } from "../../lib/coverageChanged.ts";
 import { closeCoverageSplit, openCoverageSplit, SPLIT_LABEL, type SplitView } from "../../lib/coverageSplit.ts";
 import { setCoverageSync } from "../../lib/coverage.ts";
 import { runChangedTests } from "../../lib/testsChanged.ts";
-import { compareWithSubmenu } from "./compareMenus.tsx";
+import { compareWithSubmenu } from "./compareWith.tsx";
 import { compareRuns } from "../../lib/coverageCompareOpen.ts";
 
 /** The run picker's "Compare with the shown one": this run and its package's shown run. */

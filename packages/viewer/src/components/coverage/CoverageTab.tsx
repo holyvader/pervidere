@@ -15,7 +15,7 @@ import { CovGlyph } from "./CovGlyph.tsx";
 import { ProviderCallout, RunPicker } from "./CoverageBar.tsx";
 import { coverageAreaMenu, coverageHeaderMenu, coverageRowMenu, metersMenu, openWithLens, SORT_LABEL, type SortKey } from "./coverageMenus.tsx";
 import { MissingList } from "./MissingList.tsx";
-import { compareWithEntries } from "./compareMenus.tsx";
+import { compareWithEntries } from "./compareWith.tsx";
 import { openMenuBelow } from "../menus/menuHost.ts";
 import { DEFAULT_SORT, type Sort, SORT_KEY, sortRows } from "../../lib/coverageView.ts";
 import "./coverage.css";

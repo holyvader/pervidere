@@ -1128,6 +1128,7 @@ function ChangesDiagram({
   menuHost,
   cov,
   marks,
+  cardMenu,
 }: {
   snapshot: Snapshot;
   index: GraphIndex;
@@ -1135,6 +1136,8 @@ function ChangesDiagram({
   cov?: ChangesCov;
   /** Comparing two coverage runs (F18): each card's mark given outright. */
   marks?: ReadonlyMap<string, ElementCov>;
+  /** Comparing two coverage runs (F18): a card's menu is the window's element menu. */
+  cardMenu?: (id: string) => MenuEntry[];
   /** A request's review threads by element: badges on the cards. */
   review: Map<string, ReviewThread[]>;
   all: ReadonlySet<string>;
@@ -1255,6 +1258,7 @@ function ChangesDiagram({
     if (!menu) return [];
     const node = menu.id ? snapshot.nodes[menu.id] : undefined;
     const copy = (text: string) => void navigator.clipboard?.writeText(text);
+    if (menu.id && node && cardMenu) return cardMenu(menu.id);
     if (menu.id && node) {
       const changed = changes.has(menu.id);
       const picked = !!focus?.has(menu.id);
@@ -1280,7 +1284,7 @@ function ChangesDiagram({
       { type: "item", value: "only", label: only ? "Draw every change" : "Only the pick", disabled: !focus?.size && !only, onSelect: () => onOnly(!only) },
       { type: "item", value: "around", label: aroundSetting ? "Hide what they use and what uses them" : "Show what they use and what uses them", disabled: cutDown, onSelect: () => setAround(!aroundSetting) },
     ];
-  }, [menu, snapshot, changes, focus, only, aroundSetting, cutDown, onOpen, onOnly, onShowIn, onAll, setAround]);
+  }, [menu, snapshot, changes, focus, only, aroundSetting, cutDown, onOpen, onOnly, onShowIn, onAll, setAround, cardMenu]);
   const covOpts = useMemo(() => ({ on: !!cov, changed: cov?.changed }), [cov]);
   return (
     <DiagramCovProvider snapshot={snapshot} placed={placed} opts={covOpts} marks={marks}>
@@ -1560,6 +1564,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
         data-change={change}
         data-cov={cm?.state}
         data-delta={cm?.delta}
+        data-mark={cm?.title}
         data-dim={!ids.has(n.id) || undefined}
         data-focus={focus?.has(n.id) || undefined}
         style={{ paddingLeft: 8 + depth * 18 }}
@@ -1702,6 +1707,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         data-change={extra?.change}
         data-cov={extra?.mark?.state}
         data-delta={extra?.mark?.delta}
+        data-mark={extra?.mark?.title}
         data-focus={(depth === 0 && extra?.id && focus?.has(extra.id)) || undefined}
         data-opens={opens ? "" : undefined}
         style={{ paddingLeft: 8 + depth * 18 } as CSSProperties}
@@ -1958,8 +1964,19 @@ function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<H
   const ids = useMemo<ReadonlySet<string>>(() => new Set(Object.values(snapshot.nodes).filter((n) => changedPaths.has(n.filePath) && isProjectElement(n)).map((n) => n.id)), [snapshot, changedPaths]);
   const elements = useMemo(() => elementRows(data, [...changedPaths]), [data, changedPaths]);
   const [filter, setFilter] = useState<CompareFilter>("all");
+  // "Choose a run…" from outside: on opening, and again while the window is already open
   const [chooser, setChooser] = useState<"base" | "head" | undefined>(() => useRunChooser.getState().side);
-  useEffect(() => useRunChooser.setState({ side: undefined }), []);
+  useEffect(() => {
+    useRunChooser.setState({ side: undefined });
+    const mine = `${sums.base.snapshot.id}|${sums.head.snapshot.id}`;
+    return useRunChooser.subscribe((r, was) => {
+      // only while the window is still on this pair (another pair remounts and reads it at once)
+      const now = useCompareDialog.getState().coverage;
+      if (r.seq === was.seq || !r.side || `${now?.base}|${now?.head}` !== mine) return;
+      setChooser(r.side);
+      useRunChooser.setState({ side: undefined });
+    });
+  }, [sums]);
   const [lastView, setLastView] = usePersistentState<ViewKind>("rae.coverageCompareView", "code");
   const [history, setHistory] = useState<ChangesHistory>(() => ({ stack: [{ scope: { kind: "all" }, view: RUN_VIEWS.includes(lastView) ? lastView : "code" }], i: 0 }));
   const { scope, view } = history.stack[history.i]!;
@@ -2060,10 +2077,12 @@ function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<H
       onContextMenu={(e) => {
         e.stopPropagation();
         if (e.defaultPrevented || isTyping(e.target)) return;
-        const el = (e.target as HTMLElement).closest<HTMLElement>("[data-m-el]")?.dataset.mEl;
+        const at = (e.target as HTMLElement).closest<HTMLElement>("[data-m-el]");
+        const el = at?.dataset.mEl;
         if (el && snapshot.nodes[el]) {
-          const m = elementMark(data, el);
-          return openMenu(e, compareElementMenu(ctx, el, m ? m.title : undefined), displayName(snapshot.nodes[el]!));
+          // a tree row copies its own mark (rendered / called here), anything else the element's
+          const title = at?.dataset.mark ?? elementMark(data, el)?.title;
+          return openMenu(e, compareElementMenu(ctx, el, title), displayName(snapshot.nodes[el]!));
         }
         openMenu(e, compareWindowMenu(ctx), "Coverage runs");
       }}
@@ -2095,7 +2114,7 @@ function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<H
               <div className="rae-allch__note">No scanned element is in a file whose coverage changed: see Code.</div>
             ) : view === "diagram" ? (
               <ReactFlowProvider>
-                <ChangesDiagram snapshot={snapshot} index={index} review={NO_REVIEW} all={ids} max={DIAGRAM_MAX} pickAny focus={focus} only={false} onOnly={() => undefined} changes={NO_CHANGES} removed={[]} onOpen={openEl} onOpenRemoved={() => undefined} onAll={() => go({ scope: { kind: "all" } })} onShowIn={(id, v) => go({ scope: { kind: "el", id, path: snapshot.nodes[id]?.filePath ?? "" }, view: v })} menuHost={root} marks={cardMarks} />
+                <ChangesDiagram snapshot={snapshot} index={index} review={NO_REVIEW} all={ids} max={DIAGRAM_MAX} pickAny focus={focus} only={false} onOnly={() => undefined} changes={NO_CHANGES} removed={[]} onOpen={openEl} onOpenRemoved={() => undefined} onAll={() => go({ scope: { kind: "all" } })} onShowIn={(id, v) => go({ scope: { kind: "el", id, path: snapshot.nodes[id]?.filePath ?? "" }, view: v })} menuHost={root} marks={cardMarks} cardMenu={(id) => compareElementMenu(ctx, id, elementMark(data, id)?.title)} />
               </ReactFlowProvider>
             ) : view === "render" ? (
               <ChangesRenderTree snapshot={snapshot} index={index} ids={ids} focus={focus} changes={NO_CHANGES} removed={[]} ghosts={NO_GHOSTS} picked={scope} onOpen={openEl} onOpenRemoved={() => undefined} />

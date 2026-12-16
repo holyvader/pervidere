@@ -175,9 +175,9 @@ export function issueTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     out[`issue.${name}.muted`] = mix(c.background, seed, dark ? 0.38 : 0.3);
   }
   if (c.diffBase) {
-    out["diff.base.solid"] = c.diffBase;
-    out["diff.base.fg"] = ensureContrast(c.diffBase, c.background, 4.5, c.text);
-    out["diff.base.subtle"] = mix(c.background, c.diffBase, dark ? 0.2 : 0.12);
+    out["diff.master.solid"] = c.diffBase;
+    out["diff.master.fg"] = ensureContrast(c.diffBase, c.background, 4.5, c.text);
+    out["diff.master.subtle"] = mix(c.background, c.diffBase, dark ? 0.2 : 0.12);
   }
   return out;
 }

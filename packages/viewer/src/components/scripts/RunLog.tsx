@@ -36,8 +36,9 @@ export function RunLog({ log, empty, resetKey, onLink, onClear, label }: { log: 
         [
           { type: "item", value: "copy-all", label: "Copy all output", disabled: !log, onSelect: () => copyText(log, "the output") },
           { type: "item", value: "select-all", label: "Select all", disabled: !log, onSelect: selectAll },
-          ...(onClear ? [{ type: "item", value: "clear", label: "Clear", disabled: !log, onSelect: onClear } as MenuEntry] : []),
         ],
+        // destructive last, in a group of its own (CLAUDE.md group order)
+        onClear ? [{ type: "item", value: "clear", label: "Clear", disabled: !log, onSelect: onClear } as MenuEntry] : [],
       ),
     );
   };

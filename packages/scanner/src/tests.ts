@@ -156,7 +156,8 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
     selected = [];
     for (const id of s.tests) {
       const n = typeof id === "string" ? (nodes.get(id) ?? runTimeNode(id, mine)) : undefined;
-      if (!n) return fail(400, "Not a known test of this project: refresh the tests");
+      // a test of an e2e file of this folder (R2): say why it can't run, not "refresh"
+      if (!n) return fail(400, typeof id === "string" && e2eWhy && e2eFile(id.slice(0, id.indexOf("::"))) ? e2eWhy : "Not a known test of this project: refresh the tests");
       selected.push(n);
     }
     files = [...new Set(selected.map((n) => n.file.file))];

@@ -5,8 +5,8 @@ import { type TestFile, type TestResult, type TestRunSummary, type TestsInfo, te
 import { INSTALL_SCRIPT } from "@rae/schema";
 import { useScripts } from "../src/lib/scripts.ts";
 import { usePanel } from "../src/lib/panel.ts";
-import { barMenu, chipMenu, tableRowMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, evidenceMenu, debugRunMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
-import { applyEvents, loadTests, startTests, setTestsFilter, storedFilter, toggleRow, canRunPackage, defaultPackage, loadTestState, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
+import { barMenu, chipMenu, detailTabsMenu, panelBarMenu, tableRowMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, evidenceMenu, debugRunMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
+import { applyEvents, loadTests, runInContext, startTests, setTestsFilter, storedFilter, toggleRow, canRunPackage, defaultPackage, loadTestState, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
 import { ago, barMatch, codeScope, debugRunLine, emptyCopy, packageShown, testAtLine, testCount, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, rovingKey, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 import { EditorState } from "@codemirror/state";
@@ -14,6 +14,8 @@ import { saveBuffer, useCodeEditor } from "../src/lib/codeEditor.ts";
 import { readSetting, writeSetting } from "../src/lib/settings.ts";
 import { field as gutterField, setMarks, testGutter, testMarksFor } from "../src/lib/testGutter.ts";
 import { pickSideView } from "../src/lib/sideViews.ts";
+import { RECOVERY } from "../src/components/errors/recovery.ts";
+import { testsCommands } from "../src/lib/commands.ts";
 
 /* Tests (stage 1): the workspace's pure parts, the batching, the shell (A5) and every new menu's entries (CLAUDE.md). */
 
@@ -236,17 +238,17 @@ describe("menus (CLAUDE.md: every surface)", () => {
     // destructive last (code review S6)
     expect(labels(treeAreaMenu())).toEqual(["Run all", "Run failed", "Stop", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Clear results"]);
     expect(labels(chipMenu("failed"))).toEqual(["Only this", "Clear filter"]);
-    expect(labels(runnerMenu(info.packages[1]!))).toEqual(["Show setup", "|", "Copy runner and version", "|", "Install", "Open package.json"]);
+    expect(labels(runnerMenu(info.packages[1]!))).toEqual(["Show setup", "Open package.json", "|", "Install", "|", "Copy runner and version"]);
     // inside the setup popover (tester m6): no Show setup; an evidence line adds its copy; Install when not installed
-    expect(labels(evidenceMenu(info.packages[1]!))).toEqual(["Copy runner and version", "|", "Install", "Open package.json"]);
-    expect(labels(evidenceMenu(info.packages[1]!, "package.json \"jest\""))).toEqual(["Copy evidence line", "Copy runner and version", "|", "Install", "Open package.json"]);
-    expect(labels(evidenceMenu(info.packages[0]!, "rae-fake.json"))).toEqual(["Copy evidence line", "Copy runner and version", "|", "Open package.json"]);
+    expect(labels(evidenceMenu(info.packages[1]!))).toEqual(["Open package.json", "|", "Install", "|", "Copy runner and version"]);
+    expect(labels(evidenceMenu(info.packages[1]!, "package.json \"jest\""))).toEqual(["Open package.json", "|", "Install", "|", "Copy evidence line", "Copy runner and version"]);
+    expect(labels(evidenceMenu(info.packages[0]!, "rae-fake.json"))).toEqual(["Open package.json", "|", "Copy evidence line", "Copy runner and version"]);
     expect(labels(tabMenu("output"))).toEqual(["Show"]);
   });
   test("detail: frame, expected / received, header", () => {
     expect(labels(frameMenu({ file: F, line: 9, own: true }, false, () => {}))).toEqual(["Open at line", "Show snippet", "|", "Copy path:line"]);
     expect(labels(expectedMenu({ message: "m", expected: "1", actual: "2", frames: [] }, ""))).toEqual(["Copy expected", "Copy received", "Copy diff"]);
-    expect(labels(detailMenu({ file, node: leaf, result: failed() }, "node x"))).toEqual(["Run", "Debug", "Open test", "|", "Copy command line", "|", "Ask Claude to fix"]);
+    expect(labels(detailMenu({ file, node: leaf, result: failed() }, "node x"))).toEqual(["Open test", "|", "Run", "Debug", "|", "Copy command line", "|", "Ask Claude to fix"]);
   });
   test("Code: the bar, its popover rows, a gutter marker, the failure widget, the element menu's Tests group", () => {
     expect(labels(barMenu("src/price.ts", [file], ["src/price.ts"], [failed()]))).toEqual(["Open test file", "|", "Run", "Debug", "Stop", "|", "Copy", "Show in Tests", "|", "Ask Claude to fix the failing tests", "Ask Claude to write tests for this file"]);
@@ -497,5 +499,93 @@ describe("settings that were cleared read as unset after a reload (found by the 
       useExplorer.setState({ snapshot: was });
       useTests.setState({ root: undefined, info: undefined, error: undefined, folded: {} });
     }
+  });
+});
+
+describe("fix round 2 (implementation review R1, R2, R4, R5, N1, N2, N9, N12)", () => {
+  const snap = { schemaVersion: 3, createdAt: "", rootDir: "/p", framework: "react", stats: { files: 0, durationMs: 0, phases: {}, cacheHits: 0, types: false }, edges: [], nodes: { "src/price.ts#price": { id: "src/price.ts#price", kind: "function", name: "price", filePath: "src/price.ts" }, "src/lonely.ts#x": { id: "src/lonely.ts#x", kind: "function", name: "x", filePath: "src/lonely.ts" } } } as unknown as Snapshot;
+  /** The scopes POSTed to /api/tests/run while `fn` runs (each answered 400, so nothing follows). */
+  async function posted(fn: () => void): Promise<{ path?: string; scope: unknown; mode: string }[]> {
+    const realFetch = globalThis.fetch;
+    const bodies: { path?: string; scope: unknown; mode: string }[] = [];
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).startsWith("/api/tests/run")) bodies.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ error: "no" }), { status: 400, headers: { "Content-Type": "application/json" } });
+    }) as typeof fetch;
+    try {
+      fn();
+      for (let i = 0; i < 10; i++) await new Promise((ok) => setTimeout(ok, 5));
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    return bodies;
+  }
+  beforeEach(() => {
+    useExplorer.getState().setSnapshot(snap, "s.json");
+    useTests.setState({ info, results: {}, fileResults: {}, done: {}, run: undefined, picked: undefined, starting: undefined, root: "/p", filter: { text: "" } });
+  });
+
+  test("R1: ⌃⇧R / ⌃⇧D on the diagram, render tree and call tree run the selected element's tests (F10)", async () => {
+    for (const viewMode of ["diagram", "tree", "calls"] as const) {
+      useExplorer.setState({ viewMode, pluginSpace: null, beside: undefined, selectedId: "src/price.ts#price", inspectedId: undefined });
+      expect(await posted(() => runInContext("run"))).toEqual([{ path: "/p", scope: { package: "", files: [F] }, mode: "run" }]);
+      expect(await posted(() => runInContext("debug"))).toEqual([{ path: "/p", scope: { package: "", files: [F] }, mode: "debug" }]);
+    }
+    // an element whose file has no tests: nothing runs
+    useExplorer.setState({ viewMode: "diagram", selectedId: "src/lonely.ts#x" });
+    expect(await posted(() => runInContext("run"))).toEqual([]);
+    useExplorer.setState({ selectedId: undefined });
+  });
+  test("N9: in Tests with nothing picked the Code file under the workspace doesn't run", async () => {
+    useCodeEditor.setState({ active: F, caret: {} });
+    useExplorer.setState({ viewMode: "code", pluginSpace: { view: "tests" } as never, selectedId: undefined });
+    expect(await posted(() => runInContext("run"))).toEqual([]);
+    useExplorer.setState({ pluginSpace: null });
+    expect(await posted(() => runInContext("run"))).toEqual([{ path: "/p", scope: { package: "", files: [F] }, mode: "run" }]);
+    useCodeEditor.setState({ active: undefined });
+    useExplorer.setState({ viewMode: "diagram" });
+  });
+  test("R2: no run markers on a file that can't run here (not installed, e2e); its failures still show", () => {
+    const vt: TestFile = { ...file, file: "vt/a.test.ts", package: "vt" };
+    const e2e: TestFile = { ...file, file: "e2e/home.spec.ts", e2e: true };
+    useTests.setState({ info: { ...info, packages: [...info.packages, { ...pkg, runner: "playwright", state: "unsupported", why: "listed", can: { ...pkg.can, run: false } }], files: [file, vt, e2e] } });
+    expect(testMarksFor(F).marks.length).toBeGreaterThan(0);
+    expect(testMarksFor("vt/a.test.ts").marks).toEqual([]);
+    expect(testMarksFor("e2e/home.spec.ts").marks).toEqual([]);
+  });
+  test("R4: Reset Tests clears rae.testsSpace:<root> too (F4)", () => {
+    const keys = RECOVERY.tests.reset!.keys;
+    expect(keys("rae.testsSpace:/p")).toBe(true);
+    expect(RECOVERY.tests.reset!.what).toContain("open");
+  });
+  test("R5: \"Tests: Run failed\" is in the palette only when something failed (F10 AC 3)", () => {
+    const ids = () => testsCommands().map((c) => c.id);
+    expect(ids()).toContain("tests.runAll");
+    expect(ids()).not.toContain("tests.runFailed");
+    useTests.setState({ results: { [testId(F, ["price", "b"])]: res(["price", "b"], "failed") } });
+    expect(ids()).toContain("tests.runFailed");
+    useTests.setState({ results: {}, fileResults: { [F]: { file: F, status: "failed", errors: [{ message: "SyntaxError", frames: [] }], run: "r1", at: 1 } } });
+    expect(ids()).toContain("tests.runFailed");
+  });
+  test("R3: the panel bar's menu (the tree area's + Hide the side panel); the Result / Output strip's", () => {
+    expect(labels(panelBarMenu())).toEqual(["Run all", "Run failed", "Stop", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Hide the side panel", "|", "Clear results"]);
+    expect(labels(detailTabsMenu("result", "node x"))).toEqual(["Show Result", "Show Output", "|", "Copy command line"]);
+    expect(labels(detailTabsMenu("output", undefined))).toEqual(["Show Result", "Show Output"]);
+    const shown = detailTabsMenu("output", undefined).find((e) => e.type === "item" && e.value === "tab-output") as Extract<MenuEntry, { type: "item" }>;
+    expect(shown.disabled).toBe(true);
+  });
+  test("N1 / N2 / N12: no ⌃⇧R hint on Run all; navigate first; Run off for a package that can't run", () => {
+    const runAllItem = treeAreaMenu().find((e) => e.type === "item" && e.value === "run-all") as Extract<MenuEntry, { type: "item" }>;
+    expect(runAllItem.hint).toBeUndefined();
+    const leaf = file.nodes[0]!.children![1]!;
+    expect(labels(detailMenu({ file, node: leaf }, "node x"))).toEqual(["Open test", "|", "Run", "Debug", "|", "Copy command line"]);
+    expect(labels(runnerMenu(info.packages[1]!))).toEqual(["Show setup", "Open package.json", "|", "Install", "|", "Copy runner and version"]);
+    expect(labels(evidenceMenu(info.packages[1]!, "x"))).toEqual(["Open package.json", "|", "Install", "|", "Copy evidence line", "Copy runner and version"]);
+    const vt: TestFile = { ...file, file: "vt/a.test.ts", package: "vt" };
+    const runOf = (es: MenuEntry[], v: string) => es.find((e) => e.type === "item" && e.value === v) as Extract<MenuEntry, { type: "item" }>;
+    expect(runOf(popoverRowMenu(vt), "run").disabled).toBe(true);
+    expect(runOf(popoverRowMenu(file), "run").disabled).toBe(false);
+    useTests.setState({ info: { ...info, files: [file, vt], links: { "src/v.ts": [{ test: "vt/a.test.ts", by: "name" }] } } });
+    expect(runOf(elementTestsGroup("src/v.ts"), "tests-run").disabled).toBe(true);
   });
 });

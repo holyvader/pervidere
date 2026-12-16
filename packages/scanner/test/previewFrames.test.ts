@@ -105,4 +105,22 @@ describe("a Node script whose code isn't on disk as run (vitest's transformed .t
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  test("a plain .js source readable on disk: the runtime's inline map wins over the disk copy (impl review R6)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rae-inline-js-"));
+    try {
+      // calc.js as in the real vitest probe: its imports are hoisted, so a source line runs one line lower
+      const src = ['import { price } from "./price";', "export function total(items) {", "  let sum = 0;", "  for (const q of items) {", "    sum += price(q);", "  }", "  return sum;", "}"];
+      writeFileSync(join(dir, "calc.js"), src.join("\n"));
+      const raw: RawMap = { version: 3, sources: ["calc.js"], mappings: ";" + src.map((_, i) => (i === 0 ? "AAAA" : "AACA")).join(";") };
+      const url = `file://${join(dir, "calc.js")}`;
+      const r = createResolver("http://127.0.0.1:9", "http://127.0.0.1:9", dir);
+      // read before the map came (a breakpoint sent early), then the script is parsed with its map
+      await r.generated(url, "calc.js", 5);
+      r.inlineMap!(url, `data:application/json;base64,${Buffer.from(JSON.stringify(raw)).toString("base64")}`);
+      expect(await r.generated(url, "calc.js", 5)).toEqual([{ line: 5, col: 0 }]); // 0-based: source line 5 runs as line 6
+      expect(await r.site(url, 6, 1)).toMatchObject({ file: "calc.js", line: 5 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

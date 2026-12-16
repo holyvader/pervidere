@@ -6,7 +6,7 @@ import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, 
 import { COVERAGE_READY, rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
-import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
+import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
 import "./tests.css";
 import { StatusIcon } from "./StatusIcon.tsx";
 
@@ -58,20 +58,23 @@ export function TestsSidePanel() {
 
   // the visible rows, in order (keyboard moves through them)
   const rows: { key: string; level: number; el: (tab: boolean) => React.ReactNode }[] = [];
+  // a package row only when there are 2 or more (spec F4, impl review N6); one that can't run keeps its row (its why, Install)
+  const lone = packages.length === 1 && packages[0]!.state === "ready";
   for (const p of packages) {
     const key = pkgRowKey(p);
     const files = filesOf(info, p);
-    const open = !folded[key];
+    const open = lone || !folded[key];
     const shownFiles = files.map((f) => ({ f, fv: fileView(f, c) })).filter(({ f, fv }) => fileShown(fv, f.file, c, filter));
     if (!packageShown(p, shownFiles.length, filter)) continue;
     const pStatus: Status = p.state !== "ready" ? "notrun" : rollupOf(shownFiles.map((x) => x.fv.status));
-    rows.push({ key, level: 1, el: (tab) => <PackageRow key={key} p={p} status={pStatus} open={open} picked={picked === key} tab={tab} count={files.length} /> });
+    if (!lone) rows.push({ key, level: 1, el: (tab) => <PackageRow key={key} p={p} status={pStatus} open={open} picked={picked === key} tab={tab} count={files.length} /> });
     if (!open || p.state !== "ready") continue;
     for (const { f, fv } of shownFiles) {
       const fk = fileKey(f.file);
       const fOpen = !folded[fk];
       const stale = isStale(f, c);
-      rows.push({ key: fk, level: 2, el: (tab) => <FileRow key={fk} f={f} pkg={p} status={fv.status} open={fOpen} picked={picked === fk} tab={tab} stale={stale} paused={!!paused} /> });
+      const fLevel = lone ? 1 : 2;
+      rows.push({ key: fk, level: fLevel, el: (tab) => <FileRow key={fk} f={f} pkg={p} level={fLevel} status={fv.status} open={fOpen} picked={picked === fk} tab={tab} stale={stale} paused={!!paused} /> });
       if (!fOpen) continue;
       const nodes = filter.text || filter.status ? filterNodes(fv.nodes, f.file, c, filter) : fv.nodes;
       const walk = (list: readonly TestNode[], level: number) => {
@@ -81,7 +84,7 @@ export function TestsSidePanel() {
           if (n.children?.length && nOpen) walk(n.children, level + 1);
         }
       };
-      walk(nodes, 3);
+      walk(nodes, fLevel + 1);
     }
   }
 
@@ -101,6 +104,8 @@ export function TestsSidePanel() {
 
   return (
     <>
+      {/* the bar's label, gaps and Hide button (R3); data-menu: ⇧F10 on the Hide button */}
+      <div style={{ display: "contents" }} data-menu="" data-testid="tests-panelbar" onContextMenu={menuOn(panelBarMenu)}>
       <PanelBar label="Tests">
         {/* the runner of the package Run all means; the others are in the tree (and their setup) */}
         {chip && (
@@ -111,6 +116,7 @@ export function TestsSidePanel() {
         )}
         <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
       </PanelBar>
+      </div>
       {info?.fake && (
         <div className="rae-tests__banner" role="note" onContextMenu={menuOn(bannerMenu)}>
           Test runner: fake
@@ -237,7 +243,7 @@ function PackageRow({ p, status, open, picked, tab, count }: { p: TestPackage; s
   );
 }
 
-function FileRow({ f, pkg, status, open, picked, tab, stale, paused }: { f: TestFile; pkg: TestPackage; status: Status; open: boolean; picked: boolean; tab: boolean; stale: boolean; paused: boolean }) {
+function FileRow({ f, pkg, level, status, open, picked, tab, stale, paused }: { f: TestFile; pkg: TestPackage; level: number; status: Status; open: boolean; picked: boolean; tab: boolean; stale: boolean; paused: boolean }) {
   const key = fileKey(f.file);
   const rel = pkg.dir ? f.file.slice(pkg.dir.length + 1) : f.file;
   const cut = rel.lastIndexOf("/");
@@ -249,13 +255,13 @@ function FileRow({ f, pkg, status, open, picked, tab, stale, paused }: { f: Test
       data-kind="file"
       data-file={f.file}
       role="treeitem"
-      aria-level={2}
+      aria-level={level}
       aria-expanded={f.nodes.length ? open : undefined}
       aria-selected={picked}
       aria-label={`${rel}, ${STATUS_WORD[status]}`}
       tabIndex={tab ? 0 : -1}
       data-menu=""
-      style={{ paddingLeft: 22 }}
+      style={{ paddingLeft: 6 + (level - 1) * 16 }}
       onClick={() => pickRow(key)}
       onDoubleClick={() => openInCode(f.file)}
       onKeyDown={(e) => rowKeys(e, key, { run: () => void runFiles([f.file]), open: () => openInCode(f.file), toggle: (o) => toggleRow(key, o) })}

@@ -33,13 +33,16 @@ export interface Command {
 const SHIFT_MOD = isMac ? "⌘⇧" : "Ctrl+Shift+";
 
 /** Tests: … (F10, design §2.16), while the project has tests. */
-function testsCommands(): Command[] {
+export function testsCommands(): Command[] {
   if (!useTests.getState().info?.packages.length) return [];
-  const running = useTests.getState().run?.status === "running";
+  const st = useTests.getState();
+  const running = st.run?.status === "running";
+  // as the toolbar's Run failed: a failed test, or a file that failed as a whole (F10 AC 3)
+  const anyFailed = Object.values(st.results).some((r) => r.status === "failed") || Object.values(st.fileResults).some((f) => f.status === "failed" && !!f.errors?.length);
   return [
     { id: "tests.show", label: "Tests: Show", run: () => showTests() },
     { id: "tests.runAll", label: "Tests: Run all", run: () => void runAll() },
-    { id: "tests.runFailed", label: "Tests: Run failed", run: () => void runFailed() },
+    ...(anyFailed ? [{ id: "tests.runFailed", label: "Tests: Run failed", run: () => void runFailed() }] : []),
     ...(running ? [{ id: "tests.stop", label: "Tests: Stop", run: () => void stopTests() }] : []),
     { id: "tests.runFile", label: "Tests: Run tests for this file", keys: keyHint("testRun"), run: () => runInContext("run") },
     { id: "tests.debugFile", label: "Tests: Debug tests for this file", keys: keyHint("testDebug"), run: () => runInContext("debug") },

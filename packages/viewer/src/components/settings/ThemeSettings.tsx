@@ -79,7 +79,7 @@ function ThemeSwatch({ theme }: { theme: AppTheme }) {
  * in use (or the one being edited) sets: header band, status badge, priority pills, status icons,
  * a link badge.
  */
-/** The Changes group's seed as the compare view shows it: the "vs master" chip (diff.base tokens, live). */
+/** The Changes group's seed as the compare view shows it: the "vs master" chip (diff.master tokens, live). */
 function ChangesSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
   return (
     <div className="rae-theme-changes" aria-label="Changes sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
@@ -397,7 +397,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
   const theme = draft;
   const warnings = themeWarnings(theme.colors);
   const defaults = optionalDefaults(theme);
-  const sampleMenu = (group: ThemeColorGroup) => (e: ReactMouseEvent) =>
+  const sampleMenu = (group: ThemeColorGroup, title = `${group} sample`) => (e: ReactMouseEvent) =>
     openMenu(
       e,
       () =>
@@ -406,7 +406,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           for (const f of THEME_COLOR_FIELDS) if (f.group === group) delete colors[f.key];
           update({ colors: colors as ThemeColors });
         }),
-      `${group} sample`,
+      title,
     );
   const update = (patch: Partial<AppTheme>) => {
     const next = { ...theme, ...patch };
@@ -434,7 +434,8 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
       <Flex gap="6" align="flex-start" wrap="wrap">
         <Box flex="1 1 250px" minW="0">
           {THEME_COLOR_GROUPS.map((group) => (
-            <Box key={group} mt="2">
+            // the group's title, hint and gaps: the group's menu (tester L1); its rows have their own
+            <Box key={group} mt="2" data-theme-group={group} onContextMenu={sampleMenu(group, group)}>
               <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
                 {group}
               </Text>
@@ -481,11 +482,14 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           ))}
         </Box>
         <Box flex="1 1 250px" minW="0" mt="2" position="sticky" top="2">
-          <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
-            Sample
-          </Text>
-          <Box mx="-5">
-            <EditorPreview lang="script" appColours />
+          {/* "Sample" and the code sample: the Code group's menu (tester L1) */}
+          <Box data-theme-sample="Code" onContextMenu={sampleMenu("Code")}>
+            <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
+              Sample
+            </Text>
+            <Box mx="-5">
+              <EditorPreview lang="script" appColours />
+            </Box>
           </Box>
           <ChangesSample onContextMenu={sampleMenu("Changes")} />
           <IssueSample onContextMenu={sampleMenu("Issue trackers")} />

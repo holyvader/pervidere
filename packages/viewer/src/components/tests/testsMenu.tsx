@@ -130,21 +130,22 @@ export function showSetup(p: TestPackage) {
   useTests.setState({ setupFor: pkgRowKey(p) });
 }
 
-/** The tree's empty area and the summary line. */
-export function treeAreaMenu(): MenuEntry[] {
+/** The tree's empty area and the summary line (`place`: the right-clicked place's own group, before the destructive one). */
+export function treeAreaMenu(place: MenuEntry[] = []): MenuEntry[] {
   const busy = running();
   const st = useTests.getState();
   const anyFailed = Object.values(st.results).some((r) => r.status === "failed");
   const firstPkg = st.info?.packages.find((p) => p.state === "ready");
   return groups(
     [
-      item("run-all", "Run all", () => void runAll(), { icon: <IconPlay size={I} />, disabled: busy, hint: keyHint("testRun") }),
+      item("run-all", "Run all", () => void runAll(), { icon: <IconPlay size={I} />, disabled: busy }),
       item("run-failed", "Run failed", () => void runFailed(), { disabled: busy || !anyFailed }),
       ...(COVERAGE_READY ? [item("run-coverage", "Run all with coverage", () => {}, { disabled: true })] : []),
       item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
     ],
     [item("refresh", "Refresh", () => void loadTests(true)), item("collapse", "Collapse all", collapseAll)],
     firstPkg ? [item("setup", "Show setup", () => showSetup(firstPkg))] : [],
+    place,
     // destructive last (CLAUDE.md group order)
     [item("clear", "Clear results", () => void clearTestResults(), { disabled: busy })],
   );
@@ -169,10 +170,11 @@ export function chipMenu(status: StatusFilter): MenuEntry[] {
 export function runnerMenu(p: TestPackage): MenuEntry[] {
   const json = p.dir ? `${p.dir}/package.json` : "package.json";
   const what = `${p.runner}${p.version ? ` ${p.version}` : ""}`;
+  // navigate · own · copy (CLAUDE.md group order, impl review N2)
   return groups(
-    [item("setup", "Show setup", () => showSetup(p))],
+    [item("setup", "Show setup", () => showSetup(p)), item("open-pkg", "Open package.json", () => openInCode(json))],
+    p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : [],
     [item("copy-runner", "Copy runner and version", () => copyText(what, "the runner"))],
-    [...(p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : []), item("open-pkg", "Open package.json", () => openInCode(json))],
   );
 }
 /**
@@ -181,8 +183,9 @@ export function runnerMenu(p: TestPackage): MenuEntry[] {
  */
 export function evidenceMenu(p: TestPackage, line?: string): MenuEntry[] {
   return groups(
+    [item("open-pkg", "Open package.json", () => openInCode(p.dir ? `${p.dir}/package.json` : "package.json"))],
+    p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : [],
     [...(line ? [item("copy-evidence", "Copy evidence line", () => copyText(line, "the line"))] : []), item("copy-runner", "Copy runner and version", () => copyText(`${p.runner}${p.version ? ` ${p.version}` : ""}`, "the runner"))],
-    [...(p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : []), item("open-pkg", "Open package.json", () => openInCode(p.dir ? `${p.dir}/package.json` : "package.json"))],
   );
 }
 
@@ -223,7 +226,8 @@ export function detailMenu(target: { file: TestFile; node?: TestNode; result?: T
   const run = () => void (node ? runNodes([node.id]) : runFiles([file.file]));
   const debug = canDebugPackage(file.package) ? () => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug")) : undefined;
   return groups(
-    runGroup(run, debug).slice(0, 2).concat([item("open", "Open test", () => openInCode(file.file, node?.line), { icon: <IconOpen size={I} /> })]),
+    [item("open", "Open test", () => openInCode(file.file, node?.line), { icon: <IconOpen size={I} /> })],
+    runGroup(run, debug).slice(0, 2),
     command ? [item("copy-command", "Copy command line", () => copyText(command, "the command line"), { icon: <IconCopy size={I} /> })] : [],
     result?.status === "failed" ? [askFix(result)] : [],
   );
@@ -245,6 +249,19 @@ export function tableRowMenu(key: string): MenuEntry[] {
 /** The Result / Output tabs. */
 export function tabMenu(tab: TestsTab): MenuEntry[] {
   return [item("show", "Show", () => setTestsTab(tab))];
+}
+
+/** The side panel's "TESTS" bar and its Hide button (impl review R3): the tree area's menu + Hide the side panel. */
+export function panelBarMenu(): MenuEntry[] {
+  return treeAreaMenu([item("hide-side", "Hide the side panel", () => useExplorer.getState().setTreeOpen(false))]);
+}
+
+/** The Result / Output strip's gaps and its Copy button (impl review R3): Result · Output │ Copy command line. */
+export function detailTabsMenu(tab: TestsTab, command: string | undefined): MenuEntry[] {
+  return groups(
+    [item("tab-result", "Show Result", () => setTestsTab("result"), { disabled: tab === "result" }), item("tab-output", "Show Output", () => setTestsTab("output"), { disabled: tab === "output" })],
+    command ? [item("copy-command", "Copy command line", () => copyText(command, "the command line"), { icon: <IconCopy size={I} /> })] : [],
+  );
 }
 
 /** The test bar (F6) for `file` in Code: its tests and its sources. */
@@ -282,7 +299,7 @@ export function popoverRowMenu(f: TestFile): MenuEntry[] {
   const busy = running();
   return groups(
     [item("open", "Open test", () => openInCode(f.file), { icon: <IconOpen size={I} /> })],
-    [item("run", "Run", () => void runFiles([f.file]), { disabled: busy }), item("debug", "Debug", () => void runFiles([f.file], "debug"), { disabled: busy || !canDebugPackage(f.package) }), item("show-in-tests", "Show in Tests", () => showTests(fileKey(f.file)))],
+    [item("run", "Run", () => void runFiles([f.file]), { disabled: busy || !canRunPackage(f.package) }), item("debug", "Debug", () => void runFiles([f.file], "debug"), { disabled: busy || !canDebugPackage(f.package) }), item("show-in-tests", "Show in Tests", () => showTests(fileKey(f.file)))],
     [pathCopySubmenu(f.file)],
   );
 }
@@ -320,7 +337,7 @@ export function elementTestsGroup(filePath: string | undefined): MenuEntry[] {
   const busy = running();
   const files = tests.map((t) => t.file);
   return [
-    item("tests-run", "Run tests", () => void runFiles(files), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy }),
+    item("tests-run", "Run tests", () => void runFiles(files), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy || !canRunPackage(tests[0]!.package) }),
     item("tests-debug", "Debug tests", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, disabled: busy || !canDebugPackage(tests[0]!.package) }),
     item("tests-show", "Show in Tests", () => showTests(fileKey(files[0]!)), { icon: <IconTests size={I} /> }),
   ];

@@ -91,7 +91,7 @@ export function createResolver(upstream: string, self: string, root: string, get
   const latest = new Map<string, string>();
   /** The generated code of each mapped script (where a breakpoint can go). */
   const codes = new Map<string, string>();
-  /** The runtime's inline maps of scripts whose code isn't readable here (`inlineMap`). */
+  /** The runtime's inline maps (`inlineMap`): preferred to the file on disk, which isn't what ran. */
   const inlines = new Map<string, RawMap>();
   const selfOrigin = parsed(self)?.origin;
   const upstreamOrigin = parsed(upstream)?.origin;
@@ -163,12 +163,12 @@ export function createResolver(upstream: string, self: string, root: string, get
         latest.set(path, script);
       }
       p = (async () => {
+        // the runtime's own map whenever it gave one (m9, R6): the code was transformed as it loaded, so
+        // the file on disk isn't what runs — also for a plain .js file there (vitest hoists its imports)
+        const runtime = inlines.get(script);
+        if (runtime) return decodeMap(runtime, script);
         const code = await readScript(script);
-        if (code === undefined) {
-          // transformed as it loaded (the file on disk isn't what runs): the runtime's own map (m9)
-          const inline = inlines.get(script);
-          return inline ? decodeMap(inline, script) : null;
-        }
+        if (code === undefined) return null;
         codes.set(script, code);
         const ref = mapUrlOf(code);
         if (!ref) return null;
@@ -264,6 +264,7 @@ export function createResolver(upstream: string, self: string, root: string, get
       if (!raw) return;
       inlines.set(url, raw);
       maps.delete(url);
+      codes.delete(url);
     },
     forget: (url) => {
       maps.delete(url);

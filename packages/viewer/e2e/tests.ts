@@ -92,6 +92,25 @@ async function menuLabels(): Promise<string[]> {
   await menu.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
   return labels.map((l) => l.split("\n")[0]!.trim());
 }
+/** The open menu's labels, or none when no menu opened (a step that would otherwise wait and crash). */
+const labelsOr = () => menuLabels().catch(() => [] as string[]);
+const shiftF10 = async (target: import("playwright-core").Locator) => {
+  await target.focus();
+  await page.keyboard.press("Shift+F10");
+  return labelsOr();
+};
+/** Opens a file from the Project tree (its folders opened first): `file:<path>` rows, or the file's own id when scanned. */
+const openFromTree = async (path: string) => {
+  const parts = path.split("/");
+  for (let k = 1; k < parts.length; k++) {
+    const dir = page.locator(`[role=treeitem][data-id="dir:${parts.slice(0, k).join("/")}"]`).first();
+    if (!(await dir.count())) continue;
+    if ((await dir.getAttribute("aria-expanded")) !== "true") await dir.click();
+    await page.waitForTimeout(150);
+  }
+  await page.locator(`[role=treeitem][data-id="file:${path}"], [role=treeitem][data-id="${path}"]`).first().click();
+  await page.waitForTimeout(800);
+};
 const has = (labels: string[], ...want: string[]) => want.every((w) => labels.some((l) => l.startsWith(w)));
 const row = (key: string) => page.locator(`.rae-tests__row[data-key="${key.replace(/"/g, '\\"')}"]`);
 const P = "packages/shop/src";
@@ -260,6 +279,13 @@ try {
     // the Changes group (main's base-branch seed) keeps its row and gets a sample with the same menus
     await dialog().getByRole("img", { name: "Changes sample" }).click({ button: "right" });
     check(has(await menuLabels(), "Reset Changes colours", "Copy"), "themes: the Changes sample's menu: Reset Changes colours │ Copy");
+    // tester L1: a group's title and the "Sample" title: the group's menu, never the browser's
+    await dialog().getByText("Tests & coverage", { exact: true }).click({ button: "right" });
+    check(has(await labelsOr(), "Reset Tests & coverage colours", "Copy"), "themes: the Tests & coverage title's menu (L1)");
+    await dialog().getByText("Interface", { exact: true }).first().click({ button: "right" });
+    check(has(await labelsOr(), "Reset Interface colours", "Copy"), "themes: the Interface title's menu (L1)");
+    await dialog().getByText("Sample", { exact: true }).click({ button: "right" });
+    check(has(await labelsOr(), "Reset Code colours", "Copy"), "themes: the Sample title's menu: the Code group's (L1)");
     await dialog().locator('[aria-label="Base branch (master) colour"]').click({ button: "right", position: { x: 4, y: 8 } });
     check(has(await menuLabels(), "Copy"), "themes: the Base branch row's menu: Copy");
     await page.keyboard.press("Escape");
@@ -468,6 +494,70 @@ try {
     check(await waitT('T.store.getState().run?.status === "running"', 5000).then(() => true, () => false), "a reload during a run: the run is followed");
     await T("T.store.getState().run?.status === 'running' && fetch('/api/tests/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: E.getState().snapshot.rootDir, id: T.store.getState().run.id }) })");
     await waitRunEnd();
+  }
+
+  // ── fix round 2 (implementation review R1–R3, R7) ─────────────────────────────────────────────
+  {
+    if (!(await T<boolean>('E.getState().pluginSpace?.view === "tests"'))) {
+      await rail.click();
+      await waitT('E.getState().pluginSpace?.view === "tests"');
+    }
+    // R3: the side panel's TESTS bar, its Hide button (right-click and ⇧F10)
+    const hide = page.getByRole("button", { name: "Hide the side panel" }).locator("visible=true").first();
+    const testsBar = hide.locator("xpath=ancestor::*[.//*[normalize-space(text())='Tests']][1]");
+    await testsBar.getByText("Tests", { exact: true }).first().click({ button: "right" });
+    check(has(await labelsOr(), "Run all", "Refresh", "Hide the side panel", "Clear results"), "R3: the TESTS bar's menu");
+    await hide.click({ button: "right" });
+    check(has(await labelsOr(), "Hide the side panel", "Run all"), "R3: the Hide the side panel button's menu");
+    check(has(await shiftF10(hide), "Hide the side panel"), "R3: ⇧F10 on the Hide button opens its menu");
+    // R3: the Result / Output strip's gap and its Copy button (a run is on screen: its command line)
+    const strip = page.getByRole("tablist", { name: "Test detail" });
+    const sb = (await strip.boundingBox())!;
+    const tb = (await strip.getByRole("tab", { name: "Output" }).boundingBox())!;
+    await page.mouse.click(tb.x + tb.width + 12, sb.y + sb.height / 2, { button: "right" });
+    check(has(await labelsOr(), "Show Result", "Show Output", "Copy command line"), "R3: the Result / Output strip's gap menu");
+    const copyCmd = strip.getByRole("button", { name: "Copy the command line" });
+    await copyCmd.click({ button: "right" });
+    check(has(await labelsOr(), "Copy command line", "Show Result"), "R3: the Copy the command line button's menu");
+    check(has(await shiftF10(copyCmd), "Copy command line"), "R3: ⇧F10 on the Copy button opens the strip's menu");
+
+    // R1: ⌃⇧R on the diagram with an element of price.ts selected runs price.test.ts
+    await rail.click();
+    await waitT("!E.getState().pluginSpace");
+    await page.keyboard.press("Control+1");
+    await waitT('E.getState().viewMode === "diagram"');
+    await T(`(E.getState().select(Object.values(E.getState().snapshot.nodes).find((n) => n.filePath === "${P}/price.ts" && n.kind !== "file").id), 1)`);
+    await page.locator(".react-flow__pane").first().hover().catch(() => {});
+    await page.keyboard.press(process.platform === "darwin" ? "Control+Shift+KeyR" : "Control+Shift+F10");
+    const r1 = await waitT('T.store.getState().run?.label === "price.test.ts" && T.store.getState().run.id !== ' + JSON.stringify(endedRun), 5000).then(() => true, () => false);
+    check(r1, "R1: ⌃⇧R on the diagram runs the selected element's tests (price.test.ts)");
+    if (r1) await waitRunEnd();
+
+    // R2: no run markers on a test file whose package can't run (vitest not installed)
+    await page.keyboard.press("Control+4");
+    await waitT('E.getState().viewMode === "code"');
+    await openFromTree("packages/vt/src/v.test.ts");
+    const vbar = await page.getByRole("toolbar", { name: "Tests for v.test.ts" }).waitFor({ timeout: 8000 }).then(() => true, () => false);
+    check(vbar, "R2: packages/vt/src/v.test.ts is open in Code (its test bar)");
+    await page.waitForTimeout(300);
+    check((await page.locator(".cm-raeTest").count()) === 0, `R2: no run markers in a test file of a package not installed (${await page.locator(".cm-raeTest").count()})`);
+
+    // R7: the "N test files" popover's rows open their menu from the keyboard (⇧F10)
+    // the fixture's sources each have one test file: price.ts gets checkout.test.ts too, for this step
+    const savedInfo = await T<any>("T.store.getState().info");
+    await T(`(T.store.setState({ info: { ...T.store.getState().info, links: { ...T.store.getState().info.links, "${P}/price.ts": [...T.store.getState().info.links["${P}/price.ts"], { test: "${P}/checkout.test.ts", by: "import" }] } } }), 1)`);
+    const multi = `${P}/price.ts`;
+    {
+      await openFromTree(multi);
+      const mbar = page.getByRole("toolbar", { name: `Tests for ${multi.split("/").pop()}` });
+      await mbar.waitFor({ timeout: 8000 });
+      await mbar.getByRole("button", { name: /\d+ test files/ }).click();
+      const prow = page.locator(".rae-testbar__list-row").first();
+      await prow.waitFor({ timeout: 4000 });
+      check(has(await shiftF10(prow), "Open test", "Run", "Show in Tests"), "R7: ⇧F10 on a popover row opens its menu");
+      await page.keyboard.press("Escape");
+    }
+    await page.evaluate((info) => (window as any).__raeTests.store.setState({ info }), savedInfo);
   }
 
   // the element menu's Tests group (a source element whose file has tests)

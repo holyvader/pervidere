@@ -459,7 +459,8 @@ export function runNodes(ids: readonly string[], mode: TestRunMode = "run") {
 
 /**
  * ⌃⇧R / ⌃⇧D (testRun / testDebug): the picked row while the Tests workspace is shown, else in Code the
- * test around the caret of a test file (the file outside every test) or a source file's tests. Nothing to run says so.
+ * test around the caret of a test file (the file outside every test) or a source file's tests; elsewhere the shown
+ * element's file's tests (F10). Nothing to run says so.
  */
 export function runInContext(mode: "run" | "debug") {
   const ex = useExplorer.getState();
@@ -475,14 +476,18 @@ export function runInContext(mode: "run" | "debug") {
     if (p.startsWith("file:")) return void runFiles([p.slice(5)], mode);
     return void runNodes([p], mode);
   }
+  // in Tests with nothing picked: not the Code file hidden under the workspace (N9)
+  if (ex.pluginSpace?.view === "tests") return void ex.notify("Pick a test, a file or a package in Tests first");
   const { active: file, caret } = useCodeEditor.getState();
-  if (file && (ex.viewMode === "code" || ex.beside === "code")) {
-    // a test file: the test around the caret (M1), else the file; a source file: its tests
-    const scope = codeScope(st.info, file, caret[file]?.line);
-    if (scope && "tests" in scope) return void runNodes(scope.tests, mode);
-    if (scope?.files.length) return void runFiles(scope.files, mode);
-  }
-  ex.notify("No tests for this file: open a test file or one with tests, or pick a test in Tests");
+  const inCode = !!file && (ex.viewMode === "code" || ex.beside === "code");
+  // a test file: the test around the caret (M1), else the file; a source file: its tests.
+  // Elsewhere (diagram, render tree, call tree…): the shown element's file (F10, impl review R1)
+  const shown = ex.inspectedId ?? ex.selectedId;
+  const target = inCode ? file : shown ? ex.snapshot?.nodes[shown]?.filePath : undefined;
+  const scope = target ? codeScope(st.info, target, inCode ? caret[target]?.line : undefined) : undefined;
+  if (scope && "tests" in scope) return void runNodes(scope.tests, mode);
+  if (scope?.files.length) return void runFiles(scope.files, mode);
+  ex.notify(inCode ? "No tests for this file: open a test file or one with tests, or pick a test in Tests" : "No tests for the element shown: select one whose file has tests, or pick a test in Tests");
 }
 
 /** The store's run context, for the pure helpers (lib/testsView.ts). */

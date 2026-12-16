@@ -115,6 +115,11 @@ describe("a package with Playwright beside its unit runner (code review B1)", ()
     const e2e = await run({ package: "packages/mixed", files: ["packages/mixed/e2e/home.spec.ts"] });
     expect(e2e).toEqual({ status: 400, body: { error: "End-to-end tests (Playwright) are listed, not run from here yet" } });
   });
+  test("a test of an e2e file, by id, says why too (impl review R2), not \"refresh the tests\"", async () => {
+    await info();
+    const r = await run({ package: "packages/mixed", tests: ["packages/mixed/e2e/home.spec.ts::opens the home page"] });
+    expect(r).toEqual({ status: 400, body: { error: "End-to-end tests (Playwright) are listed, not run from here yet" } });
+  });
 });
 
 /** Every run of the project stopped and ended (stopAllTestRuns(0) doesn't wait for the close). */

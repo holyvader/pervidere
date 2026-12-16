@@ -78,13 +78,15 @@ export function TestBar({ file }: { file: string }) {
                 </button>
               }
             >
-              <div className="rae-testbar__list" role="list">
+              {/* the list's gaps: the bar's menu (portaled, so not inside the bar's own handler; R7) */}
+              <div className="rae-testbar__list" role="list" onContextMenu={(e) => openMenu(e, () => barMenu(file, tests, sources, failed), label)}>
                 {tests.map((t) => (
                   <button
                     key={t.file}
                     type="button"
                     role="listitem"
                     className="rae-testbar__list-row"
+                    data-menu=""
                     onClick={() => {
                       setListOpen(false);
                       openInCode(t.file);

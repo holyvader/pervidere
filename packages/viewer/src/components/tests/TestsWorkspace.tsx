@@ -12,7 +12,7 @@ import { menuOn, openMenu } from "../menus/menuHost.ts";
 import { askClaudeAbout, selectedTextAt } from "../menus/textMenu.tsx";
 import { RunLog } from "../scripts/RunLog.tsx";
 import { StatusIcon } from "./StatusIcon.tsx";
-import { detailMenu, expectedMenu, failureText, frameMenu, openInCode, tableRowMenu, tabMenu } from "./testsMenu.tsx";
+import { detailMenu, detailTabsMenu, expectedMenu, failureText, frameMenu, openInCode, packageMenu, tableRowMenu, tabMenu } from "./testsMenu.tsx";
 import "./tests.css";
 
 /** The picked row resolved: a package, a file, or a test / suite of a file. */
@@ -48,7 +48,8 @@ export function TestsWorkspace() {
   ];
   return (
     <div className="rae-testsws" data-testid="tests-workspace">
-      <div className="rae-testsws__tabs" role="tablist" aria-label="Test detail">
+      {/* the strip's gaps and the Copy button (R3): Result · Output │ Copy command line; data-menu: ⇧F10 on the button */}
+      <div className="rae-testsws__tabs" role="tablist" aria-label="Test detail" data-menu="" onContextMenu={menuOn(() => detailTabsMenu(tab, run?.command))}>
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="rae-testsws__tab" onClick={() => setTestsTab(t.id)} onContextMenu={(e) => openMenu(e, () => tabMenu(t.id))}>
             {t.label}
@@ -94,7 +95,7 @@ function ResultPane() {
   if (pkg) {
     const files = filesOf(info, pkg);
     return (
-      <div className="rae-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu(undefined))}>
+      <div className="rae-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => packageMenu(pkg))}>
         <div className="rae-testsws__title">{pkg.name ?? (pkg.dir || "project")}</div>
         <TestTable rows={files.map((f) => ({ key: `file:${f.file}`, name: f.file, status: fileView(f, c).status, ms: c.fileResults[f.file]?.durationMs }))} />
       </div>

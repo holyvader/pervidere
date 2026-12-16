@@ -1,5 +1,5 @@
 /* Compare with master, in place (components/compare/BaseCompare.tsx). Colours: diff.added /
-   diff.changed / diff.removed (the diagram palette's) and diff.base (the themes editor's "Base branch"). */
+   diff.changed / diff.removed (the diagram palette's) and diff.master (the themes editor's "Base branch"). */
 
 .rae-base-letter {
   --d: var(--chakra-colors-diff-changed-solid);
@@ -41,9 +41,9 @@ button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-se
   font-size: calc(11px * var(--rae-text-scale, 1));
   font-weight: 500;
   white-space: nowrap;
-  color: var(--chakra-colors-diff-base-fg);
-  background: var(--chakra-colors-diff-base-subtle);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chakra-colors-diff-base-solid) 45%, transparent);
+  color: var(--chakra-colors-diff-master-fg);
+  background: var(--chakra-colors-diff-master-subtle);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chakra-colors-diff-master-solid) 45%, transparent);
 }
 .rae-base-chip code { font: 500 calc(10.5px * var(--rae-text-scale, 1)) / 1 var(--chakra-fonts-mono); opacity: 0.8; }
 
@@ -112,7 +112,7 @@ button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-se
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--chakra-colors-border);
-  border-top: 2px solid var(--chakra-colors-diff-base-solid);
+  border-top: 2px solid var(--chakra-colors-diff-master-solid);
   background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg));
   box-shadow: var(--chakra-shadows-popover, 0 8px 30px rgba(0, 0, 0, 0.3));
   color: var(--chakra-colors-fg);
@@ -127,8 +127,8 @@ button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-se
   margin: 2px 10px 6px;
   padding: 8px 10px;
   border-radius: 6px;
-  border-left: 2px solid var(--chakra-colors-diff-base-solid);
-  background: color-mix(in oklab, var(--chakra-colors-diff-base-subtle) 45%, var(--chakra-colors-panel-bg, var(--chakra-colors-bg)));
+  border-left: 2px solid var(--chakra-colors-diff-master-solid);
+  background: color-mix(in oklab, var(--chakra-colors-diff-master-subtle) 45%, var(--chakra-colors-panel-bg, var(--chakra-colors-bg)));
   cursor: default;
   max-width: 620px;
   position: sticky;
@@ -145,7 +145,7 @@ button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-se
   gap: 8px;
   padding: 5px 12px;
   border-bottom: 1px solid var(--chakra-colors-border-muted);
-  background: color-mix(in oklab, var(--chakra-colors-diff-base-subtle) 45%, var(--chakra-colors-panel-bg, var(--chakra-colors-bg)));
+  background: color-mix(in oklab, var(--chakra-colors-diff-master-subtle) 45%, var(--chakra-colors-panel-bg, var(--chakra-colors-bg)));
   font-size: calc(11.5px * var(--rae-text-scale, 1));
 }
 .rae-base-callstrip .rae-base-letter--inline { margin-left: 0; }
@@ -156,7 +156,7 @@ button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-se
 .rae-base-was__sign { font: 700 calc(11.5px * var(--rae-text-scale, 1)) / 1 var(--chakra-fonts-mono); color: var(--s); margin-right: 6px; text-decoration: none; }
 
 /* Code: the base's lines in a peek under the change */
-.rae-base-peek { position: sticky; left: 8px; box-sizing: border-box; margin: 4px 14px 6px 8px; border: 1px solid var(--chakra-colors-border); border-top: 2px solid var(--chakra-colors-diff-base-solid); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; font-family: var(--chakra-fonts-body); }
+.rae-base-peek { position: sticky; left: 8px; box-sizing: border-box; margin: 4px 14px 6px 8px; border: 1px solid var(--chakra-colors-border); border-top: 2px solid var(--chakra-colors-diff-master-solid); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; font-family: var(--chakra-fonts-body); }
 .rae-base-peek__bar { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12px * var(--rae-text-scale, 1)); }
 .rae-base-peek__bar b { font-family: var(--chakra-fonts-mono); }
 .rae-base-peek__code { padding: 4px 0; background: var(--chakra-colors-syntax-bg); font-family: var(--chakra-fonts-mono); max-height: 22em; overflow: auto; }
@@ -172,8 +172,8 @@ button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-se
 .rae-base-preview[data-side] { position: absolute; inset: 0; z-index: 5; display: flex; background: var(--chakra-colors-canvas-bg); }
 /* each pane holds a whole Live preview (a .rae-view fills its box) */
 .rae-base-preview[data-side] > .rae-base-preview__pane { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; }
-.rae-base-preview__pane--base { display: flex; flex-direction: column; border-left: 2px solid var(--chakra-colors-diff-base-solid); }
-.rae-base-preview__pane--base .rae-rtree__tab { color: var(--chakra-colors-diff-base-fg); }
+.rae-base-preview__pane--base { display: flex; flex-direction: column; border-left: 2px solid var(--chakra-colors-diff-master-solid); }
+.rae-base-preview__pane--base .rae-rtree__tab { color: var(--chakra-colors-diff-master-fg); }
 .rae-base-preview__body { flex: 1; min-height: 0; position: relative; }
 .rae-base-preview__card { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; text-align: center; }
 .rae-base-preview__card p { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
@@ -192,11 +192,11 @@ button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-se
   cursor: pointer;
   font-size: calc(11px * var(--rae-text-scale, 1));
   font-weight: 500;
-  color: var(--chakra-colors-diff-base-fg);
-  background: var(--chakra-colors-diff-base-subtle);
+  color: var(--chakra-colors-diff-master-fg);
+  background: var(--chakra-colors-diff-master-subtle);
 }
-.rae-base-hchip:hover { box-shadow: inset 0 0 0 1px var(--chakra-colors-diff-base-solid); }
-.rae-base-hchip:focus-visible { outline: 2px solid var(--chakra-colors-diff-base-solid); outline-offset: 1px; }
-.rae-base-dsection { border-left: 2px solid var(--chakra-colors-diff-base-solid); }
+.rae-base-hchip:hover { box-shadow: inset 0 0 0 1px var(--chakra-colors-diff-master-solid); }
+.rae-base-hchip:focus-visible { outline: 2px solid var(--chakra-colors-diff-master-solid); outline-offset: 1px; }
+.rae-base-dsection { border-left: 2px solid var(--chakra-colors-diff-master-solid); }
 .rae-base-dsection[data-asked] { animation: rae-base-flash 1.2s ease-out 1; }
-@keyframes rae-base-flash { from { background: var(--chakra-colors-diff-base-subtle); } to { background: transparent; } }
+@keyframes rae-base-flash { from { background: var(--chakra-colors-diff-master-subtle); } to { background: transparent; } }

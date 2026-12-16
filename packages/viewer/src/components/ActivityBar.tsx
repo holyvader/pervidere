@@ -66,7 +66,7 @@ export function ActivityBar() {
               label={testsFailed ? `Tests, ${testsFailed} failed` : testsRunning ? "Tests, running" : "Tests"}
               active={space === "tests"}
               icon={<IconTests />}
-              badge={testsFailed || undefined}
+              badge={testsFailed || (testsRunning ? true : undefined)}
               badgeTone={testsRunning ? "run" : "fail"}
               onClick={() => pickSideView("tests", true)}
             />
@@ -93,20 +93,22 @@ export function ActivityBar() {
   );
 }
 
-function Item({ label, active, icon, badge, badgeTone, onClick }: { label: string; active: boolean; icon: ReactNode; badge?: number; badgeTone?: "run" | "fail"; onClick: () => void }) {
+function Item({ label, active, icon, badge, badgeTone, onClick }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail"; onClick: () => void }) {
   return (
     <Box position="relative" w="full" display="flex" justifyContent="center">
       {/* the active view's marker on the edge */}
       <Box position="absolute" left="0" top="1" bottom="1" w="2px" borderRadius="full" bg={active ? "fg" : "transparent"} />
       <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" color={active ? "fg" : "fg.subtle"} onClick={onClick} />
+      {/* a number, or `true`: a dot in the tone (a test run in progress with nothing failed yet, design §2.1) */}
       {badge !== undefined && (
         <Box
+          data-badge={badge === true ? "dot" : badge}
           position="absolute"
-          right="3px"
-          bottom="2px"
-          minW="14px"
-          h="14px"
-          px="1"
+          right={badge === true ? "6px" : "3px"}
+          bottom={badge === true ? "5px" : "2px"}
+          minW={badge === true ? "8px" : "14px"}
+          h={badge === true ? "8px" : "14px"}
+          px={badge === true ? "0" : "1"}
           borderRadius="full"
           bg={badgeTone === "run" ? "diff.added.solid" : badgeTone === "fail" ? "tests.failed.solid" : "diff.changed.solid"}
           color="white"
@@ -116,7 +118,7 @@ function Item({ label, active, icon, badge, badgeTone, onClick }: { label: strin
           textAlign="center"
           pointerEvents="none"
         >
-          {badge > 99 ? "99+" : badge}
+          {badge === true ? null : badge > 99 ? "99+" : badge}
         </Box>
       )}
     </Box>

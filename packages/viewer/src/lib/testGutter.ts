@@ -3,7 +3,7 @@ import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewP
 import { isTestFile, type TestFile, type TestNode, type TestResult } from "@rae/schema/tests";
 import { openMenu } from "../components/menus/menuHost.ts";
 import { failureMenu, gutterMenu } from "../components/tests/testsMenu.tsx";
-import { canDebugPackage, runNodes, showTests, useTests } from "./tests.ts";
+import { canDebugPackage, canRunPackage, runNodes, showTests, useTests } from "./tests.ts";
 import { fileView, nodeStatus, nodesAtLines, type RunCtx, type Status, STATUS_WORD } from "./testsView.ts";
 
 /*
@@ -142,8 +142,9 @@ export function testMarksFor(file: string): { marks: Mark[]; failures: Failure[]
   const tf = testFileOf(file);
   if (!tf) return { marks: [], failures: [] };
   const c = ctxNow();
-  // the merged tree: a template's run-time cases decide its marker
-  const marks = nodesAtLines(fileView(tf, c).nodes).map(({ line, node }) => ({ line, node, status: nodeStatus(node, file, c) }));
+  // the merged tree: a template's run-time cases decide its marker; none on a file that can't run here
+  // (an e2e spec, a package not installed or unsupported: impl review R2)
+  const marks = tf.e2e || !canRunPackage(tf.package) ? [] : nodesAtLines(fileView(tf, c).nodes).map(({ line, node }) => ({ line, node, status: nodeStatus(node, file, c) }));
   const failures: Failure[] = [];
   for (const r of Object.values(c.results)) {
     // D13: a result older than the file's last save is stale; its line may not be there any more
@@ -224,7 +225,9 @@ const testTheme = EditorView.baseTheme({
   ".cm-raeTestGutter .cm-gutterElement": { width: "16px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "10px", lineHeight: "1" },
   ".cm-raeTest": { borderRadius: "3px", padding: "1px", transition: "background var(--rae-dur-hover, 100ms)" },
   ".cm-raeTest:hover": { background: "var(--chakra-colors-bg-muted)" },
-  ".cm-raeTest[data-st=passed], .cm-raeTest[data-st=notrun]": { color: "var(--chakra-colors-tests-passed-fg)" },
+  ".cm-raeTest[data-st=passed]": { color: "var(--chakra-colors-tests-passed-fg)" },
+  // not run: a hollow ▷ with no status colour (design §2.4, impl review N8)
+  ".cm-raeTest[data-st=notrun]": { color: "var(--chakra-colors-fg-subtle)" },
   ".cm-raeTest[data-st=failed], .cm-raeTest[data-st=error]": { color: "var(--chakra-colors-tests-failed-fg)", fontWeight: "700" },
   ".cm-raeTest[data-st=skipped], .cm-raeTest[data-st=todo]": { color: "var(--chakra-colors-tests-skipped-fg)" },
   ".cm-raeTest[data-kind=suite]": { letterSpacing: "-3px", paddingRight: "4px" },

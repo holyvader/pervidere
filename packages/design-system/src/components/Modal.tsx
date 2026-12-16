@@ -13,6 +13,8 @@ export interface ModalProps {
   /** `cover`: nearly the whole window (code, diffs). */
   size?: "sm" | "md" | "lg" | "xl" | "cover";
   initialFocusEl?: RefObject<HTMLElement | null>;
+  /** Where the focus goes when it closes (default: what had it before it opened; null falls back to that). */
+  finalFocusEl?: () => HTMLElement | null;
   /** The body without padding or scrolling of its own: the content lays itself out (a side menu and a pane). */
   flush?: boolean;
   /** The dialog's height (`flush` content fills it), e.g. `min(600px, 80vh)`. */
@@ -23,7 +25,7 @@ export interface ModalProps {
   headerActions?: ReactNode;
 }
 
-export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, flush, height, compactHeader, headerActions }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, compactHeader, headerActions }: ModalProps) {
   return (
     <Dialog.Root
       open={open}
@@ -31,6 +33,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
       size={size}
       placement="top"
       initialFocusEl={initialFocusEl ? () => initialFocusEl.current : undefined}
+      finalFocusEl={finalFocusEl}
       // Closed dialogs leave nothing mounted (no stray focused inputs swallowing shortcuts).
       lazyMount
       unmountOnExit

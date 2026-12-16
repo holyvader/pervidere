@@ -6,6 +6,7 @@ import { pruneOlder } from "./projects.ts";
 import { readMergeSetting, startScan } from "./scanJob.ts";
 import type { ScanState } from "../store.ts";
 import type { ChangesScope } from "./allChanges.ts";
+import { focusOrigin } from "./focusReturn.ts";
 
 /*
  * The All changes dialog and what it shows: the working tree against HEAD (the Changes view's list),
@@ -40,18 +41,23 @@ interface CompareDialogState {
   /** What the dialog shows: the working tree's changes, or the comparison. */
   source: "worktree" | "compare";
   comparison?: Comparison;
+  /** Where the focus goes back when it closes (what opened it: a Git log row's grid, a button; test report m3). */
+  returnFocus?: HTMLElement | null;
 }
+
+/** `returnFocus` for a dialog opening now; kept when it's already open (a new comparison in it). */
+const opening = (): { returnFocus?: HTMLElement | null } => (useCompareDialog.getState().open ? {} : { returnFocus: focusOrigin() });
 
 export const useCompareDialog = create<CompareDialogState>(() => ({ open: false, source: "worktree" }));
 
 /** Opens the dialog on the working tree's changes (the Changes view's "Show all changes"). */
 export function openAllChanges() {
-  useCompareDialog.setState({ open: true, source: "worktree" });
+  useCompareDialog.setState({ open: true, source: "worktree", ...opening() });
 }
 
 /** Opens the dialog on the comparison kept from before (if any). */
 export function openKeptComparison() {
-  if (useCompareDialog.getState().comparison) useCompareDialog.setState({ open: true, source: "compare" });
+  if (useCompareDialog.getState().comparison) useCompareDialog.setState({ open: true, source: "compare", ...opening() });
 }
 
 export function closeCompareDialog() {
@@ -90,6 +96,7 @@ export function showComparison(snap: Snapshot, file: string) {
   useCompareDialog.setState({
     open: true,
     source: "compare",
+    ...opening(),
     comparison: { ...(cur && cur.dir === snap.rootDir ? cur : {}), dir: snap.rootDir, request, label: cur?.label ?? requestLabel(request), snapshot: snap, index: buildIndex(snap), file, error: undefined },
   });
 }
@@ -108,7 +115,7 @@ function requestOf(d: NonNullable<Snapshot["diff"]>): CompareRequest {
 export async function openCompare(dir: string, request: CompareRequest, opts: { scope?: ChangesScope; label?: string } = {}): Promise<void> {
   const mine = ++seq;
   const label = opts.label ?? requestLabel(request);
-  useCompareDialog.setState({ open: true, source: "compare", comparison: { dir, request, label, ...(opts.scope ? { scope: opts.scope } : {}) } });
+  useCompareDialog.setState({ open: true, source: "compare", ...opening(), comparison: { dir, request, label, ...(opts.scope ? { scope: opts.scope } : {}) } });
   const patch = (p: Partial<Comparison>) => {
     if (mine !== seq) return;
     const c = useCompareDialog.getState().comparison;

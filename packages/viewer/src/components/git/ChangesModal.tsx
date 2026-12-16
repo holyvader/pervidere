@@ -213,6 +213,11 @@ export function ChangesModal() {
     <Modal
       open={open}
       onOpenChange={onOpenChange}
+      // back to what opened it (a Git log row's menu entry: the log's grid, test report m3)
+      finalFocusEl={() => {
+        const el = useCompareDialog.getState().returnFocus;
+        return el?.isConnected ? el : null;
+      }}
       title={comparing ? <CompareTitle comparison={comparison} /> : "All changes"}
       description={comparing ? compareDescription(comparison) : status?.compared ? `Working tree against ${status.compared.ref === "HEAD" ? "the last commit (HEAD)" : status.compared.ref} · read only` : "Read only"}
       size="cover"

@@ -19,8 +19,10 @@ import { templateRe } from "./testsDiscover.ts";
 // ── pure parts ──────────────────────────────────────────────────────────────────────────────────
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Control characters as `\xHH` (S2: a NUL in an argument makes spawn throw; the regex still matches the title). */
+const escapeCtl = (s: string) => s.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
 /** One title as part of a name filter: a template's placeholders become `.*` (only for templates). */
-const titleRe = (t: { title: string; template?: boolean }) => (t.template ? templateRe(t.title) : escapeRe(t.title));
+const titleRe = (t: { title: string; template?: boolean }) => escapeCtl(t.template ? templateRe(t.title) : escapeRe(t.title));
 /**
  * The name filter for one node, from its path of titles: joined with `(?: > | )` (vitest 5 joins
  * with " > ", jest and bun with a space), anchored; a suite matches what starts with it.
@@ -258,6 +260,8 @@ interface Run {
   seq: number;
   listeners: Set<(e: TestRunEvent) => void>;
   stopping?: boolean;
+  /** Ends the run (its close / error handler); for a run that has no child to wait for. */
+  finish?: (code: number | null, signal?: string, error?: string) => void;
   /** Stopped by us for too much reporter output (not the user). */
   overflow?: boolean;
   ending?: boolean;
@@ -271,8 +275,11 @@ interface Shared {
   fileResults: Map<string, Map<string, TestFileResult>>;
   nextId: number;
   swept: boolean;
+  /** Roots whose run is being set up (S1: taken before the first await, so two starts can't both pass the check). */
+  starting: Set<string>;
 }
-const shared: Shared = ((globalThis as { __raeTestRuns?: Shared }).__raeTestRuns ??= { runs: new Map(), results: new Map(), fileResults: new Map(), nextId: 0, swept: false });
+const shared: Shared = ((globalThis as { __raeTestRuns?: Shared }).__raeTestRuns ??= { runs: new Map(), results: new Map(), fileResults: new Map(), nextId: 0, swept: false, starting: new Set() });
+shared.starting ??= new Set();
 const OUT_LIMIT = 1_000_000;
 const KEEP_FINISHED = 5;
 
@@ -282,6 +289,12 @@ const emptyCounts = (): TestCounts => ({ passed: 0, failed: 0, skipped: 0, todo:
 export function runningIn(root: string): TestRunSummary | undefined {
   for (const r of shared.runs.values()) if (r.summary.root === root && r.summary.status === "running") return r.summary;
   return undefined;
+}
+/** Takes `root` for a run being set up (synchronously: S1); undefined when one runs or is starting there. Call the release when done. */
+export function reserveRoot(root: string): (() => void) | undefined {
+  if (runningIn(root) || shared.starting.has(root)) return undefined;
+  shared.starting.add(root);
+  return () => void shared.starting.delete(root);
 }
 export function getRun(id: string): TestRunSummary | undefined {
   return shared.runs.get(id)?.summary;
@@ -336,9 +349,18 @@ function retain(root: string) {
   for (const r of done.slice(KEEP_FINISHED)) drop(r);
 }
 
-/** Starts a run (the caller checked the scope and that nothing runs in this root). */
-export async function startTestRun(i: StartInput): Promise<TestRunSummary | { error: string }> {
-  if (runningIn(i.root)) return { error: "A run is in progress" };
+/** Starts a run (the caller checked the scope). `held`: the caller took the root with reserveRoot. */
+export async function startTestRun(i: StartInput, held = false): Promise<TestRunSummary | { error: string }> {
+  const release = held ? () => {} : reserveRoot(i.root);
+  if (!release || runningIn(i.root)) return { error: "A run is in progress" };
+  try {
+    return await setUpRun(i);
+  } finally {
+    release();
+  }
+}
+
+async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string }> {
   if (!shared.swept) {
     shared.swept = true;
     sweepOld();
@@ -469,18 +491,9 @@ export async function startTestRun(i: StartInput): Promise<TestRunSummary | { er
     emit(run, { type: "out", seq: next(), text, stream });
   };
 
-  const child = spawn(exe!, argv.args, { cwd: i.pkg.abs, shell: false, detached: process.platform !== "win32", windowsHide: true, stdio: ["ignore", "pipe", "pipe"], env });
-  run.child = child;
-  child.stdout?.on("data", out("stdout"));
-  child.stderr?.on("data", out("stderr"));
-  const poll = setInterval(() => {
-    if (!tail.read()) {
-      run.overflow = true;
-      run.stopping = true;
-      kill(child);
-    }
-  }, 100);
+  let poll: ReturnType<typeof setInterval> | undefined;
   let ended = false;
+  let spawnError: string | undefined;
   const end = (code: number | null, signal?: string, error?: string) => {
     if (ended) return;
     ended = true;
@@ -510,7 +523,7 @@ export async function startTestRun(i: StartInput): Promise<TestRunSummary | { er
     }
     for (const ws of summary.inspectors ?? []) inspectorHooks()?.remove(ws);
     const filesWithoutResult = i.files.filter((f) => !run.seenFiles.has(f) && !fileCases.has(f)).length;
-    const ending = run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, lastStderr });
+    const ending = spawnError ? { status: "crashed" as const, note: spawnError } : run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, lastStderr });
     summary.status = ending.status;
     if (ending.note) summary.note = summary.note ? `${summary.note} · ${ending.note}` : ending.note;
     summary.exitCode = code;
@@ -520,6 +533,26 @@ export async function startTestRun(i: StartInput): Promise<TestRunSummary | { er
     run.listeners.clear();
     retain(i.root);
   };
+  run.finish = end;
+  let child: ChildProcess;
+  try {
+    child = spawn(exe!, argv.args, { cwd: i.pkg.abs, shell: false, detached: process.platform !== "win32", windowsHide: true, stdio: ["ignore", "pipe", "pipe"], env });
+  } catch (e) {
+    // S2: spawn throws for some arguments; the run ends here (crashed, with why) so the project isn't stuck
+    spawnError = `Couldn't start the runner: ${(e as Error).message}`;
+    end(null, undefined, spawnError);
+    return summary;
+  }
+  run.child = child;
+  child.stdout?.on("data", out("stdout"));
+  child.stderr?.on("data", out("stderr"));
+  poll = setInterval(() => {
+    if (!tail.read()) {
+      run.overflow = true;
+      run.stopping = true;
+      kill(child);
+    }
+  }, 100);
   child.on("error", (e) => end(null, undefined, e.message));
   child.on("close", (code, signal) => end(code, signal ?? undefined));
   return summary;
@@ -529,9 +562,11 @@ export async function startTestRun(i: StartInput): Promise<TestRunSummary | { er
 export function stopTestRun(id: string): TestRunSummary | { error: string } {
   const run = shared.runs.get(id);
   if (!run) return { error: "No such run" };
-  if (run.summary.status === "running" && run.child) {
+  if (run.summary.status === "running") {
     run.stopping = true;
-    kill(run.child);
+    if (run.child) kill(run.child);
+    // no child to wait for (it never started): end it now
+    else run.finish?.(null);
   }
   return run.summary;
 }

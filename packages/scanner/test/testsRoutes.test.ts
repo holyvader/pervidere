@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { relPathOk, testsEvents, testsRequest } from "../src/tests.ts";
-import { stopAllTestRuns } from "../src/testsRun.ts";
+import { getRun, runningIn, startTestRun, stateOf, stopAllTestRuns, titlePattern } from "../src/testsRun.ts";
 
 /* A15: every gate of /api/tests, in order, on the shared handler (testsParity.test.ts: both servers). */
 const fixture = join(import.meta.dir, "../../fixtures/tests-app");
@@ -114,5 +114,50 @@ describe("a package with Playwright beside its unit runner (code review B1)", ()
     await stopAllTestRuns(0);
     const e2e = await run({ package: "packages/mixed", files: ["packages/mixed/e2e/home.spec.ts"] });
     expect(e2e).toEqual({ status: 400, body: { error: "End-to-end tests (Playwright) are listed, not run from here yet" } });
+  });
+});
+
+/** Every run of the project stopped and ended (stopAllTestRuns(0) doesn't wait for the close). */
+async function idle() {
+  await stopAllTestRuns(300);
+  for (let i = 0; i < 100 && runningIn(root); i++) await new Promise((ok) => setTimeout(ok, 20));
+}
+
+describe("one run per project, even when two start at once (code review S1)", () => {
+  test("two /run requests together: one starts, the other answers 409", async () => {
+    await idle();
+    const body = { package: "packages/shop", files: ["packages/shop/src/price.test.ts"] };
+    const [a, b] = await Promise.all([run(body), run(body)]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect(stateOf(root).runs.filter((r) => r.status === "running").length).toBe(1);
+    await idle();
+  });
+  test("two startTestRun calls together: the root is taken before the first await", async () => {
+    await idle();
+    const input = { root, pkg: { dir: "packages/shop", abs: join(root, "packages/shop"), runner: "fake" as const }, mode: "run" as const, label: "x", files: ["packages/shop/src/price.test.ts"], guard: { files: new Set(["packages/shop/src/price.test.ts"]) }, plan: { tests: [] } };
+    const [a, b] = await Promise.all([startTestRun(input), startTestRun(input)]);
+    expect([a, b].map((x) => ("id" in x ? "ok" : x.error)).sort()).toEqual(["A run is in progress", "ok"]);
+    expect(stateOf(root).runs.filter((r) => r.status === "running").length).toBe(1);
+    await idle();
+  });
+});
+
+describe("a runner that can't be spawned (code review S2)", () => {
+  test("the run ends crashed with the reason, and the next run can start", async () => {
+    await idle();
+    // a NUL in an argument: spawn throws at once
+    const r = await startTestRun({ root, pkg: { dir: "", abs: tmp, runner: "vitest", entry: join(tmp, "vitest.mjs") }, mode: "run", label: "x", files: ["packages/shop/src/price.test.ts"], guard: { files: new Set(["packages/shop/src/price.test.ts"]) }, pattern: "a\0b" });
+    expect(r).toHaveProperty("id");
+    const s = getRun((r as { id: string }).id)!;
+    expect(s.status).toBe("crashed");
+    expect(s.note).toMatch(/null bytes/);
+    expect(runningIn(root)).toBeUndefined();
+    expect((await run({ package: "packages/shop", files: ["packages/shop/src/price.test.ts"] })).status).toBe(200);
+    await idle();
+  });
+  test("a control character in a title never reaches the argv: the pattern escapes it", () => {
+    const p = titlePattern([{ title: "nul\0x\ty" }]);
+    expect(p).not.toMatch(/[\0-\x1f]/);
+    expect(new RegExp(p).test("nul\0x\ty")).toBe(true);
   });
 });

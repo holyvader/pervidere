@@ -7,7 +7,7 @@ import { fakeConfig, type FakePlanTest } from "./fakeTests.ts";
 import { isInside } from "./threads.ts";
 import { type DetectedPackage, detectPackages, packageOf, publicPackage } from "./testsDetect.ts";
 import { discoverTests, linkTests } from "./testsDiscover.ts";
-import { clearResults, dismissTestRun, failedOf, getRun, namePattern, runningIn, type ScopeGuard, startTestRun, stateOf, stopTestRun } from "./testsRun.ts";
+import { clearResults, dismissTestRun, failedOf, getRun, namePattern, reserveRoot, runningIn, type ScopeGuard, startTestRun, stateOf, stopTestRun } from "./testsRun.ts";
 
 export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
 
@@ -242,11 +242,18 @@ export async function testsRequest(sub: string, method: string | undefined, para
     if (mode !== "run" && mode !== "debug" && mode !== "coverage") return fail(400, "mode: run, debug or coverage");
     const busy = runningIn(root);
     if (busy) return fail(409, "A run is in progress: stop it first", { running: busy });
-    const k = await testsInfo(root, env);
-    const plan = planRun(root, k, body.scope, mode, env);
-    if ("status" in plan) return plan;
-    const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}) });
-    return "error" in r ? fail(runningIn(root) ? 409 : 400, r.error) : { status: 200, body: r };
+    // S1: the root is taken now, before the first await, so a second start meanwhile gets 409
+    const release = reserveRoot(root);
+    if (!release) return fail(409, "A run is in progress: stop it first");
+    try {
+      const k = await testsInfo(root, env);
+      const plan = planRun(root, k, body.scope, mode, env);
+      if ("status" in plan) return plan;
+      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}) }, true);
+      return "error" in r ? fail(runningIn(root) ? 409 : 400, r.error) : { status: 200, body: r };
+    } finally {
+      release();
+    }
   }
   if (sub === "/clear") {
     if (runningIn(root)) return fail(409, "A run is in progress: stop it first");

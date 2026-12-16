@@ -31,6 +31,7 @@ import { useCanvasEdges } from "./canvas/edges.ts";
 import { EdgeLabelLayer } from "./canvas/edgeLabelLayer.ts";
 import { Minimap } from "./canvas/Minimap.tsx";
 import { useCanvasNodes, useRelated } from "./canvas/nodes.ts";
+import { useDiagramCoverage } from "./coverage/diagramCoverage.ts";
 import { useCanvasKeys } from "./canvas/useCanvasKeys.ts";
 import { useMarquee } from "./canvas/useMarquee.ts";
 import { atStart, glideOf, useGlide } from "./canvas/useGlide.ts";
@@ -254,7 +255,8 @@ export function Canvas() {
   const appearingIds = useExplorer((s) => s.appearing);
   const appearing = useMemo(() => new Set(appearingIds), [appearingIds]);
   const editingFile = useAgent((s) => s.activeFile);
-  const selectedNodes = useCanvasNodes({ snapshot, index, placed, filter, showDiff, collapse, selection, related, bigFile, review, appearing, editingFile });
+  const cov = useDiagramCoverage(snapshot ?? undefined, placed);
+  const selectedNodes = useCanvasNodes({ snapshot, index, placed, filter, showDiff, collapse, selection, related, bigFile, review, appearing, editingFile, cov });
   const edges = useCanvasEdges({ graph, placed, showDiff, collapse, related, lod, appearing });
   // which flowing relations: recounted once the edges are drawn
   useEffect(() => {

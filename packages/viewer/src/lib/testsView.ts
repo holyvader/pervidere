@@ -5,8 +5,6 @@ import { isE2eRunner, isTestFile, mergeResults, type TestFile, type TestFileResu
  * the filter, the test bar's matching and words. lib/tests.ts holds the state; components/tests/ draw.
  */
 
-/** Stage 2 (coverage) is not in this build: its buttons stay hidden until it lands. */
-export const COVERAGE_READY = false;
 
 export type Status = "passed" | "failed" | "skipped" | "todo" | "notrun" | "running" | "error";
 export type StatusFilter = "failed" | "passed" | "skipped" | "notrun";
@@ -369,4 +367,10 @@ export function testKeyOf(e: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "s
   if (!e.ctrlKey || !e.shiftKey || e.metaKey || e.altKey) return undefined;
   if (mac) return e.code === "KeyR" ? "run" : e.code === "KeyD" ? "debug" : undefined;
   return e.key === "F10" ? "run" : e.key === "F9" ? "debug" : undefined;
+}
+
+/** ⌃⇧L (Ctrl+Shift+F8 off the Mac): the coverage lens (F10). */
+export function lensKeyOf(e: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "shiftKey" | "metaKey" | "altKey">, mac: boolean): boolean {
+  if (!e.ctrlKey || !e.shiftKey || e.metaKey || e.altKey) return false;
+  return mac ? e.code === "KeyL" : e.key === "F8";
 }

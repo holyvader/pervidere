@@ -1,9 +1,12 @@
 import { Popover } from "@rae/design-system";
-import { IconDebug, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
+import { IconCoverage, IconDebug, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
 import type { TestFile } from "@rae/schema/tests";
 import { useRef, useState } from "react";
 import { canDebugPackage, canRunPackage, fileKey, installRunner, runFiles, showTests, stopTests, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
-import { barMatch, barStatus, COVERAGE_READY, packageOfFile, testCount } from "../../lib/testsView.ts";
+import { barMatch, barStatus, packageOfFile, testCount } from "../../lib/testsView.ts";
+import { pctText } from "@rae/schema/coverage";
+import { rowFor, setCoverageMode, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
+import { canCoverPackage } from "./testsMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { barMenu, openInCode, popoverRowMenu } from "./testsMenu.tsx";
 import "./tests.css";
@@ -106,6 +109,7 @@ export function TestBar({ file }: { file: string }) {
         </>
       )}
       {notReady && <span className="rae-testbar__why">{notReady}</span>}
+      <BarCoverage file={m.kind === "test" ? (sources[0] ?? file) : file} />
       <span className="rae-testbar__spacer" />
       {pkg?.state === "notInstalled" && !mine ? (
         // F1 / design: Install in place of the run buttons (runs `(install)` in the Scripts console)
@@ -124,16 +128,41 @@ export function TestBar({ file }: { file: string }) {
           <button type="button" className="rae-testbar__btn" data-act="bar-debug" disabled={!!disabledWhy || !!debugWhy || !pkg} title={disabledWhy ?? debugWhy ?? "Debug: stops at your breakpoints"} onClick={() => void runFiles(files, "debug")}>
             <IconDebug size={12} /> Debug
           </button>
-          {COVERAGE_READY && (
-            <button type="button" className="rae-testbar__btn" disabled>
-              Coverage
-            </button>
-          )}
+          <button type="button" className="rae-testbar__btn" data-act="bar-coverage" disabled={!!disabledWhy || !pkg || !canCoverPackage(pkg.dir)} title={disabledWhy ?? "Run these tests with coverage"} onClick={() => void runFiles(files, "coverage")}>
+            <IconCoverage size={12} /> Coverage
+          </button>
         </>
       )}
       <button type="button" className="rae-testbar__link rae-testbar__show" onClick={() => showTests(fileKey(files[0]!))} title="Show in Tests">
         Show in Tests
       </button>
     </div>
+  );
+}
+
+/**
+ * The bar's coverage chip (F8, F12): `Lines 60% · Branches 69.2%` of the source file in the shown run
+ * (a click toggles the lens) and "4 branches missing" (What's missing as a popover).
+ */
+function BarCoverage({ file }: { file: string }) {
+  const row = useCoverage((s) => rowFor(file, s));
+  const on = useCoverage((s) => s.mode !== "off");
+  if (!row) return null;
+  const lines = `Lines ${pctText(row.lines)}%`;
+  const branches = row.branches ? `Branches ${pctText(row.branches)}%` : "Branches: not reported by bun";
+  const missing = row.missing ? (row.branches ? row.missing.branches : row.missing.lines) : 0;
+  const what = row.branches ? (missing === 1 ? "branch" : "branches") : missing === 1 ? "line" : "lines";
+  return (
+    <>
+      <button type="button" className="rae-testbar__link rae-testbar__cov" data-act="bar-cov-chip" aria-pressed={on} title={`The coverage lens ${on ? "off" : "on"}`} onClick={() => (on ? setCoverageMode("off") : toggleCoverageLens())}>
+        {lines} · {branches}
+        {row.stale ? " · partly from before your edits" : ""}
+      </button>
+      {missing > 0 && (
+        <button type="button" className="rae-testbar__link" data-act="bar-cov-missing" onClick={(e) => useCoverage.setState({ missingFor: { file, x: e.clientX, y: e.currentTarget.getBoundingClientRect().bottom } })}>
+          {missing} {what} missing
+        </button>
+      )}
+    </>
   );
 }

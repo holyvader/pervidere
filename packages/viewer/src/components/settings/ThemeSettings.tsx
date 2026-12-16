@@ -29,6 +29,7 @@ import {
   textPx,
   useAppThemes,
 } from "@rae/design-system";
+import { CovChip } from "../coverage/CovGlyph.tsx";
 import { IconCopy, IconDownload, IconEdit, IconPlus, IconTrash, IconUpload } from "@rae/design-system/icons";
 import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react";
 import { EditorPreview } from "./EditorColours.tsx";
@@ -169,11 +170,40 @@ function TestsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) =
   );
 }
 
+/**
+ * The coverage lens drawn small (D16): four code lines with the lens's strips and tints in the theme's
+ * coverage colours, and the chips, so a change shows at once.
+ */
+function CoverageSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  const lines = [
+    ["covered", "const total = sum(items);"],
+    ["partial", "if (coupon) apply(coupon);"],
+    ["missed", "audit(total);"],
+    ["none", "export type Cart = Item[];"],
+  ] as const;
+  return (
+    <div className="rae-theme-cov" aria-label="Coverage sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+      {lines.map(([st, code]) => (
+        <div key={st} className="rae-theme-cov__line" data-cov-row={st === "none" ? undefined : st} data-cov={st}>
+          <span className="rae-cov-strip" data-cov={st} aria-hidden />
+          <span>{code}</span>
+        </div>
+      ))}
+      <div className="rae-theme-cov__chips">
+        <CovChip state="covered" text="100%" />
+        <CovChip state="partial" text="1 of 2" />
+        <CovChip state="missed" text="0×" />
+        <CovChip state="none" text="not measured" />
+      </div>
+    </div>
+  );
+}
+
 /** What each optional group is for, under its title in the editor. */
 const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
-  "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter and the status item. Unset colours keep the default look.",
+  "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item and the coverage lens (covered, not covered, partly covered, not measured). Unset colours keep the default look.",
 };
 
 /**
@@ -494,6 +524,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           <ChangesSample onContextMenu={sampleMenu("Changes")} />
           <IssueSample onContextMenu={sampleMenu("Issue trackers")} />
           <TestsSample onContextMenu={sampleMenu("Tests & coverage")} />
+          <CoverageSample onContextMenu={sampleMenu("Tests & coverage")} />
           {warnings.length > 0 ? (
             <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize={textPx(11.5)} role="status">
               <Text fontWeight="600" mb="0.5">

@@ -1,0 +1,72 @@
+import type { CoverageSummary, CoverageSummaryRow, CoverageCounts, Missing } from "@rae/schema/coverage";
+import { lineRanges, pctText, pct } from "@rae/schema/coverage";
+import { ago } from "./coverage.ts";
+import type { SortKey } from "../components/coverage/coverageMenus.tsx";
+
+/*
+ * The coverage views' pure helpers (What's missing items, the legend's notes, the run
+ * label, the Coverage table's order, the Details numbers): unit-tested, and kept out of the
+ * component files so fast refresh keeps working.
+ */
+
+
+export interface MissingItem {
+  key: string;
+  line: number;
+  text: string;
+  group: "lines" | "branches" | "functions";
+  col?: number;
+}
+
+/** The list's items, in its order (pure: tests and the e2e read it). */
+export function missingItems(m: Missing): MissingItem[] {
+  const out: MissingItem[] = [];
+  // consecutive lines join (20–24): one item per run, going to its first line
+  const runs = lineRanges(m.lines).split(", ").filter(Boolean);
+  for (const r of runs) out.push({ key: `l:${r}`, line: Number(r.split("–")[0]), text: r, group: "lines" });
+  for (const b of m.branches ?? []) out.push({ key: `b:${b.line}:${b.go.line}:${b.arm}`, line: b.go.line, col: b.go.col, text: `line ${b.line} · ${b.label}`, group: "branches" });
+  for (const f of m.functions) out.push({ key: `f:${f.line}:${f.name}`, line: f.line, col: f.range[1], text: `${f.name} · line ${f.line}`, group: "functions" });
+  return out;
+}
+
+/** The legend's honest notes (F12), verbatim, and what "partly" means. */
+export const LEGEND_NOTES = [
+  "The tint follows the code that ran, the numbers count lines the runner counts.",
+  "Optional chaining and ||= are not counted as branches by vitest or jest.",
+  "With v8 coverage a default parameter cannot be told used from unused.",
+  "Partly means some branches on the line never ran.",
+];
+
+/** "all tests in shop · 2 min ago" / "3 packages". */
+export function runLabel(list: CoverageSummary[], now: number): string {
+  if (!list.length) return "No run yet";
+  if (list.length > 1) return `${list.length} packages`;
+  return `${list[0]!.snapshot.scope.label} · ${ago(list[0]!.snapshot.at, now)}`;
+}
+
+export type Sort = { key: SortKey; desc: boolean };
+export const SORT_KEY = "rae.coverageSort";
+export const DEFAULT_SORT: Sort = { key: "branches", desc: false };
+
+const metric = (row: CoverageSummaryRow, key: SortKey): number | string => {
+  if (key === "file") return row.file;
+  if (key === "missing") return (row.missing?.lines ?? 0) + (row.missing?.branches ?? 0) + (row.missing?.functions ?? 0);
+  const c = row[key] as CoverageCounts | null;
+  return pct(c) ?? 101;
+};
+const nothingMissing = (r: CoverageSummaryRow) => !r.missing || r.missing.lines + r.missing.branches + r.missing.functions === 0;
+
+/** The rows in the table's order (pure: the unit test reads it). */
+export function sortRows(rows: CoverageSummaryRow[], sort: Sort): CoverageSummaryRow[] {
+  return [...rows].sort((a, b) => {
+    // files with nothing missing sink under the default sort (F8)
+    if (sort.key === DEFAULT_SORT.key && !sort.desc && nothingMissing(a) !== nothingMissing(b)) return nothingMissing(a) ? 1 : -1;
+    const x = metric(a, sort.key);
+    const y = metric(b, sort.key);
+    const d = typeof x === "string" ? x.localeCompare(y as string) : x - (y as number);
+    return (sort.desc ? -d : d) || a.file.localeCompare(b.file);
+  });
+}
+
+/** "3 / 5 · 60%" (the Details rows, F15). */
+export const countsText = (c: CoverageCounts) => `${c.covered} / ${c.total} · ${pctText(c)}%`;

@@ -3,7 +3,7 @@ import { IconCollapseAll, IconDebug, IconPanelClose, IconPlay, IconRescan, IconS
 import type { TestFile, TestNode, TestPackage } from "@rae/schema/tests";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
-import { COVERAGE_READY, rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
+import { rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
 import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
@@ -129,11 +129,9 @@ export function TestsSidePanel() {
         <button type="button" className="rae-tests__btn" data-act="run-failed" disabled={busy || !anyFailed} title={busy ? "A run is in progress" : "Run failed"} onClick={() => void runFailed()}>
           Run failed
         </button>
-        {COVERAGE_READY && (
-          <button type="button" className="rae-tests__btn" disabled title="Run all with coverage">
-            Run with coverage
-          </button>
-        )}
+        <button type="button" className="rae-tests__btn" data-act="run-coverage" disabled={busy || !ready.some((p) => p.can.coverage)} title={busy ? "A run is in progress" : "Run all with coverage"} onClick={() => void runAll("coverage")}>
+          Run with coverage
+        </button>
         <span className="rae-tests__spacer" />
         <ActionIconButton label="Stop" icon={<IconStop />} size="2xs" color={busy ? "tests.failed.fg" : "fg.subtle"} disabled={c.run?.status !== "running"} onClick={() => void stopTests()} />
         <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />

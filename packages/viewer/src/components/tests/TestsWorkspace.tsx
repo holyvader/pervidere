@@ -13,6 +13,7 @@ import { askClaudeAbout, selectedTextAt } from "../menus/textMenu.tsx";
 import { RunLog } from "../scripts/RunLog.tsx";
 import { StatusIcon } from "./StatusIcon.tsx";
 import { detailMenu, detailTabsMenu, expectedMenu, failureText, frameMenu, openInCode, packageMenu, tableRowMenu, tabMenu } from "./testsMenu.tsx";
+import { CoverageTab } from "../coverage/CoverageTab.tsx";
 import "./tests.css";
 
 /** The picked row resolved: a package, a file, or a test / suite of a file. */
@@ -45,6 +46,7 @@ export function TestsWorkspace() {
   const tabs: { id: TestsTab; label: string }[] = [
     { id: "result", label: "Result" },
     { id: "output", label: "Output" },
+    { id: "coverage", label: "Coverage" },
   ];
   return (
     <div className="rae-testsws" data-testid="tests-workspace">
@@ -65,6 +67,8 @@ export function TestsWorkspace() {
       </div>
       {tab === "result" ? (
         <ResultPane />
+      ) : tab === "coverage" ? (
+        <CoverageTab />
       ) : (
         <div className="rae-testsws__output">
           <RunLog

@@ -1,3 +1,4 @@
+import { CovChip } from "../coverage/CovGlyph.tsx";
 import type { GraphNode } from "@rae/schema";
 import { IconFolder } from "@rae/design-system/icons";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
@@ -69,7 +70,7 @@ function RowCard({ data, node }: { data: CardFlowNode["data"]; node: GraphNode }
   const props = propsCount(node);
   const meta = node.kind === "type" ? (node.typeKind ?? "type") : node.isAsync ? "async" : undefined;
   return (
-    <div className="rae-row" data-kind={node.kind} data-change={data.change} data-group-start={data.row?.groupStart || undefined} data-missing={node.missing || undefined}>
+    <div className="rae-row" data-kind={node.kind} data-change={data.change} data-cov={data.cov?.state} data-group-start={data.row?.groupStart || undefined} data-missing={node.missing || undefined}>
       <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
       {/* the row's state, as a bar at its left end: selected, related, its change in a diff */}
       <span className="rae-row__mark" aria-hidden />
@@ -77,6 +78,7 @@ function RowCard({ data, node }: { data: CardFlowNode["data"]; node: GraphNode }
         <NodeIcon node={node} size={14} />
       </span>
       <span className="rae-name">{isComponent ? <JsxName name={data.element.name} /> : data.element.name}</span>
+      {data.cov && <CovChip state={data.cov.state} text={data.cov.chip} className="rae-cov--card" />}
       {full && meta && <span className="rae-row__meta">{meta}</span>}
       {data.review && <ReviewBadge id={data.element.id} {...data.review} />}
       {full && props && <span className="rae-chip rae-chip--props">{propsChipLabel(props)}</span>}
@@ -109,7 +111,7 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
     const kind = element.kind === "folder" ? "folder" : node?.kind;
     if (!kind) return null;
     return (
-      <div className="rae-card" data-kind={kind} data-missing={node?.missing || undefined} data-change={data.change} data-ai={data.ai} data-lod="overview">
+      <div className="rae-card" data-kind={kind} data-missing={node?.missing || undefined} data-change={data.change} data-cov={data.cov?.state} data-ai={data.ai} data-lod="overview">
         {tag}
         <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
         <div className="rae-card__big">{isComponent ? <JsxName name={element.name} /> : element.name}</div>
@@ -166,8 +168,9 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
     ),
   ].filter(Boolean);
   return (
-    <div className="rae-card" data-kind={node.kind} data-missing={node.missing || undefined} data-change={data.change} data-ai={data.ai} data-more={data.undrawnContents ? "" : undefined}>
+    <div className="rae-card" data-kind={node.kind} data-missing={node.missing || undefined} data-change={data.change} data-cov={data.cov?.state} data-ai={data.ai} data-more={data.undrawnContents ? "" : undefined}>
       {tag}
+      {data.cov && <span className="rae-cov-cardbar" aria-hidden />}
       {data.change && (
         <span className="rae-change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
           {CHANGE_LETTER[data.change]}
@@ -182,7 +185,11 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
           </span>
         )}
         <div className="rae-card__text">
-          <div className="rae-name">{isComponent ? <JsxName name={element.name} /> : element.name}</div>
+          <div className="rae-name">
+            {isComponent ? <JsxName name={element.name} /> : element.name}
+            {/* D6: the coverage chip right after the name */}
+            {data.cov && <CovChip state={data.cov.state} text={data.cov.chip} className="rae-cov--card" />}
+          </div>
           {full && caption.length > 0 && (
             <div className="rae-card__caption">
               {caption.map((part, i) => (

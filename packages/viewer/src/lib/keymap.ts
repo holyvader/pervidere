@@ -53,6 +53,11 @@ const KEYS = {
   /** Tests (design §3): the file in Code / the picked row, run or debugged (App.tsx). */
   testRun: isMac ? "⌃⇧R" : "Ctrl+Shift+F10",
   testDebug: isMac ? "⌃⇧D" : "Ctrl+Shift+F9",
+  /** The coverage lens: off ⇄ the last mode (App.tsx; F10). */
+  coverageLens: isMac ? "⌃⇧L" : "Ctrl+Shift+F8",
+  /** Next / previous uncovered while the lens is on (Code, Render tree, Call tree; A43, D7). */
+  nextUncovered: "F7",
+  prevUncovered: `${SHIFT}F7`,
   /** Compare the element shown with master, in the view you're in (lib/baseCompare.ts; ⌥⌘D hides the Dock on macOS). */
   compareBase: `${ALT}${SHIFT}D`,
 } as const;

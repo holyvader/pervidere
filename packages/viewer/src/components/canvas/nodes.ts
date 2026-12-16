@@ -9,6 +9,7 @@ import { privatePropsType } from "../../graph/privateProps.ts";
 import { childEdges, downKinds, type GraphIndex, hasUndrawn, INVOKES, parentEdges, type RelationFilter } from "../../graph/relations.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
 import { changeOf, fileOf } from "../../lib/diff.ts";
+import type { ElementCov } from "../../lib/coverageLens.ts";
 import { type ElementFlowNode, FRAME_HANDLE } from "../nodes/types.ts";
 
 /*
@@ -80,9 +81,20 @@ export interface CanvasNodesInput {
   appearing: ReadonlySet<string>;
   /** The file Claude is editing (project-relative): its file card or frame wears `data-ai="editing"`. */
   editingFile?: string;
+  /** The coverage lens (F15): each drawn element's coverage; undefined while it's off (the nodes stay the same objects). */
+  cov?: ReadonlyMap<string, ElementCov>;
 }
 
-export function useCanvasNodes({ snapshot, index, placed, filter, showDiff, collapse, selection, related, bigFile, review, appearing, editingFile }: CanvasNodesInput): ElementFlowNode[] {
+/**
+ * The lens's marks on the drawn nodes (F15): `cov` in the data of the nodes it holds. Without marks
+ * (lens off) the same array and the same node objects come back, so nothing redraws (F15 AC 2).
+ */
+export function withCoverage(nodes: ElementFlowNode[], cov: ReadonlyMap<string, ElementCov> | undefined): ElementFlowNode[] {
+  if (!cov?.size) return nodes;
+  return nodes.map((n) => (cov.has(n.id) ? ({ ...n, data: { ...n.data, cov: cov.get(n.id) } } as ElementFlowNode) : n));
+}
+
+export function useCanvasNodes({ snapshot, index, placed, filter, showDiff, collapse, selection, related, bigFile, review, appearing, editingFile, cov }: CanvasNodesInput): ElementFlowNode[] {
   // Scanned elements (files + declarations) under each folder, for folder headers.
   const scannedUnder = useMemo(() => {
     const counts = new Map<string, number>();
@@ -201,14 +213,16 @@ export function useCanvasNodes({ snapshot, index, placed, filter, showDiff, coll
     });
   }, [snapshot, index, placed, filter, scannedUnder, showDiff, bigFile, review]);
 
+  // the coverage lens beside the diff: a second attribute, only on the nodes it marks (F15 AC 2: off, the same nodes)
+  const covered = useMemo(() => withCoverage(derived, cov), [derived, cov]);
   const shownNodes = useMemo(() => {
-    if (!collapse.frames.size) return derived;
-    return derived.map((n) => {
+    if (!collapse.frames.size) return covered;
+    return covered.map((n) => {
       if (collapse.shownAs.has(n.id)) return { ...n, hidden: true } as ElementFlowNode;
       const count = collapse.frames.get(n.id);
       return count ? ({ ...n, data: { ...n.data, collapsed: count } } as ElementFlowNode) : n;
     });
-  }, [derived, collapse]);
+  }, [covered, collapse]);
 
   // Selection and relatedness are applied on top, so only the nodes involved are re-created. What's
   // hidden in a collapsed frame shows as the frame: it's marked related.

@@ -1,4 +1,6 @@
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, useTests } from "./tests.ts";
+import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
+import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
 import { useAgent } from "./agent.ts";
 import { reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
@@ -42,11 +44,27 @@ export function testsCommands(): Command[] {
   return [
     { id: "tests.show", label: "Tests: Show", run: () => showTests() },
     { id: "tests.runAll", label: "Tests: Run all", run: () => void runAll() },
+    ...(st.info?.packages.some((p) => p.state === "ready" && p.can.coverage) ? [{ id: "tests.runAllCoverage", label: "Tests: Run all with coverage", run: () => void runAll("coverage") }] : []),
     ...(anyFailed ? [{ id: "tests.runFailed", label: "Tests: Run failed", run: () => void runFailed() }] : []),
     ...(running ? [{ id: "tests.stop", label: "Tests: Stop", run: () => void stopTests() }] : []),
     { id: "tests.runFile", label: "Tests: Run tests for this file", keys: keyHint("testRun"), run: () => runInContext("run") },
     { id: "tests.debugFile", label: "Tests: Debug tests for this file", keys: keyHint("testDebug"), run: () => runInContext("debug") },
     { id: "tests.refresh", label: "Tests: Refresh tests", run: () => void loadTests(true) },
+  ];
+}
+
+/** Coverage: … (F10, F12): Toggle always with a project; the others once a run is kept. */
+export function coverageCommands(): Command[] {
+  if (!useExplorer.getState().snapshot) return [];
+  const any = Object.keys(useCoverage.getState().summaries).length > 0;
+  return [
+    { id: "coverage.toggle", label: "Coverage: Toggle the lens", keys: keyHint("coverageLens"), run: toggleCoverageLens },
+    ...(any
+      ? [
+          { id: "coverage.all", label: "Coverage: Show all code", run: () => setCoverageMode("all") },
+          { id: "coverage.next", label: "Coverage: Next uncovered", keys: keyHint("nextUncovered"), run: () => void stepUncoveredInEditor(1) },
+        ]
+      : []),
   ];
 }
 
@@ -57,6 +75,7 @@ export function listCommands(): Command[] {
     { id: "side.explorer", label: "View: Explorer", keys: `${SHIFT_MOD}E`, run: () => showSideView("project") },
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
     ...testsCommands(),
+    ...coverageCommands(),
     // ⌃⇧G flips between the project and a comparison when there's one (lib/workspace.ts)
     ...(canFlip()
       ? [

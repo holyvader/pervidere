@@ -9,6 +9,8 @@ import { INSTALL_SCRIPT } from "@rae/schema";
 import { showPanel } from "./panel.ts";
 import { useScripts } from "./scripts.ts";
 import { codeScope, type Filter, packageOfFile, type RunCtx } from "./testsView.ts";
+import { calloutFromRun, exposeCoverage, noteProviderMissing, onCoverageSnapshot, onFilesChanged, takeCoverageState, useCoverage } from "./coverage.ts";
+import { changeListeners } from "./watch.ts";
 
 /*
  * The Tests workspace's state (F4): what the server detected and discovered (/api/tests), the stored
@@ -17,7 +19,7 @@ import { codeScope, type Filter, packageOfFile, type RunCtx } from "./testsView.
  * and the pick per project (rae.testsOpen:<root>, rae.testsPicked:<root>), the detail tab (rae.testsTab).
  */
 
-export type TestsTab = "result" | "output";
+export type TestsTab = "result" | "output" | "coverage";
 /** A row of the tree: a package (`pkg:<dir>`), a file (`file:<path>`) or a test / suite (its id). */
 export type RowKey = string;
 export const pkgKey = (dir: string) => `pkg:${dir}`;
@@ -130,6 +132,7 @@ export async function loadTestState() {
     for (const f of st.fileResults) fileResults[f.file] = f;
     const run = st.runs[0];
     useTests.setState({ results, fileResults, runs: st.runs, run, done: {} });
+    takeCoverageState(st.coverage);
     if (run?.status === "running") void follow(run, 0);
   } catch {
     /* the server may not have the route (an older sidecar) */
@@ -138,6 +141,7 @@ export async function loadTestState() {
 
 function switchRoot(root: string) {
   stopFollowing();
+  takeCoverageState(undefined);
   useTests.setState({ root, info: undefined, results: {}, fileResults: {}, run: undefined, runs: [], output: "", done: {}, picked: readSetting<string | null>(pickedKey(root), null) ?? undefined, folded: readSetting<Record<string, true> | null>(foldedKey(root), null) ?? {}, error: undefined });
 }
 
@@ -178,9 +182,11 @@ export function applyEvents(events: readonly TestRunEvent[]) {
         fileResults[e.file] = e.result;
       }
     } else if (e.type === "out") output = (output + e.text).slice(-OUTPUT_KEEP);
+    else if (e.type === "coverage") onCoverageSnapshot(e.snapshot);
     else if (e.type === "exit") {
       run = e.run;
       runs = [e.run, ...runs.filter((r) => r.id !== e.run.id)];
+      calloutFromRun(e.run, s.info?.packages.find((p) => p.dir === e.run.package && !isE2eRunner(p.runner)));
     }
   }
   useTests.setState({ results, fileResults, done, output, run, runs });
@@ -245,12 +251,15 @@ export async function runTests(scope: TestScope, mode: TestRunMode = "run"): Pro
       await sendBreakpoints();
     }
     const run = await post<TestRunSummary>("/run", { scope, mode });
+    if (mode === "coverage") useCoverage.setState({ callout: undefined });
     useTests.setState({ run, runs: [run, ...useTests.getState().runs], output: "", done: {}, starting: undefined });
     void follow(run, 0);
     return run;
   } catch (e) {
     useTests.setState({ starting: undefined });
-    const err = e as Error & { status?: number; body?: { running?: TestRunSummary } };
+    const err = e as Error & { status?: number; body?: { running?: TestRunSummary; error?: string; provider?: string; package?: string; install?: string } };
+    // coverage can't run: the callout says why and what to type (F8), no toast
+    if (err.status === 409 && err.body?.error === "coverage-provider") return void noteProviderMissing({ provider: err.body.provider ?? "", package: err.body.package ?? scope.package, install: err.body.install ?? "" });
     if (err.status === 409 && err.body?.running) {
       // its output from the start, not after the previous run's (N8)
       useTests.setState({ run: err.body.running, output: "", done: {} });
@@ -405,6 +414,12 @@ export function startTests() {
   });
   // a save (⌘S) too: the file's new mtime makes its results stale (D13, tester m2), its tests may have moved
   saveWatchers.add(refreshSoon);
+  // coverage marks of a file saved or changed on disk are read again (A38)
+  saveWatchers.add((file) => onFilesChanged([file]));
+  changeListeners.add((dir, files) => {
+    if (dir === rootNow()) onFilesChanged(files);
+  });
+  exposeCoverage();
   if (typeof window !== "undefined")
     window.addEventListener("focus", () => {
       if (!useTests.getState().info) return;

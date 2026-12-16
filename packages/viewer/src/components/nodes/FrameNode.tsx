@@ -1,3 +1,4 @@
+import { CovChip } from "../coverage/CovGlyph.tsx";
 import { motionMs } from "@rae/design-system/motion";
 import { IconFile, IconFolder, IconLock } from "@rae/design-system/icons";
 import { Handle, type NodeProps, Position, useReactFlow, useStoreApi } from "@xyflow/react";
@@ -110,7 +111,8 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
     );
   }
   return (
-    <div className="rae-frame" data-kind={folder ? "folder" : route ? "route" : "module"} data-refused={refused || undefined} data-change={data.change} data-ai={data.ai}>
+    <div className="rae-frame" data-kind={folder ? "folder" : route ? "route" : "module"} data-refused={refused || undefined} data-change={data.change} data-cov={data.cov?.state} data-ai={data.ai}>
+      {data.cov && <span className="rae-cov-cardbar" aria-hidden />}
       {data.change && (
         <span className="rae-change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
           {CHANGE_LETTER[data.change]}
@@ -171,6 +173,7 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
           {/* a folder by its name: one mono line */}
           <div className="rae-name" title={data.path ?? node?.filePath}>
             {title}
+            {data.cov && <CovChip state={data.cov.state} text={data.cov.chip} className="rae-cov--card" />}
           </div>
           {route && <div className="rae-sub">{routeCaption(route)}</div>}
           {folder && data.scannedCount !== undefined && <div className="rae-sub">{data.scannedCount} elements</div>}

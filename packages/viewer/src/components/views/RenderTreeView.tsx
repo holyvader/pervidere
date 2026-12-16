@@ -28,6 +28,12 @@ import { useBaseCompare } from "../../lib/baseCompare.ts";
 import { ViewStrip } from "./ViewStrip.tsx";
 import "./views.css";
 import { StatusIcon, StatusKeys, StatusSlot, ToolIcon } from "../StatusBar.tsx";
+import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
+import { copyCoverageLineItem, pillMenu, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
+import { pillCoverage, stepRows, useRenderTreeCoverage } from "../coverage/treeCoverage.ts";
+import { pillText, STATE_WORD } from "../../lib/coverageLens.ts";
+import { openMenu } from "../menus/menuHost.ts";
+
 
 /** What a click or key does in the render tree (the status bar's keys). */
 const TREE_KEYS = [
@@ -55,6 +61,9 @@ interface WhenRow {
   count: number;
   /** Inside the own render shown of a component above: marked so. */
   own?: boolean;
+  /** The elements under it and the conditions it shows (the coverage lens's chip: F13). */
+  items: StackNode[];
+  texts: string[];
 }
 
 interface ElRow {
@@ -239,7 +248,7 @@ export function RenderTreeView() {
           const key = `${keyOf(x.path)}~w${b - a > 1 ? `${depth}` : ""}`;
           const own = ownOf !== undefined && group.every((g) => !handedTo(g.k, ownOf));
           const at = out.length;
-          out.push({ kind: "when", key, depth, text, count: 0, own });
+          out.push({ kind: "when", key, depth, text, count: 0, own, items: group.map((g) => g.k), texts: b - a > 1 ? [head] : x.conds });
           emit(b - a > 1 ? group.map((g) => ({ ...g, conds: g.conds.slice(1) })) : [{ ...x, conds: [] }], depth + 1, above, [...up, key], ownOf);
           (out[at] as WhenRow).count = out.length - at - 1;
         }
@@ -260,6 +269,9 @@ export function RenderTreeView() {
     return out;
   }, [forest, snapshot, pinned, shows, ownShown, tabKey]);
   const elements = useMemo(() => all.filter((r): r is ElRow => r.kind === "el"), [all]);
+  // the coverage lens (F13): each row's site against its parent's file, its own numbers, the pills' chips
+  const covNodes = useMemo(() => elements.map((r) => r.node), [elements]);
+  const cov = useRenderTreeCoverage(snapshot ?? undefined, covNodes);
   // what's open, per tree (a new snapshot or filter starts over); the "not reached" branch starts closed
   // (each tab keeps its own: back on a tab, it's as you left it)
   // (what the open rows belong to: the tab's tree and how it's drawn — not the row list, rebuilt on every switch)
@@ -389,7 +401,13 @@ export function RenderTreeView() {
       : [];
     // a component, route or file: pinned as a start (a tab), or unpinned
     const pin = pinEntry(r.node.id);
-    setMenu({ at: { x: e.clientX, y: e.clientY }, entries: viewMenuEntries(r.node.id, [...(pin ? [pin] : []), ...branch]), title: <ElementMenuTitle id={r.node.id} /> });
+    // the lens: go to this render (its site, not the declaration) · what's missing in it · Copy its coverage line
+    const rc = cov?.get(r.node);
+    const site = r.node.sites?.[0];
+    const lens: MenuEntry[] = rc
+      ? [...treeRowCoverageOwn(site, "Go to this render in Code", () => (useExplorer.getState().setDetailsOpen(true), showDetails(r.node.id))), copyCoverageLineItem(`${r.el?.name ?? r.node.id}: ${rc.state === "none" ? "not measured" : `rendered ${rc.ran.reduce((a, b) => a + b, 0)}×`}${site ? ` at ${site.file.split("/").pop()}:${site.line}` : ""}${rc.entered !== undefined ? ` · entered ${rc.entered}×` : ""}`)]
+      : [];
+    setMenu({ at: { x: e.clientX, y: e.clientY }, entries: viewMenuEntries(r.node.id, [...(pin ? [pin] : []), ...branch, ...lens]), title: <ElementMenuTitle id={r.node.id} /> });
   };
   const usesMenu = (e: MouseEvent, kind: StackBadge["kind"], ids: string[]) => {
     e.stopPropagation();
@@ -461,7 +479,7 @@ export function RenderTreeView() {
       </nav>
 
       <div className="rae-view__scroll">
-        <div className="rae-rtree__list" role="tree" aria-label="Render tree" ref={list}>
+        <div className="rae-rtree__list" role="tree" aria-label="Render tree" ref={list} onKeyDown={(e) => stepRows(e, list.current)}>
           {rows.length === 0 && changedOnly && (
             <p className="rae-view__note rae-rtree__empty" role="status">
               No entry point's tree holds a changed file. Turn off "Changed only" to see them all.
@@ -494,8 +512,26 @@ export function RenderTreeView() {
             if (r.kind === "when") {
               // a condition: a pill over what renders when it holds, folded like a branch
               const isOpen = !folded.has(r.key);
+              const pc = pillCoverage(cov, r.items, r.texts);
+              const pcSite = r.items[0]?.sites?.[0];
+              const pillCopy = pc.chip ? pillText(r.text, pc.chip) : `when ${r.text}`;
               return (
-                <div key={r.key} role="treeitem" aria-level={r.depth + 1} aria-expanded={isOpen} tabIndex={0} className="rae-rtree__row rae-rtree__when" data-own={r.own || undefined} style={{ paddingLeft: 8 + r.depth * 18 }} onClick={(e) => toggleOnce(r.key, e.timeStamp)} onKeyDown={branchKeys} title={`What's under it renders when ${r.text}`}>
+                <div
+                  key={r.key}
+                  role="treeitem"
+                  aria-level={r.depth + 1}
+                  aria-expanded={isOpen}
+                  tabIndex={0}
+                  className="rae-rtree__row rae-rtree__when"
+                  data-own={r.own || undefined}
+                  data-cov={pc.chip?.state}
+                  data-menu=""
+                  style={{ paddingLeft: 8 + r.depth * 18 }}
+                  onClick={(e) => toggleOnce(r.key, e.timeStamp)}
+                  onKeyDown={branchKeys}
+                  onContextMenu={(e) => openMenu(e, () => pillMenu(pcSite?.file ?? r.items[0]?.id ?? "", pcSite?.line ?? 1, pillCopy, { open: isOpen, toggle: () => toggle(r.key) }), `when ${clip(r.text)}`)}
+                  title={[`What's under it renders when ${r.text}`, ...pc.lines].join("\n")}
+                >
                   {guides(r.depth)}
                   <span className="rae-rtree__line">
                     <span className="rae-rtree__pill">
@@ -504,6 +540,8 @@ export function RenderTreeView() {
                     </span>
                     {r.own && <span className="rae-rtree__own">own</span>}
                     {!isOpen && <span className="rae-rtree__count">{r.count} inside</span>}
+                    {/* D5: one chip at the row's right end, the worst of its conditions */}
+                    {pc.chip && <CovChip state={pc.chip.state} text={pc.chip.hint === pc.chip.chip ? pc.chip.chip : `${pc.chip.hint.replace(/ in the tests$/, "")} · ${pc.chip.chip}`} title={pc.lines.join("\n")} className="rae-rtree__covchip" derived={!!pc.chip.derived} />}
                   </span>
                 </div>
               );
@@ -524,6 +562,7 @@ export function RenderTreeView() {
             const change = diffOverlay ? changeOf(snapshot, r.node.id) : undefined;
             const badges = snapshot && index ? badgesOf(snapshot, index, r.node.id, filter) : [];
             const uses = (["function", "type", "hook"] as const).map((k) => ({ k, ids: badges.filter((x) => x.kind === k).map((x) => x.id) })).filter((u) => u.ids.length);
+            const rc = cov?.get(r.node);
             return (
               <Fragment key={r.key}>
               <div
@@ -536,9 +575,12 @@ export function RenderTreeView() {
                 data-own={r.own || undefined}
                 data-kind={el?.kind}
                 data-change={change}
+                data-cov={rc?.state}
+                data-cov-row={rc && rc.state !== "none" ? rc.state : undefined}
                 data-ai={freshSet.has(r.node.id) ? "fresh" : undefined}
                 style={{ paddingLeft: 8 + r.depth * 18 }}
-                title={[name, el ? KIND_META[el.kind].label.toLowerCase() : "", side, r.prop ? `passed as the prop ${r.prop}` : undefined, conds?.length ? `rendered ${conds.map(formatCondition).join(" ∧ ")}` : undefined].filter(Boolean).join(" · ")}
+                aria-label={rc ? `${name}, ${STATE_WORD[rc.state]}${rc.state === "none" ? "" : `, rendered ${rc.ran.reduce((a, b) => a + b, 0)} times`}` : undefined}
+                title={[[name, el ? KIND_META[el.kind].label.toLowerCase() : "", side, r.prop ? `passed as the prop ${r.prop}` : undefined, conds?.length ? `rendered ${conds.map(formatCondition).join(" ∧ ")}` : undefined].filter(Boolean).join(" · "), ...(rc ? rc.tip : [])].join("\n")}
                 onClick={() => openRow(r)}
                 onDoubleClick={() => r.branch && toggle(r.key)}
                 onContextMenu={(e) => rowMenu(e, r)}
@@ -558,6 +600,7 @@ export function RenderTreeView() {
                   {r.branch ? isOpen ? <IconChevronDown size={13} /> : <IconChevronRight size={13} /> : null}
                 </span>
                 <span className="rae-rtree__line">
+                {rc && <CovGlyph state={rc.state} />}
                 {change && (
                   <span className="rae-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
                     {CHANGE_LETTER[change]}
@@ -653,6 +696,7 @@ export function RenderTreeView() {
                   </span>
                 )}
                 {!change && <BaseLetter id={r.node.id} where="tree" row={r.key} />}
+                {rc && <span className="rae-cov-pct">{rc.state === "none" ? "not measured" : (rc.own?.chip ?? "")}</span>}
                 </span>
                 {el && <CodeActions id={el.id} />}
               </div>

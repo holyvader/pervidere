@@ -37,6 +37,7 @@ import { openMenu } from "./menus/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
 import { elementMenu, groups } from "./menus/elementMenu.tsx";
 import { BaseDetailsSection, BaseHeaderChip } from "./compare/BaseCompare.tsx";
+import { DetailsCoverage } from "./coverage/DetailsCoverage.tsx";
 
 /**
  * Details of the selected element. Shares its visual language with the canvas and the node
@@ -262,6 +263,7 @@ export function DetailsPanel() {
       </PanelHeader>
 
       <BaseDetailsSection id={node.id} />
+      <DetailsCoverage node={node} />
 
       {node.next?.cache && (
         <Section title="Cache">

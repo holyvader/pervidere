@@ -25,6 +25,6 @@ export const RECOVERY: Record<"diagram" | "tree" | "calls" | "code" | "preview" 
   panel: { reset: { label: "Reset the panel", keys: starts("rae.panelHeight"), what: "the bottom panel's height" } },
   // the loop editor keeps nothing of its own: Try again, or close and reopen it
   loops: {},
-  tests: { reset: { label: "Reset Tests", keys: starts("rae.testsFilter", "rae.testsOpen:", "rae.testsPicked:", "rae.testsTab", "rae.testsSpace:"), what: "the Tests workspace's filter, open rows, pick and tab, and whether it's open, for every project" } },
+  tests: { reset: { label: "Reset Tests", keys: starts("rae.testsFilter", "rae.testsOpen:", "rae.testsPicked:", "rae.testsTab", "rae.testsSpace:", "rae.coverageMode", "rae.coverageLast", "rae.coverageSort"), what: "the Tests workspace's filter, open rows, pick and tab, whether it's open, and the coverage lens and table sort, for every project" } },
   agent: { reset: { label: "Reset the Claude panel", keys: starts("rae.agentOpen", "rae.agentWidth"), what: "the Claude panel's width and whether it's open" } },
 };

@@ -115,7 +115,7 @@ export function parseTestFile(file: string, text: string): { nodes: TestNode[]; 
         const n = (seen.get(id) ?? 0) + 1;
         seen.set(id, n);
         if (n > 1) id = `${id}\u0000#${n}`;
-        const tn: TestNode = { id, kind: what.kind, title, titles, line: lineOf(node.start), ...(what.mode ? { mode: what.mode } : {}), ...(template ? { template: true } : {}), found: "static", ...(what.kind === "suite" ? { children: [] } : {}) };
+        const tn: TestNode = { id, kind: what.kind, title, titles, line: lineOf(node.start), endLine: lineOf(Math.max(node.start, node.end - 1)), ...(what.mode ? { mode: what.mode } : {}), ...(template ? { template: true } : {}), found: "static", ...(what.kind === "suite" ? { children: [] } : {}) };
         (parent?.children ?? top).push(tn);
         // the callback's body holds the nested ones (the rest of the arguments for anything else)
         for (const arg of args.slice(1)) visit(arg, what.kind === "suite" ? tn : parent);

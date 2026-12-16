@@ -3,7 +3,7 @@ import { IconCollapseAll, IconDebug, IconPanelClose, IconPlay, IconRescan, IconS
 import type { TestFile, TestNode, TestPackage } from "@rae/schema/tests";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
-import { COVERAGE_READY, rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
+import { COVERAGE_READY, rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
 import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
@@ -63,7 +63,7 @@ export function TestsSidePanel() {
     const files = filesOf(info, p);
     const open = !folded[key];
     const shownFiles = files.map((f) => ({ f, fv: fileView(f, c) })).filter(({ f, fv }) => fileShown(fv, f.file, c, filter));
-    if ((filter.text || filter.status) && !shownFiles.length && p.state === "ready") continue;
+    if (!packageShown(p, shownFiles.length, filter)) continue;
     const pStatus: Status = p.state !== "ready" ? "notrun" : rollupOf(shownFiles.map((x) => x.fv.status));
     rows.push({ key, level: 1, el: (tab) => <PackageRow key={key} p={p} status={pStatus} open={open} picked={picked === key} tab={tab} count={files.length} /> });
     if (!open || p.state !== "ready") continue;
@@ -341,7 +341,7 @@ function SetupPopover({ p, onClose }: { p: TestPackage; onClose: () => void }) {
   const name = p.name ?? (p.dir || "project");
   return (
     <Popover open onOpenChange={(o) => !o && onClose()} at={{ x: 260, y: 90 }} label={`Test setup of ${name}`} width="380px">
-      <div className="rae-tests__setup" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => runnerMenu(p))}>
+      <div className="rae-tests__setup" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => evidenceMenu(p))}>
         <div className="rae-tests__setup-title">
           {name} · {runnerLabel(p)}
         </div>

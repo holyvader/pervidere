@@ -106,6 +106,12 @@ export function countLeaves(files: readonly TestFile[], c: RunCtx): Counts {
   return out;
 }
 
+/** A test file's test count (the bar's "7 tests", F5.5): a template counts once until a run lists its cases. */
+export function testCount(f: TestFile, c: RunCtx): number {
+  const k = countLeaves([f], c);
+  return k.passed + k.failed + k.skipped + k.todo + k.notrun;
+}
+
 /** "1.6 s", "4 ms". */
 export function dur(ms?: number): string {
   if (ms === undefined) return "";
@@ -124,6 +130,20 @@ export function ago(at: number, now = Date.now()): string {
 /** "4 passed · 1 failed · 1 skipped · 1 todo". */
 export function countWords(c: { passed: number; failed: number; skipped: number; todo: number }): string {
   return [c.passed && `${c.passed} passed`, c.failed && `${c.failed} failed`, c.skipped && `${c.skipped} skipped`, c.todo && `${c.todo} todo`].filter(Boolean).join(" · ") || "No tests ran";
+}
+
+/** The Debug tab's line once a debug test run is over (spec F7, design §2.5: "The test run ended"), else nothing. */
+export function debugRunLine(run: TestRunSummary | undefined): string | undefined {
+  if (run?.mode !== "debug" || run.status === "running") return undefined;
+  const how = run.status === "stopped" ? "stopped" : run.status === "crashed" ? "crashed" : countWords(run.counts);
+  return `The test run ended: ${run.label} · ${how}`;
+}
+
+/** The workspace's empty state with nothing picked (design §1, tester m8): no test files, not run, or pick one. */
+export function emptyCopy(info: TestsInfo | undefined, run: TestRunSummary | undefined): { title: string; description: string; run: boolean } {
+  if (info && !info.files.length) return { title: "No test files yet", description: "Looked for *.test.* / *.spec.* / __tests__/", run: false };
+  if (run) return { title: "Pick a test", description: "Its result, the failure and the stack show here.", run: false };
+  return { title: "Not run yet", description: "Run the tests to see their results here.", run: true };
 }
 
 /** The one summary line (D9): running, crashed, stopped, finished, or not run yet. */
@@ -169,6 +189,18 @@ export function fileShown(fv: { nodes: TestNode[]; status: Status }, file: strin
   if (f.status && fv.status === "error") return statusOk("error", f.status) && (!f.text.trim() || file.toLowerCase().includes(f.text.trim().toLowerCase()));
   if (!fv.nodes.length) return statusOk(fv.status, f.status) && (!f.text.trim() || file.toLowerCase().includes(f.text.trim().toLowerCase()));
   return filterNodes(fv.nodes, file, c, f).length > 0;
+}
+
+/**
+ * A package row under the filter (F4.7, tester m3): no filter shows them all; a runnable package shows
+ * when any of its files does; one that can't run here (not installed, unsupported, e2e) has no results,
+ * so a status chip hides it and text shows it only when it names the package (its folder or runner).
+ */
+export function packageShown(p: Pick<TestPackage, "dir" | "runner" | "state">, shownFiles: number, f: Filter): boolean {
+  const q = f.text.trim().toLowerCase();
+  if (!q && !f.status) return true;
+  if (p.state === "ready") return shownFiles > 0;
+  return !f.status && (p.dir.toLowerCase().includes(q) || p.runner.toLowerCase().includes(q));
 }
 
 /** The test bar's match for a file open in Code (F6). */
@@ -246,6 +278,33 @@ export function nodesAtLines(nodes: readonly TestNode[]): { line: number; node: 
   };
   walk(nodes);
   return out;
+}
+
+/**
+ * The test or suite around a line (F6 keys: the caret in a test file): the innermost static node whose
+ * lines (its call, `line`…`endLine`) hold it; undefined outside every test (then the whole file).
+ */
+export function testAtLine(nodes: readonly TestNode[], line: number): TestNode | undefined {
+  for (const n of nodes) {
+    if (n.found !== "static" || !n.line || line < n.line || line > (n.endLine ?? n.line)) continue;
+    return (n.kind === "suite" && n.children && testAtLine(n.children, line)) || n;
+  }
+  return undefined;
+}
+
+/**
+ * What ⌃⇧R / ⌃⇧D run for the file in Code (F6 keys, F10): in a test file the innermost test, else the
+ * suite, around the caret's line, else the whole file; in a source file its linked test files.
+ */
+export function codeScope(info: TestsInfo | undefined, file: string, line: number | undefined): { tests: string[] } | { files: string[] } | undefined {
+  if (!info) return undefined;
+  const own = info.files.find((f) => f.file === file);
+  if (own) {
+    const at = line !== undefined ? testAtLine(own.nodes, line) : undefined;
+    return at ? { tests: [at.id] } : { files: [own.file] };
+  }
+  const linked = (info.links[file] ?? []).map((l) => l.test);
+  return linked.length ? { files: linked } : undefined;
 }
 
 /** Finds a node by id in a tree. */

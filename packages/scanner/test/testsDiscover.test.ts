@@ -9,6 +9,11 @@ import { discoverTests, linkTests, mergeResults, parseTestFile, resolveImport, t
 const flat = (nodes: readonly TestNode[], depth = 0): string[] => nodes.flatMap((n) => [`${"  ".repeat(depth)}${n.kind} ${n.title}${n.line ? ` @${n.line}` : ""}${n.mode ? ` ${n.mode}` : ""}${n.template ? " template" : ""}`, ...flat(n.children ?? [], depth + 1)]);
 
 describe("F2 the static tree", () => {
+  test("each test and suite knows its last line (F6 keys: the test around the caret)", () => {
+    const src = ['describe("a", () => {', '  it("one", () => {', "    x();", "  });", '  it.todo("t");', "});", 'test("top", () => {});'].join("\n");
+    const span = (n: TestNode): string[] => [`${n.title} ${n.line}-${n.endLine}`, ...(n.children ?? []).flatMap(span)];
+    expect(parseTestFile("e.test.ts", src).nodes.flatMap(span)).toEqual(["a 1-6", "one 2-4", "t 5-5", "top 7-7"]);
+  });
   test("describe / it / test with modifiers, each, nesting and 1-based lines", () => {
     const src = [
       'import { a } from "./a";',

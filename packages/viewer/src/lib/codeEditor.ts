@@ -150,6 +150,9 @@ function discardBuffer(file: string) {
  * ⌘S: writes `text`, unless the file changed on disk since it was opened with `base` (then says so;
  * ⌘S again overwrites). After a save the project is read again (the file watcher, else here).
  */
+/** Told of each file saved here (⌘S): the Tests workspace reads its tests again (D13: results from before the save are stale). */
+export const saveWatchers = new Set<(file: string) => void>();
+
 export async function saveBuffer(file: string, text: string, base: string): Promise<boolean> {
   const st = useExplorer.getState();
   const s = useCodeEditor.getState();
@@ -167,6 +170,7 @@ export async function saveBuffer(file: string, text: string, base: string): Prom
     return false;
   }
   if (useCodeEditor.getState().conflict === file) useCodeEditor.setState({ conflict: undefined });
+  for (const w of saveWatchers) w(file);
   if (!st.watchFiles && !isComparison(st.snapshot)) {
     const { read } = await import("./projects.ts");
     void read(st.snapshot.rootDir, {}, true);

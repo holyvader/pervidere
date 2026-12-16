@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchSource } from "../../lib/api.ts";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { canDebugPackage, pickRow, pkgRowKey, runAll, runFiles, runNodes, setTestsTab, type TestsTab, useRunCtx, useTests } from "../../lib/tests.ts";
-import { crumbs, dur, fileView, filesOf, findNode, nodeStatus, type RunCtx, sideBySide, snippet, STATUS_WORD } from "../../lib/testsView.ts";
+import { crumbs, dur, emptyCopy, fileView, filesOf, findNode, nodeStatus, type RunCtx, sideBySide, snippet, STATUS_WORD } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
@@ -100,10 +100,11 @@ function ResultPane() {
       </div>
     );
   }
+  const empty = emptyCopy(info, c.run);
   return (
     <div className="rae-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu(undefined))}>
-      <EmptyState title={c.run ? "Pick a test" : "Not run yet"} description={c.run ? "Its result, the failure and the stack show here." : "Run the tests to see their results here."}>
-        {!c.run && (
+      <EmptyState title={empty.title} description={empty.description}>
+        {empty.run && (
           <button type="button" className="rae-tests__btn" data-act="empty-run" onClick={() => void runAll()}>
             <IconPlay size={13} /> Run
           </button>

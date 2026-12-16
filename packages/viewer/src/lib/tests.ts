@@ -4,11 +4,11 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { debugCommand, followDebugger, sendBreakpoints, setBreakpoint, shortSite, useDebugger } from "./debugger.ts";
-import { useCodeEditor } from "./codeEditor.ts";
+import { saveWatchers, useCodeEditor } from "./codeEditor.ts";
 import { INSTALL_SCRIPT } from "@rae/schema";
 import { showPanel } from "./panel.ts";
 import { useScripts } from "./scripts.ts";
-import { type Filter, packageOfFile, type RunCtx } from "./testsView.ts";
+import { codeScope, type Filter, packageOfFile, type RunCtx } from "./testsView.ts";
 
 /*
  * The Tests workspace's state (F4): what the server detected and discovered (/api/tests), the stored
@@ -52,6 +52,17 @@ const FILTER_KEY = "rae.testsFilter";
 const TAB_KEY = "rae.testsTab";
 const pickedKey = (root: string) => `rae.testsPicked:${root}`;
 const foldedKey = (root: string) => `rae.testsOpen:${root}`;
+// (unset settings are removed, not stored as null: an older build stored null, which reads as null
+// for an object fallback, so the reads take null as unset too)
+/** Tests was the space on screen in this project (spec F4: a reload enters it again once /api/tests answers). */
+const spaceKey = (root: string) => `rae.testsSpace:${root}`;
+let spaceRestoredFor: string | undefined;
+
+/** The filter kept (tester m1's reload: a cleared filter stored as null crashed the side panel). */
+export function storedFilter(): Filter {
+  const f = readSetting<Partial<Filter> | null>(FILTER_KEY, null);
+  return f && typeof f === "object" && typeof f.text === "string" ? { text: f.text, ...(f.status ? { status: f.status } : {}) } : { text: "" };
+}
 
 export const useTests = create<TestsStore>(() => ({
   loading: false,
@@ -61,7 +72,7 @@ export const useTests = create<TestsStore>(() => ({
   runs: [],
   output: "",
   folded: {},
-  filter: readSetting<Filter>(FILTER_KEY, { text: "" }),
+  filter: storedFilter(),
   tab: readSetting<TestsTab>(TAB_KEY, "result"),
 }));
 
@@ -90,9 +101,20 @@ export async function loadTests(refresh = false) {
     const info = await getJson<TestsInfo>(`/api/tests?path=${encodeURIComponent(root)}${refresh ? "&refresh=1" : ""}`);
     if (rootNow() !== root) return;
     useTests.setState({ info, loading: false, error: undefined });
+    restoreSpace(root, info);
   } catch (e) {
     if (rootNow() === root) useTests.setState({ loading: false, error: (e as Error).message });
   }
+}
+
+/** Once per project and session, after its first answer: Tests entered again when it was open (tester m1). */
+function restoreSpace(root: string, info: TestsInfo) {
+  if (spaceRestoredFor === root) return;
+  spaceRestoredFor = root;
+  const ex = useExplorer.getState();
+  if (!readSetting<boolean>(spaceKey(root), false)) return;
+  if (!info.packages.length) return writeSetting(spaceKey(root), undefined);
+  if (!ex.pluginSpace) ex.enterPluginSpace("tests");
 }
 
 /** The stored results and runs (a reload, another tab of the app): the running run is followed again. */
@@ -116,7 +138,7 @@ export async function loadTestState() {
 
 function switchRoot(root: string) {
   stopFollowing();
-  useTests.setState({ root, info: undefined, results: {}, fileResults: {}, run: undefined, runs: [], output: "", done: {}, picked: readSetting<string | undefined>(pickedKey(root), undefined), folded: readSetting<Record<string, true>>(foldedKey(root), {}), error: undefined });
+  useTests.setState({ root, info: undefined, results: {}, fileResults: {}, run: undefined, runs: [], output: "", done: {}, picked: readSetting<string | null>(pickedKey(root), null) ?? undefined, folded: readSetting<Record<string, true> | null>(foldedKey(root), null) ?? {}, error: undefined });
 }
 
 // ── following a run ───────────────────────────────────────────────────────────────────────────────
@@ -278,7 +300,7 @@ export async function clearTestResults() {
 export function pickRow(key: RowKey | undefined) {
   useTests.setState({ picked: key });
   const root = useTests.getState().root;
-  if (root) writeSetting(pickedKey(root), key ?? null);
+  if (root) writeSetting(pickedKey(root), key);
 }
 export function toggleRow(key: RowKey, open?: boolean) {
   const folded = { ...useTests.getState().folded };
@@ -287,16 +309,16 @@ export function toggleRow(key: RowKey, open?: boolean) {
   else folded[key] = true;
   useTests.setState({ folded });
   const root = useTests.getState().root;
-  if (root) writeSetting(foldedKey(root), Object.keys(folded).length ? folded : null);
+  if (root) writeSetting(foldedKey(root), Object.keys(folded).length ? folded : undefined);
 }
 export function setFolded(folded: Record<RowKey, true>) {
   useTests.setState({ folded });
   const root = useTests.getState().root;
-  if (root) writeSetting(foldedKey(root), Object.keys(folded).length ? folded : null);
+  if (root) writeSetting(foldedKey(root), Object.keys(folded).length ? folded : undefined);
 }
 export function setTestsFilter(filter: Filter) {
   useTests.setState({ filter });
-  writeSetting(FILTER_KEY, filter.text || filter.status ? filter : null);
+  writeSetting(FILTER_KEY, filter.text || filter.status ? filter : undefined);
 }
 export function setTestsTab(tab: TestsTab) {
   useTests.setState({ tab });
@@ -356,8 +378,13 @@ export function startTests() {
     void loadTests();
     void loadTestState();
   }
-  useExplorer.subscribe((s) => {
+  useExplorer.subscribe((s, p) => {
     const now = s.snapshot?.rootDir;
+    // the space on screen, kept per project (not while switching projects: the old one keeps its flag)
+    if (now && now === p.snapshot?.rootDir && now === root && s.pluginSpace !== p.pluginSpace) {
+      const on = s.pluginSpace?.view === "tests";
+      if (on !== (p.pluginSpace?.view === "tests")) writeSetting(spaceKey(now), on || undefined);
+    }
     if (now === root) return;
     root = now;
     if (now) {
@@ -367,12 +394,17 @@ export function startTests() {
   });
   let written = useCodeEditor.getState().written;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const refreshSoon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void loadTests(true), 400);
+  };
   useCodeEditor.subscribe((s) => {
     if (s.written === written) return;
     written = s.written;
-    clearTimeout(timer);
-    timer = setTimeout(() => void loadTests(true), 400);
+    refreshSoon();
   });
+  // a save (⌘S) too: the file's new mtime makes its results stale (D13, tester m2), its tests may have moved
+  saveWatchers.add(refreshSoon);
   if (typeof window !== "undefined")
     window.addEventListener("focus", () => {
       if (!useTests.getState().info) return;
@@ -426,8 +458,8 @@ export function runNodes(ids: readonly string[], mode: TestRunMode = "run") {
 }
 
 /**
- * ⌃⇧R / ⌃⇧D (testRun / testDebug): the picked row while the Tests workspace is shown, else the file
- * open in Code (its tests). Nothing to run says so.
+ * ⌃⇧R / ⌃⇧D (testRun / testDebug): the picked row while the Tests workspace is shown, else in Code the
+ * test around the caret of a test file (the file outside every test) or a source file's tests. Nothing to run says so.
  */
 export function runInContext(mode: "run" | "debug") {
   const ex = useExplorer.getState();
@@ -443,13 +475,12 @@ export function runInContext(mode: "run" | "debug") {
     if (p.startsWith("file:")) return void runFiles([p.slice(5)], mode);
     return void runNodes([p], mode);
   }
-  const file = useCodeEditor.getState().active;
-  const info = st.info;
-  if (file && info && (ex.viewMode === "code" || ex.beside === "code")) {
-    const own = info.files.find((f) => f.file === file);
-    const linked = (info.links[file] ?? []).map((l) => l.test);
-    const files = own ? [own.file] : linked;
-    if (files.length) return void runFiles(files, mode);
+  const { active: file, caret } = useCodeEditor.getState();
+  if (file && (ex.viewMode === "code" || ex.beside === "code")) {
+    // a test file: the test around the caret (M1), else the file; a source file: its tests
+    const scope = codeScope(st.info, file, caret[file]?.line);
+    if (scope && "tests" in scope) return void runNodes(scope.tests, mode);
+    if (scope?.files.length) return void runFiles(scope.files, mode);
   }
   ex.notify("No tests for this file: open a test file or one with tests, or pick a test in Tests");
 }

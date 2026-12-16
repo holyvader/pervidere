@@ -57,8 +57,15 @@ for (let i = 0; i < 150; i++) {
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
 const errors: string[] = [];
-page.on("pageerror", (e) => errors.push(e.message));
-page.on("console", (m) => m.type() === "error" && !/^Failed to load resource: the server responded with a status of 4\d\d/.test(m.text()) && errors.push(m.text()));
+page.on("pageerror", (e) => errors.push(`${e.message} ${e.stack ?? ""}`.trim()));
+page.on("console", async (m) => {
+  if (m.type() !== "error" || /^Failed to load resource: the server responded with a status of 4\d\d/.test(m.text())) return;
+  errors.push(`${m.text()} @ ${m.location().url}:${m.location().lineNumber}`);
+  const i = errors.length - 1;
+  // ("%o" and the like: the arguments say what it was)
+  const args = await Promise.all(m.args().map((a) => a.evaluate((v) => (v instanceof Error ? v.stack ?? v.message : String(v))).catch(() => "?")));
+  errors[i] = `${m.text()} ${args.join(" ")} @ ${m.location().url}:${m.location().lineNumber}`;
+});
 const bad: string[] = [];
 page.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.request().method()} ${r.url()}`));
 let failures = 0;
@@ -79,6 +86,8 @@ const menu = page.locator("[role=menu]").last();
 async function menuLabels(): Promise<string[]> {
   await menu.waitFor({ timeout: 4000 });
   const labels = await menu.locator("[role=menuitem]").allInnerTexts();
+  // Escape is the menu's once focus is in it (pressed before, it reaches nothing and the menu stays)
+  await page.waitForFunction(() => document.activeElement?.closest("[role=menu]"), null, { timeout: 1000 }).catch(() => {});
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
   return labels.map((l) => l.split("\n")[0]!.trim());
@@ -157,13 +166,21 @@ try {
   await page.locator(".rae-testsws__diff").click({ button: "right" });
   check(has(await menuLabels(), "Copy expected", "Copy received", "Copy diff"), "expected / received menu");
   await page.locator(".rae-testsws__head").click({ button: "right" });
-  check(has(await menuLabels(), "Run", "Debug", "Open test", "Copy command line", "Ask Claude to fix"), "detail header menu");
+  const headLabels = await menuLabels();
+  check(has(headLabels, "Run", "Debug", "Open test", "Copy command line", "Ask Claude to fix"), `detail header menu (${headLabels.join(" · ")})`);
   await page.getByRole("tab", { name: "Output" }).click({ button: "right" });
   check(has(await menuLabels(), "Show"), "tab menu");
   // ⇧F10 on a focused row opens its menu (lib/menuKey.ts)
   await failedRow.focus();
   await page.keyboard.press("Shift+F10");
   check(has(await menuLabels(), "Open test", "Run"), "⇧F10 opens the focused row's menu");
+  // tester m4: Escape gives focus back to the row (design §5), so the keyboard carries on there
+  await page.waitForTimeout(150);
+  check(await failedRow.evaluate((e) => e === document.activeElement), "Escape on a row's menu: focus back on the row (m4)");
+  await failedRow.click({ button: "right" });
+  await menuLabels();
+  await page.waitForTimeout(150);
+  check(await failedRow.evaluate((e) => e === document.activeElement), "Escape on a right-click menu: focus back on the row (m4)");
   // S9: not installed: Install runs (install) in the Scripts console (not clicked here: it would install)
   check(await row("pkg:packages/vt").locator("[data-act=row-install]").isVisible(), "not installed row: an Install button");
   await row("pkg:packages/vt").click({ button: "right" });
@@ -194,7 +211,29 @@ try {
   await page.locator(".rae-tests__chip[data-st=failed]").click();
   const shownRows = await page.locator(".rae-tests__row[data-kind=test]").count();
   check(shownRows === 1, `the Failed chip leaves the failed test only (${shownRows})`);
+  // tester m3: packages that can't run here (not installed, unsupported, e2e) have no results: hidden too
+  const cantRun = async () => (await row("pkg:packages/vt").count()) + (await row("pkg:packages/jt").count()) + (await row("pkg:packages/pw#playwright").count()) + (await row("pkg:packages/mixed#playwright").count());
+  check((await cantRun()) === 0, `the Failed chip hides the packages that can't run here (m3: ${await cantRun()} shown)`);
   await page.locator(".rae-tests__chip[data-st=failed]").click();
+  await page.locator(".rae-tests__filter input").fill("cart");
+  await page.waitForTimeout(200);
+  check((await cantRun()) === 0 && (await row(`file:${P}/__tests__/Cart.spec.tsx`).isVisible()), `the text filter "cart": the Cart file, no other package rows (m3: ${await cantRun()} shown)`);
+  await page.locator(".rae-tests__filter input").fill("");
+  await page.waitForTimeout(200);
+  check((await cantRun()) === 4, "no filter: every package row is back");
+
+  // tester m6: the setup popover's own menu (spec F1): Copy evidence line · Copy runner and version │ Open package.json, no Show setup
+  await page.locator(".rae-tests__setup").waitFor({ state: "detached", timeout: 100 }).catch(() => {});
+  await T('T.store.setState({ setupFor: "pkg:packages/shop" })');
+  await page.locator(".rae-tests__setup").waitFor({ timeout: 4000 });
+  await page.locator(".rae-tests__setup-line").first().click({ button: "right" });
+  const evLabels = await menuLabels();
+  check(has(evLabels, "Copy evidence line", "Copy runner and version", "Open package.json"), "setup popover: an evidence line's menu");
+  if (!(await page.locator(".rae-tests__setup").isVisible())) await T('T.store.setState({ setupFor: "pkg:packages/shop" })');
+  await page.locator(".rae-tests__setup-title").click({ button: "right" });
+  const popLabels = await menuLabels();
+  check(has(popLabels, "Copy runner and version", "Open package.json") && !popLabels.includes("Show setup"), `setup popover: its menu has no Show setup (m6: ${popLabels.join(" · ")})`);
+  await T("T.store.setState({ setupFor: undefined })");
 
   // themes (owner feedback 09:38): a custom theme's "Failed" seed recolours the ✗ icons; its live
   // sample in the editor shows it, right-click on the sample resets the group; back on Graphite the default returns
@@ -283,11 +322,23 @@ try {
   await waitT('E.getState().viewMode === "code" && !E.getState().pluginSpace');
   const bar = page.getByRole("toolbar", { name: "Tests for price.test.ts" });
   await bar.waitFor({ timeout: 10000 });
-  check((await bar.innerText()).includes("6 tests"), "the bar on a test file: its count");
+  check((await bar.innerText()).includes("7 tests"), `the bar on a test file after a run: 7 tests, the template's cases counted (m5, F5.5: ${(await bar.innerText()).match(/\d+ tests?/)?.[0]})`);
   check((await bar.innerText()).includes("4 passed · 1 failed"), "the bar: the file's last result");
   check(await page.locator('.cm-raeTest[data-line="4"][data-st="passed"]').isVisible(), "gutter: ▶ on a passed test (line 4)");
   check(await page.locator('.cm-raeTest[data-line="8"][data-st="failed"]').isVisible(), "gutter: ✗ on the failed test (line 8)");
   check(await page.locator(".cm-raeTestFail").first().isVisible(), "the failure shows under its line");
+  // tester M1: the run key with the caret inside `fails on purpose` (line 9) runs that test alone
+  await page.locator(".cm-line", { hasText: "toEqual({ a: 99 })" }).first().click();
+  await page.keyboard.press(process.platform === "darwin" ? "Control+Shift+KeyR" : "Control+Shift+F10");
+  await waitRunEnd();
+  const caretRun = await T<any>("T.store.getState().run");
+  check(caretRun.counts.total === 1 && caretRun.label === "fails on purpose [fail]", `the run key in a test file runs the test at the caret (M1: ${caretRun.label}, ${caretRun.counts.total} result(s))`);
+  // on a line between tests (line 2, the import): the whole file
+  await page.locator(".cm-line", { hasText: 'from "./price"' }).first().click();
+  await page.keyboard.press(process.platform === "darwin" ? "Control+Shift+KeyR" : "Control+Shift+F10");
+  await waitRunEnd();
+  check((await T<string>("T.store.getState().run.label")) === "price.test.ts", "the run key outside every test runs the whole file (M1)");
+  await page.locator(".cm-raeTestFail").first().waitFor({ timeout: 5000 }).catch(() => {});
   await page.locator('.cm-raeTest[data-line="4"]').click({ button: "right" });
   check(has(await menuLabels(), "Run multiplies", "Debug multiplies", "Show in Tests", "Copy test name"), "gutter marker menu");
   await page.locator(".cm-raeTestFail").first().click({ button: "right" });
@@ -295,6 +346,25 @@ try {
   await bar.click({ button: "right", position: { x: 5, y: 10 } });
   check(has(await menuLabels(), "Open source file", "Run", "Debug", "Stop", "Copy", "Show in Tests", "Ask Claude to fix the failing tests", "Ask Claude to write tests"), "test bar menu");
   await shot("03-test-file");
+
+  // tester M2: typing in the file hides the failure widget (spec F6.3); tester m2: after the save the
+  // results are stale (D13: dimmed, "Edited since this run")
+  await page.evaluate(() => localStorage.setItem("rae.formatOnSave", "false"));
+  await page.locator(".cm-line", { hasText: "toBe(12)" }).first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" //x");
+  await page.waitForTimeout(300);
+  check((await page.locator(".cm-raeTestFail").count()) === 0, `typing in the test file removes the failure widget (M2: ${await page.locator(".cm-raeTestFail").count()} left)`);
+  await page.keyboard.press("Control+s");
+  await page.waitForTimeout(1500);
+  check((await page.locator(".cm-raeTestFail").count()) === 0, "after the save the widget stays away (its result is older than the file, D13)");
+  await rail.click();
+  await waitT('E.getState().pluginSpace?.view === "tests"');
+  const staleIcon = row(`file:${P}/price.test.ts`).locator(".rae-tests__st");
+  check(await staleIcon.evaluate((e) => e.hasAttribute("data-stale") && getComputedStyle(e).opacity === "0.5").catch(() => false), "after edit + save the file's results are dimmed (m2, D13)");
+  await rail.click();
+  await waitT("!E.getState().pluginSpace");
+  await bar.waitFor({ timeout: 10000 });
 
   // a gutter click runs that test alone
   await page.locator('.cm-raeTest[data-line="4"]').click();
@@ -358,8 +428,45 @@ try {
   await T('T.debugCommand("resume")');
   await waitRunEnd();
   check((await runStatus()) === "failed", "resumed: the debug run ends by itself (A1), failed as price.test.ts does");
+  // tester m7: the Debug tab says the test run ended (spec F7, design §2.5), with a menu
+  await rail.click();
+  await waitT("!E.getState().pluginSpace");
+  const ended = page.locator("[data-testrun]");
+  check(await ended.waitFor({ timeout: 4000 }).then(async () => (await ended.innerText()).includes("The test run ended"), () => false), "the Debug tab: \"The test run ended\" (m7)");
+  if (await ended.isVisible().catch(() => false)) {
+    await ended.click({ button: "right" });
+    check(has(await menuLabels(), "Show in Tests", "Copy"), "the Debug tab's test run line: its menu");
+  }
+
+  // tester m8: no test files at all: the main area says so too (not "Not run yet · Run")
+  {
+    await rail.click();
+    await waitT('E.getState().pluginSpace?.view === "tests"');
+    const saved = await T<any>("T.store.getState().info");
+    await T('(T.store.setState({ picked: undefined, info: { ...T.store.getState().info, files: [] } }), 1)');
+    const ws = page.getByTestId("tests-workspace");
+    await page.waitForTimeout(200);
+    const wsText = await ws.innerText();
+    check(wsText.includes("No test files yet") && !(await ws.locator("[data-act=empty-run]").count()), `no test files: the workspace says "No test files yet", no Run (m8)`);
+    await page.evaluate((info) => (window as any).__raeTests.store.setState({ info }), saved);
+  }
+
+  // tester m1 (spec F4.13): a reload during a run enters Tests again and follows the run
+  {
+    await row(`file:${cartFile}`).hover();
+    await row(`file:${cartFile}`).getByRole("button", { name: /^Run / }).click();
+    await waitT('T.store.getState().run?.status === "running"');
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeTests, null, { timeout: 30000 });
+    const back = await waitT('E.getState().pluginSpace?.view === "tests"', 8000).then(() => true, () => false);
+    check(back, "a reload during a run: Tests is entered again (m1)");
+    check(await waitT('T.store.getState().run?.status === "running"', 5000).then(() => true, () => false), "a reload during a run: the run is followed");
+    await T("T.store.getState().run?.status === 'running' && fetch('/api/tests/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: E.getState().snapshot.rootDir, id: T.store.getState().run.id }) })");
+    await waitRunEnd();
+  }
 
   // the element menu's Tests group (a source element whose file has tests)
+  await page.waitForTimeout(300);
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
   const unexpected = bad.filter((b) => !/\/api\/(code|git)\//.test(b));
   check(unexpected.length === 0, `no unexpected 4xx${unexpected.length ? `: ${unexpected.slice(0, 3).join(" | ")}` : ""}`);

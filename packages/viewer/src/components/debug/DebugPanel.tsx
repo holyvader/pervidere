@@ -1,6 +1,6 @@
 import type { DebugConsoleEntry, DebugFrame, DebugStatus, LiveValue } from "@rae/schema";
 import { ActionIconButton, SegmentedControl, Select } from "@rae/design-system";
-import { IconChevronDown, IconChevronRight, IconClear, IconClose, IconDebug, IconLogpoint, IconServer, IconPause, IconResume, IconStepInto, IconStepOut, IconStepOver } from "@rae/design-system/icons";
+import { IconChevronDown, IconChevronRight, IconClear, IconClose, IconDebug, IconLogpoint, IconServer, IconPause, IconResume, IconStepInto, IconStepOut, IconStepOver, IconTests } from "@rae/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { openCode } from "../../lib/codeEditor.ts";
 import {
@@ -25,6 +25,9 @@ import {
   useDebugger,
 } from "../../lib/debugger.ts";
 import { useScripts } from "../../lib/scripts.ts";
+import { useTests } from "../../lib/tests.ts";
+import { debugRunMenu, showRunInTests } from "../tests/testsMenu.tsx";
+import { debugRunLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { ValueRow, ValueText } from "./ValueTree.tsx";
@@ -55,6 +58,7 @@ export function DebugPanel() {
         <Toolbar status={status} />
         <StatusLine status={status} error={error} on={on} preview={preview} />
         <ServerLine status={status} />
+        <TestRunLine />
         <div className="rae-dbg__sections">
           {/* VS Code's order: the variables first, the stack after */}
           {paused && <Scope />}
@@ -163,6 +167,22 @@ function ServerLine({ status }: { status?: DebugStatus }) {
       <span className="rae-dbg__servertext">Server components, route handlers and actions stop at breakpoints too once the dev server runs with the debugger.</span>
       <button type="button" className="rae-dbg__btn" onClick={() => void debugServer(true)} title={`${server.running ? "Restart" : "Start"} ${server.script} with Node's inspector on`}>
         <IconDebug size={12} /> {server.running ? `Restart ${server.script} with debugger` : `Start ${server.script} with debugger`}
+      </button>
+    </div>
+  );
+}
+
+/** A debug test run that's over (spec F7): said here, where its pauses were; Show in Tests goes to its results. */
+function TestRunLine() {
+  const run = useTests((s) => s.run);
+  const line = debugRunLine(run);
+  if (!line || !run) return null;
+  return (
+    <div className="rae-dbg__server" role="status" data-testrun="" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => debugRunMenu(run))}>
+      <IconTests size={12} />
+      <span className="rae-dbg__servertext">{line}</span>
+      <button type="button" className="rae-dbg__link" onClick={() => showRunInTests(run)}>
+        Show in Tests
       </button>
     </div>
   );

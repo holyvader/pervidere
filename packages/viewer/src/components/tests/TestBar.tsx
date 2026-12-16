@@ -3,7 +3,7 @@ import { IconDebug, IconPlay, IconStop, IconTests } from "@rae/design-system/ico
 import type { TestFile } from "@rae/schema/tests";
 import { useRef, useState } from "react";
 import { canDebugPackage, canRunPackage, fileKey, installRunner, runFiles, showTests, stopTests, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
-import { barMatch, barStatus, COVERAGE_READY, packageOfFile } from "../../lib/testsView.ts";
+import { barMatch, barStatus, COVERAGE_READY, packageOfFile, testCount } from "../../lib/testsView.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { barMenu, openInCode, popoverRowMenu } from "./testsMenu.tsx";
 import "./tests.css";
@@ -37,13 +37,14 @@ export function TestBar({ file }: { file: string }) {
   const debugWhy = pkg?.runner === "bun" ? "bun test can't be debugged from here yet" : pkg && !canDebugPackage(pkg.dir) ? `${pkg.runner} can't be debugged from here` : undefined;
   const disabledWhy = busyOther ? "A run is in progress: Stop it in Tests" : notReady;
   const label = `Tests for ${base(file)}`;
+  const count = m.kind === "test" ? testCount(m.file, c) : 0;
   return (
     <div className="rae-testbar" role="toolbar" aria-label={label} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => barMenu(file, tests, sources, failed), label)}>
       <IconTests size={14} className="rae-testbar__icon" aria-hidden />
       {m.kind === "test" ? (
         <>
           <span className="rae-testbar__dim">
-            {m.file.tests} {m.file.tests === 1 ? "test" : "tests"}
+            {count} {count === 1 ? "test" : "tests"}
           </span>
           <span className="rae-testbar__status" aria-live="polite" data-st={c.run?.status}>
             {status}

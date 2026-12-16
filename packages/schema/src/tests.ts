@@ -40,6 +40,8 @@ export interface TestNode {
   title: string;
   titles: string[];
   line?: number;
+  /** The last line of its call (the callback's closing line): the caret inside it means this test (F6 keys). */
+  endLine?: number;
   /** As written. */
   mode?: "skip" | "todo" | "only";
   /** it.each / a title built at run time. */

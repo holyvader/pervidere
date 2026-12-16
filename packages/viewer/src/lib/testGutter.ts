@@ -102,21 +102,34 @@ class FailureWidget extends WidgetType {
 }
 
 const fileOf = Facet.define<string, string>({ combine: (v) => v[0] ?? "" });
-const setMarks = StateEffect.define<{ marks: Mark[]; failures: Failure[] }>();
-const field = StateField.define<{ gutter: RangeSet<GutterMarker>; widgets: DecorationSet }>({
-  create: () => ({ gutter: RangeSet.empty, widgets: Decoration.none }),
+export const setMarks = StateEffect.define<{ marks: Mark[]; failures: Failure[] }>();
+/** A failure as shown: one result's one run (a new run of it has another `at`). */
+const failureKey = (f: Failure) => `${f.result.id}@${f.result.at}`;
+interface GutterState {
+  gutter: RangeSet<GutterMarker>;
+  widgets: DecorationSet;
+  /** Failures the file was edited after (spec F6: all widgets of a file hide once it's edited after the run; the next run brings them back). */
+  hidden: ReadonlySet<string>;
+  shown: readonly string[];
+}
+/** (exported for the unit test) */
+export const field = StateField.define<GutterState>({
+  create: () => ({ gutter: RangeSet.empty, widgets: Decoration.none, hidden: new Set(), shown: [] }),
   update(v, tr) {
-    let next = tr.docChanged ? { gutter: v.gutter.map(tr.changes), widgets: v.widgets.map(tr.changes) } : v;
+    // markers follow the edit; the failures it was made after hide (tester M2: they stayed under a line that changed)
+    let next: GutterState = tr.docChanged ? { gutter: v.gutter.map(tr.changes), widgets: Decoration.none, hidden: v.shown.length ? new Set([...v.hidden, ...v.shown]) : v.hidden, shown: [] } : v;
     for (const e of tr.effects) {
       if (!e.is(setMarks)) continue;
       const doc = tr.state.doc;
       const file = tr.state.facet(fileOf);
       const ms = e.value.marks.filter((m) => m.line >= 1 && m.line <= doc.lines).sort((a, b) => a.line - b.line);
       const seen = new Set<number>();
-      const fs = e.value.failures.filter((f) => f.line >= 1 && f.line <= doc.lines && !seen.has(f.line) && seen.add(f.line)).sort((a, b) => a.line - b.line);
+      const fs = e.value.failures.filter((f) => f.line >= 1 && f.line <= doc.lines && !next.hidden.has(failureKey(f)) && !seen.has(f.line) && seen.add(f.line)).sort((a, b) => a.line - b.line);
       next = {
         gutter: RangeSet.of(ms.filter((m, i) => ms[i - 1]?.line !== m.line).map((m) => new TestMarker(m).range(doc.line(m.line).from))),
         widgets: Decoration.set(fs.map((f) => Decoration.widget({ widget: new FailureWidget(f, file), block: true, side: 1 }).range(doc.line(f.line).to))),
+        hidden: next.hidden,
+        shown: fs.map(failureKey),
       };
     }
     return next;
@@ -133,7 +146,8 @@ export function testMarksFor(file: string): { marks: Mark[]; failures: Failure[]
   const marks = nodesAtLines(fileView(tf, c).nodes).map(({ line, node }) => ({ line, node, status: nodeStatus(node, file, c) }));
   const failures: Failure[] = [];
   for (const r of Object.values(c.results)) {
-    if (r.file !== file || r.status !== "failed") continue;
+    // D13: a result older than the file's last save is stale; its line may not be there any more
+    if (r.file !== file || r.status !== "failed" || (tf.mtimeMs && r.at < tf.mtimeMs)) continue;
     const frame = r.errors?.[0]?.frames.find((f) => f.own && f.file === file);
     const line = frame?.line ?? r.line;
     if (line) failures.push({ line, result: r });

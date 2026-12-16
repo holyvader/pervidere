@@ -5,10 +5,14 @@ import { type TestFile, type TestResult, type TestRunSummary, type TestsInfo, te
 import { INSTALL_SCRIPT } from "@rae/schema";
 import { useScripts } from "../src/lib/scripts.ts";
 import { usePanel } from "../src/lib/panel.ts";
-import { barMenu, chipMenu, tableRowMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
-import { applyEvents, canRunPackage, defaultPackage, loadTestState, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
-import { ago, barMatch, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, rovingKey, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
+import { barMenu, chipMenu, tableRowMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, evidenceMenu, debugRunMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
+import { applyEvents, loadTests, startTests, setTestsFilter, storedFilter, toggleRow, canRunPackage, defaultPackage, loadTestState, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
+import { ago, barMatch, codeScope, debugRunLine, emptyCopy, packageShown, testAtLine, testCount, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, rovingKey, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
+import { EditorState } from "@codemirror/state";
+import { saveBuffer, useCodeEditor } from "../src/lib/codeEditor.ts";
+import { readSetting, writeSetting } from "../src/lib/settings.ts";
+import { field as gutterField, setMarks, testGutter, testMarksFor } from "../src/lib/testGutter.ts";
 import { pickSideView } from "../src/lib/sideViews.ts";
 
 /* Tests (stage 1): the workspace's pure parts, the batching, the shell (A5) and every new menu's entries (CLAUDE.md). */
@@ -56,6 +60,10 @@ describe("statuses", () => {
   test("counts: leaves, template cases once run", () => {
     expect(countLeaves([file], ctx([res(["price", "a"], "passed"), res(["price", "n 1"], "passed"), res(["price", "n 2"], "failed")]))).toEqual({ passed: 2, failed: 1, skipped: 0, todo: 0, notrun: 1 });
   });
+  test("the test bar's count: a template once before a run, its cases after (tester m5, F5.5: 6 then 7)", () => {
+    expect(testCount(file, ctx([]))).toBe(3);
+    expect(testCount(file, ctx([res(["price", "a"], "passed"), res(["price", "n 1"], "passed"), res(["price", "n 2"], "failed")]))).toBe(4);
+  });
   test("D13 stale: the file was written after its results", () => {
     expect(isStale(file, ctx([res(["price", "a"], "passed", { at: 500 })]))).toBe(true);
     expect(isStale(file, ctx([res(["price", "a"], "passed", { at: 2000 })]))).toBe(false);
@@ -98,6 +106,31 @@ describe("matching a file in Code (F6)", () => {
   });
 });
 
+describe("the run keys in Code: the test around the caret (tester M1)", () => {
+  // price.test.ts as in the fixture: describe 3-17 { it 4-6, describe 7-13 { it 8-10, skip 11, todo 12 }, each 14-16 }, test 18-20
+  const n = (titles: string[], line: number, endLine: number, kind: "suite" | "test" = "test", children?: TestFile["nodes"]) => ({ ...node(titles, kind), line, endLine, ...(children ? { children } : {}) });
+  const nodes = [
+    n(["price"], 3, 17, "suite", [n(["price", "multiplies"], 4, 6), n(["price", "vip"], 7, 13, "suite", [n(["price", "vip", "fails"], 8, 10), n(["price", "vip", "skipped"], 11, 11), n(["price", "vip", "todo"], 12, 12)]), n(["price", "each %i"], 14, 16, "test", [{ ...node(["price", "each 1"]), found: "run" as const }])]),
+    n(["top"], 18, 20),
+  ];
+  const inf: TestsInfo = { ...info, files: [{ ...file, nodes }] };
+  test("the innermost test, else the suite, else the whole file", () => {
+    expect(testAtLine(nodes, 9)?.title).toBe("fails");
+    expect(testAtLine(nodes, 8)?.title).toBe("fails");
+    expect(testAtLine(nodes, 13)?.title).toBe("vip");
+    expect(testAtLine(nodes, 15)?.title).toBe("each %i");
+    expect(testAtLine(nodes, 17)?.title).toBe("price");
+    expect(testAtLine(nodes, 1)).toBeUndefined();
+    expect(codeScope(inf, F, 9)).toEqual({ tests: [testId(F, ["price", "vip", "fails"])] });
+    expect(codeScope(inf, F, 2)).toEqual({ files: [F] });
+    expect(codeScope(inf, F, undefined)).toEqual({ files: [F] });
+  });
+  test("a source file runs its linked test files; a file with none, nothing", () => {
+    expect(codeScope(inf, "src/price.ts", 3)).toEqual({ files: [F] });
+    expect(codeScope(inf, "src/lonely.ts", 3)).toBeUndefined();
+  });
+});
+
 describe("the filter", () => {
   test("by status and by text; a suite's title keeps its tests", () => {
     const c = ctx([res(["price", "a"], "passed"), res(["price", "b"], "failed")]);
@@ -106,6 +139,20 @@ describe("the filter", () => {
     expect(filterNodes(fv.nodes, F, c, { text: "price" })[0]!.children!.length).toBe(3);
     expect(filterNodes(fv.nodes, F, c, { text: "zzz" })).toEqual([]);
     expect(fileShown(fv, F, c, { text: "", status: "skipped" })).toBe(false);
+  });
+});
+
+describe("the filter and the package rows (tester m3)", () => {
+  test("a package that can't run here hides under a status chip and under text that doesn't name it", () => {
+    const vt = { dir: "packages/vt", runner: "vitest" as const, state: "notInstalled" as const };
+    const shop = { dir: "packages/shop", runner: "fake" as const, state: "ready" as const };
+    expect(packageShown(vt, 0, { text: "" })).toBe(true);
+    expect(packageShown(vt, 0, { text: "", status: "failed" })).toBe(false);
+    expect(packageShown(vt, 0, { text: "cart" })).toBe(false);
+    expect(packageShown(vt, 0, { text: "vitest" })).toBe(true);
+    expect(packageShown(vt, 0, { text: "vt" })).toBe(true);
+    expect(packageShown(shop, 1, { text: "cart" })).toBe(true);
+    expect(packageShown(shop, 0, { text: "cart" })).toBe(false);
   });
 });
 
@@ -190,6 +237,10 @@ describe("menus (CLAUDE.md: every surface)", () => {
     expect(labels(treeAreaMenu())).toEqual(["Run all", "Run failed", "Stop", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Clear results"]);
     expect(labels(chipMenu("failed"))).toEqual(["Only this", "Clear filter"]);
     expect(labels(runnerMenu(info.packages[1]!))).toEqual(["Show setup", "|", "Copy runner and version", "|", "Install", "Open package.json"]);
+    // inside the setup popover (tester m6): no Show setup; an evidence line adds its copy; Install when not installed
+    expect(labels(evidenceMenu(info.packages[1]!))).toEqual(["Copy runner and version", "|", "Install", "Open package.json"]);
+    expect(labels(evidenceMenu(info.packages[1]!, "package.json \"jest\""))).toEqual(["Copy evidence line", "Copy runner and version", "|", "Install", "Open package.json"]);
+    expect(labels(evidenceMenu(info.packages[0]!, "rae-fake.json"))).toEqual(["Copy evidence line", "Copy runner and version", "|", "Open package.json"]);
     expect(labels(tabMenu("output"))).toEqual(["Show"]);
   });
   test("detail: frame, expected / received, header", () => {
@@ -299,6 +350,152 @@ describe("code review S7–S9: result table rows, the tree's keyboard entry, Ins
       expect(usePanel.getState()).toMatchObject({ open: true, tab: "scripts" });
     } finally {
       useScripts.setState({ run: before });
+    }
+  });
+});
+
+describe("the failure widget under a failing line (tester M2)", () => {
+  const failed = res(["price", "a"], "failed", { errors: [{ message: "expected 1 to be 2", frames: [{ file: F, line: 4, own: true }] }] });
+  const docText = Array.from({ length: 8 }, (_, i) => `line ${i + 1}`).join("\n");
+  const widgets = (st: EditorState) => st.field(gutterField).widgets.size;
+  test("shown after a run; typing anywhere in the file hides it; the next run's failure shows again", () => {
+    let st = EditorState.create({ doc: docText, extensions: testGutter(F) });
+    st = st.update({ effects: setMarks.of({ marks: [], failures: [{ line: 4, result: failed }] }) }).state;
+    expect(widgets(st)).toBe(1);
+    st = st.update({ changes: { from: st.doc.line(8).to, insert: " //x" } }).state;
+    expect(widgets(st)).toBe(0);
+    // the store answers again with the same result (another render): still hidden
+    st = st.update({ effects: setMarks.of({ marks: [], failures: [{ line: 4, result: failed }] }) }).state;
+    expect(widgets(st)).toBe(0);
+    // a new run of it (another `at`): back
+    st = st.update({ effects: setMarks.of({ marks: [], failures: [{ line: 4, result: { ...failed, at: 3000 } }] }) }).state;
+    expect(widgets(st)).toBe(1);
+  });
+  test("D13: a failure older than the file's last save is not drawn", () => {
+    useTests.setState({ info: { ...info, files: [{ ...file, mtimeMs: 1000 }] }, results: { [failed.id]: failed }, fileResults: {}, done: {}, run: undefined });
+    expect(testMarksFor(F).failures.length).toBe(1);
+    useTests.setState({ info: { ...info, files: [{ ...file, mtimeMs: 5000 }] } });
+    expect(testMarksFor(F).failures.length).toBe(0);
+  });
+});
+
+describe("a save reads the tests again (tester m2: D13 never showed after edit + save)", () => {
+  test("⌘S on a test file: /api/tests?refresh=1 follows, so the new mtime dims the old results", async () => {
+    const realFetch = globalThis.fetch;
+    const was = useExplorer.getState().snapshot;
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.startsWith("/api/code/save")) return new Response(JSON.stringify({ saved: true }), { headers: { "Content-Type": "application/json" } });
+      if (url.startsWith("/api/tests/state")) return new Response(JSON.stringify({ runs: [], results: [], fileResults: [] }), { headers: { "Content-Type": "application/json" } });
+      if (url.startsWith("/api/tests")) return new Response(JSON.stringify(info), { headers: { "Content-Type": "application/json" } });
+      return new Response("{}");
+    }) as typeof fetch;
+    try {
+      useExplorer.setState({ snapshot: { rootDir: "/p" } as unknown as Snapshot, watchFiles: true });
+      useCodeEditor.setState({ root: "/p" });
+      startTests();
+      await new Promise((ok) => setTimeout(ok, 50));
+      urls.length = 0;
+      expect(await saveBuffer(F, "x", "y")).toBe(true);
+      await new Promise((ok) => setTimeout(ok, 600));
+      expect(urls.some((u) => u.startsWith("/api/tests?") && u.includes("refresh=1"))).toBe(true);
+    } finally {
+      globalThis.fetch = realFetch;
+      useExplorer.setState({ snapshot: was });
+      useCodeEditor.setState({ root: undefined });
+      useTests.setState({ root: undefined, info: undefined });
+    }
+  });
+});
+
+describe("a reload enters Tests again (tester m1, spec F4.13: rae.testsSpace)", () => {
+  test("entering and leaving Tests is kept per project; the next session's first answer enters it again", async () => {
+    const realFetch = globalThis.fetch;
+    const was = useExplorer.getState().snapshot;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.startsWith("/api/tests/state")) return new Response(JSON.stringify({ runs: [], results: [], fileResults: [] }), { headers: { "Content-Type": "application/json" } });
+      if (url.startsWith("/api/tests")) return new Response(JSON.stringify({ ...info, root: "/q" }), { headers: { "Content-Type": "application/json" } });
+      return new Response("{}");
+    }) as typeof fetch;
+    const g = globalThis as { localStorage?: unknown };
+    const hadStorage = g.localStorage;
+    const kept = new Map<string, string>();
+    g.localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+    try {
+      startTests();
+      useExplorer.setState({ snapshot: { rootDir: "/q" } as unknown as Snapshot, pluginSpace: null });
+      await new Promise((ok) => setTimeout(ok, 50));
+      useExplorer.getState().enterPluginSpace("tests");
+      expect(readSetting("rae.testsSpace:/q", false)).toBe(true);
+      useExplorer.getState().leavePluginSpace();
+      expect(readSetting("rae.testsSpace:/q", false)).toBe(false);
+      // a reload: the flag is there, nothing on screen yet; the project's tests answer
+      writeSetting("rae.testsSpace:/r", true);
+      useExplorer.setState({ snapshot: { rootDir: "/r" } as unknown as Snapshot });
+      await loadTests();
+      expect(useExplorer.getState().pluginSpace?.view).toBe("tests");
+    } finally {
+      globalThis.fetch = realFetch;
+      g.localStorage = hadStorage;
+      useExplorer.getState().leavePluginSpace(false);
+      useExplorer.setState({ snapshot: was });
+      useTests.setState({ root: undefined, info: undefined });
+    }
+  });
+});
+
+describe("the Debug tab when a debug test run ends (tester m7, spec F7 / design §2.5)", () => {
+  test("\"The test run ended\" with its result, only for a debug run that's over; its menu", () => {
+    expect(debugRunLine(run({ mode: "debug" }))).toBe("The test run ended: price.test.ts · 2 passed · 1 failed");
+    expect(debugRunLine(run({ mode: "debug", status: "stopped" }))).toBe("The test run ended: price.test.ts · stopped");
+    expect(debugRunLine(run({ mode: "debug", status: "running" }))).toBeUndefined();
+    expect(debugRunLine(run({ mode: "run" }))).toBeUndefined();
+    expect(debugRunLine(undefined)).toBeUndefined();
+    expect(labels(debugRunMenu(run({ mode: "debug" })))).toEqual(["Show in Tests", "|", "Copy"]);
+  });
+});
+
+describe("the workspace's empty state (tester m8)", () => {
+  test("no test files: \"No test files yet\" and no Run; else not run (Run) / pick a test", () => {
+    expect(emptyCopy({ ...info, files: [] }, undefined)).toEqual({ title: "No test files yet", description: "Looked for *.test.* / *.spec.* / __tests__/", run: false });
+    expect(emptyCopy(info, undefined)).toMatchObject({ title: "Not run yet", run: true });
+    expect(emptyCopy(info, run())).toMatchObject({ title: "Pick a test", run: false });
+  });
+});
+
+describe("settings that were cleared read as unset after a reload (found by the m1 reload step)", () => {
+  test("a cleared filter and folds: no null kept; an old stored null reads as the default", async () => {
+    const g = globalThis as { localStorage?: unknown };
+    const had = g.localStorage;
+    const kept = new Map<string, string>();
+    g.localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+    const realFetch = globalThis.fetch;
+    const was = useExplorer.getState().snapshot;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: "no" }), { status: 500 })) as unknown as typeof fetch;
+    try {
+      setTestsFilter({ text: "cart" });
+      setTestsFilter({ text: "" });
+      expect(kept.has("rae.testsFilter")).toBe(false);
+      kept.set("rae.testsFilter", "null");
+      expect(storedFilter()).toEqual({ text: "" });
+      useTests.setState({ root: "/f", folded: {} });
+      toggleRow("a");
+      toggleRow("a");
+      expect(kept.has("rae.testsOpen:/f")).toBe(false);
+      kept.set("rae.testsOpen:/g", "null");
+      kept.set("rae.testsPicked:/g", "null");
+      useExplorer.setState({ snapshot: { rootDir: "/g" } as unknown as Snapshot });
+      await loadTests();
+      expect(useTests.getState().folded).toEqual({});
+      expect(useTests.getState().picked).toBeUndefined();
+    } finally {
+      g.localStorage = had;
+      globalThis.fetch = realFetch;
+      useExplorer.setState({ snapshot: was });
+      useTests.setState({ root: undefined, info: undefined, error: undefined, folded: {} });
     }
   });
 });

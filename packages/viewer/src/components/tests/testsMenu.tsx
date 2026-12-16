@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@rae/design-system";
 import { IconAgent, IconCopy, IconDebug, IconFile, IconOpen, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
-import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult } from "@rae/schema/tests";
+import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult, TestRunSummary } from "@rae/schema/tests";
 import { openCode } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import {
@@ -23,7 +23,7 @@ import {
   type TestsTab,
   useTests,
 } from "../../lib/tests.ts";
-import { COVERAGE_READY, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
+import { COVERAGE_READY, debugRunLine, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
@@ -175,9 +175,22 @@ export function runnerMenu(p: TestPackage): MenuEntry[] {
     [...(p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : []), item("open-pkg", "Open package.json", () => openInCode(json))],
   );
 }
-/** One evidence line of the setup popover. */
-export function evidenceMenu(p: TestPackage, line: string): MenuEntry[] {
-  return groups([item("copy-evidence", "Copy evidence line", () => copyText(line, "the line")), item("copy-runner", "Copy runner and version", () => copyText(`${p.runner}${p.version ? ` ${p.version}` : ""}`, "the runner"))], [item("open-pkg", "Open package.json", () => openInCode(p.dir ? `${p.dir}/package.json` : "package.json"))]);
+/**
+ * Inside the setup popover (spec F1, tester m6): an evidence line, or the popover's other space (no
+ * line: no "Copy evidence line"; never "Show setup": it's open).
+ */
+export function evidenceMenu(p: TestPackage, line?: string): MenuEntry[] {
+  return groups(
+    [...(line ? [item("copy-evidence", "Copy evidence line", () => copyText(line, "the line"))] : []), item("copy-runner", "Copy runner and version", () => copyText(`${p.runner}${p.version ? ` ${p.version}` : ""}`, "the runner"))],
+    [...(p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : []), item("open-pkg", "Open package.json", () => openInCode(p.dir ? `${p.dir}/package.json` : "package.json"))],
+  );
+}
+
+/** A run's results in Tests: its file picked when it ran one. */
+export const showRunInTests = (run: TestRunSummary) => showTests(run.files.length === 1 ? fileKey(run.files[0]!) : undefined);
+/** The Debug tab's "The test run ended" line (spec F7). */
+export function debugRunMenu(run: TestRunSummary): MenuEntry[] {
+  return groups([item("show-tests", "Show in Tests", () => showRunInTests(run))], [item("copy", "Copy", () => copyText(debugRunLine(run) ?? run.label, "the line"))]);
 }
 
 /** The fake runner banner. */

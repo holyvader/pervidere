@@ -8,7 +8,7 @@
  * It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -258,8 +258,20 @@ try {
   const feeRow = page.locator(".rae-calls [role=treeitem][data-cov]", { hasText: "fee(n)" }).first();
   check(["covered", "partial"].includes((await feeRow.getAttribute("data-cov")) ?? ""), "Call tree: fee ran");
   await auditRow.click({ button: "right" });
-  check(has(await menuLabels(), "Show what's missing in it"), "Call tree row menu: the lens's entries");
+  check(has(await menuLabels(), "Show what's missing in the callee", "Copy coverage line"), "Call tree row menu: the lens's entries");
   await shot("04-call-tree");
+  // the Callers list: a caller's row stands for the call of the root, and its menu has the lens's entries (code review N3)
+  await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.setViewMode("diagram"); s.inspect(undefined); s.select(id); }, `${P}/fees.ts#audit`);
+  await page.waitForTimeout(200);
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("calls"));
+  await page.locator(".rae-calls").getByText("Callers", { exact: true }).first().click();
+  const callerRow = page.locator(".rae-calls__caller[data-cov]").first();
+  await callerRow.waitFor({ timeout: 8000 }).catch(() => {});
+  check((await callerRow.count()) > 0 && (await callerRow.getAttribute("data-cov")) === "missed", "Call tree › Callers: checkout's call of audit never ran");
+  await callerRow.click({ button: "right" });
+  const callerL = await menuLabels();
+  check(has(callerL, "Show what's missing in the callee", "Copy coverage line"), `Call tree › Callers row menu: the lens's entries (${callerL.join(" · ")})`);
+  await page.locator(".rae-calls").getByText("Callees", { exact: true }).first().click();
 
   // ── F15: the Diagram, Explorer, Details, tooltip ─────────────────────────────────────────────────
   await page.evaluate((ids) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.setViewMode("diagram"); s.addNodes(ids, { fit: true }); }, [`${P}/Badge.tsx#Badge`, `${P}/Badge.tsx#Row`, `${P}/fees.ts#audit`, `${P}/main.tsx`]);
@@ -291,6 +303,47 @@ try {
     check(has(await menuLabels(), "Copy", "Ask Claude to write a test for this"), "a Details coverage row's menu");
   }
   await shot("06-details");
+
+  // ── Graphite's cards: the card bar and glyphs take the card's own coverage colours (code review S5) ──
+  const graphite = await page.evaluate(() => {
+    // any card: the marks inside one (bar, glyphs, strips) read the aliases there
+    const card = (document.querySelector(".rae-card[data-cov]") ?? document.querySelector(".rae-card")) as HTMLElement | null;
+    if (!card) return { cards: document.querySelectorAll(".rae-card").length, marked: [...document.querySelectorAll("[data-cov]")].map((x) => x.className).slice(0, 5) };
+    const html = document.documentElement;
+    const was = html.getAttribute("data-palette");
+    html.setAttribute("data-palette", "graphite");
+    const probe = (host: HTMLElement, bg: string) => {
+      const x = document.createElement("span");
+      x.style.background = bg;
+      host.appendChild(x);
+      const c = getComputedStyle(x).backgroundColor;
+      x.remove();
+      return c;
+    };
+    const out = { alias: probe(card, "var(--cov-missed)"), token: probe(card, "var(--chakra-colors-coverage-missed-solid)"), page: probe(document.body, "var(--cov-missed)"), bar: card.querySelector(".rae-cov-cardbar") ? getComputedStyle(card.querySelector(".rae-cov-cardbar")!).backgroundColor : "" };
+    if (was) html.setAttribute("data-palette", was);
+    else html.removeAttribute("data-palette");
+    return out;
+  });
+  check("alias" in graphite && graphite.alias === graphite.token && graphite.alias !== graphite.page, `Graphite: a card's --cov-missed is the card's own colour, not the page's (${JSON.stringify(graphite)})`);
+
+  // ── a line added on top of Badge.tsx and saved after the run: every view keeps each mark in its place (code review B1) ──
+  const badgeFile = join(proj, "packages/shop/src/Badge.tsx");
+  writeFileSync(badgeFile, `// a note\n${readFileSync(badgeFile, "utf8")}`);
+  await page.waitForFunction((id) => (window as any).__rae.getState().snapshot?.nodes[id]?.loc?.line === 5, `${P}/Badge.tsx#Badge`, { timeout: 20000 }).catch(() => {});
+  await waitC('C.getState().summaries["packages/shop"]?.files.find((f) => f.file.endsWith("src/Badge.tsx"))?.stale === true').catch(() => {});
+  await waitC('Object.values(C.getState().files).some((f) => f && f.data.file.endsWith("src/Badge.tsx") && (f.staleLines ?? []).includes(1))').catch(() => {});
+  await page.waitForTimeout(500);
+  const chipOf = async (id: string) => ((await page.locator(`.react-flow__node[data-id="${id}"] .rae-cov`).count()) ? await page.locator(`.react-flow__node[data-id="${id}"] .rae-cov`).first().innerText() : "");
+  check((await chipOf(`${P}/Badge.tsx#Badge`)).includes("60%") && (await chipOf(`${P}/Badge.tsx#Row`)).includes("0×"), `after the save: Badge still ◐ 60%, Row ○ 0× (${await chipOf(`${P}/Badge.tsx#Badge`)}, ${await chipOf(`${P}/Badge.tsx#Row`)})`);
+  const det2 = page.locator(".rae-covdetails").first();
+  const det2Text = (await det2.count()) ? await det2.innerText() : "";
+  check(det2Text.includes("3 / 5 · 60%") && det2Text.includes("partly from before your edits"), `after the save: Details 3 / 5 · 60%, partly from before your edits (${det2Text.slice(0, 160).replace(/\n/g, " | ")})`);
+  await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.select(id); s.setViewMode("tree"); }, `${P}/Badge.tsx#Badge`);
+  const rtRow2 = page.locator('.rae-rtree__list [role=treeitem][data-cov="missed"]', { hasText: "Row" }).first();
+  await rtRow2.waitFor({ timeout: 8000 }).catch(() => {});
+  check((await rtRow2.count()) > 0, "after the save: the Render tree's Row is still marked not covered at its new site");
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
 
   // ── F11 / F12: the provider-missing callout (packages/nocov) ─────────────────────────────────────
   await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));

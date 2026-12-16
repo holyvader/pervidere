@@ -13,32 +13,32 @@ import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { CommitFiles } from "./CommitFiles.tsx";
+import { historyFile } from "../../lib/gitCommitFiles.ts";
 import { branchByName, branchMenu, commitHeaderMenu, headerMenu, hostLineMenu, multiSummaryMenu, requestChipMenu, shaLinkMenu, sashMenu, stripMenu } from "./gitLogMenus.tsx";
 import { RefChips, RequestChip } from "./RefChips.tsx";
+import { COMMIT_DEFAULT_W, COMMIT_MIN_W } from "./gitLogView.ts";
+import { CommitChangesModal } from "./CommitChangesModal.tsx";
 
 /*
  * The Commit pane (spec F7): the selected commit's message (links for URLs and #N / !N), author,
  * dates, hash, parents (links into the log), refs, the branches containing it, the request it came
- * from; Show in All changes · Compare with working tree; the changed files with an inline diff. A
+ * from; Show in All changes · Compare with working tree · Open changes; the changed files (a click,
+ * Enter or a double-click opens the Commit changes dialog at that file: files │ diff, round 2). A
  * merge's files are against the first parent, a switch picks another. Several selected: a summary.
  * Nothing here changes the main view on a plain click (R4).
  */
 
-const DEFAULT_W = 380;
+const DEFAULT_W = COMMIT_DEFAULT_W;
 
-export function CommitPane({ stacked, folded = false, width }: { stacked: boolean; folded?: boolean; width: number }) {
-  const [w, setW] = usePersistentState("rae.gitLog.detailsWidth", DEFAULT_W);
-  const [openSetting, setOpenSetting] = usePersistentState("rae.gitLog.detailsOpen", true);
-  // folded (a short, narrow panel: D3, test report M2): the strip until opened, for the session only
-  const [fold, setFold] = useState({ folded, open: false });
-  // folded again later: the strip again (derived from the prop while rendering, not in an effect)
-  if (fold.folded !== folded) setFold({ folded, open: false });
-  const open = folded ? fold.open : openSetting;
-  const setOpen = folded ? (o: boolean) => setFold({ folded: true, open: o }) : setOpenSetting;
+/**
+ * The pane's width, its sash's reach and whether it's open (folded for the session in a short,
+ * narrow panel) come from the panel body (GitPanel's `Panes`, `fitPanes`), so it never pushes the
+ * log or itself out of the panel.
+ */
+export function CommitPane({ stacked, width, max, setW, open, setOpen }: { stacked: boolean; width: number; max: number; setW: (w: number) => void; open: boolean; setOpen: (o: boolean) => void }) {
   const [h, setH] = usePersistentState("rae.gitLog.detailsHeight", 0.45);
   const shown = useGitLog((s) => s.shown);
-  const max = Math.max(280, Math.round(width * 0.5));
-  const content = <CommitBody wide={!stacked && Math.min(w, max) >= 700} />;
+  const content = <CommitBody />;
   const below = useRef<HTMLDivElement>(null);
   if (stacked)
     return (
@@ -82,7 +82,7 @@ export function CommitPane({ stacked, folded = false, width }: { stacked: boolea
       }}
     >
       <Panel
-        resize={{ width: Math.min(w, max), onWidthChange: setW, min: 280, max, defaultWidth: DEFAULT_W }}
+        resize={{ width, onWidthChange: setW, min: COMMIT_MIN_W, max, defaultWidth: DEFAULT_W }}
         collapse={{
           collapsed: !open,
           strip: (
@@ -112,7 +112,7 @@ export function CommitPane({ stacked, folded = false, width }: { stacked: boolea
   );
 }
 
-function CommitBody({ wide }: { wide: boolean }) {
+function CommitBody() {
   const shown = useGitLog((s) => s.shown);
   const against = useGitLog((s) => s.against);
   const selected = useGitLog((s) => s.selected);
@@ -151,14 +151,19 @@ function CommitBody({ wide }: { wide: boolean }) {
     );
   const det = d as GitCommitDetails;
   const head = ("commit" in main ? main.commit : undefined) ?? det.commit;
-  return region(<Details key={`${shown}:${against ?? ""}`} sha={shown} details={det} head={head} wide={wide} />, `Commit ${shortSha(shown)}`, (e) => openMenu(e, commitHeaderMenu(shown, e.target)));
+  return region(<Details key={`${shown}:${against ?? ""}`} sha={shown} details={det} head={head} />, `Commit ${shortSha(shown)}`, (e) => openMenu(e, commitHeaderMenu(shown, e.target)));
 }
 
-function Details({ sha, details, head, wide }: { sha: string; details: GitCommitDetails; head: GitCommitDetails["commit"]; wide: boolean }) {
+function Details({ sha, details, head }: { sha: string; details: GitCommitDetails; head: GitCommitDetails["commit"] }) {
   const repo = useGitLog((s) => s.refs?.repo);
   const requests = useGitLog((s) => s.requests?.requests);
   const notice = useGitLog((s) => s.notice);
   const provider = repo?.remote?.provider;
+  const [changes, setChanges] = useState<{ path?: string }>();
+  // a file history opens at its file (F10), else at the first file
+  const historyOf = useGitLog((s) => s.filters.file);
+  const nameHere = useGitLog((s) => (s.index.has(sha) ? s.commits[s.index.get(sha)!]?.path : undefined));
+  const returnTo = useRef<HTMLElement | null>(null);
   const c = head ?? details.commit;
   const root = !!c && c.parents.length === 0;
   const fromText = useMemo(() => (c ? requestRefs(c.subject, c.body, provider) : []), [c, provider]);
@@ -167,6 +172,12 @@ function Details({ sha, details, head, wide }: { sha: string; details: GitCommit
   const against = details.against ?? c.parents[0];
   const requestsHere = (requests ?? []).filter((r) => r.sha === sha);
   const known = (n: number): GitRequest | undefined => requests?.find((r) => r.number === n);
+  const base = root ? sha : (against ?? c.parents[0]!);
+  // the commit's changes in a dialog (round 2: no inline diff here), opened at a file
+  const openChanges = (path?: string, from?: HTMLElement | null) => {
+    returnTo.current = from ?? (document.activeElement as HTMLElement | null);
+    setChanges({ path: path ?? historyFile(details.files, historyOf, nameHere) ?? firstFile(details.files) });
+  };
   return (
     <>
       <div className="rae-gitlog__dhead" data-commit={sha}>
@@ -217,7 +228,9 @@ function Details({ sha, details, head, wide }: { sha: string; details: GitCommit
               </dd>
             </>
           )}
-          {(c.refs?.length || requestsHere.length) && (
+          {/* a boolean, never a count: a bare 0 rendered as a text node in the grid and shifted every
+              later label / value pair by one cell (Bart's "Parent … 0", "Branches" apart from its chips) */}
+          {(!!c.refs?.length || requestsHere.length > 0) && (
             <>
               <dt>Refs</dt>
               <dd style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
@@ -253,6 +266,9 @@ function Details({ sha, details, head, wide }: { sha: string; details: GitCommit
           <Button size="xs" variant="ghost" data-action="worktree" onClick={() => compareWithWorktree(sha)}>
             Compare with working tree
           </Button>
+          <Button size="xs" variant="ghost" data-action="open-changes" disabled={!details.files.length} onClick={(e) => openChanges(undefined, e.currentTarget)}>
+            Open changes
+          </Button>
         </div>
       </div>
       <div className="rae-gitlog__files">
@@ -262,11 +278,28 @@ function Details({ sha, details, head, wide }: { sha: string; details: GitCommit
             <SegmentedControl compact label="Parent" value={against ?? c.parents[0]!} options={c.parents.map((p, i) => ({ value: p, label: `Parent ${i + 1}`, title: shortSha(p) }))} onValueChange={(v) => showAgainst(sha, v === c.parents[0] ? undefined : v)} />
           </div>
         )}
-        <CommitFiles sha={sha} base={root ? sha : (against ?? c.parents[0]!)} files={details.files} total={details.filesTruncated} wide={wide} />
+        <CommitFiles sha={sha} files={details.files} total={details.filesTruncated} onOpen={(path, row) => openChanges(path, row)} />
       </div>
+      {changes && (
+        <CommitChangesModal
+          sha={sha}
+          base={base}
+          subject={c.subject}
+          byline={`${c.author} · ${fullDate(c.authorDate)}`}
+          files={details.files}
+          total={details.filesTruncated}
+          path={changes.path}
+          root={root}
+          onClose={() => setChanges(undefined)}
+          returnFocus={() => (returnTo.current?.isConnected ? returnTo.current : null)}
+        />
+      )}
     </>
   );
 }
+
+/** The first file of a commit's list (its order: the tree's first file is the list's first too). */
+const firstFile = (files: readonly { path: string; outside?: boolean }[]) => (files.find((f) => !f.outside) ?? files[0])?.path;
 
 /**
  * Which request brought the commit in, asked of the host (F9): a quiet line, never a toast. Only

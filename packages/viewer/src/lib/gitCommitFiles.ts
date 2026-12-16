@@ -81,3 +81,23 @@ export function filesTitle(shown: number, total?: number): string {
   if (total && total > shown) return `${fmt(total)} files changed: showing the first ${fmt(shown)}`;
   return `${fmt(shown)} ${shown === 1 ? "file" : "files"} changed`;
 }
+
+/**
+ * The file a file history (F10) is about in this commit's list: the history's path, its name here
+ * before a rename (`nameHere`), a file it was renamed from, or the first file under a folder history.
+ */
+export function historyFile(files: readonly GitCommitFile[], historyOf: string | undefined, nameHere?: string): string | undefined {
+  if (!historyOf) return undefined;
+  const names = [historyOf, ...(nameHere ? [nameHere] : [])];
+  return files.find((f) => names.includes(f.path) || (!!f.from && names.includes(f.from)) || f.path.startsWith(`${historyOf}/`))?.path;
+}
+
+/**
+ * The next file row from `from` in `rows` going `delta` (±1): folders and the outside group are
+ * passed over, so ↑ ↓ in the Commit changes dialog always land on a file and show its diff. The
+ * same index when there is none that way.
+ */
+export function nextFileRow(rows: readonly FileRow[], from: number, delta: 1 | -1): number {
+  for (let i = from + delta; i >= 0 && i < rows.length; i += delta) if (rows[i]!.kind === "file") return i;
+  return from;
+}

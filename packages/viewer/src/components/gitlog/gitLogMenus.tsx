@@ -407,6 +407,47 @@ function withPathAtCommit(m: MenuEntry, sha: string, path: string): MenuEntry {
   return { ...m, entries: [...m.entries, item("copy:at", "Path at commit", () => copyText(`${shortSha(sha)}:${path}`, "the path at the commit"))] };
 }
 
+/** The files list's header / empty space: Tree · Flat │ Expand all · Collapse all (the tree only). */
+export function filesListMenu(t: { flat: boolean; setFlat: (flat: boolean) => void; expandAll: () => void; collapseAll: () => void }): MenuEntry[] {
+  return groups(
+    [item("as-tree", "Show as tree", () => t.setFlat(false), { disabled: !t.flat }), item("as-flat", "Show as flat list", () => t.setFlat(true), { disabled: t.flat })],
+    t.flat ? [] : [item("expand", "Expand all", t.expandAll), item("collapse", "Collapse all", t.collapseAll)],
+  );
+}
+
+export interface CommitChangesActions {
+  /** The file whose diff shows, if any. */
+  path?: string;
+  /** A root commit has no parent to compare with in All changes. */
+  root: boolean;
+  close: () => void;
+  /** Show in All changes (the dialog closes first). */
+  inAllChanges: () => void;
+}
+
+/**
+ * The Commit changes dialog's own menu (its header, title, empty space, the diff's frame):
+ * Show in All changes · Go to the commit in the log │ Close │ Copy ▸ │ Ask Claude (round 2).
+ */
+export function commitChangesMenu(sha: string, a: CommitChangesActions): MenuEntry[] {
+  const c = commitOf(sha);
+  return groups(
+    [
+      item("in-all-changes", "Show in All changes", a.inAllChanges, { icon: <IconDiff size={I} />, ...(a.root ? { disabled: true, hint: ROOT_REASON } : {}) }),
+      item("go", "Go to the commit in the log", () => (a.close(), void goToCommit(sha)), { icon: <IconCommit size={I} /> }),
+    ],
+    [item("close", "Close", a.close, { hint: "Esc" })],
+    [
+      copyMenu([
+        item("copy:hash", "Hash", () => copyText(sha, "the hash")),
+        ...(c ? [item("copy:subject", "Subject", () => copyText(c.subject, "the subject"))] : []),
+        ...(a.path ? [item("copy:path", "Path of the file shown", () => copyText(a.path!, "the path")), item("copy:at", "Path at commit", () => copyText(`${shortSha(sha)}:${a.path}`, "the path at the commit"))] : []),
+      ]),
+    ],
+    [item("ask", "Ask Claude about this commit", () => askClaudeAbout(commitQuote(sha)), { icon: <IconAgent size={I} /> })],
+  );
+}
+
 /** A folder row of the files tree: Expand all · Collapse all · Show history of this folder │ Copy path. */
 export function commitFolderMenu(path: string, t: { expandAll: () => void; collapseAll: () => void }): MenuEntry[] {
   return groups(

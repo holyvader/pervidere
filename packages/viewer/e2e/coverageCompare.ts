@@ -92,7 +92,7 @@ async function menuLabels(close = true): Promise<string[]> {
 }
 const labelsOr = (close = true) => menuLabels(close).catch(() => [] as string[]);
 const has = (labels: string[], ...want: string[]) => want.every((w) => labels.some((l) => l.startsWith(w)));
-const menuInDialog = () => page.evaluate(() => !!document.querySelector("[role=menu]")?.closest("[role=dialog]"));
+const menuInDialog = async () => (await menu.waitFor({ timeout: 4000 }).catch(() => {}), page.evaluate(() => !!document.querySelector("[role=menu]")?.closest("[role=dialog]")));
 const shiftF10 = async (target: Locator) => {
   await target.focus();
   await page.keyboard.press("Shift+F10");
@@ -248,7 +248,7 @@ try {
   check(rowMark.delta === "gained" && rowMark.cov === "partial" && rowMark.text.includes("▲"), `AC 10: Row's row ▲ (missed → partial) (${JSON.stringify(rowMark)})`);
   await rowTree.click({ button: "right" });
   const treeL = await labelsOr();
-  check(has(treeL, "Pick", "Show in", "Open in Code with the lens"), `a tree row's menu (${treeL.join(" · ")})`);
+  check(has(treeL, "Pick", "Show in", "Open in Code with the lens", 'Copy "Row rendered here: 0× → 1× (gained)"'), `a tree row's menu copies its own mark (${treeL.join(" · ")})`);
   await shot("03-render-tree");
   // Call tree and Diagram tabs carry marks too
   await dlg.getByRole("radio", { name: "Call tree" }).click();
@@ -258,6 +258,11 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll("[data-act=cmp-window] .react-flow__node")].some((n) => n.textContent?.includes("→")), null, { timeout: 10000 }).catch(() => {});
   const chips = await dlg.locator(".react-flow__node").evaluateAll((ns) => ns.map((n) => n.textContent ?? "").filter((t) => t.includes("→")).length);
   check(chips > 0, `the Diagram tab: cards' chips read "a → b" (${chips})`);
+  const card = dlg.locator(".react-flow__node-card", { hasText: "→" }).first();
+  await card.click({ button: "right" });
+  const cardIn = await menuInDialog();
+  const cardL = await labelsOr();
+  check(cardIn && has(cardL, "Show the lines", "Show in", "Open in Code with the lens", "Copy name", 'Copy "Badge: '), `a diagram card's menu (the window's element menu), inside the dialog (${cardL.join(" · ")})`);
   await shot("04-diagram");
   // By element
   await dlg.getByRole("radio", { name: "By element" }).click();
@@ -350,6 +355,17 @@ try {
   await page.waitForTimeout(800);
   // (price.test.ts has no previous run of its own scope: the palette says so instead of opening)
   check(!(await dlg.isVisible()), "the palette: no previous run of the same scope, no window");
+  // "Coverage: Compare runs…" (Choose a run…): the window on the shown run with the older side's chooser open
+  await page.keyboard.press("Control+Shift+P");
+  await page.keyboard.type("Coverage: Compare runs");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Enter");
+  await dlg.waitFor({ timeout: 8000 });
+  await page.locator(".rae-ccmp-chooser .rae-covpick__row").first().waitFor({ timeout: 8000 }).catch(() => {});
+  check((await page.locator(".rae-ccmp-chooser .rae-covpick__row").count()) >= 1, "the palette's Compare runs…: the window opens with the run chooser");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  await closeWindow();
   check((await ev<string>("C.getState().mode")) === lensBefore, "the lens mode never moved");
 
   check(errors.length === 0, `no console errors (${errors.slice(0, 3).join(" | ")})`);

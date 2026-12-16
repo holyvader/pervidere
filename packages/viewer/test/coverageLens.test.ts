@@ -2,12 +2,13 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Snapshot } from "@rae/schema";
-import { type CoverageFileData, type CoverageSummaryRow, type FileCoverage, fromIstanbul, missingCounts, missingOf, summaryOf } from "@rae/schema/coverage";
+import { type CoverageFileData, type CoverageSummaryRow, type FileCoverage, fromIstanbul, missingCounts, missingOf, placeCoverage, summaryOf } from "@rae/schema/coverage";
 import { scan } from "../../scanner/src/scan.ts";
 import { callTree, type CallRow } from "../src/graph/callTree.ts";
 import { renderStack, type StackNode } from "../src/graph/renderStack.ts";
 import { buildIndex } from "../src/graph/relations.ts";
-import { callLine, callRowCoverage, coverageLine, elementCoverage, folderCov, pillChip, pillText, renderRowCoverage } from "../src/lib/coverageLens.ts";
+import { callLine, callRowCoverage, coverageLine, declCov, elementCoverage, folderCov, pillChip, pillText, renderRowCoverage } from "../src/lib/coverageLens.ts";
+import { pillCoverage } from "../src/components/coverage/treeCoverage.ts";
 
 /*
  * The lens's facts over the tests fixture and Appendix C's real coverage (run A; run B adds the
@@ -118,12 +119,100 @@ describe("the Call tree (F14)", () => {
     const f = callRowCoverage(fee.site, data("src/checkout.ts"), undefined, cov(fee.id));
     expect([f.state, f.ran, f.pills.map((p) => p.label), f.own?.state, f.own?.chip]).toEqual(["covered", 1, ["?: when false · 1 of 1"], "partial", "100%"]);
   });
-  test("no column (an older snapshot): a partial line can't say; a covered one can (AC 3)", () => {
+  test("no column (a value use, an older snapshot): no call-ran mark, the row follows whether the callee was entered (A32 c, code review N2)", () => {
     const site = { from: P("src/checkout.ts"), line: 3 };
-    const p = callRowCoverage(site, data("src/checkout.ts"), "partial", undefined);
-    expect(p.state).toBe("none");
-    expect(p.sentence).toContain("the call's column is unknown");
-    expect(callRowCoverage(site, data("src/checkout.ts"), "covered", undefined).state).toBe("covered");
+    const audit = callRowCoverage(site, data("src/checkout.ts"), undefined, cov(P("src/fees.ts#audit")));
+    expect([audit.state, audit.ran, audit.entered, audit.sentence]).toEqual(["missed", undefined, 0, "Never entered (the call's column is unknown)"]);
+    const fee = callRowCoverage(site, data("src/checkout.ts"), undefined, cov(P("src/fees.ts#fee")));
+    expect([fee.state, fee.ran, fee.entered]).toEqual(["covered", undefined, 1]);
+    expect(callRowCoverage(site, data("src/checkout.ts"), undefined, undefined).state).toBe("none");
     expect(callRowCoverage(site, undefined, undefined, undefined).state).toBe("none");
+  });
+});
+
+describe("a file saved since the run (code review B1)", () => {
+  // Badge.tsx with one line added on top, as the server now sends it: placed on the new text, line 1 stale
+  const text = readFileSync(join(SHOP, "src/Badge.tsx"), "utf8");
+  const placed = placeCoverage(data("src/Badge.tsx"), text, `// a note\n${text}`);
+  const shifted: FileCoverage = { snapshot: "a", data: placed.data, stale: true, staleLines: placed.stale, text: `// a note\n${text}` };
+  const down = (id: string) => {
+    const n = node(id);
+    return { ...n, loc: { ...n.loc!, line: n.loc!.line + 1 }, endLine: n.endLine! + 1 };
+  };
+  test("declarations keep their numbers at their new lines, marked from before your edits", () => {
+    const row = rowOf("src/Badge.tsx");
+    const badge = elementCoverage(down(P("src/Badge.tsx#Badge")), row, shifted)!;
+    expect([badge.state, badge.chip, badge.entered, badge.stale]).toEqual(["partial", "60%", 1, true]);
+    expect(elementCoverage(down(P("src/Badge.tsx#Row")), row, shifted)!.chip).toBe("0×");
+  });
+  test("a Render tree row keeps its state at its new site; a site on a changed line is not measured yet", () => {
+    const { tree } = renderStack(s, buildIndex(s), P("src/Badge.tsx#Badge"), { excluded: new Set(), hideAll: false });
+    const row = kidsOf(tree, P("src/Badge.tsx#Row"));
+    const moved = { ...row, sites: row.sites!.map((x) => ({ ...x, line: x.line + 1, conds: x.conds.map((c) => (c.at ? { ...c, at: { ...c.at, line: c.at.line + 1 } } : c)) })) };
+    const rc = renderRowCoverage(moved, "Row", shifted.data, undefined, shifted.staleLines);
+    expect(rc.state).toBe("missed");
+    const onNew = { ...row, sites: [{ ...row.sites![0]!, line: 1, col: 1 }] };
+    const st = renderRowCoverage(onNew, "Row", shifted.data, undefined, shifted.staleLines);
+    expect(st.state).toBe("none");
+    expect(st.tip[0]).toBe("Row: changed since the last coverage run: not measured yet");
+  });
+  test("a call on a changed line is not measured yet", () => {
+    const d = placeCoverage(data("src/checkout.ts"), readFileSync(join(SHOP, "src/checkout.ts"), "utf8"), `// x\n${readFileSync(join(SHOP, "src/checkout.ts"), "utf8")}`);
+    const c = callRowCoverage({ from: P("src/checkout.ts"), line: 1, col: 3 }, d.data, undefined, undefined, d.stale);
+    expect([c.state, c.sentence]).toEqual(["none", "Changed since the last coverage run: not measured yet"]);
+    const moved = callRowCoverage({ from: P("src/checkout.ts"), line: 4, col: 29 }, d.data, undefined, undefined, d.stale);
+    expect([moved.state, moved.ran]).toEqual(["missed", 0]);
+  });
+  test("a declaration wholly on new lines is not measured", () => {
+    const d: CoverageFileData = { file: "a.ts", hash: "", provider: "v8", s: [{ at: [1, 0, 1, 9], n: 1 }], f: [], b: [] };
+    expect(declCov({ loc: { line: 3, col: 1 }, endLine: 4 }, d, true, [2, 3, 4])).toBeUndefined();
+  });
+});
+
+describe("a class whose first method never ran (code review S9)", () => {
+  // class Repo { find() {} save() {} }: find never called, save called once (real vitest data, /tmp/cr2/t5.ts)
+  const d: CoverageFileData = {
+    file: "e/cols.ts",
+    hash: "",
+    provider: "v8",
+    s: [
+      { at: [4, 0, 7, 1], n: 1 },
+      { at: [5, 9, 5, 18], n: 0 },
+      { at: [6, 9, 6, 18], n: 1 },
+    ],
+    f: [
+      { name: "find", decl: [5, 2, 5, 6], body: [5, 2, 5, 20], n: 0 },
+      { name: "save", decl: [6, 2, 6, 6], body: [6, 2, 6, 20], n: 1 },
+    ],
+    b: [],
+  };
+  test("the class reads by its totals (partial), not 0× from its first method", () => {
+    const c = declCov({ loc: { line: 4, col: 14 }, endLine: 7, functions: [{ name: "find" }, { name: "save" }] } as never, d)!;
+    expect([c.state, c.chip, c.entered]).toEqual(["partial", "66.6%", undefined]);
+  });
+  test("an element's own function only when it starts on the element's line", () => {
+    const lateFn: CoverageFileData = { ...d, f: [{ name: "cb", decl: [6, 2, 6, 6], body: [6, 2, 6, 20], n: 0 }] };
+    const c = declCov({ loc: { line: 4, col: 14 }, endLine: 7 }, lateFn)!;
+    expect(c.entered).toBeUndefined();
+    const own: CoverageFileData = { ...d, f: [{ name: "Repo", decl: [4, 13, 4, 17], body: [4, 0, 7, 1], n: 2 }] };
+    expect(declCov({ loc: { line: 4, col: 14 }, endLine: 7 }, own)!.entered).toBe(2);
+  });
+});
+
+describe("a when pill over sites with different `at` (A30, code review S10)", () => {
+  const cond = (line: number) => ({ kind: "and" as const, expr: "open", at: { line, col: 8 } });
+  const rowAt = (line: number) => ({ id: `x${line}`, kids: [], conditions: [cond(line)] }) as unknown as StackNode;
+  const cc = (state: "missed" | "covered") => ({ shown: state === "missed" ? 0 : 1, reached: 1, state, hint: "h", chip: state === "missed" ? "0 of 1" : "1 of 1" });
+  test("two `{open && …}` sites share the words but not the branch: no chip, per-line tooltip kept", () => {
+    const a = rowAt(3);
+    const b = rowAt(9);
+    const m = new Map([
+      [a, { state: "covered", ran: [1], conds: [cc("covered")], tip: [] }],
+      [b, { state: "missed", ran: [0], conds: [cc("missed")], tip: [] }],
+    ]) as never;
+    const p = pillCoverage(m, [a, b], ["open"]);
+    expect(p.chip).toBeUndefined();
+    expect(p.lines.length).toBe(2);
+    expect(pillCoverage(m, [a], ["open"]).chip?.state).toBe("covered");
   });
 });

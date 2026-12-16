@@ -1,6 +1,6 @@
-import { type EditorState, type Extension, Facet, RangeSet, StateEffect, StateField, type Text } from "@codemirror/state";
+import { type EditorState, type Extension, Facet, RangeSet, StateEffect, StateField, type Text, type Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, hoverTooltip, keymap, ViewPlugin } from "@codemirror/view";
-import { type CoverageFileData, type FileCoverage, firstColsOf, hitsAt, type LineState, lineMapOf, lineStates, type MissingBranch, missingOf, remapCoverage } from "@rae/schema/coverage";
+import { type CoverageFileData, type FileCoverage, firstColsOf, hitsAt, type LineState, lineMapOf, lineStates, type MissingBranch, missingOf, placeCoverage, remapCoverage, toLf } from "@rae/schema/coverage";
 import { openMenu } from "../components/menus/menuHost.ts";
 import { codeStripMenu } from "../components/coverage/coverageMenus.tsx";
 import { useExplorer } from "../store.ts";
@@ -13,10 +13,11 @@ import { useDebugger } from "./debugger.ts";
  * underline under each branch arm that never ran and each function never called, hover words, a
  * right-click menu on the strip and the underlines, F7 / ⇧F7 to the next / previous uncovered line.
  *
- * Marks are computed against the text the editor held when they came (`base`); as you type they
- * follow by a line diff against it, so a line you touch loses its marks at once and undo brings them
- * back. A file saved since the run comes stale from the server: its run-time text is remapped onto
- * the file (`remapCoverage`) and the lines it cannot place say "not measured yet".
+ * Marks are computed against the text the editor held when they came (`base`); as you type they move
+ * with the transaction's changes (only the touched lines are looked at), so a line you touch loses
+ * its marks at once, and going back to `base` (undo) brings them back. A file saved since the run
+ * comes from the server already placed on the file (B1); the lines it couldn't place, and any unsaved
+ * edit when the data comes, say "not measured yet".
  */
 
 export interface LineMark {
@@ -50,22 +51,25 @@ export function stripWords(m: LineMark, partialTaken?: string): string {
 
 /**
  * The lens's marks for a file (pure): its data mapped onto `text` (the editor's), the line states, hit
- * counts and the missing arms / functions as underlines. `stale`: the server says the file changed.
+ * counts and the missing arms / functions as underlines. The server sends the data placed on the file
+ * on disk (`fc.text`, B1) with the lines it couldn't place (`staleLines`); when the editor holds
+ * something else (unsaved edits, S1), the data is mapped once more, from the disk's text to the buffer.
  */
-export function coverageModel(fc: Pick<FileCoverage, "data" | "stale" | "text">, text: string, fnName: (line: number, name: string) => string = (_l, n) => n): CovModel {
+export function coverageModel(fc: Pick<FileCoverage, "data" | "stale" | "text" | "staleLines">, text: string, fnName: (line: number, name: string) => string = (_l, n) => n): CovModel {
   let d: CoverageFileData = fc.data;
-  let stale: number[] = [];
-  const lineCount = text.split("\n").length;
-  if (fc.stale) {
-    if (fc.text !== undefined) {
-      const r = remapCoverage(d, lineMapOf(fc.text, text), lineCount);
-      d = r.data;
-      stale = r.stale;
-    } else {
-      // no text kept with the run: nothing can be placed
-      stale = Object.keys(firstColsOf(text)).map(Number);
-      d = { ...d, s: [], f: [], b: d.b ? [] : null, ...(d.lines ? { lines: {} } : {}) };
-    }
+  let stale: number[] = fc.staleLines ?? [];
+  // what `data` lies on: the server's text; without it, the buffer when the file is unchanged since the run
+  const base = fc.text ?? (fc.stale ? undefined : text);
+  if (base === undefined) {
+    // stale and no text to place it by: nothing can be placed
+    const r = placeCoverage(d, undefined, text);
+    d = r.data;
+    stale = r.stale;
+  } else if (toLf(base) !== text) {
+    const map = lineMapOf(base, text);
+    const r = remapCoverage(d, map, text.split("\n").length);
+    d = r.data;
+    stale = [...new Set([...r.stale, ...stale.flatMap((l) => map.get(l) ?? [])])].sort((a, b) => a - b);
   }
   const firsts = firstColsOf(text);
   const states = lineStates(d, firsts);
@@ -122,12 +126,11 @@ class CovMarker extends GutterMarker {
 
 interface Shown {
   model: CovModel | null;
-  /** base line → line now (identity when the text is unchanged). */
-  map?: Map<number, number>;
   gutter: RangeSet<GutterMarker>;
   deco: DecorationSet;
-  /** Line now → its mark (and the underlines in today's positions), for hovers, menus and F7. */
-  now: Map<number, LineMark>;
+  /** Line now → its mark with the strip's words, for hovers, menus and F7 (in line order). */
+  now: Map<number, LineMark & { words: string }>;
+  /** The underlines in today's positions. */
   unders: (Under & { from: number; to: number })[];
 }
 const EMPTY: Shown = { model: null, gutter: RangeSet.empty, deco: Decoration.none, now: new Map(), unders: [] };
@@ -137,50 +140,131 @@ function takenWords(model: CovModel, baseLine: number): string | undefined {
   return b ? `${b.taken} of ${b.total} branches taken` : undefined;
 }
 
+/** The marks of a model on a document (when the coverage comes: `doc` is the text it was made for, else one line diff). */
 function build(model: CovModel, doc: Text): Shown {
   const text = doc.toString();
-  const same = text === model.base;
-  const map = same ? undefined : lineMapOf(model.base, text);
-  const at = (l: number) => (same ? l : map!.get(l));
-  const marks: { line: number; m: LineMark; words: string }[] = [];
-  const now = new Map<number, LineMark>();
-  for (const [l, m] of model.lines) {
+  const map = text === model.base ? undefined : lineMapOf(model.base, text);
+  const at = (l: number) => (map ? map.get(l) : l);
+  const now = new Map<number, LineMark & { words: string }>();
+  for (const [l, m] of [...model.lines].sort((a, b) => a[0] - b[0])) {
     const n = at(l);
     if (n === undefined || n > doc.lines) continue;
-    now.set(n, m);
-    marks.push({ line: n, m, words: stripWords(m, takenWords(model, l)) });
+    now.set(n, { ...m, words: stripWords(m, takenWords(model, l)) });
   }
-  marks.sort((a, b) => a.line - b.line);
-  const deco = [];
-  for (const k of marks) if (k.m.state !== "stale") deco.push(Decoration.line({ attributes: { class: "cm-raeCovLine", "data-state": k.m.state } }).range(doc.line(k.line).from));
-  const unders: Shown["unders"] = [];
+  const unders: Under[] = [];
   for (const u of model.unders) {
     const sl = at(u.line);
     const el = at(u.endLine);
-    if (sl === undefined || el === undefined || sl > doc.lines || el > doc.lines) continue;
-    const startLine = doc.line(sl);
-    const endLine = doc.line(el);
+    if (sl !== undefined && el !== undefined && el - sl === u.endLine - u.line) unders.push({ ...u, line: sl, endLine: el });
+  }
+  return draw(model, doc, now, unders);
+}
+
+/** Strip, tints and underlines from marks already in today's lines. */
+function draw(model: CovModel, doc: Text, now: Shown["now"], under: Under[]): Shown {
+  const deco = [];
+  const gutterMarks = [];
+  for (const [l, m] of now) {
+    if (l > doc.lines) continue;
+    const from = doc.line(l).from;
+    gutterMarks.push(new CovMarker(m, m.words).range(from));
+    if (m.state !== "stale") deco.push(Decoration.line({ attributes: { class: "cm-raeCovLine", "data-state": m.state } }).range(from));
+  }
+  const unders: Shown["unders"] = [];
+  for (const u of under) {
+    if (u.line > doc.lines || u.endLine > doc.lines) continue;
+    const startLine = doc.line(u.line);
+    const endLine = doc.line(u.endLine);
     const from = Math.min(startLine.from + u.col, startLine.to);
     const to = u.endCol === null ? endLine.to : Math.min(endLine.from + u.endCol, endLine.to);
     if (to <= from) continue;
-    unders.push({ ...u, line: sl, endLine: el, from, to });
-    deco.push(Decoration.mark({ class: "cm-raeCovMiss", attributes: { "data-line": String(sl) } }).range(from, to));
+    unders.push({ ...u, from, to });
+    deco.push(Decoration.mark({ class: "cm-raeCovMiss", attributes: { "data-line": String(u.line) } }).range(from, to));
   }
-  return {
-    model,
-    ...(map ? { map } : {}),
-    gutter: RangeSet.of(marks.map((k) => new CovMarker(k.m, k.words).range(doc.line(k.line).from))),
-    deco: Decoration.set(deco, true),
-    now,
-    unders,
+  return { model, gutter: RangeSet.of(gutterMarks), deco: Decoration.set(deco, true), now, unders };
+}
+
+/**
+ * The lines an edit touched, per change: old lines `a1..a2` became new lines `b1..b2` (either may be
+ * empty). Lines whose text is the same on both sides at a change's ends are not touched: a new line
+ * typed above a line leaves that line's mark (it only moves down).
+ */
+interface Touched {
+  a1: number;
+  a2: number;
+  b1: number;
+  b2: number;
+}
+function touchedOf(tr: Transaction): Touched[] {
+  const old = tr.startState.doc;
+  const doc = tr.state.doc;
+  const raw: Touched[] = [];
+  tr.changes.iterChangedRanges((fA, tA, fB, tB) => {
+    const r = { a1: old.lineAt(fA).number, a2: old.lineAt(tA).number, b1: doc.lineAt(fB).number, b2: doc.lineAt(tB).number };
+    const last = raw[raw.length - 1];
+    // two changes on one line (several cursors) are one region
+    if (last && r.a1 <= last.a2) {
+      last.a2 = r.a2;
+      last.b2 = r.b2;
+    } else raw.push(r);
+  });
+  for (const r of raw) {
+    while (r.a1 <= r.a2 && r.b1 <= r.b2 && old.line(r.a1).text === doc.line(r.b1).text) {
+      r.a1++;
+      r.b1++;
+    }
+    while (r.a2 >= r.a1 && r.b2 >= r.b1 && old.line(r.a2).text === doc.line(r.b2).text) {
+      r.a2--;
+      r.b2--;
+    }
+  }
+  return raw;
+}
+
+/** Old line → line now through the touched regions; undefined for a touched line. */
+function lineMover(regions: Touched[]): (l: number) => number | undefined {
+  return (l) => {
+    let delta = 0;
+    for (const r of regions) {
+      if (l < r.a1) return l + (r.b1 - r.a1);
+      if (l <= r.a2) return undefined;
+      delta = r.b2 - r.a2;
+    }
+    return l + delta;
   };
+}
+
+/**
+ * An edit (S3): the marks move with their lines, a line the edit touched loses its marks, nothing else
+ * is recomputed (no diff of the whole file per keystroke). Back at the text the marks were made for
+ * (undo), they come back whole.
+ */
+function follow(v: Shown, tr: Transaction): Shown {
+  const model = v.model!;
+  const doc = tr.state.doc;
+  if (doc.length === model.base.length && doc.toString() === model.base) return build(model, doc);
+  const regions = touchedOf(tr);
+  if (!regions.length) return v;
+  const move = lineMover(regions);
+  const now: Shown["now"] = new Map();
+  for (const [l, m] of v.now) {
+    const n = move(l);
+    if (n !== undefined) now.set(n, m);
+  }
+  const unders: Under[] = [];
+  for (const u of v.unders) {
+    const sl = move(u.line);
+    const el = move(u.endLine);
+    if (sl !== undefined && el !== undefined && el - sl === u.endLine - u.line) unders.push({ ...u, line: sl, endLine: el });
+  }
+  return draw(model, doc, now, unders);
 }
 
 const covField = StateField.define<Shown>({
   create: () => EMPTY,
   update(v, tr) {
     let next = v;
-    if (tr.docChanged && v.model) next = build(v.model, tr.state.doc);
+    if (tr.docChanged && v.model) next = follow(v, tr);
     for (const e of tr.effects) if (e.is(setCoverage)) next = e.value ? build(e.value, tr.state.doc) : EMPTY;
     return next;
   },
@@ -261,8 +345,7 @@ const covHover = hoverTooltip(
     const mark = shown.now.get(line.number);
     const lead = line.text.search(/\S/);
     if (!mark || lead < 0 || pos - line.from > lead) return null;
-    const baseLine = [...(shown.map ?? new Map())].find(([, n]) => n === line.number)?.[0] ?? line.number;
-    return { pos: line.from, end: line.from + lead, above: true, create: () => ({ dom: tip(stripWords(mark, takenWords(shown.model!, baseLine))) }) };
+    return { pos: line.from, end: line.from + lead, above: true, create: () => ({ dom: tip(mark.words) }) };
   },
   { hoverTime: 300 },
 );

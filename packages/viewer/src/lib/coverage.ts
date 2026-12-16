@@ -94,7 +94,15 @@ export function sourceFor(file: string, s: Pick<CoverageStore, "summaries"> = us
 }
 /** A file's summary row in the shown run (undefined: the run doesn't hold it: not measured). */
 export function rowFor(file: string, s: Pick<CoverageStore, "summaries"> = useCoverage.getState()): CoverageSummaryRow | undefined {
-  return sourceFor(file, s)?.files.find((r) => r.file === file);
+  const src = sourceFor(file, s);
+  return src ? rowsOf(src).get(file) : undefined;
+}
+/** A summary's rows by file (N4: the diagram and the Explorer ask for every element). Summaries are never changed in place. */
+const rowIndex = new WeakMap<CoverageSummary, Map<string, CoverageSummaryRow>>();
+function rowsOf(src: CoverageSummary): Map<string, CoverageSummaryRow> {
+  let m = rowIndex.get(src);
+  if (!m) rowIndex.set(src, (m = new Map(src.files.map((r) => [r.file, r]))));
+  return m;
 }
 
 // ── loading ──────────────────────────────────────────────────────────────────────────────────────
@@ -118,29 +126,65 @@ export async function refreshSnapshots() {
   }
 }
 
-/** Shows a run for its package (a new coverage run, or one picked in the run picker). */
-export async function showSnapshot(id: string, pick = false) {
+/** The newest request per package (S8): an older answer that comes last is dropped. */
+const showSeq = new Map<string, number>();
+let seq = 0;
+
+/**
+ * Shows a run for its package (a new coverage run, or one picked in the run picker): the newest such
+ * request of a package wins, whatever order the answers come in (S8). `quiet` is a re-read of the
+ * shown run after a save: it never replaces another run shown meanwhile, and a picked run that
+ * retention has dropped since gives way to the package's newest, with no toast (N11).
+ */
+export async function showSnapshot(id: string, pick = false, quiet = false, pkgHint?: string) {
   const root = rootNow();
   if (!root) return;
+  const st0 = useCoverage.getState();
+  const known = pkgHint ?? Object.values(st0.summaries).find((x) => x.snapshot.id === id)?.snapshot.package ?? st0.snapshots.find((x) => x.id === id)?.package;
+  const mine = ++seq;
+  if (!quiet && known !== undefined) showSeq.set(known, mine);
+  const stillWanted = (pkg: string) => (showSeq.get(pkg) ?? 0) <= mine && (!quiet || (useCoverage.getState().summaries[pkg]?.snapshot.id ?? id) === id);
   try {
     const summary = await getJson<CoverageSummary>(`/api/tests/coverage/summary?path=${encodeURIComponent(root)}&snapshot=${encodeURIComponent(id)}`);
     if (rootNow() !== root) return;
-    const s = useCoverage.getState();
     const pkg = summary.snapshot.package;
+    if (!stillWanted(pkg)) return;
+    if (!quiet) showSeq.set(pkg, mine);
+    const s = useCoverage.getState();
     useCoverage.setState({ summaries: { ...s.summaries, [pkg]: summary }, picked: pick ? { ...s.picked, [pkg]: id } : Object.fromEntries(Object.entries(s.picked).filter(([k]) => k !== pkg)), callout: undefined });
     void refreshSnapshots();
   } catch (e) {
+    if (quiet && known !== undefined && (e as { status?: number }).status === 400) {
+      if (!stillWanted(known)) return;
+      await refreshSnapshots();
+      if (!stillWanted(known)) return;
+      const newest = useCoverage.getState().snapshots.find((x) => x.package === known);
+      if (newest && newest.id !== id) return showSnapshot(newest.id, false, false, known);
+      const s = useCoverage.getState();
+      const summaries = { ...s.summaries };
+      delete summaries[known];
+      useCoverage.setState({ summaries, picked: Object.fromEntries(Object.entries(s.picked).filter(([k]) => k !== known)) });
+      return;
+    }
     useExplorer.getState().notify((e as Error).message);
   }
 }
 
-/** A coverage run ended with a snapshot: it becomes its package's shown run. */
+/**
+ * A coverage run ended with a snapshot: it becomes its package's shown run. A replayed event (the
+ * run followed again after a reload) of the run already shown, or of an older one, changes nothing:
+ * the run picked in the run picker stays (S8).
+ */
 export function onCoverageSnapshot(info: CoverageSnapshotInfo) {
-  void showSnapshot(info.id);
+  const shown = useCoverage.getState().summaries[info.package]?.snapshot;
+  if (shown && (shown.id === info.id || shown.at > info.at)) return;
+  void showSnapshot(info.id, false, false, info.package);
 }
 
 const inflight = new Set<string>();
 const fileKey = (snapshot: string, file: string) => `${snapshot}|${file}`;
+/** Bumped each time a file changes on disk (S1): an answer asked for before the change is dropped. */
+const generation = new Map<string, number>();
 
 /** Fetches what's missing of these files' data (batches of 200 per run). */
 export async function ensureFiles(files: readonly string[]) {
@@ -150,7 +194,7 @@ export async function ensureFiles(files: readonly string[]) {
   const bySnap = new Map<string, string[]>();
   for (const f of files) {
     const src = sourceFor(f, s);
-    if (!src || !src.files.some((r) => r.file === f)) continue;
+    if (!src || !rowsOf(src).has(f)) continue;
     const k = fileKey(src.snapshot.id, f);
     if (k in s.files || inflight.has(k)) continue;
     inflight.add(k);
@@ -159,11 +203,15 @@ export async function ensureFiles(files: readonly string[]) {
   for (const [snap, list] of bySnap) {
     for (let i = 0; i < list.length; i += 200) {
       const part = list.slice(i, i + 200);
+      const gens = part.map((f) => generation.get(f) ?? 0);
       try {
         const got = await postJson<FileCoverage[]>("/coverage/files", { files: part, snapshot: snap });
         if (rootNow() !== root) return;
         const next = { ...useCoverage.getState().files };
-        for (const f of part) next[fileKey(snap, f)] = got.find((g) => g.data.file === f) ?? null;
+        // a file saved while its answer was on the way: that answer is about the old text (left unfetched: the next look asks again)
+        part.forEach((f, k) => {
+          if ((generation.get(f) ?? 0) === gens[k]) next[fileKey(snap, f)] = got.find((g) => g.data.file === f) ?? null;
+        });
         useCoverage.setState({ files: next });
       } catch {
         /* left unfetched: a later look asks again */
@@ -178,7 +226,7 @@ export async function ensureFiles(files: readonly string[]) {
 export function fileCoverageOf(file: string, s: Pick<CoverageStore, "summaries" | "files"> = useCoverage.getState()): FileCoverage | null | undefined {
   const src = sourceFor(file, s);
   if (!src) return undefined;
-  if (!src.files.some((r) => r.file === file)) return null;
+  if (!rowsOf(src).has(file)) return null;
   return s.files[fileKey(src.snapshot.id, file)];
 }
 
@@ -216,17 +264,29 @@ export function useFilesCoverage(files: readonly string[], on = true): Map<strin
 }
 
 /**
- * Files changed on disk (the watcher, a save: A38): their cached data goes, and the shown runs are read
- * again, so "from before your edits" shows without a reload.
+ * Files changed on disk (the watcher, a save: A38): their cached data goes at once, and the shown runs
+ * are read again (debounced: a burst of saves reads them once, S11), so "from before your edits"
+ * shows without a reload.
  */
+const RESHOW_MS = 300;
+let reshowTimer: ReturnType<typeof setTimeout> | undefined;
+const reshowFiles = new Set<string>();
 export function onFilesChanged(files: readonly string[]) {
   const s = useCoverage.getState();
   if (!Object.keys(s.summaries).length) return;
   const set = new Set(files);
+  for (const f of set) generation.set(f, (generation.get(f) ?? 0) + 1);
   const next = Object.fromEntries(Object.entries(s.files).filter(([k]) => !set.has(k.slice(k.indexOf("|") + 1))));
   if (Object.keys(next).length !== Object.keys(s.files).length) useCoverage.setState({ files: next });
-  const touched = Object.values(s.summaries).filter((sum) => sum.files.some((r) => set.has(r.file)));
-  for (const sum of touched) void showSnapshot(sum.snapshot.id, !!s.picked[sum.snapshot.package]);
+  for (const f of set) reshowFiles.add(f);
+  clearTimeout(reshowTimer);
+  reshowTimer = setTimeout(() => {
+    const touchedFiles = new Set(reshowFiles);
+    reshowFiles.clear();
+    const now = useCoverage.getState();
+    const touched = Object.values(now.summaries).filter((sum) => sum.files.some((r) => touchedFiles.has(r.file)));
+    for (const sum of touched) void showSnapshot(sum.snapshot.id, !!now.picked[sum.snapshot.package], true);
+  }, RESHOW_MS);
 }
 
 /** An element's coverage from what's cached now (menus, tooltips): undefined when not measured or not fetched. */
@@ -265,6 +325,11 @@ export async function clearCoverage() {
   }
   useCoverage.setState({ summaries: {}, picked: {}, snapshots: [], files: {} });
 }
+/** Clear user data (F11): every project's coverage on this machine, whether or not a project is open (S6). */
+export async function clearAllCoverage() {
+  await getJson("/api/tests/coverage/clear-all", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  useCoverage.setState({ summaries: {}, picked: {}, snapshots: [], files: {} });
+}
 export async function deleteSnapshot(id: string) {
   try {
     await postJson("/coverage/delete", { snapshot: id });
@@ -297,10 +362,12 @@ export async function pinSnapshot(id: string, name: string | null) {
   }
 }
 
-/** The scope "Run again" uses: the shown run's (all of its package, or its test files). */
+/** The scope "Run again" uses: the shown run's own (all of its package, or the test files and tests it ran: S7). */
 export function againScope(summary: CoverageSummary | undefined): TestScope | undefined {
   if (!summary) return undefined;
-  return { package: summary.snapshot.package };
+  const sc = summary.snapshot.scope;
+  if (sc.key === "all" || (!sc.files?.length && !sc.tests?.length)) return { package: summary.snapshot.package };
+  return { package: summary.snapshot.package, ...(sc.files?.length ? { files: sc.files } : {}), ...(sc.tests?.length ? { tests: sc.tests } : {}) };
 }
 
 /** The coverage totals of everything shown (several packages: added up). */

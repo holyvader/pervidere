@@ -113,3 +113,19 @@ describe("coverage colours (D1, A39)", () => {
     expect(own["coverage.covered.solid"]).toBeUndefined();
   });
 });
+
+describe("palette overrides reach the lens (code review S5)", () => {
+  test("every element a palette sets coverage colours on re-declares the --cov-* aliases (a var() alias resolves where it is declared)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { diagramPaletteCss } = await import("../../design-system/src/diagramPalettes.ts");
+    const css = readFileSync(join(import.meta.dir, "../src/components/coverage/coverage.css"), "utf8");
+    const head = /([^{}]+)\{[^}]*--cov-missed:/.exec(css)![1]!.replace(/\/\*[\s\S]*?\*\//g, "");
+    const selectors = head.split(",").map((x) => x.trim());
+    const scoped = Object.entries(diagramPaletteCss)
+      .filter(([sel, vars]) => sel.includes(" ") && Object.keys(vars).some((k) => k.includes("coverage")))
+      .map(([sel]) => sel.split(" ").pop()!);
+    expect(scoped).toContain(".rae-card");
+    for (const sel of scoped) expect(selectors).toContain(sel);
+  });
+});

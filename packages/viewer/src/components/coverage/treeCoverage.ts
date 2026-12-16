@@ -37,7 +37,7 @@ export function useRenderTreeCoverage(snapshot: Snapshot | undefined, nodes: rea
       const el = snapshot.nodes[n.id];
       const site = n.sites?.[0];
       const parent = site ? fcs.get(site.file) : undefined;
-      out.set(n, renderRowCoverage(n, el?.name ?? n.tag ?? n.id, parent?.data, own(el, summaries, fcs)));
+      out.set(n, renderRowCoverage(n, el?.name ?? n.tag ?? n.id, parent?.data, own(el, summaries, fcs), parent?.staleLines));
     }
     return out;
   }, [on, snapshot, nodes, fcs, summaries]);
@@ -48,17 +48,22 @@ export function pillCoverage(cov: Map<StackNode, RowCov> | undefined, items: rea
   if (!cov) return { lines: [] };
   const all: ConditionCoverage[] = [];
   const lines: string[] = [];
+  // A30: the same words decided at two places (`{open && <A/>}` … `{open && <B/>}`) are two branches: no chip
+  const where = new Map<string, Set<string>>();
   for (const k of items) {
     const rc = cov.get(k);
     if (!rc) continue;
     (k.conditions ?? []).forEach((c, i) => {
       const cc = rc.conds[i];
-      if (!cc || !texts.includes(formatCondition(c))) return;
+      const text = formatCondition(c);
+      if (!cc || !texts.includes(text)) return;
       all.push(cc);
-      lines.push(`${cc.state === "covered" ? "●" : cc.state === "partial" ? "◐" : "○"} ${formatCondition(c)}: ${cc.hint} (${cc.chip})`);
+      if (c.at) where.set(text, (where.get(text) ?? new Set()).add(`${c.at.line}:${c.at.col}`));
+      lines.push(`${cc.state === "covered" ? "●" : cc.state === "partial" ? "◐" : "○"} ${text}: ${cc.hint} (${cc.chip})`);
     });
   }
-  return { chip: pillChip(all), lines };
+  const split = [...where.values()].some((at) => at.size > 1);
+  return { chip: split ? undefined : pillChip(all), lines };
 }
 
 /** Call tree rows → their coverage. */
@@ -83,7 +88,7 @@ export function useCallTreeCoverage(snapshot: Snapshot | undefined, rows: readon
     for (const r of rows) {
       const from = r.site ? snapshot.nodes[r.site.from]?.filePath : undefined;
       const caller = from ? fcs.get(from) : undefined;
-      out.set(`${r.site?.from ?? ""}|${r.site?.line ?? ""}|${r.id}`, callRowCoverage(r.site, caller?.data, undefined, own(snapshot.nodes[r.id], summaries, fcs)));
+      out.set(`${r.site?.from ?? ""}|${r.site?.line ?? ""}|${r.id}`, callRowCoverage(r.site, caller?.data, undefined, own(snapshot.nodes[r.id], summaries, fcs), caller?.staleLines));
     }
     return out;
   }, [on, snapshot, rows, fcs, summaries]);

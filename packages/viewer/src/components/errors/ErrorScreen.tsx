@@ -1,7 +1,7 @@
 import { IconChevronRight, IconCopy, IconRescan, IconRestart, IconTrash, IconWarning } from "@rae/design-system/icons";
 import { useState } from "react";
 import { clearUserData } from "../../lib/storage.ts";
-import { clearCoverage } from "../../lib/coverage.ts";
+import { clearAllCoverage } from "../../lib/coverage.ts";
 import "./errorScreen.css";
 
 /*
@@ -87,8 +87,8 @@ export function ErrorScreen({ area, kind, error, componentStack, tries, onRetry,
   const forget = async (keys: (key: string) => boolean, all = false) => {
     setBusy("Clearing…");
     await clearUserData(keys);
-    // Clear user data also deletes the coverage runs kept on disk (spec §F11, A37)
-    if (all) await clearCoverage().catch(() => {});
+    // Clear user data also deletes the coverage runs kept on disk, every project's (spec §F11, A37; code review S6)
+    if (all) await clearAllCoverage().catch(() => {});
     toDiagram();
     location.reload();
   };

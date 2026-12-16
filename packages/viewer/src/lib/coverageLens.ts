@@ -55,12 +55,32 @@ export function fileCov(row: CoverageSummaryRow): ElementCov {
   return { state: stateOfTotals(row), totals: row, chip: `${pctText(row.statements)}%`, ...(row.stale ? { stale: true } : {}) };
 }
 
-/** A declaration: its lines' numbers and whether its function was entered. */
-export function declCov(n: Pick<GraphNode, "loc" | "endLine">, d: CoverageFileData, stale?: boolean): ElementCov | undefined {
+/**
+ * The function an element is (S9): one whose declaration starts on the element's own line (its name,
+ * its arrow). Never a class's (it has methods: its first method is not the class) and never a function
+ * that only starts further down (a constant's first callback).
+ */
+function ownFunction(n: Pick<GraphNode, "loc" | "endLine" | "functions">, d: CoverageFileData, end: number) {
+  if (!n.loc || d.lines || n.functions?.length) return undefined;
+  const fn = functionOf(d, n.loc.line, n.loc.col - 1, end);
+  return fn && fn.decl[0] === n.loc.line ? fn : undefined;
+}
+
+/**
+ * A declaration: its lines' numbers and whether its function was entered. `staleLines`: lines changed
+ * since the run (B1); an element wholly on them is not measured yet.
+ */
+export function declCov(n: Pick<GraphNode, "loc" | "endLine" | "functions">, d: CoverageFileData, stale?: boolean, staleLines?: readonly number[]): ElementCov | undefined {
   if (!n.loc) return undefined;
   const end = n.endLine ?? n.loc.line;
+  if (staleLines?.length) {
+    const set = new Set(staleLines);
+    let all = true;
+    for (let l = n.loc.line; l <= end && all; l++) if (!set.has(l)) all = false;
+    if (all) return undefined;
+  }
   const totals = rollup(d, n.loc.line, end);
-  const fn = d.lines ? undefined : functionOf(d, n.loc.line, n.loc.col - 1, end);
+  const fn = ownFunction(n, d, end);
   if (!fn && totals.statements.total === 0 && !totals.branches?.total) return undefined;
   const entered = fn?.n;
   return { state: stateOfTotals(totals, entered), totals, ...(entered !== undefined ? { entered } : {}), chip: entered === 0 ? "0×" : `${pctText(totals.statements)}%`, ...(stale ? { stale: true } : {}) };
@@ -76,7 +96,7 @@ export const isFileLike = (n: GraphNode) => n.kind === "module" || !!n.file;
 export function elementCoverage(n: GraphNode | undefined, row: CoverageSummaryRow | undefined, fc: FileCoverage | null | undefined): ElementCov | undefined {
   if (!n || UNMARKED.has(n.kind) || n.asset || n.missing || !row) return undefined;
   if (isFileLike(n)) return fileCov(row);
-  return fc ? declCov(n, fc.data, fc.stale) : undefined;
+  return fc ? declCov(n, fc.data, fc.stale, fc.staleLines) : undefined;
 }
 
 /** A folder's rows summed (the Explorer's folder %, a folder frame). */
@@ -91,6 +111,9 @@ export function coverageLine(c: ElementCov): string {
   const t = c.totals;
   return [`${t.statements.covered} of ${t.statements.total} statements`, t.branches ? `${t.branches.covered} of ${t.branches.total} branches` : "", c.entered !== undefined ? `entered ${c.entered}×` : `${t.functions.covered} of ${t.functions.total} functions`].filter(Boolean).join(" · ");
 }
+
+/** A spot changed since the run (F11: "not measured yet"). */
+export const STALE_WORDS = "Changed since the last coverage run: not measured yet";
 
 export const STATE_WORD: Record<CoverageState, string> = { covered: "covered", partial: "partly covered", missed: "not covered", none: "not measured" };
 
@@ -118,10 +141,12 @@ function siteCond(site: NonNullable<StackNode["sites"]>[number], c: Condition): 
  * A Render tree row against its parent's file data (`parent`: undefined = the parent's file isn't in
  * the run, or not fetched; the row is then "not measured", whatever its own file says).
  */
-export function renderRowCoverage(row: Pick<StackNode, "sites" | "conditions">, name: string, parent: CoverageFileData | undefined, own: ElementCov | undefined): RowCov {
+export function renderRowCoverage(row: Pick<StackNode, "sites" | "conditions">, name: string, parent: CoverageFileData | undefined, own: ElementCov | undefined, staleLines?: readonly number[]): RowCov {
   const none: RowCov = { state: "none", ran: [], conds: (row.conditions ?? []).map(() => undefined), tip: [`${name}: not measured in this run`] };
   const sites = row.sites;
   if (!parent || !sites?.length) return none;
+  // a site on a line changed since the run: what ran there is unknown (B1), never another line's count
+  if (staleLines?.length && sites.some((x) => staleLines.includes(x.line))) return { ...none, tip: [`${name}: ${STALE_WORDS.toLowerCase()}`] };
   const ran = sites.map((s) => hitsAt(parent, s.line, s.col - 1) ?? 0);
   const entered = own?.entered;
   const some = ran.some((n) => n > 0);
@@ -204,17 +229,19 @@ function pillLabel(b: CoverageBranch, arm: number): string {
  * A call row against its caller's file data. A site without a column (an older snapshot) is answered
  * by the line's state: a partial line can't say which call ran.
  */
-export function callRowCoverage(site: CallSite | undefined, caller: CoverageFileData | undefined, lineState: CoverageState | undefined, own: ElementCov | undefined): CallCov {
+export function callRowCoverage(site: CallSite | undefined, caller: CoverageFileData | undefined, _lineState: CoverageState | undefined, own: ElementCov | undefined, staleLines?: readonly number[]): CallCov {
   if (!caller || !site) return { state: "none", pills: [], sentence: "Not measured in this run" };
+  if (staleLines?.includes(site.line)) return { state: "none", pills: [], sentence: STALE_WORDS, ...(own ? { own } : {}) };
   const entered = own?.entered;
-  let ran: number | undefined;
-  if (site.col) ran = hitsAt(caller, site.line, site.col - 1);
-  else if (lineState === "covered") ran = hitsAt(caller, site.line, 0);
-  else if (lineState === "missed") ran = 0;
-  else if (lineState === "partial") return { state: "none", pills: [], sentence: "Not measured: this line holds a branch that did not run, and the call's column is unknown", ...(own ? { own } : {}) };
+  // A32 (c): no column (a value use, an older snapshot): no "call ran" mark, the row follows "callee entered"
+  if (!site.col) {
+    if (entered === undefined) return { state: "none", pills: [], sentence: "Not measured: the call's column is unknown", ...(own ? { own } : {}) };
+    return { state: entered === 0 ? "missed" : "covered", entered, ...(own ? { own } : {}), pills: [], sentence: entered === 0 ? "Never entered (the call's column is unknown)" : `Entered ${entered}× (the call's column is unknown)` };
+  }
+  const ran = hitsAt(caller, site.line, site.col - 1);
   if (ran === undefined) return { state: "none", pills: [], sentence: "Not measured in this run", ...(own ? { own } : {}) };
   const state: CoverageState = ran === 0 ? "missed" : entered === 0 ? "partial" : "covered";
-  const pills = site.col ? callPills(caller, site.line, site.col - 1) : [];
+  const pills = callPills(caller, site.line, site.col - 1);
   return { state, ran, ...(entered !== undefined ? { entered } : {}), ...(own ? { own } : {}), pills, sentence: ran === 0 ? "This call never ran" : `This call ran ${ran}×` };
 }
 

@@ -6,7 +6,8 @@ import type { Snapshot } from "@rae/schema";
 import { type CoverageFileData, type CoverageSummary, type CoverageSummaryRow, type FileCoverage, fromIstanbul, missingCounts, missingOf, summaryOf } from "@rae/schema/coverage";
 import { scan } from "../../scanner/src/scan.ts";
 import { buildTree, visibleRows } from "../src/graph/tree.ts";
-import { coverageModel, uncoveredStops } from "../src/lib/coverageGutter.ts";
+import { EditorState } from "@codemirror/state";
+import { coverageLens, coverageModel, coverageShown, setCoverage, uncoveredStops } from "../src/lib/coverageGutter.ts";
 import { countsText, DEFAULT_SORT, LEGEND_NOTES, missingItems, runLabel, sortRows } from "../src/lib/coverageView.ts";
 import { explorerCoverage } from "../src/components/coverage/explorerCoverage.ts";
 import { coverageBarMenu, coverageHeaderMenu, coverageRowMenu, detailsCoverageMenu, detailsRowMenu, elementCoverageGroup, lensSubmenu, lensToggleItem, missingItemMenu, pillMenu, runPickerRowMenu } from "../src/components/coverage/coverageMenus.tsx";
@@ -73,6 +74,71 @@ describe("Code (F9 AC 2, 6)", () => {
     expect(m.lines.get(2)?.state).toBe("stale");
     expect(m.lines.get(3)?.state).toBe("partial");
     expect(m.lines.get(4)?.state).toBe("missed");
+  });
+  test("coverage that arrives while the buffer has unsaved edits is laid through them (code review S1)", () => {
+    const text = src("src/price.ts");
+    const dirty = text.replace("\n", "\nconst typed = 1;\n");
+    // the disk is unchanged: not stale, `text` is the disk's
+    const m = coverageModel({ ...fc("src/price.ts"), text }, dirty);
+    expect(m.lines.get(2)?.state).toBe("stale");
+    expect(m.lines.get(3)?.state).toBe("partial");
+    expect(m.lines.get(4)?.state).toBe("missed");
+    expect(m.unders.every((u) => u.line !== 2)).toBe(true);
+  });
+  test("the server's stale lines (a file saved since the run) follow the buffer's own edits (B1 + S1)", () => {
+    const disk = src("src/price.ts");
+    const m = coverageModel({ ...fc("src/price.ts"), stale: true, text: disk, staleLines: [4] }, `// top\n${disk}`);
+    expect(m.lines.get(1)?.state).toBe("stale");
+    expect(m.lines.get(5)?.state).toBe("stale");
+    expect(m.lines.get(3)?.state).toBe("partial");
+  });
+});
+
+describe("Code: marks follow edits without re-diffing the file (code review S3)", () => {
+  const FILE = P("src/big.ts");
+  const bigText = (n: number) => Array.from({ length: n }, (_, i) => `const x${i} = ${i};`).join("\n");
+  const bigData = (n: number): CoverageFileData => ({ file: FILE, hash: "", provider: "v8", s: Array.from({ length: n }, (_, i) => ({ at: [i + 1, 0, i + 1, 10] as [number, number, number, number], n: i % 2 })), f: [], b: [] });
+  const start = (n: number) => {
+    const text = bigText(n);
+    let st = EditorState.create({ doc: text, extensions: coverageLens(FILE) });
+    st = st.update({ effects: setCoverage.of(coverageModel({ data: bigData(n), stale: false, text }, text)) }).state;
+    return st;
+  };
+  const marked = (st: EditorState) => coverageShown(st)!.now;
+  test("2100 lines, edits on the first and the last line: every other line keeps its mark", () => {
+    let st = start(2100);
+    expect(marked(st).size).toBe(2100);
+    st = st.update({ changes: { from: 0, insert: "// " } }).state;
+    st = st.update({ changes: { from: st.doc.length, insert: " // end" } }).state;
+    const now = marked(st);
+    expect(now.size).toBe(2098);
+    expect(now.has(1)).toBe(false);
+    expect(now.has(2100)).toBe(false);
+    expect(now.get(1000)?.state).toBe("covered");
+    expect(now.get(1001)?.state).toBe("missed");
+  });
+  test("a keystroke in a 2000-line file stays cheap", () => {
+    let st = start(2000);
+    st = st.update({ changes: { from: 0, insert: "// " } }).state;
+    const t = performance.now();
+    for (let i = 0; i < 50; i++) st = st.update({ changes: { from: st.doc.line(1000).from, insert: "x" } }).state;
+    const per = (performance.now() - t) / 50;
+    expect(per).toBeLessThan(5);
+    expect(marked(st).size).toBe(1998);
+  });
+  test("a new line typed above moves the marks down; the typed line has none; going back restores them", () => {
+    const st0 = start(20);
+    const at = st0.doc.line(5).from;
+    let st = st0.update({ changes: { from: at, insert: "\n" } }).state;
+    expect(marked(st).has(5)).toBe(false);
+    expect(marked(st).get(6)?.state).toBe(marked(st0).get(5)?.state);
+    expect(marked(st).get(21)?.state).toBe(marked(st0).get(20)?.state);
+    st = st.update({ changes: { from: at, to: at + 1 } }).state;
+    expect(marked(st).size).toBe(20);
+    // a character typed on line 6 removes that line's mark only
+    st = st.update({ changes: { from: st.doc.line(6).from + 2, insert: "z" } }).state;
+    expect(marked(st).has(6)).toBe(false);
+    expect(marked(st).size).toBe(19);
   });
 });
 

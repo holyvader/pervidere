@@ -1,7 +1,9 @@
 /* The coverage lens (F9, F12–F15; design §1, D3, D4): marks shared by Code, the trees, the diagram, the
    Explorer, Details and the Tests workspace. Colours are the coverage.* tokens (a theme's Tests &
-   coverage seeds); never raw colours. Every tint has a second cue: a strip width, dashes, a glyph or a word. */
-:root {
+   coverage seeds); never raw colours. Every tint has a second cue: a strip width, dashes, a glyph or a word.
+   The aliases are declared again on every element a palette sets coverage colours on (Graphite's cards):
+   a var() alias is resolved where it is declared, so a :root-only alias would keep the page's colours. */
+:root, .rae-card {
   --cov-covered: var(--chakra-colors-coverage-covered-solid);
   --cov-missed: var(--chakra-colors-coverage-missed-solid);
   --cov-partial: var(--chakra-colors-coverage-partial-solid);

@@ -276,7 +276,7 @@ function variablesOf(p: PaletteSpec, side: 0 | 1): Record<string, string> {
  * The CSS of the palettes other than the default: their variables on <html> by `data-palette`,
  * light then dark (`html.dark[…]` is the more specific). Graphite's cards get theirs on the cards.
  */
-const diagramPaletteCss: Record<string, Record<string, string>> = (() => {
+export const diagramPaletteCss: Record<string, Record<string, string>> = (() => {
   const css: Record<string, Record<string, string>> = {};
   for (const [id, p] of Object.entries(SPECS)) {
     if (id === DEFAULT_DIAGRAM_PALETTE) continue;

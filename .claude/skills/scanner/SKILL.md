@@ -206,11 +206,36 @@ the head's snapshot with `snapshot.diff` (`SnapshotDiff` in schema).
   draft, target branch, link (`gh pr list -R host/owner/repo --json …`, `glab mr list -R https://host/path
   --output json`); commits are still fetched with git. Found like git (`RAE_GH` / `RAE_GLAB`, Homebrew,
   PATH); `toolStatus` = installed + `auth status --hostname <host>` (cached 60s; `refreshTools()`).
-  `gitRequests(path, source)`: `auto` (default) = the host's CLI (github → gh, gitlab → glab, other hosts:
-  whichever is logged in) when installed and logged in, else git with `fallback` saying why — Auto's git
-  listing only for a GitHub / GitLab origin (another host: no requests, `fallback` "No GitHub or GitLab
-  remote", spec F9.6); `git`;
-  or an explicit CLI (errors reported, no fallback). `GET /api/git/tools`, `/api/git/requests?source=`.
+  `gitRequests(path, source)`: `auto` (default) = the provider's CLI (github → gh, gitlab → glab) when
+  installed and logged in, else git with `fallback` saying why — Auto's git listing only for a known
+  provider, and only that provider's kind of refs (unknown host: no requests, `fallback`
+  `unknownHostMessage`: "<host> isn't a known GitHub or GitLab host. Log in with glab/gh, or set the
+  provider.", spec F9.6); `git`; or an explicit CLI (errors reported, no fallback). `GET /api/git/tools`,
+  `/api/git/requests?source=`.
+- **The provider of a remote** (self-hosted GitLab / GitHub Enterprise, Bart 2026-12-16), in order:
+  the setting `remote.<name>.raeprovider` (github | gitlab | none; read by `repoOf` → `remoteProvider`,
+  written by `gitSetProvider` in gitBranch.ts, `POST /api/git/provider`, outside readOnlyGit like the
+  ticket link) > the URL (`urlProvider`: github / gitlab in it) > a CLI logged in to the host
+  (`gitTools` → `loginProvider`: glab authed, gh authed, then a host only in glab's / gh's config —
+  `toolStatus` sets `configured` when `auth status --hostname H` prints H alone on a line, `namesHost`)
+  > unknown. Statuses come from `cachedStatus` (per tool and host, 60 s, `refreshTools()`; auth status
+  15 s timeout); the host itself is never probed. `GitTools` carries `provider`, `providerFrom`,
+  `setting`, `detected` (Auto's answer, the setting aside). None: `gitRequests` / `gitCommitRequests` /
+  `gitReviewThreads` / `writeReview` ask nothing (`PROVIDER_NONE`).
+- **The host goes to the CLIs**: every call names it (`--hostname`, gh `-R host/owner/repo`, glab `-R
+  https://host/path`) and `run(…, host)` also sets `hostEnv` (gh `GH_HOST`, glab `GITLAB_HOST`).
+  Verified with glab 1.140 / gh 2.89 against an unreachable host: `glab mr list -R https://h/qt/ca/demo`
+  → `https://h/api/v4/projects/qt%2Fca%2Fdemo/merge_requests`, `glab api --hostname h` and
+  `GITLAB_HOST=h glab api` → `https://h/api/v4/…`, `gh api` with `GH_HOST` → `https://h/api/v3/…`.
+  `failureLine` skips glab's "ERROR" banner and deprecation warnings. Review writes use the remote's
+  own host, never one from the request. `isRequestUrl(url, {host, provider, path})` (review threads'
+  links): only the project's own host, project and kind of path; without `only` (a scan's
+  `requestInfo`) any https PR / MR page, as before.
+- Fake hosts: a fake tool is logged in to its public host plus world `hosts: {glab: [...], gh: [...]}`
+  / `RAE_FAKE_HOST_HOSTS` ("h" = glab, "gh:h"); `configured` hosts fail auth but are named; calls pick
+  the host like the CLIs (`fakeCallHost`) and fail for one not logged in; `hostLog` records
+  `{tool, host, env, args}`. Fixture `--provider selfhosted` (https://repo.example.test/qt/ca/demo.git
+  through insteadOf, glab logged in there). Tests: test/hostProvider.test.ts.
   The host comes from `remote.origin.url` as configured (not `insteadOf`-rewritten). The request's
   title / author / link travel as `diff.requestInfo` (cleaned by `parseDiffRequest`; links must pass
   `isRequestUrl`: https PR / MR pages) → `diff.head.request`. The desktop `/api/open` also opens

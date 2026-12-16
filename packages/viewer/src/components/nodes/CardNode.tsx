@@ -15,6 +15,7 @@ import { type CardFlowNode, HIDDEN_HANDLE } from "./types.ts";
 import { boundaryOf } from "../../lib/boundary.ts";
 import { indexFolderOf } from "../../lib/displayName.ts";
 import { NodeIcon } from "../NodeIcon.tsx";
+import { BaseLetter } from "../compare/BaseCompare.tsx";
 
 /**
  * A single element: a flat card whose corners tell its kind (component rounded, hook pill, function
@@ -84,6 +85,7 @@ function RowCard({ data, node }: { data: CardFlowNode["data"]; node: GraphNode }
           {CHANGE_LETTER[data.change]}
         </span>
       )}
+      {!data.change && <BaseLetter id={data.element.id} where="diagram" variant="row" />}
       {full && (
         <span className="rae-row__actions">
           <NodeTab data={data} inline />
@@ -171,6 +173,7 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
           {CHANGE_LETTER[data.change]}
         </span>
       )}
+      {!data.change && <BaseLetter id={element.id} where="diagram" variant="card" />}
       <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
       <div className="rae-card__body">
         {!isComponent && (

@@ -31,6 +31,8 @@ interface BranchRunState {
   error?: string;
   /** The run in progress (install, then the dev server). */
   runId?: string;
+  /** The base branch (master) running beside this branch in Live preview (lib/baseCompare.ts), not a comparison's commit. */
+  base?: boolean;
 }
 
 export const useBranchRun = create<BranchRunState>(() => ({}));
@@ -96,14 +98,19 @@ export const branchFollowing = () => !!follower;
 /** Clones, installs and starts the commit the open comparison (or branch view) shows. */
 export async function runBranch(s: Snapshot): Promise<void> {
   const sha = runnableSha(s);
-  if (!sha) return;
+  if (sha) await runCommit(s.rootDir, sha);
+}
+
+/** Clones, installs and starts one commit of a project (`base`: master beside this branch, Live preview). */
+export async function runCommit(rootDir: string, sha: string, opts: { base?: boolean } = {}): Promise<void> {
+  const s = { rootDir };
   const cur = useBranchRun.getState();
-  if (cur.sha === sha && cur.phase && cur.phase !== "failed") return;
+  if (cur.sha === sha && cur.rootDir === rootDir && cur.phase && cur.phase !== "failed") return useBranchRun.setState({ base: !!opts.base });
   if (cur.dir) await stopBranchRun();
   const gen = ++generation;
   const live = () => gen === generation;
   const fail = (error: string) => live() && useBranchRun.setState({ phase: "failed", error });
-  useBranchRun.setState({ phase: "cloning", sha, rootDir: s.rootDir, dir: undefined, script: undefined, url: undefined, line: "making a copy of the commit", error: undefined, runId: undefined });
+  useBranchRun.setState({ phase: "cloning", sha, rootDir: s.rootDir, dir: undefined, script: undefined, url: undefined, line: "making a copy of the commit", error: undefined, runId: undefined, base: !!opts.base });
   try {
     const { dir } = await post<{ dir: string }>("/api/git/run-branch", { path: s.rootDir, sha });
     if (!live()) return void post("/api/git/run-branch/remove", { dir }).catch(() => {});
@@ -146,6 +153,6 @@ export async function stopBranchRun(): Promise<void> {
   const { dir } = useBranchRun.getState();
   generation++;
   follower?.abort();
-  useBranchRun.setState({ phase: undefined, sha: undefined, rootDir: undefined, dir: undefined, script: undefined, url: undefined, line: undefined, error: undefined, runId: undefined });
+  useBranchRun.setState({ phase: undefined, sha: undefined, rootDir: undefined, dir: undefined, script: undefined, url: undefined, line: undefined, error: undefined, runId: undefined, base: undefined });
   if (dir) await post("/api/git/run-branch/remove", { dir }).catch(() => {});
 }

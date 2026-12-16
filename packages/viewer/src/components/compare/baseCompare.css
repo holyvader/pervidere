@@ -1,0 +1,202 @@
+/* Compare with master, in place (components/compare/BaseCompare.tsx). Colours: diff.added /
+   diff.changed / diff.removed (the diagram palette's) and diff.base (the themes editor's "Base branch"). */
+
+.rae-base-letter {
+  --d: var(--chakra-colors-diff-changed-solid);
+  --d-bg: var(--chakra-colors-diff-changed-subtle);
+  --d-fg: var(--chakra-colors-diff-changed-fg);
+  all: unset;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font: 700 10px/1 var(--chakra-fonts-mono);
+  color: var(--d-fg);
+  background: var(--d-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--d) 55%, transparent);
+}
+.rae-base-letter[data-change="added"] {
+  --d: var(--chakra-colors-diff-added-solid);
+  --d-bg: var(--chakra-colors-diff-added-subtle);
+  --d-fg: var(--chakra-colors-diff-added-fg);
+}
+button.rae-base-letter { cursor: pointer; pointer-events: auto; }
+button.rae-base-letter:hover, button.rae-base-letter[aria-pressed="true"] { color: var(--chakra-colors-bg); background: var(--d); }
+button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid, var(--d)); outline-offset: 1px; }
+.rae-base-letter--row { width: 18px; height: 18px; font-size: 11px; }
+/* a card's corner, where a comparison's letter would be (it never has both) */
+.rae-base-letter--card { position: absolute; top: -8px; left: -8px; z-index: 2; }
+.rae-base-letter--inline { margin-left: 6px; align-self: center; }
+
+.rae-base-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  height: 18px;
+  border-radius: 9px;
+  font-size: calc(11px * var(--rae-text-scale, 1));
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--chakra-colors-diff-base-fg);
+  background: var(--chakra-colors-diff-base-subtle);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chakra-colors-diff-base-solid) 45%, transparent);
+}
+.rae-base-chip code { font: 500 calc(10.5px * var(--rae-text-scale, 1)) / 1 var(--chakra-fonts-mono); opacity: 0.8; }
+
+.rae-base-stat { font: 600 calc(11px * var(--rae-text-scale, 1)) / 1 var(--chakra-fonts-mono); white-space: nowrap; }
+[data-sign="+"] { --s: var(--chakra-colors-diff-added-fg); --s-bg: var(--chakra-colors-diff-added-subtle); }
+[data-sign="-"] { --s: var(--chakra-colors-diff-removed-fg); --s-bg: var(--chakra-colors-diff-removed-subtle); }
+[data-sign="~"] { --s: var(--chakra-colors-diff-changed-fg); --s-bg: var(--chakra-colors-diff-changed-subtle); }
+.rae-base-stat [data-sign], .rae-base-callstrip__counts [data-sign] { color: var(--s); }
+
+.rae-base-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rae-base-head .rae-base-letter--inline { margin-left: 0; }
+.rae-base-head__name { font: 600 calc(12.5px * var(--rae-text-scale, 1)) / 1.3 var(--chakra-fonts-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rae-base-gap { flex: 1; }
+
+.rae-base-rows { display: flex; flex-direction: column; gap: 6px; }
+.rae-base-group { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: start; }
+.rae-base-group__name { font-size: calc(11px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); line-height: 20px; }
+.rae-base-group__rows { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rae-base-row { display: grid; grid-template-columns: 9px minmax(0, 1fr); align-items: baseline; gap: 0 6px; padding: 1px 6px; border-radius: 4px; background: var(--s-bg); min-width: 0; }
+.rae-base-row__sign { font: 700 calc(11.5px * var(--rae-text-scale, 1)) / 18px var(--chakra-fonts-mono); color: var(--s); width: 9px; flex-shrink: 0; }
+.rae-base-row__text { font: calc(11.5px * var(--rae-text-scale, 1)) / 18px var(--chakra-fonts-mono); color: var(--chakra-colors-fg); overflow-wrap: anywhere; }
+.rae-base-row[data-sign="-"] .rae-base-row__text { text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--s) 70%, transparent); color: var(--chakra-colors-fg-muted); }
+.rae-base-row__was { grid-column: 2; font-size: calc(11px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.rae-base-row__was code { font-family: var(--chakra-fonts-mono); text-decoration: line-through; }
+.rae-base-rows--inline .rae-base-row { display: flex; flex-wrap: wrap; }
+.rae-base-row__was--inline { grid-column: auto; }
+.rae-base-rows--inline { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; }
+.rae-base-rows--inline .rae-base-group { display: flex; gap: 6px; align-items: baseline; }
+.rae-base-rows--inline .rae-base-group__rows { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+.rae-base-note { margin: 0; font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+
+.rae-base-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.rae-base-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: calc(11.5px * var(--rae-text-scale, 1));
+  color: var(--chakra-colors-fg);
+  box-shadow: inset 0 0 0 1px var(--chakra-colors-border);
+  white-space: nowrap;
+}
+.rae-base-btn:hover { background: var(--chakra-colors-bg-muted); }
+.rae-base-btn:focus-visible, .rae-base-icon:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid, currentColor); outline-offset: 1px; }
+.rae-base-icon { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
+.rae-base-icon:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.rae-base-step { display: inline-flex; align-items: center; gap: 2px; }
+.rae-base-step__at { font: calc(11px * var(--rae-text-scale, 1)) / 1 var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); min-width: 34px; text-align: center; }
+
+/* the diagram's popover */
+.rae-base-pop {
+  position: fixed;
+  z-index: 30;
+  width: 420px;
+  max-width: calc(100vw - 16px);
+  max-height: min(60vh, 460px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--chakra-colors-border);
+  border-top: 2px solid var(--chakra-colors-diff-base-solid);
+  background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg));
+  box-shadow: var(--chakra-shadows-popover, 0 8px 30px rgba(0, 0, 0, 0.3));
+  color: var(--chakra-colors-fg);
+  font-family: var(--chakra-fonts-body);
+}
+
+/* the render tree's strip, under its row */
+.rae-base-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 10px 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border-left: 2px solid var(--chakra-colors-diff-base-solid);
+  background: color-mix(in oklab, var(--chakra-colors-diff-base-subtle) 45%, var(--chakra-colors-panel-bg, var(--chakra-colors-bg)));
+  cursor: default;
+  max-width: 620px;
+  position: sticky;
+  left: 0;
+}
+
+/* the details' section */
+.rae-base-section { display: flex; flex-direction: column; gap: 8px; }
+
+/* the call tree: a strip over the lines, the base's lines struck, changed lines tinted */
+.rae-base-callstrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--chakra-colors-border-muted);
+  background: color-mix(in oklab, var(--chakra-colors-diff-base-subtle) 45%, var(--chakra-colors-panel-bg, var(--chakra-colors-bg)));
+  font-size: calc(11.5px * var(--rae-text-scale, 1));
+}
+.rae-base-callstrip .rae-base-letter--inline { margin-left: 0; }
+.rae-calls__row[data-base] { background: var(--s-bg); box-shadow: inset 2px 0 0 var(--s); }
+.rae-calls__row[data-base="~"] { --s: var(--chakra-colors-diff-added-fg); --s-bg: var(--chakra-colors-diff-added-subtle); }
+.rae-calls__row.rae-base-was { --s: var(--chakra-colors-diff-removed-fg); --s-bg: var(--chakra-colors-diff-removed-subtle); background: var(--s-bg); box-shadow: inset 2px 0 0 var(--s); }
+.rae-base-was .rae-calls__src > :not(.rae-calls__indent) { text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--s) 70%, transparent); opacity: 0.8; }
+.rae-base-was__sign { font: 700 calc(11.5px * var(--rae-text-scale, 1)) / 1 var(--chakra-fonts-mono); color: var(--s); margin-right: 6px; text-decoration: none; }
+
+/* Code: the base's lines in a peek under the change */
+.rae-base-peek { position: sticky; left: 8px; box-sizing: border-box; margin: 4px 14px 6px 8px; border: 1px solid var(--chakra-colors-border); border-top: 2px solid var(--chakra-colors-diff-base-solid); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; font-family: var(--chakra-fonts-body); }
+.rae-base-peek__bar { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12px * var(--rae-text-scale, 1)); }
+.rae-base-peek__bar b { font-family: var(--chakra-fonts-mono); }
+.rae-base-peek__code { padding: 4px 0; background: var(--chakra-colors-syntax-bg); font-family: var(--chakra-fonts-mono); max-height: 22em; overflow: auto; }
+.rae-base-peek__line { display: flex; white-space: pre; font-size: calc(12px * var(--rae-text-scale, 1)); line-height: 1.55; }
+.rae-base-peek__line[data-sign] { background: var(--s-bg); }
+.rae-base-peek__no { width: 4ch; padding-right: 1ch; text-align: right; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); user-select: none; }
+.rae-base-peek__sign { width: 2ch; flex-shrink: 0; color: var(--s); font-weight: 700; user-select: none; }
+.rae-base-peek__text { color: var(--chakra-colors-fg); }
+.rae-base-peek__line[data-sign="-"] .rae-base-peek__text { color: var(--chakra-colors-fg-muted); }
+
+/* Live preview: master beside this branch (without it, the wrappers are no boxes at all) */
+.rae-base-preview:not([data-side]), .rae-base-preview:not([data-side]) > .rae-base-preview__pane { display: contents; }
+.rae-base-preview[data-side] { position: absolute; inset: 0; z-index: 5; display: flex; background: var(--chakra-colors-canvas-bg); }
+/* each pane holds a whole Live preview (a .rae-view fills its box) */
+.rae-base-preview[data-side] > .rae-base-preview__pane { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; }
+.rae-base-preview__pane--base { display: flex; flex-direction: column; border-left: 2px solid var(--chakra-colors-diff-base-solid); }
+.rae-base-preview__pane--base .rae-rtree__tab { color: var(--chakra-colors-diff-base-fg); }
+.rae-base-preview__body { flex: 1; min-height: 0; position: relative; }
+.rae-base-preview__card { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; text-align: center; }
+.rae-base-preview__card p { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.rae-base-preview__line { font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the details: the header's chip, the section (outlined a moment when asked for) */
+.rae-base-hchip {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px 0 2px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: calc(11px * var(--rae-text-scale, 1));
+  font-weight: 500;
+  color: var(--chakra-colors-diff-base-fg);
+  background: var(--chakra-colors-diff-base-subtle);
+}
+.rae-base-hchip:hover { box-shadow: inset 0 0 0 1px var(--chakra-colors-diff-base-solid); }
+.rae-base-hchip:focus-visible { outline: 2px solid var(--chakra-colors-diff-base-solid); outline-offset: 1px; }
+.rae-base-dsection { border-left: 2px solid var(--chakra-colors-diff-base-solid); }
+.rae-base-dsection[data-asked] { animation: rae-base-flash 1.2s ease-out 1; }
+@keyframes rae-base-flash { from { background: var(--chakra-colors-diff-base-subtle); } to { background: transparent; } }

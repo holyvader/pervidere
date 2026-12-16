@@ -58,6 +58,8 @@ export interface ThemeColors {
   issueMention?: string;
   /** @mentions of you, the "Mentions you" chip and the comments that mention you. */
   issueMentionYou?: string;
+  /** Optional too: the base branch (master) when comparing a change with it in place (chip, header). */
+  diffBase?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
@@ -66,7 +68,11 @@ export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "can
 export const ISSUE_COLOR_KEYS = ["issueLink", "issueHeader", "issueStatus", "issueDone", "issueActive", "issueUrgent", "issueTodo", "issueMention", "issueMentionYou"] as const satisfies readonly (keyof ThemeColors)[];
 export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
 
-export type ThemeColorGroup = "Interface" | "Code" | "Issue trackers";
+/** Every optional seed: the issue trackers' and the Changes group's (a theme without one keeps the default). */
+export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase"] as const satisfies readonly (keyof ThemeColors)[];
+export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
+
+export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Issue trackers";
 
 /** What each seed is called in the theme editor, in three groups. */
 export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
@@ -82,6 +88,7 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "string", label: "Strings & numbers", group: "Code" },
   { key: "punctuation", label: "Punctuation", group: "Code" },
   { key: "comment", label: "Comments", group: "Code" },
+  { key: "diffBase", label: "Base branch (master)", group: "Changes" },
   { key: "issueLink", label: "Link badges", group: "Issue trackers" },
   { key: "issueHeader", label: "Ticket header", group: "Issue trackers" },
   { key: "issueStatus", label: "Status badge", group: "Issue trackers" },
@@ -113,6 +120,11 @@ export function issueDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact">
   };
 }
 
+/** What every optional seed looks like when a theme doesn't set it. */
+export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact">): Record<OptionalColorKey, string> {
+  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0" };
+}
+
 /** `issueDone` → `done`: the token group (`issue.done.fg` …) a seed writes. */
 const ISSUE_TOKEN: Record<IssueColorKey, string> = { issueLink: "link", issueHeader: "header", issueStatus: "status", issueDone: "done", issueActive: "active", issueUrgent: "urgent", issueTodo: "todo", issueMention: "mention", issueMentionYou: "you" };
 
@@ -136,6 +148,11 @@ export function issueTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     out[`issue.${name}.fg`] = ensureContrast(seed, c.background, 4.5, c.text);
     out[`issue.${name}.subtle`] = mix(c.background, seed, dark ? 0.2 : 0.12);
     out[`issue.${name}.muted`] = mix(c.background, seed, dark ? 0.38 : 0.3);
+  }
+  if (c.diffBase) {
+    out["diff.base.solid"] = c.diffBase;
+    out["diff.base.fg"] = ensureContrast(c.diffBase, c.background, 4.5, c.text);
+    out["diff.base.subtle"] = mix(c.background, c.diffBase, dark ? 0.2 : 0.12);
   }
   return out;
 }
@@ -349,7 +366,7 @@ export function toAppTheme(v: unknown, id?: string): AppTheme | undefined {
     if (!isString(value) || !isHex(value)) return undefined;
     out[k] = normalizeHex(value);
   }
-  for (const k of ISSUE_COLOR_KEYS) {
+  for (const k of OPTIONAL_COLOR_KEYS) {
     const value = colors[k];
     if (isString(value) && isHex(value)) out[k] = normalizeHex(value);
   }
@@ -472,7 +489,7 @@ export function parseThemeFile(text: string): { theme: AppTheme; filled: string[
   const filled = THEME_COLOR_KEYS.filter((k) => !solidHex(given[k]));
   const colors = Object.fromEntries(THEME_COLOR_KEYS.map((k) => [k, solidHex(given[k]) ?? base[k]])) as unknown as ThemeColors;
   // issue colours are optional: kept when given, left to the defaults when not
-  for (const k of ISSUE_COLOR_KEYS) {
+  for (const k of OPTIONAL_COLOR_KEYS) {
     const hex = solidHex(given[k]);
     if (hex) colors[k] = hex;
   }

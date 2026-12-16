@@ -23,6 +23,8 @@ import { pinEntry, usesMenuEntries, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { pinsOf } from "../../lib/treeTabs.ts";
 import { StartTabs } from "./StartTabs.tsx";
+import { BaseLetter, BaseStrip } from "../compare/BaseCompare.tsx";
+import { useBaseCompare } from "../../lib/baseCompare.ts";
 import { ViewStrip } from "./ViewStrip.tsx";
 import "./views.css";
 import { StatusIcon, StatusKeys, StatusSlot, ToolIcon } from "../StatusBar.tsx";
@@ -127,6 +129,7 @@ export function RenderTreeView() {
   const canBack = useExplorer((s) => s.stackPast.length > 0);
   const canForward = useExplorer((s) => s.stackFuture.length > 0);
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
+  const baseOpen = useBaseCompare((s) => (s.open?.where === "tree" ? s.open : undefined));
   const diffOverlay = useExplorer((s) => s.diffOverlay);
   const focus = useExplorer((s) => s.viewFocus);
   // Follow Claude: rows of its last edit's elements tinted for a moment (up to TREE_MAX, none in a
@@ -405,6 +408,8 @@ export function RenderTreeView() {
   };
   // a render count shows once per element (at its first row): it's the element's, not a place's
   const rendersShown = new Set<string>();
+  // compare with master (lib/baseCompare.ts): the strip under the row it opened from (else the element's first row)
+  const baseRow = baseOpen ? ((baseOpen.row && rows.some((r) => r.key === baseOpen.row) ? baseOpen.row : undefined) ?? rows.find((r) => r.kind === "el" && r.node.id === baseOpen.id)?.key) : undefined;
   const guides = (depth: number) => Array.from({ length: depth }, (_, i) => <span key={i} className="rae-rtree__guide" style={{ left: 16 + i * 18 }} aria-hidden />);
 
   return (
@@ -520,8 +525,8 @@ export function RenderTreeView() {
             const badges = snapshot && index ? badgesOf(snapshot, index, r.node.id, filter) : [];
             const uses = (["function", "type", "hook"] as const).map((k) => ({ k, ids: badges.filter((x) => x.kind === k).map((x) => x.id) })).filter((u) => u.ids.length);
             return (
+              <Fragment key={r.key}>
               <div
-                key={r.key}
                 role="treeitem"
                 aria-level={r.key.split(".").length}
                 aria-expanded={r.branch ? isOpen : undefined}
@@ -647,9 +652,12 @@ export function RenderTreeView() {
                     ))}
                   </span>
                 )}
+                {!change && <BaseLetter id={r.node.id} where="tree" row={r.key} />}
                 </span>
                 {el && <CodeActions id={el.id} />}
               </div>
+              {baseRow === r.key && <BaseStrip id={r.node.id} indent={8 + (r.depth + 1) * 18} />}
+              </Fragment>
             );
           })}
         </div>

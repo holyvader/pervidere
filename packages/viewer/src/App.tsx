@@ -32,6 +32,8 @@ import { viewByKey } from "./lib/views.tsx";
 import { ViewFind } from "./components/views/ViewFind.tsx";
 import { startWatching } from "./lib/watch.ts";
 import { startGitStatus } from "./lib/gitStatus.ts";
+import { startBaseCompare, toggleBaseCompare } from "./lib/baseCompare.ts";
+import { BaseCompareHost } from "./components/compare/BaseCompare.tsx";
 import { beforeLoad, flipWorkspace, homeSnapshot, isAway, LAST_SNAPSHOT_KEY, markHomeStale, parkedSnapshot, useWorkspace } from "./lib/workspace.ts";
 import { acceptBackground, followReturnRead, isLive, keptSnapshots, nextProject, switchTo, useOpenProjects } from "./lib/openProjects.ts";
 import { watchAway } from "./lib/awayCleanup.ts";
@@ -182,6 +184,7 @@ export function App() {
   useEffect(() => startWatching(), []);
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
   useEffect(() => startGitStatus(), []);
+  useEffect(() => startBaseCompare(), []);
   // a closed comparison's exported commits and its Run this branch go with it (lib/awayCleanup.ts)
   useEffect(
     () =>
@@ -288,6 +291,11 @@ export function App() {
           e.preventDefault();
           return;
         }
+      }
+      // ⌥⇧D: compare the element shown with master, in the view you're in (lib/baseCompare.ts)
+      if (e.code === "KeyD" && e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && useExplorer.getState().snapshot) {
+        if (toggleBaseCompare()) e.preventDefault();
+        return;
       }
       // ⌘J shows and hides the bottom panel (VS Code's)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j" && !e.shiftKey && !e.altKey) {
@@ -488,6 +496,7 @@ export function App() {
       </ErrorBoundary>
       <ImpactModal />
       <ElementMenuHost />
+      <BaseCompareHost />
       <MenuHost />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />

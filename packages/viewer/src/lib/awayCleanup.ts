@@ -39,8 +39,9 @@ export function watchAway(current: () => Snapshot | undefined, kept: () => (Snap
         if (shas.length) void fetch("/api/git/trees/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shas }) }).catch(() => {});
       }, SETTLE_MS);
     }
-    const { sha, rootDir } = useBranchRun.getState();
-    if (sha && !open.some((s) => !!s && s.rootDir === rootDir && runnableSha(s) === sha)) void stopBranchRun();
+    // (master running beside this branch in Live preview isn't a comparison's: lib/baseCompare.ts stops it)
+    const { sha, rootDir, base } = useBranchRun.getState();
+    if (sha && !base && !open.some((s) => !!s && s.rootDir === rootDir && runnableSha(s) === sha)) void stopBranchRun();
   };
   const unsubscribe = subscribe(() => {
     clearTimeout(timer);

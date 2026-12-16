@@ -53,3 +53,5 @@ createRoot(document.getElementById("root")!).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+// (tests: compare with master, lib/baseCompare.ts)
+if (import.meta.env.DEV) void import("./lib/baseCompare.ts").then((m) => ((window as unknown as Record<string, unknown>).__raeBase = { state: m.useBaseCompare, toggle: m.toggleBaseCompare, shown: m.shownElement }));

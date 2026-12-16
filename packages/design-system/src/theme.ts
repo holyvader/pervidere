@@ -143,6 +143,8 @@ const config = defineConfig({
           added: { solid: paperTokens.diff.added, subtle: v(ok(0.95, 0.04, 150), ok(0.3, 0.06, 150)), fg: v(ok(0.45, 0.13, 150), ok(0.84, 0.13, 150)) },
           changed: { solid: paperTokens.diff.changed, subtle: v(ok(0.96, 0.05, 85), ok(0.32, 0.06, 80)), fg: v(ok(0.5, 0.12, 70), ok(0.86, 0.12, 85)) },
           removed: { solid: paperTokens.diff.removed, subtle: v(ok(0.95, 0.03, 25), ok(0.3, 0.06, 25)), fg: v(ok(0.5, 0.17, 25), ok(0.82, 0.12, 25)) },
+          // The base branch (master) when comparing one change with it in place: chip, column header.
+          base: { solid: v(ok(0.55, 0.15, 295), ok(0.74, 0.12, 295)), subtle: v(ok(0.95, 0.03, 295), ok(0.3, 0.05, 295)), fg: v(ok(0.45, 0.15, 295), ok(0.84, 0.09, 295)) },
         },
         // Edge stroke, edge label, filter dot and details badge all use these.
         relation: {

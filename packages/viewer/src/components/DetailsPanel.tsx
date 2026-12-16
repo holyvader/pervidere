@@ -36,6 +36,7 @@ import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
 import { openMenu } from "./menus/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
 import { elementMenu, groups } from "./menus/elementMenu.tsx";
+import { BaseDetailsSection, BaseHeaderChip } from "./compare/BaseCompare.tsx";
 
 /**
  * Details of the selected element. Shares its visual language with the canvas and the node
@@ -176,6 +177,7 @@ export function DetailsPanel() {
               &apos;{d}&apos;
             </TagChip>
           ))}
+          <BaseHeaderChip id={node.id} />
         </Wrap>
 
         <Flex mt="2.5" align="center" gap="2" minW="0">
@@ -258,6 +260,8 @@ export function DetailsPanel() {
         </Flex>
         )}
       </PanelHeader>
+
+      <BaseDetailsSection id={node.id} />
 
       {node.next?.cache && (
         <Section title="Cache">

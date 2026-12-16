@@ -12,10 +12,10 @@ import {
   getAppTheme,
   flushThemeEdits,
   isDark,
-  issueDefaults,
-  type IssueColorKey,
+  optionalDefaults,
+  type OptionalColorKey,
   type ThemeColors,
-  ISSUE_COLOR_KEYS,
+  OPTIONAL_COLOR_KEYS,
   TagChip,
   parseThemeFile,
   saveCustomTheme,
@@ -364,7 +364,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
       </Flex>
       <Flex gap="6" align="flex-start" wrap="wrap">
         <Box flex="1 1 250px" minW="0">
-          {(["Interface", "Code", "Issue trackers"] as const).map((group) => (
+          {(["Interface", "Code", "Changes", "Issue trackers"] as const).map((group) => (
             <Box key={group} mt="2">
               <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
                 {group}
@@ -374,10 +374,15 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
                   Jira, Linear and other plugin ticket views. Unset colours keep the default look.
                 </Text>
               )}
+              {group === "Changes" && (
+                <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
+                  Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.
+                </Text>
+              )}
               {THEME_COLOR_FIELDS.filter((f) => f.group === group).map((f) => {
-                const issue = (ISSUE_COLOR_KEYS as readonly string[]).includes(f.key);
+                const issue = (OPTIONAL_COLOR_KEYS as readonly string[]).includes(f.key);
                 const set = theme.colors[f.key] !== undefined;
-                const value = theme.colors[f.key] ?? issueDefaults(theme)[f.key as IssueColorKey];
+                const value = theme.colors[f.key] ?? optionalDefaults(theme)[f.key as OptionalColorKey];
                 return (
                   <Flex key={f.key} align="center" gap="4" minH="34px">
                     <Text flex="1" minW="0">

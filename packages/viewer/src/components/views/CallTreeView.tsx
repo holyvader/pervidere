@@ -1,7 +1,7 @@
 import { ContextMenu, type MenuEntry, SegmentedControl } from "@rae/design-system";
 import { IconCollapseAll, IconExpandAll, IconFocus } from "@rae/design-system/icons";
 import type { GraphNode, Snapshot } from "@rae/schema";
-import { type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type CallRow, callersOf, callTree, signatureOf } from "../../graph/callTree.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
@@ -17,6 +17,9 @@ import { showDetails } from "./showDetails.ts";
 import { pinEntry, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import "./views.css";
+import { BaseCallsStrip, BaseLetter } from "../compare/BaseCompare.tsx";
+import { baseDelta, useBaseCompare } from "../../lib/baseCompare.ts";
+import type { DeltaRow } from "../../lib/baseDelta.ts";
 import { StatusKeys, StatusSlot, StatusText, ToolIcon } from "../StatusBar.tsx";
 
 /** Plain kinds are marked by the kind's icon, as everywhere else; the rest (method, query, HTTP…) keep a word. */
@@ -73,6 +76,14 @@ export function CallTreeView() {
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const diffOverlay = useExplorer((s) => s.diffOverlay);
   const [root, setRoot] = useState<string>();
+  // compare with master (lib/baseCompare.ts): its strip over the lines, the base's calls struck through
+  const baseOpen = useBaseCompare((s) => (s.open?.where === "calls" ? s.open.id : undefined));
+  useBaseCompare((s) => s.changes);
+  useEffect(() => void useBaseCompare.setState({ callsRoot: root }), [root]);
+  useEffect(() => {
+    if (baseOpen && baseOpen !== root && snapshot?.nodes[baseOpen]) setRoot(baseOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a comparison opens
+  }, [baseOpen]);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; entries: MenuEntry[]; title?: ReactNode }>();
   // JetBrains' Call Hierarchy toggle: what it calls (callees), or who calls / renders it (callers)
   const [direction, setDirection] = usePersistentState<"callees" | "callers">("rae.callsDirection", "callees");
@@ -206,6 +217,7 @@ export function CallTreeView() {
   if (!snapshot || !index) return null;
   const rootNode = root ? snapshot.nodes[root] : undefined;
   const tabs = <StartTabs snapshot={snapshot} pins={pins} active={activeTab} allLabel="Selection" />;
+  const baseCalls = rootNode && baseOpen === rootNode.id ? callsDelta(baseDelta(rootNode.id)?.rows) : undefined;
   if (!rootNode)
     return (
       <div className="rae-view rae-calls">
@@ -381,8 +393,10 @@ export function CallTreeView() {
           {nameEl(rootNode.id)}
           <span className="rae-calls__what">{isFile ? `· ${tree?.rows.filter((r) => r.kind === "el" && r.id !== rootNode.id).length ?? 0} of ${tree?.decls ?? 0} declarations call something` : dir === "callers" ? (byRender ? "is rendered by" : "is called by") : "calls"}</span>
         </span>
+          <BaseLetter id={rootNode.id} where="calls" />
       </div>
 
+      {baseOpen === rootNode.id && <BaseCallsStrip id={rootNode.id} />}
       <div className="rae-view__scroll">
         {dir === "callees" && (
         <div className="rae-rtree__list rae-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-rae-lang={editorLanguage(rootNode.filePath)}>
@@ -404,6 +418,7 @@ export function CallTreeView() {
               </span>
             </div>
           )}
+          {baseCalls?.gone.map((r, i) => <WasLine key={`gone${i}`} row={r} indent={1} />)}
           {codeLines(rows, isFile ? 0 : 1).map((line) => {
             if (line.close !== undefined) return <CloseBrace key={line.key} indent={line.close} />;
             const f = line.f!;
@@ -483,8 +498,11 @@ export function CallTreeView() {
               );
             if (row.kind === "lib") {
               const pkg = row.lib ? snapshot.nodes[row.lib] : undefined;
+              const libBase = !isFile && f.depth === 0 ? baseCalls?.byName.get(row.name.split(".").pop()!) : undefined;
               return (
-                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="rae-rtree__row rae-calls__row" title={`A library's ${row.via === "hook" ? "hook" : "function"}: not followed`}>
+                <Fragment key={f.key}>
+                {libBase?.sign === "~" && libBase.was && <WasLine row={{ ...libBase, text: libBase.was }} indent={indent} />}
+                <div role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="rae-rtree__row rae-calls__row" data-base={libBase?.sign} title={`A library's ${row.via === "hook" ? "hook" : "function"}: not followed`}>
                   {lineNo(row.owner, row.line)}
                   {fold}
                   {src(
@@ -495,6 +513,7 @@ export function CallTreeView() {
                     pkg?.name ?? "a library",
                   )}
                 </div>
+                </Fragment>
               );
             }
             if (row.kind === "invalidates")
@@ -536,9 +555,11 @@ export function CallTreeView() {
             // a file's declaration (the tree's first level): written as it is declared
             const decl = isFile && f.depth === 0 && row.id !== rootNode.id;
             const note = row.id === rootNode.id ? undefined : [decl ? undefined : file, query?.key ? `query ${keyText(query.key)}` : mutation ? "mutation" : undefined, row.via === "action" || n?.kind === "serverAction" ? "server action" : undefined].filter(Boolean).join(" · ");
+            const baseRow = !isFile && f.depth === 0 && n ? baseCalls?.byName.get(row.member ?? n.name) : undefined;
             return (
+              <Fragment key={f.key}>
+              {baseRow?.sign === "~" && baseRow.was && <WasLine row={{ ...baseRow, text: baseRow.was }} indent={indent} />}
               <div
-                key={f.key}
                 role="treeitem"
                 aria-level={f.depth + 1}
                 aria-expanded={f.branch ? isOpen : undefined}
@@ -546,6 +567,7 @@ export function CallTreeView() {
                 tabIndex={0}
                 className="rae-rtree__row rae-calls__row"
                 data-change={change}
+                data-base={baseRow?.sign}
                 title={`${n ? signatureText(n, row.member) : ""}${n?.filePath ?? row.id} · double-click or ⌥↵: start here`}
                 onClick={() => showDetails(row.id)}
                 onDoubleClick={() => setRoot(row.id)}
@@ -576,10 +598,12 @@ export function CallTreeView() {
                         {CHANGE_LETTER[change]}
                       </span>
                     )}
+                    {!change && row.id !== rootNode.id && <BaseLetter id={row.id} where="calls" />}
                   </>,
                   note || undefined,
                 )}
               </div>
+              </Fragment>
             );
           })}
           {rows.length > 0 && !isFile && <CloseBrace indent={0} />}
@@ -711,4 +735,29 @@ function signatureText(owner: GraphNode, member?: string): string {
     return `${p.name}${p.optional ? "?" : ""}${type ? `: ${type}` : ""}`;
   });
   return `${member ?? displayName(owner)}(${params.join(", ")})${fn.returnType ? `: ${fn.returnType}` : ""}\n`;
+}
+
+/** The comparison's calls and hooks: by name (new and changed ones, on their lines), and the ones gone. */
+function callsDelta(rows: DeltaRow[] | undefined): { byName: Map<string, DeltaRow>; gone: DeltaRow[] } | undefined {
+  if (!rows) return undefined;
+  const calls = rows.filter((r) => r.group === "Calls" || r.group === "Hooks");
+  return { byName: new Map(calls.filter((r) => r.sign !== "-").map((r) => [r.name, r])), gone: calls.filter((r) => r.sign === "-") };
+}
+
+/** A line the base had: struck through, in the removed colour (a call gone, or a call as it was). */
+function WasLine({ row, indent }: { row: DeltaRow; indent: number }) {
+  return (
+    <div className="rae-calls__row rae-base-was" role="presentation" title={`On the base branch: ${row.text}`}>
+      <span className="rae-calls__ln" />
+      <span className="rae-calls__fold" />
+      <span className="rae-calls__src">
+        <IndentGuides depth={indent} />
+        <span className="rae-base-was__sign" aria-label="removed">
+          −
+        </span>
+        <Tok k="fn">{row.text}</Tok>
+        <Tok k="punct">;</Tok>
+      </span>
+    </div>
+  );
 }

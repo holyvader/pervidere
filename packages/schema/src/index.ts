@@ -907,6 +907,8 @@ export interface GitCommit {
   commitDate: string;
   subject: string;
   refs?: GitRefLabel[];
+  /** In a followed file's history: the file's (project-relative) name in this commit, when it differs (before a rename). */
+  path?: string;
 }
 
 /** GET /api/git/log */

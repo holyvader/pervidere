@@ -606,6 +606,86 @@ try {
   writeFileSync(fx.worldFile, worldWas);
   check((await page.locator(".rae-gitlog__row[data-sha]").count()) > 5, "F9.5 the log keeps working");
 
+  // ── F10 file and folder history ──
+  await setF({ refs: ["refs/heads/feat/login"] });
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  await page.keyboard.press("Escape");
+  if (await page.locator(".rae-bpanel[data-maximized]").count()) await page.getByRole("button", { name: /^Restore the panel/ }).click();
+  const srcDir = page.locator('[role=treeitem][data-id="dir:src"]').first();
+  await srcDir.waitFor({ timeout: 10000 });
+  const appRow = page.locator('[role=treeitem][data-id$="src/App.tsx"]').first();
+  if (!(await appRow.count())) await srcDir.click();
+  await appRow.waitFor({ timeout: 5000 });
+  await appRow.click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Show history/ }).first().click();
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.file === "src/App.tsx" && !(window as any).__raeGitLog.getState().pageLoading, null, { timeout: 10000 });
+  const appLog = gitIn("log", "--follow", "--topo-order", "--format=%H", "--branches", "--remotes", "--tags", "HEAD", "--", "src/App.tsx").split("\n");
+  const appRows = await gl<string[]>("s.commits.map((c) => c.sha)");
+  check((await page.locator(".rae-gitlog__chips [data-chip]").allInnerTexts()).some((t) => t.includes("History of src/App.tsx")), "F10.1 Show history in the Project tree opens the Git tab with the chip");
+  check(appRows.join() === appLog.join(), `F10.1 the rows equal git log --follow (${appRows.length} / ${appLog.length})`);
+  // F10.6 clearing the chip brings back the filters from before
+  await page.locator(".rae-gitlog__chips [data-chip]", { hasText: "History of" }).getByRole("button").first().click();
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.file === undefined);
+  check((await gl<string[]>("s.filters.refs")).join() === "refs/heads/feat/login", "F10.6 clearing the chip returns to the previous filters");
+  await setF({ refs: [] });
+
+  // F10.3 a folder (no --follow)
+  const compDir = page.locator('[role=treeitem][data-id="dir:src/components"]').first();
+  await compDir.waitFor({ timeout: 5000 });
+  await compDir.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Show history of this folder" }).click();
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.file === "src/components" && !(window as any).__raeGitLog.getState().pageLoading, null, { timeout: 10000 });
+  const compLog = gitIn("log", "--topo-order", "--format=%H", "--branches", "--remotes", "--tags", "HEAD", "--", "src/components").split("\n");
+  check(!(await gl<boolean>("s.filters.follow")) && (await gl<string[]>("s.commits.map((c) => c.sha)")).join() === compLog.join(), `F10.3 the folder's history lists every commit under it (${compLog.length})`);
+
+  // F10.5 the Code tab and the editor carry it too
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/codeEditor.ts" as string)).openCode({ file: "src/App.tsx", line: 1 }));
+  const codeTab = page.locator('[role="tab"].rae-rtree__tab', { hasText: "App.tsx" }).first();
+  await codeTab.waitFor({ timeout: 10000 });
+  await codeTab.click({ button: "right" });
+  check(has(await menuItems(), /^Show history$/), "F10.5 the Code tab's menu has Show history");
+  await page.locator(".cm-content").first().waitFor({ timeout: 10000 });
+  await page.locator(".cm-content").first().click({ button: "right", position: { x: 40, y: 8 } });
+  check(has(await menuItems(), /^Show history$/), "F10.5 the editor's menu has Show history");
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
+  await page.getByRole("button", { name: /^Maximize the panel/ }).click();
+
+  // F10.2 the renamed file: before the rename the old path's diff opens first
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/gitLog.ts" as string)).showHistory("src/new-name.ts"));
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.file === "src/new-name.ts" && !(window as any).__raeGitLog.getState().pageLoading, null, { timeout: 10000 });
+  const renamed = await gl<string[]>("s.commits.map((c) => c.sha)");
+  check(renamed.includes(fx.shas.A!) && renamed.includes(fx.shas.E!), "F10.2 the renamed file's history reaches before the rename");
+  await row(fx.shas.A!).click();
+  const oldDiff = page.locator('.rae-gitlog__diff[data-diff="src/old-name.ts"]');
+  await oldDiff.waitFor({ timeout: 10000 });
+  ok("F10.2 selecting the pre-rename commit opens the old path's diff");
+  await page.locator('[data-file="src/old-name.ts"]').first().click({ button: "right" });
+  check(has(await menuItems(), /^Show history of this file/), "F10.5 the commit's file row has Show history of this file");
+
+  // F10.4 a file never committed
+  writeFileSync(join(fx.root, "src/untracked.ts"), "export const x = 1;\n");
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/gitLog.ts" as string)).showHistory("src/untracked.ts"));
+  await page.getByText("No commits changed this file yet").first().waitFor({ timeout: 10000 });
+  ok("F10.4 an untracked file: No commits changed this file yet");
+  rmSync(join(fx.root, "src/untracked.ts"));
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/gitLog.ts" as string)).clearFilters());
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().filters.file && !(window as any).__raeGitLog.getState().pageLoading);
+
+  // Q5 the Compare list's branch rows: Show history in the Git log
+  await page.keyboard.press("Escape");
+  if (await page.locator(".rae-bpanel[data-maximized]").count()) await page.getByRole("button", { name: /^Restore the panel/ }).click();
+  await page.getByRole("button", { name: /^Compare$/ }).first().click();
+  const cmpRow = page.locator('.rae-git-branch[title^="feat/login"]').first();
+  await cmpRow.waitFor({ timeout: 10000 });
+  await cmpRow.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Show history in the Git log" }).click();
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.refs.join() === "refs/heads/feat/login", null, { timeout: 5000 });
+  ok("Q5 a Compare branch row's menu shows its history in the Git log");
+  await page.keyboard.press("Escape");
+  await setF({ refs: [] });
+  if (!(await page.locator(".rae-bpanel[data-maximized]").count())) await page.getByRole("button", { name: /^Maximize the panel/ }).click();
+
   // F4.8 the uncommitted row (after an edit; the Changes poll sees it on focus)
   const readme = join(fx.root, "README.md");
   const was = readFileSync(readme, "utf8");

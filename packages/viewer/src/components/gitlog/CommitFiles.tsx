@@ -26,7 +26,13 @@ export function CommitFiles({ sha, base, files, total, wide }: { sha: string; ba
   const historyOf = useGitLog((s) => s.filters.file);
   const dir = useGitLog((s) => s.dir);
   // a file history: that file's diff first (F10)
-  const [picked, setPicked] = useState<string | undefined>(() => (historyOf ? files.find((f) => f.path === historyOf || f.from === historyOf || f.path.startsWith(`${historyOf}/`))?.path : undefined));
+  // (before a rename the log names the file's old path in this commit)
+  const nameHere = useGitLog((s) => (s.index.has(sha) ? s.commits[s.index.get(sha)!]?.path : undefined));
+  const [picked, setPicked] = useState<string | undefined>(() => {
+    if (!historyOf) return undefined;
+    const names = [historyOf, ...(nameHere ? [nameHere] : [])];
+    return files.find((f) => names.includes(f.path) || (!!f.from && names.includes(f.from)) || f.path.startsWith(`${historyOf}/`))?.path;
+  });
   const rows = useMemo(() => fileRows(files, { flat, closed }), [files, flat, closed]);
   const [cursor, setCursor] = useState(0);
   const list = useRef<HTMLDivElement>(null);

@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
-import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
+import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconHistory, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
 import type { BranchIssue } from "@rae/schema/plugins";
 import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
 import { usePlugins } from "../../lib/plugins.ts";
@@ -13,6 +13,7 @@ import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
 import { baseBranchOf, branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
+import { showRefHistory } from "../../lib/gitLog.ts";
 import { openView, read, type View } from "../../lib/projects.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
@@ -616,7 +617,7 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
           <Text textStyle="panelLabel" color="fg.subtle" px="2.5" pt="1" pb="1.5">
             Your checkout
           </Text>
-          <BranchRow name={repo.branch ?? repo.head.slice(0, 7)} note={repo.dirty ? "its last commit" : "checked out"} onPick={() => pick({ base, head: "HEAD", against })} />
+          <BranchRow name={repo.branch ?? repo.head.slice(0, 7)} gitRef="HEAD" note={repo.dirty ? "its last commit" : "checked out"} onPick={() => pick({ base, head: "HEAD", against })} />
           <Text textStyle="panelLabel" color="fg.subtle" px="2.5" pt="3" pb="1.5">
             Branches
           </Text>
@@ -625,7 +626,7 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
             <Box key={g.label} role="group" aria-label={g.label}>
               <div className="rae-git-group">{g.label}</div>
               {g.rows.map(({ item: b, rest }) => (
-                <BranchRow key={b.ref} name={rest} author={b.author} note={b.subject} title={b.name} onPick={() => pick({ base, head: b.name, against })} />
+                <BranchRow key={b.ref} name={rest} gitRef={b.ref} author={b.author} note={b.subject} title={b.name} onPick={() => pick({ base, head: b.name, against })} />
               ))}
             </Box>
           ))}
@@ -645,7 +646,7 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
   );
 }
 
-function BranchRow({ name, author, note, title, onPick }: { name: string; author?: string; note?: string; title?: string; onPick: () => void }) {
+function BranchRow({ name, author, note, title, gitRef, onPick }: { name: string; author?: string; note?: string; title?: string; gitRef: string; onPick: () => void }) {
   return (
     <chakra.button
       type="button"
@@ -656,6 +657,7 @@ function BranchRow({ name, author, note, title, onPick }: { name: string; author
           e,
           [
             { type: "item", value: "compare", label: "Compare", onSelect: onPick },
+            { type: "item", value: "git-history", label: "Show history in the Git log", icon: <IconHistory size={14} />, onSelect: () => showRefHistory(gitRef, useExplorer.getState().snapshot?.rootDir) },
             { type: "separator" },
             { type: "item", value: "copy", label: "Copy branch name", onSelect: () => copyText(title ?? name, "the branch") },
           ],

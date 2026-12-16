@@ -137,9 +137,11 @@ export function repoPath(projectDir: string, repoRoot: string, file: string): st
 }
 
 /** `git log` arguments for a page (or a locate: `format` %H, no -z) of `q`, with `path` repo-relative. */
-export function logArgs(q: LogQuery, path: string | undefined, opts: { skip: number; max: number; locate?: boolean }): string[] {
+export function logArgs(q: LogQuery, path: string | undefined, opts: { skip: number; max: number; locate?: boolean; names?: boolean }): string[] {
   const args = ["log", ...LOG_PREFIX, "--topo-order"];
   if (opts.locate) args.push("--format=%H");
+  // a followed file's name in each commit (before a rename: the old one)
+  else if (opts.names) args.push("-z", "--format=%x01%H", "--name-only");
   else args.push("-z", FORMAT);
   if (opts.skip) args.push(`--skip=${opts.skip}`);
   args.push(`--max-count=${opts.max}`);
@@ -158,6 +160,17 @@ export function logArgs(q: LogQuery, path: string | undefined, opts: { skip: num
 }
 
 // ── parsing (pure) ────────────────────────────────────────────────────────────────────────────────
+
+/** `log --follow -z --format=%x01%H --name-only`: sha → the file's (repo-relative) name in that commit. */
+export function parseFollowNames(out: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const rec of out.split("\x01")) {
+    const [sha, rest] = [rec.slice(0, rec.indexOf("\0")), rec.slice(rec.indexOf("\0") + 1)];
+    const name = rest.replace(/^\n/, "").split("\0").find(Boolean);
+    if (/^[0-9a-f]{40,64}$/.test(sha) && name) map.set(sha, name);
+  }
+  return map;
+}
 
 /** `%D` with full names → labels; anything but heads / remotes / tags / HEAD is dropped. */
 export function parseDecorations(d: string): GitRefLabel[] {
@@ -385,7 +398,15 @@ export async function gitLog(path: string, q: LogQuery): Promise<GitLogPage | { 
       const run = (async (): Promise<GitLogPage> => {
         const out = await git(at.root, logArgs({ ...q, follow }, file, { skip: q.skip, max: q.limit + 1 }), file ? { GIT_LITERAL_PATHSPECS: "1" } : undefined, logTimeout);
         const list = parseLog(out);
-        return { commits: list.slice(0, q.limit), more: list.length > q.limit, fingerprint: fp, filtered };
+        const commits = list.slice(0, q.limit);
+        if (follow && file && commits.length) {
+          const names = parseFollowNames(await git(at.root, logArgs({ ...q, follow }, file, { skip: q.skip, max: q.limit, names: true }), { GIT_LITERAL_PATHSPECS: "1" }, logTimeout));
+          for (const c of commits) {
+            const name = names.get(c.sha);
+            if (name && name !== file) c.path = toProject({ path: name, status: "modified", additions: 0, deletions: 0 } as FileChange, at.root, at.dir).path;
+          }
+        }
+        return { commits, more: list.length > q.limit, fingerprint: fp, filtered };
       })();
       pages.set(key, run);
       run.catch(() => pages.delete(key));

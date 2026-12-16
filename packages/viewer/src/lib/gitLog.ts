@@ -331,6 +331,14 @@ export function showHistory(path: string, opts: { folder?: boolean; dir?: string
   showPanel("git");
 }
 
+/** A branch's history in the Git panel (the Compare list's branch rows, review Q5). */
+export function showRefHistory(ref: string, dir?: string) {
+  if (dir && get().dir !== dir) openGitLog(dir);
+  set({ before: undefined, branchRow: undefined });
+  setFilters({ refs: [ref], file: undefined, follow: false });
+  showPanel("git");
+}
+
 export const graphHidden = () => hidesGraph(get().filters) || get().filtered;
 
 // ── selection and details ────────────────────────────────────────────────────────────────────────

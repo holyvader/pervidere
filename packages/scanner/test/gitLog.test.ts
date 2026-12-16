@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve } from "@rae/schema";
 import { gitStats, readOnlyRefusal, resetGitPath } from "../src/git.ts";
-import { clearGitLogCache, dateParam, gitLogRequest, isLogRef, LOG_PREFIX, logArgs, parseDecorations, parseLog, parseLogQuery, parseTrack, repoPath, resolveCandidates, setLogTimeout } from "../src/gitLog.ts";
+import { clearGitLogCache, dateParam, gitLogRequest, isLogRef, LOG_PREFIX, logArgs, parseDecorations, parseFollowNames, parseLog, parseLogQuery, parseTrack, repoPath, resolveCandidates, setLogTimeout } from "../src/gitLog.ts";
 import { CLEAN_ENV, makeGitFixture } from "./gitFixture.ts";
 
 /* The Git panel's read API (spec F1, review A2–A7, A18–A20). */
@@ -42,6 +42,15 @@ describe("pure parts", () => {
     expect(dateParam("2026-02-30", false)).toBe(false);
     expect(dateParam("yesterday; rm -rf", false)).toBe(false);
   });
+  test("F10.2 follow names parse", () => {
+    const a = "a".repeat(40);
+    const b = "b".repeat(40);
+    expect([...parseFollowNames(`\x01${a}\0\nsrc/new name.ts\0\x01${b}\0\nsrc/old-name.ts\0`)]).toEqual([
+      [a, "src/new name.ts"],
+      [b, "src/old-name.ts"],
+    ]);
+    expect(parseFollowNames("").size).toBe(0);
+  });
   test("F1.8 a record with every odd character but NUL parses", () => {
     const odd = "Tab\there \"q\" <b>x</b> 🚀 Zoë\r\n|%x00";
     const out = `${"a".repeat(40)}\0${"b".repeat(40)} ${"c".repeat(40)}\0Zoë Ünïcode\0z@x\0d1\0d2\0HEAD -> refs/heads/m\0${odd}\0${"d".repeat(40)}\0\0A\0a@x\0d1\0d2\0\0\0`;
@@ -76,7 +85,7 @@ describe("pure parts", () => {
   });
   test("F1.14 / A23 every command the reads build passes the read-only guard", () => {
     const q = parseLogQuery(new URLSearchParams("author=a&file=x&follow=1")) as never;
-    for (const args of [logArgs(q, "x", { skip: 5, max: 10 }), logArgs(q, undefined, { skip: 0, max: 10, locate: true }), ["for-each-ref", "--count=2001", "refs/heads"], ["cat-file", "--batch-check=%(objectname)"], ["rev-parse", "--disambiguate=abcd"], ["show", "--format=", "-z", "--name-status", "x"], ["merge-base", "a", "b"], ["rev-list", "--ancestry-path", "a..b"], ["config", "--get", "user.name"], ["symbolic-ref", "-q", "HEAD"], ["status", "--porcelain"]]) {
+    for (const args of [logArgs(q, "x", { skip: 5, max: 10 }), logArgs(q, "x", { skip: 0, max: 10, names: true }), logArgs(q, undefined, { skip: 0, max: 10, locate: true }), ["for-each-ref", "--count=2001", "refs/heads"], ["cat-file", "--batch-check=%(objectname)"], ["rev-parse", "--disambiguate=abcd"], ["show", "--format=", "-z", "--name-status", "x"], ["merge-base", "a", "b"], ["rev-list", "--ancestry-path", "a..b"], ["config", "--get", "user.name"], ["symbolic-ref", "-q", "HEAD"], ["status", "--porcelain"]]) {
       expect([args[0], readOnlyRefusal(fx.root, args)]).toEqual([args[0], undefined]);
     }
     expect(LOG_PREFIX).toContain("--decorate-refs=HEAD");
@@ -146,6 +155,11 @@ describe("refs and log against the fixture", () => {
     expect((await shas({ since: "2026-01-03", until: "2026-01-05" })).sort()).toEqual(["C", "D", "M1", "O2"].sort());
     expect(await shas({ file: "src/App.tsx" })).toEqual(git(fx.root, "log", "--topo-order", "--format=%H", "--branches", "--remotes", "--tags", "HEAD", "--", "src/App.tsx").split("\n").map(name));
     expect(await shas({ file: "src/new-name.ts", follow: "1" })).toEqual(["E", "A"]);
+    // F10.2 before the rename each commit names the file's old path
+    expect((await log({ file: "src/new-name.ts", follow: "1" })).commits.map((c) => [name(c.sha), c.path])).toEqual([
+      ["E", undefined],
+      ["A", "src/old-name.ts"],
+    ]);
     expect(await shas({ file: "src/new-name.ts" })).toEqual(["E"]);
     for (const k of ["author=x", "grep=x", "since=2026-01-01", "until=2026-01-30", "file=README.md"]) {
       const [kk, v] = k.split("=");

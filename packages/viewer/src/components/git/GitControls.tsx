@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
-import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconHistory, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
+import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
 import type { BranchIssue } from "@rae/schema/plugins";
 import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
 import { usePlugins } from "../../lib/plugins.ts";
@@ -13,7 +13,6 @@ import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
 import { baseBranchOf, branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
-import { showRefHistory } from "../../lib/gitLog.ts";
 import { openView, read, type View } from "../../lib/projects.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
@@ -21,6 +20,7 @@ import "./git.css";
 import { isComparison } from "../../lib/diff.ts";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
+import { compareBranchMenu } from "./compareMenus.tsx";
 
 /*
  * Git, in the top bar after the project's name (the open dialog has none of it):
@@ -652,18 +652,7 @@ function BranchRow({ name, author, note, title, gitRef, onPick }: { name: string
       type="button"
       className="rae-git-branch"
       onClick={onPick}
-      onContextMenu={(e) =>
-        openMenu(
-          e,
-          [
-            { type: "item", value: "compare", label: "Compare", onSelect: onPick },
-            { type: "item", value: "git-history", label: "Show history in the Git log", icon: <IconHistory size={14} />, onSelect: () => showRefHistory(gitRef, useExplorer.getState().snapshot?.rootDir) },
-            { type: "separator" },
-            { type: "item", value: "copy", label: "Copy branch name", onSelect: () => copyText(title ?? name, "the branch") },
-          ],
-          name,
-        )
-      }
+      onContextMenu={(e) => openMenu(e, compareBranchMenu({ name, title, gitRef, onPick }), name)}
       title={title ? `${title}${note ? `: ${author ? `${author} · ` : ""}${note}` : ""}` : note}>
       <span className="rae-git-branch__name">{name}</span>
       {(note || author) && (

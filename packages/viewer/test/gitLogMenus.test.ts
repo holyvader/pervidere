@@ -298,3 +298,44 @@ describe("the error state, Path completions and custom dates (code review B3, N3
     expect(find(m, "clear-date")).toMatchObject({ disabled: false });
   });
 });
+
+describe("the diff row and the Compare list (impl review N3)", () => {
+  // a diff row as the Commit pane draws it: data-a / data-b line numbers, the code cell, its section's fold button
+  const row = (a?: number, b?: number, fold = true) => {
+    let clicked = 0;
+    const button = { click: () => clicked++ };
+    const el = {
+      dataset: { ...(a ? { a: String(a) } : {}), ...(b ? { b: String(b) } : {}) },
+      querySelector: (sel: string) => (sel === ".rae-cdiff__code" ? { textContent: "const x = 1;" } : null),
+      closest: (sel: string) => (sel === "section[data-path]" ? { querySelector: () => (fold ? button : null) } : null),
+    };
+    return { el: el as unknown as HTMLElement, clicks: () => clicked };
+  };
+
+  test("diffRowMenu: Copy line · Copy path:line │ Open the current file in Code · Show every line", async () => {
+    const { diffRowMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");
+    const added = row(undefined, 12);
+    const m = diffRowMenu(added.el, "src/a.ts", null);
+    expect(labels(m)).toEqual(["Copy line", "Copy path:line", "|", "Open the current file in Code", "Show every line"]);
+    const whole = find(m, "whole");
+    if (whole?.type === "item") whole.onSelect?.();
+    expect(added.clicks()).toBe(1);
+    // a removed line has only the old number; a hunk with nothing folded has no Show every line
+    expect(labels(diffRowMenu(row(7, undefined, false).el, "src/a.ts", null))).toEqual(["Copy line", "Copy path:line (before)", "|", "Open the current file in Code"]);
+    // no line number at all (a header row): no path:line
+    expect(labels(diffRowMenu(row(undefined, undefined, false).el, "src/a.ts", null))).toEqual(["Copy line", "|", "Open the current file in Code"]);
+  });
+
+  test("a Compare list branch: Compare · Show history in the Git log │ Copy branch name; history filters the log to the ref", async () => {
+    const { compareBranchMenu } = await import("../src/components/git/compareMenus.tsx");
+    let picked = 0;
+    const m = compareBranchMenu({ name: "feat", gitRef: "refs/heads/feat", onPick: () => picked++ });
+    expect(labels(m)).toEqual(["Compare", "Show history in the Git log", "|", "Copy branch name"]);
+    const compare = find(m, "compare");
+    if (compare?.type === "item") compare.onSelect?.();
+    expect(picked).toBe(1);
+    const history = find(m, "git-history");
+    if (history?.type === "item") history.onSelect?.();
+    expect(useGitLog.getState().filters.refs).toEqual(["refs/heads/feat"]);
+  });
+});

@@ -300,7 +300,7 @@ export function refPillMenu(p: RefPill): MenuEntry[] {
       ...(b ? [item("what-changed", "What changed on this branch", later(() => showBranchChanges(b)), { icon: <IconDiff size={I} />, ...(base === b.name ? { disabled: true, hint: "the base branch" } : {}) })] : []),
       item("reveal", "Reveal in the Branches pane", () => panelHooks.revealBranch?.(ref)),
     ],
-    [item("copy-name", "Copy name", () => copyText(p.kind !== "remote" && p.remote ? p.name : p.name, "the name"), { icon: <IconCopy size={I} /> })],
+    [item("copy-name", "Copy name", () => copyText(p.name, "the name"), { icon: <IconCopy size={I} /> })],
   );
 }
 
@@ -387,7 +387,7 @@ export interface FileRowActions {
 export function commitFileMenu(f: GitCommitFile, a: FileRowActions): MenuEntry[] {
   const own: MenuEntry[] = [
     item("show-diff", "Show diff", a.showDiff, { icon: <IconDiff size={I} />, hint: "⏎" }),
-    item("history", "Show history of this file", () => showHistory(f.from && f.status === "renamed" ? f.path : f.path), { icon: <IconHistory size={I} /> }),
+    item("history", "Show history of this file", () => showHistory(f.path), { icon: <IconHistory size={I} /> }),
     item("in-all-changes", "Show in All changes", later(() => showCommitChanges(a.sha, f.path)), { disabled: !commitOf(a.sha)?.parents.length, ...(commitOf(a.sha)?.parents.length ? {} : { hint: ROOT_REASON }) }),
   ];
   if (a.elementId && !f.outside) return elementMenu(a.elementId, { own });

@@ -5,6 +5,7 @@ import { GRAPH_COLORS } from "../../lib/gitGraph.ts";
 import { refPills, type RefPill } from "../../lib/gitLogModel.ts";
 import { isAway, useWorkspace } from "../../lib/workspace.ts";
 import { useExplorer } from "../../store.ts";
+import { isMac } from "../../lib/keymap.ts";
 
 /* The Git panel's view helpers (no components): its folder, the host chip, row names, lane colours. */
 
@@ -87,3 +88,20 @@ function relativeTo(from: string, to: string): string {
   return [...a.slice(i).map(() => ".."), ...b.slice(i)].join("/");
 }
 
+
+const mod = isMac ? "⌘" : "Ctrl+";
+
+/** The Git panel's keys (design §6), for the status bar's keys popover while focus is in the panel (D10). */
+export const GIT_LOG_KEYS: { keys: string[]; does: string }[] = [
+  { keys: [`${mod}F`, "/"], does: "Go to hash / branch / tag" },
+  { keys: ["↑", "↓"], does: "Move the selection (the details follow)" },
+  { keys: ["PageUp", "PageDown", "Home", "End"], does: "A page / the first or last loaded row" },
+  { keys: ["⇧ + a move"], does: "Extend the range" },
+  { keys: [`${mod}click`, `${mod}Space`], does: "Toggle a row" },
+  { keys: ["←", "→"], does: "First child / first parent" },
+  { keys: ["Enter"], does: "Focus the Commit pane (Uncommitted changes: All changes)" },
+  { keys: [`${mod}C`], does: "Copy the full hash(es)" },
+  { keys: ["⇧F10"], does: "The focused row's menu" },
+  { keys: ["Space"], does: "Branches: filter the log to the branch" },
+  { keys: ["Esc"], does: "Leave a field, else restore Maximize" },
+];

@@ -14,7 +14,8 @@ import { LogTable } from "./LogTable.tsx";
 import { LogFilters } from "./LogFilters.tsx";
 import { GitWriteDialogs } from "./GitWriteDialogs.tsx";
 import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
-import { hostChip, usePanelDir } from "./gitLogView.ts";
+import { GIT_LOG_KEYS, hostChip, usePanelDir } from "./gitLogView.ts";
+import { StatusKeys, StatusSlot } from "../StatusBar.tsx";
 import "./gitlog.css";
 
 /*
@@ -30,6 +31,7 @@ export function GitPanel() {
   const phase = useGitLog((s) => s.phase);
   const error = useGitLog((s) => s.error);
   const root = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState(false);
 
   // the panel shown (mounted) for a folder: its repository, or a refresh of the one already read
   useEffect(() => {
@@ -101,6 +103,8 @@ export function GitPanel() {
       data-own-keys=""
       onKeyDown={onKey}
       onPointerDown={markUserInput}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
       // whatever no place inside took: the panel's own menu (never the browser's)
       onContextMenu={(e) => openMenu(e, headerMenu())}
     >
@@ -127,6 +131,11 @@ export function GitPanel() {
         <Panes />
       )}
       <GitWriteDialogs />
+      {focused && (
+        <StatusSlot side="right">
+          <StatusKeys title="Git log keys" shortcuts={GIT_LOG_KEYS} />
+        </StatusSlot>
+      )}
     </div>
   );
 }

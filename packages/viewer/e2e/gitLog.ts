@@ -210,6 +210,8 @@ try {
   await page.locator(".rae-gitlog__grid").focus();
   await page.keyboard.press("Shift+F10");
   check(has(await menuItems(), /^Show details/), "A12 ⇧F10 in the grid opens the selected row's menu");
+  await page.locator(".rae-gitlog__grid").focus();
+  check(await page.getByRole("button", { name: "Git log keys" }).waitFor({ timeout: 3000 }).then(() => true, () => false), "D10 focus in the panel: the status bar's keys popover shows the log's keys");
 
   // ── F7 the Commit pane ──
   const pane = page.locator(".rae-gitlog__details");

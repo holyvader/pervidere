@@ -6,11 +6,12 @@ import { FAVORITES_KEY, goToCommit, loadFlow, setFilters, useGitLog } from "../.
 import { showBranchChanges } from "../../lib/gitLogActions.ts";
 import { dayMonth, shortSha } from "../../lib/gitLogModel.ts";
 import { branchAria, branchTip, counters, flowWords, groupKeys, treeRows, type TreeRow } from "../../lib/gitBranchesTree.ts";
-import { readSetting, usePersistentState, writeSetting } from "../../lib/settings.ts";
+import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { rowHeight, useWindow } from "../../lib/useWindow.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { branchesEmptyMenu, branchMenu, groupMenu, headRowMenu, panelHooks, sashMenu, shaLinkMenu, showAllRowMenu, stripMenu, tagMenu } from "./gitLogMenus.tsx";
 import { RequestChip } from "./RefChips.tsx";
+import { BRANCHES_DEFAULT_W, BRANCHES_MIN_W } from "./gitLogView.ts";
 
 /*
  * The Branches pane (spec F6): HEAD, Favorites, Local, Remote, Tags as a windowed tree with a filter
@@ -20,17 +21,15 @@ import { RequestChip } from "./RefChips.tsx";
  * commit merged it: A20) shows under the tree.
  */
 
-const DEFAULT_W = 240;
-const OPEN_KEY = "rae.gitLog.branchesOpen";
+const DEFAULT_W = BRANCHES_DEFAULT_W;
 const CLOSED_KEY = (dir: string) => `rae.gitLog.closedGroups:${dir}`;
 
-export function BranchesPane({ width }: { width: number }) {
-  const [w, setW] = usePersistentState("rae.gitLog.branchesWidth", DEFAULT_W);
-  const [openSetting, setOpenSetting] = usePersistentState<boolean | null>(OPEN_KEY, null);
-  // < 900 px: the strip, not written down; 900–1099: collapsed unless the user opened it (D3)
-  const forced = width < 900;
-  const open = forced ? false : openSetting ?? width >= 1100;
-  const max = Math.max(168, Math.round(width * 0.4));
+/**
+ * The pane's width, its sash's reach and whether it's open come from the panel body (GitPanel's
+ * `Panes`, `fitPanes`): it and the Commit pane give way to each other so the log keeps its room.
+ * < 900 px it is the strip (`forced`, not written down); 900–1099 collapsed unless opened (D3).
+ */
+export function BranchesPane({ width, max, setW, open, forced, setOpenSetting }: { width: number; max: number; setW: (w: number) => void; open: boolean; forced: boolean; setOpenSetting: (o: boolean) => void }) {
   const [jumpTo, setJumpTo] = useState<string>();
   // favourites and folded groups are per repository: a new tree for each
   const dir = useGitLog((s) => s.dir);
@@ -46,7 +45,7 @@ export function BranchesPane({ width }: { width: number }) {
       }}
     >
       <Panel
-        resize={{ width: Math.min(w, max), onWidthChange: setW, min: 168, max, defaultWidth: DEFAULT_W, side: "left" }}
+        resize={{ width, onWidthChange: setW, min: BRANCHES_MIN_W, max, defaultWidth: DEFAULT_W, side: "left" }}
         collapse={{
           collapsed: !open,
           width: PANEL_STRIP,

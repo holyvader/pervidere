@@ -211,6 +211,39 @@ describe("the Commit pane's menus (F7.12)", () => {
   });
 });
 
+describe("the Commit changes dialog's menus (round 2)", () => {
+  test("its own menu: Show in All changes · Go to │ Close │ Copy ▸ │ Ask Claude; a root commit can't show in All changes", async () => {
+    const { commitChangesMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");
+    let closed = 0;
+    let all = 0;
+    const m = commitChangesMenu(S("c"), { path: "src/a.ts", root: false, close: () => closed++, inAllChanges: () => all++ });
+    expect(labels(m)).toEqual(["Show in All changes", "Go to the commit in the log", "|", "Close", "|", "Copy", "|", "Ask Claude about this commit"]);
+    expect(find(m, "close")?.type === "item" && (find(m, "close") as { hint?: string }).hint).toBe("Esc");
+    const copy = find(m, "copy");
+    expect(copy?.type === "submenu" && labels(copy.entries)).toEqual(["Hash", "Subject", "Path of the file shown", "Path at commit"]);
+    const close = find(m, "close");
+    if (close?.type === "item") close.onSelect?.();
+    const inAll = find(m, "in-all-changes");
+    if (inAll?.type === "item") inAll.onSelect?.();
+    expect([closed, all]).toEqual([1, 1]);
+    const root = commitChangesMenu(S("a"), { root: true, close: () => {}, inAllChanges: () => {} });
+    expect(off(find(root, "in-all-changes"))).toBe(true);
+    const rootCopy = find(root, "copy");
+    expect(rootCopy?.type === "submenu" && labels(rootCopy.entries)).toEqual(["Hash", "Subject"]);
+  });
+  test("the files list's header and empty space: Tree · Flat │ Expand all · Collapse all (tree only)", async () => {
+    const { filesListMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");
+    let flat: boolean | undefined;
+    const tree = filesListMenu({ flat: false, setFlat: (f) => (flat = f), expandAll: () => {}, collapseAll: () => {} });
+    expect(labels(tree)).toEqual(["Show as tree", "Show as flat list", "|", "Expand all", "Collapse all"]);
+    expect(off(find(tree, "as-tree"))).toBe(true);
+    const asFlat = find(tree, "as-flat");
+    if (asFlat?.type === "item") asFlat.onSelect?.();
+    expect(flat).toBe(true);
+    expect(labels(filesListMenu({ flat: true, setFlat: () => {}, expandAll: () => {}, collapseAll: () => {} }))).toEqual(["Show as tree", "Show as flat list"]);
+  });
+});
+
 describe("branch rows (F6.10)", () => {
   test("a feature branch: navigate · favourites · copy · Ask Claude", async () => {
     const { branchMenu, tagMenu, headRowMenu, groupMenu, showAllRowMenu, branchesEmptyMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");

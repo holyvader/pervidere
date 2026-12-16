@@ -125,3 +125,80 @@ export function paneLayout(width: number, height: number): { layout: "side" | "s
   const layout = width >= SIDE_MIN_W ? "side" : height >= STACK_MIN_H ? "stacked" : "folded";
   return { layout, short: height < SHORT_H };
 }
+
+// ── widths: robust whatever the font (round 2, Bart's docked panel) ────────────────────────────────
+
+/** The log keeps at least this much width beside the panes (the subject column's least + author, date, hash). */
+export const LOG_MIN_W = 440;
+export const BRANCHES_MIN_W = 168;
+export const COMMIT_MIN_W = 280;
+export const BRANCHES_DEFAULT_W = 240;
+export const COMMIT_DEFAULT_W = 380;
+
+export interface PaneWidths {
+  /** The widths to draw (each pane's own width, given way so the log keeps LOG_MIN_W). */
+  branches: number;
+  commit: number;
+  /** How far each pane's sash may go now (the other pane and the log's least kept). */
+  branchesMax: number;
+  commitMax: number;
+}
+
+/**
+ * The Branches and Commit panes' widths in a body `body` px wide. Each pane's saved width is its
+ * own, but the two together never take the log's least width (`LOG_MIN_W`): the panes are clamped
+ * against each other, the Commit pane giving way first, then the Branches pane, each down to its
+ * least. Before this, each pane was clamped to a share of the body on its own (40 % + 50 %), so two
+ * widened panes plus the log's fixed least width overflowed the panel (Bart, 2026-12-16).
+ * A pane that is folded to its strip counts `strip`; a Commit pane under the log (`beside` false)
+ * takes no width.
+ */
+export function fitPanes(body: number, branches: { open: boolean; width: number }, commit: { open: boolean; width: number; beside: boolean }, strip = 40): PaneWidths {
+  const clampTo = (w: number, min: number, max: number) => Math.round(Math.max(min, Math.min(w, max)));
+  const room = Math.max(0, body - LOG_MIN_W - (branches.open ? 0 : strip) - (commit.beside && !commit.open ? strip : 0));
+  let b = branches.open ? clampTo(branches.width, BRANCHES_MIN_W, Math.max(BRANCHES_MIN_W, body * 0.4)) : 0;
+  let c = commit.beside && commit.open ? clampTo(commit.width, COMMIT_MIN_W, Math.max(COMMIT_MIN_W, body * 0.5)) : 0;
+  // too wide together: the Commit pane gives way first, then the Branches pane (each to its least)
+  if (b + c > room && c) c = Math.max(COMMIT_MIN_W, room - b);
+  if (b + c > room && b) b = Math.max(BRANCHES_MIN_W, room - c);
+  return {
+    branches: b || clampTo(branches.width, BRANCHES_MIN_W, Math.max(BRANCHES_MIN_W, room)),
+    commit: c || clampTo(commit.width, COMMIT_MIN_W, Math.max(COMMIT_MIN_W, room)),
+    branchesMax: Math.max(BRANCHES_MIN_W, Math.min(Math.round(body * 0.4), room - c)),
+    commitMax: Math.max(COMMIT_MIN_W, Math.min(Math.round(body * 0.5), room - b)),
+  };
+}
+
+/** The subject column's least width for its text, after the graph (and before chips give way). */
+export const SUBJECT_MIN_TEXT = 140;
+export const AUTHOR_MIN_W = 72;
+
+export interface LogColumns {
+  /** A column left out has no width (it isn't drawn, header or rows). */
+  author?: number;
+  date?: number;
+  hash?: number;
+  /** What the subject column gets (graph included). */
+  subject: number;
+}
+
+/**
+ * The log's columns for a grid `width` px wide (its client width: the scrollbar not counted), the
+ * graph `graphW` wide and the user's column widths. Header and rows are drawn from this one answer,
+ * so their boxes line up whatever the font. The subject keeps `graphW + SUBJECT_MIN_TEXT`: the
+ * author column narrows first (to AUTHOR_MIN_W), then author, hash and date leave in that order.
+ * Before this the header's subject had a 200 px floor the rows didn't (they could shrink to 0 and
+ * slid left under the next header), and author / hash hid by the whole panel's width, not the log's.
+ */
+export function logColumns(width: number, graphW: number, cols: { author: number; date: number }, hashW: number): LogColumns {
+  const need = graphW + SUBJECT_MIN_TEXT + 8;
+  let author: number | undefined = cols.author;
+  let date: number | undefined = cols.date;
+  let hash: number | undefined = hashW;
+  const used = () => (author ?? 0) + (date ?? 0) + (hash ?? 0);
+  if (used() + need > width && author !== undefined) author = Math.max(AUTHOR_MIN_W, width - need - (date ?? 0) - (hash ?? 0));
+  if (used() + need > width) author = undefined;
+  if (used() + need > width) hash = undefined;
+  if (used() + need > width) date = undefined;
+  return { ...(author !== undefined ? { author } : {}), ...(date !== undefined ? { date } : {}), ...(hash !== undefined ? { hash } : {}), subject: Math.max(0, width - used()) };
+}

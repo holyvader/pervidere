@@ -13,7 +13,7 @@ import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { CAP_TEXT, capRowMenu, childOf, columnHeaderMenu, commitMenu, emptyLogMenu, headerMenu, newCommitsMenu, panelHooks, uncommittedMenu } from "./gitLogMenus.tsx";
 import { GraphCell, UncommittedCell } from "./GraphCell.tsx";
-import { rowId, rowName } from "./gitLogView.ts";
+import { type LogColumns, logColumns, rowId, rowName } from "./gitLogView.ts";
 import { RefChips } from "./RefChips.tsx";
 
 /*
@@ -68,6 +68,22 @@ export function LogTable() {
   const maxLanes = useMemo(() => rows.reduce((m, r) => Math.max(m, r.width), 1), [rows]);
   const graphW = cols.graph ?? Math.min(maxLanes, 12) * LANE_PITCH + 6;
   const fade = cols.graph === undefined && maxLanes > 12;
+
+  // the grid's own width (its scrollbar not counted) and that scrollbar's: header and rows are laid
+  // out from it (logColumns), so they line up whatever the font, the text size or the scrollbars
+  const [box, setBox] = useState({ w: 0, sb: 0 });
+  const hasGrid = lines.length > 0 || pageLoading;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setBox((b) => (b.w === el.clientWidth && b.sb === el.offsetWidth - el.clientWidth ? b : { w: el.clientWidth, sb: el.offsetWidth - el.clientWidth }));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasGrid]);
+  // the hash is 7 mono characters: its column follows the text size (it was a fixed 72 px)
+  const shownCols = logColumns(box.w || 800, graphW, cols, Math.round(rowHeight(HASH_W)));
 
   // the next page when the window comes within PREFETCH_ROWS of the loaded end (F4)
   useEffect(() => {
@@ -236,24 +252,30 @@ export function LogTable() {
 
   return (
     <>
-      <div role="row" className="rae-gitlog__cols" onContextMenu={(e) => openMenu(e, columnHeaderMenu(resetCols))}>
-        <div role="columnheader" className="rae-gitlog__col" style={{ flex: 1, minWidth: 200 }}>
+      <div role="row" className="rae-gitlog__cols" style={{ paddingRight: box.sb }} onContextMenu={(e) => openMenu(e, columnHeaderMenu(resetCols))}>
+        <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--subject" style={{ flex: 1, minWidth: 0, paddingLeft: 0 }}>
           <span style={{ width: graphW, flexShrink: 0, position: "relative", alignSelf: "stretch" }}>
             <span className="rae-gitlog__col-grip" aria-hidden="true" onPointerDown={(e) => resizeCol("graph", e.clientX, graphW, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
           </span>
           Subject
         </div>
-        <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--author" style={{ width: cols.author }}>
-          <span className="rae-gitlog__col-grip" style={{ left: -3, right: "auto" }} aria-hidden="true" onPointerDown={(e) => resizeCol("author", e.clientX, cols.author, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
-          Author
-        </div>
-        <div role="columnheader" className="rae-gitlog__col" style={{ width: cols.date }}>
-          <span className="rae-gitlog__col-grip" style={{ left: -3, right: "auto" }} aria-hidden="true" onPointerDown={(e) => resizeCol("date", e.clientX, cols.date, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
-          Date
-        </div>
-        <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--hash" style={{ width: HASH_W }}>
-          Hash
-        </div>
+        {shownCols.author !== undefined && (
+          <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--author" style={{ width: shownCols.author, flexShrink: 0 }}>
+            <span className="rae-gitlog__col-grip" style={{ left: -3, right: "auto" }} aria-hidden="true" onPointerDown={(e) => resizeCol("author", e.clientX, shownCols.author!, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
+            Author
+          </div>
+        )}
+        {shownCols.date !== undefined && (
+          <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--date" style={{ width: shownCols.date, flexShrink: 0 }}>
+            <span className="rae-gitlog__col-grip" style={{ left: -3, right: "auto" }} aria-hidden="true" onPointerDown={(e) => resizeCol("date", e.clientX, shownCols.date!, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
+            Date
+          </div>
+        )}
+        {shownCols.hash !== undefined && (
+          <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--hash" style={{ width: shownCols.hash, flexShrink: 0 }}>
+            Hash
+          </div>
+        )}
       </div>
       {newOnTop > 0 && win.scrollTop > rowH && (
         <div className="rae-gitlog__newpill" onContextMenu={(e) => openMenu(e, newCommitsMenu(() => toTop(ref.current)))}>
@@ -330,7 +352,7 @@ export function LogTable() {
                 rowH={rowH}
                 graphW={graphW}
                 fade={fade}
-                cols={cols}
+                cols={shownCols}
                 selected={sel.has(c.sha)}
                 cursor={c.sha === cursor}
                 head={c.sha === head && !filtered}
@@ -370,7 +392,7 @@ function Row(p: {
   rowH: number;
   graphW: number;
   fade: boolean;
-  cols: { author: number; date: number };
+  cols: LogColumns;
   selected: boolean;
   cursor: boolean;
   head: boolean;
@@ -411,15 +433,21 @@ function Row(p: {
         <RefChips refs={c.refs} color={r.color} requests={p.requests} />
         <span className="rae-gitlog__subject-text">{c.subject}</span>
       </div>
-      <div role="gridcell" className="rae-gitlog__cell rae-gitlog__author" style={{ width: p.cols.author }}>
-        {c.author}
-      </div>
-      <div role="gridcell" className="rae-gitlog__cell rae-gitlog__date" style={{ width: p.cols.date }} title={fullDate(c.authorDate)}>
-        {shortDate(c.authorDate, p.now)}
-      </div>
-      <div role="gridcell" className="rae-gitlog__cell rae-gitlog__hash" style={{ width: HASH_W }}>
-        {shortSha(c.sha)}
-      </div>
+      {p.cols.author !== undefined && (
+        <div role="gridcell" className="rae-gitlog__cell rae-gitlog__author" style={{ width: p.cols.author }}>
+          {c.author}
+        </div>
+      )}
+      {p.cols.date !== undefined && (
+        <div role="gridcell" className="rae-gitlog__cell rae-gitlog__date" style={{ width: p.cols.date }} title={fullDate(c.authorDate)}>
+          {shortDate(c.authorDate, p.now)}
+        </div>
+      )}
+      {p.cols.hash !== undefined && (
+        <div role="gridcell" className="rae-gitlog__cell rae-gitlog__hash" style={{ width: p.cols.hash }}>
+          {shortSha(c.sha)}
+        </div>
+      )}
     </div>
   );
 }

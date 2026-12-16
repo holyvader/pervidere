@@ -172,6 +172,80 @@ try {
     return { pill: Math.round(pill.right), subject: Math.round(subject.right), next: Math.round(n.left), date: Math.round(date.left), log: Math.round(r(el)!.width) };
   });
   check(headChip.pill <= headChip.subject + 0.5 && headChip.pill <= headChip.next + 0.5 && headChip.pill <= headChip.date + 0.5, `re-check N1 docked, pane open (log ${headChip.log} px): main's chip ends at ${headChip.pill}, inside its subject cell (${headChip.subject}) and before the next column (${headChip.next}) and the date (${headChip.date})`);
+  // ── R2 (Bart, 2026-12-16: "ui is broken when docked at the bottom") ──
+  // docked in a 1512×982 window, the panel dragged tall, both side bars closed, both panes widened
+  // as far as their sashes go: the log's header lines up with its cells, the subject keeps its room,
+  // nothing of the Commit pane leaves the panel, the details' values sit beside their labels
+  await page.setViewportSize({ width: 1512, height: 982 });
+  const sideWas = await store<{ tree: boolean; details: boolean }>("({ tree: s.treeOpen, details: s.detailsOpen })");
+  await page.evaluate(() => {
+    const s = (window as any).__rae.getState();
+    s.setTreeOpen(false);
+    s.setDetailsOpen(false);
+  });
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/panel.ts" as string)).setPanelHeight(640));
+  await page.waitForTimeout(500);
+  const sash = (label: RegExp) => page.locator(".rae-gitlog__body").getByRole("separator", { name: label }).first();
+  const dragX = async (label: RegExp, dx: number) => {
+    const b = (await sash(label).boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + dx / 2, b.y + b.height / 2, { steps: 4 });
+    await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(350);
+  };
+  await dragX(/^Resize the left panel/, 600);
+  await dragX(/^Resize the sidebar/, -900);
+  // a plain commit: no refs, one parent (Parent and Branches rows, no Refs row)
+  const plain = await gl<string>("s.commits.find((c) => !c.refs?.length && c.parents.length === 1 && c.subject).sha");
+  if (!(await row(plain).count())) await page.locator(".rae-gitlog__grid").evaluate((el, i) => (el.scrollTop = Math.max(0, i * 26 - 100)), shown.indexOf(plain));
+  await row(plain).click();
+  await page.locator(`.rae-gitlog__dhead[data-commit="${plain}"]`).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(300);
+  const r2 = await page.evaluate((sha) => {
+    const R = (e: Element | null | undefined) => (e ? e.getBoundingClientRect() : undefined);
+    const body = R(document.querySelector(".rae-gitlog__body"))!;
+    const panel = R(document.querySelector(".rae-bpanel"))!;
+    const heads = [...document.querySelectorAll(".rae-gitlog__cols [role=columnheader]")].filter((h) => (h as HTMLElement).offsetParent).map((h) => R(h)!);
+    const rowEl = document.querySelector(`.rae-gitlog__row[data-sha="${sha}"]`)!;
+    const cells = [...rowEl.querySelectorAll("[role=gridcell]")].filter((c) => (c as HTMLElement).offsetParent).map((c) => R(c)!);
+    const overlap = heads.map((h, i) => {
+      const c = cells[i];
+      if (!c) return 0;
+      return (Math.min(h.right, c.right) - Math.max(h.left, c.left)) / Math.max(1, Math.min(h.width, c.width));
+    });
+    const subject = rowEl.querySelector(".rae-gitlog__subject")!;
+    const graph = R(subject.querySelector(".rae-gitlog__graph"));
+    const subjectText = (rowEl.querySelector(".rae-gitlog__subject-text") as HTMLElement).innerText.trim();
+    let past = 0;
+    for (const el of document.querySelectorAll(".rae-gitlog__details, .rae-gitlog__details *")) {
+      const b = el.getBoundingClientRect();
+      if (b.width > 0 && b.height > 0) past = Math.max(past, b.right - body.right);
+    }
+    const pairs = [...document.querySelectorAll(".rae-gitlog__dmeta > *")].map((e) => e.tagName);
+    const meta = [...document.querySelectorAll(".rae-gitlog__dmeta dt")].map((dt) => {
+      const dd = dt.nextElementSibling;
+      const a = R(dt)!;
+      const b = R(dd);
+      return { label: (dt as HTMLElement).innerText, dd: dd?.tagName, same: !!b && Math.abs(a.top - b.top) <= 4 && b.left >= a.right && b.right <= body.right + 1 };
+    });
+    return { heads: heads.length, cells: cells.length, overlap, subjectW: Math.round(R(subject)!.width - (graph?.width ?? 0)), subjectText, past: Math.round(past), panelRight: Math.round(panel.right), win: window.innerWidth, scrollX: document.scrollingElement!.scrollLeft, bodyW: Math.round(body.width), layout: document.querySelector(".rae-gitlog__body")!.getAttribute("data-layout"), pairs, meta };
+  }, plain);
+  await shot("r2-docked-1512");
+  check(r2.layout === "side" && r2.heads === r2.cells && r2.overlap.every((o) => o >= 0.9), `R2 docked 1512×982, tall (${r2.bodyW} px, ${r2.layout}): each header cell lines up with its column's cells (${r2.heads} headers, ${r2.cells} cells, overlap ${r2.overlap.map((o) => o.toFixed(2)).join(" ")})`);
+  check(r2.subjectText.length > 0 && r2.subjectW > 100, `R2 the subject cell is filled ("${r2.subjectText}") and has ${r2.subjectW} px after the graph (> 100)`);
+  check(r2.past <= 1 && r2.panelRight <= r2.win && r2.scrollX === 0, `R2 nothing of the Commit pane passes the panel's right edge (${r2.past} px past), the panel inside the window (${r2.panelRight} ≤ ${r2.win}), the window not scrolled (${r2.scrollX})`);
+  check(r2.meta.length >= 4 && r2.meta.every((m) => m.dd === "DD" && m.same) && r2.pairs.every((t, i) => t === (i % 2 ? "DD" : "DT")), `R2 the details' values sit on their labels' rows (${r2.meta.map((m) => `${m.label}:${m.same ? "ok" : "off"}`).join(", ")})`);
+  // back: the panes' default widths (double-click the sashes), side bars and height as they were
+  await sash(/^Resize the sidebar/).dblclick();
+  await sash(/^Resize the left panel/).dblclick();
+  await page.evaluate((was) => {
+    const s = (window as any).__rae.getState();
+    s.setTreeOpen(was.tree);
+    s.setDetailsOpen(was.details);
+  }, sideWas);
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/panel.ts" as string)).setPanelHeight(260));
   await page.setViewportSize({ width: 1600, height: 950 });
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: /^Maximize the panel/ }).click();
@@ -291,11 +365,74 @@ try {
   await page.getByRole("radio", { name: "Flat" }).click().catch(async () => page.getByText("Flat", { exact: true }).click());
   const paneFiles = (await pane.locator("[data-file]").evaluateAll((els) => els.map((e) => e.getAttribute("data-file")!))).sort();
   check(JSON.stringify(paneFiles) === JSON.stringify(gitFiles), `F7.2 the files equal git show (${paneFiles.join(", ")})`);
-  await pane.locator("[data-file]").first().click();
-  await pane.locator(".rae-gitlog__diff tr[data-type]").first().waitFor({ timeout: 10000 });
-  check((await pane.locator('.rae-gitlog__diff tr[data-type="add"]').count()) > 0, "F7.3 a file's diff shows its added lines");
-  await pane.locator('.rae-gitlog__diff tr[data-type]').first().click({ button: "right" });
-  check(has(await menuItems(), /^Copy line/), "F7.12 the diff row's menu");
+  // ── R2 (Bart): no diff in the pane; a file opens the Commit changes dialog: files │ the file's diff ──
+  check((await pane.locator("tr[data-type], .cm-editor").count()) === 0, "R2 the Commit pane has no inline diff");
+  const fileOne = paneFiles[0]!;
+  const fileTwo = paneFiles[1]!;
+  await pane.locator(`[data-file="${fileOne}"]`).click();
+  const cmDlg = page.locator("[data-commit-changes]");
+  await cmDlg.waitFor({ timeout: 5000 });
+  const cmDialog = page.getByRole("dialog");
+  await cmDlg.locator(`.rae-gitlog-cm__diff[data-diff="${fileOne}"] tr[data-type]`).first().waitFor({ timeout: 10000 });
+  const cm = await page.evaluate(() => {
+    const R = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const f = R(".rae-gitlog-cm__files");
+    const d = R(".rae-gitlog-cm__diff");
+    return { files: Math.round(f.width), diff: Math.round(d.width), side: f.right <= d.left + 1 && Math.abs(f.top - d.top) <= 2, title: document.querySelector("[data-commit-title]")?.textContent ?? "" };
+  });
+  check(cm.side && cm.files > 200 && cm.diff > cm.files, `R2 the dialog has two columns: the files (${cm.files} px) beside the diff (${cm.diff} px)`);
+  check(cm.title.includes(fx.shas.D!.slice(0, 7)) && cm.title.includes("Validate the login form"), `R2 the dialog's header names the commit ("${cm.title}")`);
+  check((await cmDlg.locator(`.rae-gitlog-cm__files [data-file="${fileOne}"][aria-selected="true"]`).count()) === 1 && (await cmDlg.locator(`.rae-gitlog-cm__diff tr[data-type="add"]`).count()) > 0, `F7.3 / R2 opened at the clicked file (${fileOne}): its row picked, its added lines shown`);
+  check((await cmDialog.getByRole("button", { name: "Show in All changes" }).count()) === 1, "R2 the dialog's header offers Show in All changes");
+  await page.keyboard.press("ArrowDown");
+  await cmDlg.locator(`.rae-gitlog-cm__diff[data-diff="${fileTwo}"] tr[data-type]`).first().waitFor({ timeout: 10000 });
+  check((await cmDlg.locator(`.rae-gitlog-cm__files [data-file="${fileTwo}"][aria-selected="true"]`).count()) === 1, `R2 ↓ goes to the next file and shows its diff (${fileTwo})`);
+  // every place in the dialog: a menu rendered inside the cmDialog
+  const inDialog = async () => (await page.locator('[role="dialog"] [role="menu"]').count()) > 0;
+  // a right-click while the last menu still fades out goes to that menu: wait for it to go
+  const noMenu = () => page.waitForFunction(() => !document.querySelector('[role="menu"]'), null, { timeout: 3000 });
+  await cmDlg.locator(".rae-gitlog-cm__diff tr[data-type]").first().click({ button: "right" });
+  check((await inDialog()) && has(await menuItems(), /^Copy line/), "F7.12 / R2 the diff row's menu, inside the dialog");
+  await noMenu();
+  await cmDlg.locator(`.rae-gitlog-cm__files [data-file="${fileOne}"]`).click({ button: "right" });
+  check((await inDialog()) && has(await menuItems(), /^Show history of this file/), "R2 a file row's menu in the dialog, inside it");
+  await noMenu();
+  await page.locator("[data-commit-title]").click({ button: "right" });
+  items = await menuItems(false);
+  check((await inDialog()) && has(items, /^Show in All changes/) && has(items, /^Go to the commit in the log/) && has(items, /^Close/) && has(items, /^Ask Claude about this commit/), `R2 the dialog's header menu (${items.join(" · ")})`);
+  await page.keyboard.press("Escape");
+
+  await noMenu();
+  await cmDlg.locator(".rae-gitlog-cm__files .rae-gitlog__fhead").click({ button: "right", position: { x: 20, y: 8 } });
+  check((await inDialog()) && has(await menuItems(), /^Show as tree/), "R2 the dialog's files header: Tree / Flat menu");
+  const listBox = (await cmDlg.locator(".rae-gitlog-cm__files .rae-gitlog__flist").boundingBox())!;
+  await noMenu();
+  await page.mouse.click(listBox.x + 40, listBox.y + listBox.height - 10, { button: "right" });
+  check((await inDialog()) && has(await menuItems(), /^Show as flat list|^Show as tree/), "R2 the dialog's list empty space has a menu");
+  await cmDlg.locator(".rae-gitlog-cm__files .rae-gitlog__flist").focus();
+  await noMenu();
+  await page.keyboard.press("Shift+F10");
+  check((await inDialog()) && has(await menuItems(), /^Show diff/), "R2 ⇧F10 on the dialog's list opens the picked file's menu inside the dialog");
+  check((await cmDialog.count()) === 1, "R2 Esc on a menu closes the menu, not the dialog");
+  await noMenu();
+  await page.keyboard.press("Escape");
+  await cmDlg.waitFor({ state: "detached", timeout: 5000 });
+  const back = await page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    return { file: a?.getAttribute("data-file") ?? a?.closest("[data-file]")?.getAttribute("data-file"), inPane: !!a?.closest(".rae-gitlog__details") };
+  });
+  check(back.inPane && back.file === fileOne, `R2 Esc closes the dialog and the focus goes back to the file's row (${back.file})`);
+  // the row: Enter opens it again; the pane's Open changes button too
+  await page.keyboard.press("Enter");
+  await cmDlg.waitFor({ timeout: 5000 });
+  check((await cmDlg.locator(`.rae-gitlog-cm__files [data-file="${fileOne}"][aria-selected="true"]`).count()) === 1, "R2 Enter on the row opens the dialog at it");
+  await page.keyboard.press("Escape");
+  await cmDlg.waitFor({ state: "detached", timeout: 5000 });
+  await pane.locator('[data-action="open-changes"]').click();
+  await cmDlg.waitFor({ timeout: 5000 });
+  ok("R2 the pane's Open changes opens the dialog");
+  await page.keyboard.press("Escape");
+  await cmDlg.waitFor({ state: "detached", timeout: 5000 });
   await pane.locator("[data-file]").first().click({ button: "right" });
   items = await menuItems();
   check(has(items, /^Show diff/) && has(items, /^Show history of this file/) && has(items, /^Show in All changes/), "F7.12 the file row's menu");
@@ -313,8 +450,10 @@ try {
   check((await pane.innerText()).includes("old-name.ts → "), "F7.4 the rename reads old → new");
   await pick(fx.shas.BIN!);
   await pane.locator('[data-file="assets/logo.png"]').click();
-  await pane.getByText("Not a text file").first().waitFor({ timeout: 10000 });
-  ok("F7.5 the binary file: Not a text file");
+  await page.locator("[data-commit-changes]").getByText("Not a text file").first().waitFor({ timeout: 10000 });
+  ok("F7.5 the binary file (in the Commit changes dialog): Not a text file");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-commit-changes]").waitFor({ state: "detached", timeout: 5000 });
   await pick(fx.shas.A!);
   check(await pane.locator('[data-action="all-changes"]').isDisabled(), "F8.4 the root commit can't be shown in All changes");
   // the merge: against the first parent, then parent 2
@@ -778,9 +917,12 @@ try {
   const renamed = await gl<string[]>("s.commits.map((c) => c.sha)");
   check(renamed.includes(fx.shas.A!) && renamed.includes(fx.shas.E!), "F10.2 the renamed file's history reaches before the rename");
   await row(fx.shas.A!).click();
-  const oldDiff = page.locator('.rae-gitlog__diff[data-diff="src/old-name.ts"]');
-  await oldDiff.waitFor({ timeout: 10000 });
-  ok("F10.2 selecting the pre-rename commit opens the old path's diff");
+  await page.locator('.rae-gitlog__details [data-file="src/old-name.ts"][aria-selected="true"]').waitFor({ timeout: 10000 });
+  await page.locator('.rae-gitlog__details [data-action="open-changes"]').click();
+  await page.locator('.rae-gitlog-cm__diff[data-diff="src/old-name.ts"] tr[data-type]').first().waitFor({ timeout: 10000 });
+  ok("F10.2 selecting the pre-rename commit marks the old path, and Open changes opens at its diff");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-commit-changes]").waitFor({ state: "detached", timeout: 5000 });
   await page.locator('[data-file="src/old-name.ts"]').first().click({ button: "right" });
   check(has(await menuItems(), /^Show history of this file/), "F10.5 the commit's file row has Show history of this file");
 

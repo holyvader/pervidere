@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Button, EmptyState, TagChip, Tooltip } from "@rae/design-system";
+import { ActionIconButton, Alert, Button, EmptyState, PANEL_STRIP, TagChip, Tooltip } from "@rae/design-system";
 import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { checkoutMoved, remoteLabel } from "../../lib/branches.ts";
@@ -14,7 +14,8 @@ import { LogTable } from "./LogTable.tsx";
 import { LogFilters } from "./LogFilters.tsx";
 import { GitWriteDialogs } from "./GitWriteDialogs.tsx";
 import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
-import { GIT_LOG_KEYS, hostChip, paneLayout, usePanelDir } from "./gitLogView.ts";
+import { BRANCHES_DEFAULT_W, COMMIT_DEFAULT_W, fitPanes, GIT_LOG_KEYS, hostChip, paneLayout, SIDE_MIN_W, usePanelDir } from "./gitLogView.ts";
+import { usePersistentState } from "../../lib/settings.ts";
 import { StatusKeys, StatusSlot } from "../StatusBar.tsx";
 import "./gitlog.css";
 
@@ -73,6 +74,8 @@ export function GitPanel() {
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     markUserInput();
     const t = e.target as HTMLElement;
+    // a dialog the panel opened (a portal: React still bubbles its keys here) keeps its own keys
+    if (!root.current?.contains(t)) return;
     const inField = !!t.closest("input, textarea, select, [contenteditable=true]");
     // ⌘F and / focus Go to, before the Code view's search or the window's Find (A14)
     if (((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") || (e.key === "/" && !inField && !e.metaKey && !e.ctrlKey)) {
@@ -262,6 +265,21 @@ function Panes() {
   // D3 by width and height (test report M2): a short docked panel folds the Commit pane, never stacks it
   const { layout, short } = paneLayout(size.width, size.height);
   const stacked = layout === "stacked";
+  const folded = layout === "folded";
+  // the panes' widths and open states live here, so they give way to each other (fitPanes)
+  const [branchesW, setBranchesW] = usePersistentState("rae.gitLog.branchesWidth", BRANCHES_DEFAULT_W);
+  const [branchesSetting, setBranchesOpen] = usePersistentState<boolean | null>("rae.gitLog.branchesOpen", null);
+  const forced = width < SIDE_MIN_W;
+  const branchesOpen = forced ? false : (branchesSetting ?? width >= 1100);
+  const [commitW, setCommitW] = usePersistentState("rae.gitLog.detailsWidth", COMMIT_DEFAULT_W);
+  const [commitSetting, setCommitSetting] = usePersistentState("rae.gitLog.detailsOpen", true);
+  // folded (a short, narrow panel: D3, test report M2): the strip until opened, for the session only
+  const [fold, setFold] = useState({ folded, open: false });
+  // folded again later: the strip again (derived from the layout while rendering, not in an effect)
+  if (fold.folded !== folded) setFold({ folded, open: false });
+  const commitOpen = folded ? fold.open : commitSetting;
+  const setCommitOpen = folded ? (o: boolean) => setFold({ folded: true, open: o }) : setCommitSetting;
+  const fit = fitPanes(width, { open: branchesOpen, width: branchesW }, { open: commitOpen, width: commitW, beside: !stacked }, PANEL_STRIP);
   useEffect(() => {
     panelHooks.focusDetails = () => body.current?.querySelector<HTMLElement>(".rae-gitlog__details")?.focus();
     return () => void (panelHooks.focusDetails = undefined);
@@ -269,7 +287,7 @@ function Panes() {
   usePanel((s) => s.maximized);
   return (
     <div ref={body} className="rae-gitlog__body" data-stacked={stacked || undefined} data-layout={layout} data-short={short || undefined}>
-      <BranchesPane width={width} />
+      <BranchesPane width={fit.branches} max={fit.branchesMax} setW={setBranchesW} open={branchesOpen} forced={forced} setOpenSetting={setBranchesOpen} />
       <div className="rae-gitlog__mid">
         <div className="rae-gitlog__log">
           <LogFilters />
@@ -277,7 +295,7 @@ function Panes() {
           <NoticeRow />
           <LogTable />
         </div>
-        <CommitPane stacked={stacked} folded={layout === "folded"} width={width} />
+        <CommitPane stacked={stacked} width={fit.commit} max={fit.commitMax} setW={setCommitW} open={commitOpen} setOpen={setCommitOpen} />
       </div>
     </div>
   );

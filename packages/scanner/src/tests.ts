@@ -8,9 +8,10 @@ import { isInside } from "./threads.ts";
 import { type DetectedPackage, detectPackages, packageOf, publicPackage } from "./testsDetect.ts";
 import { discoverTests, linkTests } from "./testsDiscover.ts";
 import { createHash } from "node:crypto";
+import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
 import { git } from "./git.ts";
 import { readCoverageDir } from "./testsCoverage.ts";
-import { coverageSummary, deleteCoverage, fileCoverage, listCoverage, newestPerPackage, pinCoverage, saveCoverage, SNAPSHOT_ID } from "./testsCoverageStore.ts";
+import { clearAllCoverage, coverageSummary, deleteCoverage, fileCoverage, listCoverage, newestPerPackage, pinCoverage, saveCoverage, SNAPSHOT_ID } from "./testsCoverageStore.ts";
 import { type StartInput, clearResults, dismissTestRun, failedOf, getRun, namePattern, reserveRoot, runningIn, type ScopeGuard, startTestRun, stateOf, stopTestRun } from "./testsRun.ts";
 
 export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
@@ -33,6 +34,7 @@ export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
  *   GET  /api/tests/coverage/snapshots?path=   → CoverageSnapshotInfo[] (newest first)
  *   GET  /api/tests/coverage/summary?path=&snapshot= → CoverageSummary
  *   POST /api/tests/coverage/pin {path, snapshot, name | null} · delete {path, snapshot | "all"}
+ *   POST /api/tests/coverage/clear-all {} → every project's coverage deleted (Clear user data)
  * A snapshot id must match SNAPSHOT_ID and be in the root's own index (400): it is never joined into a path from the request.
  */
 
@@ -266,7 +268,7 @@ function rootOf(p: unknown, ctx: TestsContext): string | Answer {
 }
 
 const GET_ROUTES = new Set(["", "/", "/state", "/coverage", "/coverage/snapshots", "/coverage/summary"]);
-const POST_ROUTES = new Set(["/run", "/stop", "/dismiss", "/clear", "/coverage/files", "/coverage/pin", "/coverage/delete"]);
+const POST_ROUTES = new Set(["/run", "/stop", "/dismiss", "/clear", "/coverage/files", "/coverage/pin", "/coverage/delete", "/coverage/clear-all"]);
 /**
  * The gates before the body (A15 order: 404 · 405 · 415, then the server's 413): both servers call
  * this before they read a POST body (code review S11), and testsRequest starts with it too.
@@ -296,6 +298,11 @@ export async function testsRequest(sub: string, method: string | undefined, para
     return { status: 200, body: (k || (await testsInfo(root, env))).info };
   }
   if (!isObj(body)) return fail(400, "Invalid JSON body");
+  // Clear user data (F11): every project's coverage, whether or not one is open (S6)
+  if (sub === "/coverage/clear-all") {
+    clearAllCoverage(ctx.dataDir);
+    return { status: 200, body: { ok: true } };
+  }
   const root = rootOf(body.path, ctx);
   if (typeof root !== "string") return root;
   if (sub.startsWith("/coverage")) return coveragePost(sub, root, body, ctx);
@@ -311,7 +318,7 @@ export async function testsRequest(sub: string, method: string | undefined, para
       const k = await testsInfo(root, env);
       const plan = planRun(root, k, body.scope, mode, env);
       if ("status" in plan) return plan;
-      const keepCoverage = mode === "coverage" ? coverageKeeper(root, plan, ctx) : undefined;
+      const keepCoverage = mode === "coverage" ? coverageKeeper(root, plan, ctx, body.scope) : undefined;
       const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}), ...(keepCoverage ? { keepCoverage } : {}) }, true);
       return "error" in r ? fail(runningIn(root) ? 409 : 400, r.error) : { status: 200, body: r };
     } finally {
@@ -334,10 +341,15 @@ export async function testsRequest(sub: string, method: string | undefined, para
 // ── coverage (F8, F11) ──────────────────────────────────────────────────────────────────────────
 
 /** What a coverage run's scope is called ("all tests in shop", "from price.test.ts") and its key ("all", or a hash of what it ran). */
-export function coverageScope(plan: Pick<PlannedRun, "all" | "label" | "files" | "guard" | "pkg">): { label: string; key: string } {
+export function coverageScope(plan: Pick<PlannedRun, "all" | "label" | "files" | "guard" | "pkg">, asked?: unknown): CoverageSnapshotInfo["scope"] {
   if (plan.all) return { label: `all tests in ${plan.pkg.name ?? (plan.pkg.dir || "the project")}`, key: "all" };
   const what = [...plan.files].sort().join("\n") + "\n" + (plan.guard.nodes ?? []).map((n) => n.id).sort().join("\n");
-  return { label: `from ${plan.label}`, key: createHash("sha1").update(what).digest("hex").slice(0, 16) };
+  // what was asked for, as planRun checked it (S7: Run again runs the same files and tests)
+  const a = isObj(asked) ? asked : {};
+  const strs = (v: unknown) => (Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? { list: v as string[] } : undefined);
+  const files = strs(a.files)?.list;
+  const tests = strs(a.tests)?.list;
+  return { label: `from ${plan.label}`, key: createHash("sha1").update(what).digest("hex").slice(0, 16), ...(files ? { files } : {}), ...(tests ? { tests } : {}) };
 }
 
 /** Where the checkout is: branch, short sha, uncommitted changes (best effort, a few seconds at most). */
@@ -350,13 +362,13 @@ async function gitFacts(root: string): Promise<{ branch?: string; sha?: string; 
   }
 }
 
-function coverageKeeper(root: string, plan: PlannedRun, ctx: TestsContext): NonNullable<StartInput["keepCoverage"]> {
+function coverageKeeper(root: string, plan: PlannedRun, ctx: TestsContext, asked: unknown): NonNullable<StartInput["keepCoverage"]> {
   return async (dir, summary) => {
     const r = readCoverageDir(dir, root, plan.pkg.abs, summary.startedAt);
     if (!("files" in r)) return { note: r.note };
     const facts = await gitFacts(root);
     const provider = r.files[0]?.provider ?? (plan.pkg.runner === "bun" ? "lcov" : "v8");
-    const snapshot = saveCoverage(ctx.dataDir, root, { run: summary.id, root, package: plan.pkg.dir, at: Date.now(), scope: coverageScope(plan), runner: plan.pkg.runner, provider, ...(facts ? { git: facts } : {}) }, r.files, r.texts);
+    const snapshot = saveCoverage(ctx.dataDir, root, { run: summary.id, root, package: plan.pkg.dir, at: Date.now(), scope: coverageScope(plan, asked), runner: plan.pkg.runner, provider, ...(facts ? { git: facts } : {}) }, r.files, r.texts);
     return { snapshot };
   };
 }

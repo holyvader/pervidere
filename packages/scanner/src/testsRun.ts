@@ -333,7 +333,18 @@ function emit(run: Run, e: TestRunEvent) {
       run.events.splice(i, 1);
     }
   }
-  for (const l of run.listeners) l(e);
+  tell(run, e);
+}
+
+/** Each listener in turn: one that throws (a closed stream) neither stops the others nor the run's ending (N8). */
+function tell(run: Run, e: TestRunEvent) {
+  for (const l of run.listeners) {
+    try {
+      l(e);
+    } catch {
+      run.listeners.delete(l);
+    }
+  }
 }
 
 function drop(run: Run) {
@@ -343,7 +354,7 @@ function drop(run: Run) {
   } catch {
     /* gone */
   }
-  for (const l of run.listeners) l({ type: "exit", seq: run.seq, run: run.summary });
+  tell(run, { type: "exit", seq: run.seq, run: run.summary });
   run.listeners.clear();
 }
 
@@ -552,7 +563,9 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
           finish(c.note);
         },
         (e: Error) => finish(`Coverage couldn't be kept: ${String(e?.message ?? e).slice(0, 200)}`),
-      );
+      ).catch(() => {
+        /* finish itself can't throw now (listeners are guarded); never an unhandled rejection (N8) */
+      });
       return;
     }
     finish();

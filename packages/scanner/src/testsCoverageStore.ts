@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type CoverageFileData, type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, type FileCoverage, missingCounts, missingOf, summaryOf } from "@rae/schema/coverage";
-import { hashOf } from "./testsCoverage.ts";
+import { type CoverageFileData, type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, type FileCoverage, missingCounts, missingOf, placeCoverage, summaryOf, toLf } from "@rae/schema/coverage";
+import { hashOf, readCappedFile, TEXT_MAX } from "./testsCoverage.ts";
 
 /*
  * Coverage snapshots (F11): one per coverage run, with each file's data, hash and text, kept in
@@ -74,9 +74,31 @@ function stateOf(dataDir: string | undefined, root: string): RootState {
     } catch {
       /* none yet */
     }
+    collectOrphans(dir, st);
   }
   mem.set(k, st);
   return st;
+}
+
+/** A file older than this that the index doesn't name was left by a crash between the two writes (N5). */
+const ORPHAN_MS = 5 * 60_000;
+function collectOrphans(dir: string, st: RootState) {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return;
+  }
+  const known = new Set(st.list.map((x) => `${x.id}.json`));
+  for (const n of names) {
+    if (n === "index.json" || known.has(n) || !(n.endsWith(".json") || n.endsWith(".tmp"))) continue;
+    try {
+      const p = join(dir, n);
+      if (Date.now() - statSync(p).mtimeMs > ORPHAN_MS) rmSync(p, { force: true });
+    } catch {
+      /* gone already */
+    }
+  }
 }
 
 function writeIndex(dataDir: string | undefined, root: string, st: RootState) {
@@ -135,7 +157,7 @@ export function saveCoverage(
   let full: CoverageSnapshotInfo = { ...info, id, total, files: files.length, texts: true };
   let stored: Stored = { info: full, files, texts: textObj };
   let text = JSON.stringify(stored);
-  if (text.length > (caps.textsMax ?? SNAPSHOT_TEXTS_MAX)) {
+  if (Buffer.byteLength(text) > (caps.textsMax ?? SNAPSHOT_TEXTS_MAX)) {
     full = { ...full, texts: false };
     stored = { info: full, files };
     text = JSON.stringify(stored);
@@ -145,7 +167,7 @@ export function saveCoverage(
     ensureDir(dir);
     writeSafe(join(dir, `${id}.json`), text);
   }
-  st.sizes.set(id, text.length);
+  st.sizes.set(id, Buffer.byteLength(text));
   st.list = [full, ...st.list.filter((x) => x.id !== id)];
   remember(st, stored);
   retain(dataDir, root, st, caps.rootMax, id);
@@ -178,12 +200,26 @@ export function loadCoverage(dataDir: string | undefined, root: string, id: stri
   if (!dataDir) return undefined;
   try {
     const s = JSON.parse(readFileSync(join(coverageDir(dataDir, root), `${id}.json`), "utf8")) as Stored;
+    // a file on disk is checked before use (N6): a broken one is "no such run", not a 500
+    if (!storedOk(s)) return undefined;
     s.info = st.list.find((x) => x.id === id)!;
     remember(st, s);
     return s;
   } catch {
     return undefined;
   }
+}
+
+function storedOk(s: unknown): s is Stored {
+  if (!s || typeof s !== "object") return false;
+  const x = s as Partial<Stored>;
+  const rangeOk = (r: unknown) => Array.isArray(r) && r.length === 4 && typeof r[0] === "number" && typeof r[2] === "number";
+  if (!Array.isArray(x.files)) return false;
+  for (const f of x.files) {
+    if (!f || typeof f !== "object" || typeof f.file !== "string" || typeof f.hash !== "string" || !Array.isArray(f.s) || !Array.isArray(f.f) || !(f.b === null || Array.isArray(f.b))) return false;
+    if (!f.s.every((y) => y && rangeOk(y.at)) || !f.f.every((y) => y && rangeOk(y.decl) && rangeOk(y.body)) || !(f.b ?? []).every((y) => y && rangeOk(y.at) && Array.isArray(y.arms))) return false;
+  }
+  return x.texts === undefined || (typeof x.texts === "object" && x.texts !== null);
 }
 
 /** The newest snapshot of each package (what the views show). */
@@ -226,6 +262,12 @@ export function deleteCoverage(dataDir: string | undefined, root: string, id: st
   return true;
 }
 
+/** Every project's coverage (Clear user data, F11): the whole `<data>/coverage` folder and what's in memory for it. */
+export function clearAllCoverage(dataDir: string | undefined) {
+  for (const k of [...mem.keys()]) if (k.startsWith(`${dataDir ?? ""}\0`)) mem.delete(k);
+  if (dataDir) rmSync(join(dataDir, "coverage"), { recursive: true, force: true });
+}
+
 /** The snapshot a file's coverage comes from: the one named, else the newest of the file's package. */
 function snapshotFor(dataDir: string | undefined, root: string, file: string, id?: string): CoverageSnapshotInfo | undefined {
   const list = listCoverage(dataDir, root);
@@ -238,7 +280,10 @@ function snapshotFor(dataDir: string | undefined, root: string, file: string, id
 
 /**
  * A file's coverage (GET /api/tests/coverage): found in the snapshot first (undefined → 404), only
- * then the disk is read to compare hashes (A37). Stale: `text` is the file as it was at the run.
+ * then the disk is read to compare hashes (A37). `text` is the text `data` lies on: the file as it is
+ * now. A file changed since the run comes placed on it (B1: one remap for every view, through the
+ * line diff from the run's text), with the lines nothing could be placed on in `staleLines`; without
+ * the run's text, every line is stale.
  */
 export function fileCoverage(dataDir: string | undefined, root: string, file: string, id?: string): FileCoverage | undefined {
   const info = snapshotFor(dataDir, root, file, id);
@@ -246,11 +291,22 @@ export function fileCoverage(dataDir: string | undefined, root: string, file: st
   const s = loadCoverage(dataDir, root, info.id);
   const data = s?.files.find((f) => f.file === file);
   if (!s || !data) return undefined;
+  const runText = s.texts?.[file];
   const stale = !data.hash || data.hash !== hashOf(join(root, file));
-  // the file as it was at the run (when kept): the words of What's missing, and remapping a stale file
-  const text = s.texts?.[file];
-  return { snapshot: info.id, data, stale, ...(text !== undefined ? { text } : {}) };
+  if (!stale) return { snapshot: info.id, data, stale, ...(runText !== undefined ? { text: toLf(runText) } : {}) };
+  const now = readCappedFile(join(root, file), TEXT_MAX * 4);
+  if (now === null) return { snapshot: info.id, data: placeCoverage(data, undefined, "").data, stale, staleLines: [] };
+  const placed = placeCoverage(data, runText, now);
+  return { snapshot: info.id, data: placed.data, stale, staleLines: placed.stale, text: toLf(now) };
 }
+
+/** What's missing, counted, per snapshot file (immutable with its snapshot: S11). */
+const missingCache = new WeakMap<CoverageFileData, CoverageSummaryRow["missing"]>();
+const missingOfData = (d: CoverageFileData) => {
+  let m = missingCache.get(d);
+  if (!m) missingCache.set(d, (m = missingCounts(missingOf(d))));
+  return m;
+};
 
 /** A snapshot's per-file rows (with "from before your edits" on files that changed since). */
 export function coverageSummary(dataDir: string | undefined, root: string, id: string): CoverageSummary | undefined {
@@ -258,7 +314,7 @@ export function coverageSummary(dataDir: string | undefined, root: string, id: s
   if (!s) return undefined;
   const files: CoverageSummaryRow[] = s.files.map((d) => {
     const stale = !d.hash || d.hash !== hashOf(join(root, d.file));
-    return { file: d.file, ...summaryOf(d), missing: missingCounts(missingOf(d)), ...(stale ? { stale: true as const } : {}) };
+    return { file: d.file, ...summaryOf(d), missing: missingOfData(d), ...(stale ? { stale: true as const } : {}) };
   });
   return { snapshot: s.info, files };
 }

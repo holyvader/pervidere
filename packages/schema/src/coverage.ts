@@ -67,8 +67,8 @@ export interface CoverageSnapshotInfo {
   root: string;
   package: string;
   at: number;
-  /** key: "all", or a hash of the sorted test files / test ids. */
-  scope: { label: string; key: string };
+  /** key: "all", or a hash of the sorted test files / test ids; `files` / `tests`: what ran (Run again runs them again). */
+  scope: { label: string; key: string; files?: string[]; tests?: string[] };
   runner: TestRunnerId;
   provider: CoverageProvider;
   git?: { branch?: string; sha?: string; dirty: boolean };
@@ -85,10 +85,14 @@ export interface CoverageSummary {
 }
 export interface FileCoverage {
   snapshot: string;
+  /** Placed on `text` (the file as it is on disk now): a file changed since the run comes remapped by the server (B1). */
   data: CoverageFileData;
-  /** The file on disk no longer has `data.hash` (`text`, the file as it was at the run when kept, is then remapped onto it). */
+  /** The file on disk no longer has `data.hash`: its numbers are from before your edits. */
   stale: boolean;
+  /** The text `data` lies on, with "\n" line ends (the file now; when not stale, the run's text if kept). */
   text?: string;
+  /** Lines of `text` nothing of the run could be placed on (changed or new since the run): "not measured yet". */
+  staleLines?: number[];
 }
 export type CoverageState = "covered" | "partial" | "missed" | "none";
 /** A line's state in the lens: a coverage state, or `stale` (changed since the run: not measured yet). */
@@ -313,11 +317,19 @@ export function functionOf(d: CoverageFileData, line: number, col: number, endLi
   return fn;
 }
 
-/** The branch of one of `types` whose range starts at `at`; failing that, the one that holds it and starts latest. */
+/** Branch types whose position is their keyword: matched exactly or not at all (code review N7). */
+const EXACT_ONLY = new Set<CoverageBranchType>(["if", "switch", "cond-expr"]);
+
+/**
+ * The branch of one of `types` whose range starts at `at`; failing that (`&&` / `||` chains only,
+ * whose start varies by provider), the one that holds it and starts latest. An `if`, `switch` or
+ * `?:` never falls back: an enclosing one of the same type is another condition.
+ */
 export function branchAt(d: CoverageFileData, line: number, col: number, types: CoverageBranchType[]): CoverageBranch | undefined {
   const of = (d.b ?? []).filter((b) => types.includes(b.type));
   const exact = of.find((b) => b.at[0] === line && b.at[1] === col);
   if (exact) return exact;
+  if (types.every((t) => EXACT_ONLY.has(t))) return undefined;
   let best: CoverageBranch | undefined;
   for (const b of of) if (holds(b.at, line, col) && (!best || later(b.at, best.at))) best = b;
   return best;
@@ -588,43 +600,97 @@ export function missingCounts(m: Missing): { lines: number; branches: number; fu
 
 // ---- edits since the run ------------------------------------------------------------------------
 
+/** A text's lines with Windows line ends read as "\n" (the editor's text has none; a kept run text may). */
+export const toLf = (text: string) => (text.includes("\r") ? text.replace(/\r\n?/g, "\n") : text);
+
+/** Below this many cells (middle lines × middle lines) the middle is matched by a plain LCS. */
+const LCS_CELLS = 250_000;
+
 /**
- * Old line → new line for the lines a line diff kept (both texts split on "\n"); a plain LCS over
- * unique-enough files. Lines that are not in the map changed or are new.
+ * Old line → new line for the lines a line diff kept (both texts split into lines, `\r\n` read as
+ * `\n`). The common head and tail are matched first; a small middle by LCS; a big one is cut at the
+ * lines that occur once on each side, in order (patience), and each piece matched the same way. No
+ * size cap: a big file with edits far apart keeps every unchanged line. Lines not in the map changed
+ * or are new.
  */
 export function lineMapOf(oldText: string, newText: string): Map<number, number> {
-  const a = oldText.split("\n");
-  const b = newText.split("\n");
-  // trim the common head and tail, LCS in the middle (files are small; the middle of an edit smaller)
-  let s = 0;
-  while (s < a.length && s < b.length && a[s] === b[s]) s++;
-  let ea = a.length;
-  let eb = b.length;
-  while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) {
-    ea--;
-    eb--;
-  }
+  const a = toLf(oldText).split("\n");
+  const b = toLf(newText).split("\n");
   const map = new Map<number, number>();
-  for (let i = 0; i < s; i++) map.set(i + 1, i + 1);
-  for (let i = 0; i < a.length - ea; i++) map.set(ea + i + 1, eb + i + 1);
-  const n = ea - s;
-  const m = eb - s;
-  if (n > 0 && m > 0 && n * m <= 4_000_000) {
-    const dp: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-    for (let i = n - 1; i >= 0; i--)
-      for (let j = m - 1; j >= 0; j--) dp[i]![j] = a[s + i] === b[s + j] ? dp[i + 1]![j + 1]! + 1 : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!);
-    let i = 0;
-    let j = 0;
-    while (i < n && j < m) {
-      if (a[s + i] === b[s + j]) {
-        map.set(s + i + 1, s + j + 1);
-        i++;
-        j++;
-      } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) i++;
-      else j++;
+  // pieces to match, as [aFrom, aTo, bFrom, bTo) (0-based); a stack, not recursion
+  const todo: [number, number, number, number][] = [[0, a.length, 0, b.length]];
+  while (todo.length) {
+    let [as, ae, bs, be] = todo.pop()!;
+    while (as < ae && bs < be && a[as] === b[bs]) map.set(++as, ++bs);
+    while (ae > as && be > bs && a[ae - 1] === b[be - 1]) map.set(ae--, be--);
+    const n = ae - as;
+    const m = be - bs;
+    if (!n || !m) continue;
+    if (n * m <= LCS_CELLS) {
+      lcsInto(a, b, as, bs, n, m, map);
+      continue;
     }
+    const anchors = uniqueAnchors(a, b, as, ae, bs, be);
+    if (!anchors.length) continue;
+    let pa = as;
+    let pb = bs;
+    for (const [i, j] of anchors) {
+      map.set(i + 1, j + 1);
+      if (i > pa && j > pb) todo.push([pa, i, pb, j]);
+      pa = i + 1;
+      pb = j + 1;
+    }
+    if (ae > pa && be > pb) todo.push([pa, ae, pb, be]);
   }
   return map;
+}
+
+function lcsInto(a: string[], b: string[], as: number, bs: number, n: number, m: number, map: Map<number, number>) {
+  const w = m + 1;
+  const dp = new Uint32Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--) dp[i * w + j] = a[as + i] === b[bs + j] ? dp[(i + 1) * w + j + 1]! + 1 : Math.max(dp[(i + 1) * w + j]!, dp[i * w + j + 1]!);
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[as + i] === b[bs + j]) {
+      map.set(as + i + 1, bs + j + 1);
+      i++;
+      j++;
+    } else if (dp[(i + 1) * w + j]! >= dp[i * w + j + 1]!) i++;
+    else j++;
+  }
+}
+
+/** The lines that occur exactly once in each piece, as (old, new) index pairs: the longest run that keeps their order. */
+function uniqueAnchors(a: string[], b: string[], as: number, ae: number, bs: number, be: number): [number, number][] {
+  const inA = new Map<string, number>();
+  for (let i = as; i < ae; i++) inA.set(a[i]!, inA.has(a[i]!) ? -1 : i);
+  const inB = new Map<string, number>();
+  for (let j = bs; j < be; j++) inB.set(b[j]!, inB.has(b[j]!) ? -1 : j);
+  const pairs: [number, number][] = [];
+  for (let j = bs; j < be; j++) {
+    const i = inA.get(b[j]!);
+    if (i !== undefined && i >= 0 && inB.get(b[j]!) === j) pairs.push([i, j]);
+  }
+  // longest increasing subsequence on the old index (patience sorting)
+  const tails: number[] = [];
+  const prev = new Int32Array(pairs.length).fill(-1);
+  for (let k = 0; k < pairs.length; k++) {
+    const v = pairs[k]![0];
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (pairs[tails[mid]!]![0] < v) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo > 0) prev[k] = tails[lo - 1]!;
+    tails[lo] = k;
+  }
+  const out: [number, number][] = [];
+  for (let k = tails.length ? tails[tails.length - 1]! : -1; k >= 0; k = prev[k]!) out.push(pairs[k]!);
+  return out.reverse();
 }
 
 /**
@@ -678,6 +744,22 @@ export function remapCoverage(d: CoverageFileData, map: Map<number, number>, new
   const stale: number[] = [];
   for (let l = 1; l <= newLineCount; l++) if (!kept.has(l)) stale.push(l);
   return { data: { ...d, s, f, b, ...(lines ? { lines } : {}) }, stale };
+}
+
+/**
+ * The run's data placed on `text` (B1: the server does it once for a file saved since the run, the
+ * Code lens again for unsaved edits): through the line diff from the run's text. Without the run's
+ * text nothing can be placed, and every line with text is `stale` ("not measured yet").
+ */
+export function placeCoverage(d: CoverageFileData, runText: string | undefined, text: string): { data: CoverageFileData; stale: number[] } {
+  const now = toLf(text);
+  if (runText === undefined) {
+    const empty: CoverageFileData = { ...d, s: [], f: [], b: d.b ? [] : null, ...(d.lines ? { lines: {} } : {}) };
+    return { data: empty, stale: Object.keys(firstColsOf(now)).map(Number) };
+  }
+  const was = toLf(runText);
+  if (was === now) return { data: d, stale: [] };
+  return remapCoverage(d, lineMapOf(was, now), now.split("\n").length);
 }
 
 /** F18 (stage 4): per line of the newer run, how it compares with the older one. */

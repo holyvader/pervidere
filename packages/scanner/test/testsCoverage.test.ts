@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type CoverageSnapshotInfo, type CoverageSummary, type FileCoverage, summaryOf } from "@rae/schema/coverage";
 import type { TestRunEvent, TestRunSummary, TestsState } from "@rae/schema/tests";
 import { testsRequest } from "../src/tests.ts";
-import { parseLcov, readCoverageDir } from "../src/testsCoverage.ts";
-import { coverageDir, deleteCoverage, fileCoverage, forgetCoverageMemory, listCoverage, loadCoverage, pinCoverage, saveCoverage } from "../src/testsCoverageStore.ts";
+import { hashOf, hashStats, parseLcov, readCoverageDir } from "../src/testsCoverage.ts";
+import { clearAllCoverage, coverageDir, coverageSummary, deleteCoverage, fileCoverage, forgetCoverageMemory, listCoverage, loadCoverage, pinCoverage, saveCoverage } from "../src/testsCoverageStore.ts";
 import { followTestRun, stopAllTestRuns } from "../src/testsRun.ts";
 
 /*
@@ -64,6 +64,16 @@ describe("parsers (F8 AC 3, A25)", () => {
     const r = readCoverageDir(dir, root, join(root, "packages/shop"), 0);
     expect("files" in r && r.files[0]!.hash).toBe("");
     expect("files" in r && r.texts.size).toBe(0);
+  });
+  test("a project opened through a symlink keeps its files (the runner reports real paths; code review S4)", () => {
+    const dir = join(tmp, "rep-link");
+    mkdirSync(dir, { recursive: true });
+    const o = { path: join(root, "packages/shop/src/price.ts"), statementMap: { 0: { start: { line: 1, column: 0 }, end: { line: 1, column: 5 } } }, fnMap: {}, branchMap: {}, s: { 0: 1 }, f: {}, b: {} };
+    writeFileSync(join(dir, "coverage-final.json"), JSON.stringify({ a: o }));
+    const link = join(tmp, "proj-link");
+    symlinkSync(root, link);
+    const r = readCoverageDir(dir, link, join(link, "packages/shop"), Date.now() + 1000);
+    expect("files" in r && r.files.map((f) => f.file)).toEqual(["packages/shop/src/price.ts"]);
   });
   test("no report: a note", () => {
     expect(readCoverageDir(join(tmp, "nothing"), root, root, 0)).toEqual({ note: "The runner wrote no coverage report" });
@@ -130,8 +140,100 @@ describe("the store (F11 AC 1, A37)", () => {
     expect(fileCoverage(data, sroot, "p/a.ts")!.stale).toBe(false);
     writeFileSync(join(sroot, "p/a.ts"), "const a = 2;\n");
     const fc = fileCoverage(data, sroot, "p/a.ts")!;
-    expect([fc.stale, fc.text]).toEqual([true, "const a = 1;\n"]);
+    // the changed line can't be placed: nothing of the run lands on it (B1)
+    expect([fc.stale, fc.text, fc.staleLines, fc.data.s]).toEqual([true, "const a = 2;\n", [1], []]);
     expect(fileCoverage(data, sroot, "p/none.ts")).toBeUndefined();
+  });
+  const two = "const a = 1;\nconst b = a + 1;\nexport { b };\n";
+  const sha = (t: string) => new Bun.CryptoHasher("sha1").update(t).digest("hex");
+  const twoData = { file: "p/b.ts", hash: sha(two), provider: "v8" as const, s: [{ at: [1, 0, 1, 12] as [number, number, number, number], n: 1 }, { at: [2, 0, 2, 16] as [number, number, number, number], n: 0 }], f: [], b: [] };
+  test("a file saved since the run: its data comes placed on the file as it is now, the new lines stale (code review B1)", () => {
+    deleteCoverage(data, sroot, "all");
+    writeFileSync(join(sroot, "p/b.ts"), `// a note\n// another\n${two}`);
+    saveCoverage(data, sroot, info(), [twoData], { "p/b.ts": two });
+    const fc = fileCoverage(data, sroot, "p/b.ts")!;
+    expect(fc.stale).toBe(true);
+    expect(fc.staleLines).toEqual([1, 2]);
+    expect(fc.data.s.map((x) => [x.at[0], x.n])).toEqual([
+      [3, 1],
+      [4, 0],
+    ]);
+    expect(fc.text).toBe(`// a note\n// another\n${two}`);
+    // the summary's numbers stay the run's, marked from before your edits
+    expect(coverageSummary(data, sroot, listCoverage(data, sroot)[0]!.id)!.files[0]).toMatchObject({ stale: true, statements: { total: 2, covered: 1 } });
+  });
+  test("a stale file without the run's text: nothing placed, every line with text stale (B1)", () => {
+    deleteCoverage(data, sroot, "all");
+    writeFileSync(join(sroot, "p/b.ts"), `// a note\n${two}`);
+    saveCoverage(data, sroot, info(), [twoData], {});
+    const fc = fileCoverage(data, sroot, "p/b.ts")!;
+    expect([fc.stale, fc.data.s.length, fc.staleLines]).toEqual([true, 0, [1, 2, 3, 4]]);
+  });
+  test("CRLF: a CRLF file changed since the run maps its unchanged lines (code review S2)", () => {
+    deleteCoverage(data, sroot, "all");
+    const crlf = two.split("\n").join("\r\n");
+    writeFileSync(join(sroot, "p/b.ts"), `// a note\r\n${crlf}`);
+    saveCoverage(data, sroot, info(), [{ ...twoData, hash: sha(crlf) }], { "p/b.ts": crlf });
+    const fc = fileCoverage(data, sroot, "p/b.ts")!;
+    expect([fc.staleLines, fc.data.s.map((x) => x.at[0]), fc.text]).toEqual([[1], [2, 3], `// a note\n${two}`]);
+  });
+  test("a malformed snapshot file on disk is not a 500 (code review N6)", () => {
+    deleteCoverage(data, sroot, "all");
+    const a = saveCoverage(data, sroot, info(), [twoData], {});
+    forgetCoverageMemory();
+    writeFileSync(join(coverageDir(data, sroot), `${a.id}.json`), JSON.stringify({ info: a }));
+    expect(loadCoverage(data, sroot, a.id)).toBeUndefined();
+    expect(fileCoverage(data, sroot, "p/b.ts")).toBeUndefined();
+    expect(coverageSummary(data, sroot, a.id)).toBeUndefined();
+  });
+  test("the root cap counts bytes, not characters (code review N5)", () => {
+    deleteCoverage(data, sroot, "all");
+    const wide = { "p/a.ts": "ą".repeat(300) };
+    const a0 = saveCoverage(data, sroot, info("p", 1), [file], {});
+    const b0 = saveCoverage(data, sroot, info("q", 2), [file], wide);
+    const sizeA = statSync(join(coverageDir(data, sroot), `${a0.id}.json`)).size;
+    const charsB = statSync(join(coverageDir(data, sroot), `${b0.id}.json`)).size - 300;
+    deleteCoverage(data, sroot, "all");
+    const a = saveCoverage(data, sroot, info("p", 1), [file], {});
+    saveCoverage(data, sroot, info("q", 2), [file], wide, { rootMax: sizeA + charsB + 100 });
+    expect(listCoverage(data, sroot).some((x) => x.id === a.id)).toBe(false);
+  });
+  test("a snapshot file the index never got (a crash between the two writes) is collected (N5)", () => {
+    deleteCoverage(data, sroot, "all");
+    const a = saveCoverage(data, sroot, info(), [file], {});
+    const dir = coverageDir(data, sroot);
+    const orphan = join(dir, "cov-orphan-0000.json");
+    writeFileSync(orphan, "{}");
+    const old = new Date(Date.now() - 10 * 60_000);
+    utimesSync(orphan, old, old);
+    forgetCoverageMemory();
+    expect(listCoverage(data, sroot).map((x) => x.id)).toEqual([a.id]);
+    expect(existsSync(orphan)).toBe(false);
+    expect(existsSync(join(dir, `${a.id}.json`))).toBe(true);
+  });
+  test("hashes are cached by the file's mtime, size and inode: a save-time summary doesn't re-read unchanged files (code review S11)", () => {
+    const f = join(sroot, "p/h.ts");
+    writeFileSync(f, "const h = 1;\n");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(f, old, old);
+    const r0 = hashStats.reads;
+    const h = hashOf(f);
+    const reads = hashStats.reads;
+    expect(reads).toBe(r0 + 1);
+    expect(hashOf(f)).toBe(h);
+    expect(hashStats.reads).toBe(reads);
+    writeFileSync(f, "const h = 2;\n");
+    expect(hashOf(f)).not.toBe(h);
+  });
+  test("Clear user data: every project's coverage goes (code review S6)", () => {
+    const other = join(tmp, "store-root-2");
+    mkdirSync(other, { recursive: true });
+    saveCoverage(data, sroot, info(), [file], {});
+    saveCoverage(data, other, { ...info(), root: other }, [file], {});
+    clearAllCoverage(data);
+    expect(existsSync(join(data, "coverage"))).toBe(false);
+    expect(listCoverage(data, sroot)).toEqual([]);
+    expect(listCoverage(data, other)).toEqual([]);
   });
 });
 
@@ -170,6 +272,8 @@ describe("coverage runs of the fake (F0 AC 6, F8, F11)", () => {
     const snap = listCoverage(dataDir, root)[0]!;
     expect(snap.id).toBe(summary.coverage!);
     expect(snap.scope.label).toBe("from price.test.ts");
+    // Run again runs the same files (code review S7)
+    expect(snap.scope.files).toEqual(["packages/shop/src/price.test.ts"]);
     const s = (await get("/coverage/summary", { snapshot: snap.id })).body as CoverageSummary;
     expect(s.files.map((r) => r.file)).toEqual(["packages/shop/src/price.ts"]);
     expect(s.files[0]!.missing).toEqual({ lines: 4, branches: 4, functions: 1 });
@@ -182,6 +286,20 @@ describe("coverage runs of the fake (F0 AC 6, F8, F11)", () => {
     const st = (await get("/state", {})).body as TestsState;
     expect(st.coverage?.map((c) => c.snapshot.scope.label)).toEqual(["from price.test.ts"]);
     expect(((await get("/coverage/snapshots", {})).body as CoverageSnapshotInfo[]).length).toBe(4);
+  });
+  test("a listener that throws doesn't keep the run from ending (code review N8)", async () => {
+    const r = await testsRequest("/run", "POST", new URLSearchParams(), "application/json", { path: root, scope: { package: "packages/shop", files: ["packages/shop/src/price.test.ts"] }, mode: "coverage" }, ctx);
+    const id = (r.body as TestRunSummary).id;
+    followTestRun(id, 0, (e) => {
+      if (e.type === "coverage") throw new Error("a closed stream");
+    });
+    const end = await new Promise<TestRunSummary>((ok) =>
+      followTestRun(id, 0, (e) => {
+        if (e.type === "exit") ok(e.run);
+      }),
+    );
+    expect(end.status).toBe("failed");
+    expect(end.coverage).toBeDefined();
   });
   test("lcov package: lines, no branches", async () => {
     await run({ package: "packages/lcov" });
@@ -229,6 +347,14 @@ describe("coverage routes' gates (F11 AC 8)", () => {
     expect((await post("/coverage/delete", { snapshot: "nope-nope-nope" })).status).toBe(400);
     expect((await post("/coverage/delete", { snapshot: id })).status).toBe(200);
     expect(listCoverage(dataDir, root).some((x) => x.id === id)).toBe(false);
+  });
+  test("clear-all needs no project path and clears every root (code review S6)", async () => {
+    expect(listCoverage(dataDir, root).length).toBeGreaterThan(0);
+    const r = await testsRequest("/coverage/clear-all", "POST", new URLSearchParams(), "application/json", {}, ctx);
+    expect(r.status).toBe(200);
+    expect(listCoverage(dataDir, root)).toEqual([]);
+    expect(existsSync(join(dataDir, "coverage"))).toBe(false);
+    expect((await testsRequest("/coverage/clear-all", "GET", new URLSearchParams(), "", undefined, ctx)).status).toBe(405);
   });
   test("an unknown root is 403 on GET too", async () => {
     const r = await testsRequest("/coverage/snapshots", "GET", new URLSearchParams({ path: "/nope" }), "", undefined, ctx);

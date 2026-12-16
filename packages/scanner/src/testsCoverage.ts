@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, type Stats, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { type CoverageFileData, type CoverageFn, fromIstanbul } from "@rae/schema/coverage";
 import { isTestFile } from "@rae/schema/tests";
@@ -131,9 +131,11 @@ export function readCoverageDir(dir: string, root: string, cwd: string, startedA
   }
   const files: CoverageFileData[] = [];
   const texts = new Map<string, string>();
+  const realRoot = real(root);
   for (const { abs, data } of raw) {
     if (!isInside(root, abs)) continue;
-    const file = relative(root, abs).split("\\").join("/");
+    // the runner reports real paths (Node's cwd resolves links): both sides real, or a project opened through a link keeps nothing (S4)
+    const file = relative(realRoot, real(abs)).split("\\").join("/");
     if (!file || file.startsWith("..") || isTestFile(file) || file.includes("node_modules/")) continue;
     let hash = "";
     try {
@@ -152,11 +154,44 @@ export function readCoverageDir(dir: string, root: string, cwd: string, startedA
   return { files, texts };
 }
 
-/** sha1 of a file's bytes now ("" when it can't be read). */
-export function hashOf(abs: string): string {
+const real = (p: string) => {
   try {
-    return createHash("sha1").update(readFileSync(abs)).digest("hex");
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
+/** How often `hashOf` read a file (tests: the cache works). */
+export const hashStats = { reads: 0 };
+/** abs → the hash of the file as stat saw it (S11): a save re-reads only what changed. */
+const hashes = new Map<string, { key: string; hash: string }>();
+const HASHES_MAX = 20_000;
+/** A file modified this recently is re-read: its next write may keep the same mtime (racy-git's rule). */
+const RACY_MS = 2000;
+
+/** sha1 of a file's bytes now ("" when it can't be read); cached by mtime, ctime, size and inode. */
+export function hashOf(abs: string): string {
+  let st: Stats;
+  try {
+    st = statSync(abs);
+  } catch {
+    hashes.delete(abs);
+    return "";
+  }
+  const key = `${st.mtimeMs}:${st.ctimeMs}:${st.size}:${st.ino}`;
+  const hit = hashes.get(abs);
+  if (hit && hit.key === key) return hit.hash;
+  let hash: string;
+  try {
+    hashStats.reads++;
+    hash = createHash("sha1").update(readFileSync(abs)).digest("hex");
   } catch {
     return "";
   }
+  if (Date.now() - st.mtimeMs > RACY_MS) {
+    if (hashes.size >= HASHES_MAX) hashes.delete(hashes.keys().next().value!);
+    hashes.set(abs, { key, hash });
+  } else hashes.delete(abs);
+  return hash;
 }

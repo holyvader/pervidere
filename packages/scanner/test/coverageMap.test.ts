@@ -17,7 +17,9 @@ import {
   missingWords,
   pct,
   pctText,
+  placeCoverage,
   remapCoverage,
+  branchAt,
   rollup,
   summaryOf,
   worstState,
@@ -228,6 +230,15 @@ describe("conditionCoverage (F13's table, A30)", () => {
   test("a pill of several shows its worst", () => {
     expect(worstState([{ state: "covered" }, { state: "missed" }, { state: "partial" }])!.state).toBe("missed");
   });
+  test("if / switch / ?: match their `at` exactly: no enclosing branch of the same type stands in (code review N7)", () => {
+    // price.ts line 2 holds an `if`; a position inside its body is not an `if` of its own
+    const outer = price.b!.find((b) => b.type === "if")!;
+    expect(branchAt(price, outer.at[0], outer.at[1], ["if"])).toBe(outer);
+    expect(branchAt(price, outer.at[0], outer.at[1] + 4, ["if"])).toBeUndefined();
+    // && keeps the holding fallback (v8 starts a chain's branch at its first operand)
+    const and = badge.b!.find((b) => b.type === "binary-expr")!;
+    expect(branchAt(badge, and.at[0], and.at[1] + 1, ["binary-expr"])).toBe(and);
+  });
   test("switch-case: the arm that holds the site", () => {
     const sw = conditionCoverage(price, { kind: "switch-case", expr: 'label === "half"', at: { line: 8, col: 3 } }, site(10, 7))!;
     expect([sw.chip, sw.state, sw.hint]).toEqual(["0 of 5", "missed", "this case never matched"]);
@@ -253,6 +264,44 @@ describe("edits since the run (F11 AC 3)", () => {
     expect(stale).toEqual([5]);
     expect(data.b!.some((b) => b.at[0] === 5)).toBe(false);
     expect(data.b!.length).toBe(price.b!.length - 1);
+  });
+  test("CRLF: a run text with \\r\\n maps line for line onto the same text with \\n (code review S2)", () => {
+    const lf = Array.from({ length: 10 }, (_, i) => `line${i}`).join("\n");
+    const crlf = lf.split("\n").join("\r\n");
+    expect(lineMapOf(crlf, lf).size).toBe(10);
+    expect(lineMapOf(lf, crlf).size).toBe(10);
+  });
+  test("big files: two far-apart edits in 2100 lines keep every other line mapped (code review S3: no cap)", () => {
+    const big = Array.from({ length: 2100 }, (_, i) => `const x${i} = ${i};`);
+    const ed = [...big];
+    ed[0] = "// edited";
+    ed[2099] = "// edited too";
+    ed.splice(1000, 0, "// inserted");
+    const t = performance.now();
+    const m = lineMapOf(big.join("\n"), ed.join("\n"));
+    expect(performance.now() - t).toBeLessThan(500);
+    expect(m.size).toBe(2098);
+    expect(m.get(2)).toBe(2);
+    expect(m.get(1000)).toBe(1000);
+    expect(m.get(1001)).toBe(1002);
+    expect(m.get(2099)).toBe(2100);
+    // repeated lines in a big middle still map (anchored on the unique ones around them)
+    const rep = Array.from({ length: 3000 }, (_, i) => (i % 3 === 0 ? `u${i}` : "}"));
+    const rep2 = [...rep];
+    rep2[0] = "x";
+    rep2[2999] = "y";
+    expect(lineMapOf(rep.join("\n"), rep2.join("\n")).size).toBe(2998);
+  });
+  test("placeCoverage (code review B1): the run's data on today's text; without the run's text every line with text is stale", () => {
+    const now = ["// new", ...lines].join("\n");
+    const p = placeCoverage(price, src, now);
+    expect(p.stale).toEqual([1]);
+    expect(rollup(p.data, 2, 17).statements).toEqual(rollup(price, 1, 16).statements);
+    expect(placeCoverage(price, src, src)).toEqual({ data: price, stale: [] });
+    expect(placeCoverage(price, src.split("\n").join("\r\n"), src).stale).toEqual([]);
+    const none = placeCoverage(price, undefined, now);
+    expect([none.data.s.length, none.data.f.length, none.data.b?.length]).toEqual([0, 0, 0]);
+    expect(none.stale).toEqual(Object.keys(firstColsOf(now)).map(Number));
   });
   test("deltaOf (F18's input): run A → B gains the admin lines", () => {
     const t = text("src/Badge.tsx");

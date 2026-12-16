@@ -3,6 +3,7 @@ import { IconAgent, IconCopy, IconDebug, IconOpen, IconPlay } from "@rae/design-
 import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult } from "@rae/schema/tests";
 import { useEffect, useMemo, useState } from "react";
 import { fetchSource } from "../../lib/api.ts";
+import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { canDebugPackage, pickRow, pkgRowKey, runAll, runFiles, runNodes, setTestsTab, type TestsTab, useRunCtx, useTests } from "../../lib/tests.ts";
 import { crumbs, dur, fileView, filesOf, findNode, nodeStatus, type RunCtx, sideBySide, snippet, STATUS_WORD } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
@@ -264,13 +265,20 @@ function ErrorView({ e }: { e: TestError }) {
   );
 }
 
+// snippet sources, read once per file until something is written (then read again: N4)
 const sources = new Map<string, Promise<string>>();
+let sourcesWritten: unknown;
 function FrameRow({ f }: { f: TestFrame }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<string>();
   const root = useExplorer((s) => s.snapshot?.rootDir);
   useEffect(() => {
     if (!open || !root || !f.own || text !== undefined) return;
+    const written = useCodeEditor.getState().written;
+    if (written !== sourcesWritten) {
+      sources.clear();
+      sourcesWritten = written;
+    }
     const key = `${root}\0${f.file}`;
     let p = sources.get(key);
     if (!p) {

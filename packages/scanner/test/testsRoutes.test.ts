@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { cpSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { relPathOk, testsEvents, testsRequest } from "../src/tests.ts";
+import { planRun, relPathOk, testsEvents, testsRequest } from "../src/tests.ts";
 import { getRun, runningIn, startTestRun, stateOf, stopAllTestRuns, titlePattern } from "../src/testsRun.ts";
 
 /* A15: every gate of /api/tests, in order, on the shared handler (testsParity.test.ts: both servers). */
@@ -160,5 +160,31 @@ describe("a runner that can't be spawned (code review S2)", () => {
     // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
     expect(p).not.toMatch(/[\0-\x1f]/);
     expect(new RegExp(p).test("nul\0x\ty")).toBe(true);
+  });
+});
+
+describe("code review N6, N11", () => {
+  test("refresh=0 reads the cache; refresh=1 reads the tests again", async () => {
+    const get = async (q: Record<string, string>) => ((await testsRequest("", "GET", new URLSearchParams({ path: root, ...q }), "", undefined, ctx)).body as { files: { file: string }[] }).files.map((f) => f.file);
+    await get({ refresh: "1" });
+    writeFileSync(join(root, "packages/shop/src/later.test.ts"), 'it("later", () => {});');
+    try {
+      expect(await get({ refresh: "0" })).not.toContain("packages/shop/src/later.test.ts");
+      expect(await get({ refresh: "1" })).toContain("packages/shop/src/later.test.ts");
+    } finally {
+      rmSync(join(root, "packages/shop/src/later.test.ts"));
+      await get({ refresh: "1" });
+    }
+  });
+  test("a fake debugEntry outside its package is not used", () => {
+    const cfg = join(root, "packages/nocov/rae-fake.json");
+    const was = readFileSync(cfg, "utf8");
+    writeFileSync(cfg, JSON.stringify({ debugEntry: "../../../../etc/hosts" }));
+    try {
+      const plan = planRun(root, { info: { root, packages: [], files: [{ file: "packages/nocov/src/a.test.ts", package: "packages/nocov", tests: 1, sources: [], nodes: [] }], links: {} }, packages: [{ dir: "packages/nocov", abs: join(root, "packages/nocov"), runner: "fake", evidence: [], state: "ready", can: { run: true, debug: true, coverage: true, branches: true, live: true }, manager: "bun" }] }, { package: "packages/nocov" }, "debug", ctx.env);
+      expect("plan" in plan && plan.plan?.debugEntry).toBeFalsy();
+    } finally {
+      writeFileSync(cfg, was);
+    }
   });
 });

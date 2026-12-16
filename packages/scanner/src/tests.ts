@@ -197,7 +197,9 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
       }
     }
     const cfg = fakeConfig(pkg.abs, env);
-    run.plan = { tests, ...(cfg?.debugEntry ? { debugEntry: join(pkg.abs, cfg.debugEntry) } : {}) };
+    // the debug entry must be inside its package (N11)
+    const entry = cfg?.debugEntry ? join(pkg.abs, cfg.debugEntry) : undefined;
+    run.plan = { tests, ...(entry && isInside(pkg.abs, entry) ? { debugEntry: entry } : {}) };
   }
   return run;
 }
@@ -262,7 +264,7 @@ export async function testsRequest(sub: string, method: string | undefined, para
     const root = rootOf(params.get("path"), ctx);
     if (typeof root !== "string") return root;
     if (sub === "/state") return { status: 200, body: stateOf(root) satisfies TestsState };
-    const k = !params.has("refresh") && known.get(root);
+    const k = params.get("refresh") !== "1" && known.get(root);
     return { status: 200, body: (k || (await testsInfo(root, env))).info };
   }
   if (!isObj(body)) return fail(400, "Invalid JSON body");

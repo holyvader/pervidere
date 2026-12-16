@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isTestFile, type TestFile, type TestNode, testId } from "@rae/schema/tests";
@@ -146,5 +146,21 @@ describe("F2 results merged into the tree", () => {
     const tree = mergeResults("m.test.ts", nodes, [r(["case 1", "works"]), r(["case 2", "works"]), r(["case 1", "n 3"])]);
     expect(flat(tree)).toEqual(["suite case %i @1 template", "  test works @1", "    test case 1 › works", "    test case 2 › works", "  test n %i @1 template", "    test case 1 › n 3"]);
     expect(tree[0]!.children![0]!.children![0]!).toMatchObject({ id: testId("m.test.ts", ["case 1", "works"]), titles: ["case 1", "works"], found: "run" });
+  });
+});
+
+describe("discovery stays inside the project (code review N10)", () => {
+  test("a test file that is a symlink to outside the root is left out", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "rae-disc-link-")));
+    const out = realpathSync(mkdtempSync(join(tmpdir(), "rae-disc-out-")));
+    try {
+      writeFileSync(join(out, "x.test.ts"), 'it("outside", () => {});');
+      writeFileSync(join(root, "in.test.ts"), 'it("inside", () => {});');
+      symlinkSync(join(out, "x.test.ts"), join(root, "link.test.ts"));
+      expect(discoverTests(root, ["in.test.ts", "link.test.ts"], () => "").files.map((f) => f.file)).toEqual(["in.test.ts"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 });

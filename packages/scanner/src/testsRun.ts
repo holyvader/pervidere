@@ -484,7 +484,8 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     if (scan) text = scan(text);
     if (!text) return;
     provider ??= MISSING_PROVIDER.exec(text)?.[1];
-    if (/matched 0 tests|No tests found/i.test(text)) bunNone = true;
+    // bun's own line only (N17), not a test's printout mentioning it
+    if (i.pkg.runner === "bun" && /^\s*(?:error: .*matched 0 tests\b|No tests found!?\s*$)/im.test(text)) bunNone = true;
     if (stream === "stderr") {
       const last = text.split("\n").map((l) => l.trim()).filter(Boolean).at(-1);
       if (last) lastStderr = last;

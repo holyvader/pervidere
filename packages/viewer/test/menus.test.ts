@@ -113,7 +113,7 @@ describe("theme editor: a group's live sample", () => {
     const defaults = optionalDefaults(paper);
     let reset = 0;
     const unset = colorGroupMenu("Tests & coverage", paper.colors, defaults, () => reset++);
-    expect(labels(unset)).toEqual(["Reset Tests & coverage colours", "|", "Copy"]);
+    expect(labels(unset)).toEqual(["Copy", "|", "Reset Tests & coverage colours"]);
     expect(find(unset, "reset")).toMatchObject({ disabled: true });
     const set = colorGroupMenu("Tests & coverage", { ...paper.colors, testFailed: "#ff0000" }, defaults, () => reset++);
     const r = find(set, "reset")!;
@@ -122,14 +122,14 @@ describe("theme editor: a group's live sample", () => {
     expect(reset).toBe(1);
     const copy = find(set, "copy")!;
     expect(copy.type === "submenu" && labels(copy.entries)).toEqual(["Tests & coverage colours as JSON"]);
-    expect(labels(colorGroupMenu("Issue trackers", paper.colors, defaults, () => {}))[0]).toBe("Reset Issue trackers colours");
+    expect(labels(colorGroupMenu("Issue trackers", paper.colors, defaults, () => {})).at(-1)).toBe("Reset Issue trackers colours");
   });
 
   test("a colour row: Reset to the default (a set optional seed only), then Copy ▸ the colour and its key", async () => {
     const { colorRowMenu } = await import("../src/components/settings/themeMenus.tsx");
     let reset = 0;
     const set = colorRowMenu({ key: "testFailed", label: "Failed" }, "#ff00aa", () => reset++);
-    expect(labels(set)).toEqual(["Reset Failed to the default", "|", "Copy"]);
+    expect(labels(set)).toEqual(["Copy", "|", "Reset Failed to the default"]);
     const r = find(set, "reset")!;
     if (r.type === "item") r.onSelect();
     expect(reset).toBe(1);

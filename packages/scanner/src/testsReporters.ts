@@ -178,7 +178,8 @@ export function parseJunit(xml: string, cwd: string, root: string): { cases: Raw
         continue;
       }
       const a = attrs(rest!);
-      const top = !stack.length || stack.every((x) => x.top && false);
+      // a file's suite is the outermost one (N1)
+      const top = !stack.length;
       stack.push({ name: a.name ?? "", top, ...(a.file ? { file: fileOf(a.file, cwd) } : {}), count: 0 });
       if (self) stack.pop();
       continue;

@@ -126,6 +126,10 @@ describe("the scope guard", () => {
     expect(inScope(g, "b.test.ts", ["anything"])).toBe(true);
     expect(inScope(g, "c.test.ts", ["anything"])).toBe(false);
   });
+  test("the second of two tests with one title (id …#2) stores its results (code review N3)", () => {
+    const g = { files: new Set([f]), nodes: [{ id: `${testId(f, ["dup"])}\u0000#2`, kind: "test" as const, path: [{ title: "dup" }] }] };
+    expect(inScope(g, f, ["dup"])).toBe(true);
+  });
   test("describe.each: a test or a suite under a template suite matches the expanded names (code review B2)", () => {
     const path = [{ title: "case %i", template: true }, { title: "works" }];
     const test1 = { files: new Set([f]), nodes: [{ id: testId(f, ["case %i", "works"]), kind: "test" as const, path }] };

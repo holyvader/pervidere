@@ -343,6 +343,8 @@ export const usePausedSite = () => {
 // ── wiring ────────────────────────────────────────────────────────────────────────────────────────
 
 let started = false;
+let lastFocusRefresh = 0;
+const FOCUS_REFRESH_MS = 5000;
 /** Loads on the first project and on each switch; reads the tests again after files are written (D13). */
 export function startTests() {
   if (started) return;
@@ -374,7 +376,11 @@ export function startTests() {
   if (typeof window !== "undefined")
     window.addEventListener("focus", () => {
       if (!useTests.getState().info) return;
-      void loadTests(true);
+      // a full refresh (git ls-files, detection, a stat per test file) at most every 5 s (N7)
+      if (Date.now() - lastFocusRefresh >= FOCUS_REFRESH_MS) {
+        lastFocusRefresh = Date.now();
+        void loadTests(true);
+      }
       // a run that ended or was dropped while the window was away (S5)
       if (useTests.getState().run?.status === "running") void loadTestState();
     });

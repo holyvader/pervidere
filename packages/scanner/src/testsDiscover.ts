@@ -1,7 +1,8 @@
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseSync } from "oxc-parser";
 import { isTestFile, type TestFile, type TestLink, type TestNode, testId } from "@rae/schema/tests";
+import { isInside } from "./threads.ts";
 
 /*
  * Test discovery (F2) and source ↔ test matching (F5). Test files come from the project's files
@@ -177,6 +178,8 @@ export function discoverTests(root: string, files: readonly string[], packageOf:
     let stamp: string;
     let mtimeMs: number;
     try {
+      // a symlinked test file that points outside the project is not one of its tests (N10)
+      if (lstatSync(abs).isSymbolicLink() && !isInside(root, abs)) continue;
       const st = statSync(abs);
       if (!st.isFile() || st.size > 2_000_000) continue;
       stamp = `${st.mtimeMs}-${st.size}`;
@@ -188,7 +191,13 @@ export function discoverTests(root: string, files: readonly string[], packageOf:
     let hit = cache.get(file);
     let text: string | undefined;
     if (!hit || hit.stamp !== stamp) {
-      text = readFileSync(abs, "utf8");
+      try {
+        text = readFileSync(abs, "utf8");
+      } catch {
+        // deleted (or made unreadable) since the stat: left out, not an exception (N2)
+        keep.delete(file);
+        continue;
+      }
       hit = { stamp, mtimeMs, parsed: parseTestFile(file, text) };
       cache.set(file, hit);
     }

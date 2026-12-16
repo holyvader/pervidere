@@ -4,7 +4,8 @@ import type { GitSwitchCheck } from "@rae/schema";
 import { branchNameProblem } from "@rae/schema/plugins";
 import { git, isBranchName, readOnlyGit, repoOf } from "./git.ts";
 import { type Answer, err, isAnswer, operationIn, repoFor } from "./gitBranch.ts";
-import { NOHOOKS, type ThreadsCtx } from "./threads.ts";
+import { withRepoLock } from "./repoLock.ts";
+import { finishingIn, isThreadBranch, NOHOOKS, type ThreadsCtx } from "./threads.ts";
 
 /*
  * The Git panel's only writes (spec F11, review A21–A23, design §3): a new branch at a commit
@@ -28,12 +29,12 @@ const SHA = /^[0-9a-f]{40,64}$/;
 const SHOWN = 200;
 
 const nul = (s: string) => s.split("\0").filter(Boolean);
-const exists = (p: string) => {
+/** What is on disk at `p` (not followed): "dir", "other" (a file, a symlink…) or undefined. */
+const onDisk = (p: string): "dir" | "other" | undefined => {
   try {
-    lstatSync(p);
-    return true;
+    return lstatSync(p).isDirectory() ? "dir" : "other";
   } catch {
-    return false;
+    return undefined;
   }
 };
 
@@ -56,8 +57,27 @@ export async function dirtyFiles(repo: string): Promise<string[]> {
 export async function switchDiff(repo: string, target: string): Promise<{ files: string[]; clobber: string[] }> {
   const files = nul(await git(repo, ["diff", "--name-only", "-z", "--no-renames", "HEAD", target, "--"]));
   if (!files.length) return { files, clobber: [] };
-  const tracked = new Set(nul(await git(repo, ["ls-files", "-z"])));
-  return { files, clobber: files.filter((p) => !tracked.has(p) && exists(join(repo, p))) };
+  // a case-insensitive disk (macOS): readme.md tracked here *is* the README.md the target adds (code review N4)
+  const fold = (await git(repo, ["config", "--bool", "core.ignorecase"]).catch(() => "")).trim() === "true";
+  const norm = (p: string) => (fold ? p.toLowerCase() : p);
+  const tracked = new Set(nul(await git(repo, ["ls-files", "-z"])).map(norm));
+  const clobber = new Set<string>();
+  for (const p of files) {
+    // a file (or symlink) git doesn't track where the target needs a folder: git deletes it to make
+    // the folder, so every parent of the path counts too (code review B2)
+    const parts = p.split("/");
+    let blocked = false;
+    for (let i = 1; i < parts.length && !blocked; i++) {
+      const prefix = parts.slice(0, i).join("/");
+      if (onDisk(join(repo, prefix)) === "other" && !tracked.has(norm(prefix))) {
+        clobber.add(prefix);
+        blocked = true;
+      }
+    }
+    // the path itself: an untracked file, or an ignored folder where the target has a file
+    if (!blocked && !tracked.has(norm(p)) && onDisk(join(repo, p))) clobber.add(p);
+  }
+  return { files, clobber: [...clobber] };
 }
 
 /** The repo's root and the commit a local branch points at, or why not. */
@@ -94,7 +114,7 @@ async function switchRefusal(repo: string, target: string): Promise<Answer | und
   const dirty = await dirtyFiles(repo);
   if (dirty.length) return { status: 409, body: { error: "There are uncommitted changes: commit or stash them first.", code: "dirty", files: dirty.slice(0, SHOWN) } };
   const { clobber } = await switchDiff(repo, target);
-  if (clobber.length) return { status: 409, body: { error: "Switching would overwrite files git ignores here. Move them away first.", code: "clobber", files: clobber.slice(0, SHOWN) } };
+  if (clobber.length) return { status: 409, body: { error: "Switching would overwrite files that aren't tracked here. Move them away first.", code: "clobber", files: clobber.slice(0, SHOWN) } };
   return undefined;
 }
 
@@ -115,8 +135,11 @@ async function runSwitch(repo: string, branch: string): Promise<Answer | undefin
 async function writable(ctx: GitWriteCtx, path: unknown): Promise<{ root: string; repo: string } | Answer> {
   const r = await repoFor(ctx, path);
   if (isAnswer(r)) return r;
-  if (ctx.workingIn?.(r.root)) return err(409, "busy", "Claude is working in this project: try again when it's done.");
+  // anywhere in the repository: a monorepo opened as two projects shares one checkout (code review S5)
+  if (ctx.workingIn?.(r.root) || ctx.workingIn?.(r.repo)) return err(409, "busy", "Claude is working in this project: try again when it's done.");
   if (ctx.scanning?.()) return err(409, "busy", "A read is running: try again in a moment.");
+  // a thread's Apply writes a patch into this checkout (code review S7)
+  if (finishingIn(r.root) || finishingIn(r.repo)) return err(409, "busy", "A Claude thread is being finished here: try again in a moment.");
   const op = await operationIn(r.repo).catch(() => undefined);
   if (op) return err(409, "busy", `A ${op} is in progress. Finish it first.`);
   return r;
@@ -131,6 +154,13 @@ export async function gitBranchAt(ctx: GitWriteCtx, path: unknown, name: unknown
   if (bad || !isBranchName(name)) return err(400, "invalid", bad ?? "Not a valid branch name");
   if (typeof sha !== "string" || !SHA.test(sha)) return err(400, "invalid", "sha must be a full commit hash");
   if (doSwitch !== undefined && typeof doSwitch !== "boolean") return err(400, "invalid", "switch must be true or false");
+  const where = await repoFor(ctx, path);
+  if (isAnswer(where)) return where;
+  // the guards and the write as one step against every other write to this checkout (code review S7)
+  return withRepoLock(where.repo, () => branchAt(ctx, path, name, sha, doSwitch));
+}
+
+async function branchAt(ctx: GitWriteCtx, path: unknown, name: string, sha: string, doSwitch: boolean | undefined): Promise<Answer> {
   const r = await writable(ctx, path);
   if (isAnswer(r)) return r;
   const commit = (await git(r.repo, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]).catch(() => "")).trim();
@@ -160,6 +190,14 @@ export async function gitBranchAt(ctx: GitWriteCtx, path: unknown, name: unknown
 /** POST /api/git/switch {path, branch}: to an existing local branch, with a clean tree and nothing ignored in the way. */
 export async function gitSwitch(ctx: GitWriteCtx, path: unknown, branch: unknown): Promise<Answer> {
   if (typeof branch !== "string" || !isBranchName(branch)) return err(400, "invalid", "A valid local branch name is required");
+  // a Claude thread's or parallel step's branch: the app moves and deletes it (code review S6)
+  if (isThreadBranch(branch)) return err(400, "thread", "Branches under rae/ belong to Claude threads: switching to one isn't offered.");
+  const where = await repoFor(ctx, path);
+  if (isAnswer(where)) return where;
+  return withRepoLock(where.repo, () => switchTo(ctx, path, branch));
+}
+
+async function switchTo(ctx: GitWriteCtx, path: unknown, branch: string): Promise<Answer> {
   const r = await writable(ctx, path);
   if (isAnswer(r)) return r;
   const target = await localBranch(r.repo, branch);

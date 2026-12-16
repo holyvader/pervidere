@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { ThreadRecord } from "@rae/schema";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, isBranchName } from "./git.ts";
+import { withRepoLock } from "./repoLock.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
 import { FORK_OPEN_TEXT, forkStarting, forksRequest, openForkOf } from "./forks.ts";
 
@@ -354,6 +355,16 @@ export const applyConflicts = (msg: string) => [...new Set([...msg.matchAll(/(?:
 /** Threads being finished (`<root>\n<id>`): one finish at a time, and no turn meanwhile (S2). */
 const finishing = new Set<string>();
 export const isFinishing = (root: string, id: string) => finishing.has(`${real(root)}\n${id}`);
+/** Some thread of the project at `root` (or of a project inside it, or containing it) is being finished. */
+export const finishingIn = (root: string) => {
+  const r = real(root);
+  return [...finishing].some((k) => {
+    const at = k.slice(0, k.lastIndexOf("\n"));
+    return at === r || at.startsWith(`${r}/`) || r.startsWith(`${at}/`);
+  });
+};
+/** Tests: mark a thread as being finished (or not). */
+export const markFinishing = (root: string, id: string, on: boolean) => void (on ? finishing.add(`${real(root)}\n${id}`) : finishing.delete(`${real(root)}\n${id}`));
 
 /** Apply (as uncommitted changes in the checkout), Keep as branch, or Discard (A13, A26). */
 export async function finishThread(ctx: ThreadsCtx, path: string, id: string, action: "apply" | "keep" | "discard"): Promise<{ ok: true; note?: string }> {
@@ -395,24 +406,8 @@ async function finishOnce(ctx: ThreadsCtx, root: string, id: string, action: "ap
   if (!lost) ({ head, result } = await captureTree(rec.tree, rec.title));
   if (action === "apply") {
     if (lost) throw new HttpError(409, "The thread's folder is missing: nothing to apply");
-    // by tree: a commit and its revert change nothing, and an empty patch never applies (code review S1)
-    if ((await git(m.repo, ["rev-parse", `${result}^{tree}`])).trim() !== (await git(m.repo, ["rev-parse", `${rec.base!}^{tree}`])).trim()) {
-      const patch = join(ctx.dataDir, `thread-${id}-${randomUUID()}.patch`);
-      mkdirSync(ctx.dataDir, { recursive: true });
-      writeFileSync(patch, await patchBetween(m.repo, rec.base!, result));
-      try {
-        try {
-          await git(m.repo, [...APPLY, "--check", patch]);
-        } catch (e) {
-          const msg = (e as Error).message;
-          const conflicts = applyConflicts(msg);
-          throw new HttpError(409, "These files didn't apply: keep the thread as a branch instead?", { conflicts });
-        }
-        await git(m.repo, [...APPLY, patch]);
-      } finally {
-        rmSync(patch, { force: true });
-      }
-    } else note = "Nothing to apply: the thread changed nothing";
+    // one write at a time in the checkout: never in the middle of the Git panel's switch (code review S7)
+    note = await withRepoLock(m.repo, () => applyPatch(ctx, m.repo, id, rec.base!, result));
   }
   // moved since the app last saw it (a commit made in the tree after a turn, an update-ref): left as it is
   if (action === "keep" && !lost && head !== (rec.tip ?? rec.base)) throw new HttpError(409, `${branch} moved: kept as it is`);
@@ -448,6 +443,28 @@ async function finishOnce(ctx: ThreadsCtx, root: string, id: string, action: "ap
   }
   if (action === "discard") await archive();
   return { ok: true, ...(note ? { note } : {}) };
+}
+
+/** A thread's changes as uncommitted changes in the checkout (checked first, nothing half applied); a note when there's nothing. */
+async function applyPatch(ctx: ThreadsCtx, repo: string, id: string, base: string, result: string): Promise<string | undefined> {
+  // by tree: a commit and its revert change nothing, and an empty patch never applies (code review S1)
+  if ((await git(repo, ["rev-parse", `${result}^{tree}`])).trim() === (await git(repo, ["rev-parse", `${base}^{tree}`])).trim()) return "Nothing to apply: the thread changed nothing";
+  const patch = join(ctx.dataDir, `thread-${id}-${randomUUID()}.patch`);
+  mkdirSync(ctx.dataDir, { recursive: true });
+  writeFileSync(patch, await patchBetween(repo, base, result));
+  try {
+    try {
+      await git(repo, [...APPLY, "--check", patch]);
+    } catch (e) {
+      const msg = (e as Error).message;
+      const conflicts = applyConflicts(msg);
+      throw new HttpError(409, "These files didn't apply: keep the thread as a branch instead?", { conflicts });
+    }
+    await git(repo, [...APPLY, patch]);
+  } finally {
+    rmSync(patch, { force: true });
+  }
+  return undefined;
 }
 
 /** After each of an isolated thread's turns: its tip is the tree's HEAD (Claude's own commits are the thread's: A26). */

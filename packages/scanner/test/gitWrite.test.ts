@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { branchNameProblem } from "@rae/schema/plugins";
 import { readOnlyRefusal } from "../src/git.ts";
 import { gitBranchAt, gitSwitch, gitSwitchCheck, gitWriteRequest, type GitWriteCtx } from "../src/gitWrite.ts";
-import { NOHOOKS } from "../src/threads.ts";
+import { withRepoLock } from "../src/repoLock.ts";
+import { markFinishing, NOHOOKS } from "../src/threads.ts";
 import { CLEAN_ENV, makeGitFixture } from "./gitFixture.ts";
 
 /* The Git panel's safe writes (spec F11, review A21–A23): new branch at a commit, switch branch. */
@@ -139,6 +140,38 @@ describe("POST /switch", () => {
     expect(hasRef("refs/heads/env/again")).toBe(false);
   });
 
+  test("A22 an ignored file where the branch needs a folder → 409 clobber; the file survives (code review B2)", async () => {
+    g("switch", "-q", "-c", "build/tracked");
+    mkdirSync(join(root, "out"), { recursive: true });
+    writeFileSync(join(root, "out", "x.js"), "built\n");
+    g("add", "-f", "out/x.js");
+    g("commit", "-qm", "track out/x.js");
+    g("switch", "-q", "main");
+    writeFileSync(join(root, ".git", "info", "exclude"), "out\n");
+    try {
+      writeFileSync(join(root, "out"), "precious\n");
+      const check = await gitSwitchCheck(root, "build/tracked", null);
+      expect(check.clobber).toEqual(["out"]);
+      const r = await gitSwitch(ctx(), root, "build/tracked");
+      expect(r).toMatchObject({ status: 409, body: { code: "clobber", files: ["out"] } });
+      expect(readFileSync(join(root, "out"), "utf8")).toBe("precious\n");
+      expect(g("symbolic-ref", "--short", "HEAD")).toBe("main");
+      // a deeper path under the same file is reported once
+      expect((await gitBranchAt(ctx(), root, "build/again", g("rev-parse", "build/tracked"), true)).body).toMatchObject({ code: "clobber", files: ["out"] });
+    } finally {
+      rmSync(join(root, "out"), { force: true, recursive: true });
+      writeFileSync(join(root, ".git", "info", "exclude"), "");
+    }
+  });
+
+  test("a Claude thread's rae/ branch can't be switched to (code review S6)", async () => {
+    g("branch", "rae/par-abc123", "feat/search");
+    const w = where();
+    const r = await gitSwitch(ctx(), root, "rae/par-abc123");
+    expect(r).toMatchObject({ status: 400, body: { code: "thread" } });
+    expect(where()).toBe(w);
+  });
+
   test("not a local branch, the current one, a remote name → 400", async () => {
     for (const b of ["nope", "origin/main", "release/1.0", "main", "--force", "a..b"]) {
       expect([b, (await gitSwitch(ctx(), root, b)).status]).toEqual([b, 400]);
@@ -197,6 +230,45 @@ describe("guards shared by both writes", () => {
     writeFileSync(join(folder, ".rae-thread"), JSON.stringify({ dataDir: tmp, commonDir: "x", repo: root, rootDir: root, branch: "rae/x-abcd12", base: "x", id: "abcd1234" }));
     for (const r of await both(ctx({ threadsRoot, knownRoot: () => true }), join(folder, "tree"))) expect(r).toMatchObject({ status: 400, body: { code: "thread" } });
     expect(refs()).toBe(s0);
+    expect(where()).toBe(w);
+  });
+
+  test("Claude working anywhere in the repository counts, not only in the project folder (code review S5)", async () => {
+    const inside = (a: string, b: string) => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+    // the monorepo opened as two projects: Claude runs in root/docs, the switch comes from root/src
+    const c = ctx({ knownRoot: (d) => d === join(root, "src"), workingIn: (d) => inside(d, join(root, "docs")) });
+    const w = where();
+    for (const r of await Promise.all([gitSwitch(c, join(root, "src"), "feat/login"), gitBranchAt(c, join(root, "src"), "ok-name", S.D, false)])) expect(r).toMatchObject({ status: 409, body: { code: "busy" } });
+    expect(where()).toBe(w);
+    expect(hasRef("refs/heads/ok-name")).toBe(false);
+  });
+
+  test("writes to one repository never interleave: a write waits for the one running (code review S7)", async () => {
+    const order: string[] = [];
+    let release!: () => void;
+    const held = withRepoLock(root, async () => {
+      order.push("other:start");
+      await new Promise<void>((r) => (release = r));
+      order.push("other:end");
+    });
+    const sw = gitSwitch(ctx(), root, "feat/search").then((r) => (order.push(`switch:${r.status}`), r));
+    await Bun.sleep(150);
+    expect(order).toEqual(["other:start"]);
+    expect(g("symbolic-ref", "--short", "HEAD")).toBe("main");
+    release();
+    await held;
+    expect((await sw).status).toBe(200);
+    expect(order).toEqual(["other:start", "other:end", "switch:200"]);
+  });
+
+  test("a switch is refused while a thread of the project is being finished (code review S7)", async () => {
+    const w = where();
+    markFinishing(root, "abcd1234", true);
+    try {
+      expect(await gitSwitch(ctx(), root, "feat/search")).toMatchObject({ status: 409, body: { code: "busy" } });
+    } finally {
+      markFinishing(root, "abcd1234", false);
+    }
     expect(where()).toBe(w);
   });
 

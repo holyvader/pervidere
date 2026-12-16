@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { type BranchIssue, hasControlChar, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, pluginBranchError } from "@rae/schema/plugins";
 import { git } from "./git.ts";
+import { withRepoLock } from "./repoLock.ts";
 import { NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";
 
 /*
@@ -97,6 +98,11 @@ export async function gitCreateBranch(ctx: ThreadsCtx, path: unknown, name: unkn
   const branch = name as string;
   const r = await repoFor(ctx, path);
   if (isAnswer(r)) return r;
+  // one write at a time in the checkout (code review S7)
+  return withRepoLock(r.repo, () => createBranch(ctx, r, branch, issue));
+}
+
+async function createBranch(ctx: ThreadsCtx, r: { root: string; repo: string }, branch: string, issue: unknown): Promise<Answer> {
   if (ctx.workingIn?.(r.root)) return err(409, "busy", "Claude is working in this project. Try again when it's done.");
   let head: string;
   try {

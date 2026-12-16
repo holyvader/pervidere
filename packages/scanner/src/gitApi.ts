@@ -5,6 +5,7 @@ import { type HostTool, listViaGh, listViaGlab, remoteRepo, requestsOfCommitViaG
 import type { ScanDiffRequest } from "./job.ts";
 import { fakeHostOn } from "./fakeHost.ts";
 import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef } from "./git.ts";
+import { withRepoLock } from "./repoLock.ts";
 
 import { readBranchIssues } from "./gitBranch.ts";
 
@@ -104,7 +105,8 @@ export async function gitPull(path: string): Promise<GitOverview> {
   if (!repo.branch) return { ...now, error: "Not on a branch (detached HEAD): nothing to update" };
   if (repo.dirty) return { ...now, error: "There are uncommitted changes: commit or stash them first" };
   try {
-    await git(repo.root, ["pull", "--ff-only", "--quiet"], undefined, 180_000);
+    // one write at a time in the checkout (code review S7)
+    await withRepoLock(repo.root, () => git(repo.root, ["pull", "--ff-only", "--quiet"], undefined, 180_000));
   } catch (e) {
     const msg = why(e);
     return { ...(await gitOverview(path)), error: /not possible to fast-forward|diverg/i.test(msg) ? `${repo.branch} has diverged from its upstream: merge or rebase it in your own tools` : `Couldn't update: ${msg}` };

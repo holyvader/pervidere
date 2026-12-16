@@ -477,7 +477,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }
   // the Git panel's writes (scanner/src/gitWrite.ts: switch-check, branch-at, switch; F11): the router both servers share
-  if (GIT_WRITE_ROUTES.has(path.slice("/api/git".length))) {
+  if (path.startsWith("/api/git/") && GIT_WRITE_ROUTES.has(path.slice("/api/git".length))) {
     let body: unknown;
     if (req.method === "POST") {
       const text = await readCapped(req, GIT_WRITE_BODY_MAX);

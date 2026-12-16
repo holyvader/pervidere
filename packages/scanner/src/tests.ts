@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { isE2eRunner, isTestFile, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
+import { isE2eRunner, isTestFile, pathMatches, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
 import { type Answer } from "./agentLibrary.ts";
 import { projectFiles } from "./codeNav.ts";
 import { fakeConfig, type FakePlanTest } from "./fakeTests.ts";
@@ -175,7 +175,7 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
     label = `All tests in ${pkg.name ?? (pkg.dir || "the project")}`;
   }
 
-  const guard: ScopeGuard = { files: new Set(files), ...(selected ? { nodes: selected.map((n) => ({ id: n.node.id, titles: n.node.titles, kind: n.node.kind, ...(n.node.template ? { template: true } : {}) })) } : {}) };
+  const guard: ScopeGuard = { files: new Set(files), ...(selected ? { nodes: selected.map((n) => ({ id: n.node.id, kind: n.node.kind, path: n.path })) } : {}) };
   let pattern: string | undefined;
   let note: string | undefined;
   if (selected && pkg.runner !== "fake") {
@@ -191,7 +191,7 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
       for (const w of walk(mine.get(file)!.nodes).values()) {
         if (w.node.kind !== "test") continue;
         const t = { file: join(root, file), titles: w.node.titles, ...(w.node.line ? { line: w.node.line } : {}), ...((w.node.mode ?? w.mode) ? { mode: w.node.mode ?? w.mode } : {}) } as FakePlanTest;
-        if (guard.nodes && !inGuard(guard, file, w.node.titles)) continue;
+        if (guard.nodes && !inGuard(guard, file, w.path)) continue;
         tests.push(t);
       }
     }
@@ -200,11 +200,17 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
   }
   return run;
 }
-// the fake plan's own filter: a selected node, a test under a selected suite, or a file none is in
-function inGuard(g: ScopeGuard, file: string, titles: readonly string[]): boolean {
+// the fake plan's own filter over static tests (titles as written): a selected node, a test under a
+// selected suite (template-aware either way: a selected case of a template keeps its template), or a file none is in
+function inGuard(g: ScopeGuard, file: string, path: Walked["path"]): boolean {
   const mine = g.nodes!.filter((n) => n.id.startsWith(`${file}::`));
   if (!mine.length) return true;
-  return mine.some((n) => n.titles.length <= titles.length && n.titles.every((t, i) => titles[i] === t));
+  const titles = path.map((p) => p.title);
+  return mine.some((n) => {
+    if (n.path.length > path.length) return false;
+    const head = path.slice(0, n.path.length);
+    return n.path.every((t, i) => t.title === titles[i]) || pathMatches(head, n.path.map((t) => t.title));
+  });
 }
 
 /** The project root a request names, when it is one the app has open. */

@@ -170,7 +170,7 @@ function NodeDetail({ file, node, c }: { file: TestFile; node: TestNode; c: RunC
       </div>
       <Actions file={file} node={node} {...(result ? { result } : {})} />
       {status === "running" && <div className="rae-tests__dim">Running…</div>}
-      {node.kind === "suite" || (node.template && node.children?.length) ? (
+      {node.kind === "suite" || node.children?.length ? (
         <TestTable rows={(node.children ?? []).map((k) => ({ key: k.id, name: k.title, status: nodeStatus(k, file.file, c), ms: c.results[k.id]?.durationMs }))} />
       ) : status === "notrun" ? (
         <div className="rae-tests__dim">Not run yet</div>
@@ -188,7 +188,7 @@ function FileDetail({ file, c }: { file: TestFile; c: RunCtx }) {
   const leaves: { key: string; name: string; status: ReturnType<typeof nodeStatus>; ms?: number }[] = [];
   const walk = (list: readonly TestNode[], pre: string[]) => {
     for (const n of list) {
-      if (n.kind === "suite" || (n.template && n.children?.length)) walk(n.children ?? [], n.kind === "suite" ? [...pre, n.title] : pre);
+      if (n.kind === "suite" || n.children?.length) walk(n.children ?? [], n.kind === "suite" ? [...pre, n.title] : pre);
       else leaves.push({ key: n.id, name: [...pre, n.title].join(" › "), status: nodeStatus(n, file.file, c), ms: c.results[n.id]?.durationMs });
     }
   };

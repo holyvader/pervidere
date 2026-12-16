@@ -140,4 +140,11 @@ describe("F2 results merged into the tree", () => {
     expect(tree[0]!.children![0]!.children![0]!.found).toBe("run");
     expect(flat(nodes)).toEqual(["suite s @1", "  test n %i @1 template", "  test a @1"]);
   });
+  test("describe.each: each case's tests go under the static test they expand, not the top of the file (code review B2)", () => {
+    const { nodes } = parseTestFile("m.test.ts", 'describe.each([1,2])("case %i", () => { it("works", () => {}); it.each([3])("n %i", () => {}); });');
+    const r = (titles: string[]) => ({ id: testId("m.test.ts", titles), titles });
+    const tree = mergeResults("m.test.ts", nodes, [r(["case 1", "works"]), r(["case 2", "works"]), r(["case 1", "n 3"])]);
+    expect(flat(tree)).toEqual(["suite case %i @1 template", "  test works @1", "    test case 1 › works", "    test case 2 › works", "  test n %i @1 template", "    test case 1 › n 3"]);
+    expect(tree[0]!.children![0]!.children![0]!).toMatchObject({ id: testId("m.test.ts", ["case 1", "works"]), titles: ["case 1", "works"], found: "run" });
+  });
 });

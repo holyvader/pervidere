@@ -94,7 +94,7 @@ export function countLeaves(files: readonly TestFile[], c: RunCtx): Counts {
   const out: Counts = { passed: 0, failed: 0, skipped: 0, todo: 0, notrun: 0 };
   const walk = (nodes: readonly TestNode[], file: string) => {
     for (const n of nodes) {
-      if (n.kind === "suite" || (n.template && n.children?.length)) walk(n.children ?? [], file);
+      if (n.kind === "suite" || n.children?.length) walk(n.children ?? [], file);
       else {
         const s = nodeStatus(n, file, c);
         if (s === "passed" || s === "failed" || s === "skipped" || s === "todo") out[s]++;
@@ -151,7 +151,7 @@ export function filterNodes(nodes: readonly TestNode[], file: string, c: RunCtx,
   const q = f.text.trim().toLowerCase();
   const fileHit = !!q && file.toLowerCase().includes(q);
   const keep = (n: TestNode): TestNode | undefined => {
-    const leaf = n.kind === "test" && !(n.template && n.children?.length);
+    const leaf = n.kind === "test" && !n.children?.length;
     const titleHit = !q || fileHit || n.title.toLowerCase().includes(q);
     if (leaf) return titleHit && statusOk(nodeStatus(n, file, c), f.status) ? n : undefined;
     // a suite whose own title matches keeps all its tests (the status still filters them)

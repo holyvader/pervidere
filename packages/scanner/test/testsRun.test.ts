@@ -118,13 +118,25 @@ describe("old run folders (A12)", () => {
 describe("the scope guard", () => {
   const f = "a.test.ts";
   test("files; a test; a suite's tests; a template's cases; a file without a selected node runs whole", () => {
-    const g = { files: new Set([f, "b.test.ts"]), nodes: [{ id: testId(f, ["s", "x"]), titles: ["s", "x"], kind: "test" as const }, { id: testId(f, ["t"]), titles: ["t"], kind: "suite" as const }, { id: testId(f, ["n %i"]), titles: ["n %i"], kind: "test" as const, template: true }] };
+    const g = { files: new Set([f, "b.test.ts"]), nodes: [{ id: testId(f, ["s", "x"]), kind: "test" as const, path: [{ title: "s" }, { title: "x" }] }, { id: testId(f, ["t"]), kind: "suite" as const, path: [{ title: "t" }] }, { id: testId(f, ["n %i"]), kind: "test" as const, path: [{ title: "n %i", template: true }] }] };
     expect(inScope(g, f, ["s", "x"])).toBe(true);
     expect(inScope(g, f, ["s", "y"])).toBe(false);
     expect(inScope(g, f, ["t", "deep", "z"])).toBe(true);
     expect(inScope(g, f, ["n 3"])).toBe(true);
     expect(inScope(g, "b.test.ts", ["anything"])).toBe(true);
     expect(inScope(g, "c.test.ts", ["anything"])).toBe(false);
+  });
+  test("describe.each: a test or a suite under a template suite matches the expanded names (code review B2)", () => {
+    const path = [{ title: "case %i", template: true }, { title: "works" }];
+    const test1 = { files: new Set([f]), nodes: [{ id: testId(f, ["case %i", "works"]), kind: "test" as const, path }] };
+    expect(inScope(test1, f, ["case 1", "works"])).toBe(true);
+    expect(inScope(test1, f, ["case 2", "works"])).toBe(true);
+    expect(inScope(test1, f, ["case 1", "other"])).toBe(false);
+    expect(inScope(test1, f, ["cases", "works"])).toBe(false);
+    const suite = { files: new Set([f]), nodes: [{ id: testId(f, ["case %i"]), kind: "suite" as const, path: path.slice(0, 1) }] };
+    expect(inScope(suite, f, ["case 1", "works"])).toBe(true);
+    expect(inScope(suite, f, ["case 1"])).toBe(false);
+    expect(inScope(suite, f, ["other", "works"])).toBe(false);
   });
 });
 

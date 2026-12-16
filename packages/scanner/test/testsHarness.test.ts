@@ -147,3 +147,20 @@ describe("F0 the markers", () => {
     expect(existsSync(dir)).toBe(false);
   });
 });
+
+describe("describe.each with the fake (code review B2)", () => {
+  const file = "packages/mixed/src/sum.test.ts";
+  const info = async () => (await testsRequest("", "GET", new URLSearchParams({ path: root, refresh: "1" }), "", undefined, ctx)).body as { files: { file: string; nodes: { id: string; children?: { id: string }[] }[] }[] };
+  test("the fake expands a suite template's names as vitest does", async () => {
+    const { events } = await run({ package: "packages/mixed", files: [file] });
+    expect(tests(events)).toEqual(["passed adds", "passed case 1 [dynamic:2] > works", "failed case 1 [dynamic:2] > fails [fail]", "passed case 2 [dynamic:2] > works", "failed case 2 [dynamic:2] > fails [fail]"]);
+  });
+  test("selecting the template suite or a test in it stores its expanded results", async () => {
+    const suite = (await info()).files.find((f) => f.file === file)!.nodes[1]!;
+    const bySuite = await run({ package: "packages/mixed", tests: [suite.id] });
+    expect(bySuite.summary.note).toBeUndefined();
+    expect(tests(bySuite.events)).toEqual(["passed case 1 [dynamic:2] > works", "failed case 1 [dynamic:2] > fails [fail]", "passed case 2 [dynamic:2] > works", "failed case 2 [dynamic:2] > fails [fail]"]);
+    const byTest = await run({ package: "packages/mixed", tests: [suite.children![0]!.id] });
+    expect(tests(byTest.events)).toEqual(["passed case 1 [dynamic:2] > works", "passed case 2 [dynamic:2] > works"]);
+  });
+});

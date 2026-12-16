@@ -3,7 +3,7 @@ import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, r
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import type { TestCounts, TestFileResult, TestResult, TestRunEvent, TestRunMode, TestRunSummary, TestRunnerId } from "@rae/schema/tests";
-import { testId } from "@rae/schema/tests";
+import { type PathTitle, pathMatches, testId } from "@rae/schema/tests";
 import { FAKE_RUNNER_SOURCE, type FakePlan } from "./fakeTests.ts";
 import { ANSI, inspectorHooks, inspectorScan, kill, onStopAll, stopAllOnExit, userPath, which } from "./scripts.ts";
 import { parseJest, parseJunit, parseReporterLine, type RawCase, type RawFile, VITEST_REPORTER_SOURCE } from "./testsReporters.ts";
@@ -214,8 +214,11 @@ export function sweepOld(dir = tmpdir(), now = Date.now(), maxAgeMs = 24 * 3600 
 /** Which tests a run may store results for (the scope guard): files, and when given test ids / templates / suites. */
 export interface ScopeGuard {
   files: Set<string>;
-  /** Selected nodes; none = every test of the files. A file none of them is in runs whole. */
-  nodes?: { id: string; titles: string[]; kind: "suite" | "test"; template?: boolean }[];
+  /**
+   * Selected nodes, each with its whole path of titles (a template at any level: `describe.each`,
+   * B2); none = every test of the files. A file none of them is in runs whole.
+   */
+  nodes?: { id: string; kind: "suite" | "test"; path: PathTitle[] }[];
 }
 export function inScope(g: ScopeGuard, file: string, titles: readonly string[]): boolean {
   if (!g.files.has(file)) return false;
@@ -224,13 +227,7 @@ export function inScope(g: ScopeGuard, file: string, titles: readonly string[]):
   const mine = g.nodes.filter((n) => n.id.startsWith(`${file}::`));
   // a file with no selected node runs whole (Run failed: a file that failed as a whole)
   if (!mine.length) return true;
-  return mine.some((n) => {
-    if (n.id === id) return true;
-    const pre = n.titles.slice(0, -1);
-    const samePre = pre.every((t, i) => titles[i] === t);
-    if (n.kind === "suite") return titles.length > n.titles.length && n.titles.every((t, i) => titles[i] === t);
-    return !!n.template && samePre && titles.length === n.titles.length && new RegExp(`^${templateRe(n.titles.at(-1)!)}$`).test(titles.at(-1)!);
-  });
+  return mine.some((n) => n.id === id || pathMatches(n.path, titles, n.kind === "suite"));
 }
 
 export interface StartInput {

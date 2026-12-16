@@ -229,6 +229,21 @@ try {
   await waitRunEnd();
   check((await row(`file:${P}/bad.broken.test.ts`).locator(".rae-tests__st").getAttribute("data-st")) === "error", "the broken file shows ! (file-level failure)");
 
+  // B2: describe.each (the fake expands suite templates as vitest does): the cases land under the
+  // static tests they expand, and running the template suite alone stores its results
+  const sumFile = "packages/mixed/src/sum.test.ts";
+  await row(`file:${sumFile}`).hover();
+  await row(`file:${sumFile}`).getByRole("button", { name: /^Run / }).click();
+  await waitRunEnd();
+  check((await T<any>("T.store.getState().run.counts")).total === 5, "mixed: sum.test.ts ran 5 results (describe.each expanded)");
+  check(await testRow("case 1 [dynamic:2] › works").isVisible(), "describe.each: a case's test shows under the static test it expands");
+  check((await page.locator(".rae-tests__row[data-kind=test]").filter({ hasText: /^.*› works/ }).count()) === 2, "describe.each: no stray rows at the top of the file");
+  await testRow("case %i [dynamic:2]").hover();
+  await testRow("case %i [dynamic:2]").getByRole("button", { name: /^Run / }).click();
+  await waitRunEnd();
+  const suiteRun = await T<any>("T.store.getState().run");
+  check(suiteRun.counts.total === 4 && !suiteRun.note, `the template suite alone: its 4 expanded results stored (${suiteRun.counts.total}, ${suiteRun.note ?? "no note"})`);
+
   // ── F6 the test bar in Code ─────────────────────────────────────────────────────────────────────
   await failedRow.click();
   await page.locator("[data-act=open-test]").click();

@@ -181,9 +181,38 @@ export function templateRe(title: string): string {
     .join("");
 }
 
+/** One title of a node's path: a template's placeholders match any text (`templateRe`), a plain title only itself. */
+export interface PathTitle {
+  title: string;
+  template?: boolean;
+}
+const reCache = new Map<string, RegExp>();
+/** `t` matches a title a runner reported (a template matches each of its expanded names). */
+export function titleMatches(t: PathTitle, actual: string): boolean {
+  if (t.title === actual) return true;
+  if (!t.template) return false;
+  let re = reCache.get(t.title);
+  if (!re) {
+    if (reCache.size > 2000) reCache.clear();
+    re = new RegExp(`^${templateRe(t.title)}$`, "s");
+    reCache.set(t.title, re);
+  }
+  return re.test(actual);
+}
+/**
+ * A node's whole path against a result's titles (B2: `describe.each` puts the template in any
+ * level): a test matches the same number of titles, a suite every test below it (a strict prefix).
+ */
+export function pathMatches(path: readonly PathTitle[], titles: readonly string[], suite = false): boolean {
+  if (suite ? titles.length <= path.length : titles.length !== path.length) return false;
+  return path.every((t, i) => titleMatches(t, titles[i]!));
+}
+
 /**
  * Results merged into the static tree (F2): a result matching a static node updates it; one matching
- * a template becomes its child (`found: "run"`); anything else is added under its suite. Returns a new tree.
+ * a template becomes its child (`found: "run"`): an `it.each` case under its template test, a
+ * `describe.each` case's test under the static test it expands (titled from the first expanded
+ * level: "case 1 › works"); anything else is added under its suite. Returns a new tree.
  */
 export function mergeResults(file: string, nodes: readonly TestNode[], results: readonly Pick<TestResult, "titles" | "id">[]): TestNode[] {
   const clone = (n: TestNode): TestNode => ({ ...n, ...(n.children ? { children: n.children.map(clone) } : {}) });
@@ -191,16 +220,31 @@ export function mergeResults(file: string, nodes: readonly TestNode[], results: 
   const byId = new Map<string, TestNode>();
   const walk = (list: TestNode[]) => list.forEach((n) => (byId.set(n.id, n), n.children && walk(n.children)));
   walk(tree);
+  const statics = (list: readonly TestNode[]) => list.filter((n) => n.found === "static");
+  // the static node at the end of `titles` (template-aware at every level), exact titles first
+  const find = (list: readonly TestNode[], titles: readonly string[], depth = 0): TestNode | undefined => {
+    const here = statics(list).filter((n) => titleMatches(n, titles[depth]!)).sort((a, b) => Number(b.title === titles[depth]) - Number(a.title === titles[depth]));
+    for (const n of here) {
+      if (depth === titles.length - 1) return n;
+      const deeper = n.children && find(n.children, titles, depth + 1);
+      if (deeper) return deeper;
+    }
+    return undefined;
+  };
   for (const r of results) {
     if (byId.has(testId(file, r.titles)) || byId.has(r.id)) continue;
-    const parentTitles = r.titles.slice(0, -1);
-    const parent = parentTitles.length ? byId.get(testId(file, parentTitles)) : undefined;
-    const siblings = parent ? (parent.children ??= []) : tree;
-    const last = r.titles.at(-1)!;
-    const template = siblings.find((s) => s.template && s.kind === "test" && new RegExp(`^${templateRe(s.title)}$`).test(last));
-    const node: TestNode = { id: testId(file, r.titles), kind: "test", title: last, titles: [...r.titles], found: "run" };
-    if (template) (template.children ??= []).push(node);
-    else siblings.push(node);
+    const node: TestNode = { id: testId(file, r.titles), kind: "test", title: r.titles.at(-1)!, titles: [...r.titles], found: "run" };
+    const whole = find(tree, r.titles);
+    if (whole && whole.kind === "test") {
+      // its titles from the first level that differs from the static ones
+      const first = whole.titles.findIndex((t, i) => t !== r.titles[i]);
+      node.title = r.titles.slice(Math.max(0, first)).join(" › ");
+      (whole.children ??= []).push(node);
+    } else {
+      const parentTitles = r.titles.slice(0, -1);
+      const parent = parentTitles.length ? find(tree, parentTitles) : undefined;
+      (parent ? (parent.children ??= []) : tree).push(node);
+    }
     byId.set(node.id, node);
   }
   return tree;

@@ -10,7 +10,8 @@ import { join } from "node:path";
  * (testsReporters.ts), driven by markers in each test's title:
  *   (none) passed 2 ms · [fail] failed with an expected / actual · [slow:N] N ms · [stderr] a stderr line
  *   [crash] "fake runner: out of memory" + exit 7 at once · [dynamic:N] N cases named as vitest names
- *   `.each` cases (%i %d %s → 1…N) · [cov:NAME] coverage fragment NAME when it runs · it.skip / it.todo
+ *   `.each` cases (%i %d %s → 1…N), in a test's title or a suite's (describe.each: every test under it
+ *   runs once per case, a case's tests before the next case's) · [cov:NAME] coverage fragment NAME when it runs · it.skip / it.todo
  *   skipped / todo · a `*.broken.test.*` file: a file-level SyntaxError.
  * Debug: under NODE_OPTIONS=--inspect-wait Node prints the real inspector lines and waits; at the end
  * the real "Waiting for the debugger to disconnect..." (A1 is exercised for real). `debugEntry` names
@@ -78,41 +79,55 @@ for (const file of plan.files) {
     continue;
   }
   let fileFailed = false;
-  for (const t of plan.tests.filter((x) => x.file === file)) {
-    const title = t.titles[t.titles.length - 1];
-    const full = t.titles.join(" > ");
-    const base = { t: "case", file, titles: t.titles, fullName: full, line: t.line, col: 3 };
+  // [dynamic:N] at any level (it.each, describe.each) expands to N names (%i %d %s → 1…N), in vitest's
+  // order: a suite case runs all its tests before the next case (order vector per level: where the
+  // static prefix first appears in the plan, then the case number)
+  const mine = plan.tests.filter((x) => x.file === file);
+  const firstAt = new Map();
+  mine.forEach((t, p) => t.titles.forEach((_, i) => { const k = t.titles.slice(0, i + 1).join("\u0000"); if (!firstAt.has(k)) firstAt.set(k, p); }));
+  const entries = [];
+  for (const t of mine) {
+    let combos = [{ titles: [], order: [] }];
+    t.titles.forEach((title, i) => {
+      const dyn = /\[dynamic:(\d+)\]/.exec(title);
+      const names = dyn ? Array.from({ length: Number(dyn[1]) }, (_, n) => title.replace(/%[ids]/g, String(n + 1))) : [title];
+      const at = firstAt.get(t.titles.slice(0, i + 1).join("\u0000"));
+      combos = combos.flatMap((c) => names.map((name, n) => ({ titles: [...c.titles, name], order: [...c.order, at, n] })));
+    });
+    for (const c of combos) entries.push({ t, titles: c.titles, order: c.order });
+  }
+  const cmp = (a, b) => { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i]; return a.length - b.length; };
+  entries.sort((a, b) => cmp(a.order, b.order));
+  for (const { t, titles } of entries) {
+    const name = titles[titles.length - 1];
+    const full = titles.join(" > ");
+    const base = { t: "case", file, titles, fullName: full, line: t.line, col: 3 };
     if (t.mode === "skip" || t.mode === "todo") {
       w({ ...base, state: t.mode === "todo" ? "todo" : "skipped", ms: 0, errors: [] });
       if (t.mode === "todo") todo++; else skipped++;
       console.log("↓ " + full + (t.mode === "todo" ? " [todo]" : " [skipped]"));
       continue;
     }
-    if (title.includes("[crash]")) {
+    if (name.includes("[crash]")) {
       process.stderr.write("fake runner: out of memory\n");
       process.exit(7);
     }
-    const dyn = /\[dynamic:(\d+)\]/.exec(title);
-    const cases = dyn ? Array.from({ length: Number(dyn[1]) }, (_, i) => title.replace(/%[ids]/g, String(i + 1))) : [title];
-    for (const name of cases) {
-      const titles = [...t.titles.slice(0, -1), name];
-      const slow = /\[slow:(\d+)\]/.exec(name);
-      const ms = slow ? Number(slow[1]) : 2;
-      if (touch) touch(name);
-      await sleep(ms);
-      if (name.includes("[stderr]")) process.stderr.write("warn: from " + name + "\n");
-      const cov = /\[cov:([\w-]+)\]/.exec(name);
-      if (cov) ran.push(cov[1]);
-      if (name.includes("[fail]")) {
-        failed++;
-        fileFailed = true;
-        w({ ...base, titles, fullName: titles.join(" > "), state: "failed", ms, errors: [{ message: "expected { a: 25 } to deeply equal { a: 99 }", expected: '{\n  "a": 99,\n}', actual: '{\n  "a": 25,\n}', stacks: [{ file, line: (t.line ?? 1) + 1, column: 5, method: name }, { file: process.cwd() + "/node_modules/fake/run.js", line: 10, column: 3 }] }] });
-        console.log("✗ " + titles.join(" > ") + " " + ms + "ms");
-      } else {
-        passed++;
-        w({ ...base, titles, fullName: titles.join(" > "), state: "passed", ms, errors: [] });
-        console.log("✓ " + titles.join(" > ") + " " + ms + "ms");
-      }
+    const slow = /\[slow:(\d+)\]/.exec(name);
+    const ms = slow ? Number(slow[1]) : 2;
+    if (touch) touch(name);
+    await sleep(ms);
+    if (name.includes("[stderr]")) process.stderr.write("warn: from " + name + "\n");
+    const cov = /\[cov:([\w-]+)\]/.exec(name);
+    if (cov) ran.push(cov[1]);
+    if (name.includes("[fail]")) {
+      failed++;
+      fileFailed = true;
+      w({ ...base, state: "failed", ms, errors: [{ message: "expected { a: 25 } to deeply equal { a: 99 }", expected: '{\n  "a": 99,\n}', actual: '{\n  "a": 25,\n}', stacks: [{ file, line: (t.line ?? 1) + 1, column: 5, method: name }, { file: process.cwd() + "/node_modules/fake/run.js", line: 10, column: 3 }] }] });
+      console.log("✗ " + full + " " + ms + "ms");
+    } else {
+      passed++;
+      w({ ...base, state: "passed", ms, errors: [] });
+      console.log("✓ " + full + " " + ms + "ms");
     }
   }
   w({ t: "module-end", file, state: fileFailed ? "failed" : "passed", cases: 1, failedCases: fileFailed ? 1 : 0, errors: [] });

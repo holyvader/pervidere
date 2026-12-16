@@ -1,20 +1,21 @@
-import { ActionIconButton, Alert, Button, EmptyState, PANEL_STRIP, TagChip, Tooltip } from "@rae/design-system";
+import { ActionIconButton, Alert, Button, EmptyState, type MenuEntry, PANEL_STRIP, Select, TagChip, Tooltip } from "@rae/design-system";
+import type { ProviderSetting } from "@rae/schema";
 import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { checkoutMoved, remoteLabel } from "../../lib/branches.ts";
-import { cancelRefresh, clearFilters, fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
+import { cancelRefresh, clearFilters, fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, setProvider, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
 import { filterChips, shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { isMaximized, setMaximized, usePanel } from "../../lib/panel.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { BranchesPane } from "./BranchesPane.tsx";
 import { CommitPane } from "./CommitPane.tsx";
-import { clearAndGo, errorStateMenu, headerMenu, hostChipMenu, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
+import { clearAndGo, errorStateMenu, headerMenu, hostChipMenu, providerEntries, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
 import { LogTable } from "./LogTable.tsx";
 import { LogFilters } from "./LogFilters.tsx";
 import { GitWriteDialogs } from "./GitWriteDialogs.tsx";
 import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
-import { BRANCHES_DEFAULT_W, COMMIT_DEFAULT_W, fitPanes, GIT_LOG_KEYS, hostChip, paneLayout, SIDE_MIN_W, usePanelDir } from "./gitLogView.ts";
+import { BRANCHES_DEFAULT_W, COMMIT_DEFAULT_W, fitPanes, GIT_LOG_KEYS, hostChip, paneLayout, providerOptions, providerValue, SIDE_MIN_W, usePanelDir } from "./gitLogView.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import { StatusKeys, StatusSlot } from "../StatusBar.tsx";
 import "./gitlog.css";
@@ -198,6 +199,12 @@ function Skeleton() {
 
 // ── header strip ────────────────────────────────────────────────────────────────────────────────
 
+/** A button's menu, opened under it (Set provider…): from the keyboard too, where a click has no point. */
+function openBelow(el: HTMLElement, entries: MenuEntry[]) {
+  const r = el.getBoundingClientRect();
+  openMenu({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 2, target: el } as unknown as MouseEvent, entries);
+}
+
 function Header({ away }: { away: boolean }) {
   const refs = useGitLog((s) => s.refs);
   const tools = useGitLog((s) => s.tools);
@@ -215,12 +222,26 @@ function Header({ away }: { away: boolean }) {
         {label}
       </span>
       {away && <span className="rae-gitlog__note">· your project's history (a comparison is open)</span>}
-      {chip && (
+      {chip && chip.state !== "unknown" && (
         <Tooltip content={chip.tip}>
-          <span data-host-chip="" onContextMenu={(e) => openMenu(e, hostChipMenu(chip.ok ? undefined : chip.tip))}>
+          <span data-host-chip="" data-host-state={chip.state} tabIndex={0} data-menu="" aria-label={`${chip.label}: ${chip.tip}`} onContextMenu={(e) => openMenu(e, hostChipMenu(chip.ok ? undefined : chip.tip, tools))}>
             <TagChip color={chip.ok ? "diff.added.solid" : "fg.subtle"}>{chip.label}</TagChip>
           </span>
         </Tooltip>
+      )}
+      {chip?.state === "unknown" && (
+        // an honest line, never "Couldn't ask GitLab: No GitHub or GitLab remote" (Bart, 2026-12-16)
+        <span className="rae-gitlog__hostmsg" data-host-unknown="" tabIndex={0} data-menu="" title={chip.tip} onContextMenu={(e) => openMenu(e, hostChipMenu(chip.tip, tools))}>
+          <span className="rae-gitlog__hostmsg-text">{chip.tip}</span>
+          <button type="button" className="rae-gitlog__textbtn" data-set-provider="" onClick={(e) => openBelow(e.currentTarget, providerEntries(tools))}>
+            Set provider…
+          </button>
+        </span>
+      )}
+      {tools?.remote && (chip?.state === "unknown" || tools.setting || (tools.provider && tools.providerFrom !== "url")) && (
+        <span className="rae-gitlog__provider" data-provider-pick="" data-menu="" title="Which kind of host this remote is on: saved in the repository's git config (remote.origin.raeprovider)" onContextMenu={(e) => openMenu(e, hostChipMenu(chip && !chip.ok ? chip.tip : undefined, tools))}>
+          <Select size="xs" label="Provider" value={providerValue(tools)} onValueChange={(v) => void setProvider(v as ProviderSetting | "auto")} options={providerOptions(tools).map((o) => ({ value: o.value, label: `Provider: ${o.label}` }))} />
+        </span>
       )}
       {tools?.fake && (
         <Tooltip content={TEST_DATA_TEXT}>

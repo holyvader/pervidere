@@ -37,7 +37,7 @@ describe("the fake host CLIs", () => {
   test("F9.6 --provider none: Auto lists no requests (the origin's refs/pull/* aren't a host's), an explicit git source still does (test report m5)", async () => {
     world(none.worldFile, {});
     const auto = await gitRequests(none.root);
-    expect([auto.source, auto.requests.length, auto.fallback]).toEqual(["git", 0, "No GitHub or GitLab remote"]);
+    expect([auto.source, auto.requests.length, auto.fallback]).toEqual(["git", 0, "git.example.test isn't a known GitHub or GitLab host. Log in with glab/gh, or set the provider."]);
     const explicit = await gitRequests(none.root, "git");
     expect(explicit.requests.map((r) => r.number)).toEqual([12]);
   });

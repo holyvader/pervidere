@@ -125,7 +125,7 @@ describe("both servers answer the Git panel's routes alike", () => {
     }
   }, TEST_MS);
   test("A17 the reads refuse cross-site requests and foreign origins on both servers", async () => {
-    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow", "commit-requests", "switch-check", "branch-at", "switch"]) {
+    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow", "commit-requests", "switch-check", "branch-at", "switch", "provider", "tools"]) {
       for (const h of [{ "Sec-Fetch-Site": "cross-site" }, { Origin: "https://evil.example" }] as Record<string, string>[]) {
         const [d, v] = await both(`/api/git/${sub}?${P}&sha=${S.D}&q=main&ref=HEAD`, { headers: h });
         expect([sub, d.status, v.status]).toEqual([sub, 403, 403]);
@@ -174,6 +174,35 @@ describe("both servers answer the Git panel's routes alike", () => {
     const [d] = await both(`/api/git/switch-check?${P}&branch=feat/login`);
     expect(d.body).toMatchObject({ dirty: [], clobber: [] });
     expect(d.body.files).toBeGreaterThan(0);
+  }, TEST_MS);
+  test("self-hosted (Bart, 2026-12-16): /tools alike; POST /provider's gates, values and remote names alike", async () => {
+    const [t1, t2] = await both(`/api/git/tools?${P}`);
+    expect([t1.status, t2.status]).toEqual([200, 200]);
+    expect(t1.body).toEqual(t2.body);
+    expect(t1.body).toMatchObject({ host: "github.com", provider: "github", providerFrom: "url", remote: "origin" });
+    const json = (body: string, type = "application/json"): RequestInit => ({ method: "POST", headers: { "content-type": type }, body });
+    const ok = { path: fx.root, remote: "origin", provider: "gitlab" };
+    const cases: [RequestInit | undefined, number][] = [
+      [undefined, 405],
+      [json(JSON.stringify(ok), "text/plain"), 415],
+      [json(JSON.stringify({ ...ok, pad: "x".repeat(5000) })), 413],
+      [json("not json"), 400],
+      [json(JSON.stringify({ ...ok, provider: "bitbucket" })), 400],
+      [json(JSON.stringify({ ...ok, provider: "GitLab" })), 400],
+      [json(JSON.stringify({ ...ok, remote: "--add" })), 400],
+      [json(JSON.stringify({ ...ok, remote: "a..b" })), 400],
+      [json(JSON.stringify({ ...ok, remote: "a/b" })), 400],
+      // the fixture isn't one of the servers' read projects: refused before git runs
+      [json(JSON.stringify(ok)), 400],
+    ];
+    for (const [init, status] of cases) {
+      const [d, v] = await both("/api/git/provider", init);
+      expect([init?.body, d.status, v.status]).toEqual([init?.body, status, status]);
+      if (status !== 413) expect([init?.body, d.body]).toEqual([init?.body, v.body]);
+      expect([d.cache, v.cache]).toEqual(["no-store", "no-store"]);
+    }
+    const [d] = await both("/api/git/provider", json(JSON.stringify(ok)));
+    expect(String(d.body.error)).toContain("Not a project the app has read");
   }, TEST_MS);
   test("A15 a pair started with RAE_FAKE_NO_GIT=1 says git is missing", async () => {
     const [d, v] = await both(`/api/git/refs?${P}`, undefined, ["desktopNoGit", "viteNoGit"]);

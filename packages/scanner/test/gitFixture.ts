@@ -17,7 +17,7 @@
  *   old/skew:        B ─ K (dated before B)
  *   orphan/docs: O1 ─ O2                                  a second root
  *
- * CLI: bun packages/scanner/test/gitFixture.ts <dir> [--provider github|gitlab|none] [--big N]
+ * CLI: bun packages/scanner/test/gitFixture.ts <dir> [--provider github|gitlab|none|selfhosted] [--big N]
  *      [--branches N] [--template <folder>] [--no-bulk]   (prints the result as JSON)
  */
 import { execFileSync } from "node:child_process";
@@ -25,7 +25,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 
-export type Provider = "github" | "gitlab" | "none";
+/** `selfhosted`: a GitLab on its own host (https://repo.example.test/qt/ca/demo.git) that the fake glab is logged in to. */
+export type Provider = "github" | "gitlab" | "none" | "selfhosted";
+export const SELF_HOST = "repo.example.test";
 
 export interface GitFixtureOptions {
   provider?: Provider;
@@ -60,6 +62,12 @@ export interface FakeWorld {
   commitRequests: Record<string, number[]>;
   /** Every call is appended here (one JSON argument list per line). */
   log?: string;
+  /** Every call as {tool, host, env, args}. */
+  hostLog?: string;
+  /** Hosts besides github.com / gitlab.com each fake tool is logged in to. */
+  hosts?: { gh?: string[]; glab?: string[] };
+  /** Hosts in a fake tool's config that can't log in. */
+  configured?: { gh?: string[]; glab?: string[] };
 }
 
 export interface GitFixture {
@@ -263,11 +271,11 @@ export function makeGitFixture(dir: string, opts: GitFixtureOptions = {}): GitFi
   g(["tag", "-a", "-m", "Release 1.0", "v1.0", shas.M1!], { env: { GIT_COMMITTER_NAME: PEOPLE.alice.name, GIT_COMMITTER_EMAIL: PEOPLE.alice.email, GIT_COMMITTER_DATE: DAY(5, 11) } });
 
   // origin: a bare repo, reached through insteadOf so the configured URL names the host
-  const url = provider === "gitlab" ? "https://gitlab.com/acme/demo.git" : provider === "github" ? "https://github.com/acme/demo.git" : "https://git.example.test/acme/demo.git";
+  const url = provider === "gitlab" ? "https://gitlab.com/acme/demo.git" : provider === "github" ? "https://github.com/acme/demo.git" : provider === "selfhosted" ? `https://${SELF_HOST}/qt/ca/demo.git` : "https://git.example.test/acme/demo.git";
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin], { env: { ...process.env, ...CLEAN_ENV } });
   g(["remote", "add", "origin", url]);
   g(["config", `url.${origin}.insteadOf`, url]);
-  const requestRef = provider === "gitlab" ? "refs/merge-requests/12/head" : "refs/pull/12/head";
+  const requestRef = provider === "gitlab" || provider === "selfhosted" ? "refs/merge-requests/12/head" : "refs/pull/12/head";
   g(["push", "-q", "origin", `${shas.I}:refs/heads/main`, `${shas.D}:refs/heads/feat/login`, `${shas.G}:refs/heads/feat/search`, `${shas.R1}:refs/heads/release/1.0`, `${shas.X1}:refs/heads/exp/x`, `${shas.G}:${requestRef}`]);
   g(["fetch", "-q", "origin"]);
   g(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
@@ -290,7 +298,8 @@ export function makeGitFixture(dir: string, opts: GitFixtureOptions = {}): GitFi
 
   const world: FakeWorld = {
     gh: provider === "github" ? "ok" : "missing",
-    glab: provider === "gitlab" ? "ok" : "missing",
+    glab: provider === "gitlab" || provider === "selfhosted" ? "ok" : "missing",
+    ...(provider === "selfhosted" ? { hosts: { glab: [SELF_HOST] } } : {}),
     requests: [
       { number: 12, title: "Search the list", author: "bob", sha: shas.G!, headBranch: "feat/search", baseBranch: "main", state: "open" },
       { number: 7, title: "Add login", author: "bob", sha: shas.D!, headBranch: "feat/login", baseBranch: "main", state: "merged", mergedAt: DAY(5) },
@@ -341,7 +350,7 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   const dir = args.find((a, i) => !a.startsWith("--") && !["--provider", "--big", "--branches", "--template"].includes(args[i - 1] ?? ""));
   if (!dir) {
-    console.error("usage: bun packages/scanner/test/gitFixture.ts <dir> [--provider github|gitlab|none] [--big N] [--branches N] [--template <folder>] [--no-bulk]");
+    console.error("usage: bun packages/scanner/test/gitFixture.ts <dir> [--provider github|gitlab|none|selfhosted] [--big N] [--branches N] [--template <folder>] [--no-bulk]");
     process.exit(2);
   }
   const val = (k: string) => {

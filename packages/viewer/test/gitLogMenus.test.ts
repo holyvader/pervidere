@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@rae/design-system";
-import type { GitCommit, GitRefs, GitRequest } from "@rae/schema";
+import type { GitCommit, GitRefs, GitRequest, GitTools } from "@rae/schema";
 import {
   capRowMenu,
   childOf,
@@ -78,6 +78,16 @@ describe("panel, header and chips", () => {
   test("host chip, test chip, large repo hint", () => {
     expect(labels(hostChipMenu("gh isn't installed"))).toEqual(["Check the CLIs again", "|", "Copy the reason"]);
     expect(labels(hostChipMenu(undefined))).toEqual(["Check the CLIs again"]);
+    // with /tools (self-hosted, Bart 2026-12-16): Provider ▸ first, the host to copy
+    const tools = { remote: "origin", host: "repo.example.test", gh: { installed: true, authed: false }, glab: { installed: true, authed: true }, auto: "glab", provider: "gitlab", providerFrom: "login", detected: { provider: "gitlab", from: "login" } } as GitTools;
+    const hm = hostChipMenu("why", tools);
+    expect(labels(hm)).toEqual(["Provider", "Check the CLIs again", "|", "Copy the reason", "Copy the host"]);
+    const prov = find(hm, "provider");
+    expect(prov?.type === "submenu" && labels(prov.entries)).toEqual(["Auto (GitLab via glab)", "GitLab", "GitHub", "None"]);
+    expect(prov?.type === "submenu" && prov.entries.map((e) => (e.type === "item" ? e.hint ?? "" : ""))).toEqual(["✓", "", "", ""]);
+    const none = find(hostChipMenu(undefined, { ...tools, setting: "none" }), "provider");
+    expect(none?.type === "submenu" && none.entries.map((e) => (e.type === "item" ? e.hint ?? "" : ""))).toEqual(["", "", "", "✓"]);
+    expect(labels(hostChipMenu(undefined, { ...tools, remote: undefined }))).toEqual(["Check the CLIs again", "|", "Copy the host"]);
     // one Copy ▸, in the header's order, with what Test data means first (test report m10)
     const t = testChipMenu();
     expect(labels(t)).toEqual(["Refresh", "Fetch", "|", "Copy", "|", "Ask Claude about this repository's history"]);

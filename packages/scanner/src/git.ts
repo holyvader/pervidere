@@ -3,7 +3,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, sep } from "node:path";
-import type { GitBranch, GitRepo, GitRequest } from "@rae/schema";
+import { type GitBranch, type GitRepo, type GitRequest, PROVIDER_SETTINGS, type ProviderSetting } from "@rae/schema";
 
 export type RepoInfo = Omit<GitRepo, "dirty">;
 export type BranchRef = GitBranch;
@@ -171,6 +171,21 @@ export function repoRootOf(dir: string): string | undefined {
   }
 }
 
+/** github / gitlab by the remote URL alone (the name in it), else undefined. */
+export const urlProvider = (url: string): "github" | "gitlab" | undefined => (/github/i.test(url) ? "github" : /gitlab/i.test(url) ? "gitlab" : undefined);
+
+/**
+ * A remote's provider: the per-remote setting (`remote.<name>.raeprovider`: github / gitlab / none;
+ * anything else is ignored), else the URL. A host only gh / glab knows is found later (gitApi `gitTools`).
+ */
+export function remoteProvider(url: string, setting: string | undefined): Pick<NonNullable<RepoInfo["remote"]>, "provider" | "setting" | "providerFrom"> {
+  const set = (PROVIDER_SETTINGS as readonly string[]).includes(setting ?? "") ? (setting as ProviderSetting) : undefined;
+  if (set === "none") return { setting: set };
+  if (set) return { provider: set, setting: set, providerFrom: "setting" };
+  const provider = urlProvider(url);
+  return provider ? { provider, providerFrom: "url" } : {};
+}
+
 /** The git repo `dir` is in, or undefined when it isn't in one. */
 export async function repoOf(dir: string): Promise<RepoInfo | undefined> {
   let root: string;
@@ -179,12 +194,14 @@ export async function repoOf(dir: string): Promise<RepoInfo | undefined> {
   } catch {
     return undefined;
   }
-  const [head, branch, originHead, url] = await Promise.all([
+  const [head, branch, originHead, url, set] = await Promise.all([
     git(root, ["rev-parse", "HEAD"]).then((s) => s.trim(), () => ""),
     git(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).then((s) => s.trim() || undefined, () => undefined),
     git(root, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]).then((s) => s.trim() || undefined, () => undefined),
     // as configured (not rewritten by url.*.insteadOf): it names the host the user works with
     git(root, ["config", "--get", "remote.origin.url"]).then((s) => s.trim() || undefined, () => undefined),
+    // the user's choice for this remote (Git panel: Provider), written by gitBranch.ts `gitSetProvider`
+    git(root, ["config", "--get", "remote.origin.raeprovider"]).then((s) => s.trim(), () => ""),
   ]);
   let defaultBranch = originHead?.replace(/^origin\//, "");
   if (!defaultBranch) {
@@ -195,8 +212,7 @@ export async function repoOf(dir: string): Promise<RepoInfo | undefined> {
       }
     }
   }
-  const provider = url ? (/github/i.test(url) ? "github" : /gitlab/i.test(url) ? "gitlab" : undefined) : undefined;
-  return { root, head, branch, defaultBranch, remote: url ? { name: "origin", url, provider } : undefined };
+  return { root, head, branch, defaultBranch, remote: url ? { name: "origin", url, ...remoteProvider(url, set) } : undefined };
 }
 
 /** A ref (branch, tag, sha, `HEAD~2`…) → its commit sha. Rejects refs that aren't commits. */

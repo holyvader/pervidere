@@ -34,7 +34,7 @@ describe("the fixture repository", () => {
   });
   test("F0.3 origin reads as GitHub, and fetch works offline", async () => {
     const o = await gitOverview(a.root);
-    expect(o.repo?.remote).toEqual({ name: "origin", url: "https://github.com/acme/demo.git", provider: "github" });
+    expect(o.repo?.remote).toEqual({ name: "origin", url: "https://github.com/acme/demo.git", provider: "github", providerFrom: "url" });
     const proxy = { HTTPS_PROXY: process.env.HTTPS_PROXY, https_proxy: process.env.https_proxy };
     process.env.HTTPS_PROXY = process.env.https_proxy = "http://127.0.0.1:9";
     try {

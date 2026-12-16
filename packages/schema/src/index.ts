@@ -804,7 +804,12 @@ export interface GitRepo {
   branch?: string;
   /** origin's default branch (`origin/HEAD`), else `main` / `master` when they exist. */
   defaultBranch?: string;
-  remote?: { name: string; url: string; provider?: "github" | "gitlab" };
+  /**
+   * `provider`: the host the remote is on, from the per-remote setting (`setting`, git config
+   * `remote.<name>.raeprovider`) or else the URL (github / gitlab in it). A host only gh / glab knows
+   * (self-hosted GitLab, GitHub Enterprise) is found by GET /api/git/tools (`GitTools.provider`).
+   */
+  remote?: { name: string; url: string; provider?: "github" | "gitlab"; setting?: ProviderSetting; providerFrom?: "setting" | "url" };
   /** Uncommitted changes to tracked files (a diff compares commits: they aren't in it). */
   dirty?: boolean;
 }
@@ -871,12 +876,18 @@ export interface GitRequest {
 /** Where pull / merge requests are listed from. `auto`: the host's CLI when installed and logged in, else git. */
 export type RequestSource = "auto" | "git" | "gh" | "glab";
 
+/** A remote's provider as set by the user (git config `remote.<name>.raeprovider`); unset = Auto. */
+export type ProviderSetting = "github" | "gitlab" | "none";
+export const PROVIDER_SETTINGS: readonly ProviderSetting[] = ["github", "gitlab", "none"];
+
 /** A host CLI here: installed (where, which version), and logged in to the repo's host. */
 export interface GitToolStatus {
   installed: boolean;
   path?: string;
   version?: string;
   authed?: boolean;
+  /** The CLI has the host in its config (`auth status` names it) though it couldn't log in: a host of its kind. */
+  configured?: boolean;
   /** Why it can't be used (what to run). */
   error?: string;
 }
@@ -884,6 +895,18 @@ export interface GitToolStatus {
 /** GET /api/git/tools?path=…: the CLIs, and what `auto` picks for the repo. */
 export interface GitTools {
   host?: string;
+  /** The remote asked about (origin). */
+  remote?: string;
+  /**
+   * The remote's host kind: the setting, else the URL, else the CLI logged in to (or configured for)
+   * the host (`providerFrom` "login": glab first, then gh). Undefined: unknown, or the setting is none.
+   */
+  provider?: "github" | "gitlab";
+  providerFrom?: "setting" | "url" | "login";
+  /** The per-remote setting, when there is one (none: no requests are asked for at all). */
+  setting?: ProviderSetting;
+  /** What Auto (no setting) finds: by the URL, or by a CLI's login. The Provider menu's "Auto (GitLab via glab)". */
+  detected?: { provider: "github" | "gitlab"; from: "url" | "login" };
   gh: GitToolStatus;
   glab: GitToolStatus;
   auto: Exclude<RequestSource, "auto">;

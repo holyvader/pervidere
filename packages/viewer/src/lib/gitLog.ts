@@ -1,6 +1,6 @@
-import type { GitBranchFlow, GitCommit, GitCommitDetails, GitLogPage, GitRefs, GitRequest, GitRequestList, GitResolve, GitTools } from "@rae/schema";
+import type { GitBranchFlow, GitCommit, GitCommitDetails, GitLogPage, GitRefs, GitRequest, GitRequestList, GitResolve, GitTools, ProviderSetting } from "@rae/schema";
 import { create } from "zustand";
-import { fetchBranchFlow, fetchGitCommit, fetchGitCommitRequests, fetchGitLocate, fetchGitLog, fetchGitRefs, fetchGitRequests, fetchGitResolve, fetchGitTools, gitAction, ServerUnreachable } from "./api.ts";
+import { fetchBranchFlow, fetchGitCommit, fetchGitCommitRequests, fetchGitLocate, fetchGitLog, fetchGitRefs, fetchGitRequests, fetchGitResolve, fetchGitTools, gitAction, ServerUnreachable, setGitProvider } from "./api.ts";
 import { EMPTY_GRAPH, extendGraph, dotRows, type GraphRow, type GraphState } from "./gitGraph.ts";
 import { CALM, filtersToParams, type GitLogFilters, hidesGraph, LOADED_MAX, NO_FILTERS, PAGE_SIZE, rangeBetween, throttleWait } from "./gitLogModel.ts";
 import { readSetting, writeSetting } from "./settings.ts";
@@ -213,12 +213,44 @@ async function loadTools(refresh = false) {
   if (!dir) return;
   try {
     const tools = await fetchGitTools(dir, refresh);
-    if (get().dir === dir) set({ tools });
+    if (get().dir !== dir) return;
+    // another host, provider or CLI: what the host said about commits ("brought in by") is asked again
+    const was = get().tools;
+    const moved = !!was && (was.host !== tools.host || was.provider !== tools.provider || was.auto !== tools.auto || was.setting !== tools.setting);
+    set({ tools, ...(moved ? { hosted: {} } : {}) });
   } catch {
     /* the chip just isn't shown */
   }
 }
 export const recheckTools = () => void loadTools(true).then(() => loadRequests());
+
+/**
+ * The remote's host kind as the panel uses it (request links, #N / !N in messages): the server's
+ * answer from /tools (setting, URL, a CLI's login), else the repo's own (setting or URL) until /tools is in.
+ */
+export function panelProvider(refs: GitRefs | undefined, tools: GitTools | undefined): "github" | "gitlab" | undefined {
+  if (tools) return tools.provider;
+  return refs?.repo?.remote?.provider;
+}
+
+/**
+ * The Provider setting of the remote (the host chip's menu and dropdown): saved in its git config,
+ * then the CLIs, the requests and the "brought in by" lines asked again. Errors go to the status line.
+ */
+export async function setProvider(value: ProviderSetting | "auto") {
+  const dir = get().dir;
+  const remote = get().tools?.remote ?? get().refs?.repo?.remote?.name;
+  if (!dir || !remote) return;
+  try {
+    await setGitProvider(dir, remote, value);
+  } catch (e) {
+    set({ status: { text: `Couldn't set the provider: ${(e as Error).message}`, tone: "error" } });
+    return;
+  }
+  set({ hosted: {}, requests: undefined });
+  await loadTools();
+  if (get().dir === dir) await loadRequests();
+}
 
 const SOURCE_KEY = (root: string) => `rae.requestSource:${root}`;
 /** The host's request list (a network call): on open, after Fetch, on Refresh, at most every 5 min (A8). */

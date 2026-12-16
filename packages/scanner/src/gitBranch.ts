@@ -11,7 +11,7 @@ import { NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "
  * never in a thread's or parallel step's own copy, never while Claude works there or while a
  * merge / rebase / cherry-pick / bisect is in progress. The ticket it came from is recorded in
  * `git config --local branch.<name>.raeissue` (renames and deletes follow the branch; never pushed).
- * Both servers route POST /api/git/branch and /api/git/branch-issue here.
+ * Both servers route POST /api/git/branch, /api/git/branch-issue and /api/git/provider here.
  */
 
 export type Answer = { status: number; body: unknown };
@@ -136,7 +136,43 @@ export async function gitUnlinkIssue(ctx: ThreadsCtx, path: unknown, branch: unk
   return { status: 200, body: { ok: true } };
 }
 
-/** POST /api/git/branch {path, name, issue?} and /api/git/branch-issue {path, branch}: what both servers answer. */
+/** A remote's name as the Provider setting accepts it: what `git remote add` makes of ordinary names, nothing that reads as an option or a path. */
+export const isRemoteName = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(v) && !v.includes("..") && !v.endsWith(".") && !v.endsWith(".lock");
+/** The values POST /api/git/provider takes: a provider, none (ask no host), or auto (the setting removed). */
+export const PROVIDER_VALUES = ["github", "gitlab", "none", "auto"] as const;
+
+/**
+ * The Git panel's Provider setting (self-hosted GitLab / GitHub Enterprise, Bart 2026-12-16): written
+ * to `git config --local remote.<name>.raeprovider` (github | gitlab | none; auto unsets it), like a
+ * branch's ticket link — local to the clone, never pushed. Only in a project the app has read (not a
+ * thread's copy), for a remote that exists, with a value from the list; the readOnlyGit guard refuses
+ * `config` writes, so like the ticket link this runs outside it, as its own one-key write.
+ */
+export async function gitSetProvider(ctx: ThreadsCtx, path: unknown, remote: unknown, provider: unknown): Promise<Answer> {
+  if (!isRemoteName(remote)) return err(400, "invalid", "A valid remote name is required");
+  if (typeof provider !== "string" || !(PROVIDER_VALUES as readonly string[]).includes(provider)) return err(400, "invalid", "provider must be github, gitlab, none or auto");
+  const r = await repoFor(ctx, path);
+  if (isAnswer(r)) return r;
+  const exists = await git(r.repo, ["config", "--local", "--get", `remote.${remote}.url`]).then((s) => !!s.trim(), () => false);
+  if (!exists) return err(404, "no_remote", `There's no remote named ${remote}.`);
+  const key = `remote.${remote}.raeprovider`;
+  try {
+    await withRepoLock(r.repo, async () => {
+      if (provider !== "auto") return git(r.repo, ["config", "--local", key, provider]);
+      // Auto: the key removed (`--unset-all` of a key that isn't there fails: only when it's set)
+      const set = await git(r.repo, ["config", "--local", "--get-all", key]).then((v) => !!v.trim(), () => false);
+      return set ? git(r.repo, ["config", "--local", "--unset-all", key]) : "";
+    });
+  } catch (e) {
+    return err(400, "invalid", `Couldn't save the provider: ${(e as Error).message.slice(0, 200)}`);
+  }
+  return { status: 200, body: { remote, provider } };
+}
+
+/** The routes of `gitBranchRequest` (both servers send these here). */
+export const GIT_BRANCH_ROUTES = new Set(["/branch", "/branch-issue", "/provider"]);
+
+/** POST /api/git/branch {path, name, issue?}, /api/git/branch-issue {path, branch} and /api/git/provider {path, remote, provider}: what both servers answer. */
 export async function gitBranchRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: ThreadsCtx): Promise<Answer> {
   if (method !== "POST") return err(405, "invalid", "POST only");
   if (!contentType.startsWith("application/json")) return err(415, "invalid", "Content-Type must be application/json");
@@ -144,6 +180,7 @@ export async function gitBranchRequest(sub: string, method: string | undefined, 
   if (!b || typeof b !== "object") return err(400, "invalid", "Invalid JSON body");
   if (sub === "/branch") return gitCreateBranch(ctx, b.path, b.name, b.issue);
   if (sub === "/branch-issue") return gitUnlinkIssue(ctx, b.path, b.branch);
+  if (sub === "/provider") return gitSetProvider(ctx, b.path, b.remote, b.provider);
   return err(404, "invalid", "Not found");
 }
 export const GIT_BRANCH_BODY_MAX = 4 * 1024;

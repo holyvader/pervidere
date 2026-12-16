@@ -100,6 +100,8 @@ describe("the dialogs' rules", () => {
     expect(refusalOf("dirty", "x", ["a"])).toEqual({ code: "dirty", text: "There are uncommitted changes: commit or stash them first.", files: ["a"] });
     expect(refusalOf("clobber", "x", [".env"])).toMatchObject({ text: "Switching would overwrite files that aren't tracked here:", after: "Move them away first." });
     expect(refusalOf("thread", "x").text).toBe("This is a thread's copy: branches are made in the project.");
+    // a rae/ branch isn't a thread's copy: its own words (impl review N1)
+    expect(refusalOf("thread_branch", "x").text).toBe("Branches under rae/ belong to Claude threads: switching to one isn't offered.");
     expect(refusalOf("busy", "Claude is working in this project: try again when it's done.").text).toBe("Claude is working in this project: try again when it's done.");
     expect(listShown(Array.from({ length: 11 }, (_, i) => `f${i}`))).toMatchObject({ more: 3 });
     expect(checkRefusal({ files: 2, dirty: [], clobber: [".env"] })?.code).toBe("clobber");
@@ -135,7 +137,7 @@ describe("the dialogs' rules", () => {
     askNewBranch(S("b"), "b");
     release();
     expect(await going).toBe(true);
-    expect(useGitWrite.getState().ask).toEqual({ kind: "new", sha: S("b"), label: "b" });
+    expect(useGitWrite.getState().ask).toEqual({ kind: "new", dir: "/r", sha: S("b"), label: "b" });
   });
   test("a comparison shown: Exit the comparison first; no POST", async () => {
     askSwitch("feat");
@@ -169,6 +171,31 @@ describe("the dialogs' rules", () => {
     answer = () => ({ status: 200, body: { branch: "try/x", sha: S("b"), switched: false } });
     expect(await confirmNewBranch("try/x", false)).toBe(true);
     expect(posts()[0]).toEqual({ url: "/api/git/branch-at", method: "POST", body: { path: "/r", name: "try/x", sha: S("b"), switch: false } });
+  });
+  test("a dialog belongs to the folder it was opened for: the folder changes, it closes and sends nothing (impl review S2)", async () => {
+    askSwitch("feat");
+    expect(useGitWrite.getState().ask).toMatchObject({ kind: "switch", branch: "feat", dir: "/r" });
+    useGitLog.setState({ phase: "loading" }); // the same folder read again keeps it open
+    expect(useGitWrite.getState().ask?.kind).toBe("switch");
+    useGitLog.setState({ dir: "/other" });
+    expect(useGitWrite.getState().ask).toBeUndefined();
+    expect(await confirmSwitch()).toBe(false);
+    useGitLog.setState({ dir: "/r" });
+    askNewBranch(S("b"), "bbbbbbb On feat");
+    useGitLog.setState({ dir: "/other" });
+    expect(useGitWrite.getState().ask).toBeUndefined();
+    expect(await confirmNewBranch("try/x", false)).toBe(false);
+    expect(posts()).toEqual([]);
+  });
+  test("the writes go to the asked folder, not the one shown when the answer comes back (impl review S2)", async () => {
+    askNewBranch(S("b"), "bbbbbbb On feat");
+    const asked = useGitWrite.getState().ask!;
+    // the store is swapped under the dialog without the folder subscription seeing it (the check's answer arrives late)
+    useGitLog.setState({ dir: "/other" });
+    useGitWrite.setState({ ask: asked });
+    answer = () => ({ status: 200, body: { branch: "try/x", sha: S("b"), switched: false } });
+    expect(await confirmNewBranch("try/x", false)).toBe(true);
+    expect(posts().map((p) => (p.body as { path: string }).path)).toEqual(["/r"]);
   });
   test("F11.11 closing (Esc / Cancel) sends nothing", () => {
     askNewBranch(S("b"), "x");

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { branchNameProblem } from "@rae/schema/plugins";
 import { readOnlyRefusal } from "../src/git.ts";
-import { gitBranchAt, gitSwitch, gitSwitchCheck, gitWriteRequest, type GitWriteCtx } from "../src/gitWrite.ts";
+import { gitBranchAt, gitSwitch, gitSwitchCheck, gitWriteRequest, switchDiff, type GitWriteCtx } from "../src/gitWrite.ts";
 import { withRepoLock } from "../src/repoLock.ts";
 import { markFinishing, NOHOOKS } from "../src/threads.ts";
 import { CLEAN_ENV, makeGitFixture } from "./gitFixture.ts";
@@ -168,7 +168,7 @@ describe("POST /switch", () => {
     g("branch", "rae/par-abc123", "feat/search");
     const w = where();
     const r = await gitSwitch(ctx(), root, "rae/par-abc123");
-    expect(r).toMatchObject({ status: 400, body: { code: "thread" } });
+    expect(r).toMatchObject({ status: 400, body: { code: "thread_branch", error: "Branches under rae/ belong to Claude threads: switching to one isn't offered." } });
     expect(where()).toBe(w);
   });
 
@@ -312,5 +312,26 @@ describe("GET /switch-check", () => {
     const r = await gitWriteRequest("/switch-check", "GET", "", undefined, new URLSearchParams({ path: root, branch: "feat/login" }), ctx());
     expect(r?.status).toBe(200);
     expect(r?.body).toMatchObject({ files: differ, dirty: ["README.md"], clobber: [] });
+  });
+
+  test("a case-insensitive disk: the check reads core.ignorecase like the switch does (impl review S1)", async () => {
+    // macOS: HEAD tracks README.md and the branch adds readme.md, the same file on that disk
+    g("switch", "-q", "-c", "case/lower");
+    writeFileSync(join(root, "readme.md"), "lower\n");
+    g("add", "readme.md");
+    g("commit", "-qm", "add readme.md");
+    g("switch", "-q", "main");
+    writeFileSync(join(root, "readme.md"), "on disk\n"); // stands for README.md seen through a folding disk
+    g("config", "core.ignorecase", "true");
+    try {
+      const check = await gitSwitchCheck(root, "case/lower", null);
+      const post = await switchDiff(root, g("rev-parse", "case/lower")); // what POST /switch's guard runs, not read only
+      expect(check.error).toBeUndefined();
+      expect(check.clobber).toEqual(post.clobber);
+      expect(check.clobber).toEqual([]);
+    } finally {
+      g("config", "--unset", "core.ignorecase");
+      rmSync(join(root, "readme.md"), { force: true });
+    }
   });
 });

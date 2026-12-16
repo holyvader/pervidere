@@ -58,7 +58,7 @@ export async function switchDiff(repo: string, target: string): Promise<{ files:
   const files = nul(await git(repo, ["diff", "--name-only", "-z", "--no-renames", "HEAD", target, "--"]));
   if (!files.length) return { files, clobber: [] };
   // a case-insensitive disk (macOS): readme.md tracked here *is* the README.md the target adds (code review N4)
-  const fold = (await git(repo, ["config", "--bool", "core.ignorecase"]).catch(() => "")).trim() === "true";
+  const fold = (await git(repo, ["config", "--get", "--bool", "core.ignorecase"]).catch(() => "")).trim() === "true";
   const norm = (p: string) => (fold ? p.toLowerCase() : p);
   const tracked = new Set(nul(await git(repo, ["ls-files", "-z"])).map(norm));
   const clobber = new Set<string>();
@@ -191,7 +191,7 @@ async function branchAt(ctx: GitWriteCtx, path: unknown, name: string, sha: stri
 export async function gitSwitch(ctx: GitWriteCtx, path: unknown, branch: unknown): Promise<Answer> {
   if (typeof branch !== "string" || !isBranchName(branch)) return err(400, "invalid", "A valid local branch name is required");
   // a Claude thread's or parallel step's branch: the app moves and deletes it (code review S6)
-  if (isThreadBranch(branch)) return err(400, "thread", "Branches under rae/ belong to Claude threads: switching to one isn't offered.");
+  if (isThreadBranch(branch)) return err(400, "thread_branch", "Branches under rae/ belong to Claude threads: switching to one isn't offered.");
   const where = await repoFor(ctx, path);
   if (isAnswer(where)) return where;
   return withRepoLock(where.repo, () => switchTo(ctx, path, branch));

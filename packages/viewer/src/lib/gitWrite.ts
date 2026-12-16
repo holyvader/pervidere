@@ -16,7 +16,8 @@ import { isAway } from "./workspace.ts";
  * the server refuses the rest (dirty tree, ignored files in the way, busy, a thread's copy).
  */
 
-export type WriteAsk = { kind: "new"; sha: string; label: string } | { kind: "switch"; branch: string };
+/** `dir`: the panel's folder when the dialog opened; the check and the write go there (impl review S2). */
+export type WriteAsk = { kind: "new"; dir: string; sha: string; label: string } | { kind: "switch"; dir: string; branch: string };
 
 /** A refusal as the dialog shows it: a line, maybe a list, maybe a line after it. */
 export interface Refusal {
@@ -50,16 +51,26 @@ const remember = () => {
 };
 
 export function askNewBranch(sha: string, label: string) {
+  const dir = useGitLog.getState().dir;
+  if (!dir) return;
   remember();
-  useGitWrite.setState({ ask: { kind: "new", sha, label }, check: undefined, busy: false, refusal: undefined });
+  useGitWrite.setState({ ask: { kind: "new", dir, sha, label }, check: undefined, busy: false, refusal: undefined });
 }
 
 export function askSwitch(branch: string) {
+  const dir = useGitLog.getState().dir;
+  if (!dir) return;
   remember();
   // the client's refusal (unsaved buffers…) is computed live by the dialog: saving lifts it (code review N11)
-  useGitWrite.setState({ ask: { kind: "switch", branch }, check: undefined, busy: false, refusal: undefined });
+  useGitWrite.setState({ ask: { kind: "switch", dir, branch }, check: undefined, busy: false, refusal: undefined });
   void loadSwitchCheck({ branch });
 }
+
+// the panel shows another folder (openGitLog): a dialog asked for the old one closes (impl review S2)
+useGitLog.subscribe((s) => {
+  const ask = useGitWrite.getState().ask;
+  if (ask && s.dir !== ask.dir) closeGitWrite();
+});
 
 /** Closes the dialog; focus goes back where it was (the row), else to the log (F11.11). */
 export function closeGitWrite() {
@@ -100,6 +111,8 @@ export function refusalOf(code: string | undefined, error: string, files?: strin
       return { code, text: "Switching would overwrite files that aren't tracked here:", files, after: "Move them away first." };
     case "thread":
       return { code, text: "This is a thread's copy: branches are made in the project." };
+    case "thread_branch":
+      return { code, text: "Branches under rae/ belong to Claude threads: switching to one isn't offered." };
     case "exists":
       return { code, text: "That name is taken" };
     default:
@@ -130,11 +143,10 @@ export function nameProblem(name: string): string | undefined {
 }
 
 export async function loadSwitchCheck(target: { branch: string } | { sha: string }) {
-  const dir = useGitLog.getState().dir;
-  if (!dir) return;
   const asked = useGitWrite.getState().ask;
+  if (!asked) return;
   useGitWrite.setState({ check: "loading" });
-  const sp = new URLSearchParams({ path: dir, ...target });
+  const sp = new URLSearchParams({ path: asked.dir, ...target });
   let check: GitSwitchCheck;
   try {
     const res = await fetch(`/api/git/switch-check?${sp}`, { cache: "no-store" });
@@ -169,12 +181,11 @@ const failed = (r: { status: number; body: Record<string, unknown> }) =>
 /** Switch (the confirmed dialog): client guards, then POST /api/git/switch. */
 export async function confirmSwitch(): Promise<boolean> {
   const s = useGitWrite.getState();
-  const dir = useGitLog.getState().dir;
-  if (s.ask?.kind !== "switch" || !dir || s.busy) return false;
+  if (s.ask?.kind !== "switch" || s.busy) return false;
   const no = client();
   if (no) return void useGitWrite.setState({ refusal: no }), false;
   useGitWrite.setState({ busy: true, refusal: undefined });
-  const r = await post("switch", { path: dir, branch: s.ask.branch });
+  const r = await post("switch", { path: s.ask.dir, branch: s.ask.branch });
   // the dialog may have been closed (Esc) and another opened meanwhile: only this one is touched (code review N12)
   const same = useGitWrite.getState().ask === s.ask;
   if (r.status !== 200) return void (same && useGitWrite.setState({ busy: false, refusal: failed(r) })), false;
@@ -186,14 +197,13 @@ export async function confirmSwitch(): Promise<boolean> {
 /** Create (and maybe switch to) the branch: POST /api/git/branch-at. */
 export async function confirmNewBranch(name: string, doSwitch: boolean): Promise<boolean> {
   const s = useGitWrite.getState();
-  const dir = useGitLog.getState().dir;
-  if (s.ask?.kind !== "new" || !dir || s.busy || nameProblem(name) || !name) return false;
+  if (s.ask?.kind !== "new" || s.busy || nameProblem(name) || !name) return false;
   if (doSwitch) {
     const no = client();
     if (no) return void useGitWrite.setState({ refusal: no }), false;
   }
   useGitWrite.setState({ busy: true, refusal: undefined });
-  const r = await post("branch-at", { path: dir, name, sha: s.ask.sha, switch: doSwitch });
+  const r = await post("branch-at", { path: s.ask.dir, name, sha: s.ask.sha, switch: doSwitch });
   const same = useGitWrite.getState().ask === s.ask;
   if (r.status !== 200) {
     if (r.body.created) requestRefresh("write");

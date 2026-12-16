@@ -70,3 +70,12 @@ export function sortRows(rows: CoverageSummaryRow[], sort: Sort): CoverageSummar
 
 /** "3 / 5 · 60%" (the Details rows, F15). */
 export const countsText = (c: CoverageCounts) => `${c.covered} / ${c.total} · ${pctText(c)}%`;
+
+/** The switch's segments (F12, F17): Changed lines is disabled with its reason (no git, no change, not the working tree). */
+export function lensModes(reason: string | undefined) {
+  return [
+    { value: "off", label: "Off" },
+    { value: "all", label: "All code" },
+    { value: "changed", label: "Changed lines", ...(reason ? { disabled: true, title: reason } : { title: "Only the lines your changes touch" }) },
+  ];
+}

@@ -7,6 +7,7 @@ import { rowFor, useCoverage, useFilesCoverage, useLensOn } from "../../lib/cove
 import { type CallCov, callRowCoverage, elementCoverage, pillChip, type RowCov, renderRowCoverage } from "../../lib/coverageLens.ts";
 import { useDebugger } from "../../lib/debugger.ts";
 import { formatCondition } from "../../lib/conditions.ts";
+import { elementPatch, isRisk, useChangedLines } from "../../lib/coverageChanged.ts";
 
 /*
  * The trees' side of the lens (F13, F14): each row's coverage from the files the rows need (fetched in
@@ -19,6 +20,8 @@ const own = (n: GraphNode | undefined, summaries: ReturnType<typeof useCoverage.
 export function useRenderTreeCoverage(snapshot: Snapshot | undefined, nodes: readonly StackNode[]): Map<StackNode, RowCov> | undefined {
   const on = useLensOn();
   const summaries = useCoverage((s) => s.summaries);
+  const changedMode = useCoverage((s) => s.mode === "changed");
+  const changed = useChangedLines((s) => s.files);
   const files = useMemo(() => {
     if (!on || !snapshot) return [];
     const set = new Set<string>();
@@ -37,10 +40,19 @@ export function useRenderTreeCoverage(snapshot: Snapshot | undefined, nodes: rea
       const el = snapshot.nodes[n.id];
       const site = n.sites?.[0];
       const parent = site ? fcs.get(site.file) : undefined;
-      out.set(n, renderRowCoverage(n, el?.name ?? n.tag ?? n.id, parent?.data, own(el, summaries, fcs), parent?.staleLines));
+      const rc = renderRowCoverage(n, el?.name ?? n.tag ?? n.id, parent?.data, own(el, summaries, fcs), parent?.staleLines);
+      if (!changedMode) {
+        out.set(n, rc);
+        continue;
+      }
+      // Changed lines (F17): only rows whose site is on a changed line, or whose component changed; ⚠ where that didn't fully run
+      const siteChanged = (n.sites ?? []).some((x) => changed[x.file]?.added.includes(x.line));
+      const p = elementPatch(el, changed, el ? fcs.get(el.filePath) : undefined);
+      if (!siteChanged && !p.changed) continue;
+      out.set(n, { ...rc, risk: (siteChanged && isRisk(rc.state)) || p.never + p.partly > 0 });
     }
     return out;
-  }, [on, snapshot, nodes, fcs, summaries]);
+  }, [on, snapshot, nodes, fcs, summaries, changedMode, changed]);
 }
 
 /** A `when` pill's chip: the worst of its conditions over the elements under it (D5: one per row). */
@@ -70,6 +82,8 @@ export function pillCoverage(cov: Map<StackNode, RowCov> | undefined, items: rea
 export function useCallTreeCoverage(snapshot: Snapshot | undefined, rows: readonly { id: string; site?: CallSite }[]): Map<string, CallCov> | undefined {
   const on = useLensOn();
   const summaries = useCoverage((s) => s.summaries);
+  const changedMode = useCoverage((s) => s.mode === "changed");
+  const changed = useChangedLines((s) => s.files);
   const files = useMemo(() => {
     if (!on || !snapshot) return [];
     const set = new Set<string>();
@@ -88,10 +102,21 @@ export function useCallTreeCoverage(snapshot: Snapshot | undefined, rows: readon
     for (const r of rows) {
       const from = r.site ? snapshot.nodes[r.site.from]?.filePath : undefined;
       const caller = from ? fcs.get(from) : undefined;
-      out.set(`${r.site?.from ?? ""}|${r.site?.line ?? ""}|${r.id}`, callRowCoverage(r.site, caller?.data, undefined, own(snapshot.nodes[r.id], summaries, fcs), caller?.staleLines));
+      const cc = callRowCoverage(r.site, caller?.data, undefined, own(snapshot.nodes[r.id], summaries, fcs), caller?.staleLines);
+      const key = `${r.site?.from ?? ""}|${r.site?.line ?? ""}|${r.id}`;
+      if (!changedMode) {
+        out.set(key, cc);
+        continue;
+      }
+      // Changed lines (F17): only calls on a changed line, or callees that changed
+      const el = snapshot.nodes[r.id];
+      const siteChanged = !!from && !!r.site && !!changed[from]?.added.includes(r.site.line);
+      const p = elementPatch(el, changed, el ? fcs.get(el.filePath) : undefined);
+      if (!siteChanged && !p.changed) continue;
+      out.set(key, { ...cc, risk: (siteChanged && isRisk(cc.state)) || p.never + p.partly > 0 });
     }
     return out;
-  }, [on, snapshot, rows, fcs, summaries]);
+  }, [on, snapshot, rows, fcs, summaries, changedMode, changed]);
 }
 export const callKey = (r: { id: string; site?: CallSite }) => `${r.site?.from ?? ""}|${r.site?.line ?? ""}|${r.id}`;
 

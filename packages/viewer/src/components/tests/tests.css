@@ -193,3 +193,7 @@
 .rae-status__tests:hover { background: var(--chakra-colors-bg-muted); }
 .rae-status__tests [data-ok] { color: var(--chakra-colors-tests-passed-fg); }
 .rae-status__tests [data-bad] { color: var(--chakra-colors-tests-failed-fg); }
+/* After "Run tests for my changes" (F17): the other packages, the changed files with no linked test */
+.rae-tests__changed { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 6px; font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.rae-tests__changed-row:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.rae-tests__changed code { font-family: var(--chakra-fonts-mono); }

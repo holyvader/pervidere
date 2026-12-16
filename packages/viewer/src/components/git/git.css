@@ -288,3 +288,13 @@ span.rae-allch__crumb:hover { text-decoration: none; }
 .rae-cpreview[data-sides="both"] .rae-cpreview__pane:first-child .rae-preview__branch { color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-muted); }
 .rae-cpreview .rae-preview__branch { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .rae-cpreview .rae-preview__branch { display: inline-block; line-height: 22px; }
+
+/* the Coverage switch (F17): its patch figure, its run buttons, ⚠ per file and the trees' patch marks */
+.rae-allch__cov { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: calc(12px * var(--rae-text-scale, 1)); }
+.rae-allch__covrun { flex-shrink: 0; border: 1px solid var(--chakra-colors-border); border-radius: 6px; padding: 2px 8px; background: transparent; color: var(--chakra-colors-fg); font-size: calc(12px * var(--rae-text-scale, 1)); cursor: pointer; white-space: nowrap; }
+.rae-allch__covrun:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
+.rae-allch__covrun:disabled { opacity: 0.55; cursor: default; }
+.rae-allch__patch { color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.rae-allch__risk { margin-left: auto; padding-left: 6px; font-size: calc(11.5px * var(--rae-text-scale, 1)); white-space: nowrap; }
+.rae-allch__tcov { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.rae-allch__tcov .rae-cov-risk { font-weight: 600; }

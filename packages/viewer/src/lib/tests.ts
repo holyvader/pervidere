@@ -1,4 +1,4 @@
-import { isE2eRunner, type TestFileResult, type TestPackage, type TestResult, type TestRunEvent, type TestRunMode, type TestRunSummary, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
+import { type ChangedRunAnswer, isE2eRunner, type TestFileResult, type TestPackage, type TestResult, type TestRunEvent, type TestRunMode, type TestRunSummary, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
@@ -47,6 +47,8 @@ interface TestsStore extends RunCtx {
   starting?: TestRunMode;
   /** The package whose setup popover is open (its row key, `pkgRowKey`). */
   setupFor?: string;
+  /** The last "Run tests for my changes" (F17): the other packages it touched, the changed files no test is linked to. */
+  changedNote?: { more: string[]; unlinked: string[] };
 }
 
 const OUTPUT_KEEP = 400_000;
@@ -240,7 +242,7 @@ const RESYNC_MS = 300;
 // ── actions ───────────────────────────────────────────────────────────────────────────────────────
 
 /** Starts a run of `scope` (F3). Debug sends the breakpoints first (A4) and shows the run's output. */
-export async function runTests(scope: TestScope, mode: TestRunMode = "run"): Promise<TestRunSummary | undefined> {
+export async function runTests(scope: TestScope, mode: TestRunMode = "run", changed?: readonly string[]): Promise<TestRunSummary | undefined> {
   const root = rootNow();
   if (!root || useTests.getState().starting) return undefined;
   useTests.setState({ starting: mode });
@@ -250,9 +252,11 @@ export async function runTests(scope: TestScope, mode: TestRunMode = "run"): Pro
       followDebugger();
       await sendBreakpoints();
     }
-    const run = await post<TestRunSummary>("/run", { scope, mode });
+    // Run tests for my changes (F17): the server picks the linked tests and the package
+    const answer = changed ? await post<ChangedRunAnswer>("/run-changed", { files: changed, mode }) : await post<TestRunSummary>("/run", { scope, mode });
+    const { more, unlinked, ...run } = answer as ChangedRunAnswer;
     if (mode === "coverage") useCoverage.setState({ callout: undefined });
-    useTests.setState({ run, runs: [run, ...useTests.getState().runs], output: "", done: {}, starting: undefined });
+    useTests.setState({ run, runs: [run, ...useTests.getState().runs], output: "", done: {}, starting: undefined, changedNote: changed ? { more: more ?? [], unlinked: unlinked ?? [] } : undefined });
     void follow(run, 0);
     return run;
   } catch (e) {
@@ -260,6 +264,7 @@ export async function runTests(scope: TestScope, mode: TestRunMode = "run"): Pro
     const err = e as Error & { status?: number; body?: { running?: TestRunSummary; error?: string; provider?: string; package?: string; install?: string } };
     // coverage can't run: the callout says why and what to type (F8), no toast
     if (err.status === 409 && err.body?.error === "coverage-provider") return void noteProviderMissing({ provider: err.body.provider ?? "", package: err.body.package ?? scope.package, install: err.body.install ?? "" });
+    if (changed && err.status === 400 && err.message === NO_LINKED) return void useExplorer.getState().notify(NO_LINKED, { label: "Run all", run: () => void runAll(mode) });
     if (err.status === 409 && err.body?.running) {
       // its output from the start, not after the previous run's (N8)
       useTests.setState({ run: err.body.running, output: "", done: {} });
@@ -269,6 +274,12 @@ export async function runTests(scope: TestScope, mode: TestRunMode = "run"): Pro
     return undefined;
   }
 }
+
+/** run-changed's answer when no test is linked to the changed files (F17 AC 7). */
+export const NO_LINKED = "No tests are linked to the changed files";
+
+/** Run tests for my changes (F17): one run of the linked tests (the package with the most of them). */
+export const runChangedFiles = (files: readonly string[], mode: TestRunMode = "run") => runTests({ package: "" }, mode, files);
 
 export async function stopTests() {
   const run = useTests.getState().run;

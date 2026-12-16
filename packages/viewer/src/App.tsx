@@ -34,6 +34,7 @@ import { viewByKey } from "./lib/views.tsx";
 import { ViewFind } from "./components/views/ViewFind.tsx";
 import { startWatching } from "./lib/watch.ts";
 import { startGitStatus } from "./lib/gitStatus.ts";
+import { startChangedLines } from "./lib/coverageChanged.ts";
 import { startBaseCompare, toggleBaseCompare } from "./lib/baseCompare.ts";
 import { BaseCompareHost } from "./components/compare/BaseCompare.tsx";
 import { beforeLoad, flipWorkspace, homeSnapshot, isAway, LAST_SNAPSHOT_KEY, markHomeStale, parkedSnapshot, useWorkspace } from "./lib/workspace.ts";
@@ -197,6 +198,8 @@ export function App() {
   useEffect(() => startWatching(), []);
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
   useEffect(() => startGitStatus(), []);
+  // Changed lines (F17): the lens's changed lines kept current
+  useEffect(() => startChangedLines(), []);
   useEffect(() => startBaseCompare(), []);
   // a closed comparison's exported commits and its Run this branch go with it (lib/awayCleanup.ts)
   useEffect(

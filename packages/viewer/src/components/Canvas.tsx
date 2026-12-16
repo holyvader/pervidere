@@ -31,7 +31,7 @@ import { useCanvasEdges } from "./canvas/edges.ts";
 import { EdgeLabelLayer } from "./canvas/edgeLabelLayer.ts";
 import { Minimap } from "./canvas/Minimap.tsx";
 import { useCanvasNodes, useRelated } from "./canvas/nodes.ts";
-import { DiagramCovProvider } from "./coverage/diagramCovStore.tsx";
+import { DiagramCovProvider, DiagramFocus } from "./coverage/diagramCovStore.tsx";
 import { useCanvasKeys } from "./canvas/useCanvasKeys.ts";
 import { useMarquee } from "./canvas/useMarquee.ts";
 import { atStart, glideOf, useGlide } from "./canvas/useGlide.ts";
@@ -348,6 +348,7 @@ export function Canvas() {
 
   return (
     <DiagramCovProvider snapshot={snapshot ?? undefined} placed={placed}>
+    <DiagramFocus />
     <div className="rae-canvas-shell" ref={shellRef}>
       <div
         className="rae-canvas"

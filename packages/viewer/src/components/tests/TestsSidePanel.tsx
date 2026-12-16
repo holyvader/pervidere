@@ -6,7 +6,7 @@ import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, 
 import { rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
-import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
+import { alsoChangedMenu, unlinkedMenu, bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
 import "./tests.css";
 import { StatusIcon } from "./StatusIcon.tsx";
 
@@ -159,6 +159,7 @@ export function TestsSidePanel() {
       <div className="rae-tests__summary" aria-live="polite" data-st={c.run?.status} data-menu="" tabIndex={-1} onContextMenu={menuOn(treeAreaMenu)}>
         {summary}
       </div>
+      <ChangedNote />
       <div
         className="rae-tests__tree"
         role="tree"
@@ -378,5 +379,42 @@ function SetupPopover({ p, onClose }: { p: TestPackage; onClose: () => void }) {
         )}
       </div>
     </Popover>
+  );
+}
+
+/**
+ * After "Run tests for my changes" (F17): the other packages the changes touch ("Also changed: lcov ·
+ * Run", a run each, never started by itself) and the changed files no test is linked to. Each has its
+ * menu (A42).
+ */
+function ChangedNote() {
+  const note = useTests((s) => s.changedNote);
+  const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
+  if (!note || (!note.more.length && !note.unlinked.length)) return null;
+  const n = note.unlinked.length;
+  return (
+    <div className="rae-tests__changed">
+      {note.more.map((pkg) => (
+        <span key={pkg} className="rae-tests__changed-row" data-menu="" tabIndex={-1} data-act="also-changed" onContextMenu={menuOn(() => alsoChangedMenu(pkg))}>
+          Also changed: <code>{pkg.split("/").pop() || pkg}</code> ·{" "}
+          <button type="button" className="rae-tests__link" disabled={busy} onClick={() => void runAll("run", pkg)}>
+            Run
+          </button>
+        </span>
+      ))}
+      {n > 0 && (
+        <span className="rae-tests__changed-row" data-menu="" tabIndex={-1} data-act="no-linked" onContextMenu={menuOn(() => unlinkedMenu(note.unlinked))}>
+          {n} changed {n === 1 ? "file has" : "files have"} no linked test:{" "}
+          {note.unlinked.map((f, i) => (
+            <span key={f}>
+              {i > 0 && ", "}
+              <button type="button" className="rae-tests__link" title={`Open ${f} in Code`} onClick={() => openInCode(f)}>
+                {f.split("/").pop()}
+              </button>
+            </span>
+          ))}
+        </span>
+      )}
+    </div>
   );
 }

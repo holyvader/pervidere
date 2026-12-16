@@ -1,3 +1,6 @@
+import { useChangedLines } from "./coverageChanged.ts";
+import { openCoverageSplit } from "./coverageSplit.ts";
+import { runChangedTests } from "./testsChanged.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
@@ -63,8 +66,13 @@ export function coverageCommands(): Command[] {
       ? [
           { id: "coverage.all", label: "Coverage: Show all code", run: () => setCoverageMode("all") },
           { id: "coverage.next", label: "Coverage: Next uncovered", keys: keyHint("nextUncovered"), run: () => void stepUncoveredInEditor(1) },
+          ...(useChangedLines.getState().reason ? [] : [{ id: "coverage.changed", label: "Coverage: Show changed lines only", run: () => setCoverageMode("changed") }]),
         ]
       : []),
+    // side by side (F16), Run tests for my changes (F17)
+    { id: "coverage.splitTree", label: "Coverage: Side by side with the Render tree", run: () => openCoverageSplit("tree") },
+    { id: "coverage.splitCalls", label: "Coverage: Side by side with the Call tree", run: () => openCoverageSplit("calls") },
+    ...(useChangedLines.getState().reason ? [] : [{ id: "tests.runChanged", label: "Tests: Run tests for my changes", run: () => void runChangedTests("run") }]),
   ];
 }
 

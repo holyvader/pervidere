@@ -13,6 +13,11 @@ import { pathCopySubmenu } from "../menus/fileMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInView } from "../views/follow.ts";
 import { askRunName } from "./runName.ts";
+import { useChangedLines } from "../../lib/coverageChanged.ts";
+import { closeCoverageSplit, openCoverageSplit, SPLIT_LABEL, type SplitView } from "../../lib/coverageSplit.ts";
+import { setCoverageSync } from "../../lib/coverage.ts";
+import { runChangedTests } from "../../lib/testsChanged.ts";
+export { openMenuBelow } from "../menus/menuHost.ts";
 import { canCoverPackage, openInCode, showSetup } from "../tests/testsMenu.tsx";
 
 /*
@@ -30,17 +35,46 @@ export function lensToggleItem(): MenuEntry {
   return item("lens", "Coverage lens", toggleCoverageLens, { icon: on ? <IconCheck size={I} /> : <IconCoverage size={I} />, hint: keyHint("coverageLens") });
 }
 
-/** Coverage lens ▸ Off / All code (Changed lines comes with stage 3). */
+/** Coverage lens ▸ Off / All code / Changed lines (disabled with its reason: no git, no change). */
 export function lensSubmenu(label = "Coverage lens"): MenuEntry {
   const mode = useCoverage.getState().mode;
+  const reason = useChangedLines.getState().reason;
   return {
     type: "submenu",
     value: "lens-mode",
     label,
     icon: <IconCoverage size={I} />,
-    entries: [item("mode:off", "Off", () => setCoverageMode("off"), { hint: mode === "off" ? "✓" : undefined }), item("mode:all", "All code", () => setCoverageMode("all"), { hint: mode === "all" ? "✓" : keyHint("coverageLens") })],
+    entries: [
+      item("mode:off", "Off", () => setCoverageMode("off"), { hint: mode === "off" ? "✓" : undefined }),
+      item("mode:all", "All code", () => setCoverageMode("all"), { hint: mode === "all" ? "✓" : keyHint("coverageLens") }),
+      item("mode:changed", reason && mode !== "changed" ? `Changed lines (${reason.toLowerCase()})` : "Changed lines", () => setCoverageMode("changed"), { hint: mode === "changed" ? "✓" : undefined, disabled: !!reason && mode !== "changed" }),
+    ],
   };
 }
+
+/** Side by side with ▸ Render tree / Call tree / Diagram · Close the split (F16). */
+export function sideBySideEntries(): MenuEntry[] {
+  const st = useExplorer.getState();
+  const open = st.beside === "code" && st.viewMode !== "code";
+  return [
+    ...(["tree", "calls", "diagram"] as SplitView[]).map((v) => item(`split:${v}`, SPLIT_LABEL[v], later(() => openCoverageSplit(v)), { hint: open && st.viewMode === v ? "✓" : undefined })),
+    { type: "separator" as const },
+    item("split:close", "Close the split", closeCoverageSplit, { disabled: !open }),
+  ];
+}
+export function sideBySideSubmenu(label = "Side by side with"): MenuEntry {
+  return { type: "submenu", value: "split", label, entries: sideBySideEntries() };
+}
+/** Follow between the panes ✓ (F16). */
+export function followItem(): MenuEntry {
+  const on = useCoverage.getState().sync;
+  return item("follow", "Follow between the panes", () => setCoverageSync(!on), { icon: on ? <IconCheck size={I} /> : undefined });
+}
+/** Run tests for my changes (F17). */
+export function runChangedItem(): MenuEntry {
+  return item("run-changed", "Run tests for my changes", () => void runChangedTests("coverage"), { icon: <IconPlay size={I} />, disabled: running() || !!useChangedLines.getState().reason });
+}
+
 
 /** The test files linked to a source file (by name first). */
 export function testsOf(file: string): TestFile[] {
@@ -90,7 +124,8 @@ export function coverageBarMenu(): MenuEntry[] {
   const shown = shownSummaries()[0];
   return groups(
     [lensSubmenu("Coverage")],
-    [item("run-again", "Run again with coverage", () => runAgain(shown), { icon: <IconPlay size={I} />, disabled: running() }), ...keepEntries(shown?.snapshot, "Keep this run as a baseline…")],
+    [sideBySideSubmenu(), followItem()],
+    [item("run-again", "Run again with coverage", () => runAgain(shown), { icon: <IconPlay size={I} />, disabled: running() }), ...keepEntries(shown?.snapshot, "Keep this run as a baseline…"), runChangedItem()],
     [item("copy-summary", "Copy summary", () => copyText(shown ? summaryText(shown) : "", "the summary"), { icon: <IconCopy size={I} />, disabled: !shown }), item("show-tests", "Show in Tests", showCoverageTab, { icon: <IconTests size={I} /> })],
     [item("clear", "Clear coverage", () => void clearCoverage(), { icon: <IconTrash size={I} />, disabled: !shown })],
   );
@@ -116,12 +151,19 @@ export function missingItemMenu(file: string, line: number, text: string, opts: 
 }
 
 /** A line's strip / an underlined range in Code (F9 menu). */
-export function codeStripMenu(file: string, line: number, info: { text: string; hits?: number; sentence?: string; branch?: MissingBranch }, act: { missing: () => void; next: () => void; prev: () => void }): MenuEntry[] {
+export function codeStripMenu(file: string, line: number, info: { text: string; hits?: number; sentence?: string; branch?: MissingBranch; risk?: boolean }, act: { missing: () => void; next: () => void; prev: () => void }): MenuEntry[] {
   const what = info.branch ? info.branch.label.replace(/^[^·]+· /, "") : info.hits === 0 ? "never ran" : info.hits !== undefined ? `ran ${info.hits}×` : "not measured";
   return groups(
     [item("missing", "Show what's missing", act.missing), item("next", "Next uncovered", act.next, { hint: keyHint("nextUncovered") }), item("prev", "Previous uncovered", act.prev, { hint: keyHint("prevUncovered") })],
     // the place's own actions: the lens's switch with the run (impl review N5: it sat after Copy)
-    [runTestsItem(file, "Run this file's tests with coverage"), item("lens-off", "Coverage lens: off", () => setCoverageMode("off"), { hint: keyHint("coverageLens") })],
+    [
+      // F16: this line in a tree beside Code (the file stays open: A34)
+      { type: "submenu", value: "show-this-in", label: "Show this in", entries: (["tree", "calls", "diagram"] as SplitView[]).map((v) => item(`show-in:${v}`, SPLIT_LABEL[v], later(() => openCoverageSplit(v)))) },
+      runTestsItem(file, "Run this file's tests with coverage"),
+      // F17: the ⚠ mark's own entry
+      ...(info.risk ? [item("run-change", "Run the tests for this change", () => void runChangedTests("coverage", [file]), { icon: <IconPlay size={I} />, disabled: running() })] : []),
+      item("lens-off", "Coverage lens: off", () => setCoverageMode("off"), { hint: keyHint("coverageLens") }),
+    ],
     [
       item("copy-line", `Copy "line ${line}: ${what}"`, () => copyText(`line ${line}: ${what}`, "the line"), { icon: <IconCopy size={I} /> }),
       item("copy-hits", "Copy hit count", () => copyText(info.hits === undefined ? "not measured" : String(info.hits), "the hit count"), { disabled: info.hits === undefined }),
@@ -176,8 +218,9 @@ export type SortKey = "file" | "statements" | "branches" | "functions" | "lines"
 export const SORT_LABEL: Record<SortKey, string> = { file: "File", statements: "Statements", branches: "Branches", functions: "Functions", lines: "Lines", missing: "Missing" };
 
 /** The table's header: Sort by ▸ · Reset sort. */
-export function coverageHeaderMenu(sort: { key: SortKey; desc: boolean }, set: (s: { key: SortKey; desc: boolean } | undefined) => void): MenuEntry[] {
+export function coverageHeaderMenu(sort: { key: SortKey; desc: boolean }, set: (s: { key: SortKey; desc: boolean } | undefined) => void, changedOnly?: { on: boolean; toggle: () => void }): MenuEntry[] {
   return [
+    ...(changedOnly ? [item("changed-only", "Changed files only", changedOnly.toggle, { hint: changedOnly.on ? "✓" : undefined }), { type: "separator" as const }] : []),
     {
       type: "submenu",
       value: "sort",

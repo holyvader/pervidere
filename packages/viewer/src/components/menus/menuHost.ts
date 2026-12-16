@@ -39,6 +39,14 @@ export function openMenu(e: ReactMouseEvent | MouseEvent, entries: MenuEntry[] |
   useMenuHost.setState({ at: { x: e.clientX, y: e.clientY }, entries: list, title, container: dialogOf(e.target) });
 }
 
+/** Opens `entries` under a button (a dropdown such as the Coverage bar's Side by side ▾), from the mouse or the keyboard. */
+export function openMenuBelow(el: HTMLElement, entries: MenuEntry[], title?: ReactNode) {
+  if (!entries.length) return;
+  const r = el.getBoundingClientRect();
+  rememberMenuOrigin(el);
+  useMenuHost.setState({ at: { x: r.left, y: r.bottom + 2 }, entries, title, container: dialogOf(el) });
+}
+
 /** Closes the menu; the focus goes back where it was opened from when it would fall to <body> (test report m4). */
 export const closeMenu = () => {
   const wasOpen = !!useMenuHost.getState().at;

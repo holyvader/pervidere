@@ -4,7 +4,9 @@ import { type CoverageFileData, type FileCoverage, firstColsOf, hitsAt, type Lin
 import { openMenu } from "../components/menus/menuHost.ts";
 import { codeStripMenu } from "../components/coverage/coverageMenus.tsx";
 import { useExplorer } from "../store.ts";
-import { ensureFiles, fileCoverageOf, sourceFor, useCoverage } from "./coverage.ts";
+import { type CovFlash, ensureFiles, fileCoverageOf, sourceFor, useCoverage } from "./coverage.ts";
+import { useChangedLines } from "./coverageChanged.ts";
+import { siteExtent, writeFocus } from "./coverageSplit.ts";
 import { useDebugger } from "./debugger.ts";
 
 /*
@@ -23,6 +25,8 @@ import { useDebugger } from "./debugger.ts";
 export interface LineMark {
   state: LineState;
   hits?: number;
+  /** Changed lines mode (F17): a changed line that never ran or ran partly (⚠). */
+  risk?: boolean;
 }
 export interface Under {
   line: number;
@@ -94,6 +98,21 @@ export function coverageModel(fc: Pick<FileCoverage, "data" | "stale" | "text" |
   return { base: text, lines, unders };
 }
 
+/**
+ * Changed lines mode (F17): only the changed lines keep their marks (strip, tint, underlines); a
+ * changed line that never ran or ran partly carries the risk mark. Pure.
+ */
+export function restrictToChanged(model: CovModel, changed: ReadonlySet<number>): CovModel {
+  const lines = new Map<number, LineMark>();
+  for (const [l, m] of model.lines) if (changed.has(l)) lines.set(l, m.state === "missed" || m.state === "partial" ? { ...m, risk: true } : m);
+  return { base: model.base, lines, unders: model.unders.filter((u) => changed.has(u.line)) };
+}
+
+/** The risk mark's words (design §2.13). */
+export function riskWords(m: LineMark, line: number): { title: string; sub: string } {
+  return m.state === "missed" ? { title: "⚠ Changed and never ran", sub: `Line ${line} is in your changes. No test reached it.` } : { title: "⚠ Changed and ran partly", sub: `Line ${line} is in your changes. Some of its branches never ran.` };
+}
+
 /** The lines F7 / ⇧F7 step through: every partial line and the first line of each run of missed lines. */
 export function uncoveredStops(lines: Map<number, LineMark>): number[] {
   const out: number[] = [];
@@ -120,6 +139,25 @@ class CovMarker extends GutterMarker {
     el.dataset.state = this.m.state;
     // (the words show in the editor's own tooltip, covTips: no native title)
     el.dataset.words = this.words;
+    if (this.m.risk) el.dataset.risk = "";
+    el.setAttribute("aria-hidden", "true");
+    return el;
+  }
+}
+
+/** ⚠ beside the strip on a changed line that didn't fully run (F17). */
+class RiskMarker extends GutterMarker {
+  constructor(readonly state: LineState) {
+    super();
+  }
+  eq(o: RiskMarker) {
+    return o.state === this.state;
+  }
+  toDOM() {
+    const el = document.createElement("div");
+    el.className = "cm-raeRisk";
+    el.dataset.state = this.state;
+    el.textContent = "⚠";
     el.setAttribute("aria-hidden", "true");
     return el;
   }
@@ -128,13 +166,14 @@ class CovMarker extends GutterMarker {
 interface Shown {
   model: CovModel | null;
   gutter: RangeSet<GutterMarker>;
+  risk: RangeSet<GutterMarker>;
   deco: DecorationSet;
   /** Line now → its mark with the strip's words, for hovers, menus and F7 (in line order). */
   now: Map<number, LineMark & { words: string }>;
   /** The underlines in today's positions. */
   unders: (Under & { from: number; to: number })[];
 }
-const EMPTY: Shown = { model: null, gutter: RangeSet.empty, deco: Decoration.none, now: new Map(), unders: [] };
+const EMPTY: Shown = { model: null, gutter: RangeSet.empty, risk: RangeSet.empty, deco: Decoration.none, now: new Map(), unders: [] };
 
 function takenWords(model: CovModel, baseLine: number): string | undefined {
   const b = model.unders.find((u) => u.branch && u.branch.line === baseLine)?.branch;
@@ -165,10 +204,12 @@ function build(model: CovModel, doc: Text): Shown {
 function draw(model: CovModel, doc: Text, now: Shown["now"], under: Under[]): Shown {
   const deco = [];
   const gutterMarks = [];
+  const riskMarks = [];
   for (const [l, m] of now) {
     if (l > doc.lines) continue;
     const from = doc.line(l).from;
     gutterMarks.push(new CovMarker(m, m.words).range(from));
+    if (m.risk) riskMarks.push(new RiskMarker(m.state).range(from));
     if (m.state !== "stale") deco.push(Decoration.line({ attributes: { class: "cm-raeCovLine", "data-state": m.state } }).range(from));
   }
   const unders: Shown["unders"] = [];
@@ -182,7 +223,7 @@ function draw(model: CovModel, doc: Text, now: Shown["now"], under: Under[]): Sh
     unders.push({ ...u, from, to });
     deco.push(Decoration.mark({ class: "cm-raeCovMiss", attributes: { "data-line": String(u.line) } }).range(from, to));
   }
-  return { model, gutter: RangeSet.of(gutterMarks), deco: Decoration.set(deco, true), now, unders };
+  return { model, gutter: RangeSet.of(gutterMarks), risk: RangeSet.of(riskMarks), deco: Decoration.set(deco, true), now, unders };
 }
 
 /**
@@ -287,6 +328,8 @@ export function stepUncovered(view: EditorView, dir: 1 | -1): boolean {
   const line = view.state.doc.line(target);
   const col = line.text.search(/\S/);
   view.dispatch({ selection: { anchor: line.from + Math.max(0, col) }, scrollIntoView: true });
+  // F16 AC 5: each step is a deliberate act: the tree beside follows it
+  writeFocus({ file: view.state.facet(fileOf), line: target, from: "code" });
   return true;
 }
 
@@ -299,7 +342,7 @@ function stripMenu(view: EditorView, e: MouseEvent, line: number, under?: Under)
   openMenu(
     e,
     () =>
-      codeStripMenu(file, line, { text, ...(m?.hits !== undefined ? { hits: m.hits } : m?.state === "missed" ? { hits: 0 } : {}), ...(under ? { sentence: under.sentence, ...(under.branch ? { branch: under.branch } : {}) } : {}) }, {
+      codeStripMenu(file, line, { text, ...(m?.risk ? { risk: true } : {}), ...(m?.hits !== undefined ? { hits: m.hits } : m?.state === "missed" ? { hits: 0 } : {}), ...(under ? { sentence: under.sentence, ...(under.branch ? { branch: under.branch } : {}) } : {}) }, {
         missing: () => useCoverage.setState({ missingFor: { file, x: e.clientX, y: e.clientY } }),
         next: () => stepUncovered(view, 1),
         prev: () => stepUncovered(view, -1),
@@ -359,10 +402,14 @@ function covTipAt(view: EditorView, e: MouseEvent): { key: string; tip: Tooltip 
   const shown = view.state.field(covField, false);
   if (!shown?.model) return null;
   const target = e.target as HTMLElement;
-  if (target.closest?.(".cm-raeCovGutter")) {
+  if (target.closest?.(".cm-raeCovGutter, .cm-raeRiskGutter")) {
     const block = view.lineBlockAtHeight(e.clientY - view.documentTop);
     const line = view.state.doc.lineAt(block.from);
     const mark = shown.now.get(line.number);
+    if (mark?.risk) {
+      const r = riskWords(mark, line.number);
+      return { key: `s${line.number}`, tip: { pos: line.from, above: true, create: () => ({ dom: boxed(tip(r.title, `${r.sub} ${mark.words}.`)) }) } };
+    }
     return mark ? { key: `s${line.number}`, tip: { pos: line.from, above: true, create: () => ({ dom: boxed(tip(mark.words)) }) } } : null;
   }
   if (!target.closest?.(".cm-content")) return null;
@@ -427,12 +474,46 @@ const sync = ViewPlugin.fromClass(
     gone = false;
     last?: FileCoverage | null;
     lastMode?: string;
+    lastChanged?: unknown;
+    flashSeq = 0;
+    flashTimer: ReturnType<typeof setTimeout> | undefined;
+    unsubChanged: () => void;
     constructor(readonly view: EditorView) {
       editors.add(view);
       this.unsub = useCoverage.subscribe((s, p) => {
         if (s.mode !== p.mode || s.summaries !== p.summaries || s.files !== p.files) this.push();
+        if (s.flash !== p.flash) this.flash();
+      });
+      this.unsubChanged = useChangedLines.subscribe((s, p) => {
+        if (s.files !== p.files && useCoverage.getState().mode === "changed") this.push();
       });
       this.push();
+      // a site picked in a tree just before this editor opened its file (F16): flashed once it's here
+      queueMicrotask(() => !this.gone && this.flash());
+    }
+    /** F16: the site a tree row opened, flashed for 1.2 s in its state's colour (reduced motion: until the next act). */
+    flash() {
+      const f: CovFlash | undefined = useCoverage.getState().flash;
+      if (!f || f.seq === this.flashSeq || f.file !== this.view.state.facet(fileOf) || Date.now() - f.at > 4000) return;
+      this.flashSeq = f.seq;
+      const doc = this.view.state.doc;
+      if (f.line > doc.lines) return;
+      const line = doc.line(f.line);
+      let from: number;
+      let to: number;
+      if (f.kind === "range") {
+        from = line.from + Math.min(f.col, line.length);
+        const end = doc.line(Math.min(f.endLine ?? f.line, doc.lines));
+        to = f.endCol === null || f.endCol === undefined ? end.to : end.from + Math.min(f.endCol, end.length);
+      } else {
+        const [a, b] = siteExtent(line.text, f.col, f.kind);
+        from = line.from + a;
+        to = line.from + b;
+      }
+      if (to <= from) to = line.to;
+      clearTimeout(this.flashTimer);
+      this.view.dispatch({ effects: [setSiteFlash.of({ from, to, state: f.state }), EditorView.scrollIntoView(from, { y: "center" })] });
+      if (!matchMedia?.("(prefers-reduced-motion: reduce)").matches) this.flashTimer = setTimeout(() => !this.gone && this.view.dispatch({ effects: setSiteFlash.of(null) }), 1200);
     }
     push() {
       if (this.queued) return;
@@ -444,9 +525,11 @@ const sync = ViewPlugin.fromClass(
         const st = useCoverage.getState();
         const fc = st.mode === "off" ? null : fileCoverageOf(file);
         if (fc === undefined && st.mode !== "off" && sourceFor(file)) void ensureFiles([file]);
-        if (fc === this.last && st.mode === this.lastMode) return;
+        const changed = st.mode === "changed" ? (useChangedLines.getState().files[file] ?? null) : undefined;
+        if (fc === this.last && st.mode === this.lastMode && changed === this.lastChanged) return;
         this.last = fc;
         this.lastMode = st.mode;
+        this.lastChanged = changed;
         if (!fc) {
           if (this.view.state.field(covField, false)?.model) this.view.dispatch({ effects: setCoverage.of(null) });
           return;
@@ -457,33 +540,75 @@ const sync = ViewPlugin.fromClass(
           const el = snap ? Object.values(snap.nodes).find((x) => x.filePath === file && x.loc?.line === line && x.kind !== "module") : undefined;
           return el?.name ?? "this function";
         };
-        this.view.dispatch({ effects: setCoverage.of(coverageModel(fc, this.view.state.doc.toString(), name)) });
+        const model = coverageModel(fc, this.view.state.doc.toString(), name);
+        // Changed lines (F17): marks on the changed lines only, ⚠ where they didn't fully run
+        this.view.dispatch({ effects: setCoverage.of(changed === undefined ? model : restrictToChanged(model, new Set(changed?.added ?? []))) });
       });
     }
     destroy() {
       this.gone = true;
+      clearTimeout(this.flashTimer);
       editors.delete(this.view);
       this.unsub();
+      this.unsubChanged();
     }
   },
 );
+
+/** F16: the site a tree row opened, flashed in its state's colour. */
+const setSiteFlash = StateEffect.define<{ from: number; to: number; state: string } | null>();
+const siteFlashField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(v, tr) {
+    for (const e of tr.effects) if (e.is(setSiteFlash)) v = e.value ? Decoration.set([Decoration.mark({ class: "cm-raeCovSite", attributes: { "data-state": e.value.state } }).range(e.value.from, e.value.to)]) : Decoration.none;
+    // the next act (typing, a click elsewhere) ends it (reduced motion keeps it until then)
+    if (tr.docChanged || tr.isUserEvent("select")) return tr.effects.some((e) => e.is(setSiteFlash)) ? v.map(tr.changes) : Decoration.none;
+    return v;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+/** A deliberate pick of a mark in Code (F16): the strip's line, or an underlined arm's range; the tree beside follows. */
+function focusLine(view: EditorView, line: number) {
+  if (!view.state.field(covField, false)?.now.has(line)) return false;
+  writeFocus({ file: view.state.facet(fileOf), line, from: "code" });
+  return false;
+}
 
 /** The lens in a working-tree editor: placed between the breakpoints and the line numbers. */
 export function coverageLens(file: string): Extension {
   return [
     fileOf.of(file),
     covField,
+    siteFlashField,
     sync,
+    gutter({
+      class: "cm-raeRiskGutter",
+      markers: (view) => view.state.field(covField).risk,
+      domEventHandlers: {
+        click: (view, line) => focusLine(view, view.state.doc.lineAt(line.from).number),
+        contextmenu: (view, line, event) => stripMenu(view, event as MouseEvent, view.state.doc.lineAt(line.from).number),
+      },
+    }),
     gutter({
       class: "cm-raeCovGutter",
       markers: (view) => view.state.field(covField).gutter,
       domEventHandlers: {
+        click: (view, line) => focusLine(view, view.state.doc.lineAt(line.from).number),
         contextmenu: (view, line, event) => stripMenu(view, event as MouseEvent, view.state.doc.lineAt(line.from).number),
       },
     }),
     covTipField,
     covTips,
     EditorView.domEventHandlers({
+      click: (e, view) => {
+        const el = (e.target as HTMLElement).closest?.(".cm-raeCovMiss");
+        if (!el) return false;
+        const pos = view.posAtDOM(el);
+        const u = view.state.field(covField, false)?.unders.find((x) => pos >= x.from && pos < x.to);
+        if (u) writeFocus({ file: view.state.facet(fileOf), line: u.line, col: u.col, endLine: u.endLine, endCol: u.endCol, from: "code" });
+        return false;
+      },
       contextmenu: (e, view) => {
         const el = (e.target as HTMLElement).closest?.(".cm-raeCovMiss");
         if (!el) return false;
@@ -509,9 +634,13 @@ const covTheme = EditorView.baseTheme({
   ".cm-raeCov[data-state=missed]": { background: "var(--cov-missed)" },
   ".cm-raeCov[data-state=partial]": { background: "var(--cov-dash-partial)" },
   ".cm-raeCov[data-state=stale]": { width: "3px", background: "repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px)" },
-  ".cm-raeCovLine[data-state=covered]": { background: "var(--cov-tint-covered)" },
-  ".cm-raeCovLine[data-state=missed]": { background: "var(--cov-tint-missed)" },
-  ".cm-raeCovLine[data-state=partial]": { background: "var(--cov-tint-partial)" },
+  // F17: on a line the merge view colours ("Show diff"), its background wins; strip, underline and ⚠ carry coverage
+  ".cm-raeCovLine[data-state=covered]:not(.cm-changedLine)": { background: "var(--cov-tint-covered)" },
+  ".cm-raeCovLine[data-state=missed]:not(.cm-changedLine)": { background: "var(--cov-tint-missed)" },
+  ".cm-raeCovLine[data-state=partial]:not(.cm-changedLine)": { background: "var(--cov-tint-partial)" },
+  ".cm-raeRiskGutter .cm-gutterElement": { padding: "0 1px", fontSize: "10px", lineHeight: "inherit", display: "flex", alignItems: "center" },
+  ".cm-raeRisk": { color: "var(--chakra-colors-coverage-missed-fg)" },
+  ".cm-raeCovGutter .cm-gutterElement, .cm-raeRiskGutter .cm-gutterElement": { cursor: "pointer" },
   ".cm-raeCovMiss": { textDecoration: "underline dotted 2px var(--cov-missed)", textUnderlineOffset: "3px" },
   ".cm-raeCovTip": { padding: "4px 8px", fontSize: "12px", maxWidth: "420px", fontFamily: "var(--chakra-fonts-body)" },
   ".cm-raeCovTip__title": { fontWeight: "600" },

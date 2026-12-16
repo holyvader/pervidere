@@ -1,4 +1,4 @@
-import { ActionIconButton, Button, ContextMenu, type MenuEntry, Modal, SegmentedControl, Spinner, useColorMode } from "@rae/design-system";
+import { ActionIconButton, Button, ContextMenu, type MenuEntry, Modal, SegmentedControl, Spinner, Switch, useColorMode } from "@rae/design-system";
 import { IconBack, IconChevronDown, IconChevronRight, IconDiff, IconFile, IconFiles, IconForward, IconOpen, IconPlay, IconRescan, IconStop } from "@rae/design-system/icons";
 import type { GitStatus, GitStatusFile, GraphNode, ReviewThread, Snapshot, SnapshotDiff } from "@rae/schema";
 import { applyNodeChanges, Background, BackgroundVariant, type Edge, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
@@ -11,6 +11,11 @@ import { renderForest, renderStack, type StackNode } from "../../graph/renderSta
 import type { PlacedElement } from "../../graph/layout.ts";
 import { layoutOffThread } from "../../graph/layoutOffThread.ts";
 import { withFiles } from "../../lib/diff.ts";
+import { rowFor, useCoverage } from "../../lib/coverage.ts";
+import { runAll, runChangedFiles, useTests } from "../../lib/tests.ts";
+import { patchLine, patchRuleLine } from "@rae/schema/coverage";
+import { type ChangesCov, ChangesCovContext, changesElementCov, coverageUnavailable, riskCount, useChangesCoverage, useChangesCov } from "./changesCoverage.ts";
+import { CovGlyph } from "../coverage/CovGlyph.tsx";
 import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, type ListedFile, listedFiles, projectFiles, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts } from "../../lib/allChanges.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
@@ -30,6 +35,7 @@ import { useCanvasNodes, useRelated } from "../canvas/nodes.ts";
 import { ConditionEdge } from "../ConditionEdge.tsx";
 import { LabelsContext, LodContext, lodOf } from "../lod.ts";
 import { NodeIcon } from "../NodeIcon.tsx";
+import { DiagramCovProvider } from "../coverage/diagramCovStore.tsx";
 import { CardNode } from "../nodes/CardNode.tsx";
 import { FrameNode } from "../nodes/FrameNode.tsx";
 import type { ElementFlowNode } from "../nodes/types.ts";
@@ -186,7 +192,7 @@ function useAllChanges(src: ChangesSource) {
     }
     return m;
   }, [byFile, files, snapshot]);
-  return { files, byFile, removed, changes };
+  return { files, byFile, removed, changes, lines };
 }
 
 /**
@@ -372,7 +378,15 @@ function useOwnHistoryKeys(back: () => void, forward: () => void) {
 
 function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comparison }) {
   const { snapshot, index } = src;
-  const { files, byFile, removed, changes } = useAllChanges(src);
+  const { files, byFile, removed, changes, lines } = useAllChanges(src);
+  // Coverage (F17, A41): the window's own switch, on at first when the app's lens is; it never touches the lens
+  const [covWanted, setCovWanted] = useState(() => useCoverage.getState().mode !== "off");
+  const summaries = useCoverage((s) => s.summaries);
+  const covReason = useMemo(() => coverageUnavailable(src.head, files.map((f) => f.path), (f) => !!rowFor(f, { summaries })), [src.head, files, summaries]);
+  const covOn = covWanted && !covReason;
+  const cov = useChangesCoverage(snapshot, lines, covOn);
+  const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
+  const runChangedNow = () => void runChangedFiles(files.filter((f) => f.status !== "deleted").map((f) => f.path));
   // a pull / merge request compared: its review threads and the drafts kept for it
   const rkey = src.diff ? reviewKey(snapshot) : undefined;
   useEffect(() => {
@@ -556,6 +570,8 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     setAllFiles,
     worktree: !comparison,
     changed: changedPaths,
+    coverage: { on: covOn, reason: covReason, toggle: () => setCovWanted(!covOn) },
+    runChanged: comparison ? undefined : runChangedNow,
   };
   return (
     // the dialog is a portal: React would bubble its events on to the side panel that opened it
@@ -587,7 +603,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             ]}
           />
         </div>
-        <ChangedFilesTree snapshot={snapshot} files={files} listed={listed} byFile={byFile} removed={removed} scope={scope} inView={view === "code" ? inView : undefined} onScope={setScope} />
+        <ChangedFilesTree snapshot={snapshot} files={files} listed={listed} byFile={byFile} removed={removed} scope={scope} inView={view === "code" ? inView : undefined} onScope={setScope} cov={cov} />
         {comparison && (
           <ReviewPanel
             comparison={comparison}
@@ -621,6 +637,27 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             })}
           />
           <Crumbs snapshot={snapshot} scope={scope} element={element} onScope={setScope} />
+          <span className="rae-allch__cov" title={covReason ?? "Coverage of the changed lines: the lens's marks in this window (the app's lens is not changed)"}>
+            {/* a plain switch (exempt from the menu rule: the window's menu covers it), said in the PR */}
+            <Switch checked={covOn} disabled={!!covReason} onCheckedChange={setCovWanted} label="Coverage">
+              Coverage
+            </Switch>
+            {covReason === "Run coverage first" && (
+              <button type="button" className="rae-allch__covrun" data-act="allch-run-coverage" disabled={busy} onClick={() => void runAll("coverage")}>
+                Run all with coverage
+              </button>
+            )}
+            {cov && (
+              <span className="rae-allch__patch" data-act="allch-patch" title={patchRuleLine(cov.total)}>
+                {patchLine(cov.total)}
+              </span>
+            )}
+          </span>
+          {!comparison && (
+            <button type="button" className="rae-allch__covrun" data-act="allch-run-changed" disabled={busy} title="Run the tests linked to the changed files" onClick={runChangedNow}>
+              Run tests for my changes
+            </button>
+          )}
           <span className="rae-allch__n">{scope.kind === "gone" ? "removed" : changedCount === 0 && scope.kind !== "all" ? "unchanged" : changedCount === 1 ? "1 element changed" : `${changedCount} elements changed`}</span>
           <span className="rae-allch__legend">
             <span className="rae-stack__change" data-change="added" title="added">A</span> <span className="rae-allch__word">added</span>
@@ -629,6 +666,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
           </span>
         </div>
         <CodeReviewContext.Provider value={review}>
+        <ChangesCovContext.Provider value={cov}>
         <div className="rae-allch__view">
           {comparison && previewSeen && (
             <ComparePreview comparison={comparison} snapshot={snapshot} index={index} shown={scope.kind === "el" ? scope.id : undefined} goPath={goPath} onPick={pickOnPage} container={root} active={view === "preview"} />
@@ -650,7 +688,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             <div className="rae-allch__note">No scanned element changed (styles, or files the scan doesn't read): see Code.</div>
           ) : view === "diagram" ? (
             <ReactFlowProvider>
-              <ChangesDiagram snapshot={snapshot} index={index} review={rkey && reviewFor === rkey ? reviewByNode : NO_REVIEW} all={drawn} max={allFiles ? DIAGRAM_MAX_ALL : DIAGRAM_MAX} pickAny={allFiles} focus={focus} only={only} onOnly={setOnly} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} onAll={pickAll} onShowIn={showIn} menuHost={root} />
+              <ChangesDiagram snapshot={snapshot} index={index} review={rkey && reviewFor === rkey ? reviewByNode : NO_REVIEW} all={drawn} max={allFiles ? DIAGRAM_MAX_ALL : DIAGRAM_MAX} pickAny={allFiles} focus={focus} only={only} onOnly={setOnly} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} onAll={pickAll} onShowIn={showIn} menuHost={root} cov={cov} />
             </ReactFlowProvider>
           ) : view === "render" ? (
             <ChangesRenderTree snapshot={snapshot} index={index} ids={drawn} focus={focus} changes={changes} removed={removedShown} ghosts={ghosts} picked={scope} onOpen={openChange} onOpenRemoved={openRemoved} />
@@ -658,6 +696,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             <ChangesCallTree snapshot={snapshot} index={index} ids={allFiles && focus ? new Set([...all, ...focus]) : all} focus={focus} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} />
           )}
         </div>
+        </ChangesCovContext.Provider>
         </CodeReviewContext.Provider>
         {review && <ReviewPopover snapshot={snapshot} dialog actions={review.actions} container={root} />}
       </section>
@@ -748,7 +787,9 @@ function ChangedFilesTree({
   scope,
   inView,
   onScope,
+  cov,
 }: {
+  cov?: ChangesCov;
   snapshot: Snapshot;
   files: GitStatusFile[];
   /** The rows: the changed files, with All files every other one too (unchanged). */
@@ -857,6 +898,11 @@ function ChangedFilesTree({
                   <span className="rae-tree__name" data-change={TONE[f.status]}>
                     {baseName(f.path)}
                   </span>
+                  {cov && riskCount(cov.patches.get(f.path)) > 0 && (
+                    <span className="rae-cov-risk rae-allch__risk" data-act="allch-risk" title={`${riskCount(cov.patches.get(f.path))} changed lines never ran or ran partly`}>
+                      ⚠ {riskCount(cov.patches.get(f.path))}
+                    </span>
+                  )}
                   <span className="rae-scm__counts">
                     {f.additions > 0 && <span className="rae-scm__add">+{f.additions}</span>}
                     {f.deletions > 0 && <span className="rae-scm__del">−{f.deletions}</span>}
@@ -1068,9 +1114,12 @@ function ChangesDiagram({
   onAll,
   onShowIn,
   menuHost,
+  cov,
 }: {
   snapshot: Snapshot;
   index: GraphIndex;
+  /** The window's Coverage switch (F17): patch marks on the changed cards; off: undefined. */
+  cov?: ChangesCov;
   /** A request's review threads by element: badges on the cards. */
   review: Map<string, ReviewThread[]>;
   all: ReadonlySet<string>;
@@ -1217,7 +1266,9 @@ function ChangesDiagram({
       { type: "item", value: "around", label: aroundSetting ? "Hide what they use and what uses them" : "Show what they use and what uses them", disabled: cutDown, onSelect: () => setAround(!aroundSetting) },
     ];
   }, [menu, snapshot, changes, focus, only, aroundSetting, cutDown, onOpen, onOnly, onShowIn, onAll, setAround]);
+  const covOpts = useMemo(() => ({ on: !!cov, changed: cov?.changed }), [cov]);
   return (
+    <DiagramCovProvider snapshot={snapshot} placed={placed} opts={covOpts}>
     <div className="rae-allch__diagram rae-canvas" ref={shell} data-selection={selection.length ? "" : undefined} data-lod={lod}>
       <div className="rae-allch__tools">
         <label className="rae-allch__check" title="Also draw what the changed elements use and what uses them (dimmed)">
@@ -1273,6 +1324,7 @@ function ChangesDiagram({
       </LodContext.Provider>
       <ContextMenu at={menu && { x: menu.x, y: menu.y }} onClose={() => setMenu(null)} entries={menuEntries} container={menuHost} />
     </div>
+    </DiagramCovProvider>
   );
 }
 
@@ -1504,6 +1556,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
           {Icon && el?.kind !== "component" && <Icon size={13} className="rae-rtree__icon" aria-hidden />}
           <span className="rae-rtree__name">{n.tag ? `<${n.tag} />` : elementName(el, n.id)}</span>
           <ChangeMark change={change} />
+          {change && <TreeCov el={el} />}
           {conds?.length ? <span className="rae-rtree__pill">when {conds.map(formatCondition).join(" ∧ ")}</span> : null}
           {n.via === "calls" && <span className="rae-allch__dim">calls</span>}
           {depth === 0 && el?.kind !== "route" && n.kids.length > 1 && n.kids.every((k) => snapshot.nodes[k.id]?.kind === "route") && <span className="rae-allch__dim">shared by {n.kids.length} routes</span>}
@@ -1539,6 +1592,19 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
         onOpen={onOpenRemoved}
       />
     </div>
+  );
+}
+
+/** A changed element's coverage in the window's trees (F17, the switch on): glyph, ⚠ and the patch chip. */
+function TreeCov({ el }: { el: GraphNode | undefined }) {
+  const c = changesElementCov(useChangesCov(), el);
+  if (!c) return null;
+  return (
+    <span className="rae-allch__tcov" data-cov={c.state} data-risk={c.risk || undefined} title={c.chip}>
+      <CovGlyph state={c.state} />
+      {c.risk && <span className="rae-cov-risk">⚠</span>}
+      <span className="rae-allch__tcovchip">{c.chip.replace(/^⚠ /, "")}</span>
+    </span>
   );
 }
 
@@ -1634,6 +1700,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
               {r.member && n ? `${displayName(n)}.${r.member}` : label(n, r.id)}
             </span>
             <ChangeMark change={change} />
+            {change && <TreeCov el={n} />}
             <span className="rae-calls__dim">{n?.filePath.split("/").pop()}</span>
           </>,
           { change, title: n?.filePath, id: r.id },

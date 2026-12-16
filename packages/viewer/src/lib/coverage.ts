@@ -1,4 +1,4 @@
-import type { CoverageMode, CoverageSnapshotInfo, CoverageSummary, CoverageSummaryRow, FileCoverage } from "@rae/schema/coverage";
+import type { CoverageMode, CoverageState, CoverageSnapshotInfo, CoverageSummary, CoverageSummaryRow, FileCoverage } from "@rae/schema/coverage";
 import type { TestPackage, TestRunSummary, TestScope } from "@rae/schema/tests";
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
@@ -34,10 +34,43 @@ interface CoverageStore {
   callout?: ProviderCallout;
   /** The What's missing popover: for this file, at this point (the test bar's link, the strip's menu). */
   missingFor?: { file: string; x: number; y: number };
+  /** Bumped when files change on disk (the watcher, a save): Changed lines reads its lines again. */
+  diskGen: number;
+  /** Follow between the panes (F16, `rae.coverageSync`): a pick in one pane marks the other. */
+  sync: boolean;
+  /** The one shared highlight of side by side (F16): written on a deliberate act, read by the other pane. */
+  focus?: CovFocus;
+  /** A site the Code pane flashes (a tree row picked with the lens on, F16). */
+  flash?: CovFlash;
+  /** The focus found nothing in the main view's shown part: the bar's "Show `fee` in the tree" chip. */
+  away?: { id: string; name: string; view: "tree" | "calls" | "diagram"; seq: number };
+}
+/** A place in a file the panes share (F16): a line, or a range (an arm, a call). Columns 0-based. */
+export interface CovFocus {
+  file: string;
+  line: number;
+  col?: number;
+  endLine?: number;
+  endCol?: number | null;
+  from: "code" | "tree" | "calls" | "diagram";
+  seq: number;
+}
+export interface CovFlash {
+  file: string;
+  line: number;
+  col: number;
+  /** jsx / call: its extent on the line is read from the editor's text (siteExtent); range: up to endLine / endCol (null: the line's end). */
+  kind: "jsx" | "call" | "range";
+  endLine?: number;
+  endCol?: number | null;
+  state: CoverageState;
+  seq: number;
+  at: number;
 }
 
 const MODE_KEY = "rae.coverageMode";
 const LAST_KEY = "rae.coverageLast";
+const SYNC_KEY = "rae.coverageSync";
 const MODES: CoverageMode[] = ["off", "all", "changed"];
 
 export const useCoverage = create<CoverageStore>(() => ({
@@ -47,7 +80,15 @@ export const useCoverage = create<CoverageStore>(() => ({
   picked: {},
   snapshots: [],
   files: {},
+  sync: readSetting<boolean>(SYNC_KEY, true) !== false,
+  diskGen: 0,
 }));
+
+/** Follow between the panes on / off (F16 AC 6; kept). */
+export function setCoverageSync(on: boolean) {
+  useCoverage.setState({ sync: on, ...(on ? {} : { focus: undefined, away: undefined }) });
+  writeSetting(SYNC_KEY, on ? undefined : false);
+}
 
 const rootNow = () => useExplorer.getState().snapshot?.rootDir;
 
@@ -69,7 +110,7 @@ const postJson = <T>(sub: string, body: Record<string, unknown>) => getJson<T>(`
 export function setCoverageMode(mode: CoverageMode) {
   const s = useCoverage.getState();
   if (s.mode === mode) return;
-  useCoverage.setState({ mode, ...(mode !== "off" ? { last: mode } : {}) });
+  useCoverage.setState({ mode, ...(mode !== "off" ? { last: mode } : { focus: undefined, away: undefined, flash: undefined }) });
   writeSetting(MODE_KEY, mode === "off" ? undefined : mode);
   if (mode !== "off") writeSetting(LAST_KEY, mode);
   if (mode !== "off") void refreshSnapshots();
@@ -273,6 +314,7 @@ let reshowTimer: ReturnType<typeof setTimeout> | undefined;
 const reshowFiles = new Set<string>();
 export function onFilesChanged(files: readonly string[]) {
   const s = useCoverage.getState();
+  if (s.mode === "changed") useCoverage.setState({ diskGen: s.diskGen + 1 });
   if (!Object.keys(s.summaries).length) return;
   const set = new Set(files);
   for (const f of set) generation.set(f, (generation.get(f) ?? 0) + 1);

@@ -805,6 +805,18 @@ useExplorer.subscribe((s, prev) => {
   followIntoCodeBeside(s, prev);
 });
 
+/** A33: set while a coverage-lens pick selects its row (the pick then opens the site itself). */
+let siteNext = false;
+/** Runs `pick` (a selection) without the Code beside following it: the caller opens what it means to (F16's site rule). */
+export function withoutFollow(pick: () => void) {
+  siteNext = true;
+  try {
+    pick();
+  } finally {
+    siteNext = false;
+  }
+}
+
 /**
  * With Code beside: the element shown changing (picked in any view) opens its file there; "Show code"
  * (the code dialog) opens in it instead of over the view.
@@ -815,7 +827,8 @@ function followIntoCodeBeside(s: ReturnType<typeof useExplorer.getState>, prev: 
   // workspace restored, a re-read): not a pick, and its Code tabs come back as they were left
   if (s.snapshot !== prev.snapshot) return;
   const shown = s.inspectedId ?? s.selectedId;
-  if (shown && shown !== (prev.inspectedId ?? prev.selectedId)) openInCodeBeside(shown, { quiet: true });
+  // A33: a coverage-lens pick opens the render / call site itself, once: the selection's own open is skipped
+  if (shown && shown !== (prev.inspectedId ?? prev.selectedId) && !siteNext) openInCodeBeside(shown, { quiet: true });
   const entry = s.codeView && s.codeView !== prev.codeView ? s.codeView.stack[s.codeView.at] : undefined;
   if (entry && !entry.diff && openInCodeBeside(entry.id, { line: entry.line })) s.showCode(undefined);
 }

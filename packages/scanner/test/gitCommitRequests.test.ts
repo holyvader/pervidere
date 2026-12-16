@@ -103,7 +103,7 @@ describe("/api/git/commit-requests", () => {
   test("F9.6 no host remote: no call at all", async () => {
     world(none.worldFile, { gh: "ok", glab: "ok" });
     const r = await gitCommitRequests(none.root, none.shas.D!);
-    expect([r.requests.length, r.fallback]).toEqual([0, "No GitHub or GitLab remote"]);
+    expect([r.requests.length, r.fallback]).toEqual([0, "git.example.test isn't a known GitHub or GitLab host. Log in with glab/gh, or set the provider."]);
     expect(apiCalls()).toEqual([]);
   });
   test("F9.8 a non-sha is refused before any tool runs; user text is never an option", async () => {

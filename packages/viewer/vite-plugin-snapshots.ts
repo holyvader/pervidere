@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
-import { GIT_BRANCH_BODY_MAX, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
+import { GIT_BRANCH_BODY_MAX, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
@@ -321,8 +321,9 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             res.setHeader("Cache-Control", "no-store");
             return json(res, r.status, r.body);
           }
-          // a plugin's Create branch and its ticket link (scanner/src/gitBranch.ts), as the desktop server
-          if (url.pathname === "/branch" || url.pathname === "/branch-issue") {
+          // a plugin's Create branch, its ticket link and a remote's Provider setting (scanner/src/gitBranch.ts), as the desktop server
+          if (GIT_BRANCH_ROUTES.has(url.pathname)) {
+            res.setHeader("Cache-Control", "no-store");
             let body: unknown;
             if (req.method === "POST") {
               try {

@@ -147,7 +147,10 @@ export async function writeReview(target: ReviewTarget, write: ReviewWrite): Pro
   if (!info) return bad("Not in a git repository");
   const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
   if (!remote) return bad("No origin remote");
+  // the provider set to None for this remote: nothing is asked of a host, so nothing is written to one either
+  if (info.remote?.setting === "none") return bad("This remote's provider is set to None: comments aren't written");
   const tool: HostTool = target.provider === "github" ? "gh" : "glab";
+  // always the remote's own host (`--hostname` + GH_HOST / GITLAB_HOST), never one from the request
   const status = await cachedStatus(tool, remote.host, info.root);
   if (!status.installed) return bad(`${tool} isn't installed: comments are written through it`);
   if (!status.authed) return bad(status.error ?? `${tool} isn't logged in`);
@@ -173,7 +176,7 @@ function folderPrefix(root: string, path: string): string {
 }
 
 /** `api … --input -` with a JSON body. */
-const apiJson = (tool: HostTool, root: string, host: string, method: string, endpoint: string, body: unknown) => run(tool, ["api", "--hostname", host, "-X", method, endpoint, "--input", "-"], root, 30_000, JSON.stringify(body));
+const apiJson = (tool: HostTool, root: string, host: string, method: string, endpoint: string, body: unknown) => run(tool, ["api", "--hostname", host, "-X", method, endpoint, "--input", "-"], root, 30_000, JSON.stringify(body), host);
 
 async function viaGh(root: string, remote: { host: string; path: string }, n: number, prefix: string, w: ReviewWrite): Promise<{ url?: string }> {
   const repo = `repos/${remote.path}`;
@@ -183,10 +186,10 @@ async function viaGh(root: string, remote: { host: string; path: string }, n: nu
       return { url: r.html_url };
     }
     case "reply":
-      await run("gh", ["api", "graphql", "--hostname", remote.host, "-f", `query=${GH_REPLY}`, "-f", `id=${w.thread}`, "-f", `body=${w.body}`], root, 30_000);
+      await run("gh", ["api", "graphql", "--hostname", remote.host, "-f", `query=${GH_REPLY}`, "-f", `id=${w.thread}`, "-f", `body=${w.body}`], root, 30_000, undefined, remote.host);
       return {};
     case "resolve":
-      await run("gh", ["api", "graphql", "--hostname", remote.host, "-f", `query=${w.resolved ? GH_RESOLVE : GH_UNRESOLVE}`, "-f", `id=${w.thread}`], root, 30_000);
+      await run("gh", ["api", "graphql", "--hostname", remote.host, "-f", `query=${w.resolved ? GH_RESOLVE : GH_UNRESOLVE}`, "-f", `id=${w.thread}`], root, 30_000, undefined, remote.host);
       return {};
     case "general": {
       const r = JSON.parse(await apiJson("gh", root, remote.host, "POST", `${repo}/issues/${n}/comments`, { body: w.body })) as { html_url?: string };
@@ -204,7 +207,7 @@ async function viaGh(root: string, remote: { host: string; path: string }, n: nu
 async function viaGlab(root: string, remote: { host: string; path: string }, iid: number, prefix: string, w: ReviewWrite): Promise<{ url?: string }> {
   const mr = `projects/${encodeURIComponent(remote.path)}/merge_requests/${iid}`;
   const refs = async () => {
-    const r = JSON.parse(await run("glab", ["api", "--hostname", remote.host, mr], root, 30_000)) as { diff_refs?: { base_sha: string; start_sha: string; head_sha: string } };
+    const r = JSON.parse(await run("glab", ["api", "--hostname", remote.host, mr], root, 30_000, undefined, remote.host)) as { diff_refs?: { base_sha: string; start_sha: string; head_sha: string } };
     if (!r.diff_refs) throw new Error("The merge request has no diff yet");
     return r.diff_refs;
   };

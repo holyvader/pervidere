@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import type { GitRequest, GitToolStatus, RequestSource, ReviewThread } from "@rae/schema";
+import { fakeHostOn, fakeHostRun, fakeToolPath } from "./fakeHost.ts";
 
 /*
  * Optional: the GitHub CLI (`gh`) and GitLab CLI (`glab`), for what git doesn't know about pull /
@@ -18,6 +19,8 @@ const found = new Map<HostTool, string | null>();
 
 /** Where `gh` / `glab` is: `RAE_GH` / `RAE_GLAB`, Homebrew (apps from the Finder get a bare PATH), PATH. Null when missing. */
 export function toolPath(tool: HostTool): string | null {
+  // the test world (RAE_FAKE_HOST=1): nothing is looked up on disk
+  if (fakeHostOn()) return fakeToolPath(tool);
   if (found.has(tool)) return found.get(tool)!;
   const exe = process.platform === "win32" ? `${tool}.exe` : tool;
   const env = process.env[ENV_OVERRIDE[tool]];
@@ -48,6 +51,7 @@ class ToolError extends Error {
 export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_000, input?: string): Promise<string> {
   const bin = toolPath(tool);
   if (!bin) return Promise.reject(new ToolError(`${tool} isn't installed`));
+  if (fakeHostOn()) return fakeHostRun(tool, args, timeoutMs).catch((e: Error) => Promise.reject(new ToolError(e.message, 1)));
   return new Promise((ok, fail) => {
     const child = execFile(
       bin,

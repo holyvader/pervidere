@@ -848,8 +848,8 @@ export interface GitRequest {
   /** The branch it merges into: the diff's natural base. */
   baseBranch?: string;
   draft?: boolean;
-  /** Git can't tell; the CLIs list open ones. */
-  state?: "open";
+  /** Git can't tell; the CLIs list open ones (a commit's requests may be merged or closed). */
+  state?: "open" | "merged" | "closed";
   url?: string;
   updatedAt?: string;
   /** Who listed it: git (`ls-remote`), `gh` or `glab`. */
@@ -875,6 +875,8 @@ export interface GitTools {
   gh: GitToolStatus;
   glab: GitToolStatus;
   auto: Exclude<RequestSource, "auto">;
+  /** The fake CLIs answer (RAE_FAKE_HOST=1): the UI shows "Test data". */
+  fake?: true;
 }
 
 /** GET /api/git/requests?path=…&source=…: the requests, and the source that listed them. */

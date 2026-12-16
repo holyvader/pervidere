@@ -13,7 +13,8 @@
     "bench": "bun e2e/bench.ts",
     "e2e:plugins": "bun e2e/plugins.ts",
     "e2e:plugins-net": "bun e2e/pluginsNet.ts",
-    "e2e:loops": "bun e2e/loops.ts"
+    "e2e:loops": "bun e2e/loops.ts",
+    "e2e:git": "bun e2e/gitLog.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

@@ -33,6 +33,8 @@ let found: string | null | undefined;
  * `RAE_GIT` overrides. Null when there's no git.
  */
 export function gitPath(): string | null {
+  // the "git missing" test switch (exactly "1", like the other fakes): PATH and /usr/bin can't fake it
+  if (process.env.RAE_FAKE_NO_GIT === "1") return null;
   if (found !== undefined) return found;
   const exe = process.platform === "win32" ? "git.exe" : "git";
   const fromEnv = process.env.RAE_GIT;

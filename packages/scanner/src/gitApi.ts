@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@rae/schema";
 import { type HostTool, listViaGh, listViaGlab, remoteRepo, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolStatus } from "./hostCli.ts";
 import type { ScanDiffRequest } from "./job.ts";
+import { fakeHostOn } from "./fakeHost.ts";
 import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef } from "./git.ts";
 
 import { readBranchIssues } from "./gitBranch.ts";
@@ -134,7 +135,7 @@ export async function gitTools(path: string): Promise<GitTools> {
   const [ghStatus, glabStatus] = await Promise.all([cachedStatus("gh", remote?.host, cwd), cachedStatus("glab", remote?.host, cwd)]);
   const statuses = { gh: ghStatus, glab: glabStatus };
   const auto = toolFor(info?.remote?.provider).find((t) => statuses[t].installed && statuses[t].authed) ?? "git";
-  return { host: remote?.host, gh: ghStatus, glab: glabStatus, auto };
+  return { host: remote?.host, gh: ghStatus, glab: glabStatus, auto, ...(fakeHostOn() ? { fake: true as const } : {}) };
 }
 
 /**

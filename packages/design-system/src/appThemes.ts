@@ -6,7 +6,8 @@
  * theme needs only those. Graphite (dark) and Paper (light) are the theme's own token values
  * (theme.ts): picking them adds no overrides. Any other theme writes its variables under
  * `html[data-theme="…"]` in a plain unlayered <style> (as diagram palettes do: Chakra's layers lose
- * to it), placed before the palettes' so a chosen diagram palette still wins on the canvas.
+ * to it), placed before the palettes' so a chosen diagram palette still wins on the canvas. Both are
+ * declared again on nested `.light` / `.dark` scopes (`inTokenScopes`: React Flow's root is one).
  *
  * The choice is stored as `rae.theme` (an id); `rae.themeSync` follows the system's light / dark
  * with `rae.themeLight` / `rae.themeDark`; custom themes live in `rae.customThemes`.
@@ -14,6 +15,7 @@
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch } from "./color.ts";
 import { COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch } from "./statusTones.ts";
+import { inTokenScopes } from "./tokens.ts";
 
 const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
 
@@ -789,7 +791,7 @@ function apply(theme: AppTheme) {
     if (style.textContent) style.textContent = "";
   } else {
     root.setAttribute("data-theme", theme.id);
-    const sel = `html[data-theme="${theme.id.replace(/"/g, "")}"]`;
+    const sel = inTokenScopes(`html[data-theme="${theme.id.replace(/"/g, "")}"]`);
     const text = `${sel} {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`;
     if (style.textContent !== text) style.textContent = text;
   }

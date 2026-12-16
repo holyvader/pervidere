@@ -115,6 +115,14 @@ describe("coverage colours (D1, A39)", () => {
 });
 
 describe("palette overrides reach the lens (code review S5)", () => {
+  test("N3: palettes declare their variables again in every nested Chakra token scope (React Flow's root is .dark / .light)", async () => {
+    const { diagramPaletteStyle } = await import("../../design-system/src/diagramPalettes.ts");
+    const text = diagramPaletteStyle();
+    expect(text).toContain('html[data-palette="graphite"], html[data-palette="graphite"] :is(.light, .dark, .chakra-theme) {');
+    expect(text).toContain('html.dark[data-palette="tinted"], html.dark[data-palette="tinted"] :is(.light, .dark, .chakra-theme) {');
+    // the card rules stay on the cards
+    expect(text).toContain('html[data-palette="graphite"] .rae-card {');
+  });
   test("every element a palette sets coverage colours on re-declares the --cov-* aliases (a var() alias resolves where it is declared)", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");

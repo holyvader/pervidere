@@ -148,6 +148,9 @@ describe("the chosen theme", () => {
     expect(css()).toContain('html[data-theme="midnight"]');
     expect(css()).toContain("--chakra-colors-bg: #151b27;");
     expect(css()).toContain("--chakra-colors-syntax-keyword:");
+    // N3: declared again on every element that re-opens Chakra's token scope (React Flow's root
+    // carries .dark / .light), or the built-in values come back inside the diagram
+    expect(css()).toContain('html[data-theme="midnight"] :is(.light, .dark, .chakra-theme)');
     themes.setAppTheme("graphite");
     expect(attrs.has("data-theme")).toBe(false);
     expect(css()).toBe("");

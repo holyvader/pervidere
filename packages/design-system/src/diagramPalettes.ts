@@ -15,6 +15,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { COVERAGE_TONES } from "./statusTones.ts";
+import { inTokenScopes } from "./tokens.ts";
 
 const ok = (l: number, c: number, h: number, a?: number) => `oklch(${l} ${c} ${h}${a != null ? ` / ${a}` : ""})`;
 
@@ -311,14 +312,23 @@ function read(): DiagramPaletteId {
 
 const STYLE_ID = "rae-diagram-palettes";
 
+/**
+ * The palettes' style sheet: the <html> rules declared again in every nested Chakra token scope
+ * (`inTokenScopes`: React Flow's root carries `.dark` / `.light`, which would bring the built-in
+ * values back inside the canvas); the card rules stay on the cards.
+ */
+export function diagramPaletteStyle(): string {
+  return Object.entries(diagramPaletteCss)
+    .map(([selector, vars]) => `${selector.includes(" ") ? selector : inTokenScopes(selector)} {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`)
+    .join("\n");
+}
+
 /** Adds the palettes' CSS to the page once, unlayered (see the top of this file). */
 function installDiagramPalettes() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = Object.entries(diagramPaletteCss)
-    .map(([selector, vars]) => `${selector} {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`)
-    .join("\n");
+  style.textContent = diagramPaletteStyle();
   document.head.appendChild(style);
 }
 

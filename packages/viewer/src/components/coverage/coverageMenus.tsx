@@ -2,7 +2,7 @@ import type { MenuEntry } from "@rae/design-system";
 import { IconAgent, IconCheck, IconCode, IconCopy, IconCoverage, IconDebug, IconOpen, IconPlay, IconTests, IconTrash } from "@rae/design-system/icons";
 import { type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, lineRanges, type MissingBranch, missingWords, pctText } from "@rae/schema/coverage";
 import type { TestFile } from "@rae/schema/tests";
-import { openCode } from "../../lib/codeEditor.ts";
+import { nodePos, openCode } from "../../lib/codeEditor.ts";
 import { againScope, clearCoverage, elementCoverageNow, deleteSnapshot, pinSnapshot, type ProviderCallout, rowFor, setCoverageMode, showSnapshot, shownSummaries, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
 import { coverageLine, type ElementCov } from "../../lib/coverageLens.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -235,11 +235,16 @@ export function callPillMenu(file: string, line: number, text: string): MenuEntr
   );
 }
 
-/** Opens an element (or file) in Code with the lens on. */
+/**
+ * Opens an element (or file) in Code with the lens on: an element in the Code view (or the Code
+ * beside), where the lens draws; never the read-only code dialog, which has no lens (N4).
+ */
 export function openWithLens(id: string) {
   if (useCoverage.getState().mode === "off") setCoverageMode("all");
-  const st = useExplorer.getState();
-  if (st.snapshot?.nodes[id]) st.showCode(id);
+  const n = useExplorer.getState().snapshot?.nodes[id];
+  const pos = n && nodePos(n);
+  if (pos) openInCode(pos.file, pos.line);
+  else if (n) useExplorer.getState().showCode(id);
   else openCode({ file: id, line: 1 });
 }
 

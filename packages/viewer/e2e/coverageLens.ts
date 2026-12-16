@@ -361,6 +361,69 @@ try {
   await page.locator(".react-flow__pane").click({ button: "right", position: { x: 30, y: 300 } });
   check(has(await menuLabels(), "Coverage lens"), "the empty canvas menu: Coverage lens ▸");
   await shot("05-diagram");
+
+  // N4 (final re-check): a card's "Open in Code with the lens" opens the Code view, where the lens draws, not the read-only code dialog
+  await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx#Badge"]`).first().click({ button: "right" });
+  await menu.locator("[role=menuitem]", { hasText: "Open in Code with the lens" }).first().click();
+  await page.waitForFunction(() => (window as any).__rae.getState().viewMode === "code", null, { timeout: 4000 }).catch(() => {});
+  await page.locator(".cm-raeCov").first().waitFor({ timeout: 6000 }).catch(() => {});
+  const lensOpen = await page.evaluate(() => ({ view: (window as any).__rae.getState().viewMode, dialog: !!(window as any).__rae.getState().codeView, dialogs: document.querySelectorAll("[role=dialog]").length, marks: document.querySelectorAll(".cm-raeCov").length }));
+  check(lensOpen.view === "code" && !lensOpen.dialog && lensOpen.dialogs === 0 && lensOpen.marks > 0, `a card's "Open in Code with the lens": the Code view with the lens's marks, no dialog (${JSON.stringify(lensOpen)})`);
+  await page.evaluate(() => { const s = (window as any).__rae.getState(); s.showCode(undefined); s.setViewMode("diagram"); });
+  await page.locator(".rae-card[data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
+
+  // N3 (final re-check): a custom theme's coverage seeds reach the Diagram's chips (file frames, rows and cards), not only the page outside the canvas
+  const openSettings = async () => {
+    await page.locator(".react-flow__pane").click({ position: { x: 30, y: 300 } });
+    await page.keyboard.press("Control+,");
+    const d = page.locator("[role=dialog]").last();
+    await d.waitFor({ timeout: 4000 });
+    return d;
+  };
+  let dlg = await openSettings();
+  await dlg.getByRole("radiogroup", { name: "Dark themes" }).getByRole("radio").first().click();
+  await dlg.getByText("New theme").first().click();
+  await page.waitForTimeout(500);
+  for (const [name, hex] of [["Covered", "#ff8800"], ["Not covered", "#0088ff"]] as const) {
+    const inp = dlg.getByRole("textbox", { name, exact: true });
+    await inp.click();
+    await inp.press("Control+a");
+    await page.keyboard.type(hex);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+  }
+  for (let i = 0; i < 3 && (await page.locator("[role=dialog]").count()); i++) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(250);
+  }
+  await page.waitForTimeout(300);
+  const seeds = await page.evaluate(() => {
+    // what the page outside the canvas paints for each state's chip
+    const page = (st: string) => {
+      const x = document.createElement("span");
+      x.className = "rae-cov";
+      x.setAttribute("data-cov", st);
+      document.body.appendChild(x);
+      const c = getComputedStyle(x).color + " on " + getComputedStyle(x).backgroundColor;
+      x.remove();
+      return c;
+    };
+    const chips = [...document.querySelectorAll<HTMLElement>(".react-flow__node .rae-cov[data-cov]")].filter((c) => c.getAttribute("data-cov") !== "none" && !c.closest("html[data-palette] .rae-card"));
+    const where = (c: HTMLElement) => (c.closest(".rae-file__header") ? "frame" : c.closest(".rae-row") ? "row" : c.closest(".rae-card") ? "card" : "other");
+    return { theme: document.documentElement.getAttribute("data-theme"), page: { covered: page("covered"), missed: page("missed"), partial: page("partial") } as Record<string, string>, chips: chips.map((c) => ({ where: where(c), st: c.getAttribute("data-cov")!, paint: getComputedStyle(c).color + " on " + getComputedStyle(c).backgroundColor })) };
+  });
+  const wrong = seeds.chips.filter((c) => c.paint !== seeds.page[c.st]);
+  check(!!seeds.theme?.startsWith("custom-") && seeds.chips.some((c) => c.where === "frame") && seeds.chips.some((c) => c.where === "row") && wrong.length === 0, `a custom theme's coverage seeds: every Diagram chip (${[...new Set(seeds.chips.map((c) => c.where))].join(", ")}) paints as the page does (${wrong.length ? JSON.stringify(wrong.slice(0, 3)) + " vs " + JSON.stringify(seeds.page) : seeds.chips.length + " chips"})`);
+  await shot("05b-diagram-theme-seeds");
+  // back to the built-in theme (the editor may still be open: Done first)
+  dlg = await openSettings();
+  const done = dlg.getByRole("button", { name: "Done", exact: true });
+  if (await done.count()) await done.first().click();
+  await dlg.getByRole("radiogroup", { name: "Dark themes" }).getByRole("radio").first().click();
+  for (let i = 0; i < 3 && (await page.locator("[role=dialog]").count()); i++) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(250);
+  }
   // Details: Tests & coverage
   await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx#Badge"] .rae-name`).first().click();
   await page.waitForTimeout(300);

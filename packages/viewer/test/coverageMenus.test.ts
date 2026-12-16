@@ -11,8 +11,12 @@ import {
   jsxRowCoverageEntries,
   legendHelpMenu,
   metersMenu,
+  openWithLens,
 } from "../src/components/coverage/coverageMenus.tsx";
+import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { setCoverageMode, useCoverage } from "../src/lib/coverage.ts";
+import { useExplorer } from "../src/store.ts";
+import type { Snapshot } from "@rae/schema";
 
 /*
  * The entries of every coverage menu (CLAUDE.md: a unit test for each menu's entries; impl review
@@ -81,5 +85,34 @@ describe("coverage menus (R3)", () => {
   });
   test("Details' render tree row with the lens on: Go to it in Code · Copy coverage · Ask Claude", () => {
     expect(labels(jsxRowCoverageEntries("packages/shop/src/Badge.tsx", 9, "b", "never ran"))).toEqual(["Go to it in Code", "Copy coverage", "Ask Claude to write a test for this"]);
+  });
+});
+
+describe("Open in Code with the lens (N4)", () => {
+  const snap = { schemaVersion: 3, createdAt: "", rootDir: "/p", framework: "react", stats: { files: 0, durationMs: 0, phases: {}, cacheHits: 0, types: false }, edges: [], nodes: { "src/price.ts#price": { id: "src/price.ts#price", kind: "function", name: "price", filePath: "src/price.ts", loc: { line: 4, col: 1 }, endLine: 9 } } } as unknown as Snapshot;
+  test("opens the element in the Code view (where the lens draws), not the read-only Code dialog", () => {
+    const was = useExplorer.getState().snapshot;
+    try {
+      useExplorer.getState().setSnapshot(snap, "s.json");
+      useCodeEditor.setState({ root: "/p", tabs: [], active: undefined });
+      useExplorer.setState({ viewMode: "diagram", beside: undefined, pluginSpace: null, codeView: undefined });
+      setCoverageMode("off");
+      openWithLens("src/price.ts#price");
+      expect(useCoverage.getState().mode).toBe("all");
+      expect(useExplorer.getState().codeView).toBeUndefined();
+      expect(useExplorer.getState().viewMode).toBe("code");
+      expect(useCodeEditor.getState().active).toBe("src/price.ts");
+      expect(useCodeEditor.getState().caret["src/price.ts"]?.line).toBe(4);
+      // with Code beside the diagram: it opens there, and the diagram stays
+      useCodeEditor.setState({ tabs: [], active: undefined });
+      useExplorer.setState({ viewMode: "diagram", beside: "code", codeView: undefined });
+      openWithLens("src/price.ts#price");
+      expect(useExplorer.getState().codeView).toBeUndefined();
+      expect(useExplorer.getState().viewMode).toBe("diagram");
+      expect(useCodeEditor.getState().active).toBe("src/price.ts");
+    } finally {
+      useExplorer.setState({ snapshot: was, viewMode: "diagram", beside: undefined, codeView: undefined });
+      useCodeEditor.setState({ root: undefined, tabs: [], active: undefined });
+    }
   });
 });

@@ -451,6 +451,115 @@ try {
   await page.locator(".rae-gitlog__row[data-sha]").first().waitFor({ timeout: 10000 });
   await shot("filters");
 
+  // ── F6 the Branches pane ──
+  const setF = (patch: Record<string, unknown>) => page.evaluate(async (p) => (await import(/* @vite-ignore */ "/src/lib/gitLog.ts" as string)).setFilters(p), patch);
+  await setF({ refs: [], text: "", author: "", path: "", since: undefined, until: undefined });
+  const tree = page.locator(".rae-gitlog__tree");
+  await tree.waitFor({ timeout: 10000 });
+  const brow = (name: string) => tree.locator(`[data-branch="${name}"]`).first();
+  check((await brow("main").getAttribute("data-current")) !== null, "F6.1 main is marked current");
+  check((await tree.locator('[data-group-key="local/feat/"]').count()) === 1 && (await tree.locator('[data-group-key="remote/origin"]').count()) === 1 && (await tree.locator('[data-group-key="tags"]').count()) === 1, "F6.1 Local (feat/ prefix group), Remote ▸ origin, Tags");
+  await brow("feat/search").locator(".rae-gitlog__tcount", { hasText: "↑1" }).waitFor({ timeout: 10000 });
+  await brow("feat/search").getByText("#12").first().waitFor({ timeout: 15000 });
+  ok("F6.2 feat/search shows ↑1 and the #12 chip");
+  check((await brow("exp/x").innerText()).includes("gone"), "F6.2 exp/x shows gone");
+  check((await brow("feat/login").innerText()).includes("merged"), "F6.2 feat/login shows merged");
+  const typo = (await brow("fix/typo").innerText()).replace(/\s+/g, " ");
+  const typoBehind = gitIn("rev-list", "--count", "fix/typo..main");
+  check(typo.includes(`+1 −${typoBehind}`), `F6.2 fix/typo shows +1 −${typoBehind} (${typo})`);
+  check(((await brow("feat/search").getAttribute("title")) ?? "").includes("1 commit not pushed to origin/feat/search"), "F6.2 the tooltip spells the counters out");
+
+  await brow("feat/login").click();
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading && (window as any).__raeGitLog.getState().filters.refs.length === 1);
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  const loginOnly = (await gl<string[]>("s.commits.map((c) => c.sha)")).sort().join();
+  check(loginOnly === ["A", "B", "C", "D"].map((k) => fx.shas[k]!).sort().join(), "F6.3 clicking feat/login filters the log to A, B, C, D");
+  check((await page.locator(".rae-gitlog__chips [data-chip]").allInnerTexts()).some((t) => t.includes("feat/login")), "F6.3 the filter bar shows the branch chip");
+  await tree.locator("[data-head-row]").click();
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.refs.length === 0);
+  ok("F6.3 clicking HEAD clears the branch filter");
+  await setF({ refs: ["refs/heads/fix/typo"] });
+  await page.waitForFunction(() => document.querySelector('.rae-gitlog__tree [data-branch="fix/typo"]')?.getAttribute("aria-selected") === "true");
+  ok("F6.3 the Branch filter selects the tree row");
+  await setF({ refs: [] });
+
+  await brow("fix/typo").getByRole("button", { name: "Add to favourites" }).click();
+  await tree.locator('[data-group-key="favourites"]').waitFor({ timeout: 3000 });
+  const favKey = `rae.gitLog.favorites:${fx.root}`;
+  check((await page.evaluate((k) => localStorage.getItem(k) ?? "", favKey)).includes("refs/heads/fix/typo"), "F6.4 starring fix/typo lists it under Favorites, stored per repository");
+
+  await page.getByRole("textbox", { name: "Filter branches and tags" }).fill("search");
+  await brow("origin/feat/search").waitFor({ timeout: 3000 });
+  const shownNames = await tree.locator("[data-branch]").evaluateAll((els) => els.map((e) => e.getAttribute("data-branch")));
+  check(shownNames.includes("feat/search") && shownNames.includes("origin/feat/search") && !shownNames.includes("main"), `F6.5 the filter narrows by substring (${[...new Set(shownNames)].join(", ")})`);
+  await page.getByRole("textbox", { name: "Filter branches and tags" }).fill("zzz");
+  await tree.getByText("No branch or tag matches").waitFor({ timeout: 3000 });
+  await tree.locator("p[data-empty]").click({ button: "right" });
+  check(has(await menuItems(), /^Clear the filter/), "F6.10 the empty area's menu (no match: Clear the filter)");
+  await page.getByRole("textbox", { name: "Filter branches and tags" }).fill("");
+
+  // F6.10 right-click menus
+  await brow("feat/search").click({ button: "right" });
+  const bItems = await menuItems();
+  check(has(bItems, /Show what changed|changes/i) && has(bItems, /^Copy/), `F6.10 a branch row's menu (${bItems.slice(0, 4).join(" / ")})`);
+  await tree.locator('[data-tag="v1.0"]').click({ button: "right" });
+  check(has(await menuItems(), /^Show history up to this tag/), "F6.10 a tag row's menu");
+  await tree.locator('[data-group-key="local"]').click({ button: "right" });
+  check(has(await menuItems(), /^Collapse all/), "F6.10 a group header's menu");
+  await tree.locator("[data-head-row]").click({ button: "right" });
+  check(has(await menuItems(), /^Show history of HEAD/), "F6.10 the HEAD row's menu");
+  const tb = await tree.boundingBox();
+  await page.mouse.click(tb!.x + tb!.width / 2, tb!.y + tb!.height - 4, { button: "right" });
+  check(has(await menuItems(), /^Refresh/), "F6.10 the empty area's menu");
+
+  // F6.9 keys
+  await tree.focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  const tcur = () => tree.locator("[data-cursor]").first();
+  const localKey = await tcur().getAttribute("data-group-key");
+  await page.keyboard.press("ArrowLeft");
+  check(localKey !== null && (await tcur().getAttribute("aria-expanded")) === "false", `F6.9 ← closes the group (${localKey})`);
+  await page.keyboard.press("ArrowRight");
+  check((await tcur().getAttribute("aria-expanded")) === "true", "F6.9 → opens it");
+  await page.keyboard.press("ArrowDown");
+  const kbBranch = await tcur().getAttribute("data-branch");
+  await page.keyboard.press(" ");
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.refs.length === 1);
+  check(!!kbBranch && (await gl<string[]>("s.filters.refs"))[0]!.endsWith(kbBranch), `F6.9 Space filters to the cursor branch (${kbBranch})`);
+  await page.keyboard.press("Shift+F10");
+  check(has(await menuItems(), /^Copy/), "F6.9 ⇧F10 opens the row's menu");
+  await tree.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").first().waitFor({ timeout: 8000 });
+  const dlg = (await page.getByRole("dialog").first().innerText()).replace(/\s+/g, " ");
+  check(dlg.includes("All changes") || dlg.includes(kbBranch ?? "?"), `F6.9 Enter opens What changed (${dlg.slice(0, 80)})`);
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await setF({ refs: [] });
+
+  // F6.7 a branch pushed to the host appears after Fetch
+  execFileSync("git", ["branch", "extra/fetched", fx.shas.B!], { cwd: fx.origin, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  await page.locator(".rae-gitlog__head").getByRole("button", { name: /^Fetch/ }).first().click();
+  await brow("origin/extra/fetched").waitFor({ timeout: 15000 });
+  ok("F6.7 Fetch shows the new remote branch without a reload");
+
+  // F6.11 3,000 branches: windowed (fewer than 150 row elements), quick
+  const t0 = Date.now();
+  await page.evaluate(() => {
+    const st = (window as any).__raeGitLog;
+    const r = st.getState().refs;
+    const many = Array.from({ length: 3000 }, (_, i) => ({ ...r.local[0], current: false, name: `many/b${String(i).padStart(4, "0")}`, ref: `refs/heads/many/b${String(i).padStart(4, "0")}` }));
+    st.setState({ refs: { ...r, local: [...r.local, ...many] } });
+  });
+  await page.waitForFunction(() => (document.querySelector(".rae-gitlog__tree")?.scrollHeight ?? 0) > 400 * 18, null, { timeout: 5000 });
+  const ms = Date.now() - t0;
+  const nRows = await tree.locator('[role="treeitem"]').count();
+  check(nRows < 150 && ms < 500, `F6.11 3,000 branches: ${nRows} row elements, ${ms} ms (Show all shows past 500)`);
+  await page.getByRole("button", { name: "Refresh" }).first().click();
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs.local.length < 100, null, { timeout: 15000 });
+  await shot("branches");
+
   // F4.8 the uncommitted row (after an edit; the Changes poll sees it on focus)
   const readme = join(fx.root, "README.md");
   const { appendFileSync, readFileSync, writeFileSync } = await import("node:fs");

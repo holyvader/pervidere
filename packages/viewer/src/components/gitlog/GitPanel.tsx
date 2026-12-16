@@ -7,6 +7,7 @@ import { shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { isMaximized, setMaximized, usePanel } from "../../lib/panel.ts";
 import { openMenu } from "../menus/menuHost.ts";
+import { BranchesPane } from "./BranchesPane.tsx";
 import { CommitPane } from "./CommitPane.tsx";
 import { clearAndGo, headerMenu, hostChipMenu, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
 import { LogTable } from "./LogTable.tsx";
@@ -217,6 +218,7 @@ function Panes() {
   usePanel((s) => s.maximized);
   return (
     <div ref={body} className="rae-gitlog__body" data-stacked={stacked || undefined}>
+      <BranchesPane width={width} />
       <div className="rae-gitlog__mid">
         <div className="rae-gitlog__log">
           <LogFilters />

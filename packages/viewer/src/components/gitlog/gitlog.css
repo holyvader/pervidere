@@ -119,7 +119,7 @@
 @container gitlog (min-width: 561px) { .rae-gitlog__narrow { display: none; } }
 
 /* branches tree */
-.rae-gitlog__bfilter { padding: 6px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.rae-gitlog__bfilter { padding: 6px 28px 6px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
 .rae-gitlog__tree { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 2px 0; }
 .rae-gitlog__trow { display: flex; align-items: center; gap: 5px; height: var(--gl-trow); padding-right: 8px; white-space: nowrap; cursor: default; outline: none; }
 .rae-gitlog__trow:hover { background: var(--chakra-colors-bg-subtle); }

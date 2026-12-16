@@ -8,6 +8,7 @@ import {
   canRunPackage,
   clearTestResults,
   fileKey,
+  installRunner,
   loadTests,
   pkgRowKey,
   runAll,
@@ -22,7 +23,7 @@ import {
   type TestsTab,
   useTests,
 } from "../../lib/tests.ts";
-import { COVERAGE_READY, type StatusFilter } from "../../lib/testsView.ts";
+import { COVERAGE_READY, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
@@ -112,7 +113,11 @@ export function fileMenu(file: TestFile): MenuEntry[] {
 export function packageMenu(p: TestPackage): MenuEntry[] {
   const json = p.dir ? `${p.dir}/package.json` : "package.json";
   if (p.state !== "ready")
-    return groups([item("setup", "Show setup", () => showSetup(p))], [item("copy-why", "Copy why", () => copyText(p.why ?? "", "why")), item("open-pkg", "Open package.json", () => openInCode(json))]);
+    return groups(
+      [item("setup", "Show setup", () => showSetup(p))],
+      p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : [],
+      [item("copy-why", "Copy why", () => copyText(p.why ?? "", "why")), item("open-pkg", "Open package.json", () => openInCode(json))],
+    );
   return groups(
     runGroup(() => void runAll("run", p.dir), p.can.debug ? () => void runAll("debug", p.dir) : undefined, () => void runFailed(p.dir)),
     [item("setup", "Show setup", () => showSetup(p))],
@@ -138,12 +143,10 @@ export function treeAreaMenu(): MenuEntry[] {
       ...(COVERAGE_READY ? [item("run-coverage", "Run all with coverage", () => {}, { disabled: true })] : []),
       item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
     ],
-    [
-      item("refresh", "Refresh", () => void loadTests(true)),
-      item("collapse", "Collapse all", collapseAll),
-      item("clear", "Clear results", () => void clearTestResults(), { disabled: busy }),
-    ],
+    [item("refresh", "Refresh", () => void loadTests(true)), item("collapse", "Collapse all", collapseAll)],
     firstPkg ? [item("setup", "Show setup", () => showSetup(firstPkg))] : [],
+    // destructive last (CLAUDE.md group order)
+    [item("clear", "Clear results", () => void clearTestResults(), { disabled: busy })],
   );
 }
 
@@ -169,16 +172,12 @@ export function runnerMenu(p: TestPackage): MenuEntry[] {
   return groups(
     [item("setup", "Show setup", () => showSetup(p))],
     [item("copy-runner", "Copy runner and version", () => copyText(what, "the runner"))],
-    [...(p.state === "notInstalled" ? [item("install", "Install", () => installHint(p))] : []), item("open-pkg", "Open package.json", () => openInCode(json))],
+    [...(p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : []), item("open-pkg", "Open package.json", () => openInCode(json))],
   );
 }
 /** One evidence line of the setup popover. */
 export function evidenceMenu(p: TestPackage, line: string): MenuEntry[] {
   return groups([item("copy-evidence", "Copy evidence line", () => copyText(line, "the line")), item("copy-runner", "Copy runner and version", () => copyText(`${p.runner}${p.version ? ` ${p.version}` : ""}`, "the runner"))], [item("open-pkg", "Open package.json", () => openInCode(p.dir ? `${p.dir}/package.json` : "package.json"))]);
-}
-/** Not installed: the package manager's install, in the Scripts panel (the user runs it). */
-export function installHint(p: TestPackage) {
-  copyText(`${p.manager} install`, "the install command");
 }
 
 /** The fake runner banner. */
@@ -217,6 +216,19 @@ export function detailMenu(target: { file: TestFile; node?: TestNode; result?: T
   );
 }
 
+/** A row of the detail's result table (a package's files, a suite's children, a file's tests): that row's own menu (S7). */
+export function tableRowMenu(key: string): MenuEntry[] {
+  const st = useTests.getState();
+  if (key.startsWith("file:")) {
+    const f = st.info?.files.find((x) => x.file === key.slice(5));
+    return f ? fileMenu(f) : [];
+  }
+  const f = st.info?.files.find((x) => key.startsWith(`${x.file}::`));
+  if (!f) return [];
+  const node = findNode(fileView(f, { results: st.results, fileResults: st.fileResults, done: st.done, ...(st.run ? { run: st.run } : {}) }).nodes, key);
+  return node ? nodeMenu(f, node, st.results[key]) : [];
+}
+
 /** The Result / Output tabs. */
 export function tabMenu(tab: TestsTab): MenuEntry[] {
   return [item("show", "Show", () => setTestsTab(tab))];
@@ -239,6 +251,7 @@ export function barMenu(file: string, tests: readonly TestFile[], sources: reado
       item("debug", "Debug", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || pkg === undefined || !canDebugPackage(pkg) }),
       ...(COVERAGE_READY ? [item("coverage", "Run with coverage", () => {}, { disabled: true })] : []),
       item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
+      ...(tests[0] && packageOfFile(useTests.getState().info, tests[0])?.state === "notInstalled" ? [item("install", "Install", () => installRunner(), { disabled: busy })] : []),
     ],
     [
       { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [...files.map((f) => item(`copy-test:${f}`, `Test path ${f.split("/").pop()}`, () => copyText(f, "the test path"))), ...(isTest ? sources : [file]).map((s) => item(`copy-src:${s}`, `Source path ${s.split("/").pop()}`, () => copyText(s, "the source path")))] },

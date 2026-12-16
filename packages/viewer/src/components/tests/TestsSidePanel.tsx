@@ -2,8 +2,8 @@ import { ActionIconButton, PanelBar, Popover, SearchInput, TagChip } from "@rae/
 import { IconCollapseAll, IconDebug, IconPanelClose, IconPlay, IconRescan, IconStop } from "@rae/design-system/icons";
 import type { TestFile, TestNode, TestPackage } from "@rae/schema/tests";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
-import { defaultPackage, fileKey, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
-import { COVERAGE_READY, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
+import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
+import { COVERAGE_READY, rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
 import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
@@ -57,7 +57,7 @@ export function TestsSidePanel() {
   const setupPkg = setupFor !== undefined ? info?.packages.find((p) => pkgRowKey(p) === setupFor) : undefined;
 
   // the visible rows, in order (keyboard moves through them)
-  const rows: { key: string; level: number; el: React.ReactNode }[] = [];
+  const rows: { key: string; level: number; el: (tab: boolean) => React.ReactNode }[] = [];
   for (const p of packages) {
     const key = pkgRowKey(p);
     const files = filesOf(info, p);
@@ -65,25 +65,28 @@ export function TestsSidePanel() {
     const shownFiles = files.map((f) => ({ f, fv: fileView(f, c) })).filter(({ f, fv }) => fileShown(fv, f.file, c, filter));
     if ((filter.text || filter.status) && !shownFiles.length && p.state === "ready") continue;
     const pStatus: Status = p.state !== "ready" ? "notrun" : rollupOf(shownFiles.map((x) => x.fv.status));
-    rows.push({ key, level: 1, el: <PackageRow key={key} p={p} status={pStatus} open={open} picked={picked === key} count={files.length} /> });
+    rows.push({ key, level: 1, el: (tab) => <PackageRow key={key} p={p} status={pStatus} open={open} picked={picked === key} tab={tab} count={files.length} /> });
     if (!open || p.state !== "ready") continue;
     for (const { f, fv } of shownFiles) {
       const fk = fileKey(f.file);
       const fOpen = !folded[fk];
       const stale = isStale(f, c);
-      rows.push({ key: fk, level: 2, el: <FileRow key={fk} f={f} pkg={p} status={fv.status} open={fOpen} picked={picked === fk} stale={stale} paused={!!paused} /> });
+      rows.push({ key: fk, level: 2, el: (tab) => <FileRow key={fk} f={f} pkg={p} status={fv.status} open={fOpen} picked={picked === fk} tab={tab} stale={stale} paused={!!paused} /> });
       if (!fOpen) continue;
       const nodes = filter.text || filter.status ? filterNodes(fv.nodes, f.file, c, filter) : fv.nodes;
       const walk = (list: readonly TestNode[], level: number) => {
         for (const n of list) {
           const nOpen = !folded[n.id];
-          rows.push({ key: n.id, level, el: <NodeRow key={n.id} f={f} n={n} level={level} c={c} open={nOpen} picked={picked === n.id} stale={stale} paused={!!paused} /> });
+          rows.push({ key: n.id, level, el: (tab) => <NodeRow key={n.id} f={f} n={n} level={level} c={c} open={nOpen} picked={picked === n.id} tab={tab} stale={stale} paused={!!paused} /> });
           if (n.children?.length && nOpen) walk(n.children, level + 1);
         }
       };
       walk(nodes, 3);
     }
   }
+
+  // one tab stop (S8): the picked row when it's shown, else the first, so the tree is reachable by keyboard
+  const tabKey = rovingKey(rows.map((r) => r.key), picked);
 
   const onTreeKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=treeitem]")];
@@ -130,7 +133,7 @@ export function TestsSidePanel() {
         <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="2xs" color="fg.subtle" onClick={collapseAll} />
       </div>
-      <div className="rae-tests__filter">
+      <div className="rae-tests__filter" onContextMenu={(e) => !(e.target as HTMLElement).closest("input, button") && openMenu(e, treeAreaMenu)}>
         <SearchInput size="xs" placeholder="Filter tests and files" value={filter.text} onValueChange={(text) => setTestsFilter({ ...filter, text })} aria-label="Filter tests and files" />
         <div className="rae-tests__chips">
           {(["failed", "passed", "skipped", "notrun"] as StatusFilter[]).map((st) => (
@@ -170,7 +173,7 @@ export function TestsSidePanel() {
           </div>
         )}
         {!info && !error && <div className="rae-tests__empty">Looking for tests…</div>}
-        {rows.map((r) => r.el)}
+        {rows.map((r) => r.el(r.key === tabKey))}
       </div>
       {setupPkg && <SetupPopover p={setupPkg} onClose={() => useTests.setState({ setupFor: undefined })} />}
     </>
@@ -193,16 +196,16 @@ function rowKeys(e: KeyboardEvent<HTMLElement>, key: string, act: { run: () => v
   if (e.key === "ArrowLeft" && act.toggle) return (e.preventDefault(), act.toggle(false));
 }
 
-function PackageRow({ p, status, open, picked, count }: { p: TestPackage; status: Status; open: boolean; picked: boolean; count: number }) {
+function PackageRow({ p, status, open, picked, tab, count }: { p: TestPackage; status: Status; open: boolean; picked: boolean; tab: boolean; count: number }) {
   const key = pkgRowKey(p);
   const name = p.name ?? (p.dir || "project");
   if (p.state !== "ready")
     return (
-      <div className="rae-tests__row" data-key={key} data-dim="" role="treeitem" aria-level={1} aria-selected={picked} tabIndex={picked ? 0 : -1} data-menu="" style={{ paddingLeft: 6 }} onClick={() => pickRow(key)} onContextMenu={(e) => openMenu(e, () => packageMenu(p), name)}>
+      <div className="rae-tests__row" data-key={key} data-dim="" role="treeitem" aria-level={1} aria-selected={picked} tabIndex={tab ? 0 : -1} data-menu="" style={{ paddingLeft: 6 }} onClick={() => pickRow(key)} onContextMenu={(e) => openMenu(e, () => packageMenu(p), name)}>
         <span className="rae-tests__name">{name}</span>
         <span className="rae-tests__why">{p.why}</span>
         {p.state === "notInstalled" && (
-          <button type="button" className="rae-tests__link" onClick={(e) => (e.stopPropagation(), useTests.setState({ setupFor: key }))}>
+          <button type="button" className="rae-tests__link" data-act="row-install" onClick={(e) => (e.stopPropagation(), installRunner())}>
             Install
           </button>
         )}
@@ -218,7 +221,7 @@ function PackageRow({ p, status, open, picked, count }: { p: TestPackage; status
       aria-expanded={open}
       aria-selected={picked}
       aria-label={`${name}, ${STATUS_WORD[status]}`}
-      tabIndex={picked ? 0 : -1}
+      tabIndex={tab ? 0 : -1}
       data-menu=""
       style={{ paddingLeft: 6 }}
       onClick={() => pickRow(key)}
@@ -234,7 +237,7 @@ function PackageRow({ p, status, open, picked, count }: { p: TestPackage; status
   );
 }
 
-function FileRow({ f, pkg, status, open, picked, stale, paused }: { f: TestFile; pkg: TestPackage; status: Status; open: boolean; picked: boolean; stale: boolean; paused: boolean }) {
+function FileRow({ f, pkg, status, open, picked, tab, stale, paused }: { f: TestFile; pkg: TestPackage; status: Status; open: boolean; picked: boolean; tab: boolean; stale: boolean; paused: boolean }) {
   const key = fileKey(f.file);
   const rel = pkg.dir ? f.file.slice(pkg.dir.length + 1) : f.file;
   const cut = rel.lastIndexOf("/");
@@ -250,7 +253,7 @@ function FileRow({ f, pkg, status, open, picked, stale, paused }: { f: TestFile;
       aria-expanded={f.nodes.length ? open : undefined}
       aria-selected={picked}
       aria-label={`${rel}, ${STATUS_WORD[status]}`}
-      tabIndex={picked ? 0 : -1}
+      tabIndex={tab ? 0 : -1}
       data-menu=""
       style={{ paddingLeft: 22 }}
       onClick={() => pickRow(key)}
@@ -271,7 +274,7 @@ function FileRow({ f, pkg, status, open, picked, stale, paused }: { f: TestFile;
   );
 }
 
-function NodeRow({ f, n, level, c, open, picked, stale, paused }: { f: TestFile; n: TestNode; level: number; c: RunCtx; open: boolean; picked: boolean; stale: boolean; paused: boolean }) {
+function NodeRow({ f, n, level, c, open, picked, tab, stale, paused }: { f: TestFile; n: TestNode; level: number; c: RunCtx; open: boolean; picked: boolean; tab: boolean; stale: boolean; paused: boolean }) {
   const status = nodeStatus(n, f.file, c);
   const r = c.results[n.id];
   const pkg = useTests((s) => packageOfFile(s.info, f));
@@ -286,7 +289,7 @@ function NodeRow({ f, n, level, c, open, picked, stale, paused }: { f: TestFile;
       aria-expanded={n.children?.length ? open : undefined}
       aria-selected={picked}
       aria-label={label}
-      tabIndex={picked ? 0 : -1}
+      tabIndex={tab ? 0 : -1}
       data-menu=""
       style={{ paddingLeft: 6 + (level - 1) * 16 }}
       onClick={() => pickRow(n.id)}
@@ -361,7 +364,14 @@ function SetupPopover({ p, onClose }: { p: TestPackage; onClose: () => void }) {
             <div className="rae-tests__setup-line">{p.notCarried.join(" ")}</div>
           </>
         ) : null}
-        {p.state === "notInstalled" && <div className="rae-tests__setup-line">Run `{p.manager} install` in the Scripts panel, then Refresh.</div>}
+        {p.state === "notInstalled" && (
+          <div className="rae-tests__setup-line">
+            <button type="button" className="rae-tests__btn" data-act="setup-install" onClick={() => installRunner()}>
+              Install
+            </button>{" "}
+            runs the folder's install in the Scripts console; the tests are read again when it ends.
+          </div>
+        )}
       </div>
     </Popover>
   );

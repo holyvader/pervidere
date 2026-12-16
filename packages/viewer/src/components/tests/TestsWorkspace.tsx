@@ -11,7 +11,7 @@ import { menuOn, openMenu } from "../menus/menuHost.ts";
 import { askClaudeAbout, selectedTextAt } from "../menus/textMenu.tsx";
 import { RunLog } from "../scripts/RunLog.tsx";
 import { StatusIcon } from "./StatusIcon.tsx";
-import { detailMenu, expectedMenu, failureText, frameMenu, openInCode, tabMenu } from "./testsMenu.tsx";
+import { detailMenu, expectedMenu, failureText, frameMenu, openInCode, tableRowMenu, tabMenu } from "./testsMenu.tsx";
 import "./tests.css";
 
 /** The picked row resolved: a package, a file, or a test / suite of a file. */
@@ -117,7 +117,15 @@ function TestTable({ rows }: { rows: { key: string; name: string; status: Return
     <table className="rae-testsws__table">
       <tbody>
         {rows.map((r) => (
-          <tr key={r.key} onClick={() => pickRow(r.key)}>
+          <tr
+            key={r.key}
+            data-key={r.key}
+            tabIndex={0}
+            data-menu=""
+            onClick={() => pickRow(r.key)}
+            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), pickRow(r.key))}
+            onContextMenu={(e) => openMenu(e, () => tableRowMenu(r.key), r.name)}
+          >
             <td>
               <StatusIcon status={r.status} />
             </td>

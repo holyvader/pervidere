@@ -146,7 +146,8 @@ try {
   await row("pkg:packages/vt").click({ button: "right" });
   check(has(await menuLabels(), "Show setup", "Copy why", "Open package.json"), "not installed row menu");
   await page.locator(".rae-tests__summary").click({ button: "right" });
-  check(has(await menuLabels(), "Run all", "Run failed", "Stop", "Refresh", "Collapse all", "Clear results"), "summary / empty area menu");
+  const areaLabels = await menuLabels();
+  check(has(areaLabels, "Run all", "Run failed", "Stop", "Refresh", "Collapse all", "Clear results") && areaLabels.at(-1) === "Clear results", "summary / empty area menu, Clear results (destructive) last (S6)");
   await page.locator(".rae-tests__chip[data-st=failed]").click({ button: "right" });
   check(has(await menuLabels(), "Only this", "Clear filter"), "filter chip menu");
   await page.locator(".rae-tests__banner").click({ button: "right" });
@@ -163,6 +164,31 @@ try {
   await failedRow.focus();
   await page.keyboard.press("Shift+F10");
   check(has(await menuLabels(), "Open test", "Run"), "⇧F10 opens the focused row's menu");
+  // S9: not installed: Install runs (install) in the Scripts console (not clicked here: it would install)
+  check(await row("pkg:packages/vt").locator("[data-act=row-install]").isVisible(), "not installed row: an Install button");
+  await row("pkg:packages/vt").click({ button: "right" });
+  check(has(await menuLabels(), "Install"), "not installed row menu: Install");
+  // S16: the filter row's gaps have the area menu
+  await page.locator(".rae-tests__filter").click({ button: "right", position: { x: 2, y: 2 } });
+  check(has(await menuLabels(), "Run all", "Refresh"), "the filter row's gaps: the area menu (N16)");
+  // S7: a row of the detail's result table has its own menu, from the keyboard too
+  await row("pkg:packages/shop").click();
+  const tableRow = page.locator(`.rae-testsws__table tr[data-key="file:${P}/price.test.ts"]`);
+  await tableRow.click({ button: "right" });
+  check(has(await menuLabels(), "Open test", "Run", "Run failed here", "Copy"), "result table row: the file's own menu (S7)");
+  await tableRow.focus();
+  await page.keyboard.press("Shift+F10");
+  check(has(await menuLabels(), "Open test", "Run"), "result table row: ⇧F10 opens its menu (S7)");
+  await tableRow.press("Enter");
+  check((await T<string>("T.store.getState().picked")) === `file:${P}/price.test.ts`, "result table row: Enter picks it (S7)");
+  // S8: with nothing picked the tree still has a tab stop (the first row)
+  await T("T.store.setState({ picked: undefined })");
+  const firstRow = page.locator(".rae-tests__row").first();
+  check((await firstRow.getAttribute("tabindex")) === "0" && (await page.locator('.rae-tests__row[tabindex="0"]').count()) === 1, "nothing picked: the first row is the tree's one tab stop (S8)");
+  await firstRow.focus();
+  await page.keyboard.press("Shift+F10");
+  check((await menuLabels()).length > 0, "nothing picked: ⇧F10 on the first row opens its menu (S8)");
+  await failedRow.click();
 
   // filter: Failed only
   await page.locator(".rae-tests__chip[data-st=failed]").click();

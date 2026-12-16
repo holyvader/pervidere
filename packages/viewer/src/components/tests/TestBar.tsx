@@ -2,7 +2,7 @@ import { Popover } from "@rae/design-system";
 import { IconDebug, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
 import type { TestFile } from "@rae/schema/tests";
 import { useRef, useState } from "react";
-import { canDebugPackage, canRunPackage, fileKey, runFiles, showTests, stopTests, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
+import { canDebugPackage, canRunPackage, fileKey, installRunner, runFiles, showTests, stopTests, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
 import { barMatch, barStatus, COVERAGE_READY, packageOfFile } from "../../lib/testsView.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { barMenu, openInCode, popoverRowMenu } from "./testsMenu.tsx";
@@ -104,7 +104,12 @@ export function TestBar({ file }: { file: string }) {
       )}
       {notReady && <span className="rae-testbar__why">{notReady}</span>}
       <span className="rae-testbar__spacer" />
-      {mine ? (
+      {pkg?.state === "notInstalled" && !mine ? (
+        // F1 / design: Install in place of the run buttons (runs `(install)` in the Scripts console)
+        <button type="button" className="rae-testbar__btn" data-act="bar-install" disabled={busyOther} title={busyOther ? "A run is in progress: Stop it in Tests" : "Install: runs the folder's install in the Scripts console"} onClick={() => installRunner()}>
+          Install
+        </button>
+      ) : mine ? (
         <button type="button" className="rae-testbar__btn" data-act="bar-stop" data-stop="" onClick={() => void stopTests()}>
           <IconStop size={12} /> Stop
         </button>

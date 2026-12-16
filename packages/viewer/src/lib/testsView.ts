@@ -190,6 +190,9 @@ export function barMatch(info: TestsInfo | undefined, file: string): BarMatch | 
   return { kind: "source", tests, byImport: links.every((l) => l.by === "import") };
 }
 
+/** The tree's one tab stop (roving tabindex, S8): the picked row when it's shown, else the first row. */
+export const rovingKey = (keys: readonly string[], picked: string | undefined): string | undefined => (picked !== undefined && keys.includes(picked) ? picked : keys[0]);
+
 /** The package of a set of test files: the first one's (a run takes one package). */
 export const packageOfFiles = (files: readonly TestFile[]) => files[0]?.package;
 

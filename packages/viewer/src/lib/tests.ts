@@ -5,6 +5,9 @@ import { useExplorer } from "../store.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { debugCommand, followDebugger, sendBreakpoints, setBreakpoint, shortSite, useDebugger } from "./debugger.ts";
 import { useCodeEditor } from "./codeEditor.ts";
+import { INSTALL_SCRIPT } from "@rae/schema";
+import { showPanel } from "./panel.ts";
+import { useScripts } from "./scripts.ts";
 import { type Filter, packageOfFile, type RunCtx } from "./testsView.ts";
 
 /*
@@ -244,6 +247,23 @@ export async function stopTests() {
   } catch (e) {
     useExplorer.getState().notify((e as Error).message);
   }
+}
+
+/**
+ * Not installed (F1): the folder's `(install)` script runs in the Scripts console, which comes up;
+ * the tests are read again once it ends.
+ */
+export function installRunner() {
+  const before = useScripts.getState().runs[INSTALL_SCRIPT]?.summary.id;
+  showPanel("scripts");
+  void useScripts.getState().run(INSTALL_SCRIPT);
+  const off = useScripts.subscribe((s) => {
+    const r = s.runs[INSTALL_SCRIPT]?.summary;
+    if (!r || r.id === before || r.status === "running") return;
+    off();
+    void loadTests(true);
+  });
+  setTimeout(off, 15 * 60_000);
 }
 
 export async function clearTestResults() {

@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@rae/design-system";
 import type { Snapshot } from "@rae/schema";
 import { type TestFile, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@rae/schema/tests";
-import { barMenu, chipMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
+import { INSTALL_SCRIPT } from "@rae/schema";
+import { useScripts } from "../src/lib/scripts.ts";
+import { usePanel } from "../src/lib/panel.ts";
+import { barMenu, chipMenu, tableRowMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
 import { applyEvents, canRunPackage, defaultPackage, loadTestState, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
-import { ago, barMatch, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
+import { ago, barMatch, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, rovingKey, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 import { pickSideView } from "../src/lib/sideViews.ts";
 
@@ -182,8 +185,9 @@ describe("menus (CLAUDE.md: every surface)", () => {
   test("file, package, not installed, area, chip, runner, tabs", () => {
     expect(labels(fileMenu(file))).toEqual(["Open test", "Open source file", "|", "Run", "Debug", "Run failed here", "|", "Copy", "Show in", "|", "Ask Claude to fix"]);
     expect(labels(packageMenu(pkg))).toEqual(["Run", "Debug", "Run failed here", "|", "Show setup", "|", "Copy"]);
-    expect(labels(packageMenu(info.packages[1]!))).toEqual(["Show setup", "|", "Copy why", "Open package.json"]);
-    expect(labels(treeAreaMenu())).toEqual(["Run all", "Run failed", "Stop", "|", "Refresh", "Collapse all", "Clear results", "|", "Show setup"]);
+    expect(labels(packageMenu(info.packages[1]!))).toEqual(["Show setup", "|", "Install", "|", "Copy why", "Open package.json"]);
+    // destructive last (code review S6)
+    expect(labels(treeAreaMenu())).toEqual(["Run all", "Run failed", "Stop", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Clear results"]);
     expect(labels(chipMenu("failed"))).toEqual(["Only this", "Clear filter"]);
     expect(labels(runnerMenu(info.packages[1]!))).toEqual(["Show setup", "|", "Copy runner and version", "|", "Install", "Open package.json"]);
     expect(labels(tabMenu("output"))).toEqual(["Show"]);
@@ -261,6 +265,40 @@ describe("the events stream ends without an exit (code review S5)", () => {
       globalThis.fetch = realFetch;
       useExplorer.setState({ snapshot: was });
       useTests.setState({ run: undefined, runs: [], output: "", root: undefined });
+    }
+  });
+});
+
+describe("code review S7–S9: result table rows, the tree's keyboard entry, Install", () => {
+  test("a result table row has its own row's menu: a file row the file's, a test row the test's", () => {
+    useTests.setState({ info, results: {}, fileResults: {} });
+    expect(labels(tableRowMenu(`file:${F}`))).toEqual(labels(fileMenu(file)));
+    const leafId = file.nodes[0]!.children![0]!.id;
+    expect(labels(tableRowMenu(leafId))).toEqual(labels(nodeMenu(file, file.nodes[0]!.children![0]!)));
+    expect(tableRowMenu("file:nope")).toEqual([]);
+    useTests.setState({ info: undefined });
+  });
+  test("the tree's tab stop: the picked row when it's shown, else the first row", () => {
+    expect(rovingKey(["a", "b", "c"], "b")).toBe("b");
+    expect(rovingKey(["a", "b", "c"], "gone")).toBe("a");
+    expect(rovingKey(["a", "b"], undefined)).toBe("a");
+    expect(rovingKey([], "x")).toBeUndefined();
+  });
+  test("Install runs the (install) script in the Scripts console (spec F1)", () => {
+    const ran: string[] = [];
+    const before = useScripts.getState().run;
+    useScripts.setState({ run: async (name: string) => void ran.push(name) });
+    try {
+      const install = runnerMenu(info.packages[1]!).find((e) => e.type === "item" && e.value === "install") as Extract<MenuEntry, { type: "item" }>;
+      install.onSelect!();
+      expect(ran).toEqual([INSTALL_SCRIPT]);
+      const vtFile: TestFile = { file: "vt/a.test.ts", package: "vt", tests: 1, sources: [], nodes: [] };
+      useTests.setState({ info: { ...info, files: [file, vtFile] } });
+      expect(labels(barMenu("vt/a.test.ts", [vtFile], [], []))).toContain("Install");
+      useTests.setState({ info: undefined });
+      expect(usePanel.getState()).toMatchObject({ open: true, tab: "scripts" });
+    } finally {
+      useScripts.setState({ run: before });
     }
   });
 });

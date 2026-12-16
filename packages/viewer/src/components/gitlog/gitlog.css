@@ -62,7 +62,8 @@
 .rae-gitlog__row[data-flash] { animation: rae-gitlog-flash var(--rae-dur-relayout) var(--rae-ease); }
 @keyframes rae-gitlog-flash { from { background: var(--chakra-colors-selection-row-bg); } }
 .rae-gitlog__cell { overflow: hidden; text-overflow: ellipsis; padding: 0 8px; flex-shrink: 0; }
-.rae-gitlog__subject { display: flex; align-items: center; flex: 1; min-width: 0; padding: 0 8px 0 0; gap: 4px; height: 100%; }
+/* overflow: a narrow log (docked, Commit pane open) clips here, never over the next column (re-check N1) */
+.rae-gitlog__subject { display: flex; align-items: center; flex: 1; min-width: 0; padding: 0 8px 0 0; gap: 4px; height: 100%; overflow: hidden; }
 .rae-gitlog__subject-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rae-gitlog__row[data-merge] .rae-gitlog__subject-text { color: var(--chakra-colors-fg-subtle); }
 .rae-gitlog__author, .rae-gitlog__date { color: var(--chakra-colors-fg-muted); }
@@ -83,6 +84,9 @@
 
 /* ref pills */
 .rae-gitlog__pill { all: unset; display: inline-flex; align-items: center; gap: 3px; height: calc(18px * var(--rae-text-scale, 1)); padding: 0 5px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); font-size: calc(11px * var(--rae-text-scale, 1)); font-family: var(--chakra-fonts-mono); white-space: nowrap; flex-shrink: 0; cursor: default; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.rae-gitlog__pill-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* in a log row the chips give way like the subject does: they truncate with an ellipsis (title = full name) */
+.rae-gitlog__subject > .rae-gitlog__pill { flex-shrink: 1; min-width: 0; }
 .rae-gitlog__pill:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 .rae-gitlog__pill[data-kind="head"] { font-weight: 700; }
 .rae-gitlog__pill[data-kind="remote"] { color: var(--chakra-colors-fg-subtle); border-style: dashed; }

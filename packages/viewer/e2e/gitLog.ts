@@ -160,6 +160,18 @@ try {
   }
   const paneOpen = await page.locator(".rae-gitlog__details").evaluate((el) => el.getBoundingClientRect().width > 200 && !!(el as HTMLElement).offsetParent && el.getBoundingClientRect().right <= document.querySelector(".rae-gitlog__body")!.getBoundingClientRect().right + 1);
   check(folded && paneOpen, "M2 / m7 docked: the folded Commit pane's strip opens the pane beside the log on a click on its empty part");
+  // re-check N1: with the pane open the log is narrow; main's "main ⇄ origin" chip stays inside its
+  // subject cell and never draws over the next column (the chip truncates instead)
+  const headChip = await row(fx.shas.I!).evaluate((el) => {
+    const r = (e: Element | null | undefined) => e?.getBoundingClientRect();
+    const pill = r(el.querySelector('.rae-gitlog__pill[data-kind="head"]'))!;
+    const subject = r(el.querySelector(".rae-gitlog__subject"))!;
+    const next = [...el.querySelectorAll(".rae-gitlog__cell")].find((c) => (c as HTMLElement).offsetParent && c.getBoundingClientRect().width > 0);
+    const date = r(el.querySelector(".rae-gitlog__date"))!;
+    const n = r(next) ?? date;
+    return { pill: Math.round(pill.right), subject: Math.round(subject.right), next: Math.round(n.left), date: Math.round(date.left), log: Math.round(r(el)!.width) };
+  });
+  check(headChip.pill <= headChip.subject + 0.5 && headChip.pill <= headChip.next + 0.5 && headChip.pill <= headChip.date + 0.5, `re-check N1 docked, pane open (log ${headChip.log} px): main's chip ends at ${headChip.pill}, inside its subject cell (${headChip.subject}) and before the next column (${headChip.next}) and the date (${headChip.date})`);
   await page.setViewportSize({ width: 1600, height: 950 });
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: /^Maximize the panel/ }).click();

@@ -46,7 +46,7 @@ function Pill({ p, color }: { p: RefPill; color: number }) {
     >
       {p.kind === "head" && !p.detached && <span className="rae-gitlog__pill-dot" style={{ background: laneColor(color) }} />}
       {p.kind === "tag" && <IconTag size={10} />}
-      {label}
+      <span className="rae-gitlog__pill-label">{label}</span>
     </span>
   );
 }

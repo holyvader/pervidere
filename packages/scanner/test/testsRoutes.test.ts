@@ -60,7 +60,7 @@ describe("gates", () => {
     expect((await run({ package: "nope" })).status).toBe(400);
     expect((await run({ package: "packages/vt" })).body).toEqual({ error: "vitest isn't installed here. Run install." });
     expect((await run({ package: "packages/pw" })).status).toBe(400);
-    expect((await run({ package: "packages/shop" }, "coverage")).body).toEqual({ error: "Coverage comes in a later version" });
+    expect((await run({ package: "packages/vt" }, "coverage")).body).toEqual({ error: "vitest isn't installed here. Run install." });
     expect((await run({ package: "packages/shop" }, "nope")).status).toBe(400);
     expect((await run({ package: "packages/shop", failed: true })).body).toEqual({ error: "No failed tests to run" });
   });
@@ -92,7 +92,7 @@ describe("info, state, run failed", () => {
     await new Promise((ok) => setTimeout(ok, 1000));
     expect((await post("/clear", { path: root })).status).toBe(200);
     const after = (await testsRequest("/state", "GET", new URLSearchParams({ path: root }), "", undefined, ctx)).body as { runs: unknown[]; results: unknown[] };
-    expect(after).toEqual({ runs: [], results: [], fileResults: [] } as never);
+    expect(after).toEqual({ runs: [], results: [], fileResults: [], coverage: [] } as never);
   });
 });
 

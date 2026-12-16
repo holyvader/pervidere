@@ -95,7 +95,10 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   GET /api/scripts?path=…   → the folder's package.json scripts, its package manager, its runs
  *   POST /api/scripts/run {path, script} / stop {id} / dismiss {id} (a finished run forgotten); GET /api/scripts/log?id=…&from=… → output (NDJSON)
  *   GET /api/tests?path=[&refresh=1] → TestsInfo; GET /api/tests/state?path= → TestsState; POST /api/tests/run {path, scope, mode}
- *                    / stop {path, id?} / dismiss {path, id} / clear {path}; GET /api/tests/events?id=&from= → TestRunEvents (NDJSON)
+ *                    / stop {path, id?} / dismiss {path, id} / clear {path}; GET /api/tests/events?id=&from= → TestRunEvents (NDJSON);
+ *                    coverage (kept in <data>/coverage): GET /api/tests/coverage?path=&file=[&snapshot=] → FileCoverage,
+ *                    POST /coverage/files {path, files, snapshot?} → FileCoverage[], GET /coverage/snapshots?path=,
+ *                    GET /coverage/summary?path=&snapshot=, POST /coverage/pin {path, snapshot, name|null}, POST /coverage/delete {path, snapshot|"all"}
  *                    (scanner/src/tests.ts; bodies capped at 64 KB; a project open in the app only)
  *   GET /api/agent → AgentStatus; POST /api/agent {path, prompt, resume?, model?, snapshot?} → Claude Code (NDJSON
  *                    AgentEvents; `snapshot` is read again as files change: `bun cli.ts --refresh`)
@@ -497,7 +500,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         "/api/tests",
         guarded(async (req, res) => {
           const url = new URL(req.url ?? "/", "http://localhost");
-          const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d) };
+          const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d), dataDir: dirname(dir) };
           if (url.pathname === "/events") {
             if (req.method !== "GET") return json(res, 405, { error: "GET only" });
             const at = testsEvents(url.searchParams, ctx);

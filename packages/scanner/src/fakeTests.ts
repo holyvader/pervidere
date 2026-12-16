@@ -51,7 +51,7 @@ export interface FakePlan {
   /** Absolute: a plain JS file the fake imports and calls per test (debug pauses there). */
   debugEntry?: string;
   /** A coverage run: what the package's rae-fake.json says, resolved. */
-  coverage?: { kind: "json" | "missing" | "lcov"; source?: string; pkgDir: string; dir: string };
+  coverage?: { kind: "json" | "missing" | "lcov"; source?: string; pkgDir: string; dir?: string };
   /** Unit tests only (F0 AC 7): the env's keys on stdout. */
   printEnv?: true;
 }
@@ -70,6 +70,41 @@ if (plan.printEnv) console.log("ENV " + Object.keys(process.env).sort().join(","
 const touch = plan.debugEntry ? (await import(pathToFileURL(plan.debugEntry).href)).default : undefined;
 let passed = 0, failed = 0, skipped = 0, todo = 0;
 const ran = [];
+function writeCoverage() {
+  if (!plan.coverage) return;
+  const c = plan.coverage;
+  const dirArg = process.argv.find((a) => a.startsWith("--coverage-dir="));
+  if (dirArg) c.dir = dirArg.slice("--coverage-dir=".length);
+  if (c.kind === "missing") {
+    console.log(" MISSING DEPENDENCY  Cannot find dependency '@vitest/coverage-v8'");
+    process.exit(1);
+  }
+  mkdirSync(c.dir, { recursive: true });
+  if (c.kind === "lcov") {
+    writeFileSync(c.dir + "/lcov.info", readFileSync(c.source, "utf8"));
+  } else {
+    const src = JSON.parse(readFileSync(c.source, "utf8"));
+    const wanted = new Set();
+    for (const f of plan.files) for (const p of src.by?.[relative(c.pkgDir, f)] ?? []) wanted.add(p);
+    const outJson = {};
+    for (const p of wanted) {
+      const o = JSON.parse(JSON.stringify(src.files[p]));
+      for (const name of ran) {
+        const fr = src.fragments?.[name]?.[p];
+        if (!fr) continue;
+        for (const [k, n] of Object.entries(fr.s ?? {})) o.s[k] += n;
+        for (const [k, n] of Object.entries(fr.f ?? {})) o.f[k] += n;
+        for (const [k, arr] of Object.entries(fr.b ?? {})) arr.forEach((n, i) => (o.b[k][i] += n));
+      }
+      o.path = c.pkgDir + "/" + p;
+      // vitest's v8 provider marks its objects with meta (the fixture's were dropped): the parser reads it as v8
+      if (!o.meta && src.provider !== "istanbul") o.meta = {};
+      outJson[o.path] = o;
+    }
+    writeFileSync(c.dir + "/coverage-final.json", JSON.stringify(outJson));
+  }
+}
+
 for (const file of plan.files) {
   w({ t: "module-start", file });
   if (/\.broken\.(test|spec)\.[cm]?[jt]sx?$/.test(file)) {
@@ -110,6 +145,8 @@ for (const file of plan.files) {
     }
     if (name.includes("[crash]")) {
       process.stderr.write("fake runner: out of memory\n");
+      // as vitest with reportOnFailure: what ran so far is still reported
+      if (plan.coverage?.kind !== "missing") writeCoverage();
       process.exit(7);
     }
     const slow = /\[slow:(\d+)\]/.exec(name);
@@ -132,35 +169,7 @@ for (const file of plan.files) {
   }
   w({ t: "module-end", file, state: fileFailed ? "failed" : "passed", cases: 1, failedCases: fileFailed ? 1 : 0, errors: [] });
 }
-if (plan.coverage) {
-  const c = plan.coverage;
-  if (c.kind === "missing") {
-    console.log(" MISSING DEPENDENCY  Cannot find dependency '@vitest/coverage-v8'");
-    process.exit(1);
-  }
-  mkdirSync(c.dir, { recursive: true });
-  if (c.kind === "lcov") {
-    writeFileSync(c.dir + "/lcov.info", readFileSync(c.source, "utf8"));
-  } else {
-    const src = JSON.parse(readFileSync(c.source, "utf8"));
-    const wanted = new Set();
-    for (const f of plan.files) for (const p of src.by?.[relative(c.pkgDir, f)] ?? []) wanted.add(p);
-    const outJson = {};
-    for (const p of wanted) {
-      const o = JSON.parse(JSON.stringify(src.files[p]));
-      for (const name of ran) {
-        const fr = src.fragments?.[name]?.[p];
-        if (!fr) continue;
-        for (const [k, n] of Object.entries(fr.s ?? {})) o.s[k] += n;
-        for (const [k, n] of Object.entries(fr.f ?? {})) o.f[k] += n;
-        for (const [k, arr] of Object.entries(fr.b ?? {})) arr.forEach((n, i) => (o.b[k][i] += n));
-      }
-      o.path = c.pkgDir + "/" + p;
-      outJson[o.path] = o;
-    }
-    writeFileSync(c.dir + "/coverage-final.json", JSON.stringify(outJson));
-  }
-}
+writeCoverage();
 console.log("Tests " + passed + " passed | " + failed + " failed" + (skipped ? " | " + skipped + " skipped" : "") + (todo ? " | " + todo + " todo" : ""));
 process.exitCode = failed ? 1 : 0;
 `;

@@ -87,8 +87,21 @@ describe("both servers answer /api/tests alike (A15)", () => {
       ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["/etc/passwd"] } }), 400],
       ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["packages/shop/src/price.ts"] } }), 400],
       ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", tests: Array(201).fill("x") } }), 400],
-      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop" }, mode: "coverage" }), 400],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/vt" }, mode: "coverage" }), 400],
       ["/api/tests/nope", json({ path: "$P" }), 404],
+      // coverage routes (F11 AC 8, A37)
+      ["/api/tests/coverage/snapshots?path=$P", undefined, 200],
+      [`/api/tests/coverage/snapshots?path=${encodeURIComponent(tmp)}`, undefined, 403],
+      ["/api/tests/coverage?path=$P&file=packages%2Fshop%2Fsrc%2Fprice.ts", undefined, 404],
+      ["/api/tests/coverage?path=$P&file=..%2Fx.ts", undefined, 400],
+      ["/api/tests/coverage?path=$P&file=%2Fetc%2Fpasswd", undefined, 400],
+      ["/api/tests/coverage/summary?path=$P&snapshot=..%2Fx", undefined, 400],
+      ["/api/tests/coverage/summary?path=$P&snapshot=cov-not-this-root", undefined, 400],
+      ["/api/tests/coverage/files", json({ path: "$P", files: Array(201).fill("a.ts") }), 400],
+      ["/api/tests/coverage/files", json({ path: "$P", files: ["packages/shop/src/price.ts"] }), 200],
+      ["/api/tests/coverage/pin", json({ path: "$P", snapshot: "cov-nope-12345", name: "x" }), 400],
+      ["/api/tests/coverage/delete", { method: "GET" }, 405],
+      ["/api/tests/coverage/snapshots", json({ path: "$P" }), 405],
     ];
     for (const [path, init, status] of cases) {
       const d = await call("desktop", path, init);
@@ -138,5 +151,24 @@ describe("both servers answer /api/tests alike (A15)", () => {
     }
     expect(out.desktop!.length).toBe(7);
     expect(out.vite).toEqual(out.desktop);
+  }, 30000);
+
+  test("a coverage run: the same snapshot numbers and file data in both, kept in each server's data folder", async () => {
+    const got: Record<string, unknown> = {};
+    for (const name of ["desktop", "vite"] as const) {
+      const r = await call(name, "/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["packages/shop/src/price.test.ts"] }, mode: "coverage" }));
+      expect(r.status).toBe(200);
+      const ev = await call(name, `/api/tests/events?id=${r.body.id}&from=0`);
+      const lines = String(ev.body.text ?? JSON.stringify(ev.body)).trim().split("\n").map((l) => JSON.parse(l));
+      const cov = lines.find((l) => l.type === "coverage");
+      expect(cov?.snapshot.scope.label).toBe("from price.test.ts");
+      const fc = await call(name, "/api/tests/coverage?path=$P&file=packages%2Fshop%2Fsrc%2Fprice.ts");
+      expect(fc.status).toBe(200);
+      const pin = await call(name, "/api/tests/coverage/pin", json({ path: "$P", snapshot: cov.snapshot.id, name: "x".repeat(41) }));
+      expect(pin.status).toBe(400);
+      got[name] = { total: cov.snapshot.total, files: cov.snapshot.files, s: (fc.body.data as { s: unknown }).s, stale: fc.body.stale };
+    }
+    expect(got.vite).toEqual(got.desktop);
+    expect(got.desktop).toMatchObject({ files: 1, stale: false, total: { statements: { total: 10, covered: 6 } } });
   }, 30000);
 });

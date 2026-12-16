@@ -95,7 +95,7 @@ export function RunPicker({ variant = "bar" }: { variant?: "bar" | "tab" }) {
 export function ProviderCallout({ c }: { c: Callout }) {
   return (
     <div className="rae-covcallout" data-menu="" tabIndex={-1} role="note" aria-label="Coverage can't run" onContextMenu={(e) => openMenu(e, () => calloutMenu(c))}>
-      <Alert status="warning" title={<>Coverage needs <code>{c.provider}</code>, which isn't installed in <code>{c.package || "the project"}</code>.</>}>
+      <Alert status="warning" title={<>Coverage needs <code>{c.provider}</code>, which isn't installed {c.package ? <>in <code>{c.package}</code></> : "in this project"}.</>}>
         <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <code data-act="cov-install">{c.install}</code>
           <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-copy-command" onClick={() => copyText(c.install, "the command")}>
@@ -157,7 +157,7 @@ export function CoverageBar() {
       {callout ? (
         // the last coverage run couldn't run (F8): said here first, whatever an older run shows
         <span className="rae-covbar__note" role="note" aria-label="Coverage can't run" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => calloutMenu(callout))}>
-          Coverage needs <code>{callout.provider}</code>, which isn't installed in <code>{callout.package}</code>.{" "}
+          Coverage needs <code>{callout.provider}</code>, which isn't installed {callout.package ? <>in <code>{callout.package}</code></> : "in this project"}.{" "}
           {callout.install && (
             <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-bar-copy-command" onClick={() => copyText(callout.install, "the command")}>
               <IconCopy size={12} /> Copy <code>{callout.install}</code>

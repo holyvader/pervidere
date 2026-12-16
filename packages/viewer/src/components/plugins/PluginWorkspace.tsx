@@ -1,13 +1,14 @@
 import { ActionIconButton, Alert, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, Modal, ProgressBar, TagChip } from "@rae/design-system";
-import { IconAttachment, IconAudio, IconBranch, IconChevronLeft, IconChevronRight, IconOpen, IconRescan, IconUser, IconVideo } from "@rae/design-system/icons";
+import { IconAt, IconAttachment, IconAudio, IconBranch, IconChevronLeft, IconChevronRight, IconOpen, IconRescan, IconUser, IconVideo } from "@rae/design-system/icons";
 import type { BranchIssue } from "@rae/schema/plugins";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage, usePlugins } from "../../lib/plugins.ts";
 import { branchIssue, closeTickets, fetchDoc, linkHostsFor, mediaSrcFor, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
-import { renderPluginMarkdown } from "../../lib/pluginMarkdown.ts";
+import { mentionsOfYou, renderPluginMarkdown } from "../../lib/pluginMarkdown.ts";
 import { type Detail, type DetailAttachment, type DetailField, docKey, type DocState, type TabHead, usePluginViews } from "../../lib/pluginViews.ts";
 import { useExplorer } from "../../store.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
+import { mentionCopies, mentionTitle, youSteps } from "./mentionMenu.ts";
 import { FieldsSkeleton, TicketSkeleton } from "./PluginSkeleton.tsx";
 import { STATUS_CHIP_COLOR } from "./toneColor.ts";
 import { hostOf, openInBrowser, relTime } from "../../lib/pluginLinks.ts";
@@ -158,6 +159,24 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
   const kicker = doc?.kicker ?? tab.kicker ?? tab.row;
   const heading = doc?.title ?? tab.title;
   const url = doc?.url ?? tab.url;
+  // mentions of you (Bart 2026-12-16): counted for the header chip, which steps through them
+  const youCount = useMemo(() => (doc && !doc.message ? mentionsOfYou(doc.body ?? "") + doc.sections.reduce((n, s) => n + (s.comments ?? []).reduce((k, c) => k + mentionsOfYou(c.body), 0), 0) : 0), [doc]);
+  const youAt = useRef(-1);
+  const jumpToYou = (step: 1 | -1) => {
+    const all = [...(scroll.current?.querySelectorAll<HTMLElement>(".rae-pmd__mention[data-you]") ?? [])];
+    if (!all.length) return;
+    youAt.current = (youAt.current + step + all.length) % all.length;
+    const el = all[youAt.current]!;
+    el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    el.focus({ preventScroll: true });
+    el.removeAttribute("data-flash");
+    void el.offsetWidth;
+    el.setAttribute("data-flash", "");
+  };
+  const youGroup = () => youSteps(youCount, jumpToYou);
+  useEffect(() => {
+    youAt.current = -1;
+  }, [doc]);
   useEffect(() => {
     const el = sentinel.current;
     const root = scroll.current;
@@ -205,7 +224,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
         </ul>
       )}
       {s.comments?.map((c, i) => (
-        <div key={i} className="rae-pdoc__comment">
+        <div key={i} className="rae-pdoc__comment" data-you={mentionsOfYou(c.body) > 0 || undefined}>
           <h3 className="rae-pdoc__author">
             <IconUser size={13} /> <strong>{c.author}</strong>
             {c.time && (
@@ -213,6 +232,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                 · {relTime(c.time)}
               </span>
             )}
+            {mentionsOfYou(c.body) > 0 && <span className="rae-pdoc__youtag">Mentions you</span>}
           </h3>
           <Markdown text={c.body} links={links} media={media} onPreview={(u, name) => showMedia(previewable.find((a) => a.url === u) ?? { name, url: u, kind: "image" })} />
         </div>
@@ -237,6 +257,8 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
     const row = t.closest<HTMLElement>("[data-row-id]");
     const att = t.closest<HTMLElement>("[data-att]");
     const href = t.closest<HTMLAnchorElement>("a[href]")?.href;
+    const mention = t.closest<HTMLElement>("[data-mention]");
+    const chip = t.closest<HTMLElement>("[data-you-chip]");
     const ticket: MenuEntry[] = groups(
       [
         ...(url ? [{ type: "item" as const, value: "browser", label: `Open in browser`, hint: hostOf(url), onSelect: () => openInBrowser(url) }] : []),
@@ -268,8 +290,13 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
           { type: "item", value: "copy-name", label: "Copy file name", onSelect: () => copyText(a.name, "the name") },
         ], a.name);
     }
+    if (mention) {
+      const text = mention.textContent ?? "";
+      return openMenu(e, groups(sel, youGroup(), mentionCopies(text, copyText), ticket), mentionTitle(text, mention.hasAttribute("data-you")));
+    }
+    if (chip) return openMenu(e, groups(youGroup(), ticket), "Mentions you");
     if (href && /^https?:/.test(href)) return openMenu(e, groups(sel, linkGroup(href)));
-    openMenu(e, groups(sel, ticket), kicker);
+    openMenu(e, groups(sel, youGroup(), ticket), kicker);
   };
   return (
     <div className="rae-pdoc" onContextMenu={onMenu}>
@@ -335,6 +362,11 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                 <FieldRow key={f.label} field={f} onOpen={item.running ? (row) => openTicket(viewKey, { row, title: f.value ?? row }) : undefined} />
               ))}
             </dl>
+          )}
+          {ready && youCount > 0 && (
+            <button type="button" className="rae-pdoc__youchip" data-you-chip="" data-menu="" title={youCount > 1 ? "Go to the next mention of you" : "Go to the mention of you"} onClick={() => jumpToYou(1)}>
+              <IconAt size={12} /> Mentions you · {youCount}
+            </button>
           )}
           </header>
           {ready && <div ref={sentinel} style={{ height: 1 }} />}

@@ -149,3 +149,17 @@
 @keyframes rae-skel-in { from { opacity: 0; } }
 @keyframes rae-skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .rae-skel, .rae-skel__b { animation: none; } }
+
+/* @mentions (Bart 2026-12-16, design D): people in blue pills, you in amber; a "Mentions you · N" chip in the
+   header steps through them, and a comment that mentions you is tinted. Theme keys: issueMention, issueMentionYou. */
+.rae-pdoc__md .rae-pmd__mention { display: inline-flex; align-items: center; padding: 0 6px; border-radius: 6px; background: var(--chakra-colors-issue-mention-subtle, var(--chakra-colors-blue-subtle)); color: var(--chakra-colors-issue-mention-fg, var(--chakra-colors-blue-fg)); font-size: 0.92em; font-weight: 500; line-height: 1.6; white-space: nowrap; vertical-align: baseline; cursor: default; }
+.rae-pdoc__md .rae-pmd__mention[data-you] { background: var(--chakra-colors-issue-you-muted, var(--chakra-colors-yellow-muted)); color: var(--chakra-colors-issue-you-fg, var(--chakra-colors-yellow-fg)); font-weight: 600; }
+.rae-pdoc__md .rae-pmd__mention:focus-visible { outline: 1.5px solid currentColor; outline-offset: 1px; }
+.rae-pdoc__md .rae-pmd__mention[data-flash] { animation: rae-mention-flash var(--rae-dur-panel) var(--rae-ease) 3; }
+@keyframes rae-mention-flash { 50% { box-shadow: 0 0 0 3px var(--chakra-colors-issue-you-muted, var(--chakra-colors-yellow-muted)); } }
+.rae-pdoc__youchip { display: inline-flex; align-items: center; gap: 5px; margin-top: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--chakra-colors-issue-you-muted, var(--chakra-colors-yellow-muted)); background: var(--chakra-colors-issue-you-subtle, var(--chakra-colors-yellow-subtle)); color: var(--chakra-colors-issue-you-fg, var(--chakra-colors-yellow-fg)); font-size: calc(12px * var(--rae-text-scale, 1)); font-weight: 600; cursor: pointer; }
+.rae-pdoc__youchip:hover { background: var(--chakra-colors-issue-you-muted, var(--chakra-colors-yellow-muted)); }
+.rae-pdoc__youchip:focus-visible { outline: 1.5px solid var(--chakra-colors-issue-you-fg, var(--chakra-colors-yellow-fg)); outline-offset: 1px; }
+.rae-pdoc__comment[data-you] { margin-inline: -13px; padding: 8px 12px; border: 1px solid var(--chakra-colors-issue-you-muted, var(--chakra-colors-yellow-muted)); border-radius: 8px; background: var(--chakra-colors-issue-you-subtle, var(--chakra-colors-yellow-subtle)); }
+.rae-pdoc__youtag { display: inline-flex; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: var(--chakra-colors-issue-you-muted, var(--chakra-colors-yellow-muted)); color: var(--chakra-colors-issue-you-fg, var(--chakra-colors-yellow-fg)); font-size: 0.78em; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .rae-pdoc__md .rae-pmd__mention[data-flash] { animation: none; } }

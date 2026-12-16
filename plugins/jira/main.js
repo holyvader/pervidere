@@ -505,6 +505,15 @@ function textOf(n, d) {
   return kids.map((k) => textOf(k, d + 1)).join(kids.every((k) => isObj(k) && INLINE.has(k.type)) ? "" : " ");
 }
 const mention = (a) => "@" + String(a.text || "someone").replace(/^@+/, "");
+/**
+ * A mention as the app's mention link (Bart 2026-12-16: mentions are highlighted): `mention:you` when it
+ * names your account, `mention:<accountId>` for someone else; a mention without a usable id stays text.
+ */
+function mentionLink(a) {
+  const id = typeof a.id === "string" ? a.id : "";
+  if (me && id === me.accountId) return `[${esc(mention(a))}](mention:you)`;
+  return /^[A-Za-z0-9:_.-]{1,128}$/.test(id) && id !== "you" ? `[${esc(mention(a))}](mention:${id})` : esc(mention(a));
+}
 function dateOf(ts) {
   const t = new Date(Number(ts));
   return Number.isNaN(t.getTime()) ? "" : t.toISOString().slice(0, 10);
@@ -542,7 +551,7 @@ function inline(nodes, d) {
     if (d > MAX_DEPTH) out += esc(textOf(n, 0));
     else if (n.type === "text") out += marked(typeof n.text === "string" ? n.text : "", list(n.marks));
     else if (n.type === "hardBreak") out += "\\\n";
-    else if (n.type === "mention") out += esc(mention(a));
+    else if (n.type === "mention") out += mentionLink(a);
     else if (n.type === "emoji") out += esc(a.text || a.shortName || "");
     else if (n.type === "inlineCard") out += link("", a.url);
     else if (n.type === "date") out += dateOf(a.timestamp);
@@ -741,7 +750,9 @@ async function open(key) {
   await readSite();
   if (!site) return { title: key, kicker: key, message: connect() };
   const at = site;
-  const [r, c] = await Promise.all([get(`/rest/api/3/issue/${key}?fields=${ISSUE_FIELDS}`), get(`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=30`)]);
+  // who you are, so mentions of you stand out (a ticket can open before the list has loaded)
+  const [r, c, mine] = await Promise.all([get(`/rest/api/3/issue/${key}?fields=${ISSUE_FIELDS}`), get(`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=30`), me ? null : get("/rest/api/3/myself")]);
+  if (!me && site === at && ok2xx(mine) && typeof mine.body.accountId === "string") me = { accountId: mine.body.accountId, displayName: mine.body.displayName };
   const m = messageOf(r, key);
   if (m) return { title: key, kicker: key, message: m };
   const f = r.body.fields || {};
@@ -836,7 +847,7 @@ rae.commands.register("thread", async (arg) => {
     i.description = ok2xx(r) && isObj(r.body.fields) ? markdownOf(r.body.fields.description, i.key) : "";
     if (ok2xx(r) && isObj(r.body.fields) && typeof r.body.fields.summary === "string") i.summary = r.body.fields.summary;
   }
-  const prompt = `Work on ${i.key}: ${i.summary}\n${i.url}\n\n${(i.description || "").slice(0, 3000)}`;
+  const prompt = `Work on ${i.key}: ${i.summary}\n${i.url}\n\n${plainMentions(i.description || "").slice(0, 3000)}`;
   try {
     await rae.threads.start({ title: cut(`${i.key} ${i.summary}`, 120), prompt });
   } catch (e) {
@@ -865,3 +876,8 @@ rae.views.onOpen(VIEW, (row) => open(row));
   values = clean(isObj(saved) && typeof saved.status === "string" && saved.status.startsWith("ps:") ? picked(saved) : saved);
   await refresh(true);
 })();
+
+/** Markdown with the app's mention links back to plain `@Name` (a Claude thread's prompt has no use for them). */
+function plainMentions(s) {
+  return String(s).replace(/\[(@[^\]\n]*)\]\(mention:[A-Za-z0-9:_.-]+\)/g, "$1");
+}

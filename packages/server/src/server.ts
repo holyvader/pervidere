@@ -34,7 +34,7 @@ import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
-import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsRequest } from "@rae/scanner/tests";
+import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@rae/scanner/tests";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
 import { webUrl } from "@rae/schema/plugins";
 
@@ -706,6 +706,10 @@ async function api(req: Request, url: URL): Promise<Response> {
       req.signal.addEventListener("abort", () => stop?.());
       return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
     }
+    const sub = path.slice("/api/tests".length);
+    // 404 / 405 / 415 before the body is read (A15 order, code review S11)
+    const gate = testsGate(sub, req.method, req.headers.get("content-type") ?? "");
+    if (gate) return json(gate.body, gate.status);
     let body: unknown;
     if (req.method === "POST") {
       const text = await readCapped(req, TESTS_BODY_MAX);
@@ -716,7 +720,8 @@ async function api(req: Request, url: URL): Promise<Response> {
         body = undefined;
       }
     }
-    const r = await testsRequest(path.slice("/api/tests".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, ctx);
+    // an exception answers 500 with its message, as the Vite plugin's guarded() does (A15)
+    const r = await testsRequest(sub, req.method, url.searchParams, req.headers.get("content-type") ?? "", body, ctx).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
     return json(r.body, r.status);
   }
 

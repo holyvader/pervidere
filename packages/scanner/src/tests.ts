@@ -14,7 +14,7 @@ export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
 /*
  * /api/tests: what both servers answer (vite-plugin-snapshots.ts and packages/server), so they
  * can't drift. Gates in order (A15): (trusted origin: the server, before this) · method 405 ·
- * JSON 415 · body 413 (the server, TESTS_BODY_MAX) · a project open in the app 403 · relative paths
+ * JSON 415 (testsGate, which the servers call before reading a body) · body 413 (the server, TESTS_BODY_MAX) · a project open in the app 403 · relative paths
  * with no `..` 400 · inside the project 400 · a test file discovery found / a known test id 400 ·
  * at most 200 files and 200 ids 400. Nothing here takes a command, a flag or an absolute path from
  * the page: the argv is built from detection (testsDetect.ts) and the run engine (testsRun.ts).
@@ -220,20 +220,32 @@ function rootOf(p: unknown, ctx: TestsContext): string | Answer {
   return ctx.knownRoot(root) ? root : fail(403, NOT_OPEN);
 }
 
+const GET_ROUTES = new Set(["", "/", "/state"]);
+const POST_ROUTES = new Set(["/run", "/stop", "/dismiss", "/clear"]);
+/**
+ * The gates before the body (A15 order: 404 · 405 · 415, then the server's 413): both servers call
+ * this before they read a POST body (code review S11), and testsRequest starts with it too.
+ */
+export function testsGate(sub: string, method: string | undefined, contentType: string): Answer | undefined {
+  if (GET_ROUTES.has(sub)) return method !== "GET" ? fail(405, "GET only") : undefined;
+  if (!POST_ROUTES.has(sub)) return fail(404, "not found");
+  if (method !== "POST") return fail(405, "POST only");
+  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  return undefined;
+}
+
 /** /api/tests and its sub-routes but /events. `sub` is the part after /api/tests; `body` parsed JSON (undefined: didn't parse). */
 export async function testsRequest(sub: string, method: string | undefined, params: URLSearchParams, contentType: string, body: unknown, ctx: TestsContext): Promise<Answer> {
   const env = ctx.env ?? process.env;
-  if (sub === "" || sub === "/" || sub === "/state") {
-    if (method !== "GET") return fail(405, "GET only");
+  const gate = testsGate(sub, method, contentType);
+  if (gate) return gate;
+  if (GET_ROUTES.has(sub)) {
     const root = rootOf(params.get("path"), ctx);
     if (typeof root !== "string") return root;
     if (sub === "/state") return { status: 200, body: stateOf(root) satisfies TestsState };
     const k = !params.has("refresh") && known.get(root);
     return { status: 200, body: (k || (await testsInfo(root, env))).info };
   }
-  if (sub !== "/run" && sub !== "/stop" && sub !== "/dismiss" && sub !== "/clear") return fail(404, "not found");
-  if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
   if (!isObj(body)) return fail(400, "Invalid JSON body");
   const root = rootOf(body.path, ctx);
   if (typeof root !== "string") return root;

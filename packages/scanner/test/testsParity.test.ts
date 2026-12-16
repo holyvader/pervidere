@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type ChildProcess, spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,8 @@ const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-parity-")));
 const projects = { desktop: join(tmp, "proj-d"), vite: join(tmp, "proj-v") };
 const procs: ChildProcess[] = [];
 const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
+/** A project the app had open whose folder is gone: reading its tests throws (the 500 row). */
+const gone = join(tmp, "gone");
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
@@ -32,9 +34,10 @@ function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
 beforeAll(async () => {
   for (const [name, dir] of Object.entries(projects)) {
     cpSync(join(repoRoot, "packages/fixtures/tests-app"), dir, { recursive: true });
+    symlinkSync("/etc", join(dir, "packages/shop/src/out"));
     const snaps = join(tmp, `snap-${name}`);
     mkdirSync(snaps);
-    writeFileSync(join(snaps, "index.json"), JSON.stringify([{ kind: "full", rootDir: dir, file: "x.json", project: "tests-app" }]));
+    writeFileSync(join(snaps, "index.json"), JSON.stringify([{ kind: "full", rootDir: dir, file: "x.json", project: "tests-app" }, { kind: "full", rootDir: gone, file: "y.json", project: "gone" }]));
   }
   const env = { ...process.env, RAE_FAKE_TESTS: "1", RAE_THREADS_DIR: join(tmp, "threads") };
   const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
@@ -96,6 +99,31 @@ describe("both servers answer /api/tests alike (A15)", () => {
     }
     const events = await Promise.all((["desktop", "vite"] as const).map((n) => call(n, "/api/tests/events?id=trun-nope&from=0")));
     for (const e of events) expect(e.body).toEqual({ type: "missing" });
+  }, 30000);
+
+  test("trust, a symlink out, the gate order before the body cap, an exception (code review S10, S11, S3)", async () => {
+    const big = "a".repeat(70 * 1024);
+    const raw = (method: string, type: string, headers: Record<string, string> = {}): RequestInit => ({ method, headers: { "Content-Type": type, ...headers }, body: big });
+    const cases: [string, RequestInit | undefined, number, boolean][] = [
+      // spec AC 9 (S10): an untrusted origin, a cross-site fetch, a symlink inside the root that points out
+      ["/api/tests?path=$P", { headers: { Origin: "http://evil.example" } }, 403, false],
+      ["/api/tests?path=$P", { headers: { "sec-fetch-site": "cross-site" } }, 403, false],
+      ["/api/tests/run", json({ path: "$P", scope: { package: "packages/shop", files: ["packages/shop/src/out/passwd"] } }), 400, true],
+      // A15 order (S11): 405, then 415, then 413
+      ["/api/tests/state", raw("POST", "application/json"), 405, true],
+      ["/api/tests/run", raw("POST", "text/plain"), 415, true],
+      ["/api/tests/nope", raw("POST", "application/json"), 404, true],
+      ["/api/tests/run", raw("POST", "application/json"), 413, false],
+      // S3: an exception answers 500 on both (the Vite route is guarded)
+      [`/api/tests?path=${encodeURIComponent(gone)}`, undefined, 500, true],
+    ];
+    for (const [path, init, status, sameBody] of cases) {
+      const d = await call("desktop", path, init);
+      const v = await call("vite", path, init);
+      expect([path, d.status]).toEqual([path, status]);
+      expect([path, v.status]).toEqual([path, status]);
+      if (sameBody) expect([path, v.body]).toEqual([path, d.body]);
+    }
   }, 30000);
 
   test("a run and its events, the same in both", async () => {

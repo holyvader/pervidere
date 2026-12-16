@@ -7,7 +7,7 @@ import { codeRequest } from "../scanner/src/codeNav.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
 import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
-import { followTestRun, TESTS_BODY_MAX, testsEvents, testsRequest } from "../scanner/src/tests.ts";
+import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
@@ -493,42 +493,49 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       });
 
       // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the app's server
-      server.middlewares.use("/api/tests", async (req, res) => {
-        const url = new URL(req.url ?? "/", "http://localhost");
-        const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d) };
-        if (url.pathname === "/events") {
-          if (req.method !== "GET") return json(res, 405, { error: "GET only" });
-          const at = testsEvents(url.searchParams, ctx);
-          res.statusCode = 200;
-          res.setHeader("Content-Type", "application/x-ndjson");
-          res.setHeader("Cache-Control", "no-store");
-          if ("missing" in at) return res.end(JSON.stringify({ type: "missing" }) + "\n");
-          const stop = followTestRun(at.id, at.from, (e) => {
-            if (res.writableEnded) return;
-            res.write(JSON.stringify(e) + "\n");
-            if (e.type === "exit") res.end();
-          });
-          if (!stop) return res.end(JSON.stringify({ type: "missing" }) + "\n");
-          req.on("close", stop);
-          return;
-        }
-        let body: unknown;
-        if (req.method === "POST") {
-          let text: string;
-          try {
-            text = await readBody(req, TESTS_BODY_MAX);
-          } catch (e) {
-            return json(res, (e as Error).message === TOO_LARGE ? 413 : 400, { error: (e as Error).message });
+      server.middlewares.use(
+        "/api/tests",
+        guarded(async (req, res) => {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d) };
+          if (url.pathname === "/events") {
+            if (req.method !== "GET") return json(res, 405, { error: "GET only" });
+            const at = testsEvents(url.searchParams, ctx);
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/x-ndjson");
+            res.setHeader("Cache-Control", "no-store");
+            if ("missing" in at) return res.end(JSON.stringify({ type: "missing" }) + "\n");
+            const stop = followTestRun(at.id, at.from, (e) => {
+              if (res.writableEnded) return;
+              res.write(JSON.stringify(e) + "\n");
+              if (e.type === "exit") res.end();
+            });
+            if (!stop) return res.end(JSON.stringify({ type: "missing" }) + "\n");
+            req.on("close", stop);
+            return;
           }
-          try {
-            body = JSON.parse(text);
-          } catch {
-            body = undefined;
+          const sub = url.pathname === "/" ? "" : url.pathname;
+          // 404 / 405 / 415 before the body is read (A15 order, code review S11)
+          const gate = testsGate(sub, req.method, req.headers["content-type"] ?? "");
+          if (gate) return json(res, gate.status, gate.body);
+          let body: unknown;
+          if (req.method === "POST") {
+            let text: string;
+            try {
+              text = await readBody(req, TESTS_BODY_MAX);
+            } catch (e) {
+              return json(res, (e as Error).message === TOO_LARGE ? 413 : 400, { error: (e as Error).message });
+            }
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = undefined;
+            }
           }
-        }
-        const r = await testsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, req.headers["content-type"] ?? "", body, ctx);
-        return json(res, r.status, r.body);
-      });
+          const r = await testsRequest(sub, req.method, url.searchParams, req.headers["content-type"] ?? "", body, ctx);
+          return json(res, r.status, r.body);
+        }),
+      );
 
       // The live preview's debugger (scanner/src/debugger): POST {op, …} commands, GET /events → DebugEvents (NDJSON)
       server.middlewares.use("/api/debug", async (req, res) => {

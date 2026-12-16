@@ -16,10 +16,17 @@ import {
   IconTag,
   IconUser,
 } from "@rae/design-system/icons";
-import type { GitRequest } from "@rae/schema";
+import type { GitCommitFile, GitRefBranch, GitRequest } from "@rae/schema";
+import { IconStar } from "@rae/design-system/icons";
+import { openPlainFile } from "../../lib/codeEditor.ts";
+import { branchBase, requestOf } from "../../lib/gitCompare.ts";
+import { isAway } from "../../lib/workspace.ts";
+import { openView } from "../../lib/projects.ts";
+import { elementMenu } from "../menus/elementMenu.tsx";
+import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 import { keyHint } from "../../lib/keymap.ts";
-import { clearFilter, clearFilters, fetchRepo, goToCommit, recheckTools, refresh, setFilters, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
-import { commitOf, compareTwo, compareWithWorktree, selectionEnds, showBranchChanges, showCommitChanges, showRangeChanges, showRequestChanges } from "../../lib/gitLogActions.ts";
+import { clearFilter, clearFilters, fetchRepo, goToCommit, recheckTools, refresh, setFilters, showHistory, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
+import { commitOf, compareTwo, compareWithCurrent, compareWithWorktree, selectionEnds, showBranchChanges, showCommitChanges, showRangeChanges, showRequestChanges } from "../../lib/gitLogActions.ts";
 import { commitLink, filterChips, pillRef, type RefPill, shortSha } from "../../lib/gitLogModel.ts";
 import { ROOT_REASON } from "../../lib/gitCompare.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
@@ -301,4 +308,208 @@ export function shaLinkMenu(sha: string): MenuEntry[] {
   return groups([item("go", "Go to", () => void goToCommit(sha), { icon: <IconCommit size={I} /> })], [item("copy-hash", "Copy hash", () => copyText(sha, "the hash"), { icon: <IconCopy size={I} /> })]);
 }
 
-export { pathCopySubmenu, plural };
+// ── the Commit pane ─────────────────────────────────────────────────────────────────────────────
+
+/** The commit pane's header: on a text selection Copy · Find in files · Ask Claude; else Copy ▸ · Ask Claude. */
+export function commitHeaderMenu(sha: string, target: EventTarget | null): MenuEntry[] {
+  const sel = selectionGroup(selectedTextAt(target));
+  if (sel.length) return sel;
+  const s = useGitLog.getState();
+  const d = s.details[sha];
+  const c = d && "commit" in d ? d.commit : undefined;
+  return groups(
+    [
+      copyMenu([
+        item("copy:hash", "Hash", () => copyText(sha, "the hash")),
+        ...(c
+          ? [
+              item("copy:subject", "Subject", () => copyText(c.subject, "the subject")),
+              item("copy:message", "Message", () => copyText([c.subject, c.body].filter(Boolean).join("\n\n"), "the message")),
+              item("copy:author", "Author", () => copyText(`${c.author} <${c.email}>`, "the author")),
+            ]
+          : []),
+      ]),
+    ],
+    [item("ask", "Ask Claude about this commit", () => askClaudeAbout(commitQuote(sha)), { icon: <IconAgent size={I} /> })],
+  );
+}
+
+/** The multi-selection summary: Show changes a..b · Compare the two │ Copy ▸ Full hashes. */
+export function multiSummaryMenu(shas: readonly string[]): MenuEntry[] {
+  const { order, newest, oldest } = selectionEnds(shas);
+  const rootOldest = !!oldest && oldest.parents.length === 0;
+  return groups(
+    [
+      item("range", newest && oldest ? `Show changes ${shortSha(oldest.sha)}^..${shortSha(newest)} in All changes` : "Show changes in All changes", later(() => showRangeChanges(shas)), rootOldest ? { disabled: true, hint: ROOT_REASON } : {}),
+      item("compare-two", "Compare the two", later(() => compareTwo(shas))),
+    ],
+    [copyMenu([item("copy:full", "Full hashes", () => copyText(order.join("\n"), `${order.length} hashes`))])],
+  );
+}
+
+export interface FileRowActions {
+  sha: string;
+  showDiff: () => void;
+  /** The file is an element of the open snapshot (its id), else a plain path. */
+  elementId?: string;
+}
+
+/** A commit's file row: the shared element menu for elements, else the path menu (design §7, A12). */
+export function commitFileMenu(f: GitCommitFile, a: FileRowActions): MenuEntry[] {
+  const own: MenuEntry[] = [
+    item("show-diff", "Show diff", a.showDiff, { icon: <IconDiff size={I} />, hint: "⏎" }),
+    item("history", "Show history of this file", () => showHistory(f.from && f.status === "renamed" ? f.path : f.path), { icon: <IconHistory size={I} /> }),
+    item("in-all-changes", "Show in All changes", later(() => showCommitChanges(a.sha, f.path)), { disabled: !commitOf(a.sha)?.parents.length, ...(commitOf(a.sha)?.parents.length ? {} : { hint: ROOT_REASON }) }),
+  ];
+  if (a.elementId && !f.outside) return elementMenu(a.elementId, { own });
+  const root = useGitLog.getState().dir;
+  return groups(
+    [own[0]!, ...(f.status !== "deleted" && !f.outside ? [item("open-current", "Open the current file in Code", () => openPlainFile(f.path))] : []), own[1]!, own[2]!],
+    [
+      withPathAtCommit(pathCopySubmenu(f.path, { root }), a.sha, f.path),
+      ...(f.outside ? [] : revealEntries(f.path, root)),
+    ],
+    [item("ask", "Ask Claude about this change", () => askClaudeAbout(`${f.path} (${f.status}${f.from ? ` from ${f.from}` : ""}) in ${commitQuote(a.sha)}`), { icon: <IconAgent size={I} /> })],
+  );
+}
+
+function withPathAtCommit(m: MenuEntry, sha: string, path: string): MenuEntry {
+  if (m.type !== "submenu") return m;
+  return { ...m, entries: [...m.entries, item("copy:at", "Path at commit", () => copyText(`${shortSha(sha)}:${path}`, "the path at the commit"))] };
+}
+
+/** A folder row of the files tree: Expand all · Collapse all · Show history of this folder │ Copy path. */
+export function commitFolderMenu(path: string, t: { expandAll: () => void; collapseAll: () => void }): MenuEntry[] {
+  return groups(
+    [item("expand", "Expand all", t.expandAll), item("collapse", "Collapse all", t.collapseAll), item("history", "Show history of this folder", () => showHistory(path, { folder: true }), { icon: <IconHistory size={I} /> })],
+    [item("copy-path", "Copy path", () => copyText(path, "the path"), { icon: <IconCopy size={I} /> })],
+  );
+}
+
+/** "Outside this project": Expand · Collapse │ Copy paths. */
+export function outsideGroupMenu(paths: readonly string[], t: { open: boolean; toggle: () => void }): MenuEntry[] {
+  return groups([item("expand", "Expand", t.toggle, { disabled: t.open }), item("collapse", "Collapse", t.toggle, { disabled: !t.open })], [item("copy-paths", "Copy paths", () => copyText(paths.join("\n"), `${paths.length} paths`), { icon: <IconCopy size={I} /> })]);
+}
+
+/** A diff row in the Commit pane: Copy line · Copy path:line │ Open the current file in Code · Show every line. */
+export function diffRowMenu(row: HTMLElement, path: string, target: EventTarget | null): MenuEntry[] {
+  const b = Number(row.dataset.b) || undefined;
+  const a = Number(row.dataset.a) || undefined;
+  const line = b ?? a;
+  const text = row.querySelector(".rae-cdiff__code")?.textContent ?? "";
+  const fold = row.closest("section[data-path]")?.querySelector<HTMLButtonElement>(".rae-cdiff__fold button");
+  return groups(
+    selectionGroup(selectedTextAt(target)),
+    [item("copy-line", "Copy line", () => copyText(text, "the line"), { icon: <IconCopy size={I} /> }), ...(line ? [item("copy-pl", b ? "Copy path:line" : "Copy path:line (before)", () => copyText(`${path}:${line}`, "path and line"))] : [])],
+    [item("open-current", "Open the current file in Code", () => openPlainFile(path)), ...(fold ? [item("whole", "Show every line", () => fold.click())] : [])],
+  );
+}
+
+// ── branches (the Branches pane's rows, "In N branches" chips) ─────────────────────────────────
+
+/** A branch by its short name (local first, else remote). */
+export function branchByName(name: string): GitRefBranch | undefined {
+  const refs = useGitLog.getState().refs;
+  return refs?.local.find((b) => b.name === name) ?? refs?.remote.find((b) => b.name === name);
+}
+
+export interface BranchMenuParts {
+  /** The pane's favourites toggle. */
+  favourite?: { on: boolean; toggle: () => void };
+  /** Go to where it branched / its merge (the flow, A20). */
+  flow?: { fork?: string; merge?: string };
+}
+
+/** A branch row's menu (design §7); also the "In N branches" chips'. */
+export function branchMenu(b: GitRefBranch, parts: BranchMenuParts = {}): MenuEntry[] {
+  const s = useGitLog.getState();
+  const refs = s.refs;
+  const ref = b.remote ? `refs/remotes/${b.name}` : `refs/heads/${b.name}`;
+  const base = refs ? branchBase(refs, requestOf(b, s.requests?.requests)) : undefined;
+  const isBase = !!base && (base === b.name || base === `origin/${b.name}`);
+  const current = refs?.repo?.branch;
+  const req = requestOf(b, s.requests?.requests);
+  const dirty = !!refs?.repo?.dirty;
+  const what: MenuEntry[] = isBase
+    ? []
+    : b.current && dirty
+      ? [
+          item("what-changed", `What changed on this branch (vs ${base}): its commits`, later(() => showBranchChanges(b, false)), { icon: <IconDiff size={I} /> }),
+          item("what-changed-wt", "…including uncommitted changes", later(() => showBranchChanges(b, true))),
+        ]
+      : [item("what-changed", `What changed on this branch (vs ${base})`, later(() => showBranchChanges(b)), { icon: <IconDiff size={I} />, hint: "⏎" })];
+  const nav: MenuEntry[] = [
+    item("history", "Show history", () => setFilters({ refs: [ref] }), { icon: <IconHistory size={I} />, hint: "Space" }),
+    ...what,
+    ...(req ? [item("pr-changes", `Show ${requestNumber(req)}'s changes`, later(() => showRequestChanges(req)), { icon: <IconPullRequest size={I} /> })] : []),
+    ...(current && !b.current ? [item("compare-current", `Compare with current (${current})`, later(() => compareWithCurrent(b.name)))] : []),
+    item("compare-worktree", "Compare with the working tree", later(() => compareWithWorktree(b.name))),
+    ...(parts.flow?.fork ? [item("go-fork", "Go to where it branched", () => void goToCommit(parts.flow!.fork!))] : []),
+    ...(parts.flow?.merge ? [item("go-merge", "Go to its merge", () => void goToCommit(parts.flow!.merge!))] : []),
+    item("newest", "Show the newest commit", () => void goToCommit(b.sha), { icon: <IconCommit size={I} /> }),
+    item("snapshot", "Open this branch's snapshot", later(() => openBranchSnapshot(b.name))),
+  ];
+  const own: MenuEntry[] = parts.favourite ? [item("favourite", parts.favourite.on ? "Remove from favourites" : "Add to favourites", parts.favourite.toggle, { icon: <IconStar size={I} /> })] : [];
+  const copy = copyMenu([
+    item("copy:name", "Name", () => copyText(b.name, "the name")),
+    item("copy:tip", "Tip hash", () => copyText(b.sha, "the hash")),
+    ...(b.upstream ? [item("copy:upstream", "Upstream name", () => copyText(b.upstream!, "the upstream name"))] : []),
+  ]);
+  const ask = item("ask", "Ask Claude about this branch", () => askClaudeAbout(`the git branch ${b.name} (tip ${b.sha.slice(0, 12)}${b.upstream ? `, upstream ${b.upstream}` : ""}${base && !isBase ? `, base ${base}` : ""})`), { icon: <IconAgent size={I} /> });
+  const writes: MenuEntry[] =
+    panelHooks.newBranch && !isAwayNow()
+      ? [
+          { type: "label", label: "Git actions" },
+          ...(!b.remote && panelHooks.switchTo ? [item("switch", "Switch to this branch…", later(() => panelHooks.switchTo!(b.name)), { disabled: !!b.current, ...(b.current ? { hint: "checked out" } : {}) })] : []),
+          item("new-branch", "New branch from here…", later(() => panelHooks.newBranch!(b.sha, `${b.name} (${shortSha(b.sha)})`)), { icon: <IconBranch size={I} /> }),
+        ]
+      : [];
+  return groups(nav, own, [copy], req ? requestChipMenu(req).filter((e) => e.type === "item" && e.value === "open-host") : [], [ask], writes);
+}
+
+/** A tag row: Show history up to this tag · Compare with current │ Copy ▸ (Name · Commit hash) │ Git actions. */
+export function tagMenu(t: { name: string; sha: string }): MenuEntry[] {
+  const current = useGitLog.getState().refs?.repo?.branch;
+  return groups(
+    [item("history", "Show history up to this tag", () => setFilters({ refs: [`refs/tags/${t.name}`] }), { icon: <IconTag size={I} /> }), item("compare-current", current ? `Compare with current (${current})` : "Compare with current", later(() => compareWithCurrent(t.name)))],
+    [copyMenu([item("copy:name", "Name", () => copyText(t.name, "the name")), item("copy:hash", "Commit hash", () => copyText(t.sha, "the hash"))])],
+    panelHooks.newBranch && !isAwayNow() ? [{ type: "label", label: "Git actions" }, item("new-branch", "New branch from here…", later(() => panelHooks.newBranch!(t.sha, `${t.name} (${shortSha(t.sha)})`)), { icon: <IconBranch size={I} /> })] : [],
+  );
+}
+
+/** The HEAD row: Show history of HEAD │ Copy ▸ (Branch name · Hash). */
+export function headRowMenu(): MenuEntry[] {
+  const refs = useGitLog.getState().refs;
+  const head = refs?.head;
+  return groups(
+    [item("history", "Show history of HEAD", () => setFilters({ refs: ["HEAD"] }), { icon: <IconHistory size={I} /> }), item("all", "Show all history", () => setFilters({ refs: [] }))],
+    head ? [copyMenu([...(head.branch ? [item("copy:branch", "Branch name", () => copyText(head.branch!, "the branch name"))] : []), item("copy:hash", "Hash", () => copyText(head.sha, "the hash"))])] : [],
+  );
+}
+
+/** A group header: Expand all · Collapse all · Show all history. */
+export function groupMenu(t: { expandAll: () => void; collapseAll: () => void }): MenuEntry[] {
+  return [item("expand", "Expand all", t.expandAll), item("collapse", "Collapse all", t.collapseAll), item("all", "Show all history", () => setFilters({ refs: [] }))];
+}
+/** A "Show all N" row: Show all │ Collapse the group. */
+export function showAllRowMenu(t: { showAll: () => void; collapse: () => void }): MenuEntry[] {
+  return groups([item("show-all", "Show all", t.showAll)], [item("collapse", "Collapse the group", t.collapse)]);
+}
+/** The Branches pane's empty area / no match: Refresh · Fetch · Clear the filter. */
+export function branchesEmptyMenu(clear?: () => void): MenuEntry[] {
+  const repo = useGitLog.getState().refs?.repo;
+  return [item("refresh", "Refresh", () => void refresh("button"), { icon: <IconRescan size={I} /> }), item("fetch", "Fetch", () => void fetchRepo(), { icon: <IconDownload size={I} />, disabled: !repo?.remote }), item("clear-filter", "Clear the filter", () => clear?.(), { disabled: !clear })];
+}
+
+const isAwayNow = () => {
+  const snap = useExplorer.getState().snapshot;
+  return !!snap && isAway(snap);
+};
+
+/** The top bar's "view a branch" (a read-only workspace of that branch's newest commit). */
+function openBranchSnapshot(name: string) {
+  const dir = useGitLog.getState().dir;
+  if (dir) void openView(dir, { kind: "branch", branch: name });
+}
+
+export { plural };

@@ -4,6 +4,7 @@ import { fetchBranchFlow, fetchGitCommit, fetchGitLocate, fetchGitLog, fetchGitR
 import { EMPTY_GRAPH, extendGraph, dotRows, type GraphRow, type GraphState } from "./gitGraph.ts";
 import { CALM, filtersToParams, type GitLogFilters, hidesGraph, LOADED_MAX, NO_FILTERS, PAGE_SIZE, rangeBetween, throttleWait } from "./gitLogModel.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { showPanel } from "./panel.ts";
 
 /*
  * The Git panel's state (components/gitlog/): the project's repository — refs, the log's loaded
@@ -145,14 +146,15 @@ export async function refresh(reason: string = "button"): Promise<void> {
     else set({ status: { text: `Couldn't update: ${(e as Error).message}`, tone: "error", retry: "refresh" } });
     return;
   }
-  if (mine !== seq) return;
+  if (get().dir !== dir) return;
   if (!refs.repo) return void set({ phase: refs.error ? (/git isn't installed/.test(refs.error) ? "nogit" : "error") : "norepo", error: refs.error, refs, status: undefined });
   if (refs.error && /no commit yet/.test(refs.error)) return void set({ phase: "nocommit", refs, status: undefined });
   const moved = refs.fingerprint !== get().fingerprint || !get().commits.length;
   set({ refs });
   if (!get().tools || reason === "button") void loadTools(reason === "button");
   if (Date.now() - lastRequests > CALM.requestsEveryMs || reason === "button" || reason === "fetch" || reason === "open") void loadRequests();
-  if (moved) await loadLog({ keep: true, background: !first });
+  if (moved && mine === seq) await loadLog({ keep: true, background: !first });
+  else if (moved && first) return; // a filter change's own read is under way: it sets the phase
   if (mine === seq) set({ ...(first ? { phase: get().phase === "loading" ? "ready" : get().phase } : {}), status: get().status?.text === "Updating…" ? undefined : get().status });
 }
 
@@ -305,6 +307,20 @@ export function clearFilter(key: string) {
   if (key === "datePreset") return setFilters({ datePreset: undefined, since: undefined, until: undefined });
   setFilters({ [key]: undefined } as Partial<GitLogFilters>);
 }
+/**
+ * "Show history" of a project file or folder (F10): the Git tab with the Path filter on it (a file
+ * follows renames); the filters from before come back when its chip is cleared (F10.6).
+ */
+export function showHistory(path: string, opts: { folder?: boolean; dir?: string } = {}) {
+  const dir = opts.dir ?? get().dir;
+  if (dir && get().dir !== dir) openGitLog(dir);
+  const f = get().filters;
+  const before = get().before ?? (f.file ? undefined : f);
+  set({ before, branchRow: undefined });
+  setFilters({ refs: [], author: undefined, grep: undefined, datePreset: undefined, since: undefined, until: undefined, file: path.replace(/\/$/, ""), follow: !opts.folder });
+  showPanel("git");
+}
+
 export const graphHidden = () => hidesGraph(get().filters) || get().filtered;
 
 // ── selection and details ────────────────────────────────────────────────────────────────────────

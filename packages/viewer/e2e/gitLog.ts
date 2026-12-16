@@ -66,7 +66,11 @@ page.on("console", (m) => {
   else errors.push(m.text());
 });
 const requests: string[] = [];
-page.on("request", (r) => requests.push(`${r.method()} ${r.url().replace(url, "/")}`));
+const scans: { diff?: Record<string, unknown> }[] = [];
+page.on("request", (r) => {
+  requests.push(`${r.method()} ${r.url().replace(url, "/")}`);
+  if (r.method() === "POST" && /\/api\/scan\b/.test(r.url())) scans.push(JSON.parse(r.postData() ?? "{}"));
+});
 let failures = 0;
 const fail = (msg: string) => {
   failures++;
@@ -111,7 +115,7 @@ try {
 
   // ── F4 the log ──
   const all = gitIn("rev-list", "--all").split("\n");
-  const shown = await page.evaluate(() => (window as any).__raeGitLog.getState().commits.map((c: any) => c.sha));
+  const shown: string[] = await page.evaluate(() => (window as any).__raeGitLog.getState().commits.map((c: any) => c.sha));
   check(shown.length === all.length && new Set(shown).size === all.length && all.every((s) => shown.includes(s)), `F4.1 every commit once (${shown.length} of ${all.length})`);
   check((await row(fx.shas.M1!).locator('.rae-gitlog__pill[data-kind="tag"]', { hasText: "v1.0" }).count()) === 1, "F4.1 M1 carries the v1.0 tag pill");
   const mainPill = row(fx.shas.I!).locator('.rae-gitlog__pill[data-kind="head"]');
@@ -206,6 +210,97 @@ try {
   await page.locator(".rae-gitlog__grid").focus();
   await page.keyboard.press("Shift+F10");
   check(has(await menuItems(), /^Show details/), "A12 ⇧F10 in the grid opens the selected row's menu");
+
+  // ── F7 the Commit pane ──
+  const pane = page.locator(".rae-gitlog__details");
+  const pick = async (sha: string) => {
+    const r = row(sha);
+    if (!(await r.count())) await page.locator(".rae-gitlog__grid").evaluate((el, i) => (el.scrollTop = Math.max(0, i * 26 - 100)), shown.indexOf(sha));
+    await r.click();
+    await page.locator(`.rae-gitlog__dhead[data-commit="${sha}"]`).waitFor({ timeout: 10000 });
+  };
+  await pick(fx.shas.D!);
+  let text = await pane.innerText();
+  check(text.includes("Validate the login form") && text.includes("Bob Builder") && text.includes(fx.shas.D!), "F7.1 D's subject, author and full hash");
+  check((await pane.locator(`[data-parent="${fx.shas.C}"]`).count()) === 1, "F7.1 the parent link to C");
+  const inBranches = (await pane.locator("[data-in-branches]").innerText()).replace(/\s+/g, " ");
+  check(/In \d+ branches/.test(inBranches) && inBranches.includes("main") && inBranches.includes("feat/login"), `F7.1 ${inBranches}`);
+  const gitFiles = gitIn("show", "--format=", "--name-only", fx.shas.D!).split("\n").filter(Boolean).sort();
+  await page.getByRole("radio", { name: "Flat" }).click().catch(async () => page.getByText("Flat", { exact: true }).click());
+  const paneFiles = (await pane.locator("[data-file]").evaluateAll((els) => els.map((e) => e.getAttribute("data-file")!))).sort();
+  check(JSON.stringify(paneFiles) === JSON.stringify(gitFiles), `F7.2 the files equal git show (${paneFiles.join(", ")})`);
+  await pane.locator("[data-file]").first().click();
+  await pane.locator(".rae-gitlog__diff tr[data-type]").first().waitFor({ timeout: 10000 });
+  check((await pane.locator('.rae-gitlog__diff tr[data-type="add"]').count()) > 0, "F7.3 a file's diff shows its added lines");
+  await pane.locator('.rae-gitlog__diff tr[data-type]').first().click({ button: "right" });
+  check(has(await menuItems(), /^Copy line/), "F7.12 the diff row's menu");
+  await pane.locator("[data-file]").first().click({ button: "right" });
+  items = await menuItems();
+  check(has(items, /^Show diff/) && has(items, /^Show history of this file/) && has(items, /^Show in All changes/), "F7.12 the file row's menu");
+  await pane.locator(`[data-parent="${fx.shas.C}"]`).click({ button: "right" });
+  check(has(await menuItems(), /^Go to/), "F7.12 the parent link's menu");
+  await pane.locator(".rae-gitlog__dsubject").click({ button: "right" });
+  check(has(await menuItems(), /^Ask Claude about this commit/), "F7.12 the header's menu");
+  await pane.locator("[data-branch-chip]").first().click({ button: "right" });
+  check(has(await menuItems(), /^Show history/), "A12 the In N branches chip's menu");
+  await pane.locator(`[data-parent="${fx.shas.C}"]`).click();
+  await page.waitForTimeout(300);
+  check((await gl<string[]>("s.selected")).join() === fx.shas.C, "F7.9 a parent link selects it in the log");
+  // the rename, the binary file, the root commit
+  await pick(fx.shas.E!);
+  check((await pane.innerText()).includes("old-name.ts → "), "F7.4 the rename reads old → new");
+  await pick(fx.shas.BIN!);
+  await pane.locator('[data-file="assets/logo.png"]').click();
+  await pane.getByText("Not a text file").first().waitFor({ timeout: 10000 });
+  ok("F7.5 the binary file: Not a text file");
+  await pick(fx.shas.A!);
+  check(await pane.locator('[data-action="all-changes"]').isDisabled(), "F8.4 the root commit can't be shown in All changes");
+  // the merge: against the first parent, then parent 2
+  await pick(fx.shas.M1!);
+  check((await pane.locator("[data-merge-head]").innerText()).includes("Changes against the first parent (what the merge brought in)"), "F7.6 the merge's first-parent label");
+  const p1Files = await pane.locator("[data-file]").count();
+  await pane.getByText("Parent 2", { exact: true }).click();
+  await page.waitForFunction(() => /parent 2/.test(document.querySelector("[data-merge-head]")?.textContent ?? ""), null, { timeout: 10000 });
+  ok(`F7.6 parent 2 switch (${p1Files} files against parent 1, ${await pane.locator("[data-file]").count()} against parent 2)`);
+  // several selected: a summary, no /commit request
+  await pick(fx.shas.H!);
+  const nCommit = count(/\/api\/git\/commit\?/);
+  await row(shown[shown.indexOf(fx.shas.H!) + 2]!).click({ modifiers: ["Shift"] });
+  await page.waitForTimeout(400);
+  check((await pane.innerText()).includes("3 commits selected") && count(/\/api\/git\/commit\?/) === nCommit, "F7.8 three selected: the summary, no /commit request");
+  await pane.locator("[data-multi]").click({ button: "right" });
+  check(has(await menuItems(), /^Compare the two/), "A12 the multi-selection summary's menu");
+
+  // ── F8 Show in All changes ──
+  const sel = await gl<string[]>("s.selected");
+  const order = shown.filter((s: string) => sel.includes(s));
+  await pane.getByRole("button", { name: /^Show changes .* in All changes/ }).click();
+  await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
+  let last = scans.at(-1)?.diff;
+  check(last?.base === `${order.at(-1)}~1` && last?.head === order[0] && last?.against === "base", `F8.5 the range sends base oldest~1, head newest (${JSON.stringify(last)})`);
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await pick(fx.shas.D!);
+  await pane.locator('[data-action="all-changes"]').click();
+  const dialog = page.getByRole("dialog").first();
+  await dialog.waitFor({ timeout: 10000 });
+  last = scans.at(-1)?.diff;
+  check(last?.base === `${fx.shas.D}~1` && last?.head === fx.shas.D && last?.against === "base", "F8.2 the commit's request");
+  check((await dialog.innerText()).includes(`${fx.shas.D!.slice(0, 7)} Validate the login form`), "F8.1 the dialog is titled with D's short sha and subject");
+  await page.waitForFunction((files) => files.every((f: string) => document.querySelector("[role=dialog]")?.textContent?.includes(f.split("/").pop()!)), gitFiles, { timeout: 90000 }).then(
+    () => ok("F8.1 the dialog lists D's files"),
+    () => fail("F8.1 the dialog lists D's files"),
+  );
+  check((await store<string>("s.snapshot?.rootDir")) === fx.root, "F8.1 the main window's project is unchanged");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await pane.locator('[data-action="worktree"]').click();
+  await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
+  last = scans.at(-1)?.diff;
+  check(last?.base === fx.shas.D && last?.worktree === true && last?.against === "base", "F8.10 Compare with working tree");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  check(gitIn("status", "--porcelain=v2") === "" && gitIn("rev-parse", "HEAD") === fx.shas.I && gitIn("for-each-ref", "refs/rae/") === "", "F8.11 the fixture is unchanged (status, HEAD, no refs/rae)");
 
   // F4.8 the uncommitted row (after an edit; the Changes poll sees it on focus)
   const readme = join(fx.root, "README.md");

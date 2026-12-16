@@ -176,3 +176,62 @@ describe("ref pills and request chips", () => {
     expect(labels(requestChipMenu({ ...r, provider: "gitlab", url: undefined }))[0]).toBe("Show the merge request's changes");
   });
 });
+
+describe("the Commit pane's menus (F7.12)", () => {
+  test("header without a selection: Copy ▸ · Ask Claude", async () => {
+    const { commitHeaderMenu, multiSummaryMenu, commitFileMenu, commitFolderMenu, outsideGroupMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");
+    const m = commitHeaderMenu(S("c"), null);
+    expect(labels(m)).toEqual(["Copy", "|", "Ask Claude about this commit"]);
+    expect(labels(multiSummaryMenu([S("c"), S("b")]))).toEqual([`Show changes ${"b".repeat(7)}^..${"c".repeat(7)} in All changes`, "Compare the two", "|", "Copy"]);
+    const file = commitFileMenu({ path: "README.md", status: "modified", additions: 1, deletions: 0 }, { sha: S("c"), showDiff: () => {} });
+    expect(labels(file)).toEqual(["Show diff", "Open the current file in Code", "Show history of this file", "Show in All changes", "|", "Copy", "|", "Ask Claude about this change"]);
+    const copy = find(file, "copy");
+    expect(copy?.type === "submenu" && labels(copy.entries)).toContain("Path at commit");
+    const root = commitFileMenu({ path: "a.ts", status: "added", additions: 1, deletions: 0 }, { sha: S("a"), showDiff: () => {} });
+    expect(off(find(root, "in-all-changes"))).toBe(true);
+    const gone = commitFileMenu({ path: "x.txt", status: "deleted", additions: 0, deletions: 1 }, { sha: S("c"), showDiff: () => {} });
+    expect(find(gone, "open-current")).toBeUndefined();
+    expect(labels(commitFolderMenu("src", { expandAll: () => {}, collapseAll: () => {} }))).toEqual(["Expand all", "Collapse all", "Show history of this folder", "|", "Copy path"]);
+    expect(labels(outsideGroupMenu(["../a"], { open: true, toggle: () => {} }))).toEqual(["Expand", "Collapse", "|", "Copy paths"]);
+  });
+});
+
+describe("branch rows (F6.10)", () => {
+  test("a feature branch: navigate · favourites · copy · Ask Claude", async () => {
+    const { branchMenu, tagMenu, headRowMenu, groupMenu, showAllRowMenu, branchesEmptyMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");
+    const feat = refs.local[1]!;
+    const m = branchMenu(feat, { favourite: { on: false, toggle: () => {} }, flow: { fork: S("a") } });
+    expect(labels(m)).toEqual([
+      "Show history",
+      "What changed on this branch (vs main)",
+      "Compare with current (main)",
+      "Compare with the working tree",
+      "Go to where it branched",
+      "Show the newest commit",
+      "Open this branch's snapshot",
+      "|",
+      "Add to favourites",
+      "|",
+      "Copy",
+      "|",
+      "Ask Claude about this branch",
+    ]);
+    // the base branch has no "what changed"; the current one no "compare with current"
+    const main = labels(branchMenu(refs.local[0]!));
+    expect(main.some((l) => l.startsWith("What changed"))).toBe(false);
+    expect(main.some((l) => l.startsWith("Compare with current"))).toBe(false);
+    expect(labels(tagMenu({ name: "v1.0", sha: S("d") }))).toEqual(["Show history up to this tag", "Compare with current (main)", "|", "Copy"]);
+    expect(labels(headRowMenu())).toEqual(["Show history of HEAD", "Show all history", "|", "Copy"]);
+    expect(labels(groupMenu({ expandAll: () => {}, collapseAll: () => {} }))).toEqual(["Expand all", "Collapse all", "Show all history"]);
+    expect(labels(showAllRowMenu({ showAll: () => {}, collapse: () => {} }))).toEqual(["Show all", "|", "Collapse the group"]);
+    expect(labels(branchesEmptyMenu())).toEqual(["Refresh", "Fetch", "Clear the filter"]);
+  });
+  test("a linked request adds Show #12's changes and Open on the host (A9)", async () => {
+    const { branchMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");
+    useGitLog.setState({ requests: { source: "gh", requests: [{ number: 12, provider: "github", ref: "refs/pull/12/head", sha: S("9"), headBranch: "feat", url: "https://github.com/acme/demo/pull/12", state: "open" }] } });
+    const l = labels(branchMenu(refs.local[1]!));
+    expect(l).toContain("Show #12's changes");
+    expect(l).toContain("Open #12 on GitHub");
+    useGitLog.setState({ requests: undefined });
+  });
+});

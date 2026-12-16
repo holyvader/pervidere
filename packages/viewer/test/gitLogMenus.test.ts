@@ -78,8 +78,12 @@ describe("panel, header and chips", () => {
   test("host chip, test chip, large repo hint", () => {
     expect(labels(hostChipMenu("gh isn't installed"))).toEqual(["Check the CLIs again", "|", "Copy the reason"]);
     expect(labels(hostChipMenu(undefined))).toEqual(["Check the CLIs again"]);
+    // one Copy ▸, in the header's order, with what Test data means first (test report m10)
     const t = testChipMenu();
-    expect(labels(t).slice(0, 3)).toEqual(["Copy", "|", "Refresh"]);
+    expect(labels(t)).toEqual(["Refresh", "Fetch", "|", "Copy", "|", "Ask Claude about this repository's history"]);
+    expect(labels(t).filter((l) => l === "Copy")).toHaveLength(1);
+    const tc = find(t, "copy");
+    expect(tc?.type === "submenu" && labels(tc.entries)).toEqual(["What Test data means", "Repository path", "Remote URL"]);
     // no two entries share a value (React keys)
     const values = t.filter((e) => "value" in e).map((e) => (e as { value: string }).value);
     expect(new Set(values).size).toBe(values.length);
@@ -143,16 +147,23 @@ describe("commit row", () => {
     expect(p?.type === "submenu" && labels(p.entries)).toEqual([`${"c".repeat(7)} On main`, `${"b".repeat(7)} On feat`]);
   });
   test("two selected: single-commit entries disabled, the range ones on (F4.9)", () => {
-    const m = commitMenu([S("c"), S("b")]);
+    const m = commitMenu([S("d"), S("b")]);
     expect(off(find(m, "parents"))).toBe(true);
     expect(off(find(m, "details"))).toBe(true);
     expect(off(find(m, "range"))).toBe(false);
-    expect(labels(m)).toContain(`Show changes ${"b".repeat(7)}^..${"c".repeat(7)}`);
+    expect(labels(m)).toContain(`Show changes ${"b".repeat(7)}^..${"d".repeat(7)}`);
     expect(labels(m)).toContain("Compare the two");
     const copy = find(m, "copy");
     expect(copy?.type === "submenu" && labels(copy.entries)).toEqual(["Full hashes"]);
     // a range down to the root: disabled with the reason
     expect(off(find(commitMenu([S("c"), S("a")]), "range"))).toBe(true);
+  });
+  test("two commits not on one line: the range says it's the newer's changes since they split (test report m6)", () => {
+    // c (main) and b (feat) are siblings: b isn't an ancestor of c
+    const m = commitMenu([S("c"), S("b")]);
+    expect(labels(m)).toContain(`Show changes on ${"c".repeat(7)} since it split from ${"b".repeat(7)}`);
+    expect(labels(m).some((l) => l.includes("^.."))).toBe(false);
+    expect(off(find(m, "range"))).toBe(false);
   });
   test("branches containing it come from the details (max 10)", () => {
     useGitLog.setState({ details: { [S("c")]: { files: [], branches: ["main", "origin/main"] } } });
@@ -185,7 +196,8 @@ describe("the Commit pane's menus (F7.12)", () => {
     const { commitHeaderMenu, multiSummaryMenu, commitFileMenu, commitFolderMenu, outsideGroupMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");
     const m = commitHeaderMenu(S("c"), null);
     expect(labels(m)).toEqual(["Copy", "|", "Ask Claude about this commit"]);
-    expect(labels(multiSummaryMenu([S("c"), S("b")]))).toEqual([`Show changes ${"b".repeat(7)}^..${"c".repeat(7)} in All changes`, "Compare the two", "|", "Copy"]);
+    expect(labels(multiSummaryMenu([S("d"), S("b")]))).toEqual([`Show changes ${"b".repeat(7)}^..${"d".repeat(7)} in All changes`, "Compare the two", "|", "Copy"]);
+    expect(labels(multiSummaryMenu([S("c"), S("b")]))[0]).toBe(`Show changes on ${"c".repeat(7)} since it split from ${"b".repeat(7)} in All changes`);
     const file = commitFileMenu({ path: "README.md", status: "modified", additions: 1, deletions: 0 }, { sha: S("c"), showDiff: () => {} });
     expect(labels(file)).toEqual(["Show diff", "Open the current file in Code", "Show history of this file", "Show in All changes", "|", "Copy", "|", "Ask Claude about this change"]);
     const copy = find(file, "copy");

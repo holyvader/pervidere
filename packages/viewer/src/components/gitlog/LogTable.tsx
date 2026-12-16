@@ -4,7 +4,7 @@ import type { GitCommit, GitRequest } from "@rae/schema";
 import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import { LANE_PITCH } from "../../lib/gitGraph.ts";
-import { clearFilter, clearFilters, goToCommit, loadMore, markUserInput, moveCursor, select, useGitLog } from "../../lib/gitLog.ts";
+import { clearFilter, clearFilters, goToCommit, loadMore, loadToEnd, markUserInput, moveCursor, select, useGitLog } from "../../lib/gitLog.ts";
 import { fullDate, hasFilters, inLogOrder, LOADED_MAX, PREFETCH_ROWS, shortDate, shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
@@ -131,13 +131,14 @@ export function LogTable() {
     if (e.key === "End") {
       handled();
       step(s.commits.length, e.shiftKey);
-      // End keeps loading pages to the cap (F4.3)
-      void (async () => {
-        for (let k = 0; k < 400 && useGitLog.getState().more && useGitLog.getState().commits.length < LOADED_MAX; k++) {
-          await loadMore();
-          step(useGitLog.getState().commits.length, e.shiftKey);
-        }
-      })();
+      // End keeps loading pages to the cap (F4.3), awaiting each one; the cursor follows the new last
+      // row while it stays on the last one (an arrow key or a click meanwhile ends the loop)
+      let last = useGitLog.getState().cursor;
+      void loadToEnd(() => {
+        if (useGitLog.getState().cursor !== last) return false;
+        step(useGitLog.getState().commits.length, e.shiftKey);
+        last = useGitLog.getState().cursor;
+      });
       return;
     }
     if (e.key === "ArrowRight" && !mod && s.cursor) return handled(), void jumpTo(s.commits[s.index.get(s.cursor) ?? -1]?.parents[0]);

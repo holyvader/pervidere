@@ -22,12 +22,18 @@
 .rae-gitlog__body[data-stacked] .rae-gitlog__mid { flex-direction: column; }
 .rae-gitlog__mid { flex: 1; min-width: 0; display: flex; min-height: 0; }
 .rae-gitlog__log { flex: 1; min-width: 380px; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.rae-gitlog__body[data-stacked] .rae-gitlog__log { min-width: 0; }
+.rae-gitlog__body[data-stacked] .rae-gitlog__log { min-width: 0; min-height: 160px; }
+/* D3 for a short panel (test report M2): narrow and short folds the Commit pane to its strip at the
+   right (the log takes the width); short folds the filters into "Filters ▾" */
+.rae-gitlog__body[data-layout="folded"] .rae-gitlog__log { min-width: 0; }
+.rae-gitlog__body[data-short] .rae-gitlog__wide { display: none; }
+.rae-gitlog__body[data-short] .rae-gitlog__narrow { display: inline; }
+.rae-gitlog__strip[data-openable] { cursor: pointer; }
 .rae-gitlog__strip { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
 .rae-gitlog__strip-sha { writing-mode: vertical-rl; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); margin-top: 6px; }
 .rae-gitlog__hsash { height: 6px; margin: -3px 0; position: relative; z-index: 2; cursor: row-resize; flex-shrink: 0; }
 .rae-gitlog__hsash:hover, .rae-gitlog__hsash[data-dragging] { background: var(--chakra-colors-selection-solid); opacity: 0.6; }
-.rae-gitlog__below { flex-shrink: 0; min-height: 140px; border-top: 1px solid var(--chakra-colors-border); overflow: auto; display: flex; flex-direction: column; }
+.rae-gitlog__below { flex-shrink: 1; min-height: 140px; border-top: 1px solid var(--chakra-colors-border); overflow: auto; display: flex; flex-direction: column; }
 
 /* states */
 .rae-gitlog__state { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
@@ -149,6 +155,7 @@
 .rae-gitlog__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
 .rae-gitlog__link:hover { text-decoration-color: currentColor; }
 .rae-gitlog__link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.rae-gitlog__unrelated { color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-diff-changed-subtle); padding: 4px 8px; border-radius: 4px; line-height: 1.4; }
 .rae-gitlog__dactions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
 .rae-gitlog__files { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .rae-gitlog__fhead { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; }

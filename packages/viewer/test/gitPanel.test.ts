@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { RECOVERY } from "../src/components/errors/recovery.ts";
-import { hostChip } from "../src/components/gitlog/gitLogView.ts";
+import { hostChip, paneLayout } from "../src/components/gitlog/gitLogView.ts";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { keyHint } from "../src/lib/keymap.ts";
 import { hidePanel, isMaximized, showPanel, toggleGitPanel, usePanel } from "../src/lib/panel.ts";
@@ -73,5 +73,16 @@ describe("host chip (design §3)", () => {
     expect(hostChip(refs("github"), tools({ installed: true, authed: false, error: "gh isn't logged in" }), undefined)).toMatchObject({ label: "git only", tip: "gh isn't logged in" });
     expect(hostChip(refs("github"), tools(ok), { requests: [], source: "git", fallback: "gh: error connecting to api.github.com" })?.tip).toBe("Couldn't ask GitHub: gh: error connecting to api.github.com");
     expect(hostChip(refs(undefined), tools(ok), undefined)).toBeUndefined();
+  });
+});
+
+describe("the panes' layout by the panel's size (D3, test report M2)", () => {
+  test("wide: beside; narrow and tall: stacked; narrow and short (the docked default, 680×191): folded, filters folded", () => {
+    expect(paneLayout(1400, 800)).toEqual({ layout: "side", short: false });
+    expect(paneLayout(1400, 200)).toEqual({ layout: "side", short: true });
+    expect(paneLayout(680, 600)).toEqual({ layout: "stacked", short: false });
+    expect(paneLayout(680, 191)).toEqual({ layout: "folded", short: true });
+    expect(paneLayout(899, 419).layout).toBe("folded");
+    expect(paneLayout(899, 420).layout).toBe("stacked");
   });
 });

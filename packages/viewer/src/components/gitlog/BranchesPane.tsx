@@ -51,7 +51,13 @@ export function BranchesPane({ width }: { width: number }) {
           collapsed: !open,
           width: PANEL_STRIP,
           strip: (
-            <div className="rae-gitlog__strip" data-branches-strip="" onContextMenu={(e) => openMenu(e, stripMenu({ open: () => openAt(), reset: () => (setW(DEFAULT_W), openAt()) }))}>
+            <div
+              className="rae-gitlog__strip"
+              data-branches-strip=""
+              data-openable={forced ? undefined : ""}
+              // the whole strip opens the pane, as a tool window's stripe does (test report m7)
+              onClick={(e) => !forced && !(e.target as HTMLElement).closest("button") && openAt()}
+              onContextMenu={(e) => openMenu(e, stripMenu({ open: () => openAt(), reset: () => (setW(DEFAULT_W), openAt()) }))}>
               <ActionIconButton label="Open the Branches pane" icon={<IconChevronRight />} size="2xs" color="fg.subtle" data-menu="" disabled={forced} onClick={() => openAt()} />
               <ActionIconButton label="HEAD" icon={<IconGitGraph />} size="2xs" color="fg.subtle" disabled={forced} onClick={() => openAt("head")} />
               <ActionIconButton label="Favorites" icon={<IconStar />} size="2xs" color="fg.subtle" disabled={forced} onClick={() => openAt("favourites")} />

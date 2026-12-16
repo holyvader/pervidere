@@ -14,7 +14,7 @@ import { LogTable } from "./LogTable.tsx";
 import { LogFilters } from "./LogFilters.tsx";
 import { GitWriteDialogs } from "./GitWriteDialogs.tsx";
 import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
-import { GIT_LOG_KEYS, hostChip, usePanelDir } from "./gitLogView.ts";
+import { GIT_LOG_KEYS, hostChip, paneLayout, usePanelDir } from "./gitLogView.ts";
 import { StatusKeys, StatusSlot } from "../StatusBar.tsx";
 import "./gitlog.css";
 
@@ -250,22 +250,25 @@ function Header({ away }: { away: boolean }) {
 
 function Panes() {
   const body = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(1200);
+  const [size, setSize] = useState({ width: 1200, height: 800 });
   useEffect(() => {
     const el = body.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e!.contentRect.width)));
+    const ro = new ResizeObserver(([e]) => setSize({ width: Math.round(e!.contentRect.width), height: Math.round(e!.contentRect.height) }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const stacked = width < 900;
+  const { width } = size;
+  // D3 by width and height (test report M2): a short docked panel folds the Commit pane, never stacks it
+  const { layout, short } = paneLayout(size.width, size.height);
+  const stacked = layout === "stacked";
   useEffect(() => {
     panelHooks.focusDetails = () => body.current?.querySelector<HTMLElement>(".rae-gitlog__details")?.focus();
     return () => void (panelHooks.focusDetails = undefined);
   }, []);
   usePanel((s) => s.maximized);
   return (
-    <div ref={body} className="rae-gitlog__body" data-stacked={stacked || undefined}>
+    <div ref={body} className="rae-gitlog__body" data-stacked={stacked || undefined} data-layout={layout} data-short={short || undefined}>
       <BranchesPane width={width} />
       <div className="rae-gitlog__mid">
         <div className="rae-gitlog__log">
@@ -274,7 +277,7 @@ function Panes() {
           <NoticeRow />
           <LogTable />
         </div>
-        <CommitPane stacked={stacked} width={width} />
+        <CommitPane stacked={stacked} folded={layout === "folded"} width={width} />
       </div>
     </div>
   );

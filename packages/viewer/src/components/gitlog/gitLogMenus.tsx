@@ -26,7 +26,7 @@ import { elementMenu } from "../menus/elementMenu.tsx";
 import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 import { keyHint } from "../../lib/keymap.ts";
 import { clearFilter, clearFilters, fetchRepo, goToCommit, recheckTools, refresh, setFilters, showHistory, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
-import { commitOf, compareTwo, compareWithCurrent, compareWithWorktree, selectionEnds, showBranchChanges, showCommitChanges, showRangeChanges, showRequestChanges } from "../../lib/gitLogActions.ts";
+import { commitOf, compareTwo, compareWithCurrent, compareWithWorktree, rangeAction, selectionEnds, showBranchChanges, showCommitChanges, showRangeChanges, showRequestChanges } from "../../lib/gitLogActions.ts";
 import { commitLink, filterChips, pillRef, type RefPill, shortSha } from "../../lib/gitLogModel.ts";
 import { ROOT_REASON } from "../../lib/gitCompare.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
@@ -65,21 +65,18 @@ export function panelTabMenu(t: { shown: boolean; maximized: boolean; show: () =
 }
 
 /** The header strip and the panel's empty places: Refresh · Fetch │ Copy ▸ · Reveal │ Ask Claude. */
-export function headerMenu(): MenuEntry[] {
+/** The panel's own menu (header strip, empty areas). `copyFirst`: the place's own Copy entries, first in the one Copy ▸. */
+export function headerMenu(copyFirst: MenuEntry[] = []): MenuEntry[] {
   const s = useGitLog.getState();
   const repo = s.refs?.repo;
   const fetching = s.status?.text === "Fetching…";
+  const copies = [
+    ...copyFirst,
+    ...(repo ? [item("copy:repo", "Repository path", () => copyText(repo.root, "the repository path")), ...(repo.remote ? [item("copy:remote", "Remote URL", () => copyText(repo.remote!.url, "the remote URL"))] : [])] : []),
+  ];
   return groups(
     [item("refresh", "Refresh", () => void refresh("button"), { icon: <IconRescan size={I} /> }), item("fetch", "Fetch", () => void fetchRepo(), { icon: <IconDownload size={I} />, disabled: !repo?.remote || fetching, ...(repo && !repo.remote ? { hint: "no remote" } : {}) })],
-    repo
-      ? [
-          copyMenu([
-            item("copy:repo", "Repository path", () => copyText(repo.root, "the repository path")),
-            ...(repo.remote ? [item("copy:remote", "Remote URL", () => copyText(repo.remote!.url, "the remote URL"))] : []),
-          ]),
-          ...revealEntries(repo.root, repo.root),
-        ]
-      : [],
+    [...(copies.length ? [copyMenu(copies)] : []), ...(repo ? revealEntries(repo.root, repo.root) : [])],
     repo ? [item("ask", "Ask Claude about this repository's history", () => askClaudeAbout(`the git history of ${repo.remote ? repo.remote.url : repo.root} (branch ${repo.branch ?? "detached"})`), { icon: <IconAgent size={I} /> })] : [],
   );
 }
@@ -90,9 +87,9 @@ export function hostChipMenu(reason: string | undefined): MenuEntry[] {
 }
 
 export const TEST_DATA_TEXT = "Test data: RAE_FAKE_HOST is on. The GitHub and GitLab CLIs are replaced by a fake that answers from a fixture file.";
-/** The "Test data" chip: Copy ▸ What this means │ the header's menu. */
+/** The "Test data" chip: the header's menu, its one Copy ▸ starting with What Test data means (test report m10). */
 export function testChipMenu(): MenuEntry[] {
-  return groups([copyMenu([item("copy:meaning", "What this means", () => copyText(TEST_DATA_TEXT, "what Test data means"))], "Copy", "copy-test")], headerMenu());
+  return headerMenu([item("copy:meaning", "What Test data means", () => copyText(TEST_DATA_TEXT, "what Test data means"))]);
 }
 
 export const LARGE_REPO_COMMAND = "git commit-graph write --reachable";
@@ -228,10 +225,9 @@ export function commitMenu(shas: readonly string[]): MenuEntry[] {
     item("worktree", "Compare with the working tree", later(() => compareWithWorktree(sha)), needOne),
   ];
   if (many) {
-    const { newest, oldest } = selectionEnds(shas);
-    const rootOldest = !!oldest && oldest.parents.length === 0;
+    const range = rangeAction(shas);
     nav.push(
-      item("range", newest && oldest ? `Show changes ${shortSha(oldest.sha)}^..${shortSha(newest)}` : "Show changes of the range", later(() => showRangeChanges(shas)), rootOldest ? { disabled: true, hint: ROOT_REASON } : {}),
+      item("range", range.label, later(() => showRangeChanges(shas)), range.disabled ? { disabled: true, hint: ROOT_REASON } : {}),
       item("compare-two", "Compare the two", later(() => compareTwo(shas))),
     );
   }
@@ -369,11 +365,11 @@ export function commitHeaderMenu(sha: string, target: EventTarget | null): MenuE
 
 /** The multi-selection summary: Show changes a..b · Compare the two │ Copy ▸ Full hashes. */
 export function multiSummaryMenu(shas: readonly string[]): MenuEntry[] {
-  const { order, newest, oldest } = selectionEnds(shas);
-  const rootOldest = !!oldest && oldest.parents.length === 0;
+  const { order } = selectionEnds(shas);
+  const range = rangeAction(shas, " in All changes");
   return groups(
     [
-      item("range", newest && oldest ? `Show changes ${shortSha(oldest.sha)}^..${shortSha(newest)} in All changes` : "Show changes in All changes", later(() => showRangeChanges(shas)), rootOldest ? { disabled: true, hint: ROOT_REASON } : {}),
+      item("range", range.label, later(() => showRangeChanges(shas)), range.disabled ? { disabled: true, hint: ROOT_REASON } : {}),
       item("compare-two", "Compare the two", later(() => compareTwo(shas))),
     ],
     [copyMenu([item("copy:full", "Full hashes", () => copyText(order.join("\n"), `${order.length} hashes`))])],

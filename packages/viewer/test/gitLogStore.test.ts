@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { GitCommit, GitRefs } from "@rae/schema";
-import { cancelRefresh, goTo, loadDetails, loadFlow, loadMore, openGitLog, refresh, requestRefresh, resetGitLog, useGitLog } from "../src/lib/gitLog.ts";
+import { cancelRefresh, goTo, loadDetails, loadFlow, loadMore, loadToEnd, openGitLog, refresh, requestRefresh, resetGitLog, useGitLog } from "../src/lib/gitLog.ts";
 
 /* The Git panel's store against a fake server (code review B3, S1, S3, S4, N10). */
 
@@ -134,6 +134,46 @@ describe("a background refresh keeps what is loaded (code review S1)", () => {
     await loadMore();
     await until(() => !useGitLog.getState().pageLoading && useGitLog.getState().fingerprint === "f2");
     expect(useGitLog.getState().commits.length).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe("End loads to the end (test report M1)", () => {
+  test("a loadMore while a page is being read waits for that page instead of returning at once", async () => {
+    routes.refs = () => ({ body: refsOf("f1") });
+    const log = logOf(() => history(1000), () => "f1");
+    routes.log = async (sp) => (await tick(40), log(sp));
+    openGitLog("/r");
+    await until(() => useGitLog.getState().phase === "ready");
+    expect(useGitLog.getState().commits.length).toBe(200);
+    const first = loadMore(); // the scroll's prefetch
+    await loadMore(); // End's loop: must wait for the page above, not spin
+    expect(useGitLog.getState().commits.length).toBe(400);
+    await first;
+  });
+  test("loadToEnd reads a 20,000-commit history to its end, one request at a time, in pages of 1,000", async () => {
+    routes.refs = () => ({ body: refsOf("f1") });
+    const all = history(20_000);
+    routes.log = logOf(() => all, () => "f1");
+    openGitLog("/r");
+    await until(() => useGitLog.getState().phase === "ready");
+    const before = calls.filter((c) => c.startsWith("log?")).length;
+    let pages = 0;
+    await loadToEnd(() => void pages++);
+    const s = useGitLog.getState();
+    expect(s.commits.length).toBe(20_000);
+    expect(s.more).toBe(false);
+    expect(s.commits.at(-1)!.sha).toBe(S(1));
+    const asked = calls.filter((c) => c.startsWith("log?")).length - before;
+    expect(asked).toBeLessThanOrEqual(21);
+    expect(pages).toBe(asked);
+  });
+  test("loadToEnd stops when onPage says so (the user moved away)", async () => {
+    routes.refs = () => ({ body: refsOf("f1") });
+    routes.log = logOf(() => history(5000), () => "f1");
+    openGitLog("/r");
+    await until(() => useGitLog.getState().phase === "ready");
+    await loadToEnd(() => false);
+    expect(useGitLog.getState().commits.length).toBe(1200);
   });
 });
 

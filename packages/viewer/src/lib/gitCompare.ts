@@ -19,10 +19,57 @@ export function commitRequest(c: { sha: string; parents: readonly string[] }): C
   return { base: `${c.sha}~1`, head: c.sha, against: "base" };
 }
 
-/** The changes of a range of commits, `newest` back to `oldest` inclusive. Undefined when `oldest` is a root. */
-export function rangeRequest(newest: string, oldest: { sha: string; parents: readonly string[] }): CompareRequest | undefined {
+/**
+ * Whether `older` is an ancestor of `newer`, from the loaded log (newest first, topological order:
+ * every commit between the two is loaded when both are). Undefined when the walk leaves the loaded
+ * list (a log read under author / text / path filters has gaps).
+ */
+export function isAncestorIn(commits: readonly { sha: string; parents: readonly string[] }[], index: ReadonlyMap<string, number>, older: string, newer: string): boolean | undefined {
+  if (older === newer) return true;
+  const stop = index.get(older);
+  const from = index.get(newer);
+  if (stop === undefined || from === undefined) return undefined;
+  if (from > stop) return false;
+  const seen = new Set<string>([newer]);
+  const todo = [newer];
+  let gap = false;
+  while (todo.length) {
+    const c = commits[index.get(todo.pop()!)!];
+    for (const p of c?.parents ?? []) {
+      if (p === older) return true;
+      if (seen.has(p)) continue;
+      seen.add(p);
+      const i = index.get(p);
+      if (i === undefined) gap = true;
+      // below `older` in topological order: not a descendant of it, so no way to it from there
+      else if (i < stop) todo.push(p);
+    }
+  }
+  return gap ? undefined : false;
+}
+
+/**
+ * The changes of a range of commits, `newest` back to `oldest` inclusive: `oldest~1..newest`.
+ * Undefined when `oldest` is a root. Two commits not on one line (`related` false: `oldest` isn't
+ * an ancestor of `newest`, test report m6) have no such range — `oldest~1..newest` would show
+ * `newest`'s line against a commit off it and silently drop `oldest`'s own changes. They get the
+ * merge-base form instead, the one "what changed on this branch" uses: `newest`'s changes since the
+ * two split (`git diff oldest...newest`), said so in the label and the summary's note.
+ */
+export function rangeRequest(newest: string, oldest: { sha: string; parents: readonly string[] }, related?: boolean): CompareRequest | undefined {
+  if (related === false) return { base: oldest.sha, head: newest, against: "merge-base" };
   if (!oldest.parents.length) return undefined;
   return { base: `${oldest.sha}~1`, head: newest, against: "base" };
+}
+
+/** The range action's words: `a^..b`, or for two commits not on one line, b's changes since they split (m6). */
+export function rangeText(newest: string, oldest: string, related?: boolean): string {
+  return related === false ? `Show changes on ${short(newest)} since it split from ${short(oldest)}` : `Show changes ${short(oldest)}^..${short(newest)}`;
+}
+
+/** The multi-selection summary's note for two commits not on one line (m6). */
+export function unrelatedNote(newest: string, oldest: string): string {
+  return `${short(oldest)} isn't an ancestor of ${short(newest)}: the changes shown are ${short(newest)}'s since the two split, without ${short(oldest)}'s own. Compare the two shows every difference between them.`;
 }
 
 /** "Compare the two": the newer against the older. */
@@ -82,6 +129,6 @@ export function commitLabel(sha: string, subject?: string) {
  * "From 1a2b3c4 to 9f8e7d6": the diff `oldest^..newest` takes in every commit between them, other
  * lanes' too, so the selection's row count would mislabel it (code review N6).
  */
-export function rangeLabel(newest: string, oldest: string) {
-  return `From ${short(oldest)} to ${short(newest)}`;
+export function rangeLabel(newest: string, oldest: string, related?: boolean) {
+  return related === false ? `${short(newest)} since it split from ${short(oldest)}` : `From ${short(oldest)} to ${short(newest)}`;
 }

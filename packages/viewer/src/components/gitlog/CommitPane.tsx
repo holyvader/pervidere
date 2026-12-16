@@ -1,11 +1,11 @@
 import { Alert, Button, PANEL_STRIP, Panel, SegmentedControl, Tooltip, ActionIconButton } from "@rae/design-system";
 import { IconChevronLeft, IconChevronRight, IconCopy } from "@rae/design-system/icons";
 import type { GitCommitDetails, GitRequest } from "@rae/schema";
-import { Fragment, type MouseEvent, useEffect, useMemo, useRef } from "react";
+import { Fragment, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { goToCommit, hostAsks, loadCommitRequests, loadDetails, retryCommitRequests, showAgainst, useGitLog } from "../../lib/gitLog.ts";
-import { commitOf, compareWithWorktree, selectionEnds, showCommitChanges, showRangeChanges, showRequestChanges, compareTwo } from "../../lib/gitLogActions.ts";
+import { commitOf, compareWithWorktree, rangeAction, selectionEnds, showCommitChanges, showRangeChanges, showRequestChanges, compareTwo } from "../../lib/gitLogActions.ts";
 import { fullDate, shortSha } from "../../lib/gitLogModel.ts";
-import { ROOT_REASON } from "../../lib/gitCompare.ts";
+import { ROOT_REASON, unrelatedNote } from "../../lib/gitCompare.ts";
 import { linkSegments, requestRefs, requestUrl } from "../../lib/gitRequestLinks.ts";
 import { openRequestPage } from "../../lib/openPage.ts";
 import { usePersistentState } from "../../lib/settings.ts";
@@ -26,9 +26,15 @@ import { RefChips, RequestChip } from "./RefChips.tsx";
 
 const DEFAULT_W = 380;
 
-export function CommitPane({ stacked, width }: { stacked: boolean; width: number }) {
+export function CommitPane({ stacked, folded = false, width }: { stacked: boolean; folded?: boolean; width: number }) {
   const [w, setW] = usePersistentState("rae.gitLog.detailsWidth", DEFAULT_W);
-  const [open, setOpen] = usePersistentState("rae.gitLog.detailsOpen", true);
+  const [openSetting, setOpenSetting] = usePersistentState("rae.gitLog.detailsOpen", true);
+  // folded (a short, narrow panel: D3, test report M2): the strip until opened, for the session only
+  const [fold, setFold] = useState({ folded, open: false });
+  // folded again later: the strip again (derived from the prop while rendering, not in an effect)
+  if (fold.folded !== folded) setFold({ folded, open: false });
+  const open = folded ? fold.open : openSetting;
+  const setOpen = folded ? (o: boolean) => setFold({ folded: true, open: o }) : setOpenSetting;
   const [h, setH] = usePersistentState("rae.gitLog.detailsHeight", 0.45);
   const shown = useGitLog((s) => s.shown);
   const max = Math.max(280, Math.round(width * 0.5));
@@ -80,7 +86,14 @@ export function CommitPane({ stacked, width }: { stacked: boolean; width: number
         collapse={{
           collapsed: !open,
           strip: (
-            <div className="rae-gitlog__strip" onContextMenu={(e) => openMenu(e, stripMenu({ open: () => setOpen(true), reset: () => (setW(DEFAULT_W), setOpen(true)) }))}>
+            <div
+              className="rae-gitlog__strip"
+              data-commit-strip=""
+              data-openable=""
+              // the whole strip opens the pane, as a tool window's stripe does (test report m7)
+              onClick={(e) => !(e.target as HTMLElement).closest("button") && setOpen(true)}
+              onContextMenu={(e) => openMenu(e, stripMenu({ open: () => setOpen(true), reset: () => (setW(DEFAULT_W), setOpen(true)) }))}
+            >
               <ActionIconButton label="Open the Commit pane" icon={<IconChevronLeft />} size="2xs" color="fg.subtle" data-menu="" onClick={() => setOpen(true)} />
               {shown && <span className="rae-gitlog__strip-sha">{shortSha(shown)}</span>}
             </div>
@@ -373,18 +386,24 @@ function BranchChip({ name }: { name: string }) {
 }
 
 function MultiSummary({ shas }: { shas: string[] }) {
-  const { order, newest, oldest } = selectionEnds(shas);
+  const { order } = selectionEnds(shas);
   const authors = [...new Set(order.map((s) => commitOf(s)?.author).filter(Boolean))];
-  const rootOldest = !!oldest && oldest.parents.length === 0;
+  const range = rangeAction(shas, " in All changes");
   return (
     <div className="rae-gitlog__dhead" data-multi={shas.length}>
       <div className="rae-gitlog__dsubject">{shas.length} commits selected</div>
       <div>{authors.join(", ")}</div>
+      {range.related === false && range.newest && range.oldest && (
+        // two commits not on one line: say what the range shows (test report m6)
+        <div className="rae-gitlog__unrelated" data-unrelated="">
+          {unrelatedNote(range.newest, range.oldest.sha)}
+        </div>
+      )}
       <div className="rae-gitlog__dactions">
-        <Tooltip content={ROOT_REASON} disabled={!rootOldest}>
+        <Tooltip content={ROOT_REASON} disabled={!range.disabled}>
           <span>
-            <Button size="xs" variant="outline" disabled={rootOldest} onClick={() => showRangeChanges(shas)}>
-              {newest && oldest ? `Show changes ${shortSha(oldest.sha)}^..${shortSha(newest)} in All changes` : "Show changes in All changes"}
+            <Button size="xs" variant="outline" disabled={range.disabled} onClick={() => showRangeChanges(shas)}>
+              {range.label}
             </Button>
           </span>
         </Tooltip>

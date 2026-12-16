@@ -321,14 +321,33 @@ export async function loadLog(opts: { keep?: boolean; background?: boolean; rows
   }
 }
 
-/** The next page (the window came near the loaded end); a stale answer starts over (F1.4). */
-export async function loadMore(): Promise<void> {
+/** Resolves once no page is being read (a load started elsewhere: the scroll's prefetch, a refresh). */
+function whenIdle(ms = 30_000): Promise<void> {
+  if (!get().pageLoading) return Promise.resolve();
+  return new Promise((ok) => {
+    const done = () => {
+      clearTimeout(t);
+      off();
+      ok();
+    };
+    const off = useGitLog.subscribe((s) => !s.pageLoading && done());
+    const t = setTimeout(done, ms);
+  });
+}
+
+/**
+ * The next page (the window came near the loaded end); a stale answer starts over (F1.4). While a
+ * page is already being read it waits for that one instead of returning at once (End's loop and Go
+ * to's `loadUntil` await real progress, never spin: test report M1). `limit`: rows to ask for.
+ */
+export async function loadMore(limit = PAGE_SIZE): Promise<void> {
+  if (get().pageLoading) return whenIdle();
   const s = get();
-  if (!s.dir || s.pageLoading || !s.more || s.commits.length >= LOADED_MAX) return;
+  if (!s.dir || !s.more || s.commits.length >= LOADED_MAX) return;
   const mine = seq;
   set({ pageLoading: true });
   try {
-    const page = await fetchGitLog(s.dir, { ...filtersToParams(s.filters), limit: String(PAGE_SIZE), skip: String(s.commits.length), fp: s.fingerprint || undefined });
+    const page = await fetchGitLog(s.dir, { ...filtersToParams(s.filters), limit: String(Math.min(limit, LOADED_MAX - s.commits.length)), skip: String(s.commits.length), fp: s.fingerprint || undefined });
     if (mine !== seq) return;
     if (page.stale) {
       set({ pageLoading: false });
@@ -343,6 +362,34 @@ export async function loadMore(): Promise<void> {
     set({ commits: [...cur.commits, ...fresh], rows: [...cur.rows, ...g.rows], graph: g.state, index, more: page.more, pageLoading: false });
   } catch (e) {
     if (mine === seq) set({ pageLoading: false, status: { text: `Couldn't read more: ${(e as Error).message}`, tone: "error", retry: "refresh" } });
+  }
+}
+
+/**
+ * End (F4.3): reads pages of the server's largest size until the history ends or the cap, one
+ * request at a time. `onPage` runs after each one (End moves the cursor to the new last row) and
+ * stops the loop by returning false (the user moved away). Stops on a project / filter change, or
+ * when a page brings nothing (an error).
+ */
+export async function loadToEnd(onPage?: () => boolean | void): Promise<void> {
+  const { dir, filters } = get();
+  let told = get().commits.length;
+  for (let guard = 0; guard < Math.ceil(LOADED_MAX / PAGE_SIZE) + 10; guard++) {
+    await whenIdle();
+    const s = get();
+    if (s.dir !== dir || s.filters !== filters) return;
+    if (!s.more || s.commits.length >= LOADED_MAX) {
+      // the last rows may have come in through another load (the scroll's prefetch): told once more
+      if (s.commits.length !== told) onPage?.();
+      return;
+    }
+    const before = s.commits.length;
+    await loadMore(SERVER_LIMIT_MAX);
+    await whenIdle();
+    if (get().dir !== dir || get().filters !== filters) return;
+    told = get().commits.length;
+    if (onPage?.() === false) return;
+    if (get().commits.length === before) return;
   }
 }
 

@@ -1,7 +1,7 @@
 import type { GitCommit, GitRefBranch, GitRequest } from "@rae/schema";
 import type { ChangesScope } from "./allChanges.ts";
 import { openCompare } from "./compareDialog.ts";
-import { branchRequest, checkoutRequest, branchBase, commitLabel, commitRequest, compareTwoRequest, currentRequest, rangeLabel, rangeRequest, requestForm, requestOf, worktreeRequest } from "./gitCompare.ts";
+import { branchRequest, checkoutRequest, branchBase, commitLabel, commitRequest, compareTwoRequest, currentRequest, isAncestorIn, rangeLabel, rangeRequest, rangeText, requestForm, requestOf, worktreeRequest } from "./gitCompare.ts";
 import { useGitLog } from "./gitLog.ts";
 import { inLogOrder } from "./gitLogModel.ts";
 
@@ -29,21 +29,37 @@ export function showCommitChanges(sha: string, path?: string) {
   void openCompare(d, r, { label: commitLabel(sha, c.subject), ...(scope ? { scope } : {}) });
 }
 
-/** The selected commits, newest first (log order), and the oldest one's commit. */
+/**
+ * The selected commits, newest first (log order), the oldest one's commit, and whether the two ends
+ * are on one line (`related`: the oldest is an ancestor of the newest; undefined when unknown).
+ */
 export function selectionEnds(shas: readonly string[]) {
-  const order = inLogOrder(useGitLog.getState().index, shas);
+  const s = useGitLog.getState();
+  const order = inLogOrder(s.index, shas);
   const newest = order[0];
   const oldest = order.at(-1);
-  return { order, newest, oldest: oldest ? commitOf(oldest) : undefined };
+  const related = newest && oldest ? isAncestorIn(s.commits, s.index, oldest, newest) : undefined;
+  return { order, newest, oldest: oldest ? commitOf(oldest) : undefined, related };
 }
 
-/** The changes of the selected range (oldest's parent .. newest). */
+/**
+ * The range action for a selection (menus, the summary): its words, and whether it can run (an
+ * oldest root has no parent to start from; two commits not on one line use the merge-base form, m6).
+ */
+export function rangeAction(shas: readonly string[], suffix = "") {
+  const { newest, oldest, related } = selectionEnds(shas);
+  const disabled = related !== false && !!oldest && oldest.parents.length === 0;
+  const label = newest && oldest ? `${rangeText(newest, oldest.sha, related)}${suffix}` : `Show changes${suffix || " of the range"}`;
+  return { label, disabled, related, newest, oldest };
+}
+
+/** The changes of the selected range (oldest's parent .. newest; not on one line: newest since they split, m6). */
 export function showRangeChanges(shas: readonly string[]) {
-  const { newest, oldest } = selectionEnds(shas);
+  const { newest, oldest, related } = selectionEnds(shas);
   const d = dir();
-  const r = newest && oldest && rangeRequest(newest, oldest);
+  const r = newest && oldest && rangeRequest(newest, oldest, related);
   if (!d || !r || !newest || !oldest) return;
-  void openCompare(d, r, { label: rangeLabel(newest, oldest.sha) });
+  void openCompare(d, r, { label: rangeLabel(newest, oldest.sha, related) });
 }
 
 /** "Compare the two": the newest selected against the oldest. */

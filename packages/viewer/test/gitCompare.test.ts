@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { GitRefs, GitRequest } from "@rae/schema";
 import { requestLabel } from "../src/lib/compareDialog.ts";
 import { baseBranchOf } from "../src/lib/branches.ts";
-import { branchBase, branchRequest, checkoutRequest, commitLabel, commitRequest, compareTwoRequest, currentRequest, rangeLabel, rangeRequest, requestOf, worktreeRequest } from "../src/lib/gitCompare.ts";
+import { branchBase, branchRequest, checkoutRequest, commitLabel, commitRequest, compareTwoRequest, currentRequest, isAncestorIn, rangeLabel, rangeRequest, rangeText, requestOf, unrelatedNote, worktreeRequest } from "../src/lib/gitCompare.ts";
 
 const S = (c: string) => c.repeat(40);
 const refs = {
@@ -12,6 +12,36 @@ const refs = {
   tags: [],
 } as unknown as GitRefs;
 const pr: GitRequest = { number: 12, provider: "github", ref: "refs/pull/12/head", sha: S("4"), headBranch: "feat/search", baseBranch: "main", title: "Search", state: "open" };
+
+describe("a range of two commits not on one line (test report m6)", () => {
+  // newest first, topological: m merges f2 into c; f1-f2 on feat, b-c on main, a the root
+  const log = [
+    { sha: S("9"), parents: [S("c"), S("8")] },
+    { sha: S("8"), parents: [S("7")] },
+    { sha: S("7"), parents: [S("a")] },
+    { sha: S("c"), parents: [S("b")] },
+    { sha: S("b"), parents: [S("a")] },
+    { sha: S("a"), parents: [] },
+  ];
+  const index = new Map(log.map((c, i) => [c.sha, i]));
+  test("isAncestorIn walks the loaded log; undefined when it leaves it", () => {
+    expect(isAncestorIn(log, index, S("a"), S("9"))).toBe(true);
+    expect(isAncestorIn(log, index, S("7"), S("9"))).toBe(true); // through the merge's second parent
+    expect(isAncestorIn(log, index, S("b"), S("8"))).toBe(false); // main's b vs feat's 8
+    expect(isAncestorIn(log, index, S("7"), S("c"))).toBe(false);
+    const gappy = log.filter((c) => c.sha !== S("8")); // a filtered log
+    expect(isAncestorIn(gappy, new Map(gappy.map((c, i) => [c.sha, i])), S("7"), S("9"))).toBeUndefined();
+  });
+  test("not on one line: the merge-base form (newest since they split), labelled so; on one line: unchanged", () => {
+    expect(rangeRequest(S("8"), { sha: S("b"), parents: [S("a")] }, false)).toEqual({ base: S("b"), head: S("8"), against: "merge-base" });
+    expect(rangeRequest(S("8"), { sha: S("a"), parents: [] }, false)).toEqual({ base: S("a"), head: S("8"), against: "merge-base" });
+    expect(rangeRequest(S("9"), { sha: S("b"), parents: [S("a")] }, true)).toEqual({ base: `${S("b")}~1`, head: S("9"), against: "base" });
+    expect(rangeText(S("8"), S("b"), false)).toBe("Show changes on 8888888 since it split from bbbbbbb");
+    expect(rangeText(S("9"), S("b"), true)).toBe("Show changes bbbbbbb^..9999999");
+    expect(rangeLabel(S("8"), S("b"), false)).toBe("8888888 since it split from bbbbbbb");
+    expect(unrelatedNote(S("8"), S("b"))).toContain("bbbbbbb isn't an ancestor of 8888888");
+  });
+});
 
 describe("requests for a commit, a range, the working tree (F8)", () => {
   test("a commit against its first parent; none for a root", () => {

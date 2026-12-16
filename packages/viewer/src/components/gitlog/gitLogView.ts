@@ -105,3 +105,23 @@ export const GIT_LOG_KEYS: { keys: string[]; does: string }[] = [
   { keys: ["Space"], does: "Branches: filter the log to the branch" },
   { keys: ["Esc"], does: "Leave a field, else restore Maximize" },
 ];
+
+/** Under this panel width the Commit pane can't sit beside the log (D3). */
+export const SIDE_MIN_W = 900;
+/** The stacked layout needs this much height: the log (filters, header, a few rows) over a 140 px Commit pane. */
+export const STACK_MIN_H = 420;
+/** Under this height the filters fold into "Filters ▾" (their wrapped rows would take the log's room). */
+export const SHORT_H = 320;
+
+/**
+ * The panes' layout by the panel body's size (design D3, test report M2):
+ * - `side`: 900 px wide or more, the Commit pane beside the log;
+ * - `stacked`: narrower and at least 420 px tall, the Commit pane below the log;
+ * - `folded`: narrower and shorter (the docked panel at its default size): the Commit pane folds to
+ *   its strip at the right (for the session, not written down), opened beside the log from there.
+ * `short`: the filters fold into their popover so the log keeps its rows.
+ */
+export function paneLayout(width: number, height: number): { layout: "side" | "stacked" | "folded"; short: boolean } {
+  const layout = width >= SIDE_MIN_W ? "side" : height >= STACK_MIN_H ? "stacked" : "folded";
+  return { layout, short: height < SHORT_H };
+}

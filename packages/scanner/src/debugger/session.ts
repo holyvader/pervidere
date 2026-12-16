@@ -225,6 +225,8 @@ export class ScriptSession {
             this.forgetScript(oldId);
           }
         this.scripts.set(id, { url, bound: new Map() });
+        // a module transformed as it loaded (vitest's .ts): its lines are the runtime's map's, not the file's (m9)
+        if (typeof params.sourceMapURL === "string" && params.sourceMapURL.startsWith("data:")) this.resolver()?.inlineMap?.(url, params.sourceMapURL);
         const p = this.bindScript(id);
         this.binding.set(id, p);
         try {

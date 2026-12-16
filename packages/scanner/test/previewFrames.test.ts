@@ -82,3 +82,27 @@ describe("resolving frames: only the dev server is fetched", () => {
     decoy.server.close();
   });
 });
+
+describe("a Node script whose code isn't on disk as run (vitest's transformed .ts, tester m9)", () => {
+  test("the runtime's inline source map places a breakpoint on its source line and maps the pause back", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rae-inline-"));
+    try {
+      // price.ts on disk; V8 runs vite-node's transform: two lines added on top, the map inline (scriptParsed's sourceMapURL)
+      const src = ["export function price(qty: number, vip?: boolean) {", "  if (qty <= 0) {", '    throw new Error("empty");', "  }", "  const base = qty * 10;", "  const off = vip ? 5 : 0;", "  return base - off;", "}"];
+      writeFileSync(join(dir, "price.ts"), src.join("\n"));
+      // generated lines 2.. are source lines 0.. (0-based), column 0 each
+      const raw: RawMap = { version: 3, sources: ["price.ts"], mappings: ";;" + src.map((_, i) => (i === 0 ? "AAAA" : "AACA")).join(";") };
+      const url = `file://${join(dir, "price.ts")}`;
+      const r = createResolver("http://127.0.0.1:9", "http://127.0.0.1:9", dir);
+      r.inlineMap!(url, `data:application/json;base64,${Buffer.from(JSON.stringify(raw)).toString("base64")}`);
+      expect(await r.generated(url, "price.ts", 6)).toEqual([{ line: 7, col: 0 }]);
+      expect(await r.site(url, 8, 1)).toMatchObject({ file: "price.ts", line: 6 });
+      // only a data: URL is taken (never a path or a URL the process names)
+      const r2 = createResolver("http://127.0.0.1:9", "http://127.0.0.1:9", dir);
+      r2.inlineMap!(url, "file:///etc/passwd");
+      expect(await r2.generated(url, "price.ts", 6)).toEqual([{ line: 5, col: 0 }]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

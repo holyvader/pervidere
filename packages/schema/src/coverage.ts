@@ -795,3 +795,86 @@ export function deltaOf(
   }
   return out;
 }
+
+// ---- changed lines (F17) ------------------------------------------------------------------------
+
+/** What the tests did with a change's lines: the Coverage bar's patch line (F17). */
+export interface Patch {
+  /** Changed lines with text. */
+  changed: number;
+  ran: number;
+  partly: number;
+  never: number;
+  /** No range holds the line (an import, a type), or its file isn't in the run. */
+  none: number;
+  /** Changed since the run: not measured yet. */
+  stale: number;
+  /** The runner's line rule (istanbul's: a line holding a statement start ran when one of them did), for comparison with "patch coverage". */
+  rule: CoverageCounts;
+  /** Changed lines that never ran or ran partly (the ⚠ marks), in order. */
+  risk: number[];
+}
+export const EMPTY_PATCH: Patch = { changed: 0, ran: 0, partly: 0, never: 0, none: 0, stale: 0, rule: { total: 0, covered: 0 }, risk: [] };
+
+/**
+ * The patch numbers of one file (F17): of its changed lines (`added`; lines without text are left
+ * out when `firstCols` is given), how many ran, partly, never, not measured, stale. `d` undefined:
+ * the file isn't in the run (every changed line not measured).
+ */
+export function patchOf(states: Readonly<Record<number, LineState | undefined>>, added: Iterable<number>, d?: CoverageFileData, opts: { firstCols?: Record<number, number>; stale?: Iterable<number> } = {}): Patch {
+  const stale = new Set(opts.stale ?? []);
+  const starts = d ? statementLines(d) : undefined;
+  const p: Patch = { changed: 0, ran: 0, partly: 0, never: 0, none: 0, stale: 0, rule: { total: 0, covered: 0 }, risk: [] };
+  for (const l of [...new Set(added)].sort((a, b) => a - b)) {
+    if (opts.firstCols && opts.firstCols[l] === undefined) continue;
+    p.changed++;
+    const st = stale.has(l) ? "stale" : d ? states[l] : undefined;
+    if (st === "stale") p.stale++;
+    else if (st === "covered") p.ran++;
+    else if (st === "partial") {
+      p.partly++;
+      p.risk.push(l);
+    } else if (st === "missed") {
+      p.never++;
+      p.risk.push(l);
+    }
+    else p.none++;
+    if (st !== "stale" && starts?.has(l)) {
+      p.rule.total++;
+      if (starts.get(l)! > 0) p.rule.covered++;
+    }
+  }
+  return p;
+}
+
+/** Several files' patches added up (the bar, the window's header). */
+export function addPatches(ps: readonly Patch[]): Patch {
+  const out: Patch = { changed: 0, ran: 0, partly: 0, never: 0, none: 0, stale: 0, rule: { total: 0, covered: 0 }, risk: [] };
+  for (const p of ps) {
+    out.changed += p.changed;
+    out.ran += p.ran;
+    out.partly += p.partly;
+    out.never += p.never;
+    out.none += p.none;
+    out.stale += p.stale;
+    out.rule.total += p.rule.total;
+    out.rule.covered += p.rule.covered;
+  }
+  return out;
+}
+
+/** "8 changed lines · 3 never ran · 3 partly · 1 ran" (counts at 0 are left out, but for the lines). */
+export function patchLine(p: Patch): string {
+  const parts = [`${p.changed} changed ${p.changed === 1 ? "line" : "lines"}`];
+  if (p.never) parts.push(`${p.never} never ran`);
+  if (p.partly) parts.push(`${p.partly} partly`);
+  if (p.ran) parts.push(`${p.ran} ran`);
+  if (p.stale) parts.push(`${p.stale} not measured yet`);
+  return parts.join(" · ");
+}
+
+/** "By the runner's line rule: 3 of 4 changed lines that hold a statement ran (75%)". */
+export function patchRuleLine(p: Patch): string {
+  if (!p.rule.total) return "By the runner's line rule: no changed line holds a statement";
+  return `By the runner's line rule: ${p.rule.covered} of ${p.rule.total} changed ${p.rule.total === 1 ? "line" : "lines"} that hold a statement ran (${pctText(p.rule)}%)`;
+}

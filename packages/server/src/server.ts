@@ -34,6 +34,7 @@ import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
+import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsRequest } from "@rae/scanner/tests";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
 import { webUrl } from "@rae/schema/plugins";
 
@@ -668,6 +669,57 @@ async function api(req: Request, url: URL): Promise<Response> {
     return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
   }
 
+  // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the Vite plugin
+  if (path === "/api/tests" || path.startsWith("/api/tests/")) {
+    const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d) };
+    if (path === "/api/tests/events") {
+      if (req.method !== "GET") return json({ error: "GET only" }, 405);
+      const at = testsEvents(url.searchParams, ctx);
+      const enc = new TextEncoder();
+      let stop: (() => void) | null = null;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const missing = () => {
+            controller.enqueue(enc.encode(JSON.stringify({ type: "missing" }) + "\n"));
+            controller.close();
+          };
+          if ("missing" in at) return missing();
+          let closed = false;
+          stop = followTestRun(at.id, at.from, (e) => {
+            if (closed) return;
+            try {
+              controller.enqueue(enc.encode(JSON.stringify(e) + "\n"));
+              if (e.type === "exit") {
+                closed = true;
+                controller.close();
+              }
+            } catch {
+              stop?.();
+            }
+          });
+          if (!stop) missing();
+        },
+        cancel() {
+          stop?.();
+        },
+      });
+      req.signal.addEventListener("abort", () => stop?.());
+      return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+    }
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, TESTS_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await testsRequest(path.slice("/api/tests".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, ctx);
+    return json(r.body, r.status);
+  }
+
   // Claude Code on the open project (scanner/src/agent.ts): status, a session turn as NDJSON
   // AgentEvents, answers to its permission questions, stop. Same routes as the Vite plugin.
   if (path === "/api/agent") {
@@ -987,12 +1039,13 @@ process.stdin.on("data", (d) => {
   if (String(d).includes("quit")) {
     stopAgent(); // its `claude` process is stopped with it
     closeCodeNav();
-    void stopAllRuns(150).then(() => process.exit(0));
+    void Promise.all([stopAllRuns(150), stopAllTestRuns(150)]).then(() => process.exit(0));
   }
 });
 process.stdin.on("end", () => {
   stopAgent();
   void stopAllRuns(150);
+  void stopAllTestRuns(150);
 });
 console.log(`RAE_SERVER_URL=http://127.0.0.1:${server.port}`);
 

@@ -158,8 +158,10 @@ export function branchAria(b: GitRefBranch, base: string | undefined, request?: 
 }
 
 /** "Branched from main at 1a2b3c4 · 3 Dec · Merged into main by 9f8e7d6 · 5 Dec" (A20). */
-export function flowWords(f: { forkPoint?: { sha: string; authorDate: string }; mergedBy?: { sha: string; authorDate: string }; base?: string }, base?: string): string {
+export function flowWords(f: { forkPoint?: { sha: string; authorDate: string }; mergedBy?: { sha: string; authorDate: string }; inBase?: true; base?: string }, base?: string): string {
   const b = f.base ?? base ?? "the base";
+  // fast-forwarded into the base: no merge commit to name (code review S2)
+  if (f.inBase) return `In ${b} (fast-forward)`;
   const parts: string[] = [];
   if (f.forkPoint) parts.push(`Branched from ${b} at ${shortSha(f.forkPoint.sha)} · ${dayMonth(f.forkPoint.authorDate)}`);
   parts.push(f.mergedBy ? `Merged into ${b} by ${shortSha(f.mergedBy.sha)} · ${dayMonth(f.mergedBy.authorDate)}` : "Not merged");

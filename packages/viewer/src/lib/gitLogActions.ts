@@ -39,11 +39,11 @@ export function selectionEnds(shas: readonly string[]) {
 
 /** The changes of the selected range (oldest's parent .. newest). */
 export function showRangeChanges(shas: readonly string[]) {
-  const { order, newest, oldest } = selectionEnds(shas);
+  const { newest, oldest } = selectionEnds(shas);
   const d = dir();
   const r = newest && oldest && rangeRequest(newest, oldest);
   if (!d || !r || !newest || !oldest) return;
-  void openCompare(d, r, { label: rangeLabel(newest, oldest.sha, order.length) });
+  void openCompare(d, r, { label: rangeLabel(newest, oldest.sha) });
 }
 
 /** "Compare the two": the newest selected against the oldest. */

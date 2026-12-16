@@ -129,12 +129,17 @@ describe("lane layout", () => {
   });
   test("F2.7 100,000 commits lay out quickly", () => {
     const dag = randomDag(7, 100_000);
-    const t = performance.now();
-    layout(dag);
-    const ms = performance.now() - t;
-    console.log(`  (F2.7 100,000 commits: ${ms.toFixed(0)} ms, bound 150 ms)`);
-    expect(ms).toBeLessThan(450); // A16: hard at 3×
-  });
+    // the median of 3 runs; the 150 ms bound is reported (soft: a slow CI runner mustn't fail it,
+    // code review N13), and only a 10× miss (an algorithmic regression) fails
+    const runs = [0, 1, 2].map(() => {
+      const t = performance.now();
+      layout(dag);
+      return performance.now() - t;
+    });
+    const ms = runs.sort((a, b) => a - b)[1]!;
+    console.log(`  (F2.7 100,000 commits: median ${ms.toFixed(0)} ms, bound 150 ms${ms > 150 ? " — OVER the soft bound" : ""})`);
+    expect(ms).toBeLessThan(1500);
+  }, 20_000);
   test("F2.8 a missing parent keeps its lane open", () => {
     const rows = layout([{ sha: "a", parents: ["gone"] }, { sha: "b", parents: [] }]);
     expect(rows[1]!.bottom.some((l) => l.from === 0 && l.to === 0)).toBe(true);

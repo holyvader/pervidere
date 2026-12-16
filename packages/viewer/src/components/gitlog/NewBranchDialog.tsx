@@ -1,6 +1,7 @@
 import { Button, Checkbox, FormField, HStack, Input, Modal, Text, VStack } from "@rae/design-system";
 import { useEffect, useRef, useState } from "react";
 import { checkRefusal, clientRefusal, closeGitWrite, confirmNewBranch, loadSwitchCheck, nameProblem, useGitWrite } from "../../lib/gitWrite.ts";
+import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { newBranchDialogMenu, onDialogMenu } from "./gitLogMenus.tsx";
 import { RefusalAlert } from "./RefusalAlert.tsx";
 
@@ -17,6 +18,7 @@ export function NewBranchDialog({ sha, label }: { sha: string; label: string }) 
   const busy = useGitWrite((s) => !!s.busy);
   const check = useGitWrite((s) => s.check);
   const serverRefusal = useGitWrite((s) => s.refusal);
+  useCodeEditor((s) => s.dirty); // the unsaved-buffers refusal follows a save (code review N11)
   useEffect(() => {
     if (doSwitch) void loadSwitchCheck({ sha });
   }, [doSwitch, sha]);

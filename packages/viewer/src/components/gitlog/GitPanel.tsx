@@ -2,14 +2,14 @@ import { ActionIconButton, Alert, Button, EmptyState, TagChip, Tooltip } from "@
 import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { checkoutMoved, remoteLabel } from "../../lib/branches.ts";
-import { fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
-import { shortSha } from "../../lib/gitLogModel.ts";
+import { cancelRefresh, clearFilters, fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
+import { filterChips, shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { isMaximized, setMaximized, usePanel } from "../../lib/panel.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { BranchesPane } from "./BranchesPane.tsx";
 import { CommitPane } from "./CommitPane.tsx";
-import { clearAndGo, headerMenu, hostChipMenu, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
+import { clearAndGo, errorStateMenu, headerMenu, hostChipMenu, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
 import { LogTable } from "./LogTable.tsx";
 import { LogFilters } from "./LogFilters.tsx";
 import { GitWriteDialogs } from "./GitWriteDialogs.tsx";
@@ -53,6 +53,8 @@ export function GitPanel() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
       off();
+      // the tab hidden: a throttled refresh still waiting doesn't run (F3.11, code review N10)
+      cancelRefresh();
     };
   }, []);
 
@@ -120,13 +122,7 @@ export function GitPanel() {
       ) : phase === "unreachable" ? (
         <State title="Can't reach the app's server" text="The Git panel needs it to read the history." action="Retry" />
       ) : phase === "error" ? (
-        <div className="rae-gitlog__alert">
-          <Alert status="error" title={`Couldn't read the history: ${error ?? "unknown error"}`}>
-            <Button size="xs" variant="outline" mt="2" onClick={() => void refresh("button")}>
-              Retry
-            </Button>
-          </Alert>
-        </div>
+        <ErrorState error={error ?? "unknown error"} />
       ) : (
         <Panes />
       )}
@@ -136,6 +132,34 @@ export function GitPanel() {
           <StatusKeys title="Git log keys" shortcuts={GIT_LOG_KEYS} />
         </StatusSlot>
       )}
+    </div>
+  );
+}
+
+/** The history couldn't be read: Retry, and Clear filters when a filter is on (it may be what fails, code review B3). */
+function ErrorState({ error }: { error: string }) {
+  const filtered = useGitLog((s) => filterChips(s.filters).length > 0);
+  return (
+    <div
+      className="rae-gitlog__alert"
+      data-state="error"
+      tabIndex={0}
+      data-menu=""
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        openMenu(e, errorStateMenu(error));
+      }}
+    >
+      <Alert status="error" title={`Couldn't read the history: ${error}`}>
+        <Button size="xs" variant="outline" mt="2" onClick={() => void refresh("button")}>
+          Retry
+        </Button>
+        {filtered && (
+          <Button size="xs" variant="outline" mt="2" ml="2" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </Alert>
     </div>
   );
 }

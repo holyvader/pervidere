@@ -5,7 +5,7 @@ import { branchMenu, commitMenu, panelHooks, tagMenu } from "../src/components/g
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { useGitLog } from "../src/lib/gitLog.ts";
 import { NO_FILTERS } from "../src/lib/gitLogModel.ts";
-import { askNewBranch, askSwitch, checkRefusal, closeGitWrite, confirmNewBranch, confirmSwitch, listShown, nameProblem, refusalOf, useGitWrite, writesAllowed } from "../src/lib/gitWrite.ts";
+import { askNewBranch, askSwitch, checkRefusal, closeGitWrite, confirmNewBranch, confirmSwitch, listShown, nameProblem, refusalOf, switchRefusalNow, useGitWrite, writesAllowed } from "../src/lib/gitWrite.ts";
 import { useExplorer } from "../src/store.ts";
 
 /* The Git panel's safe writes on the client (spec F11, design §3 / §7): menus, the dialog's rules. */
@@ -63,6 +63,10 @@ describe("the menus' Git actions (design §7)", () => {
     expect(remote.includes("Switch to this branch…")).toBe(false);
     expect(remote.at(-1)).toBe("New branch from here…");
   });
+  test("a Claude thread's rae/ branch has no Switch (code review S6)", () => {
+    const thread = { ...refs.local[1]!, name: "rae/par-abc123", ref: "refs/heads/rae/par-abc123" };
+    expect(labels(branchMenu(thread)).slice(-2)).toEqual(["#Git actions", "New branch from here…"]);
+  });
   test("a tag row: New branch from here…", () => {
     expect(labels(tagMenu({ name: "v1", sha: S("a") })).slice(-2)).toEqual(["#Git actions", "New branch from here…"]);
   });
@@ -94,7 +98,7 @@ describe("the dialogs' rules", () => {
   });
   test("refusals in the design's words, files listed 8 at most", () => {
     expect(refusalOf("dirty", "x", ["a"])).toEqual({ code: "dirty", text: "There are uncommitted changes: commit or stash them first.", files: ["a"] });
-    expect(refusalOf("clobber", "x", [".env"])).toMatchObject({ text: "Switching would overwrite files git ignores here:", after: "Move them away first." });
+    expect(refusalOf("clobber", "x", [".env"])).toMatchObject({ text: "Switching would overwrite files that aren't tracked here:", after: "Move them away first." });
     expect(refusalOf("thread", "x").text).toBe("This is a thread's copy: branches are made in the project.");
     expect(refusalOf("busy", "Claude is working in this project: try again when it's done.").text).toBe("Claude is working in this project: try again when it's done.");
     expect(listShown(Array.from({ length: 11 }, (_, i) => `f${i}`))).toMatchObject({ more: 3 });
@@ -104,9 +108,34 @@ describe("the dialogs' rules", () => {
   test("F11.6 unsaved Code buffers: the switch is refused client-side with the files; no POST", async () => {
     useCodeEditor.setState({ dirty: { "src/App.tsx": true } });
     askSwitch("feat");
-    expect(useGitWrite.getState().refusal).toEqual({ code: "unsaved", text: "Save or close these files first:", files: ["src/App.tsx"] });
+    expect(switchRefusalNow()).toEqual({ code: "unsaved", text: "Save or close these files first:", files: ["src/App.tsx"] });
     expect(await confirmSwitch()).toBe(false);
     expect(posts()).toEqual([]);
+  });
+  test("saving the buffers lifts the refusal while the dialog is open (code review N11)", async () => {
+    useCodeEditor.setState({ dirty: { "src/App.tsx": true } });
+    askSwitch("feat");
+    await Bun.sleep(0);
+    useCodeEditor.setState({ dirty: {} });
+    expect(useGitWrite.getState().refusal).toBeUndefined();
+    expect(switchRefusalNow()).toBeUndefined();
+  });
+  test("an answer arriving after the dialog was swapped for another leaves the new one alone (code review N12)", async () => {
+    let release!: () => void;
+    const slow = new Promise<void>((ok) => (release = ok));
+    const plain = globalThis.fetch;
+    globalThis.fetch = (async (input: string, init?: RequestInit) => {
+      if (init?.method === "POST") await slow;
+      return plain(input, init);
+    }) as typeof fetch;
+    askSwitch("feat");
+    await Bun.sleep(0);
+    const going = confirmSwitch();
+    closeGitWrite();
+    askNewBranch(S("b"), "b");
+    release();
+    expect(await going).toBe(true);
+    expect(useGitWrite.getState().ask).toEqual({ kind: "new", sha: S("b"), label: "b" });
   });
   test("a comparison shown: Exit the comparison first; no POST", async () => {
     askSwitch("feat");

@@ -430,12 +430,21 @@ try {
   await pop.getByLabel("From").fill("2026-01-05");
   await pop.getByLabel("To").fill("2026-01-02");
   check((await pop.innerText()).includes("The start is after the end") && (await pop.getByRole("button", { name: "Apply" }).isDisabled()) && count(/\/api\/git\/log\?.*since=/) === nDates, "F5.11 from > to: the field error, no request");
+  await pop.locator(".rae-gitlog__fieldrow").click({ button: "right", position: { x: 2, y: 2 } });
+  const dateItems = await menuItems();
+  check(has(dateItems, /^Apply/) && has(dateItems, /^Cancel/) && has(dateItems, /^Clear the date filter/), "N3 the custom dates popover's own menu");
   await pop.getByRole("button", { name: "Cancel" }).click();
   // path
   const pathField = page.locator("[data-path-filter]");
   await pathField.fill("../../../etc/passwd");
   await pathField.press("Enter");
   check((await page.locator("[data-path-error]").innerText()) === "Outside the repository", "F5.12 a path outside the repository is refused");
+  await pathField.fill("src/");
+  const completion = page.locator('[role="listbox"][aria-label="Paths"] [role="option"]').first();
+  await completion.waitFor({ timeout: 3000 });
+  await completion.click({ button: "right" });
+  const pathItems = await menuItems();
+  check(has(pathItems, /^Filter by this path/) && has(pathItems, /^Show history/) && has(pathItems, /^Copy/), "N3 a Path completion's own menu");
   await pathField.fill("README.md");
   await pathField.press("Enter");
   await page.waitForTimeout(300);
@@ -452,6 +461,21 @@ try {
   await page.locator("[data-no-match]").getByRole("button", { name: "Clear all" }).click();
   await page.locator(".rae-gitlog__row[data-sha]").first().waitFor({ timeout: 10000 });
   await shot("filters");
+  // B3: a branch filter naming a branch that's gone: dropped, the log reads; the error state's menu
+  gitIn("branch", "tmp/gone", fx.shas.D!);
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/gitLog.ts" as string)).setFilters({ refs: ["refs/heads/tmp/gone"] }));
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.refs.length === 1 && !(window as any).__raeGitLog.getState().pageLoading, null, { timeout: 10000 });
+  gitIn("branch", "-D", "tmp/gone");
+  await page.waitForTimeout(1200); // the server memoises the refs' fingerprint for 1 s
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/gitLog.ts" as string)).refresh("button"));
+  await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.refs.length === 0 && (window as any).__raeGitLog.getState().phase === "ready" && !(window as any).__raeGitLog.getState().pageLoading, null, { timeout: 10000 });
+  check((await page.locator('[data-chip^="ref:"]').count()) === 0 && (await gl<number>("s.commits.length")) > 0, "B3 a gone branch drops out of the filter and the log still reads");
+  await page.evaluate(() => (window as any).__raeGitLog.setState({ phase: "error", error: "fatal: bad revision 'x'" }));
+  await page.locator('[data-state="error"]').click({ button: "right", position: { x: 4, y: 4 } });
+  const errItems = await menuItems();
+  check(has(errItems, /^Retry/) && has(errItems, /^Clear filters/) && has(errItems, /^Copy the error/), "B3 the error state's own menu");
+  await page.locator('[data-state="error"]').getByRole("button", { name: "Retry" }).click();
+  await page.locator(".rae-gitlog__row[data-sha]").first().waitFor({ timeout: 10000 });
 
   // ── F6 the Branches pane ──
   const setF = (patch: Record<string, unknown>) => page.evaluate(async (p) => (await import(/* @vite-ignore */ "/src/lib/gitLog.ts" as string)).setFilters(p), patch);

@@ -4,6 +4,9 @@ import type { GitCommit, GitRefs, GitRequest } from "@rae/schema";
 import {
   capRowMenu,
   childOf,
+  customDatesMenu,
+  errorStateMenu,
+  pathOptionMenu,
   columnHeaderMenu,
   commitMenu,
   emptyLogMenu,
@@ -253,5 +256,33 @@ describe("loadCommitRequests (F9.4)", () => {
     expect(hostAsks({ auto: "git" } as never)).toBeUndefined();
     expect(hostAsks({ auto: "gh" } as never)).toBe("gh");
     expect(hostAsks({ auto: "glab" } as never)).toBe("glab");
+  });
+});
+
+describe("the error state, Path completions and custom dates (code review B3, N3)", () => {
+  test("Couldn't read the history: Retry · Clear filters │ Copy the error; Clear filters only with a filter on", () => {
+    useGitLog.setState({ filters: { ...NO_FILTERS, refs: ["refs/heads/gone"] } });
+    const m = errorStateMenu("fatal: bad revision");
+    expect(labels(m)).toEqual(["Retry", "Clear filters", "|", "Copy the error"]);
+    expect(find(m, "clear")).toMatchObject({ disabled: false });
+    useGitLog.setState({ filters: NO_FILTERS });
+    expect(find(errorStateMenu("x"), "clear")).toMatchObject({ disabled: true });
+  });
+  test("a path completion: Open · Show history │ Filter by this path │ Copy ▸ … │ Ask Claude; a folder has no Open", () => {
+    let filtered = 0;
+    const m = pathOptionMenu("src/App.tsx", false, () => filtered++);
+    expect(labels(m).slice(0, 5)).toEqual(["Open", "Show history", "|", "Filter by this path", "|"]);
+    expect(labels(m)).toContain("Copy");
+    expect(labels(m).at(-1)).toBe("Ask Claude about this file's history");
+    (find(m, "filter") as { onSelect: () => void }).onSelect();
+    expect(filtered).toBe(1);
+    expect(labels(pathOptionMenu("src", true, () => {})).slice(0, 1)).toEqual(["Show history of this folder"]);
+  });
+  test("custom dates: Apply · Cancel │ Clear the date filter", () => {
+    useGitLog.setState({ filters: { ...NO_FILTERS, datePreset: "7d" } });
+    const m = customDatesMenu({ apply: () => {}, cancel: () => {}, canApply: false });
+    expect(labels(m)).toEqual(["Apply", "Cancel", "|", "Clear the date filter"]);
+    expect(find(m, "apply")).toMatchObject({ disabled: true });
+    expect(find(m, "clear-date")).toMatchObject({ disabled: false });
   });
 });

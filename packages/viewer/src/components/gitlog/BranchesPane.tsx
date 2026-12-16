@@ -299,7 +299,7 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
           )}
         </div>
       </div>
-      {selectedBranch && flow && !flow.error && (flow.forkPoint || flow.mergedBy) && (
+      {selectedBranch && flow && !flow.error && (flow.forkPoint || flow.mergedBy || flow.inBase) && (
         <div className="rae-gitlog__flow" data-flow={selectedBranch.name}>
           <FlowLine f={flow} base={flow.base ?? base} />
         </div>
@@ -308,12 +308,13 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
   );
 }
 
-function FlowLine({ f, base }: { f: { forkPoint?: { sha: string; authorDate: string }; mergedBy?: { sha: string; authorDate: string } }; base?: string }) {
+function FlowLine({ f, base }: { f: { forkPoint?: { sha: string; authorDate: string }; mergedBy?: { sha: string; authorDate: string }; inBase?: true }; base?: string }) {
   const link = (sha: string) => (
     <button type="button" className="rae-gitlog__link" data-menu="" onClick={() => void goToCommit(sha)} onContextMenu={(e) => openMenu(e, shaLinkMenu(sha))}>
       {shortSha(sha)}
     </button>
   );
+  if (f.inBase) return <>In {base} (fast-forward)</>;
   return (
     <>
       {f.forkPoint && (

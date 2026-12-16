@@ -154,7 +154,33 @@ export function gotoRowMenu(sha: string, go: () => void): MenuEntry[] {
 export function emptyLogMenu(): MenuEntry[] {
   return groups([item("clear-all", "Clear all", clearFilters, { disabled: !anyFilter() }), item("refresh", "Refresh", () => void refresh("button"), { icon: <IconRescan size={I} /> })], headerMenu().filter((e) => e.type !== "item" || (e.value !== "refresh" && e.value !== "fetch")));
 }
-const anyFilter = () => {
+/** "Couldn't read the history": Retry · Clear filters │ Copy the error (a filter may be what fails, code review B3). */
+export function errorStateMenu(error: string): MenuEntry[] {
+  return groups(
+    [item("retry", "Retry", () => void refresh("button"), { icon: <IconRescan size={I} /> }), item("clear", "Clear filters", clearFilters, { icon: <IconFilter size={I} />, disabled: !anyFilter() })],
+    [item("copy-error", "Copy the error", () => copyText(error, "the error"), { icon: <IconCopy size={I} /> })],
+  );
+}
+/**
+ * A Path filter's completion (a project file or folder, CLAUDE.md's menu rule, code review N3):
+ * Open · Show history │ Filter by this path │ Copy ▸ / Reveal │ Ask Claude.
+ */
+export function pathOptionMenu(path: string, folder: boolean, filter: () => void): MenuEntry[] {
+  return groups(
+    [...(folder ? [] : [item("open", "Open", later(() => openPlainFile(path)))]), item("history", folder ? "Show history of this folder" : "Show history", () => showHistory(path, { folder }), { icon: <IconHistory size={I} /> })],
+    [item("filter", "Filter by this path", filter, { icon: <IconFilter size={I} />, hint: "⏎" })],
+    [pathCopySubmenu(path), ...revealEntries(path)],
+    [item("ask", folder ? "Ask Claude about this folder's history" : "Ask Claude about this file's history", () => askClaudeAbout(`the git history of ${path}`), { icon: <IconAgent size={I} /> })],
+  );
+}
+
+/** The Date filter's custom range: Apply · Cancel │ Clear the date filter. */
+export function customDatesMenu(t: { apply: () => void; cancel: () => void; canApply: boolean }): MenuEntry[] {
+  const on = !!useGitLog.getState().filters.datePreset;
+  return groups([item("apply", "Apply", t.apply, { disabled: !t.canApply }), item("cancel", "Cancel", t.cancel, { hint: "Esc" })], [item("clear-date", "Clear the date filter", () => (clearFilter("datePreset"), t.cancel()), { disabled: !on })]);
+}
+
+export const anyFilter = () => {
   const f = useGitLog.getState().filters;
   return filterChips(f).length > 0;
 };
@@ -467,7 +493,8 @@ export function branchMenu(b: GitRefBranch, parts: BranchMenuParts = {}): MenuEn
     panelHooks.newBranch && !isAwayNow()
       ? [
           { type: "label", label: "Git actions" },
-          ...(!b.remote && panelHooks.switchTo ? [item("switch", "Switch to this branch…", later(() => panelHooks.switchTo!(b.name)), { disabled: !!b.current, ...(b.current ? { hint: "checked out" } : {}) })] : []),
+          // a Claude thread's / parallel step's rae/ branch: the app moves and deletes it (code review S6)
+          ...(!b.remote && !b.name.startsWith("rae/") && panelHooks.switchTo ? [item("switch", "Switch to this branch…", later(() => panelHooks.switchTo!(b.name)), { disabled: !!b.current, ...(b.current ? { hint: "checked out" } : {}) })] : []),
           item("new-branch", "New branch from here…", later(() => panelHooks.newBranch!(b.sha, `${b.name} (${shortSha(b.sha)})`)), { icon: <IconBranch size={I} /> }),
         ]
       : [];

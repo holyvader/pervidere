@@ -112,5 +112,6 @@ describe("words", () => {
     const merge = { sha: "9f8e7d6c5b", authorDate: "2026-12-05T12:00:00Z" };
     expect(flowWords({ forkPoint: fork, mergedBy: merge }, "main")).toBe("Branched from main at 1a2b3c4 · 3 Dec · Merged into main by 9f8e7d6 · 5 Dec");
     expect(flowWords({ forkPoint: fork, base: "develop" }, "main")).toBe("Branched from develop at 1a2b3c4 · 3 Dec · Not merged");
+    expect(flowWords({ inBase: true }, "main")).toBe("In main (fast-forward)");
   });
 });

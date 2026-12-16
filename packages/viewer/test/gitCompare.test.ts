@@ -66,7 +66,7 @@ describe("the dialog's title (F8.14)", () => {
     expect(requestLabel({ base: `${S("a")}~1`, head: S("a"), against: "base" })).toBe("aaaaaaa");
     expect(commitLabel(S("a"), "Add login form")).toBe("aaaaaaa Add login form");
     expect(requestLabel({ base: `${S("e")}~1`, head: S("f"), against: "base" })).toBe("eeeeeee..fffffff");
-    expect(rangeLabel(S("f"), S("e"), 5)).toBe("eeeeeee..fffffff (5 commits)");
+    expect(rangeLabel(S("f"), S("e"))).toBe("From eeeeeee to fffffff");
     expect(requestLabel({ base: S("e"), head: S("f"), against: "base" })).toBe("eeeeeee..fffffff");
     expect(requestLabel({ base: "main", head: "feat/x", against: "merge-base" })).toBe("feat/x");
     expect(requestLabel({ base: "main", request: "refs/pull/12/head", requestInfo: { title: "Search" } })).toBe("#12 Search");

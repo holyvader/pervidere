@@ -186,10 +186,13 @@ export function LogTable() {
     el.dataset.dragging = "";
     const dir = key === "graph" ? 1 : -1;
     const move = (ev: PointerEvent) => setCols((c) => ({ ...c, [key]: Math.max(key === "graph" ? 20 : MIN_COLS[key], Math.round(startW + dir * (ev.clientX - startX))) }));
+    // ends on pointerup, and on a cancel or a lost capture too (touch, a window switch: code review N9)
     const up = () => {
       delete el.dataset.dragging;
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.removeEventListener("lostpointercapture", up);
       setCols((c) => {
         writeSetting(COLS_KEY, { author: c.author, date: c.date, ...(c.graph !== undefined ? { graph: c.graph } : {}) });
         return c;
@@ -197,6 +200,8 @@ export function LogTable() {
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("lostpointercapture", up);
   };
   const resetCols = () => {
     setCols({ ...DEFAULT_COLS });

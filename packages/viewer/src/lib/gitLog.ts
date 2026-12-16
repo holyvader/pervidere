@@ -1,4 +1,4 @@
-import type { GitBranchFlow, GitCommit, GitCommitDetails, GitRefs, GitRequest, GitRequestList, GitResolve, GitTools } from "@rae/schema";
+import type { GitBranchFlow, GitCommit, GitCommitDetails, GitLogPage, GitRefs, GitRequest, GitRequestList, GitResolve, GitTools } from "@rae/schema";
 import { create } from "zustand";
 import { fetchBranchFlow, fetchGitCommit, fetchGitCommitRequests, fetchGitLocate, fetchGitLog, fetchGitRefs, fetchGitRequests, fetchGitResolve, fetchGitTools, gitAction, ServerUnreachable } from "./api.ts";
 import { EMPTY_GRAPH, extendGraph, dotRows, type GraphRow, type GraphState } from "./gitGraph.ts";
@@ -101,6 +101,8 @@ const get = useGitLog.getState;
 // ── loading ──────────────────────────────────────────────────────────────────────────────────────
 
 let seq = 0;
+/** Each Go to; bumped by a new project so an answer in flight never jumps there (code review S4). */
+let gotoSeq = 0;
 let logAbort: AbortController | undefined;
 let lastRefresh = 0;
 let pending: ReturnType<typeof setTimeout> | undefined;
@@ -116,6 +118,7 @@ export function openGitLog(dir: string | undefined) {
   if (get().dir === dir && get().phase !== "idle") return void requestRefresh("visible");
   logAbort?.abort();
   seq++;
+  gotoSeq++;
   const saved = readSetting<{ refs?: string[] } | undefined>(FILTERS_KEY(dir), undefined);
   set({ ...initial(), dir, filters: { ...NO_FILTERS, refs: Array.isArray(saved?.refs) ? saved.refs.filter((r) => typeof r === "string") : [] }, before: undefined });
   lastRequests = 0;
@@ -134,6 +137,39 @@ export function requestRefresh(reason: "visible" | "focus" | "moved" | "fetch" |
     pending = undefined;
     void refresh(reason);
   }, wait);
+}
+
+/** Drops a throttled refresh still waiting (the Git tab hidden: nothing runs then, F3.11). */
+export function cancelRefresh() {
+  if (pending) clearTimeout(pending);
+  pending = undefined;
+}
+
+const SHA_REF = /^[0-9a-f]{40,64}$/;
+/**
+ * The branch filter without the refs that are gone (deleted, merged and deleted, pruned by a fetch):
+ * a saved filter naming one would fail every read (code review B3). HEAD and shas are kept, and so
+ * is anything in a group the server truncated (it may be beyond the cap).
+ */
+export function liveRefs(wanted: string[], refs: GitRefs): string[] {
+  const t = refs.truncated ?? {};
+  const local = new Set(refs.local.map((b) => b.ref));
+  const remote = new Set(refs.remote.map((b) => b.ref));
+  const tags = new Set(refs.tags.map((x) => `refs/tags/${x.name}`));
+  return wanted.filter((r) => {
+    if (r === "HEAD" || SHA_REF.test(r)) return true;
+    if (r.startsWith("refs/heads/")) return !!t.local || local.has(r);
+    if (r.startsWith("refs/remotes/")) return !!t.remote || remote.has(r);
+    if (r.startsWith("refs/tags/")) return !!t.tags || tags.has(r);
+    return false;
+  });
+}
+/** Takes refs out of the branch filter (and the saved one). */
+function dropRefs(gone: string[]) {
+  const dir = get().dir;
+  const refs = get().filters.refs.filter((r) => !gone.includes(r));
+  set({ filters: { ...get().filters, refs }, epoch: get().epoch + 1, ...(gone.includes(get().branchRow ?? "") ? { branchRow: undefined } : {}) });
+  if (dir) writeSetting(FILTERS_KEY(dir), refs.length ? { refs } : undefined);
 }
 
 /** /refs first; the log again only when the fingerprint moved (or nothing is loaded yet). */
@@ -157,11 +193,17 @@ export async function refresh(reason: string = "button"): Promise<void> {
   if (get().dir !== dir) return;
   if (!refs.repo) return void set({ phase: refs.error ? (/git isn't installed/.test(refs.error) ? "nogit" : "error") : "norepo", error: refs.error, refs, status: undefined });
   if (refs.error && /no commit yet/.test(refs.error)) return void set({ phase: "nocommit", refs, status: undefined });
-  const moved = refs.fingerprint !== get().fingerprint || !get().commits.length;
-  set({ refs });
+  const live = liveRefs(get().filters.refs, refs);
+  const pruned = live.length !== get().filters.refs.length;
+  if (pruned) dropRefs(get().filters.refs.filter((r) => !live.includes(r)));
+  const moved = pruned || refs.fingerprint !== get().fingerprint || !get().commits.length;
+  // a branch's flow holds while the refs don't move (a merge changes it, code review S3)
+  const refsMoved = !!get().refs?.fingerprint && get().refs?.fingerprint !== refs.fingerprint;
+  set({ refs, ...(refsMoved ? { flow: {} } : {}) });
   if (!get().tools || reason === "button") void loadTools(reason === "button");
   if (Date.now() - lastRequests > CALM.requestsEveryMs || reason === "button" || reason === "fetch" || reason === "open") void loadRequests();
-  if (moved && mine === seq) await loadLog({ keep: true, background: !first });
+  // as many rows as are loaded: scroll and selection deep in the history stay (code review S1)
+  if (moved && mine === seq) await loadLog({ keep: true, background: !first, rows: get().commits.length });
   else if (moved && first) return; // a filter change's own read is under way: it sets the phase
   if (mine === seq) set({ ...(first ? { phase: get().phase === "loading" ? "ready" : get().phase } : {}), status: get().status?.text === "Updating…" ? undefined : get().status });
 }
@@ -193,11 +235,35 @@ export async function loadRequests() {
   }
 }
 
+/** The server's cap on one page's `limit`. */
+const SERVER_LIMIT_MAX = 1000;
+
+/**
+ * The log's first `want` rows (at least a page) under `params`, in as few requests as the server's
+ * cap allows, all at one fingerprint (a stale page starts over, twice at most).
+ */
+async function readRows(dir: string, params: Record<string, string | string[] | undefined>, want: number, signal: AbortSignal, tries = 2): Promise<GitLogPage> {
+  const first = await fetchGitLog(dir, { ...params, limit: String(Math.min(Math.max(want, PAGE_SIZE), SERVER_LIMIT_MAX)) }, signal);
+  if (first.error || first.repo === null || !first.more || first.commits.length >= want) return first;
+  const commits = [...first.commits];
+  let more: boolean = first.more;
+  while (more && commits.length < want) {
+    const p = await fetchGitLog(dir, { ...params, limit: String(Math.min(want - commits.length, SERVER_LIMIT_MAX)), skip: String(commits.length), fp: first.fingerprint || undefined }, signal);
+    if (p.stale) return tries > 0 ? readRows(dir, params, want, signal, tries - 1) : first;
+    if (p.error) break; // what was read stands; the next scroll asks again
+    const seen = new Set(commits.map((c) => c.sha));
+    commits.push(...p.commits.filter((c) => !seen.has(c.sha)));
+    more = p.more;
+  }
+  return { ...first, commits, more };
+}
+
 /**
  * Page 1 again (filters changed, refs moved, a stale page). `keep`: the selection stays by sha.
  * `background`: a refresh while the user may be looking — applied after their input settles (D8).
+ * `rows`: read that many rows, not one page (a refresh or a stale page keeps what was loaded).
  */
-export async function loadLog(opts: { keep?: boolean; background?: boolean } = {}) {
+export async function loadLog(opts: { keep?: boolean; background?: boolean; rows?: number } = {}, badRefs = 0): Promise<void> {
   const dir = get().dir;
   if (!dir) return;
   logAbort?.abort();
@@ -207,10 +273,15 @@ export async function loadLog(opts: { keep?: boolean; background?: boolean } = {
   set({ pageLoading: true });
   const t0 = Date.now();
   try {
-    const page = await fetchGitLog(dir, { ...filtersToParams(filters), limit: String(PAGE_SIZE) }, ctrl.signal);
+    const page = await readRows(dir, filtersToParams(filters), Math.min(opts.rows ?? 0, LOADED_MAX), ctrl.signal);
     if (mine === seq && !opts.background && Date.now() - t0 > 3000 && !get().slow) set({ slow: true });
     if (mine !== seq) return;
     if (page.repo === null) return void set({ phase: "norepo", pageLoading: false });
+    // a ref of the branch filter that's gone (the server names it): the filter drops it and reads again (B3)
+    if (page.code === "bad_ref" && page.ref && filters.refs.includes(page.ref) && badRefs < 20) {
+      dropRefs([page.ref]);
+      return loadLog(opts, badRefs + 1);
+    }
     if (page.error) {
       if (/git isn't installed/.test(page.error)) return void set({ phase: "nogit", error: page.error, pageLoading: false });
       return void set({ phase: get().commits.length ? get().phase : "error", error: page.error, pageLoading: false, ...(get().commits.length ? { status: { text: `Couldn't update: ${page.error}`, tone: "error", retry: "refresh" } } : {}) });
@@ -261,7 +332,7 @@ export async function loadMore(): Promise<void> {
     if (mine !== seq) return;
     if (page.stale) {
       set({ pageLoading: false });
-      return loadLog({ keep: true });
+      return loadLog({ keep: true, rows: s.commits.length + PAGE_SIZE });
     }
     if (page.error) return void set({ pageLoading: false, status: { text: `Couldn't read more: ${page.error}`, tone: "error", retry: "refresh" } });
     const cur = get();
@@ -363,11 +434,12 @@ export async function loadDetails(sha: string, against?: string, force = false) 
   if (!dir) return;
   const key = against ? `${sha}:${against}` : sha;
   if (!force && get().details[key] && !("error" in get().details[key]!)) return;
+  // paths in the answer are relative to the project asked: never put into another one's cache (code review S4)
   try {
     const d = await fetchGitCommit(dir, sha, against);
-    put(key, d.error ? { error: d.error } : d);
+    if (get().dir === dir) put(key, d.error ? { error: d.error } : d);
   } catch (e) {
-    put(key, { error: (e as Error).message });
+    if (get().dir === dir) put(key, { error: (e as Error).message });
   }
 }
 function put(key: string, v: GitCommitDetails | { error: string }) {
@@ -415,11 +487,13 @@ export async function goToCommit(sha: string): Promise<boolean> {
   if (i === undefined) {
     try {
       const loc = await fetchGitLocate(dir, sha, filtersToParams(get().filters));
+      if (get().dir !== dir) return false;
       if (loc.index >= 0 && (await loadUntil(loc.index))) i = get().index.get(sha);
     } catch {
       /* not found */
     }
   }
+  if (get().dir !== dir) return false;
   if (i === undefined) {
     // not in the list shown: its details at once, and a notice with the ways to show it
     set({ selected: [], cursor: undefined, shown: sha, against: undefined, notice: sha });
@@ -446,7 +520,6 @@ export function showHistoryOf(sha: string) {
 
 // ── Go to hash / branch / tag (F5) ───────────────────────────────────────────────────────────────
 
-let gotoSeq = 0;
 export async function goTo(text: string): Promise<void> {
   const dir = get().dir;
   const q = text.trim();
@@ -459,7 +532,7 @@ export async function goTo(text: string): Promise<void> {
   } catch {
     r = { matches: [] };
   }
-  if (mine !== gotoSeq) return;
+  if (mine !== gotoSeq || get().dir !== dir) return;
   // the same commit through a branch and a tag is still one place to go
   const commits = new Set(r.matches.map((m) => m.commit.sha));
   if (!r.matches.length) return void set({ goto: { state: "none", text: q } });
@@ -496,15 +569,23 @@ export function retryCommitRequests(sha: string) {
   void loadCommitRequests(sha);
 }
 
+/**
+ * A branch's flow, kept while the refs don't move (refresh clears it); an error is shown but asked
+ * again next time, and an answer for another project is dropped (code review S3).
+ */
 export async function loadFlow(ref: string) {
   const dir = get().dir;
-  if (!dir || get().flow[ref]) return;
+  const had = get().flow[ref];
+  if (!dir || (had && !had.error)) return;
+  const fp = get().refs?.fingerprint;
+  let f: GitBranchFlow;
   try {
-    const f = await fetchBranchFlow(dir, ref);
-    set({ flow: { ...get().flow, [ref]: f } });
+    f = await fetchBranchFlow(dir, ref);
   } catch (e) {
-    set({ flow: { ...get().flow, [ref]: { error: (e as Error).message } } });
+    f = { error: (e as Error).message };
   }
+  if (get().dir !== dir || get().refs?.fingerprint !== fp) return;
+  set({ flow: { ...get().flow, [ref]: f } });
 }
 
 // ── Fetch ────────────────────────────────────────────────────────────────────────────────────────
@@ -537,6 +618,8 @@ export async function fetchRepo() {
 export function resetGitLog() {
   logAbort?.abort();
   seq++;
+  gotoSeq++;
+  cancelRefresh();
   set({ ...initial(), dir: undefined, filters: NO_FILTERS, before: undefined });
 }
 

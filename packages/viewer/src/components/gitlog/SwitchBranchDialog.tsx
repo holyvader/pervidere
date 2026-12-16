@@ -1,5 +1,6 @@
 import { Button, HStack, Modal, Text, VStack } from "@rae/design-system";
-import { checkRefusal, closeGitWrite, confirmSwitch, useGitWrite } from "../../lib/gitWrite.ts";
+import { closeGitWrite, confirmSwitch, switchRefusalNow, useGitWrite } from "../../lib/gitWrite.ts";
+import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { useGitLog } from "../../lib/gitLog.ts";
 import { onDialogMenu, plural, switchDialogMenu } from "./gitLogMenus.tsx";
 import { RefusalAlert } from "./RefusalAlert.tsx";
@@ -13,7 +14,10 @@ export function SwitchBranchDialog({ branch }: { branch: string }) {
   const from = useGitLog((s) => s.refs?.repo?.branch ?? (s.refs?.head ? s.refs.head.sha.slice(0, 7) : "HEAD"));
   const check = useGitWrite((s) => s.check);
   const busy = useGitWrite((s) => !!s.busy);
-  const refusal = useGitWrite((s) => s.refusal) ?? checkRefusal(check);
+  // re-rendered by the stored refusal, the check and the unsaved buffers: saving lifts the refusal (N11)
+  useGitWrite((s) => s.refusal);
+  useCodeEditor((s) => s.dirty);
+  const refusal = switchRefusalNow();
   const blocked = !!refusal || check === "loading" || !check;
   return (
     <Modal

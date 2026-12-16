@@ -78,6 +78,10 @@ export function checkoutRequest(base: string, withChanges: boolean): CompareRequ
 export function commitLabel(sha: string, subject?: string) {
   return [short(sha), subject].filter(Boolean).join(" ");
 }
-export function rangeLabel(newest: string, oldest: string, count: number) {
-  return `${short(oldest)}..${short(newest)} (${count} ${count === 1 ? "commit" : "commits"})`;
+/**
+ * "From 1a2b3c4 to 9f8e7d6": the diff `oldest^..newest` takes in every commit between them, other
+ * lanes' too, so the selection's row count would mislabel it (code review N6).
+ */
+export function rangeLabel(newest: string, oldest: string) {
+  return `From ${short(oldest)} to ${short(newest)}`;
 }

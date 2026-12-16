@@ -7,7 +7,7 @@ import { CALM, dateError, filterChips, type DatePreset, type GitLogFilters, hide
 import { readSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
-import { filterChipMenu, GRAPH_HIDDEN_TEXT, gotoRowMenu, graphHiddenMenu } from "./gitLogMenus.tsx";
+import { customDatesMenu, filterChipMenu, GRAPH_HIDDEN_TEXT, gotoRowMenu, graphHiddenMenu, onDialogMenu, pathOptionMenu } from "./gitLogMenus.tsx";
 import { branchFilterOptions, checkPath } from "./gitLogView.ts";
 
 /*
@@ -284,8 +284,23 @@ function CustomDates({ onDone }: { onDone: () => void }) {
   const [since, setSince] = useState(f.since ?? "");
   const [until, setUntil] = useState(f.until ?? "");
   const error = dateError(since || undefined, until || undefined);
+  const canApply = !error && (!!since || !!until);
+  const apply = () => {
+    setFilters({ datePreset: "custom", since: since || undefined, until: until || undefined });
+    onDone();
+  };
   return (
-    <div className="rae-gitlog__fpop" data-custom-dates="">
+    <div
+      className="rae-gitlog__fpop"
+      data-custom-dates=""
+      data-menu=""
+      tabIndex={-1}
+      // its own menu (the date fields keep the browser's); never the panel's behind it (code review N3)
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        onDialogMenu(e, () => customDatesMenu({ apply, cancel: onDone, canApply }));
+      }}
+    >
       <FormField label="From" error={error === "The start is after the end" ? error : undefined}>
         <Input size="xs" type="date" value={since} onChange={(e) => setSince(e.target.value)} aria-label="From" />
       </FormField>
@@ -296,11 +311,8 @@ function CustomDates({ onDone }: { onDone: () => void }) {
         <Button
           size="xs"
           colorPalette="accent"
-          disabled={!!error || (!since && !until)}
-          onClick={() => {
-            setFilters({ datePreset: "custom", since: since || undefined, until: until || undefined });
-            onDone();
-          }}
+          disabled={!canApply}
+          onClick={apply}
         >
           Apply
         </Button>
@@ -387,10 +399,21 @@ function PathField({ stacked }: { stacked?: boolean }) {
               key={p}
               role="option"
               aria-selected={i === hi}
+              data-menu=""
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 setText(p);
                 apply(p);
+              }}
+              onContextMenu={(e) => {
+                e.stopPropagation();
+                openMenu(
+                  e,
+                  pathOptionMenu(p, all.some((x) => x.startsWith(`${p}/`)), () => {
+                    setText(p);
+                    apply(p);
+                  }),
+                );
               }}
             >
               {p}

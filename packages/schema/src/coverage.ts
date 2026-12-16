@@ -56,6 +56,8 @@ export interface CoverageSummaryRow extends CoverageTotals {
   file: string;
   /** The file changed since the run: its numbers are from before your edits. */
   stale?: true;
+  /** sha1 of the file's bytes when the run ended (comparing two runs: did the text change between them, F18). */
+  hash?: string;
   /** What's missing, counted: never-run lines, untaken arms, never-called functions. */
   missing?: { lines: number; branches: number; functions: number };
 }
@@ -93,6 +95,8 @@ export interface FileCoverage {
   text?: string;
   /** Lines of `text` nothing of the run could be placed on (changed or new since the run): "not measured yet". */
   staleLines?: number[];
+  /** Asked `raw` (F18): `data` lies on the run's own text, which is `text` when the run kept it (never the file now). */
+  raw?: true;
 }
 export type CoverageState = "covered" | "partial" | "missed" | "none";
 /** A line's state in the lens: a coverage state, or `stale` (changed since the run: not measured yet). */

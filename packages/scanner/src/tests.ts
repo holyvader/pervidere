@@ -31,7 +31,8 @@ export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
  *   POST /api/tests/stop {path, id?} · dismiss {path, id} · clear {path}
  *   GET  /api/tests/events?id=&from=           → TestRunEvent NDJSON (each server streams it; see testsEvents)
  *   GET  /api/tests/coverage?path=&file=[&snapshot=] → FileCoverage (404: that run has no such file)
- *   POST /api/tests/coverage/files {path, files, snapshot?} → FileCoverage[] (≤ 200 files)
+ *   POST /api/tests/coverage/files {path, files, snapshot?, raw?} → FileCoverage[] (≤ 200 files; raw: the run's own
+ *        ranges and text, not placed on the file now: comparing two runs, F18)
  *   GET  /api/tests/coverage/snapshots?path=   → CoverageSnapshotInfo[] (newest first)
  *   GET  /api/tests/coverage/summary?path=&snapshot= → CoverageSummary
  *   POST /api/tests/coverage/pin {path, snapshot, name | null} · delete {path, snapshot | "all"}
@@ -442,7 +443,8 @@ function coveragePost(sub: string, root: string, body: Record<string, unknown>, 
     if (!Array.isArray(files) || files.length > MAX_SCOPE) return fail(400, `files: a list of at most ${MAX_SCOPE}`);
     if (!files.every((f) => relPathOk(root, f))) return fail(400, "files: relative paths inside the project");
     if (body.snapshot !== undefined && !snapshotOk(root, body.snapshot, ctx)) return fail(400, BAD_SNAPSHOT);
-    const out = (files as string[]).flatMap((f) => fileCoverage(ctx.dataDir, root, f, body.snapshot as string | undefined) ?? []);
+    if (body.raw !== undefined && typeof body.raw !== "boolean") return fail(400, "raw: true or false");
+    const out = (files as string[]).flatMap((f) => fileCoverage(ctx.dataDir, root, f, body.snapshot as string | undefined, body.raw === true) ?? []);
     return { status: 200, body: out };
   }
   if (sub === "/coverage/pin") {

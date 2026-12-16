@@ -29,6 +29,19 @@ export const COVERAGE_TONES: Record<"light" | "dark" | "inkLight" | "inkDark", C
   inkLight: { covered: { solid: [0.5, 0.1, 185], subtle: [0.93, 0.05, 185], fg: [0.36, 0.08, 185] }, missed: { solid: [0.36, 0.18, 340], subtle: [0.91, 0.06, 340], fg: [0.38, 0.17, 340] } },
   inkDark: { covered: { solid: [0.86, 0.12, 185], subtle: [0.27, 0.06, 185], fg: [0.92, 0.08, 185] }, missed: { solid: [0.72, 0.2, 340], subtle: [0.25, 0.09, 340], fg: [0.9, 0.1, 340] } },
 };
+/**
+ * Comparing two coverage runs (F18): gained (▲, blue, hue 225) and lost (▼, orange, hue 50), apart from
+ * the diff's 150 / 85 / 25, the selection's 240–280 and the lens's own teal / magenta, and apart from
+ * each other for every colour-vision type (blue against orange). Light then dark.
+ */
+export interface DeltaTones {
+  gained: { solid: Oklch; subtle: Oklch; fg: Oklch };
+  lost: { solid: Oklch; subtle: Oklch; fg: Oklch };
+}
+export const COVERAGE_DELTA_TONES: Record<"light" | "dark", DeltaTones> = {
+  light: { gained: { solid: [0.52, 0.13, 225], subtle: [0.95, 0.035, 225], fg: [0.44, 0.12, 225] }, lost: { solid: [0.58, 0.15, 50], subtle: [0.95, 0.04, 50], fg: [0.47, 0.13, 50] } },
+  dark: { gained: { solid: [0.76, 0.12, 225], subtle: [0.3, 0.06, 225], fg: [0.86, 0.09, 225] }, lost: { solid: [0.75, 0.14, 55], subtle: [0.31, 0.06, 50], fg: [0.86, 0.1, 55] } },
+};
 /** Not measured / stale: the muted import grey (relation.importsMuted), light then dark. */
 export const COVERAGE_NONE = ["#8a877f", "#6e727a"] as const;
 

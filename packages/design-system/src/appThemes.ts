@@ -14,7 +14,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch } from "./color.ts";
-import { COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch } from "./statusTones.ts";
+import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch } from "./statusTones.ts";
 import { inTokenScopes } from "./tokens.ts";
 
 const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
@@ -96,6 +96,10 @@ export interface ThemeColors {
   coveragePartial?: string;
   /** Coverage lens: not measured, or changed since the run (grey strips and dots). */
   coverageNone?: string;
+  /** Comparing two coverage runs (F18): ▲ gained (the delta column, rows, arrows in totals and lists). */
+  coverageGained?: string;
+  /** Comparing two coverage runs (F18): ▼ lost. */
+  coverageLost?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
@@ -115,8 +119,12 @@ export type TestColorKey = (typeof TEST_COLOR_KEYS)[number];
 export const COVERAGE_COLOR_KEYS = ["coverageCovered", "coverageMissed", "coveragePartial", "coverageNone"] as const satisfies readonly (keyof ThemeColors)[];
 export type CoverageColorKey = (typeof COVERAGE_COLOR_KEYS)[number];
 
+/** The optional seeds of comparing two coverage runs (F18): gained and lost, in the same group. */
+export const COVERAGE_DELTA_KEYS = ["coverageGained", "coverageLost"] as const satisfies readonly (keyof ThemeColors)[];
+export type CoverageDeltaKey = (typeof COVERAGE_DELTA_KEYS)[number];
+
 /** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
@@ -158,6 +166,8 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "coverageMissed", label: "Not covered", group: "Tests & coverage" },
   { key: "coveragePartial", label: "Partly covered (stripe)", group: "Tests & coverage" },
   { key: "coverageNone", label: "Not measured", group: "Tests & coverage" },
+  { key: "coverageGained", label: "Coverage gained ▲", group: "Tests & coverage" },
+  { key: "coverageLost", label: "Coverage lost ▼", group: "Tests & coverage" },
 ];
 
 /**
@@ -326,10 +336,36 @@ export function coverageTokens(theme: Pick<AppTheme, "mode" | "colors"> & { id?:
   return out;
 }
 
+/** Gained / lost (F18) when a theme doesn't set them: blue and orange, by mode. */
+export function deltaDefaults(theme: Pick<AppTheme, "mode">): Record<CoverageDeltaKey, string> {
+  const t = COVERAGE_DELTA_TONES[theme.mode];
+  return { coverageGained: hexOf(t.gained.solid), coverageLost: hexOf(t.lost.solid) };
+}
+
+/**
+ * The gained / lost tokens a theme sets (theme.ts holds the defaults): `solid` the seed (the ▲ ▼ marks,
+ * the row's edge), `subtle` its tint on the panel (the delta cell), `fg` moved until it reads on that
+ * tint and on the panel (≥ 4.5 : 1: arrows in text).
+ */
+export function deltaTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<string, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const out: Record<string, string> = {};
+  for (const [key, st] of [["coverageGained", "gained"], ["coverageLost", "lost"]] as const) {
+    const seed = c[key];
+    if (!seed) continue;
+    const subtle = mix(c.background, seed, dark ? 0.24 : 0.14);
+    out[`coverage.${st}.solid`] = seed;
+    out[`coverage.${st}.subtle`] = subtle;
+    out[`coverage.${st}.fg`] = ensureContrast(ensureContrast(seed, subtle, 4.5, c.text), c.background, 4.5, c.text);
+  }
+  return out;
+}
+
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme) };
+  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -490,7 +526,7 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */

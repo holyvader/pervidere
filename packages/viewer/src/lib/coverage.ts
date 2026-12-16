@@ -263,6 +263,42 @@ export async function ensureFiles(files: readonly string[]) {
   }
 }
 
+/** A run's summary (F18: the two runs compared, whichever is shown). */
+export async function fetchRunSummary(id: string): Promise<CoverageSummary> {
+  return getJson<CoverageSummary>(`/api/tests/coverage/summary?path=${encodeURIComponent(rootNow() ?? "")}&snapshot=${encodeURIComponent(id)}`);
+}
+/** Files of a run (≤ 200): `raw` on the run's own text (F18's Code tab), else placed on the file now. */
+export async function fetchRunFiles(snapshot: string, files: string[], raw: boolean): Promise<FileCoverage[]> {
+  const out: FileCoverage[] = [];
+  for (let i = 0; i < files.length; i += 200) out.push(...(await postJson<FileCoverage[]>("/coverage/files", { files: files.slice(i, i + 200), snapshot, ...(raw ? { raw: true } : {}) })));
+  return out;
+}
+/** Fetches what's missing of these files of a given run (placed on the file now) into the shared cache (F18's trees). */
+export async function ensureRunFiles(snap: string, files: readonly string[]) {
+  const root = rootNow();
+  if (!root) return;
+  const s = useCoverage.getState();
+  const need = files.filter((f) => !(fileKey(snap, f) in s.files) && !inflight.has(fileKey(snap, f)));
+  if (!need.length) return;
+  for (const f of need) inflight.add(fileKey(snap, f));
+  const gens = need.map((f) => generation.get(f) ?? 0);
+  try {
+    const got = await fetchRunFiles(snap, need, false);
+    if (rootNow() !== root) return;
+    const next = { ...useCoverage.getState().files };
+    need.forEach((f, k) => {
+      if ((generation.get(f) ?? 0) === gens[k]) next[fileKey(snap, f)] = got.find((g) => g.data.file === f) ?? null;
+    });
+    useCoverage.setState({ files: next });
+  } catch {
+    /* left unfetched: a later look asks again */
+  } finally {
+    for (const f of need) inflight.delete(fileKey(snap, f));
+  }
+}
+/** A run's cached file data (undefined: not fetched yet). */
+export const runFileOf = (snap: string, file: string, files: CoverageStore["files"] = useCoverage.getState().files) => files[fileKey(snap, file)];
+
 /** A file's data in the shown run: `undefined` while unknown or not measured, `null` when that run has none. */
 export function fileCoverageOf(file: string, s: Pick<CoverageStore, "summaries" | "files"> = useCoverage.getState()): FileCoverage | null | undefined {
   const src = sourceFor(file, s);

@@ -38,9 +38,11 @@ export interface Comparison {
 
 interface CompareDialogState {
   open: boolean;
-  /** What the dialog shows: the working tree's changes, or the comparison. */
-  source: "worktree" | "compare";
+  /** What the dialog shows: the working tree's changes, the comparison, or two coverage runs (F18). */
+  source: "worktree" | "compare" | "coverage";
   comparison?: Comparison;
+  /** Two coverage runs compared (snapshot ids): the older on the left. */
+  coverage?: { base: string; head: string };
   /** Where the focus goes back when it closes (what opened it: a Git log row's grid, a button; test report m3). */
   returnFocus?: HTMLElement | null;
 }
@@ -60,13 +62,18 @@ export function openKeptComparison() {
   if (useCompareDialog.getState().comparison) useCompareDialog.setState({ open: true, source: "compare", ...opening() });
 }
 
+/** Opens the dialog on two coverage runs (F18): `base` the older (left), `head` the newer (right). The app's lens is not touched. */
+export function openRunsCompare(base: string, head: string) {
+  useCompareDialog.setState({ open: true, source: "coverage", coverage: { base, head }, ...opening() });
+}
+
 export function closeCompareDialog() {
   useCompareDialog.setState({ open: false });
 }
 
 /** Forgets the kept comparison (its exported trees go with it: lib/awayCleanup.ts). */
 export function dropComparison() {
-  useCompareDialog.setState((s) => ({ comparison: undefined, source: "worktree", open: s.open && s.source === "worktree" }));
+  useCompareDialog.setState((s) => ({ comparison: undefined, source: s.source === "coverage" ? "coverage" : "worktree", open: s.open && s.source !== "compare" }));
 }
 
 /** The label of a comparison request: the PR / MR's number and title, else the branch. */

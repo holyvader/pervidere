@@ -17,6 +17,14 @@ import { useChangedLines } from "../../lib/coverageChanged.ts";
 import { closeCoverageSplit, openCoverageSplit, SPLIT_LABEL, type SplitView } from "../../lib/coverageSplit.ts";
 import { setCoverageSync } from "../../lib/coverage.ts";
 import { runChangedTests } from "../../lib/testsChanged.ts";
+import { compareWithSubmenu } from "./compareWith.tsx";
+import { compareRuns } from "../../lib/coverageCompareOpen.ts";
+
+/** The run picker's "Compare with the shown one": this run and its package's shown run. */
+function compareWithShown(info: CoverageSnapshotInfo) {
+  const shown = shownSummaries().find((x) => x.snapshot.package === info.package)?.snapshot;
+  if (shown && shown.id !== info.id) compareRuns(info, shown);
+}
 export { openMenuBelow } from "../menus/menuHost.ts";
 import { canCoverPackage, openInCode, showSetup } from "../tests/testsMenu.tsx";
 
@@ -125,7 +133,7 @@ export function coverageBarMenu(): MenuEntry[] {
   return groups(
     [lensSubmenu("Coverage")],
     [sideBySideSubmenu(), followItem()],
-    [item("run-again", "Run again with coverage", () => runAgain(shown), { icon: <IconPlay size={I} />, disabled: running() }), ...keepEntries(shown?.snapshot, "Keep this run as a baseline…"), runChangedItem()],
+    [item("run-again", "Run again with coverage", () => runAgain(shown), { icon: <IconPlay size={I} />, disabled: running() }), ...keepEntries(shown?.snapshot, "Keep this run as a baseline…"), compareWithSubmenu(), runChangedItem()],
     [item("copy-summary", "Copy summary", () => copyText(shown ? summaryText(shown) : "", "the summary"), { icon: <IconCopy size={I} />, disabled: !shown }), item("show-tests", "Show in Tests", showCoverageTab, { icon: <IconTests size={I} /> })],
     [item("clear", "Clear coverage", () => void clearCoverage(), { icon: <IconTrash size={I} />, disabled: !shown })],
   );
@@ -138,7 +146,7 @@ export function legendHelpMenu(note: string): MenuEntry[] {
 
 /** The status bar's coverage item (F10). */
 export function coverageStatusMenu(): MenuEntry[] {
-  return groups([lensSubmenu()], [runAllCoverageItem()], [item("show-tests", "Show in Tests", showCoverageTab, { icon: <IconTests size={I} /> })]);
+  return groups([lensSubmenu()], [runAllCoverageItem(), ...(shownSummaries().length ? [compareWithSubmenu()] : [])], [item("show-tests", "Show in Tests", showCoverageTab, { icon: <IconTests size={I} /> })]);
 }
 
 /** A What's missing item: Go to line · Show snippet │ Copy │ Ask Claude to write a test for this. */
@@ -253,7 +261,11 @@ export function calloutMenu(c: ProviderCallout): MenuEntry[] {
 /** A run picker row: Show this run │ Keep as a baseline… / Rename… · Unpin │ Copy summary │ Delete. */
 export function runPickerRowMenu(info: CoverageSnapshotInfo, shown: boolean): MenuEntry[] {
   return groups(
-    [item("show", "Show this run", () => void showSnapshot(info.id, true), { disabled: shown })],
+    [
+      item("show", "Show this run", () => void showSnapshot(info.id, true), { disabled: shown }),
+      // F18: this run beside the shown one of its package (the older on the left)
+      item("compare", "Compare with the shown one", later(() => compareWithShown(info)), { disabled: shown || !shownSummaries().some((x) => x.snapshot.package === info.package) }),
+    ],
     keepEntries(info, "Keep as a baseline…"),
     [item("copy-summary", "Copy summary", () => copyText(summaryText({ snapshot: info, files: [] }), "the summary"), { icon: <IconCopy size={I} /> })],
     [item("delete", "Delete", () => void deleteSnapshot(info.id), { icon: <IconTrash size={I} /> })],

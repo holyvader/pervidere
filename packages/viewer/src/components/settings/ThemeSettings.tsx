@@ -195,6 +195,15 @@ function CoverageSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent
         <CovChip state="missed" text="0×" />
         <CovChip state="none" text="not measured" />
       </div>
+      {/* comparing two runs (F18): gained and lost */}
+      <div className="rae-theme-cov__delta">
+        <span data-delta="gained">
+          <span className="rae-cdelta" data-delta="gained">▲</span> gained 63.6% → 90.9%
+        </span>
+        <span data-delta="lost">
+          <span className="rae-cdelta" data-delta="lost">▼</span> lost 1× → 0×
+        </span>
+      </div>
     </div>
   );
 }
@@ -204,7 +213,7 @@ const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
   "Git log": "The Git panel's commit-graph lanes. Unset colours keep the default look; any colour is kept readable on the background.",
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
-  "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item and the coverage lens (covered, not covered, partly covered, not measured). Unset colours keep the default look.",
+  "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item, the coverage lens (covered, not covered, partly covered, not measured) and comparing two runs (gained, lost). Unset colours keep the default look.",
 };
 
 /**

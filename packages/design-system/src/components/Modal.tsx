@@ -23,9 +23,15 @@ export interface ModalProps {
   compactHeader?: boolean;
   /** Buttons at the header's end, before the close button (with `compactHeader`). */
   headerActions?: ReactNode;
+  /**
+   * The dialog's own right-click menu, for a right-click nothing inside took (its header, title,
+   * padding): called after the text / link fallback, when that opened nothing. The event still
+   * stops at the dialog's edge.
+   */
+  onContextMenu?: (e: MouseEvent) => void;
 }
 
-export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, compactHeader, headerActions }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, compactHeader, headerActions, onContextMenu }: ModalProps) {
   return (
     <Dialog.Root
       open={open}
@@ -49,6 +55,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
             // a right-click ends here: never the menu of the panel that opened the dialog
             onContextMenu={(e) => {
               runContextMenuFallback(e.nativeEvent);
+              if (onContextMenu && !e.nativeEvent.defaultPrevented) onContextMenu(e.nativeEvent);
               e.stopPropagation();
             }}
           >

@@ -27,6 +27,7 @@ export {
   setThemeSync,
   THEME_COLOR_FIELDS,
   THEME_COLOR_KEYS,
+  GRAPH_LANES,
   ISSUE_COLOR_KEYS,
   type IssueColorKey,
   issueDefaults,

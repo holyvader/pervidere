@@ -223,6 +223,15 @@ export const DEFAULT_THEME: Record<ThemeMode, string> = { dark: "graphite", ligh
 
 const SELECTION_BLUE: Record<ThemeMode, string> = { dark: oklch(0.72, 0.16, 262), light: oklch(0.52, 0.21, 262) };
 
+/**
+ * The Git panel's 8 lane colours (design §4, D7): hues that skip the selection blue, in an order
+ * where neighbouring lanes differ; light `oklch(0.50 0.14 h)`, dark `oklch(0.77 0.13 h)`.
+ */
+export const GRAPH_LANES: Record<ThemeMode, readonly string[]> = {
+  light: ["#2f751d", "#a43b38", "#00768f", "#974d00", "#764aa2", "#007b5f", "#983c75", "#776300"],
+  dark: ["#86c878", "#fc928a", "#1acae2", "#eda253", "#c79ef7", "#3ccfaf", "#ef91c7", "#c8b648"],
+};
+
 /** `kind.serverAction.solid` → `--chakra-colors-kind-server-action-solid`. */
 const cssVar = (path: string) => `--chakra-colors-${path.replace(/\./g, "-").replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
 
@@ -274,6 +283,8 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     "card.border": ensureContrast(mix(c.border, fg, 0.3), c.canvas, 3, fg),
     "selection.rowBg": mix(bg, blue, dark ? 0.16 : 0.1),
     "selection.treeRow": mix(bg, blue, dark ? 0.3 : 0.2),
+    // lanes stay readable (lines need 3 : 1) on any theme, custom and contributed ones too
+    ...Object.fromEntries(GRAPH_LANES[theme.mode].map((lane, i) => [`graph.${i + 1}`, ensureContrast(lane, bg, 3, fg)])),
     "syntax.name": c.name,
     "syntax.type": c.type,
     "syntax.literal": c.string,

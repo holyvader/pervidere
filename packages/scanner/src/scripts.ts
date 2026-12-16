@@ -44,10 +44,12 @@ export function listScripts(dir: string): ScriptsInfo | { error: string } {
   const file = join(at, "package.json");
   try {
     if (!statSync(at).isDirectory() || !existsSync(file)) return { error: `No package.json in ${at}` };
-    const pkg = JSON.parse(readFileSync(file, "utf8")) as { name?: string; scripts?: Record<string, unknown>; packageManager?: string };
-    const manager = managerOf(at, pkg);
+    const pkg = JSON.parse(readFileSync(file, "utf8")) as { name?: unknown; version?: unknown; scripts?: Record<string, unknown>; packageManager?: string };
+    const manager = managerOf(at, pkg as { packageManager?: string });
     const own = Object.entries(pkg.scripts ?? {}).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== INSTALL_SCRIPT);
-    return { dir: at, name: pkg.name, manager, scripts: Object.fromEntries([[INSTALL_SCRIPT, `${manager} install`], ...own]) };
+    const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+    const [name, version] = [text(pkg.name), text(pkg.version)];
+    return { dir: at, ...(name ? { name } : {}), ...(version ? { version } : {}), manager, scripts: Object.fromEntries([[INSTALL_SCRIPT, `${manager} install`], ...own]) };
   } catch (e) {
     return { error: `Couldn't read ${file}: ${(e as Error).message}` };
   }

@@ -45,6 +45,19 @@ describe("package.json scripts", () => {
     expect(listScripts(join(dir, "nope"))).toHaveProperty("error");
   });
 
+  test("gives package.json's name and version when they are non-empty strings (project tabs)", () => {
+    const other = mkdtempSync(join(tmpdir(), "rae-pkg-"));
+    try {
+      writeFileSync(join(other, "package.json"), JSON.stringify({ name: " my-app ", version: "1.2.0" }));
+      expect(listScripts(other)).toMatchObject({ name: "my-app", version: "1.2.0" });
+      writeFileSync(join(other, "package.json"), JSON.stringify({ name: "", version: 3 }));
+      const info = listScripts(other);
+      expect("name" in info || "version" in info).toBe(false);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
   test("runs a script by name: its output, both streams, and how it ended", async () => {
     const run = await runScript(dir, "hello");
     if ("error" in run) throw new Error(run.error);

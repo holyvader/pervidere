@@ -9,7 +9,7 @@ import { MOD, VIEWS } from "./views.tsx";
 import { canFlip, flipWorkspace, isAway } from "./workspace.ts";
 import { useExplorer } from "../store.ts";
 import { closeProject, nextProject, switchTo, useOpenProjects } from "./openProjects.ts";
-import { projectName } from "./paths.ts";
+import { labelOf } from "./projectLabels.ts";
 import { useThreads } from "./threads.ts";
 import { openCompareList } from "./compareDialog.ts";
 import { openPluginsPage, pluginCommands } from "./plugins.ts";
@@ -69,8 +69,8 @@ export function listCommands(): Command[] {
       const { order, mru, active } = useOpenProjects.getState();
       const nextUp = nextProject(order, mru, active, 1);
       return [
-        ...order.filter((r) => r !== active).map((r) => ({ id: `project.switch.${r}`, label: `Switch Project: ${projectName(r)}`, detail: r, ...(r === nextUp ? { keys: keyHint("switchProject") } : {}), run: () => void switchTo(r) })),
-        ...(active ? [{ id: "project.close", label: "Close Project", detail: projectName(active), run: () => void closeProject(active) }] : []),
+        ...order.filter((r) => r !== active).map((r) => ({ id: `project.switch.${r}`, label: `Switch Project: ${labelOf(r)}`, detail: r, ...(r === nextUp ? { keys: keyHint("switchProject") } : {}), run: () => void switchTo(r) })),
+        ...(active ? [{ id: "project.close", label: "Close Project", detail: labelOf(active), run: () => void closeProject(active) }] : []),
       ];
     })(),
     { id: "settings", label: "Preferences: Open Settings", keys: `${MOD},`, run: () => useExplorer.getState().setSettingsOpen(true) },

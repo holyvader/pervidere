@@ -5,6 +5,7 @@ import { isScanning } from "./scanJob.ts";
 import { useExplorer } from "../store.ts";
 import { followLoading, refreshClaudeChanges, turnWorkingIn } from "./agent.ts";
 import { homeSnapshot, markHomeStale } from "./workspace.ts";
+import { isRootPackageJson, refreshProjectLabel } from "./projectLabels.ts";
 
 /** What a viewer's watch stream says (servers' `/api/watch`, scanner/src/watch.ts). */
 type WatchEvent = { type: "watching"; path: string } | { type: "changed"; files: string[] } | { type: "ping" } | { type: "error"; message: string };
@@ -75,6 +76,8 @@ async function follow(key: string, dir: string, stop: AbortController) {
       const res = await fetch(`/api/watch?path=${encodeURIComponent(dir)}`, { signal: stop.signal });
       if (!res.ok || !res.body) throw new Error(`watch: ${res.status}`);
       await readNdjson<WatchEvent>(res.body, (e) => {
+        // its package.json: the project's name in the tabs (whoever is editing, Claude too)
+        if (e.type === "changed" && e.files.some(isRootPackageJson)) void refreshProjectLabel(dir);
         if (e.type === "changed" && current?.key === key && !claudeWorking(dir)) void refresh();
       });
     } catch {

@@ -1,8 +1,11 @@
 import { Alert, Badge, Box, Button, Checkbox, Flex, HStack, Modal, Stack, Text } from "@rae/design-system";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SnapshotList } from "../lib/api.ts";
 import { scannedFolders } from "../lib/folders.ts";
-import { projectName, shortPath } from "../lib/paths.ts";
+import { shortPath } from "../lib/paths.ts";
+import { ensureProjectLabels, labelOf, useLabels } from "../lib/projectLabels.ts";
+import { openMenu } from "./menus/menuHost.ts";
+import { manageRowEntries } from "./menus/projectMenu.tsx";
 import { removeProjects, viewKey } from "../lib/projects.ts";
 import { discardThreadsOf, threadsOfProjects } from "../lib/threads.ts";
 import { frameworkName, type ThreadRecord } from "@rae/schema";
@@ -34,16 +37,21 @@ function keptOf(list: SnapshotList, dir: string): string {
  */
 export function ProjectsModal({ open, onOpenChange, list, current, onDeleted }: ProjectsModalProps) {
   const projects = scannedFolders(list);
+  const labelFor = useLabels();
+  const dirsKey = projects.map((p) => p.dir).join("\n");
+  useEffect(() => {
+    if (open) ensureProjectLabels(dirsKey.split("\n").filter(Boolean));
+  }, [open, dirsKey]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   // the selected projects' live threads (their worktrees are discarded with them) and whether Claude works there (S9)
   const [threads, setThreads] = useState<{ threads: ThreadRecord[]; running: string[] }>();
-  const confirm = async () => {
+  const confirm = async (dirs = [...selected]) => {
     setConfirming(true);
     setThreads(undefined);
-    setThreads(await threadsOfProjects([...selected]));
+    setThreads(await threadsOfProjects(dirs));
   };
 
   const close = (o: boolean) => {
@@ -93,7 +101,7 @@ export function ProjectsModal({ open, onOpenChange, list, current, onDeleted }: 
               {!threads
                 ? "Checking their Claude threads…"
                 : threads.running.length
-                  ? `Claude is working in ${threads.running.map(projectName).join(", ")}: stop it first.`
+                  ? `Claude is working in ${threads.running.map(labelOf).join(", ")}: stop it first.`
                   : `Remove ${plural(selected.size, "project")}? Their folders aren't touched: opening one again reads it anew.${threads.threads.length ? ` Their threads are discarded with them: ${threads.threads.map((t) => t.title).join(", ")}.` : ""}`}
             </Text>
             <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy}>
@@ -128,12 +136,23 @@ export function ProjectsModal({ open, onOpenChange, list, current, onDeleted }: 
             </Checkbox>
             <Box borderWidth="1px" borderColor="border" rounded="l2" maxH="440px" overflowY="auto">
               {projects.map((p, i) => (
-                <Flex key={p.dir} align="center" gap="3" px="3" py="2.5" borderTopWidth={i ? "1px" : 0} borderColor="border.muted" bg={selected.has(p.dir) ? "bg.muted" : undefined}>
-                  <Checkbox checked={selected.has(p.dir)} onCheckedChange={(on) => toggle(p.dir, on)} aria-label={`Select ${projectName(p.dir)}`} />
+                <Flex
+                  key={p.dir}
+                  data-menu
+                  align="center"
+                  gap="3"
+                  px="3"
+                  py="2.5"
+                  borderTopWidth={i ? "1px" : 0}
+                  borderColor="border.muted"
+                  bg={selected.has(p.dir) ? "bg.muted" : undefined}
+                  onContextMenu={(e) => openMenu(e, manageRowEntries(p.dir, { selected: selected.has(p.dir), toggle: (on) => toggle(p.dir, on), remove: () => (setSelected(new Set([p.dir])), void confirm([p.dir])) }), labelFor(p.dir))}
+                >
+                  <Checkbox checked={selected.has(p.dir)} onCheckedChange={(on) => toggle(p.dir, on)} aria-label={`Select ${labelFor(p.dir)}`} />
                   <Box flex="1" minW="0">
                     <HStack gap="2">
                       <Text fontSize="sm" fontWeight="semibold" truncate title={p.dir}>
-                        {projectName(p.dir)}
+                        {labelFor(p.dir)}
                       </Text>
                       {p.framework && (
                         <Badge size="xs" variant="outline">

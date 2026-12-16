@@ -1,4 +1,4 @@
-import { Box, Button, chakra, Flex, Kbd, Popover, Text, textPx } from "@rae/design-system";
+import { Box, Button, chakra, Flex, Kbd, type MenuEntry, Popover, Text, textPx } from "@rae/design-system";
 import { IconChevronDown, IconFolder, IconPlus, IconFolderOpen, IconRescan, IconSearch, IconSettings } from "@rae/design-system/icons";
 import { diffRequestOf, read } from "../lib/projects.ts";
 import { switchTo } from "../lib/openProjects.ts";
@@ -7,11 +7,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { SnapshotList } from "../lib/api.ts";
 import { expandHome, looksLikePath, scannedFolders } from "../lib/folders.ts";
 import { projectName, shortPath } from "../lib/paths.ts";
+import { ensureProjectLabels, useLabels } from "../lib/projectLabels.ts";
 import { useExplorer } from "../store.ts";
 import { isComparison } from "../lib/diff.ts";
 import { groups as menuGroups } from "./menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
 import { openMenu } from "./menus/menuHost.ts";
+import { projectMenuEntries } from "./menus/projectMenu.tsx";
 
 /** "today 14:02", else "3 Nov 14:02": a snapshot's moment, short. */
 
@@ -65,11 +67,17 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage, compact }
   const close = () => setOpenAndReset(false);
 
   const folders = scannedFolders(list);
+  const labelFor = useLabels();
   const currentDir = snapshot?.rootDir;
   const current = currentDir ? folders.find((f) => f.dir === currentDir) : undefined;
   const q = query.trim().toLowerCase();
   const asPath = looksLikePath(query) ? expandHome(query, folders.map((f) => f.dir)) : undefined;
-  const recent = folders.filter((f) => f.dir !== currentDir && (!q || asPath || f.dir.toLowerCase().includes(q)));
+  const recent = folders.filter((f) => f.dir !== currentDir && (!q || asPath || f.dir.toLowerCase().includes(q) || labelFor(f.dir).toLowerCase().includes(q)));
+  // the recent folders' names from their package.json, read once each the first time the list opens
+  const folderKey = folders.map((f) => f.dir).join("\n");
+  useEffect(() => {
+    if (open) ensureProjectLabels(folderKey.split("\n").filter(Boolean));
+  }, [open, folderKey]);
 
   // everything ↑ / ↓ / Enter reach, in order
   const items: Item[] = [
@@ -87,7 +95,14 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage, compact }
   };
   const hover = (key: string) => setActive(Math.max(0, items.findIndex((i) => i.key === key)));
 
-  const name = currentDir ? projectName(currentDir) : undefined;
+  const name = currentDir ? labelFor(currentDir) : undefined;
+  const refresh = () => {
+    if (!currentDir) return;
+    close();
+    // the view on screen, read again in the background: a comparison compared again
+    if (isComparison(snapshot) && snapshot?.diff) void read(currentDir, { diff: diffRequestOf(snapshot.diff) }, true);
+    else void read(currentDir, { latest: snapshot?.commit?.ref }, true);
+  };
   const trigger = compact ? (
     <Flex as="button" align="center" justify="center" w="26px" h="26px" flexShrink={0} rounded="l2" cursor="pointer" color="fg.subtle" _hover={{ bg: "bg.muted", color: "fg" }} aria-haspopup="dialog" aria-label={`Open a project (${MOD}O)`} title={`Open a project (${MOD}O)`}>
       <IconPlus size={15} />
@@ -110,10 +125,9 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage, compact }
       onContextMenu={(e) =>
         openMenu(
           e,
-          menuGroups(
-            [{ type: "item", value: "switch", label: "Switch folder…", hint: `${MOD}O`, onSelect: () => setOpen(true) }],
-            currentDir ? [pathCopySubmenu(currentDir, { root: currentDir }), ...revealEntries(currentDir, currentDir)] : [],
-          ),
+          currentDir
+            ? projectMenuEntries(currentDir, { navigate: [{ type: "item", value: "switch", label: "Switch folder…", hint: `${MOD}O`, onSelect: () => setOpen(true) }] })
+            : menuGroups([{ type: "item", value: "switch", label: "Switch folder…", hint: `${MOD}O`, onSelect: () => setOpen(true) }]),
           name,
         )
       }
@@ -180,21 +194,16 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage, compact }
         )}
         {currentDir && !asPath && !q && (
           <Section label="Current">
-            <Flex align="center" gap="2.5" px="2" py="1.5" rounded="l2" bg="selection.rowBg">
+            <Flex align="center" gap="2.5" px="2" py="1.5" rounded="l2" bg="selection.rowBg" title={currentDir} onContextMenu={(e) => openMenu(e, projectMenuEntries(currentDir, { own: [{ type: "item", value: "refresh", label: "Refresh", onSelect: refresh }] }), name)}>
               <FolderTile current />
-              <FolderText name={projectName(currentDir)} path={shortPath(currentDir)} framework={current?.framework ?? snapshot?.framework} />
+              <FolderText name={labelFor(currentDir)} path={shortPath(currentDir)} framework={current?.framework ?? snapshot?.framework} />
               <Button
                 size="xs"
                 variant="outline"
                 rounded="l2"
                 bg="bg.panel"
                 flexShrink={0}
-                onClick={() => {
-                  close();
-                  // the view on screen, read again in the background: a comparison compared again
-                  if (isComparison(snapshot) && snapshot?.diff) void read(currentDir, { diff: diffRequestOf(snapshot.diff) }, true);
-                  else void read(currentDir, { latest: snapshot?.commit?.ref }, true);
-                }}
+                onClick={refresh}
               >
                 <IconRescan size={13} /> Refresh
               </Button>
@@ -211,9 +220,11 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage, compact }
                 onRun={run}
                 onHover={hover}
                 icon={<IconFolder size={14} />}
-                name={projectName(f.dir)}
+                name={labelFor(f.dir)}
                 path={shortPath(f.dir)}
+                title={f.dir}
                 framework={f.framework}
+                menu={() => projectMenuEntries(f.dir, { navigate: [{ type: "item", value: "open", label: "Open", onSelect: () => run(f.dir) }] })}
               />
             ))}
           </Section>
@@ -298,7 +309,7 @@ function FolderText({ name, path, framework, hint }: { name: string; path?: stri
   );
 }
 
-function Row(props: { k: string; active?: string; onRun: (k: string) => void; onHover: (k: string) => void; icon: ReactNode; name: string; path?: string; framework?: Framework; hint?: string; meta?: ReactNode }) {
+function Row(props: { k: string; active?: string; onRun: (k: string) => void; onHover: (k: string) => void; icon: ReactNode; name: string; path?: string; title?: string; framework?: Framework; hint?: string; meta?: ReactNode; menu?: () => MenuEntry[] }) {
   const { k, active, onRun, onHover, icon, meta } = props;
   return (
     <Flex
@@ -314,9 +325,11 @@ function Row(props: { k: string; active?: string; onRun: (k: string) => void; on
       tabIndex={-1}
       onMouseMove={() => k !== active && onHover(k)}
       onClick={() => onRun(k)}
+      title={props.title}
       onContextMenu={(e: React.MouseEvent) =>
         openMenu(
           e,
+          props.menu?.() ??
           menuGroups(
             [{ type: "item", value: "open", label: props.path ? "Open" : props.name, onSelect: () => onRun(k) }],
             props.path ? [pathCopySubmenu(props.path, { root: props.path }), ...revealEntries(props.path, props.path)] : [],

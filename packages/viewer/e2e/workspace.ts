@@ -33,7 +33,7 @@ for (const [from, to] of [["next-app", next], ["react-app", react]] as const) {
 }
 {
   const pkg = JSON.parse(readFileSync(join(next, "package.json"), "utf8"));
-  writeFileSync(join(next, "package.json"), JSON.stringify({ ...pkg, packageManager: "bun@1", scripts: { ...pkg.scripts, "rae-sleep": "sleep 600", "rae-serve": "node rae-serve.mjs" } }, null, 2) + "\n");
+  writeFileSync(join(next, "package.json"), JSON.stringify({ ...pkg, version: "1.2.0", packageManager: "bun@1", scripts: { ...pkg.scripts, "rae-sleep": "sleep 600", "rae-serve": "node rae-serve.mjs" } }, null, 2) + "\n");
   writeFileSync(
     join(next, "rae-serve.mjs"),
     [
@@ -145,7 +145,9 @@ try {
 
   // ── Area 1: several projects ───────────────────────────────────────────────────────────────────
   const tablist = () => page.getByRole("tablist", { name: "Open projects" });
-  const projTab = (name: string) => tablist().getByRole("tab", { name: new RegExp(`^${name}`) });
+  // tabs are named from package.json: "fixture-next-app 1.2.0", "fixture-react-app" (no version)
+  const NEXT_LABEL = "fixture-next-app 1.2.0";
+  const projTab = (name: string) => tablist().getByRole("tab", { name: new RegExp(`^(fixture-)?${name}`) });
   check((await tablist().count()) === 0 && (await page.getByRole("button", { name: /^Folder: .*next-app/ }).count()) === 1, "F1.2.d one project: no tablist, one button named after it");
   // the diagram: two elements added, one undone; Code: a file with unsaved text
   await page.evaluate(() => {
@@ -168,13 +170,36 @@ try {
   await page.keyboard.press("Control+o");
   const sw = page.getByRole("dialog", { name: "Switch folder" });
   await sw.waitFor();
-  await sw.getByText("react-app", { exact: true }).first().click();
+  await until(async () => (await sw.getByText("fixture-react-app", { exact: true }).count()) > 0, 5000);
+  check((await sw.getByText("fixture-react-app", { exact: true }).count()) > 0, "P1 the recent folder is named from its package.json");
+  await sw.getByText("fixture-react-app", { exact: true }).first().click();
   await until(async () => (await root()) === react, 15000);
   await settle();
   check((await root()) === react, "F1.1 react-app opened from the folder switcher");
   check((await tablist().getByRole("tab").count()) === 2, "F1.2.a two project tabs");
   check((await projTab("react-app").getAttribute("aria-selected")) === "true", "F1.2.a the active tab is aria-selected");
   check((await projTab("next-app").getAttribute("data-unsaved")) === "true", "F1.2.b next-app's tab says unsaved");
+  {
+    const names = await tablist().locator(".rae-ttab__name").allInnerTexts();
+    check(JSON.stringify(names) === JSON.stringify([NEXT_LABEL, "fixture-react-app"]), `P1 tabs show package.json name + version, no 0.0.0 / missing version (${JSON.stringify(names)})`);
+    // the package.json changes on disk: the tab follows (react-app on screen: the watcher; next-app behind: the 5 s poll)
+    const rtext = readFileSync(join(react, "package.json"), "utf8");
+    const rpkg = JSON.parse(rtext);
+    writeFileSync(join(react, "package.json"), JSON.stringify({ ...rpkg, version: "2.0.0" }));
+    await until(async () => (await projTab("react-app").locator(".rae-ttab__name").innerText()) === "fixture-react-app 2.0.0", 10000);
+    check((await projTab("react-app").locator(".rae-ttab__name").innerText()) === "fixture-react-app 2.0.0", "P2 a version bump in package.json shows in the tab");
+    writeFileSync(join(react, "package.json"), JSON.stringify({ ...rpkg, version: "0.0.0" }));
+    await until(async () => (await projTab("react-app").locator(".rae-ttab__name").innerText()) === "fixture-react-app", 10000);
+    check((await projTab("react-app").locator(".rae-ttab__name").innerText()) === "fixture-react-app", "P2 …and version 0.0.0 drops it again");
+    writeFileSync(join(react, "package.json"), rtext); // the working tree clean again for what follows
+    await settle();
+    await projTab("react-app").click({ button: "right" });
+    const m = page.locator("[role=menu]").last();
+    await m.waitFor({ timeout: 3000 }).catch(() => {});
+    const mt = (await m.innerText().catch(() => "")).replace(/\s+/g, " ");
+    check(mt.includes("Open package.json") && mt.includes("Copy"), `P3 a project tab's menu has Open package.json and Copy (${mt.slice(0, 120)})`);
+    await page.keyboard.press("Escape");
+  }
   await shot("project-tabs");
   // D8: the tab strip takes the room it needs (tabs never squeeze); short of room it scrolls with an edge
   // fade and the active tab stays whole
@@ -187,16 +212,19 @@ try {
         const a = el.querySelector<HTMLElement>('[aria-selected="true"]')!.getBoundingClientRect();
         return { allWhole: tabs.every((t) => t.left >= r.left - 1.5 && t.right <= r.right + 1.5), activeWhole: a.left >= r.left - 1.5 && a.right <= r.right + 1.5, clipped: el.scrollWidth > el.clientWidth + 1, fade: el.getAttribute("data-fade") };
       });
-    for (const w of [1280, 900, 720]) {
+    // (the names come from package.json, "fixture-next-app 1.2.0": longer than the folders' at 720px)
+    for (const w of [1280, 900]) {
       await page.setViewportSize({ width: w, height: 950 });
       await page.waitForTimeout(300);
       const m = await strip();
       check(m.allWhole && !m.clipped, `D8 at ${w}px both project tabs are shown whole (${JSON.stringify(m)})`);
     }
-    await page.setViewportSize({ width: 520, height: 950 });
-    await page.waitForTimeout(300);
-    const narrow = await strip();
-    check(narrow.activeWhole && (!narrow.clipped || !!narrow.fade), `D8 at 520px the active tab is whole and a clipped strip fades (${JSON.stringify(narrow)})`);
+    for (const w of [720, 520]) {
+      await page.setViewportSize({ width: w, height: 950 });
+      await page.waitForTimeout(300);
+      const narrow = await strip();
+      check(narrow.activeWhole && (!narrow.clipped || !!narrow.fade), `D8 at ${w}px the active tab is whole and a clipped strip fades (${JSON.stringify(narrow)})`);
+    }
     await page.setViewportSize({ width: 1600, height: 950 });
     await page.waitForTimeout(300);
   }
@@ -246,8 +274,8 @@ try {
   await until(async () => (await root()) === next, 3000);
   // close with unsaved files: a confirm names the file; Cancel keeps everything
   await projTab("next-app").hover();
-  await tablist().getByRole("button", { name: "Close next-app" }).click({ force: true });
-  const confirm = page.getByRole("dialog", { name: "Close next-app?" });
+  await tablist().getByRole("button", { name: `Close ${NEXT_LABEL}` }).click({ force: true });
+  const confirm = page.getByRole("dialog", { name: `Close ${NEXT_LABEL}?` });
   await confirm.waitFor({ timeout: 3000 }).catch(() => {});
   check((await confirm.innerText().catch(() => "")).includes("components/TodoItem.tsx"), "F1.2.b closing asks, naming the unsaved file");
   await confirm.getByRole("button", { name: "Cancel" }).click();
@@ -590,7 +618,7 @@ try {
     await settingsDlg.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: /^Claude/ }).click();
   };
   await openClaudeSettings();
-  await settingsDlg.getByText("This project (next-app)").click();
+  await settingsDlg.getByText(`This project (${NEXT_LABEL})`).click();
   await settingsDlg.getByRole("combobox", { name: "Model" }).selectOption("opus");
   await settingsDlg.getByRole("combobox", { name: "Default mode" }).selectOption("plan");
   await page.keyboard.press("Escape");

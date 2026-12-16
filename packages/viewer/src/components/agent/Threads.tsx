@@ -1,4 +1,5 @@
 import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, SwitchField, Text, Textarea, textPx, Tooltip } from "@rae/design-system";
+import { labelOf } from "../../lib/projectLabels.ts";
 import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@rae/design-system/icons";
 import type { ThreadRecord, ThreadState } from "@rae/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
@@ -201,7 +202,7 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
       open
       onOpenChange={(o) => !o && onClose()}
       size="sm"
-      title={`New thread in ${root?.split("/").pop() ?? ""}`}
+      title={`New thread in ${root ? labelOf(root) : ""}`}
       initialFocusEl={titleRef}
       footer={
         <Flex gap="2" justify="flex-end">

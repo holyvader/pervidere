@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { flushBuffers, markBuffer, setTabsPersisted, useCodeEditor } from "./codeEditor.ts";
 import { type FileBase, type FileState, liveRoots, session } from "./codeEditorSession.ts";
+import { refreshProjectLabel } from "./projectLabels.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { exportPair, importPair, isAway, LAST_SNAPSHOT_KEY, onLeaveProject, type Pair, pairSnapshots, restore, type Stash, stash } from "./workspace.ts";
 
@@ -230,6 +231,8 @@ onLeaveProject((rootDir) => {
 useExplorer.subscribe((s, p) => {
   const root = s.snapshot?.rootDir;
   if (!root || root === p.snapshot?.rootDir) return;
+  // its name from package.json, read again on the way in (lib/projectLabels.ts)
+  void refreshProjectLabel(root);
   useOpenProjects.setState((st) => ({ active: root, order: st.order.includes(root) ? st.order : [...st.order, root], mru: [root, ...st.mru.filter((r) => r !== root)] }));
 });
 

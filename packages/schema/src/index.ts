@@ -931,7 +931,9 @@ export const INSTALL_SCRIPT = "(install)";
 export interface ScriptsInfo {
   /** The folder holding the package.json. */
   dir: string;
+  /** package.json's `name` and `version`, when they are non-empty strings (project tabs show them). */
   name?: string;
+  version?: string;
   manager: PackageManager;
   /** Script name → its command, in package.json's order. */
   scripts: Record<string, string>;

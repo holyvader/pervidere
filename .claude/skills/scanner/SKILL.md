@@ -206,7 +206,9 @@ the head's snapshot with `snapshot.diff` (`SnapshotDiff` in schema).
   --output json`); commits are still fetched with git. Found like git (`RAE_GH` / `RAE_GLAB`, Homebrew,
   PATH); `toolStatus` = installed + `auth status --hostname <host>` (cached 60s; `refreshTools()`).
   `gitRequests(path, source)`: `auto` (default) = the host's CLI (github → gh, gitlab → glab, other hosts:
-  whichever is logged in) when installed and logged in, else git with `fallback` saying why; `git`;
+  whichever is logged in) when installed and logged in, else git with `fallback` saying why — Auto's git
+  listing only for a GitHub / GitLab origin (another host: no requests, `fallback` "No GitHub or GitLab
+  remote", spec F9.6); `git`;
   or an explicit CLI (errors reported, no fallback). `GET /api/git/tools`, `/api/git/requests?source=`.
   The host comes from `remote.origin.url` as configured (not `insteadOf`-rewritten). The request's
   title / author / link travel as `diff.requestInfo` (cleaned by `parseDiffRequest`; links must pass

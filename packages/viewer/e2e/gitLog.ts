@@ -136,8 +136,48 @@ try {
   await page.keyboard.press("Escape");
   check(!(await page.locator(".rae-bpanel[data-maximized]").count()), "F3.6 Esc restores the maximized panel");
   check((await page.evaluate(() => localStorage.getItem("rae.panelHeight"))) === null, "F3.6 the docked height wasn't written");
+  // D3 / test report M2: the docked panel at its default size in a 1440×900 window shows rows, and
+  // the Commit pane never sits over the filters (narrow and short: it folds to its strip)
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(400);
+  const docked = await page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)?.getBoundingClientRect();
+    const f = r('[aria-label="Log filters"]')!;
+    const g = r(".rae-gitlog__grid")!;
+    const pane = document.querySelector<HTMLElement>(".rae-gitlog__details");
+    const p = pane && pane.offsetParent ? pane.getBoundingClientRect() : undefined;
+    const overlaps = !!p && p.width > 0 && p.top < f.bottom - 1 && p.left < f.right - 1 && p.right > f.left + 1;
+    return { grid: g.height, rows: [...document.querySelectorAll(".rae-gitlog__row[data-sha]")].filter((e) => { const b = e.getBoundingClientRect(); return b.top >= g.top && b.bottom <= g.bottom + 1; }).length, overlaps, layout: document.querySelector(".rae-gitlog__body")?.getAttribute("data-layout") };
+  });
+  check(docked.rows >= 3 && !docked.overlaps, `M2 docked at 1440×900: ${docked.rows} rows visible (grid ${Math.round(docked.grid)} px), the Commit pane off the filters (layout ${docked.layout})`);
+  // folded: the Commit pane is its strip at the right; a click on the strip's empty part opens it beside the log (m7)
+  const commitStrip = page.locator("[data-commit-strip]");
+  const folded = await commitStrip.isVisible();
+  if (folded) {
+    const sb = (await commitStrip.boundingBox())!;
+    await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height - 12);
+    await page.waitForTimeout(300);
+  }
+  const paneOpen = await page.locator(".rae-gitlog__details").evaluate((el) => el.getBoundingClientRect().width > 200 && !!(el as HTMLElement).offsetParent && el.getBoundingClientRect().right <= document.querySelector(".rae-gitlog__body")!.getBoundingClientRect().right + 1);
+  check(folded && paneOpen, "M2 / m7 docked: the folded Commit pane's strip opens the pane beside the log on a click on its empty part");
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await page.waitForTimeout(300);
   await page.getByRole("button", { name: /^Maximize the panel/ }).click();
   check((await page.locator(".rae-bpanel[data-maximized]").count()) === 1, "F3.6 the Maximize button maximizes again");
+  // m7: the Branches pane's strip opens on a click anywhere on it, not only on its chevron
+  await page.getByRole("button", { name: "Collapse the Branches pane" }).click();
+  const bStrip = page.locator("[data-branches-strip]");
+  await bStrip.waitFor({ timeout: 3000 });
+  const bsb = (await bStrip.boundingBox())!;
+  await page.mouse.click(bsb.x + bsb.width / 2, bsb.y + bsb.height - 12);
+  check(await page.getByRole("button", { name: "Collapse the Branches pane" }).waitFor({ timeout: 3000 }).then(() => true, () => false), "m7 a click on the empty part of the Branches strip opens the pane");
+  // m7: the same for the Commit pane's strip
+  await page.getByRole("button", { name: "Collapse the Commit pane" }).click();
+  const cStrip = page.locator("[data-commit-strip]");
+  await cStrip.waitFor({ timeout: 3000 });
+  const csb = (await cStrip.boundingBox())!;
+  await page.mouse.click(csb.x + csb.width / 2, csb.y + csb.height - 12);
+  check(await page.getByRole("button", { name: "Collapse the Commit pane" }).waitFor({ timeout: 3000 }).then(() => true, () => false), "m7 a click on the empty part of the Commit pane's strip opens the pane");
   // the orphan root: no line below it
   const o1Idx = shown.indexOf(fx.shas.O1!);
   await page.locator(".rae-gitlog__grid").evaluate((el, i) => (el.scrollTop = i * 24 - 100), o1Idx);
@@ -191,6 +231,9 @@ try {
   check((await goParent.getAttribute("aria-disabled")) === "true" || (await goParent.getAttribute("data-disabled")) !== null, "F4.9 two selected: Go to parent disabled");
   check(has(items, /^Show changes [0-9a-f]{7}\^\.\.[0-9a-f]{7}/), "F4.9 two selected: Show changes a..b");
   await page.keyboard.press("Escape");
+  // m4: Esc on a row's right-click menu gives the focus back to the log
+  await page.waitForTimeout(150);
+  check(await page.evaluate(() => !!document.activeElement?.classList.contains("rae-gitlog__grid")), `m4 Esc on a row's menu: the focus is back on the log (${await page.evaluate(() => document.activeElement?.tagName + "." + document.activeElement?.className)})`);
   await row(fx.shas.I!).locator('.rae-gitlog__pill[data-kind="head"]').click({ button: "right" });
   items = await menuItems();
   check(has(items, /^Show this branch's history/) && has(items, /^Reveal in the Branches pane/) && has(items, /^Copy name/), "F4.9 the ref pill's menu");
@@ -210,6 +253,11 @@ try {
   await page.locator(".rae-gitlog__grid").focus();
   await page.keyboard.press("Shift+F10");
   check(has(await menuItems(), /^Show details/), "A12 ⇧F10 in the grid opens the selected row's menu");
+  // m4: after Esc on the ⇧F10 menu, ↓ moves the cursor again (no click on the grid needed)
+  await page.waitForTimeout(150);
+  const belowD = await gl<string>(`s.commits[s.index.get("${fx.shas.D}") + 1].sha`);
+  await page.keyboard.press("ArrowDown");
+  check((await gl<string>("s.cursor")) === belowD, "m4 Esc on the ⇧F10 menu: ↓ moves the cursor at once");
   await page.locator(".rae-gitlog__grid").focus();
   check(await page.getByRole("button", { name: "Git log keys" }).waitFor({ timeout: 3000 }).then(() => true, () => false), "D10 focus in the panel: the status bar's keys popover shows the log's keys");
 
@@ -274,6 +322,10 @@ try {
   check(has(await menuItems(), /^Compare the two/), "A12 the multi-selection summary's menu");
 
   // ── F8 Show in All changes ──
+  // a range on one line (feat/search: F → G → G2); two commits off one line are m6's, below
+  await pick(fx.shas.G2!);
+  await row(fx.shas.F!).click({ modifiers: ["Control"] });
+  await page.waitForTimeout(300);
   const sel = await gl<string[]>("s.selected");
   const order = shown.filter((s: string) => sel.includes(s));
   await pane.getByRole("button", { name: /^Show changes .* in All changes/ }).click();
@@ -282,6 +334,24 @@ try {
   check(last?.base === `${order.at(-1)}~1` && last?.head === order[0] && last?.against === "base", `F8.5 the range sends base oldest~1, head newest (${JSON.stringify(last)})`);
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  // m6: two commits not on one line (G2 on feat/search, T on fix/typo): the summary says so and the
+  // range is the newer one's changes since they split (merge-base form), never a silent oldest~1..newest
+  {
+    const [newer, older] = shown.filter((s: string) => s === fx.shas.G2 || s === fx.shas.T);
+    await pick(newer!);
+    await row(older!).click({ modifiers: ["Control"] });
+    await page.waitForTimeout(300);
+    const note = (await pane.locator("[data-unrelated]").innerText().catch(() => "")).trim();
+    const btn = pane.getByRole("button", { name: /^Show changes .* in All changes/ });
+    const btnText = await btn.innerText();
+    check(note.includes(`${older!.slice(0, 7)} isn't an ancestor of ${newer!.slice(0, 7)}`) && btnText.includes(`on ${newer!.slice(0, 7)} since it split from ${older!.slice(0, 7)}`), `m6 not on one line: the note and "${btnText}"`);
+    await btn.click();
+    await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
+    const r = scans.at(-1)?.diff;
+    check(r?.base === older && r?.head === newer && r?.against === "merge-base", `m6 the request is the merge-base form (${JSON.stringify(r)})`);
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  }
   await pick(fx.shas.D!);
   await pane.locator('[data-action="all-changes"]').click();
   const dialog = page.getByRole("dialog").first();
@@ -303,6 +373,19 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check(gitIn("status", "--porcelain=v2") === "" && gitIn("rev-parse", "HEAD") === fx.shas.I && gitIn("for-each-ref", "refs/rae/") === "", "F8.11 the fixture is unchanged (status, HEAD, no refs/rae)");
+  // F8.12 / m3: All changes from a row's menu, closed with Esc: the focus is back on the log and ↓ works
+  await row(fx.shas.D!).click();
+  await row(fx.shas.D!).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Show changes in All changes/ }).click();
+  await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(150);
+  const focusAfter = await page.evaluate(() => `${document.activeElement?.tagName}.${document.activeElement?.className}`);
+  const nextRow = await gl<string>(`s.commits[s.index.get("${fx.shas.D}") + 1].sha`);
+  await page.keyboard.press("ArrowDown");
+  check(focusAfter.includes("rae-gitlog__grid") && (await gl<string>("s.cursor")) === nextRow, `F8.12 m3 Esc on All changes opened from a row: focus back on the log (${focusAfter}), ↓ moves the cursor`);
 
   // ── F5 Go to and filters ──
   const goField = page.locator("[data-goto] input");

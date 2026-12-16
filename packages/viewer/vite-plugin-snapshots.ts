@@ -7,6 +7,7 @@ import { codeRequest } from "../scanner/src/codeNav.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
 import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
+import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
@@ -93,6 +94,9 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   POST /api/preview {target, path} → {url}: a proxy for the dev server at target (scanner/src/preview)
  *   GET /api/scripts?path=…   → the folder's package.json scripts, its package manager, its runs
  *   POST /api/scripts/run {path, script} / stop {id} / dismiss {id} (a finished run forgotten); GET /api/scripts/log?id=…&from=… → output (NDJSON)
+ *   GET /api/tests?path=[&refresh=1] → TestsInfo; GET /api/tests/state?path= → TestsState; POST /api/tests/run {path, scope, mode}
+ *                    / stop {path, id?} / dismiss {path, id} / clear {path}; GET /api/tests/events?id=&from= → TestRunEvents (NDJSON)
+ *                    (scanner/src/tests.ts; bodies capped at 64 KB; a project open in the app only)
  *   GET /api/agent → AgentStatus; POST /api/agent {path, prompt, resume?, model?, snapshot?} → Claude Code (NDJSON
  *                    AgentEvents; `snapshot` is read again as files change: `bun cli.ts --refresh`)
  *   POST /api/agent/permission {id, allow, message?} / stop {} / discard {path, baseline, files?, snapshot?} → { restored, refresh?: {file, diff} }
@@ -487,6 +491,51 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }
         json(res, 404, { error: "not found" });
       });
+
+      // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the app's server
+      server.middlewares.use(
+        "/api/tests",
+        guarded(async (req, res) => {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d) };
+          if (url.pathname === "/events") {
+            if (req.method !== "GET") return json(res, 405, { error: "GET only" });
+            const at = testsEvents(url.searchParams, ctx);
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/x-ndjson");
+            res.setHeader("Cache-Control", "no-store");
+            if ("missing" in at) return res.end(JSON.stringify({ type: "missing" }) + "\n");
+            const stop = followTestRun(at.id, at.from, (e) => {
+              if (res.writableEnded) return;
+              res.write(JSON.stringify(e) + "\n");
+              if (e.type === "exit") res.end();
+            });
+            if (!stop) return res.end(JSON.stringify({ type: "missing" }) + "\n");
+            req.on("close", stop);
+            return;
+          }
+          const sub = url.pathname === "/" ? "" : url.pathname;
+          // 404 / 405 / 415 before the body is read (A15 order, code review S11)
+          const gate = testsGate(sub, req.method, req.headers["content-type"] ?? "");
+          if (gate) return json(res, gate.status, gate.body);
+          let body: unknown;
+          if (req.method === "POST") {
+            let text: string;
+            try {
+              text = await readBody(req, TESTS_BODY_MAX);
+            } catch (e) {
+              return json(res, (e as Error).message === TOO_LARGE ? 413 : 400, { error: (e as Error).message });
+            }
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = undefined;
+            }
+          }
+          const r = await testsRequest(sub, req.method, url.searchParams, req.headers["content-type"] ?? "", body, ctx);
+          return json(res, r.status, r.body);
+        }),
+      );
 
       // The live preview's debugger (scanner/src/debugger): POST {op, …} commands, GET /events → DebugEvents (NDJSON)
       server.middlewares.use("/api/debug", async (req, res) => {

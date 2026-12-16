@@ -1,0 +1,1 @@
+{ "name": "jt", "private": true, "scripts": { "test": "jest" }, "jest": { "testEnvironment": "node" }, "devDependencies": { "jest": "^30.0.0" } }

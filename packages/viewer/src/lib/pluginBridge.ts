@@ -629,7 +629,7 @@ function answerDoc(from: string, n: number, doc: Detail | null) {
 /** The ticket shown in the workspace, as a command's argument (palette commands of a `tabs` plugin). */
 export function shownTicketArg(plugin: string): { view: string; row: string } | undefined {
   const ps = useExplorer.getState().pluginSpace;
-  if (!ps) return undefined;
+  if (!ps || !isPluginTreeView(ps.view)) return undefined;
   const key = ps.view.slice("plugin:".length);
   const { plugin: p, view } = splitKey(key);
   const row = usePluginViews.getState().tabs[key]?.shown;
@@ -677,7 +677,8 @@ export function startBridge() {
     // so going back to it enters its workspace again (code review S3)
     if (!switching && s.pluginSpace !== prev.pluginSpace && s.snapshot?.rootDir === dir && dir) {
       const all = readSetting<Record<string, unknown>>(SPACE_KEY, {});
-      writeSetting(SPACE_KEY, putCapped(all, dir, s.pluginSpace ?? undefined, VIEW_LIMITS.savedTabProjects));
+      // only a plugin's workspace is saved here (the Tests workspace saves its own: lib/tests.ts)
+      writeSetting(SPACE_KEY, putCapped(all, dir, s.pluginSpace && isPluginTreeView(s.pluginSpace.view) ? s.pluginSpace : undefined, VIEW_LIMITS.savedTabProjects));
     }
     const now = s.snapshot?.rootDir;
     if (now === dir) return;
@@ -712,7 +713,7 @@ export function startBridge() {
     const keys = new Set(sideViewItems().map((i) => i.key));
     const ex = useExplorer.getState();
     // a plugin turned off or removed: out of its workspace (its tabs are kept), its side view → Explorer
-    if (ex.pluginSpace && s.list && !keys.has(ex.pluginSpace.view.slice(7))) ex.leavePluginSpace();
+    if (ex.pluginSpace && isPluginTreeView(ex.pluginSpace.view) && s.list && !keys.has(ex.pluginSpace.view.slice(7))) ex.leavePluginSpace();
     const tv = useExplorer.getState().treeView;
     if (s.list && isPluginTreeView(tv) && !keys.has(tv.slice(7))) useExplorer.getState().setTreeView("project");
     for (const [id, r] of Object.entries(s.runtime)) {
@@ -754,7 +755,7 @@ function restoreSpace() {
 /** After a reload only the shown tab of the workspace on screen fetches, once its plugin runs (≤ 1 request). */
 function showFirstTab(plugin: string) {
   const ps = useExplorer.getState().pluginSpace;
-  if (!ps) return;
+  if (!ps || !isPluginTreeView(ps.view)) return;
   const key = ps.view.slice(7);
   if (splitKey(key).plugin !== plugin || !running(plugin)) return;
   const shown = usePluginViews.getState().tabs[key]?.shown;

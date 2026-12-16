@@ -221,7 +221,8 @@ async function attachWhenReady(origin: string) {
 /* ——— breakpoints ——— */
 
 let sendTimer: ReturnType<typeof setTimeout> | undefined;
-async function sendBreakpoints() {
+/** Sends the breakpoints now (a debug test run awaits it before it starts, A4). */
+export async function sendBreakpoints() {
   try {
     // the project's folder: the dev server's processes find their files from it
     await post("breakpoints", { list: useDebugger.getState().breakpoints, ...(rootNow() ? { root: rootNow() } : {}) });

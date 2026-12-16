@@ -12,10 +12,9 @@ import {
   getAppTheme,
   flushThemeEdits,
   isDark,
+  isOptionalColorKey,
   optionalDefaults,
-  type OptionalColorKey,
   type ThemeColors,
-  OPTIONAL_COLOR_KEYS,
   TagChip,
   parseThemeFile,
   saveCustomTheme,
@@ -23,21 +22,26 @@ import {
   Text,
   Textarea,
   THEME_COLOR_FIELDS,
+  THEME_COLOR_GROUPS,
+  type ThemeColorGroup,
   themeFile,
   themeWarnings,
   textPx,
   useAppThemes,
 } from "@rae/design-system";
 import { IconCopy, IconDownload, IconEdit, IconPlus, IconTrash, IconUpload } from "@rae/design-system/icons";
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react";
 import { EditorPreview } from "./EditorColours.tsx";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";
 import { STATUS_CHIP_COLOR } from "../plugins/toneColor.ts";
 import "../plugins/pluginView.css";
+import { StatusIcon } from "../tests/StatusIcon.tsx";
 import { useExplorer } from "../../store.ts";
+import "../compare/baseCompare.css";
 import "./settings.css";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
+import { colorGroupMenu, colorRowMenu } from "./themeMenus.tsx";
 
 /** A theme drawn small: its toolbar, a panel with text, a line of code in its colours. */
 function ThemeSwatch({ theme }: { theme: AppTheme }) {
@@ -75,9 +79,20 @@ function ThemeSwatch({ theme }: { theme: AppTheme }) {
  * in use (or the one being edited) sets: header band, status badge, priority pills, status icons,
  * a link badge.
  */
-function IssueSample() {
+/** The Changes group's seed as the compare view shows it: the "vs master" chip (diff.master tokens, live). */
+function ChangesSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
   return (
-    <div className="rae-theme-issue" aria-label="Issue tracker sample" role="img">
+    <div className="rae-theme-changes" aria-label="Changes sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+      <span className="rae-base-chip">
+        vs master <code>1a2b3c4</code>
+      </span>
+    </div>
+  );
+}
+
+function IssueSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  return (
+    <div className="rae-theme-issue" aria-label="Issue tracker sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
       <header className="rae-pdoc__band rae-theme-issue__band">
         <div className="rae-pdoc__kicker">
           <span>ABC-42</span>
@@ -118,6 +133,48 @@ function IssueSample() {
     </div>
   );
 }
+
+/**
+ * A few test rows drawn small with the real Tests classes (the side panel's rows and the detail's
+ * status badges), so they show the Tests & coverage colours of the theme in use: passed, failed,
+ * skipped, running.
+ */
+function TestsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  const rows = [
+    ["passed", "adds two numbers", "4 ms"],
+    ["failed", "rounds the total", "12 ms"],
+    ["skipped", "talks to the server", ""],
+    ["running", "loads the cart", ""],
+  ] as const;
+  return (
+    <div className="rae-theme-tests" aria-label="Tests sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+      {rows.map(([st, name, ms]) => (
+        <div key={st} className="rae-tests__row" data-st={st}>
+          <StatusIcon status={st} />
+          <span className="rae-tests__name" data-mode={st === "skipped" ? "skip" : undefined}>
+            {name}
+          </span>
+          {ms && <span className="rae-tests__dur">{ms}</span>}
+        </div>
+      ))}
+      <div className="rae-theme-tests__badges">
+        <span className="rae-testsws__status" data-st="passed">
+          <StatusIcon status="passed" /> Passed
+        </span>
+        <span className="rae-testsws__status" data-st="failed">
+          <StatusIcon status="failed" /> Failed
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** What each optional group is for, under its title in the editor. */
+const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
+  Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
+  "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
+  "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter and the status item. Unset colours keep the default look.",
+};
 
 /**
  * The themes as tiles, dark, light, then custom: a click applies one. A custom tile edits on its
@@ -339,6 +396,18 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
     );
   const theme = draft;
   const warnings = themeWarnings(theme.colors);
+  const defaults = optionalDefaults(theme);
+  const sampleMenu = (group: ThemeColorGroup, title = `${group} sample`) => (e: ReactMouseEvent) =>
+    openMenu(
+      e,
+      () =>
+        colorGroupMenu(group, theme.colors, defaults, () => {
+          const colors: Partial<ThemeColors> = { ...theme.colors };
+          for (const f of THEME_COLOR_FIELDS) if (f.group === group) delete colors[f.key];
+          update({ colors: colors as ThemeColors });
+        }),
+      title,
+    );
   const update = (patch: Partial<AppTheme>) => {
     const next = { ...theme, ...patch };
     setDraft(next);
@@ -364,46 +433,43 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
       </Flex>
       <Flex gap="6" align="flex-start" wrap="wrap">
         <Box flex="1 1 250px" minW="0">
-          {(["Interface", "Code", "Changes", "Issue trackers"] as const).map((group) => (
-            <Box key={group} mt="2">
+          {THEME_COLOR_GROUPS.map((group) => (
+            // the group's title, hint and gaps: the group's menu (tester L1); its rows have their own
+            <Box key={group} mt="2" data-theme-group={group} onContextMenu={sampleMenu(group, group)}>
               <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
                 {group}
               </Text>
-              {group === "Issue trackers" && (
+              {GROUP_HINT[group] && (
                 <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
-                  Jira, Linear and other plugin ticket views. Unset colours keep the default look.
-                </Text>
-              )}
-              {group === "Changes" && (
-                <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
-                  Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.
+                  {GROUP_HINT[group]}
                 </Text>
               )}
               {THEME_COLOR_FIELDS.filter((f) => f.group === group).map((f) => {
-                const issue = (OPTIONAL_COLOR_KEYS as readonly string[]).includes(f.key);
+                const optional = isOptionalColorKey(f.key);
                 const set = theme.colors[f.key] !== undefined;
-                const value = theme.colors[f.key] ?? optionalDefaults(theme)[f.key as OptionalColorKey];
+                const value = theme.colors[f.key] ?? (isOptionalColorKey(f.key) ? defaults[f.key] : "");
+                const resetRow = () => {
+                  const colors: Partial<ThemeColors> = { ...theme.colors };
+                  delete colors[f.key];
+                  update({ colors: colors as ThemeColors });
+                };
                 return (
-                  <Flex key={f.key} align="center" gap="4" minH="34px">
+                  <Flex key={f.key} align="center" gap="4" minH="34px" data-menu="" tabIndex={-1} aria-label={`${f.label} colour`} onContextMenu={(e) => openMenu(e, () => colorRowMenu(f, value, optional && set ? resetRow : undefined), f.label)}>
                     <Text flex="1" minW="0">
                       {f.label}
-                      {issue && !set && (
+                      {optional && !set && (
                         <Text as="span" ml="1.5" fontSize={textPx(11)} color="fg.subtle">
                           default
                         </Text>
                       )}
                     </Text>
-                    {issue && set && (
+                    {optional && set && (
                       <Button
                         size="2xs"
                         variant="ghost"
                         color="fg.subtle"
                         aria-label={`Reset ${f.label} to the default`}
-                        onClick={() => {
-                          const colors: Partial<ThemeColors> = { ...theme.colors };
-                          delete colors[f.key];
-                          update({ colors: colors as ThemeColors });
-                        }}
+                        onClick={resetRow}
                       >
                         Reset
                       </Button>
@@ -416,13 +482,18 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           ))}
         </Box>
         <Box flex="1 1 250px" minW="0" mt="2" position="sticky" top="2">
-          <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
-            Sample
-          </Text>
-          <Box mx="-5">
-            <EditorPreview lang="script" appColours />
+          {/* "Sample" and the code sample: the Code group's menu (tester L1) */}
+          <Box data-theme-sample="Code" onContextMenu={sampleMenu("Code")}>
+            <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
+              Sample
+            </Text>
+            <Box mx="-5">
+              <EditorPreview lang="script" appColours />
+            </Box>
           </Box>
-          <IssueSample />
+          <ChangesSample onContextMenu={sampleMenu("Changes")} />
+          <IssueSample onContextMenu={sampleMenu("Issue trackers")} />
+          <TestsSample onContextMenu={sampleMenu("Tests & coverage")} />
           {warnings.length > 0 ? (
             <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize={textPx(11.5)} role="status">
               <Text fontWeight="600" mb="0.5">

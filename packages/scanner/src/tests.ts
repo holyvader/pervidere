@@ -1,0 +1,311 @@
+import { readFileSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
+import { isE2eRunner, isTestFile, pathMatches, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
+import { type Answer } from "./agentLibrary.ts";
+import { projectFiles } from "./codeNav.ts";
+import { fakeConfig, type FakePlanTest } from "./fakeTests.ts";
+import { isInside } from "./threads.ts";
+import { type DetectedPackage, detectPackages, packageOf, publicPackage } from "./testsDetect.ts";
+import { discoverTests, linkTests } from "./testsDiscover.ts";
+import { clearResults, dismissTestRun, failedOf, getRun, namePattern, reserveRoot, runningIn, type ScopeGuard, startTestRun, stateOf, stopTestRun } from "./testsRun.ts";
+
+export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
+
+/*
+ * /api/tests: what both servers answer (vite-plugin-snapshots.ts and packages/server), so they
+ * can't drift. Gates in order (A15): (trusted origin: the server, before this) · method 405 ·
+ * JSON 415 (testsGate, which the servers call before reading a body) · body 413 (the server, TESTS_BODY_MAX) · a project open in the app 403 · relative paths
+ * with no `..` 400 · inside the project 400 · a test file discovery found / a known test id 400 ·
+ * at most 200 files and 200 ids 400. Nothing here takes a command, a flag or an absolute path from
+ * the page: the argv is built from detection (testsDetect.ts) and the run engine (testsRun.ts).
+ *
+ *   GET  /api/tests?path=[&refresh=1]         → TestsInfo (packages, test files and trees, links)
+ *   GET  /api/tests/state?path=                → TestsState (runs, stored results)
+ *   POST /api/tests/run {path, scope, mode}    → TestRunSummary (409 {error, running} when one runs)
+ *   POST /api/tests/stop {path, id?} · dismiss {path, id} · clear {path}
+ *   GET  /api/tests/events?id=&from=           → TestRunEvent NDJSON (each server streams it; see testsEvents)
+ */
+
+export const TESTS_BODY_MAX = 64 * 1024;
+export const MAX_SCOPE = 200;
+
+export interface TestsContext {
+  /** The project is one the app has open (indexed). */
+  knownRoot: (root: string) => boolean;
+  env?: Record<string, string | undefined>;
+}
+
+const fail = (status: number, error: string, extra: Record<string, unknown> = {}): Answer => ({ status, body: { error, ...extra } });
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const NOT_OPEN = "Not a project open in the app";
+const NOT_TEST = "Not a test file of this project";
+
+interface Known {
+  info: TestsInfo;
+  packages: DetectedPackage[];
+}
+const known: Map<string, Known> = ((globalThis as { __raeTestsInfo?: Map<string, Known> }).__raeTestsInfo ??= new Map());
+
+/** Detection + discovery + links for a root (discovery reparses changed files only). */
+export async function testsInfo(root: string, env: Record<string, string | undefined> = process.env): Promise<Known> {
+  const files = await projectFiles(root);
+  const scripts = files.filter((f) => isTestFile(f) && !f.includes("node_modules/"));
+  // bun:test / node:test imports (bun and node detection): a few test files of the package, read
+  const hasImport = (pkgDir: string, spec: string) => {
+    const rel = relative(root, pkgDir).split("\\").join("/");
+    const mine = scripts.filter((f) => !rel || f.startsWith(`${rel}/`)).slice(0, 20);
+    return mine.some((f) => {
+      try {
+        const text = readFileSync(join(root, f), "utf8");
+        return text.includes(`"${spec}"`) || text.includes(`'${spec}'`);
+      } catch {
+        return false;
+      }
+    });
+  };
+  const { packages, truncated: pTrunc } = detectPackages(root, { env, hasImport });
+  const runnable = packages.filter((p) => p.runner !== "node");
+  const { files: testFiles, truncated: fTrunc } = discoverTests(root, files, (file, text) => {
+    const p = packageOf(runnable, file, text);
+    return p && { dir: p.dir, e2e: isE2eRunner(p.runner) };
+  });
+  const info: TestsInfo = {
+    root,
+    packages: packages.map(publicPackage),
+    files: testFiles,
+    links: linkTests(testFiles, files, packages.map((p) => p.dir)),
+    ...(pTrunc || fTrunc ? { truncated: true as const } : {}),
+    ...(packages.some((p) => p.runner === "fake") ? { fake: true as const } : {}),
+  };
+  const k = { info, packages };
+  known.set(root, k);
+  return k;
+}
+
+/** A relative project path the page sent: no absolute path, no `..`, inside the root on disk. */
+export function relPathOk(root: string, p: unknown): p is string {
+  if (typeof p !== "string" || !p || p.length > 1024 || isAbsolute(p) || /^[a-zA-Z]:/.test(p) || p.includes("\0")) return false;
+  if (p.split(/[\\/]/).includes("..")) return false;
+  return isInside(root, join(root, p));
+}
+
+interface Walked {
+  node: TestNode;
+  path: { title: string; template?: boolean }[];
+  /** Inherited from an ancestor: skip / todo. */
+  mode?: TestNode["mode"];
+}
+function walk(nodes: readonly TestNode[], out: Map<string, Walked> = new Map(), path: Walked["path"] = [], mode?: TestNode["mode"]): Map<string, Walked> {
+  for (const n of nodes) {
+    const p = [...path, { title: n.title, ...(n.template ? { template: true } : {}) }];
+    const m = n.mode === "skip" || n.mode === "todo" ? n.mode : mode;
+    out.set(n.id, { node: n, path: p, ...(m ? { mode: m } : {}) });
+    if (n.children) walk(n.children, out, p, m);
+  }
+  return out;
+}
+const base = (f: string) => f.split("/").pop() ?? f;
+
+export interface PlannedRun {
+  pkg: DetectedPackage;
+  files: string[];
+  guard: ScopeGuard;
+  pattern?: string;
+  all?: boolean;
+  label: string;
+  note?: string;
+  plan?: { tests: FakePlanTest[]; debugEntry?: string };
+}
+
+/** Checks a scope against what discovery found and turns it into a run (pure but for fakeConfig). */
+export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMode, env: Record<string, string | undefined> = process.env): PlannedRun | Answer {
+  if (!isObj(scope) || typeof scope.package !== "string") return fail(400, "scope.package is required");
+  const s = scope as Partial<TestScope> & { package: string };
+  // a folder may hold a unit runner and an e2e one (B1): the unit runner is the one that runs
+  const pkg = k.packages.find((p) => p.dir === s.package && !isE2eRunner(p.runner)) ?? k.packages.find((p) => p.dir === s.package);
+  if (!pkg) return fail(400, "No such test package in this project");
+  const e2eWhy = k.packages.find((p) => p.dir === s.package && isE2eRunner(p.runner))?.why;
+  if (pkg.state !== "ready" || !pkg.can.run) return fail(400, pkg.why ?? `${pkg.runner} can't be run from here`);
+  if (mode === "debug" && !pkg.can.debug) return fail(400, pkg.runner === "bun" ? "Debugging bun tests isn't supported yet" : `${pkg.runner} can't be debugged from here`);
+  if (mode === "coverage") return fail(400, "Coverage comes in a later version");
+  if (s.files !== undefined && (!Array.isArray(s.files) || s.files.length > MAX_SCOPE)) return fail(400, `files: a list of at most ${MAX_SCOPE}`);
+  if (s.tests !== undefined && (!Array.isArray(s.tests) || s.tests.length > MAX_SCOPE)) return fail(400, `tests: a list of at most ${MAX_SCOPE}`);
+  const e2eFile = (f: string) => k.info.files.some((x) => x.file === f && x.package === pkg.dir && x.e2e);
+  const mine = new Map(k.info.files.filter((f) => f.package === pkg.dir && !!f.e2e === isE2eRunner(pkg.runner)).map((f) => [f.file, f]));
+  const nodes = new Map<string, Walked & { file: TestFile }>();
+  for (const f of mine.values()) for (const [id, w] of walk(f.nodes)) nodes.set(id, { ...w, file: f });
+
+  let files: string[];
+  let selected: (Walked & { file: TestFile })[] | undefined;
+  let label: string;
+  let all = false;
+  if (s.failed) {
+    const failed = failedOf(root);
+    const ids = failed.tests.filter((t) => mine.has(t.file)).map((t) => t.id);
+    const whole = failed.files.filter((f) => mine.has(f));
+    const pick = (id: string) => nodes.get(id) ?? runTimeNode(id, mine);
+    selected = ids.map(pick).filter((n): n is Walked & { file: TestFile } => !!n);
+    // a failed result no static test expands (a name only the run knew): its file runs whole
+    for (const t of failed.tests) if (mine.has(t.file) && !pick(t.id) && !whole.includes(t.file)) whole.push(t.file);
+    files = [...new Set([...selected.map((n) => n.file.file), ...whole])];
+    if (!files.length) return fail(400, "No failed tests to run");
+    const count = ids.length + whole.filter((f) => !selected!.some((n) => n.file.file === f)).length;
+    label = `${count} failed test${count === 1 ? "" : "s"}`;
+    if (!selected.length) selected = undefined;
+  } else if (s.tests?.length) {
+    selected = [];
+    for (const id of s.tests) {
+      const n = typeof id === "string" ? (nodes.get(id) ?? runTimeNode(id, mine)) : undefined;
+      // a test of an e2e file of this folder (R2): say why it can't run, not "refresh"
+      if (!n) return fail(400, typeof id === "string" && e2eWhy && e2eFile(id.slice(0, id.indexOf("::"))) ? e2eWhy : "Not a known test of this project: refresh the tests");
+      selected.push(n);
+    }
+    files = [...new Set(selected.map((n) => n.file.file))];
+    label = selected.length === 1 ? selected[0]!.node.title : `${selected.length} tests`;
+  } else if (s.files?.length) {
+    files = [];
+    for (const f of s.files) {
+      if (!relPathOk(root, f)) return fail(400, "files: relative paths inside the project");
+      if (!mine.has(f)) return fail(400, e2eFile(f) && e2eWhy ? e2eWhy : NOT_TEST);
+      if (!files.includes(f)) files.push(f);
+    }
+    label = files.length === 1 ? base(files[0]!) : `${files.length} test files`;
+  } else {
+    files = [...mine.keys()];
+    all = true;
+    if (!files.length) return fail(400, "No tests found in this package");
+    label = `All tests in ${pkg.name ?? (pkg.dir || "the project")}`;
+  }
+
+  const guard: ScopeGuard = { files: new Set(files), ...(selected ? { nodes: selected.map((n) => ({ id: n.node.id, kind: n.node.kind, path: n.path })) } : {}) };
+  let pattern: string | undefined;
+  let note: string | undefined;
+  if (selected && pkg.runner !== "fake") {
+    // A whole-file failure among them: no name filter (its file runs whole; the guard keeps the rest out)
+    const wholeFile = files.some((f) => !selected!.some((n) => n.file.file === f));
+    pattern = wholeFile ? undefined : namePattern(selected.map((n) => ({ path: n.path, suite: n.node.kind === "suite" })));
+    if (!pattern && !wholeFile) note = "Too many tests selected: their whole files run";
+  }
+  const run: PlannedRun = { pkg, files, guard, label, ...(pattern ? { pattern } : {}), ...(note ? { note } : {}), ...(all ? { all: true } : {}) };
+  if (pkg.runner === "fake") {
+    const tests: FakePlanTest[] = [];
+    for (const file of files) {
+      for (const w of walk(mine.get(file)!.nodes).values()) {
+        if (w.node.kind !== "test") continue;
+        const t = { file: join(root, file), titles: w.node.titles, ...(w.node.line ? { line: w.node.line } : {}), ...((w.node.mode ?? w.mode) ? { mode: w.node.mode ?? w.mode } : {}) } as FakePlanTest;
+        if (guard.nodes && !inGuard(guard, file, w.path)) continue;
+        tests.push(t);
+      }
+    }
+    const cfg = fakeConfig(pkg.abs, env);
+    // the debug entry must be inside its package (N11)
+    const entry = cfg?.debugEntry ? join(pkg.abs, cfg.debugEntry) : undefined;
+    run.plan = { tests, ...(entry && isInside(pkg.abs, entry) ? { debugEntry: entry } : {}) };
+  }
+  return run;
+}
+/**
+ * A test id only a run knows (an `.each` / `describe.each` case, code review S4): the static test its
+ * titles expand (template-aware at every level), selected as exactly those titles (no placeholders),
+ * so the pattern and the guard pick that case alone.
+ */
+function runTimeNode(id: string, mine: ReadonlyMap<string, TestFile>): (Walked & { file: TestFile }) | undefined {
+  const at = id.indexOf("::");
+  const file = at > 0 ? mine.get(id.slice(0, at)) : undefined;
+  if (!file) return undefined;
+  const titles = id.slice(at + 2).split("\u0000");
+  if (!titles.length || titles.some((t) => !t)) return undefined;
+  for (const w of walk(file.nodes).values()) {
+    if (w.node.kind !== "test" || !pathMatches(w.path, titles)) continue;
+    return { node: { ...w.node, id, title: titles.at(-1)!, titles, found: "run" }, path: titles.map((title) => ({ title })), ...(w.mode ? { mode: w.mode } : {}), file };
+  }
+  return undefined;
+}
+
+// the fake plan's own filter over static tests (titles as written): a selected node, a test under a
+// selected suite (template-aware either way: a selected case of a template keeps its template), or a file none is in
+function inGuard(g: ScopeGuard, file: string, path: Walked["path"]): boolean {
+  const mine = g.nodes!.filter((n) => n.id.startsWith(`${file}::`));
+  if (!mine.length) return true;
+  const titles = path.map((p) => p.title);
+  return mine.some((n) => {
+    if (n.path.length > path.length) return false;
+    const head = path.slice(0, n.path.length);
+    return n.path.every((t, i) => t.title === titles[i]) || pathMatches(head, n.path.map((t) => t.title));
+  });
+}
+
+/** The project root a request names, when it is one the app has open. */
+function rootOf(p: unknown, ctx: TestsContext): string | Answer {
+  if (typeof p !== "string" || !p) return fail(400, "path is required");
+  const root = resolve(p);
+  return ctx.knownRoot(root) ? root : fail(403, NOT_OPEN);
+}
+
+const GET_ROUTES = new Set(["", "/", "/state"]);
+const POST_ROUTES = new Set(["/run", "/stop", "/dismiss", "/clear"]);
+/**
+ * The gates before the body (A15 order: 404 · 405 · 415, then the server's 413): both servers call
+ * this before they read a POST body (code review S11), and testsRequest starts with it too.
+ */
+export function testsGate(sub: string, method: string | undefined, contentType: string): Answer | undefined {
+  if (GET_ROUTES.has(sub)) return method !== "GET" ? fail(405, "GET only") : undefined;
+  if (!POST_ROUTES.has(sub)) return fail(404, "not found");
+  if (method !== "POST") return fail(405, "POST only");
+  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  return undefined;
+}
+
+/** /api/tests and its sub-routes but /events. `sub` is the part after /api/tests; `body` parsed JSON (undefined: didn't parse). */
+export async function testsRequest(sub: string, method: string | undefined, params: URLSearchParams, contentType: string, body: unknown, ctx: TestsContext): Promise<Answer> {
+  const env = ctx.env ?? process.env;
+  const gate = testsGate(sub, method, contentType);
+  if (gate) return gate;
+  if (GET_ROUTES.has(sub)) {
+    const root = rootOf(params.get("path"), ctx);
+    if (typeof root !== "string") return root;
+    if (sub === "/state") return { status: 200, body: stateOf(root) satisfies TestsState };
+    const k = params.get("refresh") !== "1" && known.get(root);
+    return { status: 200, body: (k || (await testsInfo(root, env))).info };
+  }
+  if (!isObj(body)) return fail(400, "Invalid JSON body");
+  const root = rootOf(body.path, ctx);
+  if (typeof root !== "string") return root;
+  if (sub === "/run") {
+    const mode = body.mode ?? "run";
+    if (mode !== "run" && mode !== "debug" && mode !== "coverage") return fail(400, "mode: run, debug or coverage");
+    const busy = runningIn(root);
+    if (busy) return fail(409, "A run is in progress: stop it first", { running: busy });
+    // S1: the root is taken now, before the first await, so a second start meanwhile gets 409
+    const release = reserveRoot(root);
+    if (!release) return fail(409, "A run is in progress: stop it first");
+    try {
+      const k = await testsInfo(root, env);
+      const plan = planRun(root, k, body.scope, mode, env);
+      if ("status" in plan) return plan;
+      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}) }, true);
+      return "error" in r ? fail(runningIn(root) ? 409 : 400, r.error) : { status: 200, body: r };
+    } finally {
+      release();
+    }
+  }
+  if (sub === "/clear") {
+    if (runningIn(root)) return fail(409, "A run is in progress: stop it first");
+    clearResults(root);
+    return { status: 200, body: { ok: true } };
+  }
+  const id = typeof body.id === "string" ? body.id : sub === "/stop" ? runningIn(root)?.id : undefined;
+  if (!id) return sub === "/stop" ? { status: 200, body: { ok: true } } : fail(400, "id is required");
+  const run = getRun(id);
+  if (run && run.root !== root) return fail(400, "That run isn't in this project");
+  const r = sub === "/stop" ? stopTestRun(id) : dismissTestRun(id);
+  return "error" in r ? fail(sub === "/dismiss" ? 409 : 400, r.error) : { status: 200, body: r };
+}
+
+/** /api/tests/events: the run to follow, or the answer to send instead (an unknown run: `{type:"missing"}` as NDJSON). */
+export function testsEvents(params: URLSearchParams, ctx: TestsContext): { id: string; from: number } | { missing: true } {
+  const id = params.get("id") ?? "";
+  const run = getRun(id);
+  if (!run || !ctx.knownRoot(run.root)) return { missing: true };
+  return { id, from: Math.max(0, Number(params.get("from") ?? 0) || 0) };
+}

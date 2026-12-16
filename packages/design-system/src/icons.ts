@@ -38,6 +38,7 @@ export {
   Square as IconStop,
   RotateCcw as IconRestart,
   SquareTerminal as IconScripts,
+  FlaskConical as IconTests,
   Settings2 as IconSettings,
   Search as IconSearch,
   X as IconClose,

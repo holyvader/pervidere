@@ -1,3 +1,4 @@
+import { testGutter } from "./testGutter.ts";
 import { cssCompletionSource } from "@codemirror/lang-css";
 import { pluginSnippetSource } from "./pluginSnippets.ts";
 import { editorLanguage } from "./editorThemes.ts";
@@ -852,6 +853,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     breakpointGutter(file),
     breakpointTheme,
     lineNumbers(),
+    readOnly ? [] : testGutter(file),
     diffGutter,
     foldGutter({
       markerDOM: (open) => {

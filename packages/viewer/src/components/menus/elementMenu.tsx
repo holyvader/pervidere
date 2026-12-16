@@ -1,3 +1,4 @@
+import { elementTestsGroup } from "../tests/testsMenu.tsx";
 import type { MenuEntry } from "@rae/design-system";
 import {
   IconAgent,
@@ -88,6 +89,8 @@ export function elementMenu(id: string, parts: ElementMenuParts = {}): MenuEntry
     parts.relations,
     parts.arrange,
     parts.extra,
+    // Tests (design §4): the element's file has tests
+    node.kind !== "external" ? elementTestsGroup(node.filePath) : [],
     copyRevealGroup(id),
     node.kind !== "external" ? [askClaude(id, parts.selection ?? [])] : [],
     [...(parts.destructive ?? []), ...deleteEntry(id)],

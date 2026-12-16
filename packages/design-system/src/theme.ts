@@ -2,6 +2,7 @@ import { createSystem, defaultConfig, defineConfig } from "@chakra-ui/react";
 import { textPx } from "./textSize.ts";
 import { KIND_HUES, paperTokens } from "./diagramPalettes.ts";
 import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
+import { DIFF_TONES, type TonePair } from "./statusTones.ts";
 
 /**
  * Design tokens for Explorer ("Explorer Final" in Claude Design: Graphite shell, Paper light mode).
@@ -13,6 +14,9 @@ import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
 const ok = (l: number, c: number, h: number, a?: number) => `oklch(${l} ${c} ${h}${a != null ? ` / ${a}` : ""})`;
 const scaled = (size: string) => `calc(${size} * var(--rae-text-scale, 1))`;
 const v = (light: string, dark: string) => ({ value: { _light: light, _dark: dark } });
+const tone = ([light, dark]: TonePair) => v(ok(...light), ok(...dark));
+/** Another colour token's value (it follows that token: a theme or palette that sets it, both modes). */
+const ref = (path: string) => ({ value: `{colors.${path}}` });
 
 const HUE = KIND_HUES;
 
@@ -140,11 +144,20 @@ const config = defineConfig({
         },
         // Diff mode: what a branch / pull request added (green), changed (amber), removed (red, as ghosts).
         diff: {
-          added: { solid: paperTokens.diff.added, subtle: v(ok(0.95, 0.04, 150), ok(0.3, 0.06, 150)), fg: v(ok(0.45, 0.13, 150), ok(0.84, 0.13, 150)) },
-          changed: { solid: paperTokens.diff.changed, subtle: v(ok(0.96, 0.05, 85), ok(0.32, 0.06, 80)), fg: v(ok(0.5, 0.12, 70), ok(0.86, 0.12, 85)) },
-          removed: { solid: paperTokens.diff.removed, subtle: v(ok(0.95, 0.03, 25), ok(0.3, 0.06, 25)), fg: v(ok(0.5, 0.17, 25), ok(0.82, 0.12, 25)) },
+          added: { solid: paperTokens.diff.added, subtle: tone(DIFF_TONES.added.subtle), fg: tone(DIFF_TONES.added.fg) },
+          changed: { solid: paperTokens.diff.changed, subtle: tone(DIFF_TONES.changed.subtle), fg: tone(DIFF_TONES.changed.fg) },
+          removed: { solid: paperTokens.diff.removed, subtle: tone(DIFF_TONES.removed.subtle), fg: tone(DIFF_TONES.removed.fg) },
           // The base branch (master) when comparing one change with it in place: chip, column header.
-          base: { solid: v(ok(0.55, 0.15, 295), ok(0.74, 0.12, 295)), subtle: v(ok(0.95, 0.03, 295), ok(0.3, 0.05, 295)), fg: v(ok(0.45, 0.15, 295), ok(0.84, 0.09, 295)) },
+          // Not `base`: Chakra reads a `base` key as its base condition, so no diff.base.* variables were made.
+          master: { solid: v(ok(0.55, 0.15, 295), ok(0.74, 0.12, 295)), subtle: v(ok(0.95, 0.03, 295), ok(0.3, 0.05, 295)), fg: v(ok(0.45, 0.15, 295), ok(0.84, 0.09, 295)) },
+        },
+        // Tests (and, in stage 2, coverage): a theme's Tests & coverage seeds override these
+        // (appThemes.ts testTokens); unset, they are the diff and quiet-text colours tests always had.
+        tests: {
+          passed: { solid: ref("diff.added.solid"), fg: ref("diff.added.fg"), subtle: ref("diff.added.subtle") },
+          failed: { solid: ref("diff.removed.solid"), fg: ref("diff.removed.fg"), subtle: ref("diff.removed.subtle") },
+          skipped: { solid: ref("fg.subtle"), fg: ref("fg.subtle"), subtle: ref("bg.muted") },
+          running: { solid: ref("fg.subtle"), fg: ref("fg.subtle"), subtle: ref("bg.muted") },
         },
         // Edge stroke, edge label, filter dot and details badge all use these.
         relation: {

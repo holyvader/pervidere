@@ -146,7 +146,7 @@ function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue
           setMenu({ x: e.clientX, y: e.clientY });
         }}
         onKeyDown={(e) => {
-          if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
+          if ((e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === "ContextMenu") {
             e.preventDefault();
             const r = e.currentTarget.getBoundingClientRect();
             setMenu({ x: r.left, y: r.bottom });

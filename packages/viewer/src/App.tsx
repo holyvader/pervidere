@@ -42,6 +42,9 @@ import { startOutdatedCheck } from "./lib/outdated.ts";
 import { ActivityBar } from "./components/ActivityBar.tsx";
 import { FileTree } from "./components/FileTree.tsx";
 import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
+import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
+import { runInContext, startTests } from "./lib/tests.ts";
+import { testKeyOf } from "./lib/testsView.ts";
 import { PluginDialogs } from "./components/plugins/PluginDialogs.tsx";
 import { LibrariesModal } from "./components/LibrariesModal.tsx";
 import { ScanModal } from "./components/ScanModal.tsx";
@@ -78,7 +81,11 @@ export function App() {
   const pluginSpace = useExplorer((s) => s.pluginSpace);
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
-  if (pluginSpace && !pluginSpaceMounted) setPluginSpaceMounted(true);
+  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests";
+  const inTests = pluginSpace?.view === "tests";
+  if (inPlugin && !pluginSpaceMounted) setPluginSpaceMounted(true);
+  const [testsMounted, setTestsMounted] = useState(false);
+  if (inTests && !testsMounted) setTestsMounted(true);
   const agentOpen = useAgent((s) => s.open);
   // the live preview, once shown, is kept (hidden under the other views) while the same project is open
   // a second view beside the main one (Code ⇄ live preview), sharing the width by a sash
@@ -157,6 +164,8 @@ export function App() {
   // how lib/projects.ts lists and loads snapshots (opening a project: its cache, then a quiet refresh)
   // ⇧F10 / the Menu key: the focused thing's right-click menu (lib/menuKey.ts)
   useEffect(() => {
+    // the Tests workspace's data: loaded per project, read again as files are written (lib/tests.ts)
+    startTests();
     window.addEventListener("keydown", onMenuKey);
     // Esc Esc: out of a comparison, back to the project as it was (lib/leaveWorkspace.ts)
     window.addEventListener("keydown", onWorkspaceEscape, true);
@@ -291,6 +300,13 @@ export function App() {
           e.preventDefault();
           return;
         }
+      }
+      // ⌃⇧R / ⌃⇧D (Ctrl+Shift+F10 / F9 off the Mac): run or debug the tests of what's in front (lib/tests.ts)
+      const testKey = useExplorer.getState().snapshot ? testKeyOf(e, isMac) : undefined;
+      if (testKey) {
+        e.preventDefault();
+        runInContext(testKey);
+        return;
       }
       // ⌥⇧D: compare the element shown with master, in the view you're in (lib/baseCompare.ts)
       if (e.code === "KeyD" && e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && useExplorer.getState().snapshot) {
@@ -465,13 +481,23 @@ export function App() {
           </Flex>
           {snapshot && !loading && pluginSpaceMounted && (
             // hidden, not display:none, after leaving: the ticket keeps its scroll (D58)
-            <Box position="absolute" inset="0" display="flex" style={pluginSpace ? undefined : { visibility: "hidden" }} inert={!pluginSpace || undefined} aria-hidden={pluginSpace ? undefined : true}>
+            <Box position="absolute" inset="0" display="flex" style={inPlugin ? undefined : { visibility: "hidden" }} inert={!inPlugin || undefined} aria-hidden={inPlugin ? undefined : true}>
               <ErrorBoundary area="Plugin workspace" kind="view" resetKeys={[pluginSpace?.view]} recovery={RECOVERY.panel}>
                 <PluginWorkspace />
               </ErrorBoundary>
               {/* the window's messages stay over the workspace, as over any view */}
-              {pluginSpace && <ScanProgress />}
-              {pluginSpace && <Notice />}
+              {inPlugin && <ScanProgress />}
+              {inPlugin && <Notice />}
+            </Box>
+          )}
+          {snapshot && !loading && testsMounted && (
+            // the Tests workspace (F4, A5): drawn over the main column like a plugin's, kept once shown
+            <Box position="absolute" inset="0" display="flex" style={inTests ? undefined : { visibility: "hidden" }} inert={!inTests || undefined} aria-hidden={inTests ? undefined : true}>
+              <ErrorBoundary area="Tests" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.tests}>
+                <TestsWorkspace />
+              </ErrorBoundary>
+              {inTests && <ScanProgress />}
+              {inTests && <Notice />}
             </Box>
           )}
           </Box>

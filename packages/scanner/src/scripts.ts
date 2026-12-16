@@ -29,7 +29,7 @@ const LOCKFILES: [string, PackageManager][] = [
 const LOG_LIMIT = 1_000_000;
 
 /** The package manager a folder uses: its lockfile, or a parent's (a workspace), else `packageManager`, else npm. */
-function managerOf(dir: string, pkg: { packageManager?: string }): PackageManager {
+export function managerOf(dir: string, pkg: { packageManager?: string }): PackageManager {
   for (let at = dir; ; at = dirname(at)) {
     for (const [file, pm] of LOCKFILES) if (existsSync(join(at, file))) return pm;
     if (dirname(at) === at) break;
@@ -60,7 +60,7 @@ export function listScripts(dir: string): ScriptsInfo | { error: string } {
 let shellPath: Promise<string> | undefined;
 
 /** The login shell's PATH (macOS / Linux; once, 5 s at most), with the usual tool folders after it. */
-function userPath(): Promise<string> {
+export function userPath(): Promise<string> {
   shellPath ??= new Promise((done) => {
     const home = homedir();
     const usual = [join(home, ".bun/bin"), join(home, ".volta/bin"), join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
@@ -77,7 +77,7 @@ function userPath(): Promise<string> {
 }
 
 /** Where `exe` is on `path`, or null. */
-function which(exe: string, path: string): string | null {
+export function which(exe: string, path: string): string | null {
   const names = process.platform === "win32" ? [`${exe}.cmd`, `${exe}.exe`, exe] : [exe];
   for (const dir of path.split(delimiter)) for (const name of names) if (dir && existsSync(join(dir, name))) return join(dir, name);
   return null;
@@ -115,7 +115,7 @@ const runs = shared.runs;
 const starting = shared.starting;
 
 // eslint-disable-next-line no-control-regex -- terminal colour codes
-const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007/g;
+export const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007/g;
 /** A local address in output: `http://localhost:5173/…`, without trailing punctuation (`…:3000.`, `…:3000,`). */
 export const LOCAL_URL = /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(?:\/[^\s'"<>)]*[^\s'"<>).,;:!?])?\/?/;
 
@@ -127,11 +127,47 @@ export const INSPECTOR = /Debugger listening on (ws:\/\/(?:127\.0\.0\.1|localhos
 const INSPECTOR_NOISE = /^(?:Debugger listening on ws:\/\/\S+|Debugger attached\.|Debugger ending on ws:\/\/\S+|For help, see: https:\/\/nodejs\.org\/\S*|Waiting for the debugger to disconnect\.\.\.)\r?\n/gm;
 
 /** The debugger's hooks (debugger/index.ts): told of each inspector a Debug run's processes open. */
-type InspectorHooks = { add: (url: string, dir: string) => void; remove: (url: string) => void };
+export interface InspectorOptions {
+  /** Test debug runs (A2): breakpoints bound before the process's code runs. */
+  holdOnLoad?: boolean;
+}
+type InspectorHooks = { add: (url: string, dir: string, opts?: InspectorOptions) => void; remove: (url: string) => void };
 export function onInspector(add: InspectorHooks["add"], remove: InspectorHooks["remove"]) {
   (globalThis as { __raeInspectorHooks?: InspectorHooks }).__raeInspectorHooks = { add, remove };
 }
-const inspectorHooks = () => (globalThis as { __raeInspectorHooks?: InspectorHooks }).__raeInspectorHooks;
+export const inspectorHooks = () => (globalThis as { __raeInspectorHooks?: InspectorHooks }).__raeInspectorHooks;
+
+/** Node's line once the program is done while a debugger is attached: it holds until we detach (A1). */
+export const INSPECTOR_ENDING = /^Waiting for the debugger to disconnect\.\.\.\r?$/m;
+
+/**
+ * Reads a Debug run's output for Node's inspector lines (scripts and test runs alike): each new
+ * `Debugger listening on ws://…` address goes to `onUrl` (at most 64), "Waiting for the debugger to
+ * disconnect..." calls `onEnding` (A1: the process is done, the debugger must let go or it hangs).
+ * Returns a filter for each chunk: the text with Node's inspector notes taken out (a line can come in
+ * two chunks: the partial one is kept for the next).
+ */
+export function inspectorScan(onUrl: (url: string) => void, onEnding: () => void): (text: string) => string {
+  let partial = "";
+  const seen = new Set<string>();
+  let ended = false;
+  return (text) => {
+    const lines = (partial + text).split(/\r?\n/);
+    partial = lines.pop()!.slice(-500);
+    for (const line of lines) {
+      if (!ended && INSPECTOR_ENDING.test(line)) {
+        ended = true;
+        onEnding();
+        continue;
+      }
+      const ws = INSPECTOR.exec(line)?.[1];
+      if (!ws || seen.has(ws) || seen.size >= 64) continue;
+      seen.add(ws);
+      onUrl(ws);
+    }
+    return text.replace(INSPECTOR_NOISE, "");
+  };
+}
 
 /** All runs, newest first (those of `dir` only, when given). */
 export function listRuns(dir?: string): RunSummary[] {
@@ -217,24 +253,22 @@ async function startRun(dir: string, script: string, debug: boolean): Promise<Ru
   };
   let reported: string | undefined;
   let carriage = false;
-  /** The output's last line so far (an inspector address can come in two pieces). */
-  let partial = "";
+  // Debug: each inspector the run's processes open is attached; at a process's end it's let go (A1)
+  const scan = debug
+    ? inspectorScan(
+        (ws) => {
+          (summary.inspectors ??= []).push(ws);
+          inspectorHooks()?.add(ws, summary.dir);
+        },
+        () => {
+          for (const ws of summary.inspectors ?? []) inspectorHooks()?.remove(ws);
+        },
+      )
+    : undefined;
   const add = (stream: "stdout" | "stderr") => (data: Buffer) => {
     let text = data.toString("utf8").replace(ANSI, "");
-    if (debug) {
-      const lines = (partial + text).split(/\r?\n/);
-      partial = lines.pop()!.slice(-500);
-      for (const line of lines) {
-        const ws = INSPECTOR.exec(line)?.[1];
-        if (!ws) continue;
-        const list = (summary.inspectors ??= []);
-        if (list.includes(ws) || list.length >= 64) continue;
-        list.push(ws);
-        inspectorHooks()?.add(ws, summary.dir);
-      }
-      // Node's notes about the inspector are the debugger's business, not the script's output
-      text = text.replace(INSPECTOR_NOISE, "");
-    }
+    // Node's notes about the inspector are the debugger's business, not the script's output
+    if (scan) text = scan(text);
     if (tty) {
       // a terminal's line ends (\r\n), and a line redrawn in place (\r: spinners, progress) kept as its last state
       if (carriage && text && !text.startsWith("\n")) text = `\n${text}`;
@@ -349,7 +383,7 @@ export function stopRun(id: string): RunSummary | { error: string } {
   return run.summary;
 }
 
-function kill(child: ChildProcess, graceMs = 3000) {
+export function kill(child: ChildProcess, graceMs = 3000) {
   const pid = child.pid;
   if (!pid) return;
   if (process.platform === "win32") {
@@ -444,15 +478,22 @@ export async function stopAllRuns(graceMs = 150): Promise<void> {
   for (const r of live) if (r.child.pid) kill(r.child, 0);
 }
 
+/** Other runs that stop with this process (test runs, A13): each called with the grace, at once on exit. */
+const stoppers = ((globalThis as { __raeStopAll?: Set<(graceMs: number) => Promise<void>> }).__raeStopAll ??= new Set());
+export function onStopAll(fn: (graceMs: number) => Promise<void>) {
+  stoppers.add(fn);
+}
+
 // What runs here stops with this process (the dev server stopping, the app quitting): set up with
 // the first run, so a host that never runs a script keeps its own signal handling untouched.
-function stopAllOnExit() {
+export function stopAllOnExit() {
   if (shared.cleanup) return;
   shared.cleanup = true;
   // exiting: no time to wait, everything goes now
   process.on("exit", () => {
     for (const r of runs.values()) if (r.summary.status === "running") kill(r.child, 0);
+    for (const f of stoppers) void f(0);
   });
   for (const [s, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]] as const)
-    process.once(s, () => void stopAllRuns().then(() => process.exit(code)));
+    process.once(s, () => void Promise.all([stopAllRuns(), ...[...stoppers].map((f) => f(150))]).then(() => process.exit(code)));
 }

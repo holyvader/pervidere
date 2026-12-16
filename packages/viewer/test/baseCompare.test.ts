@@ -6,6 +6,7 @@ import { elementMenu } from "../src/components/menus/elementMenu.tsx";
 import { baseDelta, changedOrder, closeBaseCompare, deltaText, goToChange, stepChanged, toggleBaseCompare, useBaseCompare } from "../src/lib/baseCompare.ts";
 import { keyHint } from "../src/lib/keymap.ts";
 import { useExplorer } from "../src/store.ts";
+import { system } from "../../design-system/src/theme.ts";
 import { BUILT_IN_THEMES, optionalDefaults, THEME_COLOR_FIELDS, themeVariables, toAppTheme } from "../../design-system/src/appThemes.ts";
 
 /* Compare with master, in place (lib/baseCompare.ts): the menus, the toggle, ‹ ›, the theme key. */
@@ -145,12 +146,20 @@ describe("theme: the base branch's colour is a theme key", () => {
     expect(THEME_COLOR_FIELDS.filter((f) => f.group === "Changes").map((f) => f.key)).toEqual(["diffBase"]);
     for (const t of BUILT_IN_THEMES) expect(optionalDefaults(t).diffBase).toMatch(/^#[0-9a-f]{6}$/i);
   });
-  test("a theme that sets it writes the diff.base variables, and keeps it through a save", () => {
+  test("a theme that sets it writes the diff.master variables, and keeps it through a save", () => {
     const graphite = BUILT_IN_THEMES.find((t) => t.id === "graphite")!;
     const custom = toAppTheme({ label: "Mine", mode: "dark", colors: { ...graphite.colors, diffBase: "#aa66ff" } }, "custom-x")!;
     expect(custom.colors.diffBase).toBe("#aa66ff");
     const vars = themeVariables(custom);
-    expect(vars["--chakra-colors-diff-base-solid"]).toBe("#aa66ff");
-    expect(Object.keys(vars)).toContain("--chakra-colors-diff-base-subtle");
+    expect(vars["--chakra-colors-diff-master-solid"]).toBe("#aa66ff");
+    expect(Object.keys(vars)).toContain("--chakra-colors-diff-master-subtle");
+  });
+  test("the built-in themes have the base branch's tokens: not under `base`, Chakra's reserved condition key", () => {
+    // `diff.base` gave no --chakra-colors-diff-base-* at all, so the "vs master" chip had no colour (tester round-1 observation)
+    const vars = [...system.tokens.cssVarMap.values()].flatMap((m) => [...m.keys()]);
+    for (const k of ["solid", "subtle", "fg"]) {
+      expect(system.token(`colors.diff.master.${k}`, "missing")).not.toBe("missing");
+      expect(vars).toContain(`--chakra-colors-diff-master-${k}`);
+    }
   });
 });

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="4" assertions="2" failures="1" skipped="2" time="0.050704381">
+  <testsuite name="price.test.ts" file="price.test.ts" tests="4" assertions="2" failures="1" skipped="2" time="0.030209534" hostname="vm">
+    <testsuite name="price" file="price.test.ts" line="3" tests="4" assertions="2" failures="1" skipped="2" time="0.01" hostname="vm">
+      <testcase name="multiplies" classname="price" time="0.001216" file="price.test.ts" line="4" assertions="1" />
+      <testcase name="fails on purpose" classname="price" time="0.00939" file="price.test.ts" line="5" assertions="1">
+        <failure type="AssertionError" message="expect(received).toEqual(expected)&#10;&#10;  {&#10;-   &quot;a&quot;: 99,&#10;+   &quot;a&quot;: 25,&#10;  }&#10;&#10;- Expected  - 1&#10;+ Received  + 1&#10;">AssertionError: expect(received).toEqual(expected)&#10;&#10;  {&#10;-   &quot;a&quot;: 99,&#10;+   &quot;a&quot;: 25,&#10;  }&#10;&#10;- Expected  - 1&#10;+ Received  + 1&#10;&#10;      at price.test.ts:5:64&#10;</failure>
+      </testcase>
+      <testcase name="skipped" classname="price" time="0" file="price.test.ts" line="6" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="todo one" classname="price" time="0" file="price.test.ts" line="7" assertions="0">
+        <skipped message="TODO" />
+      </testcase>
+    </testsuite>
+  </testsuite>
+</testsuites>

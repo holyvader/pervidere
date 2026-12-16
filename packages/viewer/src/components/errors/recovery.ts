@@ -14,7 +14,7 @@ const rescan = async () => {
 
 const starts = (...prefixes: string[]) => (key: string) => prefixes.some((p) => key === p || key.startsWith(p.endsWith(":") ? p : `${p}:`));
 
-export const RECOVERY: Record<"diagram" | "tree" | "calls" | "code" | "preview" | "files" | "details" | "agent" | "panel" | "loops", Recovery> = {
+export const RECOVERY: Record<"diagram" | "tree" | "calls" | "code" | "preview" | "files" | "details" | "agent" | "panel" | "loops" | "tests", Recovery> = {
   diagram: { rescan, reset: { label: "Reset the diagram", keys: starts("rae.diagram:", "rae.layoutMode", "rae.relationGroups"), what: "each project's diagram (what's on it, where) and its layout" } },
   tree: { rescan, reset: { label: "Reset the trees", keys: starts("rae.treePins", "rae.routes"), what: "the Render and Call trees' pinned starts and route tabs" } },
   calls: { rescan, reset: { label: "Reset the trees", keys: starts("rae.treePins", "rae.routes"), what: "the Render and Call trees' pinned starts and route tabs" } },
@@ -25,5 +25,6 @@ export const RECOVERY: Record<"diagram" | "tree" | "calls" | "code" | "preview" 
   panel: { reset: { label: "Reset the panel", keys: starts("rae.panelHeight"), what: "the bottom panel's height" } },
   // the loop editor keeps nothing of its own: Try again, or close and reopen it
   loops: {},
+  tests: { reset: { label: "Reset Tests", keys: starts("rae.testsFilter", "rae.testsOpen:", "rae.testsPicked:", "rae.testsTab", "rae.testsSpace:"), what: "the Tests workspace's filter, open rows, pick and tab, and whether it's open, for every project" } },
   agent: { reset: { label: "Reset the Claude panel", keys: starts("rae.agentOpen", "rae.agentWidth"), what: "the Claude panel's width and whether it's open" } },
 };

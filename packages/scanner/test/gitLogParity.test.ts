@@ -1,0 +1,124 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { type ChildProcess, spawn } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { makeGitFixture } from "./gitFixture.ts";
+
+/*
+ * Git panel parity (spec F1.15, R2; review A15, A17): the desktop server (packages/server) and the
+ * Vite plugin (`bun run dev`) answer the Git panel's routes the same way — valid and hostile
+ * requests, the gates, no-store — and a pair started with RAE_FAKE_NO_GIT=1 says git is missing.
+ */
+const repoRoot = join(import.meta.dir, "../../..");
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-gitlog-parity-")));
+const fx = makeGitFixture(join(tmp, "fx"), { bulk: false });
+const S = fx.shas;
+const procs: ChildProcess[] = [];
+type Name = "desktop" | "vite" | "desktopNoGit" | "viteNoGit";
+const urls: Record<Name, string> = { desktop: "", vite: "", desktopNoGit: "", viteNoGit: "" };
+
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
+  return new Promise((ok, fail) => {
+    let out = "";
+    const on = (d: Buffer) => {
+      out += d;
+      const m = re.exec(out.replace(ANSI, ""));
+      if (m) ok(m[1]!);
+    };
+    p.stdout!.on("data", on);
+    p.stderr!.on("data", on);
+    setTimeout(() => fail(new Error(`server didn't start: ${out.slice(-500)}`)), ms);
+  });
+}
+
+function start(extra: Record<string, string>, tag: string): [Promise<string>, Promise<string>] {
+  const env = { ...process.env, RAE_FAKE_HOST: "1", RAE_FAKE_HOST_FILE: fx.worldFile, ...extra };
+  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, `snap-desktop-${tag}`)], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const port = 5600 + Math.floor(Math.random() * 300);
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, `snap-vite-${tag}`, "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  procs.push(desktop, vite);
+  return [waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 30000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 40000)];
+}
+
+beforeAll(async () => {
+  const a = start({}, "a");
+  const b = start({ RAE_FAKE_NO_GIT: "1" }, "b");
+  [urls.desktop, urls.vite, urls.desktopNoGit, urls.viteNoGit] = await Promise.all([...a, ...b]);
+}, 60000);
+afterAll(() => {
+  for (const p of procs) {
+    try {
+      process.kill(-p.pid!, "SIGTERM");
+    } catch {
+      /* gone */
+    }
+  }
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+type Res = { status: number; body: Record<string, unknown>; cache: string | null };
+async function both(path: string, init?: RequestInit, pair: [Name, Name] = ["desktop", "vite"]): Promise<[Res, Res]> {
+  const out: Res[] = [];
+  for (const name of pair) {
+    const res = await fetch(`${urls[name].replace(/\/$/, "")}${path}`, init);
+    out.push({ status: res.status, cache: res.headers.get("cache-control"), body: (await res.json().catch(() => ({}))) as Record<string, unknown> });
+  }
+  return out as [Res, Res];
+}
+const P = `path=${encodeURIComponent(fx.root)}`;
+
+describe("both servers answer the Git panel's routes alike", () => {
+  test("F1.15 a table of valid and hostile requests: same status, same body, no-store", async () => {
+    const cases: [string, number][] = [
+      [`/api/git/refs?${P}`, 200],
+      [`/api/git/log?${P}&limit=7`, 200],
+      [`/api/git/log?${P}&limit=5&skip=5`, 200],
+      [`/api/git/log?${P}&ref=refs/heads/feat/login`, 200],
+      [`/api/git/log?${P}&author=bob&grep=login`, 200],
+      [`/api/git/log?${P}&file=src/new-name.ts&follow=1`, 200],
+      [`/api/git/log?${P}&since=2026-01-03&until=2026-01-05`, 200],
+      [`/api/git/commit?${P}&sha=${S.M1}`, 200],
+      [`/api/git/commit?${P}&sha=${S.A}`, 200],
+      [`/api/git/resolve?${P}&q=${S.D!.slice(0, 7)}`, 200],
+      [`/api/git/resolve?${P}&q=v1.0`, 200],
+      [`/api/git/resolve?${P}&q=${encodeURIComponent("; rm -rf /")}`, 200],
+      [`/api/git/locate?${P}&sha=${S.D}`, 200],
+      [`/api/git/branch-flow?${P}&ref=refs/heads/feat/login`, 200],
+      [`/api/git/log`, 400],
+      [`/api/git/log?${P}&ref=--output=/tmp/x`, 400],
+      [`/api/git/log?${P}&ref=main..x`, 400],
+      [`/api/git/log?${P}&limit=0`, 400],
+      [`/api/git/log?${P}&skip=-1`, 400],
+      [`/api/git/log?${P}&file=/etc/passwd`, 400],
+      [`/api/git/log?${P}&file=../../outside`, 400],
+      [`/api/git/log?${P}&file=a%0Ab`, 400],
+      [`/api/git/commit?${P}&sha=--all`, 400],
+      [`/api/git/commit?${P}&sha=${S.M1}&against=main`, 400],
+      [`/api/git/locate?${P}&sha=g123`, 400],
+      [`/api/git/branch-flow?${P}&ref=main`, 400],
+    ];
+    for (const [path, status] of cases) {
+      const [d, v] = await both(path);
+      expect([path, d.status, v.status]).toEqual([path, status, status]);
+      expect([path, d.body]).toEqual([path, v.body]);
+      expect([path, d.cache, v.cache]).toEqual([path, "no-store", "no-store"]);
+    }
+  });
+  test("A17 the reads refuse cross-site requests and foreign origins on both servers", async () => {
+    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow"]) {
+      for (const h of [{ "Sec-Fetch-Site": "cross-site" }, { Origin: "https://evil.example" }]) {
+        const [d, v] = await both(`/api/git/${sub}?${P}&sha=${S.D}&q=main&ref=HEAD`, { headers: h });
+        expect([sub, d.status, v.status]).toEqual([sub, 403, 403]);
+      }
+    }
+  });
+  test("A15 a pair started with RAE_FAKE_NO_GIT=1 says git is missing", async () => {
+    const [d, v] = await both(`/api/git/refs?${P}`, undefined, ["desktopNoGit", "viteNoGit"]);
+    expect([d.status, v.status]).toEqual([200, 200]);
+    expect(d.body).toEqual(v.body);
+    expect(String(d.body.error)).toContain("git isn't installed");
+    expect(d.body.repo).toBeNull();
+  });
+});

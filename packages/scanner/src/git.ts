@@ -115,7 +115,11 @@ export function readOnlyRefusal(cwd: string, args: readonly string[], env?: Reco
 }
 
 /** Runs git in `cwd`; resolves to stdout, rejects with git's message. Arguments are passed as a list, never through a shell. Works under Node and Bun. */
-export function git(cwd: string, args: string[], env?: Record<string, string>, timeoutMs = 120_000): Promise<string> {
+/** How many git processes were asked for (tests: "no process for a refused request", A2d). */
+export const gitStats = { calls: 0 };
+
+export function git(cwd: string, args: string[], env?: Record<string, string>, timeoutMs = 120_000, input?: string): Promise<string> {
+  gitStats.calls++;
   const bin = gitPath();
   if (!bin) return Promise.reject(new GitError(GIT_MISSING));
   const guarded = readOnly.getStore();
@@ -125,7 +129,7 @@ export function git(cwd: string, args: string[], env?: Record<string, string>, t
     env = { ...env, GIT_OPTIONAL_LOCKS: "0" };
   }
   return new Promise((ok, fail) => {
-    execFile(
+    const child = execFile(
       bin,
       args,
       { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env }, maxBuffer: 512 * 1024 * 1024, timeout: timeoutMs, windowsHide: true },
@@ -135,6 +139,8 @@ export function git(cwd: string, args: string[], env?: Record<string, string>, t
         fail(new GitError(why));
       },
     );
+    // `input` goes to its standard input (`cat-file --batch-check`); otherwise none
+    if (input !== undefined) child.stdin?.end(input);
   });
 }
 
@@ -339,6 +345,25 @@ export async function changedFiles(root: string, base: string, head?: string, op
     git(root, ["diff", "-z", "-M", ...ws, "--numstat", ...range, ...spec]),
     head ? Promise.resolve("") : git(root, ["ls-files", "-z", "--others", "--exclude-standard", ...spec]),
   ]);
+  const kept = parseChanges(names, nums);
+  for (const path of untracked.split("\0").filter(Boolean)) {
+    let additions = 0;
+    try {
+      const text = readFileSync(join(root, path), "utf8");
+      additions = text ? text.split("\n").length - (text.endsWith("\n") ? 1 : 0) : 0;
+    } catch {
+      /* unreadable (or binary): no line count */
+    }
+    kept.push({ path, status: "added", additions, deletions: 0, untracked: true });
+  }
+  return kept;
+}
+
+/**
+ * `--name-status -z` and `--numstat -z` output (of `diff` or `show`) → the changed files with line
+ * counts. A file --numstat doesn't count (whitespace-only under -w) is left out.
+ */
+export function parseChanges(names: string, nums: string): FileChange[] {
   const files: FileChange[] = [];
   const parts = names.split("\0");
   for (let i = 0; i < parts.length && parts[i]; ) {
@@ -368,18 +393,7 @@ export async function changedFiles(root: string, base: string, head?: string, op
       f.deletions = Number(del) || 0;
     }
   }
-  const kept = files.filter((f) => counted.has(f.path));
-  for (const path of untracked.split("\0").filter(Boolean)) {
-    let additions = 0;
-    try {
-      const text = readFileSync(join(root, path), "utf8");
-      additions = text ? text.split("\n").length - (text.endsWith("\n") ? 1 : 0) : 0;
-    } catch {
-      /* unreadable (or binary): no line count */
-    }
-    kept.push({ path, status: "added", additions, deletions: 0, untracked: true });
-  }
-  return kept;
+  return files.filter((f) => counted.has(f.path));
 }
 
 /**

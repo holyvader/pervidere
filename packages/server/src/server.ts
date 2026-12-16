@@ -11,7 +11,7 @@ import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirS
 import { arch, homedir, release, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
+import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitLogRequest, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
 import { closeCodeNav, codeRequest } from "@rae/scanner/code-nav";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@rae/scanner/scripts";
 import { runScanJob, type ScanEvent } from "@rae/scanner/job";
@@ -475,6 +475,11 @@ async function api(req: Request, url: URL): Promise<Response> {
     const r = await gitBranchRequest(path.slice("/api/git".length), req.method, req.headers.get("content-type") ?? "", body, threadsCtx);
     if (req.method === "POST") log(`git ${path}: ${r.status}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
+  }
+  // the Git panel (scanner/src/gitLog.ts: refs, log, commit, resolve, locate, branch flow): the router both servers share
+  if (path.startsWith("/api/git/")) {
+    const r = await gitLogRequest(path.slice("/api/git".length), req.method, url.searchParams);
+    if (r) return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }
   // the Changes view: the working tree against HEAD or the base branch (read only)
   if (path === "/api/git/status") {

@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
-import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
+import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
@@ -360,6 +360,14 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           }
           if (typeof at !== "string" || !at) return json(res, 400, { error: "path is required" });
           return json(res, 200, url.pathname === "/fetch" ? await gitFetch(resolve(at)) : await gitPull(resolve(at)));
+        }
+        // the Git panel (scanner/src/gitLog.ts), the router both servers share; before the catch-all below
+        {
+          const r = await gitLogRequest(url.pathname, req.method, url.searchParams);
+          if (r) {
+            res.setHeader("Cache-Control", "no-store");
+            return json(res, r.status, r.body);
+          }
         }
         const q = url.searchParams.get("path");
         if (!q) return json(res, 400, { error: "path is required" });

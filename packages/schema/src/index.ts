@@ -888,6 +888,136 @@ export interface GitRequestList {
   fallback?: string;
 }
 
+// ---- the Git panel: history, refs, commits (/api/git/log, /refs, /commit, /resolve, /locate…) -----
+
+/** A ref label on a commit. `head`: the checked-out branch (name), or a detached HEAD (name "HEAD"). */
+export interface GitRefLabel {
+  kind: "head" | "local" | "remote" | "tag";
+  name: string;
+}
+
+export interface GitCommit {
+  /** 40 or 64 hex. */
+  sha: string;
+  parents: string[];
+  author: string;
+  email: string;
+  /** ISO 8601 with offset (git's %aI / %cI). */
+  authorDate: string;
+  commitDate: string;
+  subject: string;
+  refs?: GitRefLabel[];
+}
+
+/** GET /api/git/log */
+export interface GitLogPage {
+  commits: GitCommit[];
+  /** More commits follow this page. */
+  more: boolean;
+  /** Names the refs' state the page was read at; sent back as `fp` with later pages. */
+  fingerprint: string;
+  /** `fp` didn't match: the refs changed; read again from skip 0. */
+  stale?: boolean;
+  /** An author / text / date / path filter is on: parents may be missing from the list (no graph). */
+  filtered: boolean;
+  /** Not in a repository. */
+  repo?: null;
+  error?: string;
+}
+
+export interface GitRefBranch extends GitBranch {
+  current?: boolean;
+  /** "origin/feat/x" */
+  upstream?: string;
+  /** Against the upstream. */
+  ahead?: number;
+  behind?: number;
+  /** The upstream is configured but no longer exists. */
+  gone?: boolean;
+  /** Against the base (default) branch (git ≥ 2.41). */
+  base?: { ahead: number; behind: number };
+}
+
+export interface GitTag {
+  name: string;
+  /** The commit (an annotated tag's target, not the tag object). */
+  sha: string;
+  annotated: boolean;
+  date?: string;
+  subject?: string;
+}
+
+/** GET /api/git/refs */
+export interface GitRefs {
+  repo: GitRepo | null;
+  head?: { sha: string; branch?: string };
+  local: GitRefBranch[];
+  remote: GitRefBranch[];
+  tags: GitTag[];
+  /** A list was cut at its cap (2,000 local, 5,000 remote, 2,000 tags). */
+  truncated?: { local?: true; remote?: true; tags?: true };
+  /** The branch ahead / behind counts are against (its name). */
+  base?: string;
+  fingerprint?: string;
+  /** `git config user.name` (the "Me" filter). */
+  me?: string;
+  error?: string;
+}
+
+export type GitCommitFile = GitStatusFile & {
+  /** Not under the opened project folder (the path starts with `../`). */
+  outside?: true;
+};
+
+/** GET /api/git/commit */
+export interface GitCommitDetails {
+  commit?: GitCommit & { body: string; committer: string; committerEmail: string };
+  /** The parent the files are against (the first by default; absent for a root commit). */
+  against?: string;
+  files: GitCommitFile[];
+  /** The real count when more than the cap changed. */
+  filesTruncated?: number;
+  /** Local and remote branches containing it (first 20). */
+  branches: string[];
+  branchesMore?: boolean;
+  error?: string;
+}
+
+/** GET /api/git/resolve */
+export interface GitResolve {
+  matches: { kind: "commit" | "branch" | "remote" | "tag"; name?: string; commit: GitCommit }[];
+  ambiguous?: boolean;
+  error?: string;
+}
+
+/** GET /api/git/locate */
+export interface GitLocate {
+  index: number;
+  /** Not within the first LOCATE_MAX (10,000) commits. */
+  beyond?: boolean;
+  error?: string;
+}
+
+/** GET /api/git/branch-flow: where a branch forked from its base, and the commit that merged it. */
+export interface GitBranchFlow {
+  forkPoint?: GitCommit;
+  mergedBy?: GitCommit;
+  /** The base it was measured against (a name). */
+  base?: string;
+  error?: string;
+}
+
+/** GET /api/git/switch-check: what switching to a branch would do. */
+export interface GitSwitchCheck {
+  /** Files that differ between HEAD and the branch. */
+  files: number;
+  /** Uncommitted changes to tracked files. */
+  dirty: string[];
+  /** Files on disk that git doesn't track here but the branch does (git would overwrite them). */
+  clobber: string[];
+  error?: string;
+}
+
 // ---- review comments of a pull / merge request (/api/git/review) ----------------------------------
 
 export interface ReviewComment {

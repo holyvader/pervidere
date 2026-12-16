@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import type { Snapshot } from "@rae/schema";
 import type { CoverageSnapshotInfo, CoverageSummary, FileCoverage } from "@rae/schema/coverage";
 import { againScope, clearAllCoverage, ensureFiles, fileCoverageOf, onCoverageSnapshot, onFilesChanged, rowFor, showSnapshot, useCoverage } from "../src/lib/coverage.ts";
@@ -20,15 +20,31 @@ interface Call {
   body?: Record<string, unknown>;
   answer: (status: number, body: unknown) => void;
 }
+let all: Call[] = [];
+/** Only the coverage store's requests (other stores react to the project too). */
 let calls: Call[] = [];
 const realFetch = globalThis.fetch;
+// the store's state before these tests, put back after (other test files share this process)
+let before: { snapshot: unknown; notify: unknown };
+beforeAll(() => {
+  const s = useExplorer.getState();
+  before = { snapshot: s.snapshot, notify: s.notify };
+});
+afterAll(() => {
+  useExplorer.setState(before as never);
+  useCoverage.setState({ summaries: {}, picked: {}, snapshots: [], files: {} });
+});
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
+  all = [];
   calls = [];
   globalThis.fetch = ((url: string, init?: RequestInit) =>
     new Promise<Response>((ok) => {
-      calls.push({ url, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}), answer: (status, body) => ok(new Response(JSON.stringify(body), { status })) });
+      const c = { url, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}), answer: (status: number, body: unknown) => ok(new Response(JSON.stringify(body), { status })) };
+      all.push(c);
+      if (url.startsWith("/api/tests")) calls.push(c);
+      else c.answer(404, { error: "not in this test" });
     })) as unknown as typeof fetch;
   useExplorer.setState({ snapshot: { rootDir: ROOT, nodes: {}, edges: [] } as unknown as Snapshot });
   useCoverage.setState({ summaries: {}, picked: {}, snapshots: [], files: {} });

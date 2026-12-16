@@ -1,0 +1,281 @@
+/**
+ * Headless end-to-end test of Tests (stage 1: the workspace, the test bar, results, debug, the gutter,
+ * keys and right-click menus) against the fake runner (RAE_FAKE_TESTS=1): a real child process with
+ * deterministic results (packages/fixtures/tests-app). Self-contained: a copy of the fixture in a temp
+ * folder (git repo), scanned, and its own dev server on PORT (default 5247), stopped at the end (its
+ * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/tests.ts [outDir]
+ * It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright-core";
+
+const repo = resolve(import.meta.dir, "../../..");
+const port = Number(process.env.PORT ?? 5247);
+const url = `http://localhost:${port}/`;
+const outDir = process.argv[2];
+const keep = process.env.KEEP === "1";
+const t0 = Date.now();
+
+// ── Setup ─────────────────────────────────────────────────────────────────────────────────────────
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-e2e-")));
+const proj = join(tmp, "tests-app");
+cpSync(join(repo, "packages/fixtures/tests-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
+const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+writeFileSync(join(proj, ".gitignore"), ".explorer/\nnode_modules/\n");
+git("init", "-q");
+git("add", "-A");
+git("commit", "-qm", "init");
+const snapshots = join(proj, ".explorer", "snapshots");
+execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
+
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_TESTS: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+let serverLog = "";
+server.stdout!.on("data", (d) => (serverLog += d));
+server.stderr!.on("data", (d) => (serverLog += d));
+process.on("exit", () => {
+  if (keep) return console.log(`(KEEP=1: server pid ${server.pid} on ${url}, project ${proj})`);
+  try {
+    process.kill(-server.pid!, "SIGTERM");
+  } catch {
+    /* gone */
+  }
+  rmSync(tmp, { recursive: true, force: true });
+});
+for (let i = 0; i < 150; i++) {
+  try {
+    if ((await fetch(`${url}api/agent`)).ok) break;
+  } catch {
+    /* not yet */
+  }
+  await Bun.sleep(200);
+}
+
+// ── Browser and helpers ───────────────────────────────────────────────────────────────────────────
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const errors: string[] = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && !/^Failed to load resource: the server responded with a status of 4\d\d/.test(m.text()) && errors.push(m.text()));
+const bad: string[] = [];
+page.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.request().method()} ${r.url()}`));
+let failures = 0;
+const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
+const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
+
+const T = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", `return ${r}`)((window as any).__raeTests, (window as any).__rae), read) as Promise<R>;
+const waitT = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", `return ${c}`)((window as any).__raeTests, (window as any).__rae), cond, { timeout, polling: 100 });
+const runStatus = () => T<string | undefined>("T.store.getState().run?.status");
+const waitRunEnd = () => waitT('T.store.getState().run && T.store.getState().run.status !== "running"', 20000);
+const menu = page.locator("[role=menu]").last();
+async function menuLabels(): Promise<string[]> {
+  await menu.waitFor({ timeout: 4000 });
+  const labels = await menu.locator("[role=menuitem]").allInnerTexts();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
+  return labels.map((l) => l.split("\n")[0]!.trim());
+}
+const has = (labels: string[], ...want: string[]) => want.every((w) => labels.some((l) => l.startsWith(w)));
+const row = (key: string) => page.locator(`.rae-tests__row[data-key="${key.replace(/"/g, '\\"')}"]`);
+const P = "packages/shop/src";
+/** A test / suite row by its title (ids hold \u0000, which CSS selectors can't). */
+const testRow = (title: string) => page.getByRole("treeitem", { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, `) }).first();
+
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeTests, null, { timeout: 30000 });
+  await waitT("T.store.getState().info?.packages.length > 0");
+
+  // ── F4 the Tests workspace ──────────────────────────────────────────────────────────────────────
+  const rail = page.getByRole("tab", { name: /^Tests/ });
+  check(await rail.isVisible(), "the rail shows Tests (the project has test packages)");
+  await rail.click();
+  await waitT('E.getState().pluginSpace?.view === "tests"');
+  check(await page.locator(".rae-tests__banner").innerText().then((t) => t.includes("Test runner: fake")), "the fake runner banner shows");
+  check(await page.getByTestId("tests-workspace").isVisible(), "the workspace is drawn over the main column");
+  check((await page.locator(".rae-tests__summary").innerText()).includes("Not run yet"), "summary: Not run yet");
+  check(await row("pkg:packages/shop").isVisible(), "the shop package row");
+  check(await row(`file:${P}/__tests__/Cart.spec.tsx`).isVisible(), "Cart.spec.tsx under __tests__ is listed");
+  check(await row("pkg:packages/vt").innerText().then((t) => t.includes("isn't installed here")), "vitest not installed: its sentence");
+  check(await row("pkg:packages/pw").innerText().then((t) => t.includes("End-to-end")), "playwright: listed, not run");
+  await shot("01-workspace");
+
+  // run one file: price.test.ts (7 results, 1 failed)
+  await row(`file:${P}/price.test.ts`).hover();
+  await row(`file:${P}/price.test.ts`).getByRole("button", { name: /^Run / }).click();
+  await waitRunEnd();
+  check((await runStatus()) === "failed", "price.test.ts ran: failed");
+  check((await page.locator(".rae-tests__summary").innerText()).startsWith("4 passed · 1 failed · 1 skipped · 1 todo"), "summary: 4 passed · 1 failed · 1 skipped · 1 todo");
+  const failedRow = testRow("fails on purpose [fail]");
+  check((await failedRow.locator(".rae-tests__st").getAttribute("data-st")) === "failed", "the failing test's row is ✗");
+  check((await testRow("multiplies").locator(".rae-tests__st").getAttribute("data-st")) === "passed", "a passing row is ✓");
+  check(await testRow("each 1 -> 1 [dynamic:2]").isVisible(), "a template's run-time cases appear under it");
+  check((await rail.getAttribute("aria-label")) === "Tests, 1 failed", "the rail says 1 failed");
+
+  // the detail of the failure: Expected / Received, the stack, a snippet
+  await failedRow.click();
+  const detail = page.locator(".rae-testsws__detail");
+  check((await detail.innerText()).includes("expected { a: 25 } to deeply equal { a: 99 }"), "the failure's message");
+  check(await page.locator(".rae-testsws__diff").isVisible(), "Expected / Received table");
+  const frame = page.locator(".rae-testsws__frame[data-own] .rae-testsws__frame-row").first();
+  check((await frame.innerText()).includes(`${P}/price.test.ts:9`), "the own frame: price.test.ts:9");
+  check((await detail.innerText()).includes("1 frame in node_modules"), "the node_modules frame is folded");
+  await frame.click();
+  await page.locator(".rae-testsws__snippet div[data-at]").waitFor({ timeout: 5000 });
+  check((await page.locator(".rae-testsws__snippet div[data-at]").innerText()).includes("toEqual"), "the frame's snippet marks the failing line (A18)");
+  await shot("02-failure");
+
+  // right-click menus of the workspace (CLAUDE.md)
+  await failedRow.click({ button: "right" });
+  check(has(await menuLabels(), "Open test", "Run", "Debug", "Copy", "Show in", "Ask Claude to fix"), "test row menu: Open test · Run · Debug │ Copy · Show in │ Ask Claude to fix");
+  await row(`file:${P}/price.test.ts`).click({ button: "right" });
+  check(has(await menuLabels(), "Open test", "Open source file", "Run", "Debug", "Run failed here", "Copy"), "file row menu");
+  await row("pkg:packages/shop").click({ button: "right" });
+  check(has(await menuLabels(), "Run", "Debug", "Run failed here", "Show setup", "Copy"), "package row menu");
+  await row("pkg:packages/vt").click({ button: "right" });
+  check(has(await menuLabels(), "Show setup", "Copy why", "Open package.json"), "not installed row menu");
+  await page.locator(".rae-tests__summary").click({ button: "right" });
+  check(has(await menuLabels(), "Run all", "Run failed", "Stop", "Refresh", "Collapse all", "Clear results"), "summary / empty area menu");
+  await page.locator(".rae-tests__chip[data-st=failed]").click({ button: "right" });
+  check(has(await menuLabels(), "Only this", "Clear filter"), "filter chip menu");
+  await page.locator(".rae-tests__banner").click({ button: "right" });
+  check(has(await menuLabels(), "Copy", "Show setup"), "fake banner menu");
+  await frame.click({ button: "right" });
+  check(has(await menuLabels(), "Open at line", "Hide snippet", "Copy path:line"), "frame menu");
+  await page.locator(".rae-testsws__diff").click({ button: "right" });
+  check(has(await menuLabels(), "Copy expected", "Copy received", "Copy diff"), "expected / received menu");
+  await page.locator(".rae-testsws__head").click({ button: "right" });
+  check(has(await menuLabels(), "Run", "Debug", "Open test", "Copy command line", "Ask Claude to fix"), "detail header menu");
+  await page.getByRole("tab", { name: "Output" }).click({ button: "right" });
+  check(has(await menuLabels(), "Show"), "tab menu");
+  // ⇧F10 on a focused row opens its menu (lib/menuKey.ts)
+  await failedRow.focus();
+  await page.keyboard.press("Shift+F10");
+  check(has(await menuLabels(), "Open test", "Run"), "⇧F10 opens the focused row's menu");
+
+  // filter: Failed only
+  await page.locator(".rae-tests__chip[data-st=failed]").click();
+  const shownRows = await page.locator(".rae-tests__row[data-kind=test]").count();
+  check(shownRows === 1, `the Failed chip leaves the failed test only (${shownRows})`);
+  await page.locator(".rae-tests__chip[data-st=failed]").click();
+
+  // Output tab: the run's output, path:line links (A19)
+  await page.getByRole("tab", { name: "Output" }).click();
+  const log = page.locator(".rae-testsws__output .rae-scripts__log");
+  check((await log.innerText()).includes("✗ price > vip (nested) > fails on purpose [fail]"), "Output has the run's lines");
+  await log.click({ button: "right" });
+  check(has(await menuLabels(), "Copy all output", "Select all", "Clear"), "output menu");
+  await page.getByRole("tab", { name: "Result" }).click();
+
+  // a crash: boom.test.ts
+  await row(`file:${P}/boom.test.ts`).hover();
+  await row(`file:${P}/boom.test.ts`).getByRole("button", { name: /^Run / }).click();
+  await waitRunEnd();
+  check((await page.locator(".rae-tests__summary").innerText()) === "Run crashed: fake runner: out of memory", "summary: Run crashed: fake runner: out of memory");
+
+  // a file that can't load: a file-level error
+  await row(`file:${P}/bad.broken.test.ts`).hover();
+  await row(`file:${P}/bad.broken.test.ts`).getByRole("button", { name: /^Run / }).click();
+  await waitRunEnd();
+  check((await row(`file:${P}/bad.broken.test.ts`).locator(".rae-tests__st").getAttribute("data-st")) === "error", "the broken file shows ! (file-level failure)");
+
+  // ── F6 the test bar in Code ─────────────────────────────────────────────────────────────────────
+  await failedRow.click();
+  await page.locator("[data-act=open-test]").click();
+  await waitT('E.getState().viewMode === "code" && !E.getState().pluginSpace');
+  const bar = page.getByRole("toolbar", { name: "Tests for price.test.ts" });
+  await bar.waitFor({ timeout: 10000 });
+  check((await bar.innerText()).includes("6 tests"), "the bar on a test file: its count");
+  check((await bar.innerText()).includes("4 passed · 1 failed"), "the bar: the file's last result");
+  check(await page.locator('.cm-raeTest[data-line="4"][data-st="passed"]').isVisible(), "gutter: ▶ on a passed test (line 4)");
+  check(await page.locator('.cm-raeTest[data-line="8"][data-st="failed"]').isVisible(), "gutter: ✗ on the failed test (line 8)");
+  check(await page.locator(".cm-raeTestFail").first().isVisible(), "the failure shows under its line");
+  await page.locator('.cm-raeTest[data-line="4"]').click({ button: "right" });
+  check(has(await menuLabels(), "Run multiplies", "Debug multiplies", "Show in Tests", "Copy test name"), "gutter marker menu");
+  await page.locator(".cm-raeTestFail").first().click({ button: "right" });
+  check(has(await menuLabels(), "Show in Tests", "Debug", "Copy message", "Ask Claude to fix"), "failure widget menu");
+  await bar.click({ button: "right", position: { x: 5, y: 10 } });
+  check(has(await menuLabels(), "Open source file", "Run", "Debug", "Stop", "Copy", "Show in Tests", "Ask Claude to fix the failing tests", "Ask Claude to write tests"), "test bar menu");
+  await shot("03-test-file");
+
+  // a gutter click runs that test alone
+  await page.locator('.cm-raeTest[data-line="4"]').click();
+  await waitT('T.store.getState().run?.label === "multiplies"');
+  await waitRunEnd();
+  check((await T<any>("T.store.getState().run.counts")).total === 1, "the gutter ran one test");
+
+  // the source file: price.ts → its test
+  await bar.getByRole("button", { name: "price.ts" }).click();
+  const srcBar = page.getByRole("toolbar", { name: "Tests for price.ts" });
+  await srcBar.waitFor({ timeout: 10000 });
+  check((await srcBar.innerText()).includes("price.test.ts"), "the bar on price.ts names price.test.ts");
+  await srcBar.locator("[data-act=bar-run]").click();
+  await waitRunEnd();
+  check((await srcBar.innerText()).includes("4 passed · 1 failed"), "Run from the bar: the result in the bar");
+
+  // keys: ⌃⇧R / Ctrl+Shift+F10 runs the file in front
+  await page.locator(".cm-content").first().click();
+  await page.keyboard.press(process.platform === "darwin" ? "Control+Shift+KeyR" : "Control+Shift+F10");
+  await waitT('T.store.getState().run?.status === "running" || T.store.getState().run?.startedAt > Date.now() - 3000', 5000).catch(() => {});
+  await waitRunEnd();
+  check((await T<string>("T.store.getState().run.label")) === "price.test.ts", "the run key ran the file's tests");
+
+  // Stop: Cart.spec has a 4 s test; meanwhile the other bars and the Run buttons are disabled
+  const cartFile = `${P}/__tests__/Cart.spec.tsx`;
+  await rail.click();
+  await waitT('E.getState().pluginSpace?.view === "tests"');
+  await row(`file:${cartFile}`).hover();
+  await row(`file:${cartFile}`).getByRole("button", { name: /^Run / }).click();
+  await waitT('T.store.getState().run?.status === "running"');
+  check(await page.locator("[data-act=run-all]").isDisabled(), "while running: Run all is disabled");
+  // the live line changes at most once a second (D9)
+  check(await page.waitForFunction(() => document.querySelector(".rae-tests__summary")?.textContent?.startsWith("Running…"), null, { timeout: 2500 }).then(() => true, () => false), "summary: Running…");
+  await page.getByRole("tab", { name: /^Tests/ }).click();
+  await waitT("!E.getState().pluginSpace");
+  const busyBtn = page.getByRole("toolbar", { name: "Tests for price.ts" }).locator("[data-act=bar-run]");
+  check((await busyBtn.getAttribute("title")) === "A run is in progress: Stop it in Tests" && (await busyBtn.isDisabled()), "another run: the bar's Run is disabled with its tooltip");
+  await page.getByRole("tab", { name: /^Tests/ }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).first().click();
+  await waitRunEnd();
+  check((await runStatus()) === "stopped", "Stop: the run ends stopped");
+  check((await page.locator(".rae-tests__summary").innerText()) === "Stopped · showing the previous result", "summary: Stopped · showing the previous result");
+  await page.getByRole("tab", { name: /^Tests/ }).click();
+  await waitT("!E.getState().pluginSpace");
+
+  // ── F7 Debug: a breakpoint in the package's code pauses; resume; the run ends (A1, A2, A4) ──────
+  await T('T.setBreakpoint("packages/shop/src/debug-me.mjs", 2, { condition: "name === \\"multiplies\\"" })');
+  await srcBar.waitFor({ timeout: 5000 }).catch(() => {});
+  const anyBar = page.getByRole("toolbar", { name: /^Tests for price/ }).first();
+  await anyBar.locator("[data-act=bar-debug]").click();
+  await waitT("T.debugger.getState().status?.paused", 15000);
+  check((await T<string>("T.store.getState().run.mode")) === "debug" && (await runStatus()) === "running", "a debug run is paused, still running");
+  const pausedFrame = await T<any>("T.debugger.getState().status.paused.frames[0]");
+  check(pausedFrame?.file === "packages/shop/src/debug-me.mjs" && pausedFrame?.line === 2, `paused at debug-me.mjs:2 (${pausedFrame?.file}:${pausedFrame?.line})`);
+  check(await page.getByRole("tab", { name: /Debug/ }).first().isVisible().catch(() => false), "the Debug tab is up");
+  await shot("04-debug-paused");
+  await rail.click();
+  await waitT('E.getState().pluginSpace?.view === "tests"');
+  check((await page.locator(".rae-tests__summary").innerText()) === "Paused at debug-me.mjs:2", "summary: Paused at debug-me.mjs:2 (D14)");
+  check((await page.locator('.rae-tests__st[data-paused]').count()) > 0, "the running rows show ‖ (D14)");
+  await T('T.debugCommand("resume")');
+  await waitRunEnd();
+  check((await runStatus()) === "failed", "resumed: the debug run ends by itself (A1), failed as price.test.ts does");
+
+  // the element menu's Tests group (a source element whose file has tests)
+  check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
+  const unexpected = bad.filter((b) => !/\/api\/(code|git)\//.test(b));
+  check(unexpected.length === 0, `no unexpected 4xx${unexpected.length ? `: ${unexpected.slice(0, 3).join(" | ")}` : ""}`);
+} catch (e) {
+  failures++;
+  process.exitCode = 1;
+  console.error("✖ crashed:", (e as Error).message);
+  await shot("crash");
+  if (process.env.DEBUG) console.error(serverLog.slice(-3000));
+} finally {
+  await browser.close();
+  console.log(`${failures ? `✖ ${failures} failed` : "✓ all passed"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  process.exit(process.exitCode ?? 0);
+}

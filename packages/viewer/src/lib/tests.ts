@@ -165,10 +165,11 @@ async function follow(run: TestRunSummary, from: number) {
   stopFollowing();
   const mine = new AbortController();
   abort = mine;
+  let ended = false;
   const take = (e: TestRunEvent | { type: "missing" }) => {
     if (e.type === "missing") return;
     queue.push(e);
-    if (e.type === "exit") return flush();
+    if (e.type === "exit") return (ended = true), flush();
     flushTimer ??= setTimeout(flush, FRAME_MS);
   };
   const flush = () => {
@@ -195,7 +196,15 @@ async function follow(run: TestRunSummary, from: number) {
   } catch {
     /* aborted, or the server went away */
   }
+  // S5: the stream ended with no exit (the run was dropped: "missing", the server restarted, the
+  // network broke): the server's view replaces the run on screen, so it doesn't stay Running… for good
+  if (!ended && abort === mine && !mine.signal.aborted) {
+    flush();
+    abort = undefined;
+    setTimeout(() => void loadTestState(), RESYNC_MS);
+  }
 }
+const RESYNC_MS = 300;
 
 // ── actions ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -218,7 +227,8 @@ export async function runTests(scope: TestScope, mode: TestRunMode = "run"): Pro
     useTests.setState({ starting: undefined });
     const err = e as Error & { status?: number; body?: { running?: TestRunSummary } };
     if (err.status === 409 && err.body?.running) {
-      useTests.setState({ run: err.body.running });
+      // its output from the start, not after the previous run's (N8)
+      useTests.setState({ run: err.body.running, output: "", done: {} });
       void follow(err.body.running, 0);
     }
     useExplorer.getState().notify(err.message);
@@ -341,7 +351,13 @@ export function startTests() {
     clearTimeout(timer);
     timer = setTimeout(() => void loadTests(true), 400);
   });
-  if (typeof window !== "undefined") window.addEventListener("focus", () => useTests.getState().info && void loadTests(true));
+  if (typeof window !== "undefined")
+    window.addEventListener("focus", () => {
+      if (!useTests.getState().info) return;
+      void loadTests(true);
+      // a run that ended or was dropped while the window was away (S5)
+      if (useTests.getState().run?.status === "running") void loadTestState();
+    });
 }
 
 // ── scopes the UI runs ────────────────────────────────────────────────────────────────────────────

@@ -164,3 +164,17 @@ describe("describe.each with the fake (code review B2)", () => {
     expect(tests(byTest.events)).toEqual(["passed case 1 [dynamic:2] > works", "passed case 2 [dynamic:2] > works"]);
   });
 });
+
+describe("run-time test ids (code review S4)", () => {
+  test("an .each case and a describe.each case run by their own id: that case alone", async () => {
+    const each = await run({ package: "packages/shop", tests: ["packages/shop/src/price.test.ts::price\u0000each 2 -> 2 [dynamic:2]"] });
+    expect(tests(each.events)).toEqual(["passed price > each 2 -> 2 [dynamic:2]"]);
+    expect(each.summary.label).toBe("each 2 -> 2 [dynamic:2]");
+    const suiteCase = await run({ package: "packages/mixed", tests: ["packages/mixed/src/sum.test.ts::case 2 [dynamic:2]\u0000works"] });
+    expect(tests(suiteCase.events)).toEqual(["passed case 2 [dynamic:2] > works"]);
+  });
+  test("an id that matches nothing is still refused", async () => {
+    const r = await testsRequest("/run", "POST", new URLSearchParams(), "application/json", { path: root, scope: { package: "packages/shop", tests: ["packages/shop/src/price.test.ts::price\u0000nope 1"] } }, ctx);
+    expect(r).toEqual({ status: 400, body: { error: "Not a known test of this project: refresh the tests" } });
+  });
+});

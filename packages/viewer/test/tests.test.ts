@@ -3,7 +3,7 @@ import type { MenuEntry } from "@rae/design-system";
 import type { Snapshot } from "@rae/schema";
 import { type TestFile, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@rae/schema/tests";
 import { barMenu, chipMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
-import { applyEvents, canRunPackage, defaultPackage, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
+import { applyEvents, canRunPackage, defaultPackage, loadTestState, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
 import { ago, barMatch, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 import { pickSideView } from "../src/lib/sideViews.ts";
@@ -229,5 +229,38 @@ describe("a package with an e2e runner beside its unit runner (code review B1)",
     expect(defaultPackage()).toBe("");
     expect(canRunPackage("")).toBe(true);
     useTests.setState({ info: undefined, picked: undefined });
+  });
+});
+
+describe("the events stream ends without an exit (code review S5)", () => {
+  test("the run on screen is read again from the server instead of staying Running…", async () => {
+    const realFetch = globalThis.fetch;
+    const was = useExplorer.getState().snapshot;
+    let stateCalls = 0;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.startsWith("/api/tests/state")) {
+        stateCalls++;
+        const r = run({ status: stateCalls === 1 ? "running" : "stopped", id: "rS5" });
+        return new Response(JSON.stringify({ runs: [r], results: [], fileResults: [] }), { headers: { "Content-Type": "application/json" } });
+      }
+      if (url.startsWith("/api/tests/events")) {
+        const line = `${JSON.stringify({ type: "out", seq: 1, text: "hi\n", stream: "stdout" })}\n`;
+        return new Response(new ReadableStream({ start: (c) => (c.enqueue(new TextEncoder().encode(line)), c.close()) }));
+      }
+      return new Response("{}");
+    }) as typeof fetch;
+    try {
+      useExplorer.setState({ snapshot: { rootDir: "/p" } as unknown as Snapshot });
+      useTests.setState({ root: "/p" });
+      await loadTestState();
+      for (let i = 0; i < 50 && useTests.getState().run?.status === "running"; i++) await new Promise((ok) => setTimeout(ok, 20));
+      expect(useTests.getState().run?.status).toBe("stopped");
+      expect(stateCalls).toBe(2);
+    } finally {
+      globalThis.fetch = realFetch;
+      useExplorer.setState({ snapshot: was });
+      useTests.setState({ run: undefined, runs: [], output: "", root: undefined });
+    }
   });
 });

@@ -244,6 +244,13 @@ try {
   const suiteRun = await T<any>("T.store.getState().run");
   check(suiteRun.counts.total === 4 && !suiteRun.note, `the template suite alone: its 4 expanded results stored (${suiteRun.counts.total}, ${suiteRun.note ?? "no note"})`);
 
+  // S4: a run-time case (found by a run) runs by its own id, alone
+  await testRow("case 2 [dynamic:2] › works").hover();
+  await testRow("case 2 [dynamic:2] › works").getByRole("button", { name: /^Run / }).click();
+  await waitRunEnd();
+  const caseRun = await T<any>("T.store.getState().run");
+  check(caseRun.status === "passed" && caseRun.counts.total === 1, `a run-time case's ▶ runs that case alone (${caseRun.status}, ${caseRun.counts.total})`);
+
   // ── F6 the test bar in Code ─────────────────────────────────────────────────────────────────────
   await failedRow.click();
   await page.locator("[data-act=open-test]").click();

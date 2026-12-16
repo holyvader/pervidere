@@ -302,7 +302,7 @@ function NodeRow({ f, n, level, c, open, picked, stale, paused }: { f: TestFile;
       <span className="rae-tests__dur" data-slow={(r?.durationMs ?? 0) >= 300 || undefined}>
         {r?.durationMs !== undefined ? dur(r.durationMs) : ""}
       </span>
-      {n.found === "static" && <RowActions run={() => void runNodes([n.id])} debug={pkg?.can.debug ? () => void runNodes([n.id], "debug") : undefined} what={n.title} />}
+      <RowActions run={() => void runNodes([n.id])} debug={pkg?.can.debug ? () => void runNodes([n.id], "debug") : undefined} what={n.title} />
     </div>
   );
 }

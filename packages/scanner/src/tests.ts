@@ -143,9 +143,10 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
     const failed = failedOf(root);
     const ids = failed.tests.filter((t) => mine.has(t.file)).map((t) => t.id);
     const whole = failed.files.filter((f) => mine.has(f));
-    selected = ids.map((id) => nodes.get(id)).filter((n): n is Walked & { file: TestFile } => !!n);
-    // a failed result discovery doesn't know (a run-time name): its file runs whole
-    for (const t of failed.tests) if (mine.has(t.file) && !nodes.has(t.id) && !whole.includes(t.file)) whole.push(t.file);
+    const pick = (id: string) => nodes.get(id) ?? runTimeNode(id, mine);
+    selected = ids.map(pick).filter((n): n is Walked & { file: TestFile } => !!n);
+    // a failed result no static test expands (a name only the run knew): its file runs whole
+    for (const t of failed.tests) if (mine.has(t.file) && !pick(t.id) && !whole.includes(t.file)) whole.push(t.file);
     files = [...new Set([...selected.map((n) => n.file.file), ...whole])];
     if (!files.length) return fail(400, "No failed tests to run");
     const count = ids.length + whole.filter((f) => !selected!.some((n) => n.file.file === f)).length;
@@ -154,7 +155,7 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
   } else if (s.tests?.length) {
     selected = [];
     for (const id of s.tests) {
-      const n = typeof id === "string" ? nodes.get(id) : undefined;
+      const n = typeof id === "string" ? (nodes.get(id) ?? runTimeNode(id, mine)) : undefined;
       if (!n) return fail(400, "Not a known test of this project: refresh the tests");
       selected.push(n);
     }
@@ -200,6 +201,24 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
   }
   return run;
 }
+/**
+ * A test id only a run knows (an `.each` / `describe.each` case, code review S4): the static test its
+ * titles expand (template-aware at every level), selected as exactly those titles (no placeholders),
+ * so the pattern and the guard pick that case alone.
+ */
+function runTimeNode(id: string, mine: ReadonlyMap<string, TestFile>): (Walked & { file: TestFile }) | undefined {
+  const at = id.indexOf("::");
+  const file = at > 0 ? mine.get(id.slice(0, at)) : undefined;
+  if (!file) return undefined;
+  const titles = id.slice(at + 2).split("\u0000");
+  if (!titles.length || titles.some((t) => !t)) return undefined;
+  for (const w of walk(file.nodes).values()) {
+    if (w.node.kind !== "test" || !pathMatches(w.path, titles)) continue;
+    return { node: { ...w.node, id, title: titles.at(-1)!, titles, found: "run" }, path: titles.map((title) => ({ title })), ...(w.mode ? { mode: w.mode } : {}), file };
+  }
+  return undefined;
+}
+
 // the fake plan's own filter over static tests (titles as written): a selected node, a test under a
 // selected suite (template-aware either way: a selected case of a template keeps its template), or a file none is in
 function inGuard(g: ScopeGuard, file: string, path: Walked["path"]): boolean {

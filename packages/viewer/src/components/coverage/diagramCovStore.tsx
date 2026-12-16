@@ -61,8 +61,10 @@ export function NodeCovChip({ id, from, className }: { id: string; from?: Elemen
  */
 export function DiagramFocus() {
   const focus = useFocusFor("diagram");
+  // (the canvas stays mounted under another view: only the diagram on screen answers)
+  const shown = useExplorer((s) => s.viewMode === "diagram");
   useEffect(() => {
-    if (!focus) return;
+    if (!focus || !shown) return;
     const id = focusElement(focus);
     const s = useExplorer.getState();
     const drawn = id ? (s.graph.elements.some((e) => e.id === id) ? id : s.snapshot?.nodes[id]?.moduleId) : undefined;
@@ -74,6 +76,6 @@ export function DiagramFocus() {
     const card = node.querySelector<HTMLElement>(".rae-card, .rae-frame") ?? node;
     card.setAttribute("data-cov-focus", focus.seq % 2 ? "a" : "b");
     return () => card.removeAttribute("data-cov-focus");
-  }, [focus]);
+  }, [focus, shown]);
   return null;
 }

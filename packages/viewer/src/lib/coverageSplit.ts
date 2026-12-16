@@ -115,6 +115,7 @@ export function openCoverageSplit(view: SplitView) {
 /** Close the split (F16 AC 9): one pane again; the lens stays on. */
 export function closeCoverageSplit() {
   if (useExplorer.getState().beside) useExplorer.getState().setBeside(undefined);
+  useCoverage.setState({ focus: undefined, away: undefined });
 }
 
 /** The split is up: a tree or the diagram with Code beside. */
@@ -198,6 +199,7 @@ export function focusElement(f: Pick<CovFocus, "file" | "line">): string | undef
 /** Nothing of the focus in the shown part of the main view: the bar's chip names the element (F16 AC 7). */
 export function noteAway(id: string | undefined, view: SplitView, seqOf: number) {
   const n = id ? useExplorer.getState().snapshot?.nodes[id] : undefined;
-  if (!n) return;
+  // only while the split is up (a focus left from before isn't news to a view opened later)
+  if (!n || !splitOpen()) return;
   useCoverage.setState({ away: { id: n.id, name: n.name, view, seq: seqOf } });
 }

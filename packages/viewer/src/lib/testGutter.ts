@@ -1,0 +1,223 @@
+import { type Extension, Facet, RangeSet, StateEffect, StateField } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin, WidgetType } from "@codemirror/view";
+import { isTestFile, type TestFile, type TestNode, type TestResult } from "@rae/schema/tests";
+import { openMenu } from "../components/menus/menuHost.ts";
+import { failureMenu, gutterMenu } from "../components/tests/testsMenu.tsx";
+import { canDebugPackage, runNodes, showTests, useTests } from "./tests.ts";
+import { fileView, nodeStatus, nodesAtLines, type RunCtx, type Status, STATUS_WORD } from "./testsView.ts";
+
+/*
+ * Run markers in a test file's gutter (F6, design §2.4): right of the line numbers, one per test /
+ * suite the parse found, its last status (▶ passed, ✗ failed, ▶▶ suite, ⊘ skipped / todo, ▷ not
+ * run, a spinner running). A click runs it; a right-click has its menu. Under a failing line, the
+ * failure as a block widget (message, Expected / Received, Show in Tests · Debug).
+ */
+
+interface Mark {
+  line: number;
+  node: TestNode;
+  status: Status;
+}
+interface Failure {
+  line: number;
+  result: TestResult;
+}
+
+const ctxNow = (): RunCtx => {
+  const s = useTests.getState();
+  return { results: s.results, fileResults: s.fileResults, done: s.done, ...(s.run ? { run: s.run } : {}) };
+};
+const testFileOf = (file: string): TestFile | undefined => useTests.getState().info?.files.find((f) => f.file === file);
+
+class TestMarker extends GutterMarker {
+  constructor(readonly m: Mark) {
+    super();
+  }
+  eq(o: TestMarker) {
+    return o.m.status === this.m.status && o.m.node.id === this.m.node.id;
+  }
+  toDOM() {
+    const el = document.createElement("div");
+    el.className = "cm-raeTest";
+    el.dataset.line = String(this.m.line);
+    el.dataset.st = this.m.status;
+    el.dataset.kind = this.m.node.kind;
+    el.title = `${this.m.status === "running" ? "Running" : "Run"} ${this.m.node.titles.join(" › ")} (${STATUS_WORD[this.m.status]})`;
+    el.textContent = this.m.status === "running" ? "" : this.m.status === "failed" || this.m.status === "error" ? "✗" : this.m.status === "skipped" || this.m.status === "todo" ? "⊘" : this.m.node.kind === "suite" ? "▶▶" : this.m.status === "notrun" ? "▷" : "▶";
+    return el;
+  }
+}
+
+class FailureWidget extends WidgetType {
+  constructor(readonly f: Failure, readonly file: string) {
+    super();
+  }
+  eq(o: FailureWidget) {
+    return o.f.result.id === this.f.result.id && o.f.result.at === this.f.result.at && o.f.line === this.f.line;
+  }
+  toDOM() {
+    const e = this.f.result.errors?.[0];
+    const el = document.createElement("div");
+    el.className = "cm-raeTestFail";
+    el.setAttribute("role", "note");
+    el.setAttribute("aria-label", "Test failed here");
+    const msg = document.createElement("div");
+    msg.className = "cm-raeTestFail__msg";
+    msg.textContent = `✗ ${e?.message ?? "Failed"}`;
+    el.append(msg);
+    const row = document.createElement("div");
+    row.className = "cm-raeTestFail__row";
+    const short = (v?: string) => (v ?? "").replace(/\s+/g, " ").slice(0, 80);
+    if (e?.expected !== undefined || e?.actual !== undefined) {
+      const ex = document.createElement("span");
+      ex.textContent = `Expected ${short(e.expected)} · Received ${short(e.actual)}`;
+      row.append(ex);
+    }
+    const link = (label: string, act: string, run: () => void, disabled = false) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "cm-raeTestFail__link";
+      b.dataset.act = act;
+      b.textContent = label;
+      b.disabled = disabled;
+      b.onmousedown = (ev) => ev.preventDefault();
+      b.onclick = (ev) => {
+        ev.preventDefault();
+        run();
+      };
+      return b;
+    };
+    const tf = testFileOf(this.file);
+    row.append(link("Show in Tests", "fail-show", () => showTests(this.f.result.id)), link("Debug", "fail-debug", () => void runNodes([this.f.result.id], "debug"), !tf || !canDebugPackage(tf.package)));
+    el.append(row);
+    el.addEventListener("contextmenu", (ev) => {
+      const t = testFileOf(this.file);
+      if (t) openMenu(ev, () => failureMenu(t, this.f.result));
+    });
+    return el;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+const fileOf = Facet.define<string, string>({ combine: (v) => v[0] ?? "" });
+const setMarks = StateEffect.define<{ marks: Mark[]; failures: Failure[] }>();
+const field = StateField.define<{ gutter: RangeSet<GutterMarker>; widgets: DecorationSet }>({
+  create: () => ({ gutter: RangeSet.empty, widgets: Decoration.none }),
+  update(v, tr) {
+    let next = tr.docChanged ? { gutter: v.gutter.map(tr.changes), widgets: v.widgets.map(tr.changes) } : v;
+    for (const e of tr.effects) {
+      if (!e.is(setMarks)) continue;
+      const doc = tr.state.doc;
+      const file = tr.state.facet(fileOf);
+      const ms = e.value.marks.filter((m) => m.line >= 1 && m.line <= doc.lines).sort((a, b) => a.line - b.line);
+      const seen = new Set<number>();
+      const fs = e.value.failures.filter((f) => f.line >= 1 && f.line <= doc.lines && !seen.has(f.line) && seen.add(f.line)).sort((a, b) => a.line - b.line);
+      next = {
+        gutter: RangeSet.of(ms.filter((m, i) => ms[i - 1]?.line !== m.line).map((m) => new TestMarker(m).range(doc.line(m.line).from))),
+        widgets: Decoration.set(fs.map((f) => Decoration.widget({ widget: new FailureWidget(f, file), block: true, side: 1 }).range(doc.line(f.line).to))),
+      };
+    }
+    return next;
+  },
+  provide: (f) => EditorView.decorations.from(f, (v) => v.widgets),
+});
+
+/** The markers and failures of a test file now (pure over the store). */
+export function testMarksFor(file: string): { marks: Mark[]; failures: Failure[] } {
+  const tf = testFileOf(file);
+  if (!tf) return { marks: [], failures: [] };
+  const c = ctxNow();
+  // the merged tree: a template's run-time cases decide its marker
+  const marks = nodesAtLines(fileView(tf, c).nodes).map(({ line, node }) => ({ line, node, status: nodeStatus(node, file, c) }));
+  const failures: Failure[] = [];
+  for (const r of Object.values(c.results)) {
+    if (r.file !== file || r.status !== "failed") continue;
+    const frame = r.errors?.[0]?.frames.find((f) => f.own && f.file === file);
+    const line = frame?.line ?? r.line;
+    if (line) failures.push({ line, result: r });
+  }
+  return { marks, failures };
+}
+
+const sync = ViewPlugin.fromClass(
+  class {
+    unsub: () => void;
+    queued = false;
+    gone = false;
+    constructor(readonly view: EditorView) {
+      this.unsub = useTests.subscribe((s, p) => {
+        if (s.results !== p.results || s.run !== p.run || s.info !== p.info || s.done !== p.done || s.fileResults !== p.fileResults) this.push();
+      });
+      this.push();
+    }
+    push() {
+      if (this.queued) return;
+      this.queued = true;
+      queueMicrotask(() => {
+        this.queued = false;
+        if (!this.gone) this.view.dispatch({ effects: setMarks.of(testMarksFor(this.view.state.facet(fileOf))) });
+      });
+    }
+    destroy() {
+      this.gone = true;
+      this.unsub();
+    }
+  },
+);
+
+const markAt = (view: EditorView, from: number): Mark | undefined => {
+  let found: Mark | undefined;
+  view.state.field(field).gutter.between(from, from, (_a, _b, m) => {
+    found = (m as TestMarker).m;
+  });
+  return found;
+};
+
+/** The run markers of a test file's editor (nothing for other files). */
+export function testGutter(file: string): Extension {
+  if (!isTestFile(file)) return [];
+  return [
+    fileOf.of(file),
+    field,
+    sync,
+    gutter({
+      class: "cm-raeTestGutter",
+      markers: (view) => view.state.field(field).gutter,
+      domEventHandlers: {
+        mousedown: (view, line, event) => {
+          const e = event as MouseEvent;
+          const m = markAt(view, line.from);
+          if (e.button !== 0 || !m) return false;
+          if (useTests.getState().run?.status !== "running") void runNodes([m.node.id]);
+          return true;
+        },
+        contextmenu: (view, line, event) => {
+          const m = markAt(view, line.from);
+          const tf = testFileOf(view.state.facet(fileOf));
+          if (!m || !tf) return false;
+          openMenu(event as MouseEvent, () => gutterMenu(tf, m.node), m.node.title);
+          return true;
+        },
+      },
+    }),
+    testTheme,
+  ];
+}
+
+const testTheme = EditorView.baseTheme({
+  ".cm-raeTestGutter .cm-gutterElement": { width: "16px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "10px", lineHeight: "1" },
+  ".cm-raeTest": { borderRadius: "3px", padding: "1px", transition: "background var(--rae-dur-hover, 100ms)" },
+  ".cm-raeTest:hover": { background: "var(--chakra-colors-bg-muted)" },
+  ".cm-raeTest[data-st=passed], .cm-raeTest[data-st=notrun]": { color: "var(--chakra-colors-diff-added-fg)" },
+  ".cm-raeTest[data-st=failed], .cm-raeTest[data-st=error]": { color: "var(--chakra-colors-diff-removed-fg)", fontWeight: "700" },
+  ".cm-raeTest[data-st=skipped], .cm-raeTest[data-st=todo]": { color: "var(--chakra-colors-fg-subtle)" },
+  ".cm-raeTest[data-kind=suite]": { letterSpacing: "-3px", paddingRight: "4px" },
+  ".cm-raeTest[data-st=running]": { width: "9px", height: "9px", border: "1.5px solid var(--chakra-colors-fg-subtle)", borderTopColor: "transparent", borderRadius: "50%", animation: "rae-tests-spin 0.8s linear infinite", padding: "0" },
+  ".cm-raeTestFail": { maxWidth: "640px", margin: "2px 0 4px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-diff-removed-solid)", background: "var(--chakra-colors-diff-removed-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "12px" },
+  ".cm-raeTestFail__msg": { fontFamily: "var(--chakra-fonts-mono)", whiteSpace: "pre-wrap" },
+  ".cm-raeTestFail__row": { display: "flex", gap: "10px", alignItems: "center", color: "var(--chakra-colors-fg-muted)", marginTop: "2px" },
+  ".cm-raeTestFail__link": { all: "unset", cursor: "pointer", color: "var(--chakra-colors-fg)", textDecoration: "underline" },
+  ".cm-raeTestFail__link:disabled": { opacity: "0.5", cursor: "default" },
+});

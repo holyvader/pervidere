@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import * as color from "../../design-system/src/color.ts";
 import * as themes from "../../design-system/src/appThemes.ts";
 import { PALETTE_SURFACES, diagramPaletteCss } from "../../design-system/src/diagramPalettes.ts";
-import { COVERAGE_TONES, DIFF_TONES } from "../../design-system/src/statusTones.ts";
+import { COVERAGE_DELTA_TONES, COVERAGE_TONES, DIFF_TONES } from "../../design-system/src/statusTones.ts";
 
 // Coverage colours (design D1, review A39): the hue rule, colour-vision distance, WCAG on every
 // built-in theme's panels and on the four diagram palettes.
@@ -161,5 +161,54 @@ describe("palette overrides reach the lens (code review S5)", () => {
       // no seed: nothing card-scoped, so the palette's own tone shows
       expect(Object.keys(themes.coverageTokens(base)).filter((k) => k.startsWith("card-"))).toEqual([]);
     }
+  });
+});
+
+describe("gained / lost colours (F18)", () => {
+  test("hues: away from the diff (±15°), the selection blues and the lens's teal and magenta", () => {
+    const taken = [DIFF_TONES.added.fg[0][2], 85, DIFF_TONES.removed.fg[0][2], COVERAGE_TONES.light.covered.solid[2], COVERAGE_TONES.light.missed.solid[2]];
+    for (const tones of Object.values(COVERAGE_DELTA_TONES))
+      for (const st of ["gained", "lost"] as const)
+        for (const part of ["solid", "subtle", "fg"] as const) {
+          const h = tones[st][part][2];
+          for (const d of taken) expect([st, part, d, hueGap(h, d) > 15]).toEqual([st, part, d, true]);
+          expect(h >= 240 && h <= 280).toBe(false);
+        }
+  });
+  test("gained and lost stay apart in every colour vision (OKLab ≥ 0.08), in every built-in theme", () => {
+    for (const t of themes.BUILT_IN_THEMES) {
+      const d = themes.deltaDefaults(t);
+      for (const [v, m] of Object.entries(VISION)) expect([t.id, v, distance(d.coverageGained, d.coverageLost, m) >= 0.08]).toEqual([t.id, v, true]);
+    }
+  });
+  test("marks ≥ 3 : 1 on bg, card.bg and canvas.bg of every built-in theme; arrows (fg) ≥ 4.5 : 1 on their tint and on the panel; text reads on the tint", () => {
+    for (const t of themes.BUILT_IN_THEMES) {
+      const tok = themes.themeTokens(t);
+      const tones = COVERAGE_DELTA_TONES[t.mode];
+      for (const st of ["gained", "lost"] as const) {
+        for (const ground of ["bg", "card.bg", "canvas.bg"]) expect([t.id, st, ground, color.contrast(hex(tones[st].solid), tok[ground]!) >= 3]).toEqual([t.id, st, ground, true]);
+        expect([t.id, st, "fg/subtle", color.contrast(hex(tones[st].fg), hex(tones[st].subtle)) >= 4.5]).toEqual([t.id, st, "fg/subtle", true]);
+        expect([t.id, st, "fg/bg", color.contrast(hex(tones[st].fg), tok.bg!) >= 4.5]).toEqual([t.id, st, "fg/bg", true]);
+        expect([t.id, st, "text/subtle", color.contrast(t.colors.text, hex(tones[st].subtle)) >= 4.5]).toEqual([t.id, st, "text/subtle", true]);
+      }
+    }
+  });
+  test("the editor's defaults are the tones as hex; a seed writes solid as picked, a tint, and fg that reads on both", () => {
+    const paper = themes.BUILT_IN_THEMES.find((x) => x.id === "paper")!;
+    const graphite = themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!;
+    expect(themes.deltaDefaults(paper)).toEqual({ coverageGained: color.oklch(0.52, 0.13, 225), coverageLost: color.oklch(0.58, 0.15, 50) });
+    expect(themes.deltaDefaults(graphite).coverageGained).toBe(color.oklch(0.76, 0.12, 225));
+    expect(themes.optionalDefaults(paper).coverageLost).toBe(color.oklch(0.58, 0.15, 50));
+    expect(themes.deltaTokens(paper)).toEqual({});
+    const t = { ...paper, id: "custom", exact: false, builtIn: false, colors: { ...paper.colors, coverageGained: "#99ddff", coverageLost: "#552200" } };
+    const tok = themes.deltaTokens(t);
+    expect(tok["coverage.gained.solid"]).toBe("#99ddff");
+    expect(tok["coverage.lost.solid"]).toBe("#552200");
+    for (const st of ["gained", "lost"]) {
+      expect(color.contrast(tok[`coverage.${st}.fg`]!, tok[`coverage.${st}.subtle`]!)).toBeGreaterThanOrEqual(4.5);
+      expect(color.contrast(tok[`coverage.${st}.fg`]!, paper.colors.background)).toBeGreaterThanOrEqual(4.5);
+    }
+    // the variables reach the page through the theme's CSS
+    expect(themes.themeVariables(t)["--chakra-colors-coverage-gained-solid"]).toBe("#99ddff");
   });
 });

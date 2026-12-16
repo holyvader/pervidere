@@ -254,3 +254,61 @@
 .rae-cdiff__cov[data-cov="stale"] { background: repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px); }
 .rae-cdiff__cov:not(:empty) { text-indent: 5px; overflow: visible; white-space: nowrap; }
 .rae-cdiff tr[data-risk] .rae-cdiff__sign { padding-left: 14px !important; }
+
+/* Comparing two runs (F18): ▲ gained / ▼ lost, in their own colours (coverage.gained / coverage.lost: the
+   theme's coverageGained / coverageLost seeds); the arrow is always there, so colour is never the only cue */
+.rae-cdelta { display: inline-block; min-width: 10px; text-align: center; font-weight: 700; color: var(--chakra-colors-fg-subtle); font-variant-numeric: tabular-nums; }
+.rae-cdelta[data-delta="gained"] { color: var(--chakra-colors-coverage-gained-fg); }
+.rae-cdelta[data-delta="lost"] { color: var(--chakra-colors-coverage-lost-fg); }
+.rae-cdelta[data-delta="new"] { color: var(--chakra-colors-diff-added-fg); font-weight: 600; }
+/* the split table's middle column */
+.rae-ccmp td.rae-ccmp__delta { width: 18px; padding: 0 !important; text-align: center; user-select: none; border-left: 1px solid var(--chakra-colors-border-muted); border-right: 1px solid var(--chakra-colors-border-muted); }
+.rae-ccmp tr[data-delta="gained"] td.rae-ccmp__delta { background: var(--chakra-colors-coverage-gained-subtle); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-gained-solid); }
+.rae-ccmp tr[data-delta="lost"] td.rae-ccmp__delta { background: var(--chakra-colors-coverage-lost-subtle); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-lost-solid); }
+.rae-ccmp td.rae-ccmp__strip { width: 8px; padding: 0 2px !important; }
+.rae-ccmp td.rae-ccmp__strip .rae-cov-strip { height: 100%; min-height: 14px; display: block; }
+.rae-ccmp td[data-cov-row] { background: none; }
+.rae-ccmp td.rae-cdiff__code[data-cov-row="covered"] { background: var(--cov-tint-covered); }
+.rae-ccmp td.rae-cdiff__code[data-cov-row="missed"] { background: var(--cov-tint-missed); }
+.rae-ccmp td.rae-cdiff__code[data-cov-row="partial"] { background: var(--cov-tint-partial); }
+.rae-ccmp td.rae-cdiff__num[data-type="add"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-ccmp td.rae-cdiff__num[data-type="del"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-ccmp tr[data-flash] td { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.rae-ccmp-file { border-bottom: 1px solid var(--chakra-colors-border); }
+.rae-ccmp-file__head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 4px 10px; background: var(--chakra-colors-bg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: 12px; }
+.rae-ccmp-file__head b { font-family: var(--chakra-fonts-mono); font-weight: 600; }
+.rae-ccmp__cols { display: grid; grid-template-columns: 1fr 18px 1fr; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); padding: 4px 10px 2px; }
+.rae-ccmp__note { padding: 6px 10px; font-size: 12px; color: var(--chakra-colors-fg-muted); }
+/* the window's header lines */
+.rae-ccmp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.rae-ccmp-head__totals { display: inline-flex; gap: 14px; flex-wrap: wrap; outline: none; }
+.rae-ccmp-head__totals b { color: var(--chakra-colors-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rae-ccmp-head__count { margin-left: auto; }
+.rae-ccmp-runs { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.rae-ccmp-runs button { all: unset; cursor: pointer; padding: 1px 6px; border-radius: 4px; color: var(--chakra-colors-fg); }
+.rae-ccmp-runs button:hover, .rae-ccmp-runs button:focus-visible { background: var(--chakra-colors-bg-muted); }
+.rae-ccmp-runs button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.rae-ccmp-runs code { font-size: 11px; color: var(--chakra-colors-fg-subtle); }
+.rae-ccmp-banner { margin: 6px 12px 0; padding: 4px 10px; border-radius: 6px; background: var(--chakra-colors-diff-changed-subtle); color: var(--chakra-colors-diff-changed-fg); font-size: 12px; outline: none; }
+/* the file list */
+.rae-ccmp-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; outline: none; }
+.rae-ccmp-list__row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 10px; cursor: pointer; font-size: 12.5px; }
+.rae-ccmp-list__row:hover { background: var(--chakra-colors-bg-muted); }
+.rae-ccmp-list__row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.rae-ccmp-list__row[aria-current="true"] { background: var(--chakra-colors-selection-subtle, var(--chakra-colors-bg-muted)); }
+.rae-ccmp-list__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-ccmp-list__pct { font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.rae-ccmp-list__note { font-size: 11px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.rae-ccmp-list__group { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 6px 10px 2px; cursor: pointer; font-size: 11.5px; color: var(--chakra-colors-fg-subtle); }
+.rae-ccmp-list__group:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.rae-ccmp-list__el { padding-left: 22px; }
+.rae-ccmp-list__sub { font-size: 11px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rae-ccmp-filters { display: flex; gap: 4px; padding: 6px 10px; flex-wrap: wrap; }
+.rae-ccmp-chooser { display: flex; flex-direction: column; padding: 6px; max-height: 360px; overflow-y: auto; }
+/* a tree row's / card chip's arrow */
+.rae-allch__tdelta { margin-left: 2px; }
+/* the theme sample's gained / lost line */
+.rae-theme-cov__delta { display: flex; gap: 10px; padding-top: 4px; font-family: var(--chakra-fonts-body); }
+.rae-theme-cov__delta span[data-delta] { padding: 0 6px; border-radius: 4px; }
+.rae-theme-cov__delta span[data-delta="gained"] { background: var(--chakra-colors-coverage-gained-subtle); color: var(--chakra-colors-coverage-gained-fg); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-gained-solid); }
+.rae-theme-cov__delta span[data-delta="lost"] { background: var(--chakra-colors-coverage-lost-subtle); color: var(--chakra-colors-coverage-lost-fg); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-lost-solid); }

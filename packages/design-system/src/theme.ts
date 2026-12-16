@@ -3,7 +3,7 @@ import { textPx } from "./textSize.ts";
 import { KIND_HUES, paperTokens } from "./diagramPalettes.ts";
 import { GRAPH_LANES } from "./appThemes.ts";
 import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
-import { COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, type TonePair } from "./statusTones.ts";
+import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, type TonePair } from "./statusTones.ts";
 
 /**
  * Design tokens for Explorer ("Explorer Final" in Claude Design: Graphite shell, Paper light mode).
@@ -19,6 +19,7 @@ const tone = ([light, dark]: TonePair) => v(ok(...light), ok(...dark));
 /** Another colour token's value (it follows that token: a theme or palette that sets it, both modes). */
 const ref = (path: string) => ({ value: `{colors.${path}}` });
 const cov = (state: "covered" | "missed", part: "solid" | "subtle" | "fg") => v(ok(...COVERAGE_TONES.light[state][part]), ok(...COVERAGE_TONES.dark[state][part]));
+const delta = (state: "gained" | "lost", part: "solid" | "subtle" | "fg") => v(ok(...COVERAGE_DELTA_TONES.light[state][part]), ok(...COVERAGE_DELTA_TONES.dark[state][part]));
 
 const HUE = KIND_HUES;
 
@@ -171,6 +172,9 @@ const config = defineConfig({
           missed: { solid: cov("missed", "solid"), subtle: cov("missed", "subtle"), fg: cov("missed", "fg") },
           partial: { solid: cov("missed", "solid"), subtle: cov("missed", "subtle") },
           none: { solid: v(COVERAGE_NONE[0], COVERAGE_NONE[1]), subtle: ref("bg.muted"), fg: ref("fg.subtle") },
+          // comparing two runs (F18): ▲ gained / ▼ lost (a theme's coverageGained / coverageLost seeds override them)
+          gained: { solid: delta("gained", "solid"), subtle: delta("gained", "subtle"), fg: delta("gained", "fg") },
+          lost: { solid: delta("lost", "solid"), subtle: delta("lost", "subtle"), fg: delta("lost", "fg") },
         },
         // Edge stroke, edge label, filter dot and details badge all use these.
         relation: {

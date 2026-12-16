@@ -145,6 +145,12 @@ const graphite: PaletteSpec = {
 /** "Not covered" on Graphite's slate cards (the mode's magenta is under 3 : 1 there). */
 const GRAPHITE_MISSED = [0.71, 0.19, 340] as const;
 
+/**
+ * A coverage tone on Graphite's cards (R1): a custom theme's seed, lifted for the slate card
+ * (`card-coverage.*`, appThemes.coverageTokens), else the palette's own tone.
+ */
+const onCard = (path: string, tone: string) => `var(${cssVar(`card-coverage.${path}`)}, ${tone})`;
+
 /** Graphite's cards, by mode: their fill, outline and everything drawn on them. */
 const GRAPHITE_CARDS = (side: 0 | 1): Record<string, string> => {
   const light = side === 0;
@@ -193,12 +199,12 @@ const GRAPHITE_CARDS = (side: 0 | 1): Record<string, string> => {
     });
     // the coverage lens on a dark card: the dark-mode values (review A39)
     const d = COVERAGE_TONES.dark;
-    for (const st of ["covered", "missed"] as const) for (const part of ["solid", "subtle", "fg"] as const) out[cssVar(`coverage.${st}.${part}`)] = ok(...d[st][part]);
-    out[cssVar("coverage.partial.subtle")] = ok(...d.missed.subtle);
+    for (const st of ["covered", "missed"] as const) for (const part of ["solid", "subtle", "fg"] as const) out[cssVar(`coverage.${st}.${part}`)] = onCard(`${st}.${part}`, ok(...d[st][part]));
+    out[cssVar("coverage.partial.subtle")] = onCard("partial.subtle", ok(...d.missed.subtle));
   }
   // slate cards: "not covered" a step lighter, so its strip and glyph keep 3 : 1 on them
-  out[cssVar("coverage.missed.solid")] = ok(...GRAPHITE_MISSED);
-  out[cssVar("coverage.partial.solid")] = ok(...GRAPHITE_MISSED);
+  out[cssVar("coverage.missed.solid")] = onCard("missed.solid", ok(...GRAPHITE_MISSED));
+  out[cssVar("coverage.partial.solid")] = onCard("partial.solid", ok(...GRAPHITE_MISSED));
   return out;
 };
 

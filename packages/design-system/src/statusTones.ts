@@ -31,3 +31,6 @@ export const COVERAGE_TONES: Record<"light" | "dark" | "inkLight" | "inkDark", C
 };
 /** Not measured / stale: the muted import grey (relation.importsMuted), light then dark. */
 export const COVERAGE_NONE = ["#8a877f", "#6e727a"] as const;
+
+/** Graphite's slate card fill, by mode (light, dark): what a custom coverage seed is lifted to read on (R1). */
+export const GRAPHITE_CARD_BG = ["#323943", "#3A414C"] as const;

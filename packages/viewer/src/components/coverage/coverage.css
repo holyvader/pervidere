@@ -201,7 +201,12 @@
 .rae-cov-cardbar { position: absolute; left: 3px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--c); pointer-events: none; }
 .rae-card[data-cov]:not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in oklab, var(--c-bg) 55%, var(--chakra-colors-card-bg)); }
 .rae-row[data-cov] { position: relative; }
-.rae-row[data-cov]::after { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px; border-radius: 1px; background: var(--c); pointer-events: none; }
+/* R2 (fix round 2): inset past the row's own 4 px mark (selected, related, the diff's change), so both show */
+.rae-row[data-cov]::after { content: ""; position: absolute; left: 6px; top: 3px; bottom: 3px; width: 3px; border-radius: 1px; background: var(--c); pointer-events: none; }
+/* N1 (fix round 2): a collapsed frame (zoomed out) keeps its mark: the fill, a bar to scale, the chip under the title */
+.rae-frame[data-collapsed][data-cov]:not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in oklab, var(--c-bg) 55%, var(--chakra-colors-card-bg)); }
+.rae-frame[data-collapsed] > .rae-cov-cardbar { left: 4%; top: 8%; bottom: 8%; width: max(3px, 2.5%); }
+.rae-cov--block { font-size: 1em; margin-left: 0.4em; vertical-align: 0.1em; }
 
 /* the Explorer (F15): the 3 px bar at the row's left, a dim % at the right */
 .rae-tree__row[data-cov] { position: relative; }

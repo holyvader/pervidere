@@ -255,7 +255,7 @@ describe("menus (CLAUDE.md: every surface)", () => {
     expect(labels(pillMenu(P("src/Badge.tsx"), 5, "when open: never true (0 of 1)")).length).toBeGreaterThan(1);
     const miss = labels(missingItemMenu(P("src/price.ts"), 3, "3", { go: () => {} }));
     expect(miss[0]).toMatch(/Go to line|Open at line/);
-    expect(labels(detailsCoverageMenu(P("src/price.ts")))).toEqual(["Run its tests with coverage", "|", "Coverage lens"]);
+    expect(labels(detailsCoverageMenu(P("src/price.ts")))).toEqual(["Open in Code with the lens", "|", "Run its tests", "Debug its tests", "Run its tests with coverage", "|", "Coverage lens"]);
     expect(labels(detailsRowMenu("Statements 3 / 5 · 60%", P("src/Badge.tsx")))).toEqual(["Copy", "|", "Ask Claude to write a test for this"]);
     setCoverageMode("off");
   });
@@ -319,5 +319,23 @@ describe("fix round 1 (stage 2 test report m4, m6, rename)", () => {
     // (Row, never entered in run A, is the file's other one; Details cuts the list to Badge's lines)
     expect(fns.map((i) => i.text)).toEqual(["Row · line 1", "the function at line 13"]);
     expect(fns[1]!.line).toBe(13);
+  });
+});
+
+describe("the diagram's marks store (N2, fix round 2)", () => {
+  test("a node reads its own mark; setting the same map wakes no one", async () => {
+    const { createCovStore } = await import("../src/components/coverage/diagramCovContext.ts");
+    const st = createCovStore();
+    let woke = 0;
+    st.subscribe(() => woke++);
+    const c = { state: "covered" } as unknown as ReturnType<typeof elementCoverage> & object;
+    const m = new Map([["a", c]]);
+    st.set(m);
+    st.set(m);
+    expect(woke).toBe(1);
+    expect(st.get("a")).toBe(c);
+    expect(st.get("b")).toBeUndefined();
+    st.set(undefined);
+    expect(st.get("a")).toBeUndefined();
   });
 });

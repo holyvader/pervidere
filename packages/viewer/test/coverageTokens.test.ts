@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import * as color from "../../design-system/src/color.ts";
 import * as themes from "../../design-system/src/appThemes.ts";
-import { PALETTE_SURFACES } from "../../design-system/src/diagramPalettes.ts";
+import { PALETTE_SURFACES, diagramPaletteCss } from "../../design-system/src/diagramPalettes.ts";
 import { COVERAGE_TONES, DIFF_TONES } from "../../design-system/src/statusTones.ts";
 
 // Coverage colours (design D1, review A39): the hue rule, colour-vision distance, WCAG on every
@@ -127,5 +127,31 @@ describe("palette overrides reach the lens (code review S5)", () => {
       .map(([sel]) => sel.split(" ").pop()!);
     expect(scoped).toContain(".rae-card");
     for (const sel of scoped) expect(selectors).toContain(sel);
+  });
+
+  test("R1: Graphite's cards honour a custom theme's coverage seeds (the palette's tones only when the theme sets none)", () => {
+    const v = (k: string) => `--chakra-colors-${k.replace(/\./g, "-")}`;
+    for (const sel of ['html[data-palette="graphite"] .rae-card', 'html.dark[data-palette="graphite"] .rae-card']) {
+      const card = diagramPaletteCss[sel]!;
+      for (const st of ["covered", "missed", "partial"]) {
+        const solid = card[v(`coverage.${st}.solid`)];
+        // the card's tone reads the theme's card-scoped variable first, the palette's tone as the fallback
+        if (solid !== undefined) expect([sel, st, solid.startsWith(`var(${v(`card-coverage.${st}.solid`)},`)]).toEqual([sel, st, true]);
+      }
+      expect(card[v("coverage.missed.solid")]).toBeDefined();
+    }
+    for (const mode of ["light", "dark"] as const) {
+      const base = themes.BUILT_IN_THEMES.find((x) => x.mode === mode && !x.exact)!;
+      const t = { ...base, id: "custom", colors: { ...base.colors, coverageCovered: "#ff8800", coverageMissed: "#3311aa" } };
+      const tok = themes.coverageTokens(t);
+      const bg = mode === "light" ? "#323943" : "#3A414C";
+      // a seed that already reads on the slate card stays as picked; a dark one is lightened to 3 : 1
+      expect(tok["card-coverage.covered.solid"]).toBe("#ff8800");
+      expect(color.contrast(tok["card-coverage.missed.solid"]!, bg)).toBeGreaterThanOrEqual(3);
+      expect(color.contrast(tok["card-coverage.missed.fg"]!, tok["card-coverage.missed.subtle"]!)).toBeGreaterThanOrEqual(4.5);
+      expect(tok["card-coverage.partial.solid"]).toBe(tok["card-coverage.missed.solid"]);
+      // no seed: nothing card-scoped, so the palette's own tone shows
+      expect(Object.keys(themes.coverageTokens(base)).filter((k) => k.startsWith("card-"))).toEqual([]);
+    }
   });
 });

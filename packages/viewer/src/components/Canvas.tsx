@@ -31,7 +31,7 @@ import { useCanvasEdges } from "./canvas/edges.ts";
 import { EdgeLabelLayer } from "./canvas/edgeLabelLayer.ts";
 import { Minimap } from "./canvas/Minimap.tsx";
 import { useCanvasNodes, useRelated } from "./canvas/nodes.ts";
-import { useDiagramCoverage } from "./coverage/diagramCoverage.ts";
+import { DiagramCovProvider } from "./coverage/diagramCovStore.tsx";
 import { useCanvasKeys } from "./canvas/useCanvasKeys.ts";
 import { useMarquee } from "./canvas/useMarquee.ts";
 import { atStart, glideOf, useGlide } from "./canvas/useGlide.ts";
@@ -213,7 +213,7 @@ export function Canvas() {
     canvasRef.current?.removeAttribute("data-moving");
     updateAnimate();
   }, [updateAnimate]);
-  const { adding, boxing } = useCanvasKeys();
+  useCanvasKeys(canvasRef);
   const marquee = useMarquee();
 
   // A full layout (graph/squareLayout.ts) when the store asks for one.
@@ -255,8 +255,8 @@ export function Canvas() {
   const appearingIds = useExplorer((s) => s.appearing);
   const appearing = useMemo(() => new Set(appearingIds), [appearingIds]);
   const editingFile = useAgent((s) => s.activeFile);
-  const cov = useDiagramCoverage(snapshot ?? undefined, placed);
-  const selectedNodes = useCanvasNodes({ snapshot, index, placed, filter, showDiff, collapse, selection, related, bigFile, review, appearing, editingFile, cov });
+  // the lens's marks reach the nodes through DiagramCovProvider (N2): toggling it redraws no node array
+  const selectedNodes = useCanvasNodes({ snapshot, index, placed, filter, showDiff, collapse, selection, related, bigFile, review, appearing, editingFile });
   const edges = useCanvasEdges({ graph, placed, showDiff, collapse, related, lod, appearing });
   // which flowing relations: recounted once the edges are drawn
   useEffect(() => {
@@ -347,6 +347,7 @@ export function Canvas() {
   const menuSelection = useExplorer((s) => (menu && s.selection.length > 1 && s.selection.includes(menu.id) ? s.selection.length : 0));
 
   return (
+    <DiagramCovProvider snapshot={snapshot ?? undefined} placed={placed}>
     <div className="rae-canvas-shell" ref={shellRef}>
       <div
         className="rae-canvas"
@@ -355,8 +356,6 @@ export function Canvas() {
         data-selection={selection.length ? "" : undefined}
         data-lod={lod}
         data-dragging={drag.dragging ? "" : undefined}
-        data-adding={adding ? "" : undefined}
-        data-boxing={boxing ? "" : undefined}
         data-refused-drop={drag.refusedDrop ? "" : undefined}
         // Shift + drag on empty space: a selection box, before React Flow (or a frame's room) pans
         onPointerDownCapture={marquee.onPointerDownCapture}
@@ -476,6 +475,7 @@ export function Canvas() {
       </div>
       {viewMode === "diagram" && <CanvasStatusBar shortcuts={SHORTCUTS} minimap={minimap} onMinimap={setMinimap} fitPadding={FIT_PADDING} />}
     </div>
+    </DiagramCovProvider>
   );
 }
 

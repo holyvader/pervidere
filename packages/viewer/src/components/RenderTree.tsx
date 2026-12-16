@@ -14,6 +14,7 @@ import type { CoverageFileData } from "@rae/schema/coverage";
 import { useFilesCoverage, useLensOn } from "../lib/coverage.ts";
 import { jsxNodeCoverage, STATE_WORD } from "../lib/coverageLens.ts";
 import { CovChip, CovGlyph } from "./coverage/CovGlyph.tsx";
+import { jsxRowCoverageEntries } from "./coverage/coverageMenus.tsx";
 
 /** The lens's facts for the tree (A31): the element's file data while the lens is on. */
 type TreeCov = { data: CoverageFileData; staleLines?: readonly number[] } | undefined;
@@ -94,6 +95,8 @@ function RenderTreeNode({ node, depth, openDepth, cov }: { node: JsxNode; depth:
             ...(hasChildren ? [{ type: "item" as const, value: "fold", label: open ? "Collapse" : "Expand", onSelect: () => setOpen((o) => !o) }] : []),
             ...(node.props.length ? [{ type: "item" as const, value: "props", label: showProps ? "Hide props" : "Show props", onSelect: () => setShowProps((s) => !s) }] : []),
             { type: "item", value: "copy-tag", label: "Copy tag", onSelect: () => copyText(`<${node.tag}>`, "the tag") },
+            // the lens on (R3): the marked row's coverage entries, as the other lens rows have
+            ...(jc && cov ? jsxRowCoverageEntries(cov.data.file, node.loc?.line, node.tag, `${STATE_WORD[jc.state]}${jc.ran !== undefined ? `, ran ${jc.ran}×` : ""}`) : []),
           ];
           if (target && target.kind !== "external") openMenu(e, () => elementMenu(target.id, { own }), node.tag);
           else openMenu(e, own, node.tag);

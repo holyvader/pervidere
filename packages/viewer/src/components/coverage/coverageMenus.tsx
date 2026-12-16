@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCheck, IconCode, IconCopy, IconCoverage, IconOpen, IconPlay, IconTests, IconTrash } from "@rae/design-system/icons";
+import { IconAgent, IconCheck, IconCode, IconCopy, IconCoverage, IconDebug, IconOpen, IconPlay, IconTests, IconTrash } from "@rae/design-system/icons";
 import { type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, lineRanges, type MissingBranch, missingWords, pctText } from "@rae/schema/coverage";
 import type { TestFile } from "@rae/schema/tests";
 import { openCode } from "../../lib/codeEditor.ts";
@@ -120,12 +120,12 @@ export function codeStripMenu(file: string, line: number, info: { text: string; 
   const what = info.branch ? info.branch.label.replace(/^[^·]+· /, "") : info.hits === 0 ? "never ran" : info.hits !== undefined ? `ran ${info.hits}×` : "not measured";
   return groups(
     [item("missing", "Show what's missing", act.missing), item("next", "Next uncovered", act.next, { hint: keyHint("nextUncovered") }), item("prev", "Previous uncovered", act.prev, { hint: keyHint("prevUncovered") })],
-    [runTestsItem(file, "Run this file's tests with coverage")],
+    // the place's own actions: the lens's switch with the run (impl review N5: it sat after Copy)
+    [runTestsItem(file, "Run this file's tests with coverage"), item("lens-off", "Coverage lens: off", () => setCoverageMode("off"), { hint: keyHint("coverageLens") })],
     [
       item("copy-line", `Copy "line ${line}: ${what}"`, () => copyText(`line ${line}: ${what}`, "the line"), { icon: <IconCopy size={I} /> }),
       item("copy-hits", "Copy hit count", () => copyText(info.hits === undefined ? "not measured" : String(info.hits), "the hit count"), { disabled: info.hits === undefined }),
     ],
-    [item("lens-off", "Coverage lens: off", () => setCoverageMode("off"), { hint: keyHint("coverageLens") })],
     [
       item("ask", info.branch ? "Ask Claude to write a test for this branch" : "Ask Claude to write a test for this line", () => askClaudeAbout(`${file}:${line}\n${info.text.trim()}\n\n${info.sentence ?? what}. Please write a test that covers it.`), {
         icon: <IconAgent size={I} />,
@@ -261,9 +261,32 @@ export function elementCoverageGroup(id: string, cov: ElementCov | undefined = e
   ];
 }
 
-/** Details "Tests & coverage" section's empty area: Run its tests with coverage · Coverage lens ▸. */
-export function detailsCoverageMenu(file: string): MenuEntry[] {
-  return groups([runTestsItem(file)], [lensSubmenu()]);
+/**
+ * Details "Tests & coverage" section (R3): Open in Code with the lens │ its Run · Debug · Coverage
+ * buttons │ Coverage lens ▸.
+ */
+export function detailsCoverageMenu(file: string, id: string = file): MenuEntry[] {
+  const files = testsOf(file).map((t) => t.file);
+  const off = !files.length || running();
+  return groups(
+    [item("cov-open", "Open in Code with the lens", later(() => openWithLens(id)), { icon: <IconCode size={I} /> })],
+    [
+      item("run-tests", "Run its tests", () => void runFiles(files), { icon: <IconPlay size={I} />, disabled: off }),
+      item("debug-tests", "Debug its tests", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, disabled: off }),
+      runTestsItem(file),
+    ],
+    [lensSubmenu()],
+  );
+}
+
+/** Details' render tree row with a mark (R3): Go to it in Code · Copy coverage · Ask Claude (the row menu's own). */
+export function jsxRowCoverageEntries(file: string, line: number | undefined, tag: string, state: string): MenuEntry[] {
+  const text = `<${tag}> (${file}${line ? `:${line}` : ""}): ${state}`;
+  return [
+    item("cov-go-site", "Go to it in Code", () => line && openInCode(file, line), { icon: <IconCode size={I} />, disabled: !line }),
+    item("cov-copy", "Copy coverage", () => copyText(text, "the coverage"), { icon: <IconCopy size={I} /> }),
+    item("cov-ask", "Ask Claude to write a test for this", () => askClaudeAbout(`${text}. Please write a test that renders it.`), { icon: <IconAgent size={I} /> }),
+  ];
 }
 
 /** A Details coverage row (Statements, Branches…): Copy · Ask Claude. */

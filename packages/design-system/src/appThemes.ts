@@ -13,7 +13,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch } from "./color.ts";
-import { COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, type Oklch } from "./statusTones.ts";
+import { COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch } from "./statusTones.ts";
 
 const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
 
@@ -307,6 +307,20 @@ export function coverageTokens(theme: Pick<AppTheme, "mode" | "colors"> & { id?:
     out["coverage.partial.subtle"] = tint(c.coveragePartial);
   }
   if (c.coverageNone) out["coverage.none.solid"] = c.coverageNone;
+  // Graphite's slate cards (R1): each seed lifted until it reads there (3 : 1), its tint on the card
+  // and fg on that tint; the palette's card rules read these first and keep their own tones otherwise
+  const card = GRAPHITE_CARD_BG[dark ? 1 : 0];
+  const onCard = (st: string, seed: string) => {
+    const solid = ensureContrast(seed, card, 3, "#ffffff");
+    const subtle = mix(card, solid, 0.24);
+    out[`card-coverage.${st}.solid`] = solid;
+    out[`card-coverage.${st}.subtle`] = subtle;
+    out[`card-coverage.${st}.fg`] = ensureContrast(solid, subtle, 4.5, "#ffffff");
+  };
+  if (c.coverageCovered) onCard("covered", c.coverageCovered);
+  if (c.coverageMissed) onCard("missed", c.coverageMissed);
+  const partial = c.coveragePartial ?? c.coverageMissed;
+  if (partial) onCard("partial", partial);
   return out;
 }
 

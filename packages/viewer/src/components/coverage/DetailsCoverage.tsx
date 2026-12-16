@@ -33,7 +33,7 @@ export function DetailsCoverage({ node }: { node: GraphNode }) {
   if (!measured && !tests.length) return null;
   return (
     <Section title="Tests & coverage">
-      <div className="rae-covdetails" data-menu="" tabIndex={-1} aria-label="Tests & coverage" onContextMenu={(e) => openMenu(e, () => detailsCoverageMenu(file), "Tests & coverage")}>
+      <div className="rae-covdetails" data-menu="" tabIndex={-1} aria-label="Tests & coverage" onContextMenu={(e) => openMenu(e, () => detailsCoverageMenu(file, node.id), "Tests & coverage")}>
         {tests.length > 0 && <DetailsTests file={file} />}
         {measured && <DetailsNumbers node={node} />}
       </div>

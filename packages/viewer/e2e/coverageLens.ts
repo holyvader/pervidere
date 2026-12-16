@@ -342,6 +342,19 @@ try {
   check((await mark(`${P}/fees.ts#audit`).getAttribute("data-cov")) === "missed", "Diagram: audit ○ 0×");
   check((await mark(`${P}/Badge.tsx`).getAttribute("data-cov")) === "partial" && (await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx"] .rae-file__header .rae-cov`).first().innerText()).includes("50%"), "Diagram: the Badge.tsx file ◐ 50%");
   check((await page.locator(`.react-flow__node[data-id="${P}/main.tsx"] [data-cov]`).count()) === 0, "Diagram: main.tsx has no mark");
+  // R2 (fix round 2): a selected row keeps its selection bar beside the coverage bar (the bar sits inset)
+  await page.evaluate((id) => (window as any).__rae.getState().select(id), `${P}/Badge.tsx#Badge`);
+  await page.waitForTimeout(300);
+  const rowBars = await page.evaluate((id) => {
+    const row = document.querySelector(`.react-flow__node[data-id="${id}"] .rae-row[data-cov]`) as HTMLElement | null;
+    const mark = row?.querySelector(".rae-row__mark") as HTMLElement | null;
+    if (!row || !mark) return null;
+    const after = getComputedStyle(row, "::after");
+    const m = getComputedStyle(mark);
+    return { markLeft: parseFloat(m.left), markWidth: parseFloat(m.width), markBg: m.backgroundColor, covLeft: parseFloat(after.left), covRight: after.right };
+  }, `${P}/Badge.tsx#Badge`);
+  check(!!rowBars && rowBars.markBg !== "rgba(0, 0, 0, 0)" && rowBars.covLeft >= rowBars.markLeft + rowBars.markWidth, `a selected row: the coverage bar doesn't cover the selection bar (${JSON.stringify(rowBars)})`);
+  await page.evaluate(() => (window as any).__rae.getState().select(undefined));
   await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx#Badge"]`).first().click({ button: "right" });
   const cardL = await menuLabels();
   check(has(cardL, "Show what's missing", "Open in Code with the lens", "Copy coverage"), "a card's menu: the Coverage group");

@@ -69,7 +69,12 @@ await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localSto
 const T = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", `return ${r}`)((window as any).__raeTests, (window as any).__rae), read) as Promise<R>;
 const waitT = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", `return ${c}`)((window as any).__raeTests, (window as any).__rae), cond, { timeout, polling: 100 });
 const runStatus = () => T<string | undefined>("T.store.getState().run?.status");
-const waitRunEnd = () => waitT('T.store.getState().run && T.store.getState().run.status !== "running"', 20000);
+// the end of a run started after the last one this waited for (not the previous run, still in the store until the new one is)
+let endedRun = "";
+const waitRunEnd = async () => {
+  await waitT(`T.store.getState().run && T.store.getState().run.id !== ${JSON.stringify(endedRun)} && T.store.getState().run.status !== "running"`, 20000);
+  endedRun = await T<string>("T.store.getState().run.id");
+};
 const menu = page.locator("[role=menu]").last();
 async function menuLabels(): Promise<string[]> {
   await menu.waitFor({ timeout: 4000 });
@@ -161,6 +166,45 @@ try {
   const shownRows = await page.locator(".rae-tests__row[data-kind=test]").count();
   check(shownRows === 1, `the Failed chip leaves the failed test only (${shownRows})`);
   await page.locator(".rae-tests__chip[data-st=failed]").click();
+
+  // themes (owner feedback 09:38): a custom theme's "Failed" seed recolours the ✗ icons; its live
+  // sample in the editor shows it, right-click on the sample resets the group; back on Graphite the default returns
+  {
+    const icon = failedRow.locator(".rae-tests__st");
+    const colorOf = () => icon.evaluate((e) => getComputedStyle(e).color);
+    const before = await colorOf();
+    const dialog = () => page.getByRole("dialog");
+    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Appearance"));
+    await dialog().getByRole("button", { name: /New theme/ }).click();
+    check((await dialog().getByText("Tests & coverage", { exact: true }).count()) === 1 && (await dialog().getByRole("img", { name: "Tests sample" }).count()) === 1, "themes: the editor has a Tests & coverage group and a sample");
+    const failedInput = dialog().getByRole("textbox", { name: "Failed", exact: true });
+    await failedInput.fill("#ff00aa");
+    await failedInput.press("Enter");
+    const sampleFailed = dialog().locator('.rae-theme-tests .rae-tests__row[data-st="failed"] .rae-tests__st');
+    check((await sampleFailed.evaluate((e) => getComputedStyle(e).color)) !== before, "themes: the sample's ✗ takes the new Failed colour");
+    // the Failed row's own menu (a right-click on the sample next replaces it: Escape here would also close the dialog)
+    await dialog().locator('[aria-label="Failed colour"]').click({ button: "right", position: { x: 4, y: 8 } });
+    check(has(await menuLabels(), "Reset Failed to the default", "Copy"), "themes: the Failed row's menu: Reset Failed to the default │ Copy");
+    await dialog().getByRole("img", { name: "Tests sample" }).scrollIntoViewIfNeeded();
+    await shot("05-theme-tests");
+    await dialog().getByRole("img", { name: "Tests sample" }).click({ button: "right" });
+    check(has(await menuLabels(), "Reset Tests & coverage colours", "Copy"), "themes: the Tests sample's menu: Reset Tests & coverage colours │ Copy");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    const after = await colorOf();
+    check(after !== before && after === "rgb(255, 0, 170)", `themes: the failed test's ✗ follows the theme's Failed colour (${before} → ${after})`);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rae.customThemes") ?? "[]").at(-1)?.colors ?? {});
+    check(stored.testFailed === "#ff00aa" && !("testPassed" in stored), "themes: stored with the theme; unset ones stay unset");
+    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Appearance"));
+    const done = dialog().getByRole("button", { name: "Done", exact: true });
+    if (await done.isVisible().catch(() => false)) await done.click();
+    await dialog().getByRole("radio", { name: "Graphite", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    check((await colorOf()) === before, `themes: back on Graphite, the default ✗ colour returns (${await colorOf()})`);
+  }
 
   // Output tab: the run's output, path:line links (A19)
   await page.getByRole("tab", { name: "Output" }).click();

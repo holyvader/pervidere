@@ -108,7 +108,7 @@ function Item({ label, active, icon, badge, badgeTone, onClick }: { label: strin
           h="14px"
           px="1"
           borderRadius="full"
-          bg={badgeTone === "run" ? "diff.added.solid" : badgeTone === "fail" ? "diff.removed.solid" : "diff.changed.solid"}
+          bg={badgeTone === "run" ? "diff.added.solid" : badgeTone === "fail" ? "tests.failed.solid" : "diff.changed.solid"}
           color="white"
           fontSize={textPx(9)}
           fontWeight="bold"

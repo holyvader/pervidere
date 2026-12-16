@@ -1,4 +1,5 @@
-/* Tests (components/tests/): the side panel's tree, the workspace's detail, the test bar in Code. Plain CSS over the theme's tokens (rows are drawn by the hundred). */
+/* Tests (components/tests/): the side panel's tree, the workspace's detail, the test bar in Code. Plain CSS over the theme's tokens (rows are drawn by the hundred).
+   Status colours are the `tests.<passed|failed|skipped|running>.<solid|fg|subtle>` tokens (a theme's Tests & coverage seeds), not diff.*; never raw colours (a slow duration keeps the amber diff.changed.fg, a warning rather than a status). */
 @keyframes rae-tests-spin {
   to { transform: rotate(360deg); }
 }
@@ -35,7 +36,7 @@
 }
 .rae-tests__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
 .rae-tests__btn:disabled { opacity: 0.45; cursor: default; }
-.rae-tests__btn:focus-visible { outline: 2px solid var(--chakra-colors-focus-ring, #3b82f6); }
+.rae-tests__btn:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
 .rae-tests__filter { padding: 2px 8px 4px; display: flex; flex-direction: column; gap: 6px; }
 .rae-tests__chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .rae-tests__chip {
@@ -47,8 +48,8 @@
   cursor: pointer;
   color: var(--chakra-colors-fg-muted);
 }
-.rae-tests__chip[aria-pressed="true"][data-st="failed"] { outline: 1px solid var(--chakra-colors-diff-removed-fg); color: var(--chakra-colors-fg); }
-.rae-tests__chip[aria-pressed="true"][data-st="passed"] { outline: 1px solid var(--chakra-colors-diff-added-fg); color: var(--chakra-colors-fg); }
+.rae-tests__chip[aria-pressed="true"][data-st="failed"] { outline: 1px solid var(--chakra-colors-tests-failed-fg); color: var(--chakra-colors-fg); }
+.rae-tests__chip[aria-pressed="true"][data-st="passed"] { outline: 1px solid var(--chakra-colors-tests-passed-fg); color: var(--chakra-colors-fg); }
 .rae-tests__chip[aria-pressed="true"] { outline: 1px solid var(--chakra-colors-fg-subtle); color: var(--chakra-colors-fg); }
 .rae-tests__summary {
   padding: 4px 10px;
@@ -57,7 +58,7 @@
   border-bottom: 1px solid var(--chakra-colors-border);
   outline: none;
 }
-.rae-tests__summary[data-st="crashed"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-tests__summary[data-st="crashed"] { color: var(--chakra-colors-tests-failed-fg); }
 .rae-tests__tree { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 24px; }
 .rae-tests__empty { padding: 16px 12px; font-size: 12px; color: var(--chakra-colors-fg-muted); display: flex; flex-direction: column; gap: 4px; }
 .rae-tests__row {
@@ -73,16 +74,18 @@
 }
 .rae-tests__row:hover { background: var(--chakra-colors-bg-muted); }
 .rae-tests__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
-.rae-tests__row:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-focus-ring, #3b82f6); }
+.rae-tests__row:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
 .rae-tests__row[data-dim] { color: var(--chakra-colors-fg-subtle); }
 .rae-tests__row[data-dim] .rae-tests__name { flex-shrink: 0; }
 .rae-tests__twisty { width: 12px; flex-shrink: 0; text-align: center; color: var(--chakra-colors-fg-subtle); transition: transform var(--rae-dur-hover, 100ms); cursor: pointer; }
 .rae-tests__twisty[data-open] { transform: rotate(90deg); }
 .rae-tests__st { width: 14px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--chakra-colors-fg-subtle); }
-.rae-tests__st[data-st="passed"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-tests__st[data-st="failed"], .rae-tests__st[data-st="error"] { color: var(--chakra-colors-diff-removed-fg); font-weight: 700; }
+.rae-tests__st[data-st="passed"] { color: var(--chakra-colors-tests-passed-fg); }
+.rae-tests__st[data-st="failed"], .rae-tests__st[data-st="error"] { color: var(--chakra-colors-tests-failed-fg); font-weight: 700; }
+.rae-tests__st[data-st="skipped"], .rae-tests__st[data-st="todo"] { color: var(--chakra-colors-tests-skipped-fg); }
+.rae-tests__st[data-st="running"] { color: var(--chakra-colors-tests-running-fg); }
 .rae-tests__st[data-stale] { opacity: 0.5; }
-.rae-tests__spin { width: 9px; height: 9px; border: 1.5px solid var(--chakra-colors-fg-subtle); border-top-color: transparent; border-radius: 50%; animation: rae-tests-spin 0.8s linear infinite; }
+.rae-tests__spin { width: 9px; height: 9px; border: 1.5px solid var(--chakra-colors-tests-running-fg); border-top-color: transparent; border-radius: 50%; animation: rae-tests-spin 0.8s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .rae-tests__spin, .cm-raeTest[data-st="running"] { animation-duration: 3s; }
 }
@@ -116,17 +119,19 @@
 .rae-testsws__head { display: flex; align-items: center; gap: 10px; }
 .rae-testsws__title { font-size: 17px; font-weight: 600; }
 .rae-testsws__status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--chakra-colors-bg-muted); }
-.rae-testsws__status[data-st="failed"], .rae-testsws__status[data-st="error"] { background: var(--chakra-colors-diff-removed-subtle); }
-.rae-testsws__status[data-st="passed"] { background: var(--chakra-colors-diff-added-subtle); }
+.rae-testsws__status[data-st="failed"], .rae-testsws__status[data-st="error"] { background: var(--chakra-colors-tests-failed-subtle); }
+.rae-testsws__status[data-st="passed"] { background: var(--chakra-colors-tests-passed-subtle); }
+.rae-testsws__status[data-st="skipped"], .rae-testsws__status[data-st="todo"] { background: var(--chakra-colors-tests-skipped-subtle); }
+.rae-testsws__status[data-st="running"] { background: var(--chakra-colors-tests-running-subtle); }
 .rae-testsws__acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .rae-testsws__msg { font-family: var(--chakra-fonts-mono); font-size: 12.5px; white-space: pre-wrap; margin: 4px 0; }
-.rae-testsws__crash { color: var(--chakra-colors-diff-removed-fg); font-size: 12.5px; }
+.rae-testsws__crash { color: var(--chakra-colors-tests-failed-fg); font-size: 12.5px; }
 .rae-testsws__error { display: flex; flex-direction: column; gap: 6px; }
 .rae-testsws__diff { border-collapse: collapse; font-family: var(--chakra-fonts-mono); font-size: 12px; max-width: 900px; outline: none; }
 .rae-testsws__diff th { text-align: left; font-family: var(--chakra-fonts-body); font-size: 11.5px; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); padding: 2px 10px; }
 .rae-testsws__diff td { white-space: pre; padding: 0 10px; vertical-align: top; min-width: 200px; }
-.rae-testsws__diff td:first-child[data-only] { background: var(--chakra-colors-diff-removed-subtle); }
-.rae-testsws__diff td:last-child[data-only] { background: var(--chakra-colors-diff-added-subtle); }
+.rae-testsws__diff td:first-child[data-only] { background: var(--chakra-colors-tests-failed-subtle); }
+.rae-testsws__diff td:last-child[data-only] { background: var(--chakra-colors-tests-passed-subtle); }
 .rae-testsws__h { margin-top: 6px; font-size: 11.5px; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
 .rae-testsws__frame-row { display: flex; align-items: center; gap: 10px; padding: 2px 4px; border-radius: 4px; font-family: var(--chakra-fonts-mono); font-size: 12px; cursor: pointer; outline: none; }
 .rae-testsws__frame-row:hover, .rae-testsws__frame-row:focus-visible { background: var(--chakra-colors-bg-muted); }
@@ -134,7 +139,7 @@
 .rae-testsws__frame-at { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rae-testsws__snippet { margin: 2px 0 6px; padding: 6px 0; font-family: var(--chakra-fonts-mono); font-size: 12px; background: var(--chakra-colors-bg-subtle); border-radius: 6px; overflow-x: auto; }
 .rae-testsws__snippet > div { padding: 0 10px; white-space: pre; }
-.rae-testsws__snippet > div[data-at] { background: var(--chakra-colors-diff-removed-subtle); }
+.rae-testsws__snippet > div[data-at] { background: var(--chakra-colors-tests-failed-subtle); }
 .rae-testsws__ln { display: inline-block; width: 36px; color: var(--chakra-colors-fg-subtle); text-align: right; margin-right: 12px; }
 .rae-testsws__table { border-collapse: collapse; font-size: 12.5px; max-width: 900px; }
 .rae-testsws__table td { padding: 3px 8px; }
@@ -159,7 +164,7 @@
 .rae-testbar__icon { color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
 .rae-testbar__dim { color: var(--chakra-colors-fg-subtle); }
 .rae-testbar__status { color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; }
-.rae-testbar__status[data-st="crashed"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-testbar__status[data-st="crashed"] { color: var(--chakra-colors-tests-failed-fg); }
 .rae-testbar__why { color: var(--chakra-colors-fg-subtle); }
 .rae-testbar__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
 .rae-testbar__show { font-family: var(--chakra-fonts-body); color: var(--chakra-colors-fg-subtle); }
@@ -178,7 +183,7 @@
 }
 .rae-testbar__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
 .rae-testbar__btn:disabled { opacity: 0.45; cursor: default; }
-.rae-testbar__btn[data-stop] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-testbar__btn[data-stop] { color: var(--chakra-colors-tests-failed-fg); }
 .rae-testbar__list { display: flex; flex-direction: column; padding: 4px; }
 .rae-testbar__list-row { all: unset; padding: 4px 8px; border-radius: 4px; font-family: var(--chakra-fonts-mono); font-size: 12px; cursor: pointer; }
 .rae-testbar__list-row:hover, .rae-testbar__list-row:focus-visible { background: var(--chakra-colors-bg-muted); }
@@ -186,5 +191,5 @@
 /* the status bar item */
 .rae-status__tests { all: unset; font-size: 11.5px; padding: 0 6px; height: 20px; display: inline-flex; align-items: center; gap: 2px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
 .rae-status__tests:hover { background: var(--chakra-colors-bg-muted); }
-.rae-status__tests [data-ok] { color: var(--chakra-colors-diff-added-fg); }
-.rae-status__tests [data-bad] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-status__tests [data-ok] { color: var(--chakra-colors-tests-passed-fg); }
+.rae-status__tests [data-bad] { color: var(--chakra-colors-tests-failed-fg); }

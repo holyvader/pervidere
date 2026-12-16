@@ -13,6 +13,9 @@
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch } from "./color.ts";
+import { DIFF_TONES, type Oklch } from "./statusTones.ts";
+
+const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
 
 export type ThemeMode = "light" | "dark";
 
@@ -58,6 +61,20 @@ export interface ThemeColors {
   issueMention?: string;
   /** @mentions of you, the "Mentions you" chip and the comments that mention you. */
   issueMentionYou?: string;
+  /**
+   * Tests & coverage (the Tests workspace, the test bar, the gutter's run markers, the status item):
+   * optional too; unset, tests keep the diff and quiet-text colours they always had (`testDefaults`).
+   * Stage 2 adds the coverage seeds here: coverageCovered, coverageMissed, coveragePartial (the
+   * stripe), coverageNone.
+   */
+  /** Passed: ✓ icons, run buttons, the passed badge's tint. */
+  testPassed?: string;
+  /** Failed and errored: ✗ icons, the failure widget, the failed badge's tint. */
+  testFailed?: string;
+  /** Skipped and todo: ⊘ / ◌ icons. */
+  testSkipped?: string;
+  /** Running: the spinner and the paused mark. */
+  testRunning?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
@@ -66,7 +83,19 @@ export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "can
 export const ISSUE_COLOR_KEYS = ["issueLink", "issueHeader", "issueStatus", "issueDone", "issueActive", "issueUrgent", "issueTodo", "issueMention", "issueMentionYou"] as const satisfies readonly (keyof ThemeColors)[];
 export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
 
-export type ThemeColorGroup = "Interface" | "Code" | "Issue trackers";
+/** The optional seeds for tests (stage 2 adds coverage's here). */
+export const TEST_COLOR_KEYS = ["testPassed", "testFailed", "testSkipped", "testRunning"] as const satisfies readonly (keyof ThemeColors)[];
+export type TestColorKey = (typeof TEST_COLOR_KEYS)[number];
+
+/** Every optional seed: a theme without one keeps that part's default look. */
+export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, ...TEST_COLOR_KEYS] as const;
+export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
+export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
+
+export type ThemeColorGroup = "Interface" | "Code" | "Issue trackers" | "Tests & coverage";
+
+/** The editor's groups, in order. */
+export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Issue trackers", "Tests & coverage"];
 
 /** What each seed is called in the theme editor, in three groups. */
 export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
@@ -91,6 +120,11 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "issueUrgent", label: "Urgent & blocked", group: "Issue trackers" },
   { key: "issueMention", label: "Mentions", group: "Issue trackers" },
   { key: "issueMentionYou", label: "Mentions of you", group: "Issue trackers" },
+  { key: "testPassed", label: "Passed", group: "Tests & coverage" },
+  { key: "testFailed", label: "Failed", group: "Tests & coverage" },
+  { key: "testSkipped", label: "Skipped & todo", group: "Tests & coverage" },
+  { key: "testRunning", label: "Running", group: "Tests & coverage" },
+  // stage 2: Covered, Not covered, Partly covered, No coverage data (coverage* seeds)
 ];
 
 /**
@@ -138,6 +172,49 @@ export function issueTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     out[`issue.${name}.muted`] = mix(c.background, seed, dark ? 0.38 : 0.3);
   }
   return out;
+}
+
+/**
+ * What a test seed looks like when a theme doesn't set it: what tests show by default (theme.ts
+ * `tests.*`): the diff text colours for passed / failed, the theme's quiet text for skipped / running.
+ */
+export function testDefaults(theme: Pick<AppTheme, "mode" | "colors">): Record<TestColorKey, string> {
+  const side: 0 | 1 = theme.mode === "dark" ? 1 : 0;
+  const quiet = themeTokens({ mode: theme.mode, colors: theme.colors })["fg.subtle"]!;
+  return {
+    testPassed: hexOf(DIFF_TONES.added.fg[side]),
+    testFailed: hexOf(DIFF_TONES.removed.fg[side]),
+    testSkipped: quiet,
+    testRunning: quiet,
+  };
+}
+
+/** `testFailed` → `failed`: the token group (`tests.failed.fg` …) a seed writes. */
+const TEST_TOKEN: Record<TestColorKey, string> = { testPassed: "passed", testFailed: "failed", testSkipped: "skipped", testRunning: "running" };
+
+/**
+ * The test tokens a theme sets (only for the seeds it has; theme.ts holds the defaults): `solid` the
+ * seed as is (strokes, the failure widget's edge), `fg` icons and text moved until they read on the
+ * panel, `subtle` the badge and failure widget tint.
+ */
+export function testTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<string, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const out: Record<string, string> = {};
+  for (const k of TEST_COLOR_KEYS) {
+    const seed = c[k];
+    if (!seed) continue;
+    const name = TEST_TOKEN[k];
+    out[`tests.${name}.solid`] = seed;
+    out[`tests.${name}.fg`] = ensureContrast(seed, c.background, 4.5, c.text);
+    out[`tests.${name}.subtle`] = mix(c.background, seed, dark ? 0.2 : 0.12);
+  }
+  return out;
+}
+
+/** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
+export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact">): Record<OptionalColorKey, string> {
+  return { ...issueDefaults(theme), ...testDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -287,7 +364,7 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */
@@ -349,7 +426,7 @@ export function toAppTheme(v: unknown, id?: string): AppTheme | undefined {
     if (!isString(value) || !isHex(value)) return undefined;
     out[k] = normalizeHex(value);
   }
-  for (const k of ISSUE_COLOR_KEYS) {
+  for (const k of OPTIONAL_COLOR_KEYS) {
     const value = colors[k];
     if (isString(value) && isHex(value)) out[k] = normalizeHex(value);
   }
@@ -471,8 +548,8 @@ export function parseThemeFile(text: string): { theme: AppTheme; filled: string[
   const base = baseFor(mode).colors;
   const filled = THEME_COLOR_KEYS.filter((k) => !solidHex(given[k]));
   const colors = Object.fromEntries(THEME_COLOR_KEYS.map((k) => [k, solidHex(given[k]) ?? base[k]])) as unknown as ThemeColors;
-  // issue colours are optional: kept when given, left to the defaults when not
-  for (const k of ISSUE_COLOR_KEYS) {
+  // issue and test colours are optional: kept when given, left to the defaults when not
+  for (const k of OPTIONAL_COLOR_KEYS) {
     const hex = solidHex(given[k]);
     if (hex) colors[k] = hex;
   }

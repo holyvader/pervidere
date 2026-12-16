@@ -111,6 +111,7 @@ e2e/writers.ts          parallel writers: a worktree per branch, merged back, th
 - **Never** import `@chakra-ui/*`, `@emotion/*`, `lucide-react` or `@ark-ui/*` in the viewer. `no-restricted-imports` in `.oxlintrc.json` fails the lint. If a component is missing, add it to the design system first (design-system skill).
 - Otherwise import only from the viewer's own `src/`, `@rae/schema` (types), `@xyflow/react`, and small libs (`zustand`).
 - Hot-path canvas UI (nodes, edges, labels, tooltip, tree rows) is plain HTML + CSS (`components/canvas.css`, `picker/picker.css`) using the design-system token CSS variables. That doesn't break the rule: nothing there imports Chakra.
+- **New colours are theme seeds**: never a raw colour or another meaning's token; add an optional seed + group + tokens in `appThemes.ts` and show it in the theme editor (design-system skill, Tokens: "Every new colour is a theme seed"; e.g. Issue trackers, Tests & coverage).
 
 ## State
 - **zustand selectors must return stable values**: `useExplorer((s) => s.index?.in.get(id)?.filter(…))`

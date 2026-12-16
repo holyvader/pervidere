@@ -8,16 +8,7 @@ import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
 import { bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
 import "./tests.css";
-
-/** A status as a glyph (plain CSS, drawn by the hundred); `paused` shows ‖ (D14), `stale` dims it (D13). */
-export function StatusIcon({ status, paused, stale }: { status: Status; paused?: boolean; stale?: boolean }) {
-  const glyph = { passed: "✓", failed: "✗", skipped: "⊘", todo: "◌", notrun: "○", running: "", error: "!" }[status];
-  return (
-    <span className="rae-tests__st" data-st={status} data-paused={(paused && status === "running") || undefined} data-stale={stale || undefined} title={stale ? "Edited since this run" : undefined} aria-hidden>
-      {status === "running" ? (paused ? "‖" : <span className="rae-tests__spin" />) : glyph}
-    </span>
-  );
-}
+import { StatusIcon } from "./StatusIcon.tsx";
 
 /** Text that changes at most once a second while `busy` (the live region's calm budget, D9). */
 function useCalm(text: string, busy: boolean): string {
@@ -135,7 +126,7 @@ export function TestsSidePanel() {
           </button>
         )}
         <span className="rae-tests__spacer" />
-        <ActionIconButton label="Stop" icon={<IconStop />} size="2xs" color={busy ? "diff.removed.fg" : "fg.subtle"} disabled={c.run?.status !== "running"} onClick={() => void stopTests()} />
+        <ActionIconButton label="Stop" icon={<IconStop />} size="2xs" color={busy ? "tests.failed.fg" : "fg.subtle"} disabled={c.run?.status !== "running"} onClick={() => void stopTests()} />
         <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="2xs" color="fg.subtle" onClick={collapseAll} />
       </div>
@@ -336,7 +327,7 @@ function RowActions({ run, debug, what }: { run: () => void; debug?: () => void;
   const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
   return (
     <span className="rae-tests__acts" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-      <ActionIconButton label={busy ? "A run is in progress" : `Run ${what}`} tooltip="native" icon={<IconPlay />} size="2xs" color="diff.added.fg" disabled={busy} onClick={run} />
+      <ActionIconButton label={busy ? "A run is in progress" : `Run ${what}`} tooltip="native" icon={<IconPlay />} size="2xs" color="tests.passed.fg" disabled={busy} onClick={run} />
       {debug && <ActionIconButton label={busy ? "A run is in progress" : `Debug ${what}`} tooltip="native" icon={<IconDebug />} size="2xs" color="fg.subtle" disabled={busy} onClick={debug} />}
     </span>
   );

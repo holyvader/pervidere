@@ -10,7 +10,7 @@ import { copyText } from "../menus/elementMenu.tsx";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
 import { askClaudeAbout, selectedTextAt } from "../menus/textMenu.tsx";
 import { RunLog } from "../scripts/RunLog.tsx";
-import { StatusIcon } from "./TestsSidePanel.tsx";
+import { StatusIcon } from "./StatusIcon.tsx";
 import { detailMenu, expectedMenu, failureText, frameMenu, openInCode, tabMenu } from "./testsMenu.tsx";
 import "./tests.css";
 

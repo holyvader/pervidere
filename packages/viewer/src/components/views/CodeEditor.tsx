@@ -43,7 +43,11 @@ import { useGitStatus } from "../../lib/gitStatus.ts";
 import { publishChanges } from "../../lib/diffChanges.ts";
 import { DEFAULT_FORMATTER, formatterKnown, loadFormatter } from "../../lib/formatter.ts";
 import { isComparison, sourceOf } from "../../lib/diff.ts";
-import { diffLines } from "../../lib/lineDiff.ts";
+import { type DiffLine, diffLines } from "../../lib/lineDiff.ts";
+import { useBaseCompare } from "../../lib/baseCompare.ts";
+import { hunkAnchor, revertEdit } from "../../lib/baseDelta.ts";
+import { BasePeek } from "../compare/BaseCompare.tsx";
+import { useBaseHunks } from "../compare/baseMenu.tsx";
 import { lexSource } from "../../lib/syntax.ts";
 import { useExplorer } from "../../store.ts";
 import { ReadOnlyBadge, type ReadOnlyWhy } from "./ReadOnlyBadge.tsx";
@@ -274,12 +278,52 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   // peek declaration: a block under the line, filled by React (in the focused group)
   const peekHere = focused ? peek : undefined;
   const peekDom = useMemo(() => (peekHere ? document.createElement("div") : undefined), [peekHere]);
+  // compare with master (lib/baseCompare.ts): the base's lines in the same kind of block, under the change
+  const baseOpen = useBaseCompare((s) => (s.open?.where === "code" ? s.open : undefined));
+  const baseNode = baseOpen ? snapshot.nodes[baseOpen.id] : undefined;
+  const baseHunks = useBaseHunks(baseNode?.filePath === file ? baseNode.id : undefined);
+  const baseAt = baseHunks.length ? Math.min(baseOpen?.hunk ?? 0, baseHunks.length - 1) : 0;
+  const baseLine = focused && !peekHere && baseNode && baseHunks[baseAt] ? hunkAnchor(baseHunks[baseAt]!, baseNode.loc?.line ?? 1) : undefined;
+  const basePeekOn = baseLine !== undefined;
+  // the peek as wide as the code on screen (a block widget is as wide as the longest line)
+  const [peekW, setPeekW] = useState<number>();
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!basePeekOn || !view) return;
+    const measure = () => setPeekW(peekWidth(view));
+    const ro = new ResizeObserver(measure);
+    ro.observe(view.scrollDOM);
+    measure();
+    return () => ro.disconnect();
+  }, [basePeekOn]);
+  const baseDom = useMemo(() => (basePeekOn ? document.createElement("div") : undefined), [basePeekOn]);
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !shown()) return;
-    view.dispatch({ effects: setPeek.of(peekHere && peekDom ? { line: peekHere.line, dom: peekDom } : null) });
+    view.dispatch({ effects: setPeek.of(peekHere && peekDom ? { line: peekHere.line, dom: peekDom } : baseLine !== undefined && baseDom ? { line: baseLine, dom: baseDom } : null) });
+    // the change in view
+    if (!peekHere && baseLine !== undefined && baseLine <= view.state.doc.lines) view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(baseLine).from, { y: "center" }) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` reads the session
-  }, [peekHere, peekDom, loaded, skey]);
+  }, [peekHere, peekDom, baseLine, baseDom, loaded, skey]);
+  const revertHunk = (hunk: DiffLine[]) => {
+    const view = viewRef.current;
+    if (!view || !writable) return;
+    const doc = view.state.doc;
+    const edit = revertEdit(hunk, doc.toString().split("\n"));
+    if (!edit) return void useExplorer.getState().notify("The file changed since: save it, then compare again");
+    const text = edit.lines.join("\n");
+    const change =
+      edit.to >= edit.from
+        ? edit.lines.length
+          ? { from: doc.line(edit.from).from, to: doc.line(edit.to).to, insert: text }
+          : edit.to < doc.lines
+            ? { from: doc.line(edit.from).from, to: doc.line(edit.to + 1).from, insert: "" }
+            : { from: edit.from > 1 ? doc.line(edit.from - 1).to : 0, to: doc.line(edit.to).to, insert: "" }
+        : edit.from <= doc.lines
+          ? { from: doc.line(edit.from).from, insert: `${text}\n` }
+          : { from: doc.length, insert: `\n${text}` };
+    view.dispatch({ changes: change, userEvent: "input.revert", scrollIntoView: true });
+  };
 
   // the menu replaces the browser's, so the clipboard is ours to offer (VS Code's and IntelliJ's editor menus end with it)
   const writable = editable && !loaded?.truncated;
@@ -398,6 +442,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
       )}
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menu ? menuEntries(menu.pos) : []} />
       {peekHere && peekDom && createPortal(<PeekBox peek={peekHere} snapshot={snapshot} rev={rev} />, peekDom)}
+      {baseLine !== undefined && baseDom && baseNode && createPortal(<BasePeek id={baseNode.id} hunks={baseHunks} at={baseAt} onRevert={writable ? revertHunk : undefined} width={peekW} />, baseDom)}
     </div>
   );
 }
@@ -489,6 +534,13 @@ function useDiffMarks(snapshot: Snapshot, file: string, text: string | undefined
     return marks;
   }, [comparing, text, compared, ckey]);
 }
+
+/** A peek as wide as the code on screen (a block widget is as wide as the longest line). */
+const peekWidth = (view: EditorView) => {
+  const gutter = (view.dom.querySelector(".cm-gutters") as HTMLElement | null)?.offsetWidth ?? 0;
+  const w = view.scrollDOM.clientWidth - gutter - 30;
+  return w > 200 ? w : undefined;
+};
 
 const PEEK_BEFORE = 3;
 const PEEK_LINES = 14;

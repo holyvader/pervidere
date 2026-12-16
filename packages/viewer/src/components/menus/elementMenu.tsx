@@ -3,6 +3,7 @@ import {
   IconAgent,
   IconCode,
   IconCodeDiff,
+  IconDiff,
   IconCopy,
   IconFile,
   IconFolderTree,
@@ -25,6 +26,9 @@ import { openInView } from "../views/follow.ts";
 import { showDetails } from "../views/showDetails.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { historyEntries } from "./historyMenu.tsx";
+import { toggleBaseCompare, useBaseCompare, whereOf } from "../../lib/baseCompare.ts";
+import { openCompareList } from "../../lib/compareDialog.ts";
+import { keyHint } from "../../lib/keymap.ts";
 
 /*
  * Every element's right-click menu, whatever the view, has the same groups in the same order
@@ -108,6 +112,12 @@ export function navigateGroup(id: string): MenuEntry[] {
     out.push({ type: "item", value: "file-diff", label: "Show file diff", icon: <IconCodeDiff size={I} />, hint: file.name, onSelect: later(() => st.showCodeDiff(file.id)) });
   // a file's commits in the Git panel (F10)
   if (node.kind === "module" || node.file) out.push(...historyEntries(node.filePath));
+  // on a branch: changed since master, compared where you are (lib/baseCompare.ts), or with another branch in All changes
+  const base = useBaseCompare.getState();
+  if (!comparing && base.base && base.changes.has(id)) {
+    out.push({ type: "item", value: "compare-base", label: `Compare with ${base.base}`, icon: <IconDiff size={I} />, hint: keyHint("compareBase"), onSelect: later(() => toggleBaseCompare(id, whereOf(useExplorer.getState().viewMode))) });
+    out.push({ type: "item", value: "compare-other", label: "Compare with another branch…", icon: <IconDiff size={I} />, onSelect: later(openCompareList) });
+  }
   return out;
 }
 

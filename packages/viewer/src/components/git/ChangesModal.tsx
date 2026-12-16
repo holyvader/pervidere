@@ -402,7 +402,8 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     [rkey, threads, drafts, snapshot, flash],
   );
   const [lastView, setLastView] = usePersistentState<ViewKind>("rae.allChangesView", "diagram");
-  const [history, setHistory] = useState<ChangesHistory>(() => ({ stack: [{ scope: { kind: "all" }, view: lastView }], i: 0 }));
+  // a comparison opened at a file (the Git panel's commit file rows, F7) starts there
+  const [history, setHistory] = useState<ChangesHistory>(() => ({ stack: [{ scope: comparison?.scope ?? { kind: "all" }, view: lastView }], i: 0 }));
   const { scope, view } = history.stack[history.i]!;
   useEffect(() => setLastView(view), [view, setLastView]);
   const go = useCallback((p: Partial<ChangesPlace>) => setHistory((h) => pushPlace(h, { ...h.stack[h.i]!, ...p })), []);

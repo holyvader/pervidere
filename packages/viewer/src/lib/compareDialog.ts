@@ -5,6 +5,7 @@ import { fetchSnapshot, type ScanSettings } from "./api.ts";
 import { pruneOlder } from "./projects.ts";
 import { readMergeSetting, startScan } from "./scanJob.ts";
 import type { ScanState } from "../store.ts";
+import type { ChangesScope } from "./allChanges.ts";
 
 /*
  * The All changes dialog and what it shows: the working tree against HEAD (the Changes view's list),
@@ -28,6 +29,8 @@ export interface Comparison {
   /** The read in progress (or how it ended). */
   progress?: ScanState;
   error?: string;
+  /** Where the dialog opens once the snapshot is in (a file of a commit, F7), applied once. */
+  scope?: ChangesScope;
   /** Claude threads started on it (Ask Claude, Run flow): their suggestions come back as drafts. */
   claude?: { root: string; thread: string }[];
 }
@@ -67,6 +70,13 @@ export function requestLabel(r: CompareRequest): string {
     const mark = r.request.includes("merge-requests") ? "!" : "#";
     return [n ? `${mark}${n}` : r.request, r.requestInfo?.title].filter(Boolean).join(" ");
   }
+  // a commit (`<sha>~1..<sha>`) by its short sha, a range of commits as `old..new`, a sha against the working tree
+  const sha = (v?: string) => (v && /^[0-9a-f]{40,64}$/.test(v) ? v.slice(0, 7) : undefined);
+  const parentOf = /^([0-9a-f]{40,64})~1$/.exec(r.base ?? "")?.[1];
+  if (r.head && sha(r.head) && parentOf === r.head) return sha(r.head)!;
+  if (r.head && sha(r.head) && parentOf) return `${sha(parentOf)}..${sha(r.head)}`;
+  if (r.head && sha(r.head) && sha(r.base)) return `${sha(r.base)}..${sha(r.head)}`;
+  if (r.worktree && r.base) return `${sha(r.base) ?? r.base} → working tree`;
   return r.head ?? (r.worktree ? "Working tree" : "Comparison");
 }
 
@@ -95,10 +105,10 @@ function requestOf(d: NonNullable<Snapshot["diff"]>): CompareRequest {
  * dialog opens at once with the read's progress; the structure snapshot comes in first, the typed
  * one replaces it.
  */
-export async function openCompare(dir: string, request: CompareRequest): Promise<void> {
+export async function openCompare(dir: string, request: CompareRequest, opts: { scope?: ChangesScope; label?: string } = {}): Promise<void> {
   const mine = ++seq;
-  const label = requestLabel(request);
-  useCompareDialog.setState({ open: true, source: "compare", comparison: { dir, request, label } });
+  const label = opts.label ?? requestLabel(request);
+  useCompareDialog.setState({ open: true, source: "compare", comparison: { dir, request, label, ...(opts.scope ? { scope: opts.scope } : {}) } });
   const patch = (p: Partial<Comparison>) => {
     if (mine !== seq) return;
     const c = useCompareDialog.getState().comparison;
@@ -127,7 +137,7 @@ export async function openCompare(dir: string, request: CompareRequest): Promise
 /** Reads the shown comparison again (the dialog's Refresh). */
 export function refreshComparison() {
   const c = useCompareDialog.getState().comparison;
-  if (c) void openCompare(c.dir, c.request);
+  if (c) void openCompare(c.dir, c.request, { label: c.label });
 }
 
 /** Opens the top bar's Compare list (the palette's command). */

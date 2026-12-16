@@ -11,7 +11,7 @@ import { RevertDialog } from "./RevertDialog.tsx";
 import { dropComparison, OPEN_COMPARE_EVENT, openCompare, openKeptComparison, useCompareDialog } from "../../lib/compareDialog.ts";
 import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
-import { branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
+import { baseBranchOf, branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { openView, read, type View } from "../../lib/projects.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
@@ -50,12 +50,8 @@ function ago(iso: string | undefined): string | undefined {
 
 const numberOf = (r: GitRequest) => `${r.provider === "github" ? "#" : "!"}${r.number}`;
 
-/** The branch to compare with by default: origin's default branch, else main / master, else the first. */
-function defaultBase(git: GitOverview): string {
-  const names = git.branches.map((b) => b.name);
-  const repo = git.repo;
-  return [repo?.defaultBranch, repo?.defaultBranch && `origin/${repo.defaultBranch}`, "main", "master"].find((n): n is string => !!n && names.includes(n)) ?? names[0] ?? "";
-}
+/** The branch to compare with by default (lib/branches.ts). */
+const defaultBase = (git: GitOverview): string => baseBranchOf(git.branches.map((b) => b.name), git.repo);
 
 export function GitControls() {
   const snapshot = useExplorer((s) => s.snapshot);

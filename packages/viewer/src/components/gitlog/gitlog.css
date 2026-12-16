@@ -1,0 +1,173 @@
+/* The Git panel (GitPanel.tsx): header, three panes, the log grid with its graph, the branch tree,
+   the commit pane. Hot rows are plain HTML + CSS (they render by the hundred). Sizes scale with the
+   text size (--rae-text-scale); the graph is a drawing (fixed px lanes, design D6). */
+
+.rae-gitlog { --gl-fs: calc(12.5px * var(--rae-text-scale, 1)); --gl-mono: calc(11.5px * var(--rae-text-scale, 1)); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: var(--gl-fs); color: var(--chakra-colors-fg); container-type: inline-size; container-name: gitlog; }
+.rae-gitlog:focus { outline: none; }
+
+/* header strip */
+.rae-gitlog__head { display: flex; align-items: center; gap: 8px; height: calc(32px * var(--rae-text-scale, 1)); padding: 0 6px 0 10px; flex-shrink: 0; border-top: 1px solid var(--chakra-colors-border-muted); border-bottom: 1px solid var(--chakra-colors-border-muted); min-width: 0; }
+.rae-gitlog__head:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.rae-gitlog__repo { display: inline-flex; align-items: center; gap: 6px; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-gitlog__note { color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rae-gitlog__status { margin-left: auto; color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.rae-gitlog__status[data-tone="error"] { color: var(--chakra-colors-fg); background: var(--chakra-colors-diff-removed-subtle); padding: 1px 6px; border-radius: 4px; }
+.rae-gitlog__status[data-tone="ok"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-gitlog__textbtn { all: unset; cursor: pointer; text-decoration: underline; color: inherit; }
+.rae-gitlog__textbtn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.rae-gitlog__spacer { flex: 1; }
+
+/* the three panes */
+.rae-gitlog__body { flex: 1; min-height: 0; display: flex; position: relative; }
+.rae-gitlog__body[data-stacked] .rae-gitlog__mid { flex-direction: column; }
+.rae-gitlog__mid { flex: 1; min-width: 0; display: flex; min-height: 0; }
+.rae-gitlog__log { flex: 1; min-width: 380px; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.rae-gitlog__body[data-stacked] .rae-gitlog__log { min-width: 0; }
+.rae-gitlog__strip { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
+.rae-gitlog__strip-sha { writing-mode: vertical-rl; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); margin-top: 6px; }
+.rae-gitlog__hsash { height: 6px; margin: -3px 0; position: relative; z-index: 2; cursor: row-resize; flex-shrink: 0; }
+.rae-gitlog__hsash:hover, .rae-gitlog__hsash[data-dragging] { background: var(--chakra-colors-selection-solid); opacity: 0.6; }
+.rae-gitlog__below { flex-shrink: 0; min-height: 140px; border-top: 1px solid var(--chakra-colors-border); overflow: auto; display: flex; flex-direction: column; }
+
+/* states */
+.rae-gitlog__state { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+.rae-gitlog__alert { padding: 12px; }
+.rae-gitlog__skel { display: flex; flex-direction: column; gap: 0; padding: 4px 0; }
+.rae-gitlog__skel > div { height: calc(24px * var(--rae-text-scale, 1)); display: flex; align-items: center; gap: 10px; padding: 0 10px; }
+.rae-gitlog__skel span { display: block; height: 8px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
+.rae-gitlog__hint { display: flex; align-items: center; gap: 8px; padding: 3px 10px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-shrink: 0; }
+.rae-gitlog__hint code { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); }
+.rae-gitlog__notice { display: flex; align-items: center; gap: 10px; padding: 4px 10px; background: var(--chakra-colors-diff-changed-subtle); flex-shrink: 0; }
+.rae-gitlog__notice:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.rae-gitlog__mono { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); }
+.rae-gitlog__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* the log grid */
+.rae-gitlog__cols { display: flex; align-items: stretch; height: calc(22px * var(--rae-text-scale, 1)); flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; user-select: none; }
+.rae-gitlog__col { position: relative; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: hidden; }
+.rae-gitlog__col-grip { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 1; }
+.rae-gitlog__col-grip:hover, .rae-gitlog__col-grip[data-dragging] { background: var(--chakra-colors-selection-solid); opacity: 0.6; }
+.rae-gitlog__grid { flex: 1; min-height: 0; overflow: auto; position: relative; outline: none; overflow-anchor: none; }
+.rae-gitlog__grid:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-ring, var(--chakra-colors-selection-solid)); }
+.rae-gitlog__row { display: flex; align-items: center; height: var(--gl-row); white-space: nowrap; cursor: default; }
+.rae-gitlog__row:hover { background: var(--chakra-colors-bg-subtle); }
+.rae-gitlog__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.rae-gitlog__grid:focus .rae-gitlog__row[data-cursor] { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.rae-gitlog__row[data-flash] { animation: rae-gitlog-flash var(--rae-dur-relayout) var(--rae-ease); }
+@keyframes rae-gitlog-flash { from { background: var(--chakra-colors-selection-row-bg); } }
+.rae-gitlog__cell { overflow: hidden; text-overflow: ellipsis; padding: 0 8px; flex-shrink: 0; }
+.rae-gitlog__subject { display: flex; align-items: center; flex: 1; min-width: 0; padding: 0 8px 0 0; gap: 4px; height: 100%; }
+.rae-gitlog__subject-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-gitlog__row[data-merge] .rae-gitlog__subject-text { color: var(--chakra-colors-fg-subtle); }
+.rae-gitlog__author, .rae-gitlog__date { color: var(--chakra-colors-fg-muted); }
+.rae-gitlog__hash { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); }
+.rae-gitlog__row[data-uncommitted] .rae-gitlog__subject-text { color: var(--chakra-colors-diff-changed-fg); }
+.rae-gitlog__row--info { color: var(--chakra-colors-fg-subtle); padding: 0 10px; gap: 10px; }
+.rae-gitlog__row--info:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+@container gitlog (max-width: 700px) { .rae-gitlog__author, .rae-gitlog__col--author { display: none; } }
+@container gitlog (max-width: 520px) { .rae-gitlog__hash, .rae-gitlog__col--hash { display: none; } }
+
+/* the graph cell */
+.rae-gitlog__graph { flex-shrink: 0; height: 100%; overflow: hidden; display: block; }
+.rae-gitlog__graph[data-fade] { mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
+.rae-gitlog__graph path { fill: none; stroke-width: 1.5; stroke-linecap: round; transition: opacity var(--rae-dur-hover) ease; }
+.rae-gitlog__graph circle { stroke-width: 1.5; }
+.rae-gitlog__grid[data-lane] .rae-gitlog__graph [data-c]:not([data-c-hit]) { opacity: 0.35; }
+.rae-gitlog__dash { stroke-dasharray: 2 2; }
+
+/* ref pills */
+.rae-gitlog__pill { all: unset; display: inline-flex; align-items: center; gap: 3px; height: calc(18px * var(--rae-text-scale, 1)); padding: 0 5px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); font-size: calc(11px * var(--rae-text-scale, 1)); font-family: var(--chakra-fonts-mono); white-space: nowrap; flex-shrink: 0; cursor: default; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.rae-gitlog__pill:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.rae-gitlog__pill[data-kind="head"] { font-weight: 700; }
+.rae-gitlog__pill[data-kind="remote"] { color: var(--chakra-colors-fg-subtle); border-style: dashed; }
+.rae-gitlog__pill[data-kind="tag"] { color: var(--chakra-colors-diff-changed-fg); background: var(--chakra-colors-diff-changed-subtle); border-color: transparent; }
+.rae-gitlog__pill[data-detached] { background: var(--chakra-colors-bg-emphasized); border-color: transparent; }
+.rae-gitlog__pill[data-kind="pr"] { border-color: transparent; color: var(--chakra-colors-diff-added-fg); background: var(--chakra-colors-diff-added-subtle); font-family: inherit; }
+.rae-gitlog__pill[data-kind="pr"][data-state="merged"] { color: var(--chakra-colors-graph-5); background: var(--chakra-colors-bg-muted); }
+.rae-gitlog__pill[data-kind="pr"][data-state="closed"] { color: var(--chakra-colors-fg-subtle); background: var(--chakra-colors-bg-muted); }
+.rae-gitlog__pill-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.rae-gitlog__pill-more { color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); flex-shrink: 0; }
+.rae-gitlog__differs { width: 5px; height: 5px; border-radius: 50%; background: var(--chakra-colors-diff-changed-solid); }
+
+/* the "N new commits" pill */
+.rae-gitlog__newpill { position: absolute; top: calc(26px * var(--rae-text-scale, 1)); left: 50%; transform: translateX(-50%); z-index: 3; }
+
+/* filter bar */
+.rae-gitlog__filters { display: flex; align-items: center; gap: 6px; padding: 4px 8px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; min-width: 0; }
+.rae-gitlog__goto { position: relative; width: 240px; max-width: 100%; }
+.rae-gitlog__goto-msg { position: absolute; left: 0; top: 100%; z-index: 5; margin-top: 2px; padding: 3px 8px; border-radius: 4px; background: var(--chakra-colors-panel-bg); border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-diff-removed-fg); white-space: nowrap; }
+.rae-gitlog__goto-list { position: absolute; left: 0; top: 100%; z-index: 5; margin-top: 2px; min-width: 320px; max-height: 260px; overflow: auto; background: var(--chakra-colors-panel-bg); border: 1px solid var(--chakra-colors-border); border-radius: 6px; box-shadow: var(--chakra-shadows-md); padding: 4px 0; }
+.rae-gitlog__goto-list header { padding: 2px 10px 4px; color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); }
+.rae-gitlog__goto-row { display: flex; gap: 8px; align-items: center; padding: 3px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.rae-gitlog__goto-row[aria-selected="true"], .rae-gitlog__goto-row:hover { background: var(--chakra-colors-selection-row-bg); }
+.rae-gitlog__spin { width: 12px; height: 12px; border: 1.5px solid var(--chakra-colors-border-emphasized); border-top-color: var(--chakra-colors-fg-subtle); border-radius: 50%; animation: rae-gitlog-spin 0.8s linear infinite; position: absolute; right: 8px; top: 50%; margin-top: -6px; }
+@keyframes rae-gitlog-spin { to { transform: rotate(360deg); } }
+.rae-gitlog__fbtn { all: unset; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; font-size: calc(12px * var(--rae-text-scale, 1)); }
+.rae-gitlog__fbtn:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
+.rae-gitlog__fbtn[data-on] { color: var(--chakra-colors-fg); border-color: var(--chakra-colors-border-emphasized); }
+.rae-gitlog__fbtn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.rae-gitlog__chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.rae-gitlog__graphnote { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.rae-gitlog__graphnote:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.rae-gitlog__fpop { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.rae-gitlog__fieldrow { display: flex; gap: 8px; align-items: center; }
+.rae-gitlog__complete { max-height: 200px; overflow: auto; }
+.rae-gitlog__complete > div { padding: 2px 8px; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rae-gitlog__complete > div[aria-selected="true"], .rae-gitlog__complete > div:hover { background: var(--chakra-colors-selection-row-bg); }
+@container gitlog (max-width: 560px) { .rae-gitlog__wide { display: none; } }
+@container gitlog (min-width: 561px) { .rae-gitlog__narrow { display: none; } }
+
+/* branches tree */
+.rae-gitlog__bfilter { padding: 6px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.rae-gitlog__tree { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 2px 0; }
+.rae-gitlog__trow { display: flex; align-items: center; gap: 5px; height: var(--gl-trow); padding-right: 8px; white-space: nowrap; cursor: default; outline: none; }
+.rae-gitlog__trow:hover { background: var(--chakra-colors-bg-subtle); }
+.rae-gitlog__trow[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.rae-gitlog__trow:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.rae-gitlog__trow[data-group] { color: var(--chakra-colors-fg-subtle); font-weight: 600; font-size: calc(11px * var(--rae-text-scale, 1)); text-transform: uppercase; letter-spacing: 0.03em; }
+.rae-gitlog__trow[data-prefix] { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); }
+.rae-gitlog__tname { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-gitlog__trow[data-current] .rae-gitlog__tname { font-weight: 700; }
+.rae-gitlog__tcount { font-family: var(--chakra-fonts-mono); font-size: calc(10.5px * var(--rae-text-scale, 1)); flex-shrink: 0; }
+.rae-gitlog__tcount[data-dir="up"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-gitlog__tcount[data-dir="down"] { color: var(--chakra-colors-diff-changed-fg); }
+.rae-gitlog__tcount[data-dir="gone"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-gitlog__tcount[data-dir="merged"] { color: var(--chakra-colors-fg-subtle); }
+.rae-gitlog__star { color: var(--chakra-colors-diff-changed-fg); flex-shrink: 0; }
+.rae-gitlog__flow { padding: 6px 10px; border-top: 1px solid var(--chakra-colors-border-muted); color: var(--chakra-colors-fg-muted); line-height: 1.5; }
+
+/* commit pane */
+.rae-gitlog__details { height: 100%; display: flex; flex-direction: column; min-height: 0; outline: none; }
+.rae-gitlog__details:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.rae-gitlog__dhead { padding: 10px 12px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); display: flex; flex-direction: column; gap: 6px; user-select: text; }
+.rae-gitlog__dsubject { font-weight: 600; font-size: calc(13.5px * var(--rae-text-scale, 1)); line-height: 1.35; overflow-wrap: anywhere; }
+.rae-gitlog__dbody { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg-muted); line-height: 1.45; margin: 0; font: inherit; }
+.rae-gitlog__dmeta { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; color: var(--chakra-colors-fg-muted); }
+.rae-gitlog__dmeta dt { color: var(--chakra-colors-fg-subtle); }
+.rae-gitlog__dmeta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.rae-gitlog__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
+.rae-gitlog__link:hover { text-decoration-color: currentColor; }
+.rae-gitlog__link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.rae-gitlog__dactions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
+.rae-gitlog__files { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rae-gitlog__fhead { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; }
+.rae-gitlog__flist { overflow: auto; flex: 1; min-height: 60px; outline: none; }
+.rae-gitlog__frow { display: flex; align-items: center; gap: 6px; height: var(--gl-trow); padding-right: 10px; white-space: nowrap; cursor: default; }
+.rae-gitlog__frow:hover { background: var(--chakra-colors-bg-subtle); }
+.rae-gitlog__frow[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.rae-gitlog__frow:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); outline: none; }
+.rae-gitlog__frow[data-outside] { opacity: 0.6; }
+.rae-gitlog__fletter { width: 12px; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); font-weight: 700; flex-shrink: 0; text-align: center; }
+.rae-gitlog__fletter[data-s="modified"], .rae-gitlog__fletter[data-s="renamed"] { color: var(--chakra-colors-diff-changed-fg); }
+.rae-gitlog__fletter[data-s="added"], .rae-gitlog__fletter[data-s="untracked"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-gitlog__fletter[data-s="deleted"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-gitlog__fname { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-gitlog__fnums { margin-left: auto; font-family: var(--chakra-fonts-mono); font-size: calc(10.5px * var(--rae-text-scale, 1)); flex-shrink: 0; }
+.rae-gitlog__fnums [data-t="add"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-gitlog__fnums [data-t="del"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-gitlog__diff { border-top: 1px solid var(--chakra-colors-border); min-height: 120px; flex: 1.4; overflow: auto; display: flex; flex-direction: column; }
+.rae-gitlog__empty { padding: 14px; color: var(--chakra-colors-fg-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .rae-gitlog__row[data-flash] { animation: none; }
+  .rae-gitlog__spin { animation-duration: 2s; }
+}

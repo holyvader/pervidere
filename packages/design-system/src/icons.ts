@@ -144,6 +144,13 @@ export {
   FilePlus as IconNewFile,
   FolderPlus as IconNewFolder,
   CopyPlus as IconDuplicate,
+  GitGraph as IconGitGraph,
+  GitCommitHorizontal as IconCommit,
+  GitMerge as IconMerge,
+  GitPullRequest as IconPullRequest,
+  Star as IconStar,
+  Maximize2 as IconMaximize,
+  Minimize2 as IconMinimize,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

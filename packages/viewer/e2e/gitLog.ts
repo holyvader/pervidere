@@ -76,7 +76,20 @@ const fail = (msg: string) => {
 const ok = (msg: string) => console.log(`✓ ${msg}`);
 const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+const gl = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__raeGitLog.getState()), read) as Promise<T>;
+const gitIn = (...args: string[]) => execFileSync("git", args, { cwd: fx.root, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "Eve", GIT_AUTHOR_EMAIL: "eve@example.com", GIT_COMMITTER_NAME: "Eve", GIT_COMMITTER_EMAIL: "eve@example.com" } }).trim();
+/** The open right-click menu's item labels (then closes it). */
+const menuItems = async (close = true) => {
+  await page.getByRole("menu").first().waitFor({ timeout: 3000 });
+  const items = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+  if (close) await page.keyboard.press("Escape");
+  return items;
+};
+const has = (items: string[], re: RegExp) => items.some((t) => re.test(t));
+const row = (sha: string) => page.locator(`.rae-gitlog__row[data-sha="${sha}"]`);
+const count = (re: RegExp) => requests.filter((r) => re.test(r)).length;
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
 await page.addInitScript(() => {
   if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
 });
@@ -86,7 +99,158 @@ try {
   await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 30000 });
   check((await store<string>("s.snapshot?.rootDir")) === fx.root, "F0.10 the fixture project is open");
   await shot("open");
-  // ── the panel's steps are appended below as the features land ──
+  // ── F3 the panel shell ──
+  const gitItem = page.getByRole("tab", { name: /^Git \(/ });
+  await gitItem.click();
+  await page.locator(".rae-gitlog__row").first().waitFor({ timeout: 20000 });
+  check((await gitItem.getAttribute("aria-selected")) === "true", "F3.1 the activity item opens the Git tab (aria-selected)");
+  check((await page.locator(".rae-bpanel[data-maximized]").count()) === 1, "D4 the first open of a session is maximized");
+  const head = (await page.locator(".rae-gitlog__head").innerText()).replace(/\s+/g, " ");
+  check(head.includes("github.com/acme/demo") && head.includes("GitHub · gh") && head.includes("Test data"), `F3.3 header shows the repo, "GitHub · gh" and "Test data" (${head})`);
+  await shot("git-maximized");
+
+  // ── F4 the log ──
+  const all = gitIn("rev-list", "--all").split("\n");
+  const shown = await page.evaluate(() => (window as any).__raeGitLog.getState().commits.map((c: any) => c.sha));
+  check(shown.length === all.length && new Set(shown).size === all.length && all.every((s) => shown.includes(s)), `F4.1 every commit once (${shown.length} of ${all.length})`);
+  check((await row(fx.shas.M1!).locator('.rae-gitlog__pill[data-kind="tag"]', { hasText: "v1.0" }).count()) === 1, "F4.1 M1 carries the v1.0 tag pill");
+  const mainPill = row(fx.shas.I!).locator('.rae-gitlog__pill[data-kind="head"]');
+  check((await mainPill.innerText()).includes("main ⇄ origin"), `F4.1 main's tip: the HEAD pill merges origin/main ("${await mainPill.innerText()}")`);
+  const col = async (sha: string) => Number(await row(sha).getAttribute("data-col"));
+  const colE = await col(fx.shas.E!);
+  const colC = await col(fx.shas.C!);
+  const colD = await col(fx.shas.D!);
+  check(colC !== colE && colD !== colE, `F4.2 feat/login's C, D in another lane than E (${colC}, ${colD} vs ${colE})`);
+  const m1Bottom = (await row(fx.shas.M1!).getAttribute("data-bottom")) ?? "";
+  const m1Col = await col(fx.shas.M1!);
+  check(m1Bottom.split(" ").some((l) => l.startsWith(`${m1Col}-`) && l !== `${m1Col}-${m1Col}`), `F4.2 M1 has a line into another lane (${m1Bottom})`);
+  const m2 = Number(await row(fx.shas.M2!).getAttribute("data-col"));
+  const m2Lines = ((await row(fx.shas.M2!).getAttribute("data-bottom")) ?? "").split(" ").filter((l) => l.startsWith(`${m2}-`));
+  check(m2Lines.length >= 3, `F4.2 the octopus has 3 lines down (${m2Lines.join(" ")})`);
+  const o1 = row(fx.shas.O1!);
+  await row(fx.shas.I!).click();
+  await page.keyboard.press("Escape");
+  check(!(await page.locator(".rae-bpanel[data-maximized]").count()), "F3.6 Esc restores the maximized panel");
+  check((await page.evaluate(() => localStorage.getItem("rae.panelHeight"))) === null, "F3.6 the docked height wasn't written");
+  await page.getByRole("button", { name: /^Maximize the panel/ }).click();
+  check((await page.locator(".rae-bpanel[data-maximized]").count()) === 1, "F3.6 the Maximize button maximizes again");
+  // the orphan root: no line below it
+  const o1Idx = shown.indexOf(fx.shas.O1!);
+  await page.locator(".rae-gitlog__grid").evaluate((el, i) => (el.scrollTop = i * 24 - 100), o1Idx);
+  await o1.waitFor({ timeout: 5000 });
+  const o1Col = await col(fx.shas.O1!);
+  const o1Bottom = ((await o1.getAttribute("data-bottom")) ?? "").split(" ").filter(Boolean);
+  check((await o1.getAttribute("data-root")) !== null && !o1Bottom.some((l) => l.startsWith(`${o1Col}-`) || l.endsWith(`-${o1Col}`)), `F4.2 orphan/docs ends in a root with no line below (${o1Bottom.join(" ")})`);
+  await page.locator(".rae-gitlog__grid").evaluate((el) => (el.scrollTop = 0));
+  await shot("graph");
+
+  // F4.11 hostile subjects are text
+  check((await page.locator(".rae-gitlog__subject-text b").count()) === 0 && (await row(fx.shas.W1!).innerText()).includes("<b>html</b>"), "F4.11 <b>html</b> renders as text");
+  const heights = await page.locator(".rae-gitlog__row[data-sha]").evaluateAll((els) => [...new Set(els.slice(0, 40).map((e) => Math.round(e.getBoundingClientRect().height)))]);
+  check(heights.length === 1, `F4.11 every row the same height (${heights.join(", ")})`);
+
+  // F4.6 keys: details follow after the settle, one /commit per settled row
+  await row(fx.shas.I!).click();
+  const before = count(/\/api\/git\/commit\?/);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(400);
+  const cur = await gl<string>("s.cursor");
+  check(cur === shown[3] && (await gl<string>("s.shown")) === shown[3], "F4.6 ↓ moves the selection and the details follow");
+  check(count(/\/api\/git\/commit\?/) - before <= 1, `F4.6 one /commit per settled row (${count(/\/api\/git\/commit\?/) - before})`);
+  await page.keyboard.press("Shift+ArrowDown");
+  check((await gl<string[]>("s.selected")).length === 2, "F4.6 ⇧↓ selects a range");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(300);
+  const parent = (await gl<any[]>("s.commits")).find((c) => c.sha === shown[4])?.parents[0];
+  check((await gl<string>("s.cursor")) === parent, "F4.6 → goes to the first parent");
+
+  // F4.10 ⌘C / Copy ▸ Full hash
+  await row(fx.shas.D!).scrollIntoViewIfNeeded();
+  await row(fx.shas.D!).click();
+  await page.keyboard.press("Control+c");
+  check((await page.evaluate(() => navigator.clipboard.readText())) === fx.shas.D, "Q2 ⌘C copies the full hash");
+
+  // F4.9 menus: a commit row, two rows, a ref chip, the column header, the empty area
+  await row(fx.shas.D!).click({ button: "right" });
+  let items = await menuItems(false);
+  check(has(items, /^Show details/) && has(items, /^Show changes in All changes/) && has(items, /^Go to parent/) && has(items, /^Copy/) && has(items, /^Ask Claude about this commit/), "F4.9 the commit row's menu");
+  await page.getByRole("menuitem", { name: /^Copy/ }).hover();
+  await page.getByRole("menuitem", { name: /^Link to the commit/ }).waitFor({ timeout: 3000 });
+  await page.getByRole("menuitem", { name: /^Link to the commit/ }).click();
+  check((await page.evaluate(() => navigator.clipboard.readText())) === `https://github.com/acme/demo/commit/${fx.shas.D}`, "F4.10 Link to the commit");
+  await row(fx.shas.C!).click({ modifiers: ["Control"] });
+  await row(fx.shas.C!).click({ button: "right" });
+  items = await menuItems(false);
+  const goParent = page.getByRole("menuitem", { name: /^Go to parent/ });
+  check((await goParent.getAttribute("aria-disabled")) === "true" || (await goParent.getAttribute("data-disabled")) !== null, "F4.9 two selected: Go to parent disabled");
+  check(has(items, /^Show changes [0-9a-f]{7}\^\.\.[0-9a-f]{7}/), "F4.9 two selected: Show changes a..b");
+  await page.keyboard.press("Escape");
+  await row(fx.shas.I!).locator('.rae-gitlog__pill[data-kind="head"]').click({ button: "right" });
+  items = await menuItems();
+  check(has(items, /^Show this branch's history/) && has(items, /^Reveal in the Branches pane/) && has(items, /^Copy name/), "F4.9 the ref pill's menu");
+  await page.locator(".rae-gitlog__cols").click({ button: "right" });
+  check(has(await menuItems(), /^Reset column widths/), "F4.9 the column header's menu");
+  await page.locator(".rae-gitlog__head").click({ button: "right", position: { x: 400, y: 10 } });
+  items = await menuItems();
+  check(has(items, /^Refresh/) && has(items, /^Fetch/) && has(items, /^Ask Claude about this repository/), "F3.9 the header strip's menu");
+  await page.locator("[data-host-chip]").click({ button: "right" });
+  check(has(await menuItems(), /^Check the CLIs again/), "F3.9 the host chip's menu");
+  await page.locator("[data-test-chip]").click({ button: "right" });
+  check(has(await menuItems(), /^Copy/), "A12 the Test data chip's menu");
+  await page.locator(".rae-gitlog__head").focus();
+  await page.keyboard.press("Shift+F10");
+  check(has(await menuItems(), /^Refresh/), "F3.9 ⇧F10 on the focused header opens its menu");
+  await row(fx.shas.D!).click();
+  await page.locator(".rae-gitlog__grid").focus();
+  await page.keyboard.press("Shift+F10");
+  check(has(await menuItems(), /^Show details/), "A12 ⇧F10 in the grid opens the selected row's menu");
+
+  // F4.8 the uncommitted row (after an edit; the Changes poll sees it on focus)
+  const readme = join(fx.root, "README.md");
+  const { appendFileSync, readFileSync, writeFileSync } = await import("node:fs");
+  const was = readFileSync(readme, "utf8");
+  appendFileSync(readme, "\nedited\n");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const unc = page.locator(".rae-gitlog__row[data-uncommitted]");
+  await unc.waitFor({ timeout: 15000 });
+  check((await unc.innerText()).includes("Uncommitted changes (1 file)"), "F4.8 Uncommitted changes (1 file)");
+  await unc.click({ button: "right" });
+  check(has(await menuItems(), /^Show all changes/), "F4.9 the uncommitted row's menu");
+  await unc.dblclick();
+  await page.getByRole("dialog").first().waitFor({ timeout: 5000 });
+  check((await page.getByRole("dialog").first().innerText()).includes("All changes"), "F4.8 double-click opens All changes on the working tree");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  writeFileSync(readme, was);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await unc.waitFor({ state: "detached", timeout: 15000 });
+  ok("F4.8 with a clean tree the row is gone");
+
+  // F3.7 a commit made in a terminal appears after focus; the selection stays
+  await row(fx.shas.D!).click();
+  writeFileSync(join(fx.root, "terminal.txt"), "made in a terminal\n");
+  gitIn("add", "terminal.txt");
+  gitIn("commit", "-q", "-m", "Made in a terminal");
+  const newSha = gitIn("rev-parse", "HEAD");
+  await page.waitForTimeout(2100);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await row(newSha).waitFor({ timeout: 15000 });
+  check((await gl<string[]>("s.selected")).join() === fx.shas.D, "F3.7 the new commit shows after focus; the selection stays");
+
+  // F3.10 a render error in the panel: the panel's boundary with its reset
+  const nErr = errors.length;
+  await page.evaluate(() => (window as any).__raeGitLog.setState({ commits: [null], rows: [null] }));
+  await page.getByText("Reset the Git panel").first().waitFor({ timeout: 5000 });
+  ok("F3.10 a crash shows the panel boundary with Reset the Git panel");
+  errors.splice(nErr);
+  await page.evaluate(() => (window as any).__raeGitLog.setState({ commits: [], rows: [], index: new Map(), fingerprint: "" }));
+  await page.getByRole("button", { name: /Try again/ }).first().click();
+  await page.locator(".rae-gitlog__row[data-sha]").first().waitFor({ timeout: 10000 }).catch(() => {});
+  await page.getByRole("button", { name: "Refresh" }).first().click();
+  await page.locator(".rae-gitlog__row[data-sha]").first().waitFor({ timeout: 10000 });
+  ok("F3.10 Try again brings the panel back");
 } catch (e) {
   fail(`threw: ${(e as Error).stack ?? e}`);
 } finally {

@@ -305,6 +305,31 @@ try {
   await pickMenu("Close the split");
   check(!(await ev<string>("E.getState().beside")) && (await ev<string>("C.getState().mode")) === "all", "AC 9: one pane again, the lens stays on");
 
+  // ── F17 AC 3: All code with the file's diff shown: the merge view's background wins on line 5 ───
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await openFromTree(`${P}/fees.ts`);
+  await page.locator(".rae-codev__diff-toggle").first().click();
+  await page.locator(".cm-changedLine").first().waitFor({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const merge = await page.evaluate(() => {
+    const lines = [...document.querySelectorAll<HTMLElement>(".cm-content > .cm-line")];
+    const bg = (el?: HTMLElement) => (el ? getComputedStyle(el).backgroundColor : "");
+    const l5 = lines.find((l) => l.textContent?.includes("msg.length"));
+    const l1 = lines.find((l) => l.textContent?.startsWith("export function fee"));
+    const tint = getComputedStyle(document.documentElement).getPropertyValue("--cov-tint-missed");
+    return {
+      l5Changed: !!l5?.classList.contains("cm-changedLine"),
+      l5Cov: l5?.dataset.state ?? null,
+      l5Bg: bg(l5),
+      l1Bg: bg(l1),
+      deletedMarked: document.querySelectorAll(".cm-deletedChunk .cm-raeCovLine, .cm-deletedChunk .cm-raeCovMiss").length,
+      tint,
+    };
+  });
+  const st5 = await lineStates();
+  check(merge.l5Changed && merge.l5Cov === "missed" && merge.l5Bg !== merge.l1Bg && merge.deletedMarked === 0 && (st5.missed ?? []).includes(5), `F17 AC 3: line 5 keeps the merge view's background (no tint), its strip says missed; the deleted chunk has no mark (${JSON.stringify(merge)})`);
+  await page.locator(".rae-codev__diff-toggle").first().click();
+
   // ── F17 AC 2: Changed lines ─────────────────────────────────────────────────────────────────────
   await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
   await covBar.getByRole("radio", { name: "Changed lines" }).click();

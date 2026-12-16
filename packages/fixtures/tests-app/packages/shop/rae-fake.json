@@ -1,0 +1,1 @@
+{ "coverage": "coverage.fake.json", "debugEntry": "src/debug-me.mjs" }

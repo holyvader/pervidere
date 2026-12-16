@@ -20,6 +20,7 @@ import { templateRe } from "./testsDiscover.ts";
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Control characters as `\xHH` (S2: a NUL in an argument makes spawn throw; the regex still matches the title). */
+// oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const escapeCtl = (s: string) => s.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
 /** One title as part of a name filter: a template's placeholders become `.*` (only for templates). */
 const titleRe = (t: { title: string; template?: boolean }) => escapeCtl(t.template ? templateRe(t.title) : escapeRe(t.title));

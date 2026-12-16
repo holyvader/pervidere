@@ -157,6 +157,7 @@ describe("a runner that can't be spawned (code review S2)", () => {
   });
   test("a control character in a title never reaches the argv: the pattern escapes it", () => {
     const p = titlePattern([{ title: "nul\0x\ty" }]);
+    // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
     expect(p).not.toMatch(/[\0-\x1f]/);
     expect(new RegExp(p).test("nul\0x\ty")).toBe(true);
   });

@@ -1,16 +1,17 @@
-import { Button } from "@rae/design-system";
+import { Button, EmptyState } from "@rae/design-system";
+import { IconFilter, IconHistory } from "@rae/design-system/icons";
 import type { GitCommit, GitRequest } from "@rae/schema";
 import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import { LANE_PITCH } from "../../lib/gitGraph.ts";
-import { clearFilters, goToCommit, loadMore, markUserInput, moveCursor, select, useGitLog } from "../../lib/gitLog.ts";
+import { clearFilter, clearFilters, goToCommit, loadMore, markUserInput, moveCursor, select, useGitLog } from "../../lib/gitLog.ts";
 import { fullDate, hasFilters, inLogOrder, LOADED_MAX, PREFETCH_ROWS, shortDate, shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { rowHeight, scrollToRow, useWindow } from "../../lib/useWindow.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
-import { CAP_TEXT, capRowMenu, childOf, columnHeaderMenu, commitMenu, headerMenu, newCommitsMenu, panelHooks, uncommittedMenu } from "./gitLogMenus.tsx";
+import { CAP_TEXT, capRowMenu, childOf, columnHeaderMenu, commitMenu, emptyLogMenu, headerMenu, newCommitsMenu, panelHooks, uncommittedMenu } from "./gitLogMenus.tsx";
 import { GraphCell, UncommittedCell } from "./GraphCell.tsx";
 import { rowId, rowName } from "./gitLogView.ts";
 import { RefChips } from "./RefChips.tsx";
@@ -207,6 +208,25 @@ export function LogTable() {
   const sel = useMemo(() => new Set(selected), [selected]);
   const headCol = head !== undefined ? rows[useGitLog.getState().index.get(head) ?? -1]?.col : undefined;
   const now = Date.now();
+
+  if (!lines.length && !pageLoading)
+    return (
+      <div className="rae-gitlog__state" data-no-match="" onContextMenu={(e) => openMenu(e, emptyLogMenu())}>
+        {filters.file && filters.follow ? (
+          <EmptyState icon={<IconHistory />} title="No commits changed this file yet">
+            <Button size="xs" variant="outline" onClick={() => clearFilter("file")}>
+              Clear the filter
+            </Button>
+          </EmptyState>
+        ) : (
+          <EmptyState icon={<IconFilter />} title="No commits match" description="Nothing in this history matches the filters.">
+            <Button size="xs" variant="outline" onClick={clearFilters}>
+              Clear all
+            </Button>
+          </EmptyState>
+        )}
+      </div>
+    );
 
   return (
     <>

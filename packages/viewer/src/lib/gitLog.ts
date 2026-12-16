@@ -64,6 +64,10 @@ interface GitLogState {
   flow: Record<string, GitBranchFlow>;
   /** Newer commits arrived on top while scrolled down. */
   newOnTop: number;
+  /** The first page took more than 3 s (the large-repository hint). */
+  slow?: boolean;
+  /** Bumped when filters change other than by typing in them: the fields take the new values. */
+  epoch: number;
 }
 
 const initial = (): Omit<GitLogState, "dir" | "filters"> => ({
@@ -81,6 +85,7 @@ const initial = (): Omit<GitLogState, "dir" | "filters"> => ({
   goto: { state: "idle" },
   flow: {},
   newOnTop: 0,
+  epoch: 0,
 });
 
 const FILTERS_KEY = (dir: string) => `rae.gitLog.filters:${dir}`;
@@ -197,8 +202,10 @@ export async function loadLog(opts: { keep?: boolean; background?: boolean } = {
   const mine = ++seq;
   const filters = get().filters;
   set({ pageLoading: true });
+  const t0 = Date.now();
   try {
     const page = await fetchGitLog(dir, { ...filtersToParams(filters), limit: String(PAGE_SIZE) }, ctrl.signal);
+    if (mine === seq && !opts.background && Date.now() - t0 > 3000 && !get().slow) set({ slow: true });
     if (mine !== seq) return;
     if (page.repo === null) return void set({ phase: "norepo", pageLoading: false });
     if (page.error) {
@@ -279,11 +286,11 @@ export async function loadUntil(i: number): Promise<boolean> {
 // ── filters ──────────────────────────────────────────────────────────────────────────────────────
 
 /** Changes the filters and reads page 1 again. The branch filter is kept for the repository. */
-export function setFilters(patch: Partial<GitLogFilters>, opts: { history?: boolean } = {}) {
+export function setFilters(patch: Partial<GitLogFilters>, opts: { typing?: boolean } = {}) {
   const dir = get().dir;
   const next = { ...get().filters, ...patch };
   if (next.file === undefined) delete next.follow;
-  set({ filters: next, notice: undefined, ...(opts.history ? {} : {}) });
+  set({ filters: next, notice: undefined, ...(opts.typing ? {} : { epoch: get().epoch + 1 }) });
   if (dir) writeSetting(FILTERS_KEY(dir), next.refs.length ? { refs: next.refs } : undefined);
   void loadLog({ keep: true });
 }

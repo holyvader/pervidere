@@ -2,13 +2,15 @@ import { ActionIconButton, Alert, Button, EmptyState, TagChip, Tooltip } from "@
 import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { checkoutMoved, remoteLabel } from "../../lib/branches.ts";
-import { fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, useGitLog } from "../../lib/gitLog.ts";
+import { fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
+import { shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { isMaximized, setMaximized, usePanel } from "../../lib/panel.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { CommitPane } from "./CommitPane.tsx";
-import { headerMenu, hostChipMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
+import { clearAndGo, headerMenu, hostChipMenu, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
 import { LogTable } from "./LogTable.tsx";
+import { LogFilters } from "./LogFilters.tsx";
 import { hostChip, usePanelDir } from "./gitLogView.ts";
 import "./gitlog.css";
 
@@ -217,10 +219,47 @@ function Panes() {
     <div ref={body} className="rae-gitlog__body" data-stacked={stacked || undefined}>
       <div className="rae-gitlog__mid">
         <div className="rae-gitlog__log">
+          <LogFilters />
+          <LargeRepoHint />
+          <NoticeRow />
           <LogTable />
         </div>
         <CommitPane stacked={stacked} width={width} />
       </div>
+    </div>
+  );
+}
+
+/** "This repository is large: …" after a first page slower than 3 s (design §3). */
+function LargeRepoHint() {
+  const slow = useGitLog((s) => s.slow);
+  const [hidden, setHidden] = useState(false);
+  if (!slow || hidden) return null;
+  return (
+    <div className="rae-gitlog__hint" tabIndex={0} data-menu="" data-large-hint="" onContextMenu={(e) => openMenu(e, largeRepoMenu(() => setHidden(true)))}>
+      <span>
+        This repository is large: <code>{LARGE_REPO_COMMAND}</code> makes the log faster.
+      </span>
+      <ActionIconButton label="Hide" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => setHidden(true)} />
+    </div>
+  );
+}
+
+/** "1a2b3c4 isn't in the list shown" with its two ways out (F5). */
+function NoticeRow() {
+  const notice = useGitLog((s) => s.notice);
+  if (!notice) return null;
+  return (
+    <div className="rae-gitlog__notice" tabIndex={0} data-menu="" data-notice={notice} onContextMenu={(e) => openMenu(e, noticeMenu(notice))}>
+      <span>
+        <span className="rae-gitlog__mono">{shortSha(notice)}</span> isn't in the list shown.
+      </span>
+      <Button size="2xs" variant="outline" onClick={() => showHistoryOf(notice)}>
+        Show its history
+      </Button>
+      <Button size="2xs" variant="ghost" onClick={() => void clearAndGo(notice)}>
+        Clear filters and try again
+      </Button>
     </div>
   );
 }

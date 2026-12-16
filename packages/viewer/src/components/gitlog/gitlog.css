@@ -114,6 +114,7 @@
 .rae-gitlog__complete { max-height: 200px; overflow: auto; }
 .rae-gitlog__complete > div { padding: 2px 8px; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rae-gitlog__complete > div[aria-selected="true"], .rae-gitlog__complete > div:hover { background: var(--chakra-colors-selection-row-bg); }
+.rae-gitlog__wide { display: contents; }
 @container gitlog (max-width: 560px) { .rae-gitlog__wide { display: none; } }
 @container gitlog (min-width: 561px) { .rae-gitlog__narrow { display: none; } }
 
@@ -171,3 +172,4 @@
   .rae-gitlog__row[data-flash] { animation: none; }
   .rae-gitlog__spin { animation-duration: 2s; }
 }
+.rae-gitlog__dmeta [data-full-hash] { word-break: break-all; min-width: 0; }

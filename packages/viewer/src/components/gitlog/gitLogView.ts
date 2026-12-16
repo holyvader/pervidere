@@ -1,4 +1,6 @@
+import type { SelectOption } from "@rae/design-system";
 import type { GitCommit, GitRefs, GitRequestList, GitTools } from "@rae/schema";
+import { branchOptions } from "../../lib/branches.ts";
 import { GRAPH_COLORS } from "../../lib/gitGraph.ts";
 import { refPills, type RefPill } from "../../lib/gitLogModel.ts";
 import { isAway, useWorkspace } from "../../lib/workspace.ts";
@@ -42,3 +44,46 @@ export function rowName(c: GitCommit, merge: boolean): string {
 export const laneColor = (c: number) => `var(--chakra-colors-graph-${(c % GRAPH_COLORS) + 1})`;
 
 export const pillLabel = (p: RefPill) => (p.kind === "head" && p.detached ? "HEAD" : (p.kind === "head" || p.kind === "local") && p.remote ? `${p.name} ⇄ ${p.remote}` : p.name);
+
+/** The Branch filter's options: All, HEAD, favourites, local and remote branches by prefix, tags. */
+export function branchFilterOptions(refs: GitRefs | undefined, favourites: readonly string[]): SelectOption[] {
+  if (!refs) return [];
+  const byRef = new Map([...refs.local, ...refs.remote].map((b) => [b.ref, b]));
+  const favs: SelectOption[] = favourites.flatMap((r) => (byRef.get(r) ? [{ value: `fav:${r}`, label: byRef.get(r)!.name, group: "Favourites" }] : []));
+  return [
+    { value: "", label: "All branches" },
+    { value: "HEAD", label: refs.head?.branch ? `HEAD (${refs.head.branch})` : "HEAD" },
+    ...favs,
+    ...branchOptions([...refs.local, ...refs.remote], (name) => byRef.get(refs.local.find((b) => b.name === name)?.ref ?? `refs/remotes/${name}`)?.ref ?? name),
+    ...refs.tags.map((t) => ({ value: `refs/tags/${t.name}`, label: t.name, group: "Tags" })),
+  ];
+}
+
+/** A project-relative path (".." segments resolved), or why not: outside the repository. */
+export function checkPath(text: string, dir: string | undefined, root: string | undefined): { path?: string; error?: string } {
+  const t = text.trim();
+  if (!t) return {};
+  if ([...t].some((ch) => ch.charCodeAt(0) < 0x20)) return { error: "Not a valid path" };
+  const base = (dir ?? "").replace(/\/$/, "");
+  const abs = t.startsWith("/") ? t : `${base}/${t}`;
+  const parts: string[] = [];
+  for (const p of abs.split("/")) {
+    if (!p || p === ".") continue;
+    if (p === "..") parts.pop();
+    else parts.push(p);
+  }
+  const full = `/${parts.join("/")}`;
+  const top = (root ?? base).replace(/\/$/, "");
+  if (full !== top && !full.startsWith(`${top}/`)) return { error: "Outside the repository" };
+  if (full === base) return {};
+  const rel = full.startsWith(`${base}/`) ? full.slice(base.length + 1) : relativeTo(base, full);
+  return { path: rel };
+}
+function relativeTo(from: string, to: string): string {
+  const a = from.split("/").filter(Boolean);
+  const b = to.split("/").filter(Boolean);
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return [...a.slice(i).map(() => ".."), ...b.slice(i)].join("/");
+}
+

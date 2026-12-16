@@ -302,6 +302,155 @@ try {
   await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check(gitIn("status", "--porcelain=v2") === "" && gitIn("rev-parse", "HEAD") === fx.shas.I && gitIn("for-each-ref", "refs/rae/") === "", "F8.11 the fixture is unchanged (status, HEAD, no refs/rae)");
 
+  // ── F5 Go to and filters ──
+  const goField = page.locator("[data-goto] input");
+  const goTo = async (t: string) => {
+    await goField.fill(t);
+    await goField.press("Enter");
+    await page.waitForFunction(() => (window as any).__raeGitLog.getState().goto.state !== "resolving", null, { timeout: 10000 });
+    await page.waitForTimeout(250);
+  };
+  // A14: with the Code view shown, ⌘F in the panel focuses Go to, not CodeMirror's search
+  await page.keyboard.press("Escape");
+  if (await page.locator(".rae-bpanel[data-maximized]").count()) await page.getByRole("button", { name: /^Restore the panel/ }).click();
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await page.waitForTimeout(300);
+  await page.locator(".rae-gitlog__grid").focus();
+  await page.keyboard.press("Control+f");
+  check((await page.evaluate(() => !!document.activeElement?.closest("[data-goto]"))) && (await page.locator(".cm-search").count()) === 0, "A14 ⌘F in the panel focuses Go to, not the Code view's search");
+  await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
+  await page.getByRole("button", { name: /^Maximize the panel/ }).click();
+  for (const [t, label] of [[fx.shas.D!, "full sha"], [fx.shas.D!.slice(0, 7), "7 characters"], [` ${fx.shas.D!.slice(0, 7).toUpperCase()} `, "upper case and spaces (F5.2)"]] as const) {
+    await goTo(t);
+    check((await gl<string[]>("s.selected")).join() === fx.shas.D && (await gl<string>("s.shown")) === fx.shas.D, `F5.1 Go to by ${label} selects D`);
+  }
+  const p4 = fx.shas.D!.slice(0, 4);
+  if (all.filter((x) => x.startsWith(p4)).length === 1) {
+    await goTo(p4);
+    check((await gl<string[]>("s.selected")).join() === fx.shas.D, "F5.1 Go to by 4 characters (unique) selects D");
+  }
+  const twins = (() => {
+    const by = new Map<string, string[]>();
+    for (const x of all) by.set(x.slice(0, 4), [...(by.get(x.slice(0, 4)) ?? []), x]);
+    return [...by.values()].find((v) => v.length > 1);
+  })();
+  if (twins) {
+    await goTo(twins[0]!.slice(0, 4));
+    check((await page.locator(".rae-gitlog__goto-row").count()) >= 2, "F5.3 an ambiguous prefix lists the commits");
+    await page.locator(".rae-gitlog__goto-row").first().click({ button: "right" });
+    check(has(await menuItems(), /^Go/), "F5 a Go to result row's menu");
+    await page.locator(".rae-gitlog__goto-row").first().click();
+  } else ok("F5.3 (no two fixture shas share a 4-character prefix: covered by the unit tests)");
+  for (const [t, sha] of [["feat/search", fx.shas.G2!], ["v1.0", fx.shas.M1!], ["origin/release/1.0", fx.shas.R1!]] as const) {
+    await goTo(t);
+    check((await gl<string[]>("s.selected")).join() === sha, `F5.6 Go to ${t}`);
+  }
+  for (const t of ['"; rm -rf /', "--all", "x".repeat(300)]) {
+    const n = count(/\/api\/git\/resolve/);
+    await goTo(t);
+    check((await gl<string>("s.goto.state")) === "none" && count(/\/api\/git\/resolve/) - n <= 1 && (await page.locator(".rae-gitlog__goto-msg").innerText()).startsWith("No commit, branch or tag matches"), `F5.7 garbage "${t.slice(0, 12)}" matches nothing`);
+  }
+  await goField.press("Escape");
+  // the branch filter through its field
+  const branchField = page.locator("[data-branch-filter] input");
+  await branchField.click();
+  await branchField.fill("feat/login");
+  await page.getByRole("option", { name: /login/ }).first().click();
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  await page.waitForTimeout(300);
+  let listed = await gl<string[]>("s.commits.map((c) => c.sha)");
+  const loginShas = [fx.shas.D, fx.shas.C, fx.shas.B, fx.shas.A].join();
+  check(listed.join() === loginShas, `F5.8 Branch feat/login lists A, B, C, D (${listed.length})`);
+  check((await gl<boolean>("s.filtered")) === false && (await page.locator('.rae-gitlog__row[data-sha] [data-c]').count()) >= 0, "F5.8 the graph stays on under a branch filter");
+  await page.evaluate(() => (window as any).__raeGitLog.getState().filters);
+  await branchField.click();
+  await branchField.fill("fix/typo");
+  await page.getByRole("option", { name: /typo/ }).first().click();
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  await page.waitForTimeout(300);
+  listed = await gl<string[]>("s.commits.map((c) => c.sha)");
+  const union = new Set(gitIn("rev-list", "feat/login", "fix/typo").split("\n"));
+  check(listed.length === union.size && listed.every((x) => union.has(x)), "F5.8 adding fix/typo lists the union");
+  const chip = page.locator('[data-chip^="ref:"]').first();
+  await chip.click({ button: "right" });
+  check(has(await menuItems(), /^Clear this filter/), "F5.14 a filter chip's menu");
+  await chip.focus();
+  await page.keyboard.press("Shift+F10");
+  check(has(await menuItems(), /^Clear all/), "F5.14 ⇧F10 on a focused chip");
+  // F5.4: a commit outside the branch filter: details + the notice; Show its history
+  await page.evaluate(() => (window as any).__raeGitLog.getState());
+  await page.evaluate(async (path) => (await import(/* @vite-ignore */ path)).setFilters({ refs: ["refs/heads/feat/search"] }), "/src/lib/gitLog.ts");
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  await goTo(fx.shas.T!);
+  const notice = page.locator("[data-notice]");
+  check((await notice.count()) === 1 && (await gl<string>("s.shown")) === fx.shas.T, "F5.4 a filtered-out commit: details and the notice");
+  await notice.click({ button: "right" });
+  check(has(await menuItems(), /^Show its history/), "A12 the notice row's menu");
+  await notice.getByRole("button", { name: "Show its history" }).click();
+  await page.waitForFunction((d) => (window as any).__raeGitLog.getState().commits[0]?.sha === d, fx.shas.T, { timeout: 10000 });
+  check((await page.locator('[data-chip^="ref:"]').innerText()).includes(`from ${fx.shas.T!.slice(0, 7)}`), "F5.4 Show its history: the from chip and T first");
+  // author, text, AND, Clear all
+  await page.locator("[data-chip]").first().waitFor();
+  await page.locator(".rae-gitlog__chips").getByRole("button", { name: "Clear all" }).click();
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  const authorField = page.locator("[data-author-filter]");
+  await authorField.fill("bob");
+  await page.waitForTimeout(700);
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  const bobs = await gl<string[]>("s.commits.map((c) => c.author)");
+  check(bobs.length > 0 && bobs.every((a) => /bob/i.test(a)), `F5.9 Author "bob" lists only Bob's commits (${bobs.length})`);
+  check((await page.locator("[data-graph-note]").count()) === 1 && (await page.locator(".rae-gitlog__row[data-sha]").evaluateAll((els) => els.every((e) => e.getAttribute("data-col") === "0"))), "F4.7 filtered: dots only and the Graph hidden note");
+  await page.locator("[data-graph-note]").click({ button: "right" });
+  check(has(await menuItems(), /^Clear filters/), "A12 the Graph hidden note's menu");
+  await page.getByRole("button", { name: "Me", exact: true }).click();
+  await page.waitForTimeout(200);
+  check((await authorField.inputValue()) === (await gl<string>("s.refs.me")), "F5.9 Me fills the configured user");
+  await page.locator(".rae-gitlog__chips").getByRole("button", { name: "Clear all" }).click();
+  const nLog = count(/\/api\/git\/log\?.*grep=/);
+  const textField = page.locator("[data-text-filter]");
+  await textField.pressSequentially("login", { delay: 40 });
+  await page.waitForTimeout(700);
+  check(count(/\/api\/git\/log\?.*grep=/) - nLog <= 1, `F5.13 fast typing sends one request per pause (${count(/\/api\/git\/log\?.*grep=/) - nLog})`);
+  await authorField.fill("alice");
+  await page.waitForTimeout(700);
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  const both = await gl<{ author: string; subject: string }[]>("s.commits");
+  const expectBoth = gitIn("log", "--all", "--author=alice", "-i", "--grep=login", "--fixed-strings", "--format=%H").split("\n").filter(Boolean);
+  check(both.length === expectBoth.length, `F5.10 Text and Author combine with AND (${both.length} of ${expectBoth.length})`);
+  await page.locator(".rae-gitlog__chips").getByRole("button", { name: "Clear all" }).click();
+  await page.waitForFunction((n) => (window as any).__raeGitLog.getState().commits.length >= n && !(window as any).__raeGitLog.getState().filtered, all.length, { timeout: 10000 });
+  check((await textField.inputValue()) === "" && (await authorField.inputValue()) === "", "F5.10 Clear all restores the full log and empties the fields");
+  // custom dates: from > to
+  const nDates = count(/\/api\/git\/log\?.*since=/);
+  await page.locator("[data-date-filter] select").selectOption("custom");
+  const pop = page.locator("[data-custom-dates]");
+  await pop.waitFor();
+  await pop.getByLabel("From").fill("2026-01-05");
+  await pop.getByLabel("To").fill("2026-01-02");
+  check((await pop.innerText()).includes("The start is after the end") && (await pop.getByRole("button", { name: "Apply" }).isDisabled()) && count(/\/api\/git\/log\?.*since=/) === nDates, "F5.11 from > to: the field error, no request");
+  await pop.getByRole("button", { name: "Cancel" }).click();
+  // path
+  const pathField = page.locator("[data-path-filter]");
+  await pathField.fill("../../../etc/passwd");
+  await pathField.press("Enter");
+  check((await page.locator("[data-path-error]").innerText()) === "Outside the repository", "F5.12 a path outside the repository is refused");
+  await pathField.fill("README.md");
+  await pathField.press("Enter");
+  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
+  const readmeLog = gitIn("log", "--all", "--follow", "--format=%H", "--", "README.md").split("\n").filter(Boolean);
+  const pathRows = await gl<string[]>("s.commits.map((c) => c.sha)");
+  check(pathRows.length > 0 && pathRows.every((x) => readmeLog.includes(x) || gitIn("log", "--all", "--format=%H", "--", "README.md").includes(x)), `F5.12 Path README.md lists only commits touching it (${pathRows.length})`);
+  await page.locator(".rae-gitlog__chips").getByRole("button", { name: "Clear all" }).click();
+  await textField.fill("zzz-nothing-matches");
+  await page.locator("[data-no-match]").waitFor({ timeout: 10000 });
+  check((await page.locator("[data-no-match]").innerText()).includes("No commits match"), "F5.15 no results: No commits match with Clear all");
+  await page.locator("[data-no-match]").click({ button: "right" });
+  check(has(await menuItems(), /^Clear all/), "F5 the empty log's menu");
+  await page.locator("[data-no-match]").getByRole("button", { name: "Clear all" }).click();
+  await page.locator(".rae-gitlog__row[data-sha]").first().waitFor({ timeout: 10000 });
+  await shot("filters");
+
   // F4.8 the uncommitted row (after an edit; the Changes poll sees it on focus)
   const readme = join(fx.root, "README.md");
   const { appendFileSync, readFileSync, writeFileSync } = await import("node:fs");

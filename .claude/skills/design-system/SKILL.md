@@ -58,7 +58,7 @@ src/tokens.ts         tokenVar(token) → CSS variable of any colour token
 3. Icon-only buttons go through `ActionIconButton` (`label` = aria-label + tooltip).
 4. Export the component and its props type from `src/index.ts`.
 5. New icon: add an aliased export to `icons.ts` (`Foo as IconFoo`). Apps never import lucide directly.
-6. Anything the user can point at gets a right-click menu (`ContextMenu`, pass `container` inside a dialog); a component that takes clicks takes `onContextMenu` too. See the standing rule in CLAUDE.md.
+6. Anything the user can point at gets a right-click menu (`ContextMenu`, pass `container` inside a dialog); a component that takes clicks takes `onContextMenu` too. See the standing rule in CLAUDE.md. When a `ContextMenu` closes and leaves focus on nothing (Escape, an entry that opens nothing), focus goes back to where it was at the right-click / ⇧F10 (recorded in the capture phase), so the keyboard carries on from that row; an entry that opens a dialog or another menu keeps its focus.
 7. Run `tsc -p packages/design-system --noEmit`, then `tsc -p packages/viewer --noEmit` and `bun run lint`.
 
 ## Performance rule

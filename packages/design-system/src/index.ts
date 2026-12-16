@@ -32,6 +32,7 @@ export {
   type IssueColorKey,
   issueDefaults,
   OPTIONAL_COLOR_KEYS,
+  GRAPH_LANE_KEYS,
   type OptionalColorKey,
   optionalDefaults,
   issueTokens,

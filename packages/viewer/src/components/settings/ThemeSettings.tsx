@@ -364,7 +364,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
       </Flex>
       <Flex gap="6" align="flex-start" wrap="wrap">
         <Box flex="1 1 250px" minW="0">
-          {(["Interface", "Code", "Changes", "Issue trackers"] as const).map((group) => (
+          {(["Interface", "Code", "Changes", "Git log", "Issue trackers"] as const).map((group) => (
             <Box key={group} mt="2">
               <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
                 {group}
@@ -372,6 +372,11 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
               {group === "Issue trackers" && (
                 <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
                   Jira, Linear and other plugin ticket views. Unset colours keep the default look.
+                </Text>
+              )}
+              {group === "Git log" && (
+                <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
+                  The Git panel's commit-graph lanes. Unset colours keep the default look; any colour is kept readable on the background.
                 </Text>
               )}
               {group === "Changes" && (

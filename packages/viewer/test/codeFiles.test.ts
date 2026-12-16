@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { insideProject, projectFile, quickOpenFiles } from "../src/lib/codeFiles.ts";
+import { insideProject, projectFile, quickOpenFiles, quickOpenMarks } from "../src/lib/codeFiles.ts";
 
 describe("projectFile: the Code view's tabs are files inside the project, relative", () => {
   const root = "/work/app";
@@ -52,5 +52,18 @@ describe("quickOpenFiles: quick open's file rows", () => {
   test("with a query: matching project files, then matching not-imported files, each once", () => {
     expect(quickOpenFiles(files, ["app/notes.gql"], extra, "notes")).toEqual([{ file: "app/notes.gql", note: "not imported" }]);
     expect(quickOpenFiles(files, ["app/notes.gql"], extra, "page")).toEqual([{ file: "app/page.tsx" }]);
+  });
+});
+
+describe("quickOpenMarks: the letters ⌘P bolds in a file's name or its dimmed folder path", () => {
+  test("a match in the name bolds only the name", () => {
+    expect(quickOpenMarks("src/app/page.tsx", "pag")).toEqual({ name: [0, 1, 2], dir: [] });
+  });
+  test("a match spread over the path bolds folder letters and name letters, each counted from its own start", () => {
+    // "s" + "a" in src/app, then "x" in page.tsx (the name alone has no "s…a…x")
+    expect(quickOpenMarks("src/app/page.tsx", "sax")).toEqual({ name: [7], dir: [0, 4] });
+  });
+  test("no query, no marks", () => {
+    expect(quickOpenMarks("src/app/page.tsx", "  ")).toEqual({ name: [], dir: [] });
   });
 });

@@ -456,7 +456,7 @@ describe("test colours (Tests & coverage)", () => {
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
     expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Issue trackers", "Tests & coverage"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.TEST_COLOR_KEYS]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");
@@ -465,6 +465,10 @@ describe("test colours (Tests & coverage)", () => {
       ["testFailed", "Failed"],
       ["testSkipped", "Skipped & todo"],
       ["testRunning", "Running"],
+      ["coverageCovered", "Covered"],
+      ["coverageMissed", "Not covered"],
+      ["coveragePartial", "Partly covered (stripe)"],
+      ["coverageNone", "Not measured"],
     ]);
     for (const k of themes.TEST_COLOR_KEYS) expect(themes.isOptionalColorKey(k)).toBe(true);
     expect(themes.isOptionalColorKey("background")).toBe(false);

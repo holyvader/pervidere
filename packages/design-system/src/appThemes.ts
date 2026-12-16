@@ -13,7 +13,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch } from "./color.ts";
-import { DIFF_TONES, type Oklch } from "./statusTones.ts";
+import { COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, type Oklch } from "./statusTones.ts";
 
 const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
 
@@ -77,6 +77,14 @@ export interface ThemeColors {
   testSkipped?: string;
   /** Running: the spinner and the paused mark. */
   testRunning?: string;
+  /** Coverage lens: code that ran (strips, tints, ● glyphs, chips). */
+  coverageCovered?: string;
+  /** Coverage lens: code that never ran (the loud one: strips, tints, ○ glyphs, underlines). */
+  coverageMissed?: string;
+  /** Coverage lens: the second stripe of "partly covered" (◐), beside the covered one. */
+  coveragePartial?: string;
+  /** Coverage lens: not measured, or changed since the run (grey strips and dots). */
+  coverageNone?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
@@ -89,8 +97,12 @@ export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
 export const TEST_COLOR_KEYS = ["testPassed", "testFailed", "testSkipped", "testRunning"] as const satisfies readonly (keyof ThemeColors)[];
 export type TestColorKey = (typeof TEST_COLOR_KEYS)[number];
 
-/** Every optional seed: the issue trackers', the Changes group's and the tests' (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...TEST_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+/** The optional seeds for the coverage lens (design D16), in the same group as the tests'. */
+export const COVERAGE_COLOR_KEYS = ["coverageCovered", "coverageMissed", "coveragePartial", "coverageNone"] as const satisfies readonly (keyof ThemeColors)[];
+export type CoverageColorKey = (typeof COVERAGE_COLOR_KEYS)[number];
+
+/** Every optional seed: the issue trackers', the Changes group's, the tests' and coverage's (a theme without one keeps that part's default look). */
+export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
@@ -127,7 +139,10 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "testFailed", label: "Failed", group: "Tests & coverage" },
   { key: "testSkipped", label: "Skipped & todo", group: "Tests & coverage" },
   { key: "testRunning", label: "Running", group: "Tests & coverage" },
-  // stage 2: Covered, Not covered, Partly covered, No coverage data (coverage* seeds)
+  { key: "coverageCovered", label: "Covered", group: "Tests & coverage" },
+  { key: "coverageMissed", label: "Not covered", group: "Tests & coverage" },
+  { key: "coveragePartial", label: "Partly covered (stripe)", group: "Tests & coverage" },
+  { key: "coverageNone", label: "Not measured", group: "Tests & coverage" },
 ];
 
 /**
@@ -220,9 +235,66 @@ export function testTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<str
   return out;
 }
 
+/** The high-contrast built-ins have their own coverage triples (design D1); every other theme its mode's. */
+const HIGH_CONTRAST: Record<string, keyof typeof COVERAGE_TONES> = { ink: "inkLight", black: "inkDark" };
+export function coverageTones(theme: Pick<AppTheme, "mode"> & { id?: string }): CoverageTones {
+  return COVERAGE_TONES[(theme.id && HIGH_CONTRAST[theme.id]) || theme.mode];
+}
+
+/**
+ * What a coverage seed looks like when a theme doesn't set it (design D1 per built-in theme): the
+ * teal and magenta solids, magenta as partly's stripe, the muted import grey for not measured.
+ */
+export function coverageDefaults(theme: Pick<AppTheme, "mode"> & { id?: string }): Record<CoverageColorKey, string> {
+  const t = coverageTones(theme);
+  return {
+    coverageCovered: hexOf(t.covered.solid),
+    coverageMissed: hexOf(t.missed.solid),
+    coveragePartial: hexOf(t.missed.solid),
+    coverageNone: COVERAGE_NONE[theme.mode === "dark" ? 1 : 0],
+  };
+}
+
+/**
+ * The coverage tokens a theme sets (theme.ts holds the light / dark defaults): the high-contrast
+ * built-ins write their own triples; a seed writes `solid` as is, `subtle` a tint of it on the panel
+ * and `fg` moved until it reads on that tint (≥ 4.5 : 1).
+ */
+export function coverageTokens(theme: Pick<AppTheme, "mode" | "colors"> & { id?: string }): Record<string, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const out: Record<string, string> = {};
+  if (theme.id && HIGH_CONTRAST[theme.id]) {
+    const t = coverageTones(theme);
+    for (const st of ["covered", "missed"] as const) for (const part of ["solid", "subtle", "fg"] as const) out[`coverage.${st}.${part}`] = hexOf(t[st][part]);
+    out["coverage.partial.solid"] = hexOf(t.missed.solid);
+    out["coverage.partial.subtle"] = hexOf(t.missed.subtle);
+  }
+  const tint = (seed: string) => mix(c.background, seed, dark ? 0.24 : 0.14);
+  for (const [key, st] of [["coverageCovered", "covered"], ["coverageMissed", "missed"]] as const) {
+    const seed = c[key];
+    if (!seed) continue;
+    const subtle = tint(seed);
+    out[`coverage.${st}.solid`] = seed;
+    out[`coverage.${st}.subtle`] = subtle;
+    out[`coverage.${st}.fg`] = ensureContrast(ensureContrast(seed, subtle, 4.5, c.text), c.background, 4.5, c.text);
+    // partly keeps following "not covered" unless it has its own seed
+    if (st === "missed" && !c.coveragePartial) {
+      out["coverage.partial.solid"] = seed;
+      out["coverage.partial.subtle"] = subtle;
+    }
+  }
+  if (c.coveragePartial) {
+    out["coverage.partial.solid"] = c.coveragePartial;
+    out["coverage.partial.subtle"] = tint(c.coveragePartial);
+  }
+  if (c.coverageNone) out["coverage.none.solid"] = c.coverageNone;
+  return out;
+}
+
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
-export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact">): Record<OptionalColorKey, string> {
-  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...testDefaults(theme) };
+export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
+  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...testDefaults(theme), ...coverageDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -372,7 +444,7 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */

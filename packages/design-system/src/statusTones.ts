@@ -11,3 +11,23 @@ export const DIFF_TONES = {
   changed: { subtle: [[0.96, 0.05, 85], [0.32, 0.06, 80]], fg: [[0.5, 0.12, 70], [0.86, 0.12, 85]] },
   removed: { subtle: [[0.95, 0.03, 25], [0.3, 0.06, 25]], fg: [[0.5, 0.17, 25], [0.82, 0.12, 25]] },
 } as const satisfies Record<string, { subtle: TonePair; fg: TonePair }>;
+
+/**
+ * Coverage colours (design D1): teal for code that ran, magenta for code that never ran, apart in
+ * lightness as well as hue so they stay apart for every colour-vision type. Light themes, dark themes,
+ * and the two high-contrast themes (pure white / black grounds) have their own triples. theme.ts
+ * writes `coverage.*` from the light / dark ones; appThemes.ts `coverageDefaults` gives them as the
+ * editor's default seeds and `coverageTokens` writes the high-contrast ones.
+ */
+export interface CoverageTones {
+  covered: { solid: Oklch; subtle: Oklch; fg: Oklch };
+  missed: { solid: Oklch; subtle: Oklch; fg: Oklch };
+}
+export const COVERAGE_TONES: Record<"light" | "dark" | "inkLight" | "inkDark", CoverageTones> = {
+  light: { covered: { solid: [0.56, 0.1, 185], subtle: [0.955, 0.035, 185], fg: [0.42, 0.085, 185] }, missed: { solid: [0.44, 0.19, 340], subtle: [0.925, 0.05, 340], fg: [0.44, 0.19, 340] } },
+  dark: { covered: { solid: [0.82, 0.11, 185], subtle: [0.31, 0.05, 185], fg: [0.87, 0.09, 185] }, missed: { solid: [0.66, 0.19, 340], subtle: [0.29, 0.08, 340], fg: [0.84, 0.12, 340] } },
+  inkLight: { covered: { solid: [0.5, 0.1, 185], subtle: [0.93, 0.05, 185], fg: [0.36, 0.08, 185] }, missed: { solid: [0.36, 0.18, 340], subtle: [0.91, 0.06, 340], fg: [0.38, 0.17, 340] } },
+  inkDark: { covered: { solid: [0.86, 0.12, 185], subtle: [0.27, 0.06, 185], fg: [0.92, 0.08, 185] }, missed: { solid: [0.72, 0.2, 340], subtle: [0.25, 0.09, 340], fg: [0.9, 0.1, 340] } },
+};
+/** Not measured / stale: the muted import grey (relation.importsMuted), light then dark. */
+export const COVERAGE_NONE = ["#8a877f", "#6e727a"] as const;

@@ -14,6 +14,7 @@
  * Blue (hue 262) stays the selection's in every palette.
  */
 import { useSyncExternalStore } from "react";
+import { COVERAGE_TONES } from "./statusTones.ts";
 
 const ok = (l: number, c: number, h: number, a?: number) => `oklch(${l} ${c} ${h}${a != null ? ` / ${a}` : ""})`;
 
@@ -141,6 +142,9 @@ const graphite: PaletteSpec = {
   diff: { added: DIFF.added, changed: DIFF.changed, removed: [DIFF.removed[0], ok(0.72, 0.17, 25)] },
 };
 
+/** "Not covered" on Graphite's slate cards (the mode's magenta is under 3 : 1 there). */
+const GRAPHITE_MISSED = [0.71, 0.19, 340] as const;
+
 /** Graphite's cards, by mode: their fill, outline and everything drawn on them. */
 const GRAPHITE_CARDS = (side: 0 | 1): Record<string, string> => {
   const light = side === 0;
@@ -187,8 +191,27 @@ const GRAPHITE_CARDS = (side: 0 | 1): Record<string, string> => {
       [cssVar("diff.changed.fg")]: ok(0.86, 0.12, 85),
       [cssVar("diff.removed.fg")]: ok(0.82, 0.12, 25),
     });
+    // the coverage lens on a dark card: the dark-mode values (review A39)
+    const d = COVERAGE_TONES.dark;
+    for (const st of ["covered", "missed"] as const) for (const part of ["solid", "subtle", "fg"] as const) out[cssVar(`coverage.${st}.${part}`)] = ok(...d[st][part]);
+    out[cssVar("coverage.partial.subtle")] = ok(...d.missed.subtle);
   }
+  // slate cards: "not covered" a step lighter, so its strip and glyph keep 3 : 1 on them
+  out[cssVar("coverage.missed.solid")] = ok(...GRAPHITE_MISSED);
+  out[cssVar("coverage.partial.solid")] = ok(...GRAPHITE_MISSED);
   return out;
+};
+
+/**
+ * What each palette paints under a card's marks, by mode (0 light, 1 dark): the canvas and the
+ * card's fill (Graphite's cards their own), and whether a light-mode card takes the dark-mode marks.
+ * For the colour tests (coverageTokens.test.ts).
+ */
+export const PALETTE_SURFACES: Record<DiagramPaletteId, { canvas: Pair; card: Pair; darkCardsInLight: boolean; cardMissed?: readonly [number, number, number] }> = {
+  paper: { canvas: paper.canvas, card: paper.card, darkCardsInLight: false },
+  tinted: { canvas: tinted.canvas, card: tinted.card, darkCardsInLight: false },
+  ink: { canvas: ink.canvas, card: ink.card, darkCardsInLight: false },
+  graphite: { canvas: graphite.canvas, card: ["#323943", "#3A414C"], darkCardsInLight: true, cardMissed: GRAPHITE_MISSED },
 };
 
 export type DiagramPaletteId = "paper" | "tinted" | "ink" | "graphite";

@@ -191,6 +191,7 @@ the head's snapshot with `snapshot.diff` (`SnapshotDiff` in schema).
   desktop server and the Vite dev plugin; `parseDiffRequest` checks a scan body's `diff` (refs never
   start with `-`: the dev plugin passes them to the CLI as `--base=<ref>`). Types: `GitOverview`,
   `GitRepo`, `GitBranch`, `GitRequest` in @rae/schema.
+- **The Git panel's API** (`gitLog.ts`, one router `gitLogRequest` for both servers): `GET /api/git/refs`, `/log` (paged, `fp` fingerprint → `stale`), `/commit`, `/resolve`, `/locate`, `/branch-flow`, `/commit-requests` (`gh` / `glab` via hostCli). Every command runs under `readOnlyGit`, as arrays, user values only inside one `--key=value` argument or after `--` as **literal pathspecs** (`GIT_LITERAL_PATHSPECS=1`); everything is validated before a process starts. Its writes (`gitWrite.ts`, router `gitWriteRequest`): `GET /api/git/switch-check?path&branch|sha` (read only: files that differ, dirty files, files on disk git doesn't track that the target does — git overwrites ignored ones silently), `POST /api/git/branch-at {path, name, sha, switch?}` (`git branch --no-track`) and `POST /api/git/switch {path, branch}` (`git switch --no-guess`, only with a clean tree and nothing in the way); guards shared with `gitBranch.ts` (`repoFor`, `operationIn`; busy while Claude works anywhere in the repository, a scan runs or a thread is being finished), never to a `rae/…` branch, `NOHOOKS`, the clobber check also counts an untracked file where the target needs a folder (any parent of a path); **one write at a time per repository**: `repoLock.ts` `withRepoLock(repo, fn)` wraps guards + write of branch-at / switch, the plugin's Create branch, Update project (pull), the reverts, a thread's Apply and a parallel step's merge, so add any new working-tree write inside it. `/log` with `follow` reads from the top and slices (git's `--follow` breaks with `--skip`); a gone filter ref answers `code: "bad_ref", ref`. `/resolve` also takes HEAD / `name~N` / `name^`. names via `isBranchName` + `branchNameProblem` (@rae/schema/plugins). Test harness: `test/gitFixture.ts` (deterministic repo, `bun packages/scanner/test/gitFixture.ts <dir>`), `fakeHost.ts` (`RAE_FAKE_HOST=1` + `RAE_FAKE_HOST_FILE`: fake gh / glab with modes ok / missing / unauthed / offline / timeout), `RAE_FAKE_NO_GIT=1`.
 - Finding git (`gitPath`): `RAE_GIT`, Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`), PATH, then
   `/usr/bin/git` — on macOS only when the Command Line Tools / Xcode are installed (else that shim
   pops up their installer). Missing → `GIT_MISSING` (what to install), shown in the scan dialog; the
@@ -206,7 +207,9 @@ the head's snapshot with `snapshot.diff` (`SnapshotDiff` in schema).
   --output json`); commits are still fetched with git. Found like git (`RAE_GH` / `RAE_GLAB`, Homebrew,
   PATH); `toolStatus` = installed + `auth status --hostname <host>` (cached 60s; `refreshTools()`).
   `gitRequests(path, source)`: `auto` (default) = the host's CLI (github → gh, gitlab → glab, other hosts:
-  whichever is logged in) when installed and logged in, else git with `fallback` saying why; `git`;
+  whichever is logged in) when installed and logged in, else git with `fallback` saying why — Auto's git
+  listing only for a GitHub / GitLab origin (another host: no requests, `fallback` "No GitHub or GitLab
+  remote", spec F9.6); `git`;
   or an explicit CLI (errors reported, no fallback). `GET /api/git/tools`, `/api/git/requests?source=`.
   The host comes from `remote.origin.url` as configured (not `insteadOf`-rewritten). The request's
   title / author / link travel as `diff.requestInfo` (cleaned by `parseDiffRequest`; links must pass

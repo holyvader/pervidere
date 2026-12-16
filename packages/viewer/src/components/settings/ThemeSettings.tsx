@@ -202,6 +202,7 @@ function CoverageSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent
 /** What each optional group is for, under its title in the editor. */
 const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
+  "Git log": "The Git panel's commit-graph lanes. Unset colours keep the default look; any colour is kept readable on the background.",
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
   "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item and the coverage lens (covered, not covered, partly covered, not measured). Unset colours keep the default look.",
 };

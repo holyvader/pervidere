@@ -2,7 +2,7 @@ import type { GitStatusFile, GraphNode } from "@rae/schema";
 import { create } from "zustand";
 import { fetchGitStatus, fetchSource } from "./api.ts";
 import { type ElementDelta, elementDelta } from "./baseDelta.ts";
-import { type ElementChange, changedDeclarations, changedLines } from "./changedElements.ts";
+import { type ElementChange, changedDeclarations, changedLines, declaredFiles, eachAtMost, READS_AT_ONCE } from "./changedElements.ts";
 import { isComparison } from "./diff.ts";
 import { openDiff, setAgainst, useGitStatus } from "./gitStatus.ts";
 import { openAllChanges } from "./compareDialog.ts";
@@ -117,11 +117,16 @@ export async function refreshBaseCompare(): Promise<void> {
       const key = [dir, sha, Object.keys(snap.nodes).length, snap.createdAt, ...status.files.map((f) => `${f.path}:${f.status}:${f.additions}:${f.deletions}`)].join("|");
       if (key === lastKey) continue;
       const texts = new Map<string, FileText>();
-      await Promise.all(
-        status.files.map(async (f) => {
+      // only files an element can be marked in, a few at a time: a branch can change thousands of
+      // files, and one request each at once runs the browser out of sockets
+      const declared = declaredFiles(snap);
+      await eachAtMost(
+        status.files.filter((f) => declared.has(f.path)),
+        READS_AT_ONCE,
+        async (f) => {
           const t = await readFile(dir, sha, f).catch(() => undefined);
           if (t) texts.set(f.path, t);
-        }),
+        },
       );
       if (projectDir() !== dir) {
         again = true;

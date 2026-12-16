@@ -7,6 +7,7 @@ import { handoffProblem } from "./agentLoops.ts";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, gitPath } from "./git.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
+import { withRepoLock } from "./repoLock.ts";
 import { APPLY, applyConflicts, captureTree, findThread, hash20, HttpError, isFinishing, isWorkingTree, isInside, isThreadBranch, MARKER_NAME, type Marker, newId, NOHOOKS, noSymlinks, patchBetween, readMarker, real, relInside, removeTree, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx } from "./threads.ts";
 
 export type { ForkLane, ForkRecord };
@@ -478,18 +479,21 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
         mkdirSync(ctx.dataDir, { recursive: true });
         writeFileSync(patch, await patchBetween(f.repo, H, acc));
         try {
-          try {
-            await git(f.repo, [...APPLY, "--check", patch]);
-          } catch (e) {
-            // A7: the host as it is now; unchanged means the patch itself can't land (an ignored file a step created…)
-            const now = await worktreeCommit(f.repo, "check", { parent: f.base });
-            if ((await rev(f.repo, `${now}^{tree}`)) === (await rev(f.repo, `${H}^{tree}`))) {
-              const conflicts = applyConflicts((e as Error).message);
-              throw new HttpError(409, `These files couldn't be applied: ${conflicts.join(", ") || "see the steps"}`, { conflicts });
+          // one write at a time in the checkout: never in the middle of the Git panel's switch (code review S7)
+          await withRepoLock(f.repo, async () => {
+            try {
+              await git(f.repo, [...APPLY, "--check", patch]);
+            } catch (e) {
+              // A7: the host as it is now; unchanged means the patch itself can't land (an ignored file a step created…)
+              const now = await worktreeCommit(f.repo, "check", { parent: f.base });
+              if ((await rev(f.repo, `${now}^{tree}`)) === (await rev(f.repo, `${H}^{tree}`))) {
+                const conflicts = applyConflicts((e as Error).message);
+                throw new HttpError(409, `These files couldn't be applied: ${conflicts.join(", ") || "see the steps"}`, { conflicts });
+              }
+              throw new HttpError(409, "The project changed while merging: try again");
             }
-            throw new HttpError(409, "The project changed while merging: try again");
-          }
-          await git(f.repo, [...APPLY, patch]);
+            await git(f.repo, [...APPLY, patch]);
+          });
         } finally {
           rmSync(patch, { force: true });
         }

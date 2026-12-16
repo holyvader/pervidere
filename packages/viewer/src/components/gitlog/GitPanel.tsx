@@ -1,0 +1,336 @@
+import { ActionIconButton, Alert, Button, EmptyState, PANEL_STRIP, TagChip, Tooltip } from "@rae/design-system";
+import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { checkoutMoved, remoteLabel } from "../../lib/branches.ts";
+import { cancelRefresh, clearFilters, fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
+import { filterChips, shortSha } from "../../lib/gitLogModel.ts";
+import { useGitStatus } from "../../lib/gitStatus.ts";
+import { isMaximized, setMaximized, usePanel } from "../../lib/panel.ts";
+import { openMenu } from "../menus/menuHost.ts";
+import { BranchesPane } from "./BranchesPane.tsx";
+import { CommitPane } from "./CommitPane.tsx";
+import { clearAndGo, errorStateMenu, headerMenu, hostChipMenu, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
+import { LogTable } from "./LogTable.tsx";
+import { LogFilters } from "./LogFilters.tsx";
+import { GitWriteDialogs } from "./GitWriteDialogs.tsx";
+import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
+import { BRANCHES_DEFAULT_W, COMMIT_DEFAULT_W, fitPanes, GIT_LOG_KEYS, hostChip, paneLayout, SIDE_MIN_W, usePanelDir } from "./gitLogView.ts";
+import { usePersistentState } from "../../lib/settings.ts";
+import { StatusKeys, StatusSlot } from "../StatusBar.tsx";
+import "./gitlog.css";
+
+/*
+ * The Git panel (spec F3): the bottom panel's Git tab — a header strip (the repository, the host's
+ * CLI, the quiet status, Refresh, Fetch), then Branches · Log · Commit. It shows the home project's
+ * repository even while a comparison is open (F3.8). Refreshes follow the calm budget
+ * (lib/gitLog.ts): the tab becoming visible, window focus, a checkout moved under the status poll,
+ * Fetch, the Refresh button; nothing while the tab is hidden (the panel isn't mounted then).
+ */
+
+export function GitPanel() {
+  const { dir, away } = usePanelDir();
+  const phase = useGitLog((s) => s.phase);
+  const error = useGitLog((s) => s.error);
+  const root = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState(false);
+
+  // the panel shown (mounted) for a folder: its repository, or a refresh of the one already read
+  useEffect(() => {
+    openGitLog(dir);
+  }, [dir]);
+  // window focus (debounced), the tab coming back, a checkout made elsewhere (the status poll)
+  useEffect(() => {
+    const onFocus = () => requestRefresh("focus");
+    const onVisible = () => document.visibilityState === "visible" && requestRefresh("visible");
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    let last = useGitStatus.getState().status?.repo;
+    const off = useGitStatus.subscribe((s) => {
+      const repo = s.dir === useGitLog.getState().dir ? s.status?.repo : undefined;
+      if (repo && last && checkoutMoved(last, repo)) requestRefresh("moved");
+      if (repo) last = repo;
+    });
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+      off();
+      // the tab hidden: a throttled refresh still waiting doesn't run (F3.11, code review N10)
+      cancelRefresh();
+    };
+  }, []);
+
+  // the safe writes (F11): offered only for the home project, never while a comparison is shown (F11.12)
+  useEffect(() => {
+    if (away) return;
+    panelHooks.newBranch = askNewBranch;
+    panelHooks.switchTo = askSwitch;
+    return () => {
+      panelHooks.newBranch = undefined;
+      panelHooks.switchTo = undefined;
+    };
+  }, [away]);
+  useEffect(() => () => void (useGitWrite.getState().ask && closeGitWrite()), []);
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    markUserInput();
+    const t = e.target as HTMLElement;
+    // a dialog the panel opened (a portal: React still bubbles its keys here) keeps its own keys
+    if (!root.current?.contains(t)) return;
+    const inField = !!t.closest("input, textarea, select, [contenteditable=true]");
+    // ⌘F and / focus Go to, before the Code view's search or the window's Find (A14)
+    if (((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") || (e.key === "/" && !inField && !e.metaKey && !e.ctrlKey)) {
+      const go = root.current?.querySelector<HTMLInputElement>("[data-goto] input");
+      if (go) {
+        e.preventDefault();
+        e.stopPropagation();
+        go.focus();
+        go.select();
+      }
+      return;
+    }
+    if (e.key === "Escape" && !e.defaultPrevented) {
+      if (t.closest("[role=menu], [role=dialog], [role=listbox]")) return;
+      e.stopPropagation();
+      if (inField) return void root.current?.querySelector<HTMLElement>(".rae-gitlog__grid")?.focus();
+      // Esc restores Maximize; docked, focus goes back to the view (it never closes the panel, D12)
+      if (isMaximized()) return setMaximized(false);
+      t.blur();
+      document.querySelector<HTMLElement>(".rae-codev .cm-content, .react-flow")?.focus();
+    }
+  };
+
+  return (
+    <div
+      ref={root}
+      className="rae-gitlog"
+      role="region"
+      aria-label="Git"
+      data-own-keys=""
+      onKeyDown={onKey}
+      onPointerDown={markUserInput}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
+      // whatever no place inside took: the panel's own menu (never the browser's)
+      onContextMenu={(e) => openMenu(e, headerMenu())}
+    >
+      <Header away={away} />
+      {phase === "idle" || phase === "loading" ? (
+        <Skeleton />
+      ) : phase === "norepo" ? (
+        <State title="No git repository" text="This folder isn't in a git repository: there is no history to show." action="Refresh" />
+      ) : phase === "nogit" ? (
+        <State title="Git isn't installed" text={error ?? "Git isn't installed."} action="Check again" />
+      ) : phase === "nocommit" ? (
+        <State title="No commits yet" text="This repository has no commits. Its history shows here after the first one." action="Refresh" />
+      ) : phase === "unreachable" ? (
+        <State title="Can't reach the app's server" text="The Git panel needs it to read the history." action="Retry" />
+      ) : phase === "error" ? (
+        <ErrorState error={error ?? "unknown error"} />
+      ) : (
+        <Panes />
+      )}
+      <GitWriteDialogs />
+      {focused && (
+        <StatusSlot side="right">
+          <StatusKeys title="Git log keys" shortcuts={GIT_LOG_KEYS} />
+        </StatusSlot>
+      )}
+    </div>
+  );
+}
+
+/** The history couldn't be read: Retry, and Clear filters when a filter is on (it may be what fails, code review B3). */
+function ErrorState({ error }: { error: string }) {
+  const filtered = useGitLog((s) => filterChips(s.filters).length > 0);
+  return (
+    <div
+      className="rae-gitlog__alert"
+      data-state="error"
+      tabIndex={0}
+      data-menu=""
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        openMenu(e, errorStateMenu(error));
+      }}
+    >
+      <Alert status="error" title={`Couldn't read the history: ${error}`}>
+        <Button size="xs" variant="outline" mt="2" onClick={() => void refresh("button")}>
+          Retry
+        </Button>
+        {filtered && (
+          <Button size="xs" variant="outline" mt="2" ml="2" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </Alert>
+    </div>
+  );
+}
+
+function State({ title, text, action }: { title: string; text: string; action: string }) {
+  return (
+    <div className="rae-gitlog__state" data-state={title}>
+      <EmptyState icon={<IconGitGraph />} title={title} description={text}>
+        <Button size="xs" variant="outline" onClick={() => void refresh("button")}>
+          {action}
+        </Button>
+      </EmptyState>
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="rae-gitlog__skel" aria-busy="true">
+      <span className="rae-gitlog__live" role="status" aria-live="polite">
+        Loading the history…
+      </span>
+      {Array.from({ length: 12 }, (_, i) => (
+        <div key={i}>
+          <span style={{ width: 10, height: 10, borderRadius: 5 }} />
+          <span style={{ width: `${30 + ((i * 37) % 45)}%` }} />
+          <span style={{ width: 80, marginLeft: "auto" }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── header strip ────────────────────────────────────────────────────────────────────────────────
+
+function Header({ away }: { away: boolean }) {
+  const refs = useGitLog((s) => s.refs);
+  const tools = useGitLog((s) => s.tools);
+  const requests = useGitLog((s) => s.requests);
+  const status = useGitLog((s) => s.status);
+  const dir = useGitLog((s) => s.dir);
+  const repo = refs?.repo;
+  const label = repo?.remote ? remoteLabel(repo.remote.url) : (repo?.root ?? dir ?? "").split("/").filter(Boolean).pop();
+  const chip = hostChip(refs, tools, requests);
+  const fetching = status?.text === "Fetching…";
+  return (
+    <div className="rae-gitlog__head" tabIndex={0} data-menu="" aria-label="Git panel header" onContextMenu={(e) => openMenu(e, headerMenu())}>
+      <span className="rae-gitlog__repo" title={repo?.root ?? dir}>
+        <IconGitGraph size={13} />
+        {label}
+      </span>
+      {away && <span className="rae-gitlog__note">· your project's history (a comparison is open)</span>}
+      {chip && (
+        <Tooltip content={chip.tip}>
+          <span data-host-chip="" onContextMenu={(e) => openMenu(e, hostChipMenu(chip.ok ? undefined : chip.tip))}>
+            <TagChip color={chip.ok ? "diff.added.solid" : "fg.subtle"}>{chip.label}</TagChip>
+          </span>
+        </Tooltip>
+      )}
+      {tools?.fake && (
+        <Tooltip content={TEST_DATA_TEXT}>
+          <span data-test-chip="" onContextMenu={(e) => openMenu(e, testChipMenu())}>
+            <TagChip color="diff.changed.solid">Test data</TagChip>
+          </span>
+        </Tooltip>
+      )}
+      <span className="rae-gitlog__status" data-tone={status?.tone} role="status" aria-live="polite">
+        {status && (
+          <>
+            {status.text}
+            {status.retry && (
+              <button type="button" className="rae-gitlog__textbtn" onClick={() => void (status.retry === "fetch" ? fetchRepo() : refresh("button"))}>
+                Retry
+              </button>
+            )}
+            {status.tone === "error" && <ActionIconButton label="Dismiss" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => useGitLog.setState({ status: undefined })} />}
+          </>
+        )}
+      </span>
+      {!status && <span className="rae-gitlog__spacer" />}
+      <ActionIconButton label="Refresh" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void refresh("button")} />
+      <ActionIconButton label={repo?.remote ? "Fetch" : "Fetch (no remote)"} icon={<IconDownload />} size="2xs" color="fg.subtle" disabled={!repo?.remote || fetching} onClick={() => void fetchRepo()} />
+    </div>
+  );
+}
+
+// ── panes ───────────────────────────────────────────────────────────────────────────────────────
+
+function Panes() {
+  const body = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 1200, height: 800 });
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ width: Math.round(e!.contentRect.width), height: Math.round(e!.contentRect.height) }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const { width } = size;
+  // D3 by width and height (test report M2): a short docked panel folds the Commit pane, never stacks it
+  const { layout, short } = paneLayout(size.width, size.height);
+  const stacked = layout === "stacked";
+  const folded = layout === "folded";
+  // the panes' widths and open states live here, so they give way to each other (fitPanes)
+  const [branchesW, setBranchesW] = usePersistentState("rae.gitLog.branchesWidth", BRANCHES_DEFAULT_W);
+  const [branchesSetting, setBranchesOpen] = usePersistentState<boolean | null>("rae.gitLog.branchesOpen", null);
+  const forced = width < SIDE_MIN_W;
+  const branchesOpen = forced ? false : (branchesSetting ?? width >= 1100);
+  const [commitW, setCommitW] = usePersistentState("rae.gitLog.detailsWidth", COMMIT_DEFAULT_W);
+  const [commitSetting, setCommitSetting] = usePersistentState("rae.gitLog.detailsOpen", true);
+  // folded (a short, narrow panel: D3, test report M2): the strip until opened, for the session only
+  const [fold, setFold] = useState({ folded, open: false });
+  // folded again later: the strip again (derived from the layout while rendering, not in an effect)
+  if (fold.folded !== folded) setFold({ folded, open: false });
+  const commitOpen = folded ? fold.open : commitSetting;
+  const setCommitOpen = folded ? (o: boolean) => setFold({ folded: true, open: o }) : setCommitSetting;
+  const fit = fitPanes(width, { open: branchesOpen, width: branchesW }, { open: commitOpen, width: commitW, beside: !stacked }, PANEL_STRIP);
+  useEffect(() => {
+    panelHooks.focusDetails = () => body.current?.querySelector<HTMLElement>(".rae-gitlog__details")?.focus();
+    return () => void (panelHooks.focusDetails = undefined);
+  }, []);
+  usePanel((s) => s.maximized);
+  return (
+    <div ref={body} className="rae-gitlog__body" data-stacked={stacked || undefined} data-layout={layout} data-short={short || undefined}>
+      <BranchesPane width={fit.branches} max={fit.branchesMax} setW={setBranchesW} open={branchesOpen} forced={forced} setOpenSetting={setBranchesOpen} />
+      <div className="rae-gitlog__mid">
+        <div className="rae-gitlog__log">
+          <LogFilters />
+          <LargeRepoHint />
+          <NoticeRow />
+          <LogTable />
+        </div>
+        <CommitPane stacked={stacked} width={fit.commit} max={fit.commitMax} setW={setCommitW} open={commitOpen} setOpen={setCommitOpen} />
+      </div>
+    </div>
+  );
+}
+
+/** "This repository is large: …" after a first page slower than 3 s (design §3). */
+function LargeRepoHint() {
+  const slow = useGitLog((s) => s.slow);
+  const [hidden, setHidden] = useState(false);
+  if (!slow || hidden) return null;
+  return (
+    <div className="rae-gitlog__hint" tabIndex={0} data-menu="" data-large-hint="" onContextMenu={(e) => openMenu(e, largeRepoMenu(() => setHidden(true)))}>
+      <span>
+        This repository is large: <code>{LARGE_REPO_COMMAND}</code> makes the log faster.
+      </span>
+      <ActionIconButton label="Hide" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => setHidden(true)} />
+    </div>
+  );
+}
+
+/** "1a2b3c4 isn't in the list shown" with its two ways out (F5). */
+function NoticeRow() {
+  const notice = useGitLog((s) => s.notice);
+  if (!notice) return null;
+  return (
+    <div className="rae-gitlog__notice" tabIndex={0} data-menu="" data-notice={notice} onContextMenu={(e) => openMenu(e, noticeMenu(notice))}>
+      <span>
+        <span className="rae-gitlog__mono">{shortSha(notice)}</span> isn't in the list shown.
+      </span>
+      <Button size="2xs" variant="outline" onClick={() => showHistoryOf(notice)}>
+        Show its history
+      </Button>
+      <Button size="2xs" variant="ghost" onClick={() => void clearAndGo(notice)}>
+        Clear filters and try again
+      </Button>
+    </div>
+  );
+}

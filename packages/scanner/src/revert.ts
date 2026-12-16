@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { relative, sep } from "node:path";
 import type { ProjectChange } from "@rae/schema";
 import { git, repoOf } from "./git.ts";
+import { withRepoLock } from "./repoLock.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
 
 /*
@@ -53,6 +54,11 @@ export async function projectChanges(dir: string): Promise<ProjectChange[]> {
 /** Reverts the project folder to its last commit, after saving a backup. */
 export async function revertProject(dir: string): Promise<{ reverted: number; backup: string | null }> {
   const { root, scope } = await scopeOf(dir);
+  // one write at a time in the checkout (code review S7)
+  return withRepoLock(root, () => revertAll(dir, root, scope));
+}
+
+async function revertAll(dir: string, root: string, scope: string): Promise<{ reverted: number; backup: string | null }> {
   const head = (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]).catch(() => "")).trim();
   if (!head) throw new Error("This repository has no commit yet: there's nothing to go back to");
   const changes = await projectChanges(dir);
@@ -79,6 +85,11 @@ export function revertFile(dir: string, file: string, from?: string): Promise<{ 
  */
 export async function revertFiles(dir: string, files: readonly { file: string; from?: string }[]): Promise<{ reverted: number; backup: string | null }> {
   const { root, prefix } = await scopeOf(dir);
+  // one write at a time in the checkout (code review S7)
+  return withRepoLock(root, () => revertSome(root, prefix, files));
+}
+
+async function revertSome(root: string, prefix: string, files: readonly { file: string; from?: string }[]): Promise<{ reverted: number; backup: string | null }> {
   const head = (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]).catch(() => "")).trim();
   if (!head) throw new Error("This repository has no commit yet: there's nothing to go back to");
   if (!files.length) return { reverted: 0, backup: null };

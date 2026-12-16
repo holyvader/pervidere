@@ -22,6 +22,7 @@ import { pathTaken } from "../../lib/projectFiles.ts";
 import { useExplorer } from "../../store.ts";
 import { I, later } from "./elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "./fileMenu.tsx";
+import { historyEntries } from "./historyMenu.tsx";
 
 /*
  * The file tree's file actions, for any file or folder of the project (scanned or not): VS Code's and
@@ -111,7 +112,7 @@ export function askClaudePath(t: FileTarget): MenuEntry {
  * the file actions · Copy ▸ · Reveal in Finder · Ask Claude · Delete…
  */
 export function plainRowMenu(t: FileTarget, extra?: MenuEntry[]): MenuEntry[] {
-  const open: MenuEntry[] = t.folder ? [] : [{ type: "item", value: "open", label: "Open", icon: <IconCode size={I} />, onSelect: later(() => openPlainFile(t.path)) }];
+  const open: MenuEntry[] = [...(t.folder ? [] : [{ type: "item" as const, value: "open", label: "Open", icon: <IconCode size={I} />, onSelect: later(() => openPlainFile(t.path)) }]), ...historyEntries(t.path, { folder: t.folder })];
   const copyReveal: MenuEntry[] = [pathCopySubmenu(t.path || "."), ...revealEntries(t.path || ".")];
   return joined(open, fileActionEntries(t), extra, copyReveal, [askClaudePath(t)], deletePathEntry(t));
 }

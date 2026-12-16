@@ -1,6 +1,7 @@
 import type { MenuEntry } from "@rae/design-system";
 import type { ReactNode, MouseEvent as ReactMouseEvent } from "react";
 import { create } from "zustand";
+import { rememberMenuOrigin, restoreMenuOrigin } from "../../lib/focusReturn.ts";
 
 /*
  * One right-click menu for any place that has no ContextMenu of its own to hold (CLAUDE.md: every
@@ -34,10 +35,16 @@ export function openMenu(e: ReactMouseEvent | MouseEvent, entries: MenuEntry[] |
   e.stopPropagation();
   const list = typeof entries === "function" ? entries() : entries;
   if (!list.length) return;
+  rememberMenuOrigin(e.target);
   useMenuHost.setState({ at: { x: e.clientX, y: e.clientY }, entries: list, title, container: dialogOf(e.target) });
 }
 
-export const closeMenu = () => useMenuHost.setState({ at: undefined, entries: [], title: undefined, container: undefined });
+/** Closes the menu; the focus goes back where it was opened from when it would fall to <body> (test report m4). */
+export const closeMenu = () => {
+  const wasOpen = !!useMenuHost.getState().at;
+  useMenuHost.setState({ at: undefined, entries: [], title: undefined, container: undefined });
+  if (wasOpen) restoreMenuOrigin();
+};
 
 /** A handler for `onContextMenu`: `onContextMenu={menuOn(() => entries, title)}`. */
 export const menuOn =

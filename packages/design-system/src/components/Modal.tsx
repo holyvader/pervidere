@@ -13,6 +13,8 @@ export interface ModalProps {
   /** `cover`: nearly the whole window (code, diffs). */
   size?: "sm" | "md" | "lg" | "xl" | "cover";
   initialFocusEl?: RefObject<HTMLElement | null>;
+  /** Where the focus goes when it closes (default: what had it before it opened; null falls back to that). */
+  finalFocusEl?: () => HTMLElement | null;
   /** The body without padding or scrolling of its own: the content lays itself out (a side menu and a pane). */
   flush?: boolean;
   /** The dialog's height (`flush` content fills it), e.g. `min(600px, 80vh)`. */
@@ -21,9 +23,15 @@ export interface ModalProps {
   compactHeader?: boolean;
   /** Buttons at the header's end, before the close button (with `compactHeader`). */
   headerActions?: ReactNode;
+  /**
+   * The dialog's own right-click menu, for a right-click nothing inside took (its header, title,
+   * padding): called after the text / link fallback, when that opened nothing. The event still
+   * stops at the dialog's edge.
+   */
+  onContextMenu?: (e: MouseEvent) => void;
 }
 
-export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, flush, height, compactHeader, headerActions }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, compactHeader, headerActions, onContextMenu }: ModalProps) {
   return (
     <Dialog.Root
       open={open}
@@ -31,6 +39,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
       size={size}
       placement="top"
       initialFocusEl={initialFocusEl ? () => initialFocusEl.current : undefined}
+      finalFocusEl={finalFocusEl}
       // Closed dialogs leave nothing mounted (no stray focused inputs swallowing shortcuts).
       lazyMount
       unmountOnExit
@@ -46,6 +55,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
             // a right-click ends here: never the menu of the panel that opened the dialog
             onContextMenu={(e) => {
               runContextMenuFallback(e.nativeEvent);
+              if (onContextMenu && !e.nativeEvent.defaultPrevented) onContextMenu(e.nativeEvent);
               e.stopPropagation();
             }}
           >

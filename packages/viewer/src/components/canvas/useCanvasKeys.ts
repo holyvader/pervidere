@@ -9,7 +9,7 @@ import { useExplorer } from "../../store.ts";
  * Shift: a click adds to the selection; Shift: a drag draws a selection box).
  */
 
-const OWN_KEYS = "input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]";
+const OWN_KEYS = "input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [data-own-keys]";
 /** An open modal dialog (the design system's Modal: Chakra sets aria-modal): the diagram behind it is inert. */
 const MODAL = "[role=dialog][aria-modal=true]:not([data-state=closed]), [role=alertdialog][aria-modal=true]:not([data-state=closed])";
 

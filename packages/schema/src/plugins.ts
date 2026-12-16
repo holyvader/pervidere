@@ -309,6 +309,22 @@ export function gitBranchName(name: string): boolean {
   return name.split("/").every((part) => part && !part.startsWith(".") && !part.endsWith(".lock"));
 }
 
+/**
+ * Why the Git panel's New branch can't use this name (design §3 F11 copy), or undefined. git's rules
+ * (`gitBranchName`), plus never `HEAD`, `refs/…` or `rae/…` (Claude threads' branches).
+ */
+export function branchNameProblem(name: string): string | undefined {
+  if (!name) return "Not a valid branch name";
+  if (name.length > 250) return "Too long (250 characters at most)";
+  if (/\s/.test(name)) return "Spaces aren't allowed";
+  if (name.startsWith("-")) return "Can't start with “-”";
+  if (name.includes("..")) return "Can't contain “..”";
+  if (name.endsWith("/") || name.endsWith(".lock")) return "Can't end with “/” or “.lock”";
+  if (name === "rae" || name.startsWith("rae/")) return "Branches under rae/ belong to Claude threads";
+  if (name === "HEAD" || name.startsWith("refs/") || !gitBranchName(name)) return "Not a valid branch name";
+  return undefined;
+}
+
 /** Why a plugin can't create this branch, or undefined: git's rules, ≤ 100 characters, not `rae/…` (threads), never HEAD or refs/…. */
 export function pluginBranchError(name: unknown): string | undefined {
   if (typeof name !== "string" || !name) return "The branch name is empty";

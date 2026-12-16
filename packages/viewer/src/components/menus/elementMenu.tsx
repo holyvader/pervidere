@@ -27,6 +27,7 @@ import { useExplorer } from "../../store.ts";
 import { openInView } from "../views/follow.ts";
 import { showDetails } from "../views/showDetails.ts";
 import { useAgent } from "../../lib/agent.ts";
+import { historyEntries } from "./historyMenu.tsx";
 import { toggleBaseCompare, useBaseCompare, whereOf } from "../../lib/baseCompare.ts";
 import { openCompareList } from "../../lib/compareDialog.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -115,6 +116,8 @@ export function navigateGroup(id: string): MenuEntry[] {
   if (comparing && hasCode(node) && changeOf(s, id)) out.push({ type: "item", value: "diff", label: "Show diff", icon: <IconCodeDiff size={I} />, onSelect: later(() => st.showCodeDiff(id)) });
   if (comparing && file && hasCode(file) && changeOf(s, file.id))
     out.push({ type: "item", value: "file-diff", label: "Show file diff", icon: <IconCodeDiff size={I} />, hint: file.name, onSelect: later(() => st.showCodeDiff(file.id)) });
+  // a file's commits in the Git panel (F10)
+  if (node.kind === "module" || node.file) out.push(...historyEntries(node.filePath));
   // on a branch: changed since master, compared where you are (lib/baseCompare.ts), or with another branch in All changes
   const base = useBaseCompare.getState();
   if (!comparing && base.base && base.changes.has(id)) {

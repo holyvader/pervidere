@@ -34,6 +34,7 @@ import { useAgent } from "../../lib/agent.ts";
 import { useCodeFollow } from "../../lib/codeFollow.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { copyText, groups, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
+import { historyEntries } from "../menus/historyMenu.tsx";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { pluginMenuEntries } from "../../lib/plugins.ts";
@@ -384,6 +385,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
         { type: "item", value: "type", label: "Go to type definition", icon: <IconType size={14} />, hint: keyHint("typeDefinition"), disabled: !pos.name, onSelect: () => void goToTypeDefinition(pos, pos.name!) },
         { type: "item", value: "uses", label: "Find usages", icon: <IconSearch size={14} />, hint: keyHint("usages"), disabled: !pos.name, onSelect: () => void findUsages(pos, pos.name!) },
         { type: "item", value: "calls", label: "Show call hierarchy", icon: <IconCallHierarchy size={14} />, hint: keyHint("callHierarchy"), disabled: !el || el.kind === "type", onSelect: () => void showCallHierarchy(pos.file, pos.line) },
+        ...historyEntries(file),
       ],
       [
         { type: "item", value: "rename", label: "Rename…", hint: keyHint("rename"), disabled: !pos.name || !editable, onSelect: () => startRename(pos, pos.name!) },

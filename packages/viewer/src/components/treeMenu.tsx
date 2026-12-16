@@ -1,4 +1,5 @@
 import type { MenuEntry } from "@rae/design-system";
+import { historyEntries } from "./menus/historyMenu.tsx";
 import { IconFocus, IconModule, IconPlus, IconRoute } from "@rae/design-system/icons";
 import { isFolder } from "../graph/drawn.ts";
 import { impactOf } from "../graph/impact.ts";
@@ -29,7 +30,8 @@ export function treeMenuEntries(n: TreeNode, changesView: boolean): MenuEntry[] 
     if (target) return plainRowMenu(target, routes ? [routes] : undefined);
     return routes ? [routes] : [];
   }
-  const files = target ? fileActionEntries(target) : [];
+  // a folder's commits (F10; a file's come with the element menu's navigate group)
+  const files = target ? [...(target.folder ? historyEntries(target.path, { folder: true }) : []), ...fileActionEntries(target)] : [];
   // a scanned file has Delete file… (it lists what uses it); a folder: Delete folder…
   const destructive = target?.folder ? deletePathEntry(target) : [];
   return elementMenuFor(id, routes, { files, destructive });

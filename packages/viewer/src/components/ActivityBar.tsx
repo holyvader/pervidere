@@ -1,10 +1,10 @@
 import { ActionIconButton, Box, Flex, textPx } from "@rae/design-system";
-import { IconDiff, IconFiles, IconScripts, IconSearch, IconSettings, IconTests } from "@rae/design-system/icons";
+import { IconDiff, IconFiles, IconGitGraph, IconScripts, IconSearch, IconSettings, IconTests } from "@rae/design-system/icons";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
 import { useExplorer } from "../store.ts";
-import { isMac } from "../lib/keymap.ts";
-import { hidePanel, showPanel, usePanel } from "../lib/panel.ts";
+import { isMac, keyHint } from "../lib/keymap.ts";
+import { hidePanel, showPanel, toggleGitPanel, usePanel } from "../lib/panel.ts";
 import { useScripts } from "../lib/scripts.ts";
 import { pickSideView } from "../lib/sideViews.ts";
 import { useGitStatus } from "../lib/gitStatus.ts";
@@ -31,6 +31,7 @@ export function ActivityBar() {
   const open = useExplorer((s) => s.treeOpen);
   const settingsOpen = useExplorer((s) => s.settingsOpen);
   const scriptsShown = usePanel((s) => s.open && s.tab === "scripts");
+  const gitShown = usePanel((s) => s.open && s.tab === "git");
   const running = useScripts((s) => Object.values(s.runs).filter((r) => r.summary.status === "running").length);
   const comparing = !!snapshot && isComparison(snapshot);
   // a comparison's changed elements; else the files changed against HEAD (or the base branch)
@@ -48,7 +49,7 @@ export function ActivityBar() {
   const testsRunning = useTests((s) => s.run?.status === "running");
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;
   return (
-    <Flex role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
+    <Flex data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
       {snapshot && (
         <>
           <Item label={`Explorer (${SHIFT_MOD}E)`} active={!space && open && view === "project"} icon={<IconFiles />} onClick={() => pickSideView("project")} />
@@ -61,6 +62,8 @@ export function ActivityBar() {
             onClick={() => pickSideView("diff")}
           />
           <Item label="Scripts (in the panel)" active={scriptsShown} icon={<IconScripts />} badge={running || undefined} badgeTone="run" onClick={() => (scriptsShown ? hidePanel() : showPanel("scripts"))} />
+          {/* the Git panel (its log, branches, a commit's changes): the same toggle as Scripts; no badge (D11) */}
+          <Item label={`Git (${keyHint("gitLog")})`} active={!space && gitShown} icon={<IconGitGraph />} onClick={() => toggleGitPanel()} />
           {hasTests && (
             <Item
               label={testsFailed ? `Tests, ${testsFailed} failed` : testsRunning ? "Tests, running" : "Tests"}

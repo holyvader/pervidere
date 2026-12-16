@@ -94,3 +94,11 @@ export function checkoutMoved(shown: GitRepo | null | undefined, status: GitRepo
   if (!shown || !status) return shown !== status;
   return shown.branch !== status.branch || shown.head !== status.head;
 }
+
+/**
+ * The branch to compare with by default: origin's default branch, else main / master, else the
+ * first of `names` (the Compare list's and the Git panel's "what changed on this branch").
+ */
+export function baseBranchOf(names: readonly string[], repo: Pick<GitRepo, "defaultBranch"> | null | undefined): string {
+  return [repo?.defaultBranch, repo?.defaultBranch && `origin/${repo.defaultBranch}`, "main", "master"].find((n): n is string => !!n && names.includes(n)) ?? names[0] ?? "";
+}

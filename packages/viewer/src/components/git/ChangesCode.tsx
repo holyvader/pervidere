@@ -44,9 +44,14 @@ const split = (t: string) => {
 /** A file's diff, then (HEAD or the merge-base) against now. */
 async function loadFileDiff(rootDir: string, sha: string, f: GitStatusFile, head: string): Promise<NodeDiff> {
   const isNew = f.status === "added" || f.status === "untracked";
+  // a binary side (an image, a font) has no lines to compare: say so (the file list still lists it)
+  const text = (r: { text: string; missing?: boolean; binary?: boolean }) => {
+    if (r.binary) throw new Error("Not a text file");
+    return r.missing ? undefined : r.text;
+  };
   const [before, after] = await Promise.all([
-    isNew ? Promise.resolve(undefined) : fetchSource(rootDir, sha, f.from ?? f.path).then((r) => (r.missing ? undefined : r.text)),
-    f.status === "deleted" ? Promise.resolve(undefined) : fetchSource(rootDir, head, f.path).then((r) => (r.missing ? undefined : r.text)),
+    isNew ? Promise.resolve(undefined) : fetchSource(rootDir, sha, f.from ?? f.path).then(text),
+    f.status === "deleted" ? Promise.resolve(undefined) : fetchSource(rootDir, head, f.path).then(text),
   ]);
   const lines = diffLines(before === undefined ? [] : split(before), after === undefined ? [] : split(after));
   return { lines, before, after, added: lines.filter((l) => l.type === "add").length, removed: lines.filter((l) => l.type === "del").length };

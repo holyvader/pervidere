@@ -13,8 +13,8 @@ import { NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "
  * Both servers route POST /api/git/branch and /api/git/branch-issue here.
  */
 
-type Answer = { status: number; body: unknown };
-const err = (status: number, code: string, error: string): Answer => ({ status, body: { error, code } });
+export type Answer = { status: number; body: unknown };
+export const err = (status: number, code: string, error: string): Answer => ({ status, body: { error, code } });
 
 /** A ticket link as written by the app (lengths, https url, ids), else undefined. */
 export function branchIssueOf(v: unknown): BranchIssue | undefined {
@@ -62,8 +62,8 @@ export async function readBranchIssues(root: string): Promise<Record<string, Bra
   return out;
 }
 
-/** The project's repo, refusing what a plugin may never touch (A7). */
-async function repoFor(ctx: ThreadsCtx, path: unknown): Promise<{ root: string; repo: string } | Answer> {
+/** The project's repo, refusing what a plugin may never touch (A7). Also the Git panel's writes (gitWrite.ts). */
+export async function repoFor(ctx: ThreadsCtx, path: unknown): Promise<{ root: string; repo: string } | Answer> {
   if (typeof path !== "string" || !path) return err(400, "invalid", "path is required");
   const root = real(path);
   if (!existsSync(root) || !statSync(root).isDirectory()) return err(400, "invalid", `Not a folder: ${path}`);
@@ -75,10 +75,10 @@ async function repoFor(ctx: ThreadsCtx, path: unknown): Promise<{ root: string; 
     return err(400, "not_repo", "This project isn't in git.");
   }
 }
-const isAnswer = (x: unknown): x is Answer => !!x && typeof x === "object" && "status" in x;
+export const isAnswer = (x: unknown): x is Answer => !!x && typeof x === "object" && "status" in x;
 
 /** A merge, rebase, cherry-pick, revert or bisect in progress, by the files git leaves in its folder. */
-async function operationIn(repo: string): Promise<string | undefined> {
+export async function operationIn(repo: string): Promise<string | undefined> {
   const d = (await git(repo, ["rev-parse", "--git-dir"])).trim();
   const dir = isAbsolute(d) ? d : join(repo, d);
   if (existsSync(join(dir, "rebase-merge")) || existsSync(join(dir, "rebase-apply"))) return "rebase";

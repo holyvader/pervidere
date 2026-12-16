@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
-import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
+import { GIT_BRANCH_BODY_MAX, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
@@ -332,6 +332,26 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             r = { status: 500, body: { error: String((e as Error)?.message ?? e).slice(0, 200) } };
           }
           res.setHeader("Cache-Control", "no-store");
+          return json(res, r.status, r.body);
+        }
+        // the Git panel's writes (scanner/src/gitWrite.ts; F11), as the desktop server
+        if (GIT_WRITE_ROUTES.has(url.pathname)) {
+          res.setHeader("Cache-Control", "no-store");
+          let body: unknown;
+          if (req.method === "POST") {
+            try {
+              body = JSON.parse(await readBody(req, GIT_WRITE_BODY_MAX));
+            } catch (e) {
+              if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+              body = undefined;
+            }
+          }
+          let r: { status: number; body: unknown };
+          try {
+            r = (await gitWriteRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, url.searchParams, { ...threadsCtx, scanning: () => running })) ?? { status: 404, body: { error: "Not found" } };
+          } catch (e) {
+            r = { status: 500, body: { error: String((e as Error)?.message ?? e).slice(0, 200) } };
+          }
           return json(res, r.status, r.body);
         }
         // the Changes view: the working tree against HEAD or the base branch (read only)

@@ -111,7 +111,7 @@ describe("both servers answer the Git panel's routes alike", () => {
     }
   });
   test("A17 the reads refuse cross-site requests and foreign origins on both servers", async () => {
-    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow", "commit-requests"]) {
+    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow", "commit-requests", "switch-check", "branch-at", "switch"]) {
       for (const h of [{ "Sec-Fetch-Site": "cross-site" }, { Origin: "https://evil.example" }] as Record<string, string>[]) {
         const [d, v] = await both(`/api/git/${sub}?${P}&sha=${S.D}&q=main&ref=HEAD`, { headers: h });
         expect([sub, d.status, v.status]).toEqual([sub, 403, 403]);
@@ -132,6 +132,34 @@ describe("both servers answer the Git panel's routes alike", () => {
     } finally {
       writeFileSync(fx.worldFile, was);
     }
+  });
+  test("F11.8 the writes' gates and /switch-check answer alike (405 / 415 / 413, a path the app hasn't read)", async () => {
+    const json = (body: string, type = "application/json"): RequestInit => ({ method: "POST", headers: { "content-type": type }, body });
+    const cases: [string, RequestInit | undefined, number][] = [
+      [`/api/git/switch-check?${P}&branch=feat/login`, undefined, 200],
+      [`/api/git/switch-check?${P}&branch=--force`, undefined, 400],
+      [`/api/git/switch-check?${P}`, undefined, 400],
+      ["/api/git/switch-check", json("{}"), 405],
+    ];
+    for (const sub of ["branch-at", "switch"]) {
+      cases.push(
+        [`/api/git/${sub}`, undefined, 405],
+        [`/api/git/${sub}`, json(JSON.stringify({ path: fx.root }), "text/plain"), 415],
+        [`/api/git/${sub}`, json(JSON.stringify({ path: fx.root, name: "x".repeat(5000) })), 413],
+        [`/api/git/${sub}`, json("not json"), 400],
+        // the fixture isn't one of the servers' read projects: refused before git runs
+        [`/api/git/${sub}`, json(JSON.stringify({ path: fx.root, name: "try/x", branch: "feat/login", sha: S.D })), 400],
+      );
+    }
+    for (const [path, init, status] of cases) {
+      const [d, v] = await both(path, init);
+      expect([path, init?.method, d.status, v.status]).toEqual([path, init?.method, status, status]);
+      if (status !== 413) expect([path, d.body]).toEqual([path, v.body]);
+      expect([path, d.cache, v.cache]).toEqual([path, "no-store", "no-store"]);
+    }
+    const [d] = await both(`/api/git/switch-check?${P}&branch=feat/login`);
+    expect(d.body).toMatchObject({ dirty: [], clobber: [] });
+    expect(d.body.files).toBeGreaterThan(0);
   });
   test("A15 a pair started with RAE_FAKE_NO_GIT=1 says git is missing", async () => {
     const [d, v] = await both(`/api/git/refs?${P}`, undefined, ["desktopNoGit", "viteNoGit"]);

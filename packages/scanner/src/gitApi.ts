@@ -11,6 +11,7 @@ import { readBranchIssues } from "./gitBranch.ts";
 export { gitPath, isBranchName, removeTrees };
 export { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitCreateBranch, readBranchIssues } from "./gitBranch.ts";
 export { GIT_LOG_ROUTES, gitLogRequest } from "./gitLog.ts";
+export { GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchAt, gitSwitch, gitSwitchCheck, gitWriteRequest, type GitWriteCtx } from "./gitWrite.ts";
 
 /*
  * What the viewer's scan dialog asks about git (GET /api/git, /api/git/requests), shared by the

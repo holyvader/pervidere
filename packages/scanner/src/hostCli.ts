@@ -174,6 +174,102 @@ export async function listViaGlab(root: string, remote: { host: string; path: st
     }));
 }
 
+// ── the requests that brought a commit in (Git panel, spec F9 / review A11) ──
+
+const SEGMENT = /^[\w.-]+$/;
+/** GitHub: exactly owner/repo; GitLab: 1–20 segments. Undefined when the path isn't safe to put in an endpoint. */
+export function hostProjectPath(tool: HostTool, path: string): string | undefined {
+  const parts = path.split("/");
+  if (parts.some((p) => !SEGMENT.test(p) || p === "." || p === "..")) return undefined;
+  if (tool === "gh" ? parts.length !== 2 : parts.length < 1 || parts.length > 20) return undefined;
+  return parts.join("/");
+}
+const COMMIT_SHA = /^[0-9a-f]{40,64}$/;
+
+/** GitHub's REST state → ours: closed with merged_at is merged. */
+export function ghState(state: unknown, mergedAt: unknown): GitRequest["state"] {
+  return state === "open" ? "open" : mergedAt ? "merged" : "closed";
+}
+/** GitLab's: opened → open, merged, closed / locked → closed. */
+export function glabState(state: unknown): GitRequest["state"] {
+  return state === "opened" ? "open" : state === "merged" ? "merged" : "closed";
+}
+
+interface GhCommitPull {
+  number: number;
+  title?: string;
+  state?: string;
+  merged_at?: string | null;
+  html_url?: string;
+  user?: { login?: string };
+  head?: { ref?: string; sha?: string };
+  base?: { ref?: string };
+  draft?: boolean;
+}
+interface GlabCommitMr {
+  iid: number;
+  title?: string;
+  state?: string;
+  web_url?: string;
+  author?: { username?: string };
+  source_branch?: string;
+  target_branch?: string;
+  sha?: string;
+  draft?: boolean;
+}
+
+/** `gh api --method GET --hostname H repos/<owner>/<repo>/commits/<sha>/pulls` (no field: a field would make it a POST). */
+export async function requestsOfCommitViaGh(root: string, remote: { host: string; path: string }, sha: string): Promise<GitRequest[]> {
+  const repo = hostProjectPath("gh", remote.path);
+  if (!repo) throw new Error("The origin remote isn't an owner/repository path");
+  if (!COMMIT_SHA.test(sha)) throw new Error("Not a commit sha");
+  const out = await run("gh", ["api", "--method", "GET", "--hostname", remote.host, `repos/${repo}/commits/${sha}/pulls`], root);
+  const list = JSON.parse(out) as GhCommitPull[];
+  if (!Array.isArray(list)) throw new Error("gh answered something unexpected");
+  return list
+    .filter((p) => Number.isInteger(p?.number) && p.number > 0)
+    .map((p) => ({
+      number: p.number,
+      provider: "github" as const,
+      ref: `refs/pull/${p.number}/head`,
+      sha: typeof p.head?.sha === "string" ? p.head.sha : "",
+      title: p.title,
+      author: p.user?.login,
+      headBranch: p.head?.ref,
+      baseBranch: p.base?.ref,
+      draft: !!p.draft,
+      state: ghState(p.state, p.merged_at),
+      url: p.html_url,
+      source: "gh" as const,
+    }));
+}
+
+/** `glab api --method GET --hostname H projects/<url-encoded path>/repository/commits/<sha>/merge_requests`. */
+export async function requestsOfCommitViaGlab(root: string, remote: { host: string; path: string }, sha: string): Promise<GitRequest[]> {
+  const project = hostProjectPath("glab", remote.path);
+  if (!project) throw new Error("The origin remote isn't a GitLab project path");
+  if (!COMMIT_SHA.test(sha)) throw new Error("Not a commit sha");
+  const out = await run("glab", ["api", "--method", "GET", "--hostname", remote.host, `projects/${encodeURIComponent(project)}/repository/commits/${sha}/merge_requests`], root);
+  const list = JSON.parse(out) as GlabCommitMr[];
+  if (!Array.isArray(list)) throw new Error("glab answered something unexpected");
+  return list
+    .filter((m) => Number.isInteger(m?.iid) && m.iid > 0)
+    .map((m) => ({
+      number: m.iid,
+      provider: "gitlab" as const,
+      ref: `refs/merge-requests/${m.iid}/head`,
+      sha: typeof m.sha === "string" ? m.sha : "",
+      title: m.title,
+      author: m.author?.username,
+      headBranch: m.source_branch,
+      baseBranch: m.target_branch,
+      draft: !!m.draft,
+      state: glabState(m.state),
+      url: m.web_url,
+      source: "glab" as const,
+    }));
+}
+
 /** The tool Auto would use for a remote: gh for GitHub hosts, glab for GitLab hosts; for others, whichever is logged in there. */
 export function toolFor(provider: "github" | "gitlab" | undefined): HostTool[] {
   return provider === "github" ? ["gh"] : provider === "gitlab" ? ["glab"] : ["gh", "glab"];

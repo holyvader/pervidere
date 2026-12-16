@@ -482,4 +482,5 @@ export const fetchGitLog = (path: string, params: Record<string, string | string
 export const fetchGitCommit = (path: string, sha: string, against?: string, signal?: AbortSignal) => gitGet<GitCommitDetails>("commit", { path, sha, against }, (d) => isArr(d, "files"), signal);
 export const fetchGitResolve = (path: string, q: string, signal?: AbortSignal) => gitGet<GitResolve>("resolve", { path, q }, (d) => isArr(d, "matches"), signal);
 export const fetchGitLocate = (path: string, sha: string, params: Record<string, string | string[] | undefined>, signal?: AbortSignal) => gitGet<GitLocate>("locate", { path, sha, ...params }, (d) => typeof (d as GitLocate).index === "number", signal);
+export const fetchGitCommitRequests = (path: string, sha: string, signal?: AbortSignal) => gitGet<GitRequestList>("commit-requests", { path, sha }, (d) => isArr(d, "requests"), signal);
 export const fetchBranchFlow = (path: string, ref: string, base?: string, signal?: AbortSignal) => gitGet<GitBranchFlow>("branch-flow", { path, ref, base }, () => true, signal);

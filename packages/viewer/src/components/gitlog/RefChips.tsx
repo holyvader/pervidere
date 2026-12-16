@@ -59,7 +59,9 @@ export function RequestChip({ r, differs }: { r: GitRequest; differs?: boolean }
       data-kind="pr"
       data-state={r.state ?? "open"}
       data-request={n}
-      title={[`${r.provider === "gitlab" ? "Merge request" : "Pull request"} ${n}`, r.state ?? "open", r.title].filter(Boolean).join(" · ")}
+      tabIndex={0}
+      data-menu=""
+      title={[[`${r.provider === "gitlab" ? "Merge request" : "Pull request"} ${n}`, r.state ?? "open", r.title, r.author ? `by ${r.author}` : ""].filter(Boolean).join(" · "), differs ? `The branch here differs from the ${r.provider === "gitlab" ? "MR" : "PR"}'s head` : ""].filter(Boolean).join("\n")}
       onContextMenu={(e) => openMenu(e, requestChipMenu(r))}
     >
       <IconPullRequest size={10} />

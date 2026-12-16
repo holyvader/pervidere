@@ -303,6 +303,11 @@ export function requestChipMenu(r: GitRequest): MenuEntry[] {
   );
 }
 
+/** The commit pane's host line ("Asking GitHub…", "Couldn't ask GitHub: …"): Retry │ Copy. */
+export function hostLineMenu(text: string, retry?: () => void): MenuEntry[] {
+  return groups(retry ? [item("retry", "Retry", retry, { icon: <IconRescan size={I} /> })] : [], [item("copy-text", "Copy the text", () => copyText(text, "the text"), { icon: <IconCopy size={I} /> })]);
+}
+
 /** A parent link / a flow line's link: Go to │ Copy hash. */
 export function shaLinkMenu(sha: string): MenuEntry[] {
   return groups([item("go", "Go to", () => void goToCommit(sha), { icon: <IconCommit size={I} /> })], [item("copy-hash", "Copy hash", () => copyText(sha, "the hash"), { icon: <IconCopy size={I} /> })]);

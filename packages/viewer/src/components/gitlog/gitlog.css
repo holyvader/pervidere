@@ -173,3 +173,8 @@
   .rae-gitlog__spin { animation-duration: 2s; }
 }
 .rae-gitlog__dmeta [data-full-hash] { word-break: break-all; min-width: 0; }
+
+/* the commit pane's host line (F9) */
+.rae-gitlog__host { margin: 2px 0 6px; color: var(--chakra-colors-fg-subtle); font-size: calc(12px * var(--rae-text-scale, 1)); outline: none; }
+.rae-gitlog__host:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.rae-gitlog__hostreq { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

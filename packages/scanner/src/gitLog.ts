@@ -12,7 +12,7 @@ import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, rep
  * `readOnlyGit`, as arrays (no shell), with user values only (a) inside one `--key=value` argument,
  * (b) after `--end-of-options` as validated revisions, (c) after `--` as a contained, literal path
  * (GIT_LITERAL_PATHSPECS=1). Everything a request sends is validated before any process starts.
- * Both servers route GET /api/git/{refs,log,commit,resolve,locate,branch-flow} through `gitLogRequest`.
+ * Both servers route GET /api/git/{refs,log,commit,resolve,locate,branch-flow,commit-requests} through `gitLogRequest`.
  */
 
 type Answer = { status: number; body: unknown };
@@ -577,7 +577,7 @@ const bad = (error: string): Answer => ({ status: 400, body: { error } });
 const answer = (r: unknown): Answer => (r && typeof r === "object" && "status" in r && (r as { status: number }).status === 400 ? bad((r as unknown as { error: string }).error) : { status: 200, body: r });
 
 /** The read routes this module answers (paths under /api/git). */
-export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow"]);
+export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests"]);
 
 /**
  * GET /api/git/<sub> of the Git panel, for both servers (one function: they can't drift). Null when
@@ -598,6 +598,13 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
     return answer(await gitCommit(path, sha, against));
   }
   if (sub === "/resolve") return answer(await gitResolve(path, sp.get("q") ?? ""));
+  if (sub === "/commit-requests") {
+    const sha = sp.get("sha") ?? "";
+    if (!SHA.test(sha)) return bad("Not a commit sha");
+    // gitApi imports this module (its re-export): loaded on use, no import cycle at start
+    const { gitCommitRequests } = await import("./gitApi.ts");
+    return answer(await gitCommitRequests(path, sha));
+  }
   if (sub === "/branch-flow") {
     const ref = sp.get("ref") ?? "";
     const base = sp.get("base") || undefined;

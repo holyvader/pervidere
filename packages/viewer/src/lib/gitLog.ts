@@ -1,6 +1,6 @@
-import type { GitBranchFlow, GitCommit, GitCommitDetails, GitRefs, GitRequestList, GitResolve, GitTools } from "@rae/schema";
+import type { GitBranchFlow, GitCommit, GitCommitDetails, GitRefs, GitRequest, GitRequestList, GitResolve, GitTools } from "@rae/schema";
 import { create } from "zustand";
-import { fetchBranchFlow, fetchGitCommit, fetchGitLocate, fetchGitLog, fetchGitRefs, fetchGitRequests, fetchGitResolve, fetchGitTools, gitAction, ServerUnreachable } from "./api.ts";
+import { fetchBranchFlow, fetchGitCommit, fetchGitCommitRequests, fetchGitLocate, fetchGitLog, fetchGitRefs, fetchGitRequests, fetchGitResolve, fetchGitTools, gitAction, ServerUnreachable } from "./api.ts";
 import { EMPTY_GRAPH, extendGraph, dotRows, type GraphRow, type GraphState } from "./gitGraph.ts";
 import { CALM, filtersToParams, type GitLogFilters, hidesGraph, LOADED_MAX, NO_FILTERS, PAGE_SIZE, rangeBetween, throttleWait } from "./gitLogModel.ts";
 import { readSetting, writeSetting } from "./settings.ts";
@@ -62,6 +62,8 @@ interface GitLogState {
   /** The Branches pane's selected row (a full ref name) and its flow (A20). */
   branchRow?: string;
   flow: Record<string, GitBranchFlow>;
+  /** The requests that brought a commit in, asked of the host for the commit shown (F9), per sha for the session. */
+  hosted: Record<string, HostLookup>;
   /** Newer commits arrived on top while scrolled down. */
   newOnTop: number;
   /** The first page took more than 3 s (the large-repository hint). */
@@ -84,6 +86,7 @@ const initial = (): Omit<GitLogState, "dir" | "filters"> => ({
   details: {},
   goto: { state: "idle" },
   flow: {},
+  hosted: {},
   newOnTop: 0,
   epoch: 0,
 });
@@ -459,6 +462,31 @@ export async function goTo(text: string): Promise<void> {
 export const clearGoTo = () => set({ goto: { state: "idle" } });
 
 // ── the Branches pane's flow (A20) ───────────────────────────────────────────────────────────────
+
+export type HostLookup = { phase: "asking" } | { phase: "done"; requests: GitRequest[] } | { phase: "error"; error: string };
+
+/** The host lookup of a commit's requests: only when Auto picks gh / glab; once per sha (F9.4). */
+export const hostAsks = (tools: GitTools | undefined): "gh" | "glab" | undefined => (tools?.auto === "gh" || tools?.auto === "glab" ? tools.auto : undefined);
+export async function loadCommitRequests(sha: string) {
+  const dir = get().dir;
+  if (!dir || !hostAsks(get().tools) || get().hosted[sha]) return;
+  set({ hosted: { ...get().hosted, [sha]: { phase: "asking" } } });
+  let next: HostLookup;
+  try {
+    const r = await fetchGitCommitRequests(dir, sha);
+    next = r.error ? { phase: "error", error: r.error } : r.fallback && !r.requests.length ? { phase: "error", error: r.fallback } : { phase: "done", requests: r.requests };
+  } catch (e) {
+    next = { phase: "error", error: (e as Error).message };
+  }
+  if (get().dir === dir) set({ hosted: { ...get().hosted, [sha]: next } });
+}
+
+/** Ask again after an error (the line's Retry). */
+export function retryCommitRequests(sha: string) {
+  const { [sha]: _gone, ...rest } = get().hosted;
+  set({ hosted: rest });
+  void loadCommitRequests(sha);
+}
 
 export async function loadFlow(ref: string) {
   const dir = get().dir;

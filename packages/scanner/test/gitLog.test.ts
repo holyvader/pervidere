@@ -193,7 +193,7 @@ describe("refs and log against the fixture", () => {
     const cfg = makeGitFixture(join(tmp, "cfg"));
     for (const [k, v] of [["log.showSignature", "true"], ["color.ui", "always"], ["log.decorate", "short"], ["i18n.logOutputEncoding", "latin1"], ["core.quotePath", "true"], ["log.mailmap", "true"], ["log.excludeDecoration", "refs/tags/"], ["log.follow", "true"], ["log.abbrevCommit", "true"]]) git(cfg.root, "config", k!, v!);
     clearGitLogCache();
-    for (const p of [{}, { file: "src/App.tsx" }, { ref: "refs/heads/feat/login" }]) expect(JSON.stringify(await log(p, cfg.root))).toBe(JSON.stringify(await log(p)));
+    for (const p of [{}, { file: "src/App.tsx" }, { ref: "refs/heads/feat/login" }] as Record<string, string>[]) expect(JSON.stringify(await log(p, cfg.root))).toBe(JSON.stringify(await log(p)));
     const c1 = (await call<GitCommitDetails>("/commit", { sha: S.W1! }, cfg.root)).body;
     const c2 = (await call<GitCommitDetails>("/commit", { sha: S.W1! })).body;
     expect(JSON.stringify(c1)).toBe(JSON.stringify(c2));

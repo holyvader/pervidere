@@ -235,3 +235,23 @@ describe("branch rows (F6.10)", () => {
     useGitLog.setState({ requests: undefined });
   });
 });
+
+describe("the host line (F9)", () => {
+  test("an error: Retry · Copy the text; asking: Copy only; a request: changes · host · Copy · Ask Claude", async () => {
+    const { hostLineMenu, requestChipMenu } = await import("../src/components/gitlog/gitLogMenus.tsx");
+    expect(labels(hostLineMenu("Couldn't ask GitHub: offline", () => {}))).toEqual(["Retry", "|", "Copy the text"]);
+    expect(labels(hostLineMenu("Asking GitHub…"))).toEqual(["Copy the text"]);
+    const r = { number: 7, provider: "github" as const, ref: "refs/pull/7/head", sha: S("7"), title: "Add login", url: "https://github.com/acme/demo/pull/7", state: "merged" as const };
+    expect(labels(requestChipMenu(r))).toEqual(["Show the pull request's changes", "Open #7 on GitHub", "|", "Copy", "|", "Ask Claude about this pull request"]);
+  });
+});
+
+describe("loadCommitRequests (F9.4)", () => {
+  test("asks only when Auto picks gh / glab", async () => {
+    const { hostAsks } = await import("../src/lib/gitLog.ts");
+    expect(hostAsks(undefined)).toBeUndefined();
+    expect(hostAsks({ auto: "git" } as never)).toBeUndefined();
+    expect(hostAsks({ auto: "gh" } as never)).toBe("gh");
+    expect(hostAsks({ auto: "glab" } as never)).toBe("glab");
+  });
+});

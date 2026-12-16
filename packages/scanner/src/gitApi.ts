@@ -1,7 +1,7 @@
 import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@rae/schema";
-import { type HostTool, listViaGh, listViaGlab, remoteRepo, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolStatus } from "./hostCli.ts";
+import { type HostTool, listViaGh, listViaGlab, remoteRepo, requestsOfCommitViaGh, requestsOfCommitViaGlab, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolStatus } from "./hostCli.ts";
 import type { ScanDiffRequest } from "./job.ts";
 import { fakeHostOn } from "./fakeHost.ts";
 import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef } from "./git.ts";
@@ -179,6 +179,30 @@ export async function gitRequests(path: string, source: RequestSource = "auto"):
   } catch (e) {
     const why = `${tool}: ${(e as Error).message}`;
     return source === "auto" ? viaGit(why) : { requests: [], source: tool, error: why };
+  }
+}
+
+/**
+ * The pull / merge requests that brought a commit in (open, merged or closed), through the host's
+ * CLI only when Auto picks it (installed and logged in); otherwise an empty list with the reason in
+ * `fallback`. Failures are an `error` in a 200: the panel shows a quiet line (spec F9).
+ */
+export async function gitCommitRequests(path: string, sha: string): Promise<GitRequestList> {
+  const info = await repoOf(folderOf(path)).catch(() => undefined);
+  if (!info) return { requests: [], source: "git", error: "Not in a git repository" };
+  const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
+  if (!remote || !info.remote?.provider) return { requests: [], source: "git", fallback: "No GitHub or GitLab remote" };
+  const tools = await gitTools(path);
+  if (tools.auto === "git") {
+    const wanted = toolFor(info.remote.provider)[0]!;
+    return { requests: [], source: "git", fallback: tools[wanted].installed ? (tools[wanted].error ?? `${wanted} isn't logged in`) : `${wanted} isn't installed` };
+  }
+  const tool = tools.auto;
+  try {
+    const requests = tool === "gh" ? await requestsOfCommitViaGh(info.root, remote, sha) : await requestsOfCommitViaGlab(info.root, remote, sha);
+    return { requests, source: tool };
+  } catch (e) {
+    return { requests: [], source: tool, error: e instanceof SyntaxError ? `${tool} answered something unexpected` : (e as Error).message };
   }
 }
 

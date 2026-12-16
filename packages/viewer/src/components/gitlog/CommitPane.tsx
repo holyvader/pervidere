@@ -1,9 +1,9 @@
 import { Alert, Button, PANEL_STRIP, Panel, SegmentedControl, Tooltip, ActionIconButton } from "@rae/design-system";
 import { IconChevronLeft, IconChevronRight, IconCopy } from "@rae/design-system/icons";
 import type { GitCommitDetails, GitRequest } from "@rae/schema";
-import { Fragment, type MouseEvent, useMemo, useRef } from "react";
-import { goToCommit, loadDetails, showAgainst, useGitLog } from "../../lib/gitLog.ts";
-import { commitOf, compareWithWorktree, selectionEnds, showCommitChanges, showRangeChanges, compareTwo } from "../../lib/gitLogActions.ts";
+import { Fragment, type MouseEvent, useEffect, useMemo, useRef } from "react";
+import { goToCommit, hostAsks, loadCommitRequests, loadDetails, retryCommitRequests, showAgainst, useGitLog } from "../../lib/gitLog.ts";
+import { commitOf, compareWithWorktree, selectionEnds, showCommitChanges, showRangeChanges, showRequestChanges, compareTwo } from "../../lib/gitLogActions.ts";
 import { fullDate, shortSha } from "../../lib/gitLogModel.ts";
 import { ROOT_REASON } from "../../lib/gitCompare.ts";
 import { linkSegments, requestRefs, requestUrl } from "../../lib/gitRequestLinks.ts";
@@ -13,7 +13,7 @@ import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { CommitFiles } from "./CommitFiles.tsx";
-import { branchByName, branchMenu, commitHeaderMenu, headerMenu, multiSummaryMenu, requestChipMenu, shaLinkMenu, sashMenu, stripMenu } from "./gitLogMenus.tsx";
+import { branchByName, branchMenu, commitHeaderMenu, headerMenu, hostLineMenu, multiSummaryMenu, requestChipMenu, shaLinkMenu, sashMenu, stripMenu } from "./gitLogMenus.tsx";
 import { RefChips, RequestChip } from "./RefChips.tsx";
 
 /*
@@ -228,6 +228,7 @@ function Details({ sha, details, head, wide }: { sha: string; details: GitCommit
             </>
           )}
         </dl>
+        <HostLine sha={sha} />
         <div className="rae-gitlog__dactions">
           <Tooltip content={ROOT_REASON} disabled={!root}>
             <span>
@@ -251,6 +252,53 @@ function Details({ sha, details, head, wide }: { sha: string; details: GitCommit
         <CommitFiles sha={sha} base={root ? sha : (against ?? c.parents[0]!)} files={details.files} total={details.filesTruncated} wide={wide} />
       </div>
     </>
+  );
+}
+
+/**
+ * Which request brought the commit in, asked of the host (F9): a quiet line, never a toast. Only
+ * when Auto picks gh / glab; once per sha for the session.
+ */
+function HostLine({ sha }: { sha: string }) {
+  const tool = useGitLog((s) => hostAsks(s.tools));
+  const look = useGitLog((s) => s.hosted[sha]);
+  useEffect(() => {
+    if (tool) void loadCommitRequests(sha);
+  }, [sha, tool]);
+  if (!tool || !look) return null;
+  const host = tool === "gh" ? "GitHub" : "GitLab";
+  if (look.phase === "asking") return (
+      <div className="rae-gitlog__host" data-host-line="asking" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, hostLineMenu(`Asking ${host}…`))}>
+        Asking {host}…
+      </div>
+    );
+  if (look.phase === "error")
+    return (
+      <div className="rae-gitlog__host" data-host-line="error" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, hostLineMenu(`Couldn't ask ${host}: ${look.error}`, () => retryCommitRequests(sha)))}>
+        Couldn't ask {host}: {look.error}
+      </div>
+    );
+  if (!look.requests.length) return null;
+  return (
+    <div className="rae-gitlog__host" data-host-line="done">
+      {look.requests.slice(0, 5).map((r) => (
+        <div key={r.number} className="rae-gitlog__hostreq" data-host-request={r.number} onContextMenu={(e) => openMenu(e, requestChipMenu(r))}>
+          <RequestChip r={r} />
+          <span>
+            {r.state ?? "open"}
+            {r.title ? ` · ${r.title}` : ""}
+          </span>
+          <Button size="2xs" variant="ghost" onClick={() => showRequestChanges(r)}>
+            Show its changes
+          </Button>
+          {r.url && (
+            <Button size="2xs" variant="ghost" onClick={() => void openRequestPage(r.url!).catch((er: Error) => useExplorer.getState().notify(er.message))}>
+              Open on {host}
+            </Button>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }
 

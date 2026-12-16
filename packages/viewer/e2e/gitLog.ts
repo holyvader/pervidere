@@ -7,7 +7,7 @@
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/gitLog.ts [outDir]
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
@@ -560,9 +560,54 @@ try {
   await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs.local.length < 100, null, { timeout: 15000 });
   await shot("branches");
 
+  // ── F9 GitHub / GitLab linkage ──
+  const g = fx.shas.G!;
+  const tipChip = row(g).locator('[data-kind="pr"]').first();
+  await tipChip.waitFor({ timeout: 10000 });
+  const tipTitle = (await tipChip.getAttribute("title")) ?? "";
+  check(tipTitle.includes("Search the list") && tipTitle.includes("bob"), `F9.1 #12 on its head in the log, titled with the PR's title and author (${tipTitle.replace(/\n/g, " / ")})`);
+  const paneChip = brow("feat/search").locator('[data-kind="pr"]').first();
+  check((await paneChip.locator(".rae-gitlog__differs").count()) === 1 && ((await paneChip.getAttribute("title")) ?? "").includes("differs"), "F9.2 local feat/search is ahead of the PR head: the differs dot, said in the tooltip");
+  await paneChip.click({ button: "right" });
+  check(has(await menuItems(), /^Show the pull request's changes/), "F9.9 the PR chip's menu in the Branches pane");
+  await tipChip.click({ button: "right" });
+  check(has(await menuItems(), /^Open #12 on GitHub/), "F9.9 the PR chip's menu in the log");
+
+  await row(fx.shas.M1!).click();
+  await page.locator(`[data-commit="${fx.shas.M1}"] [data-from-text] [data-request="#7"]`).waitFor({ timeout: 10000 });
+  ok("F9.3 M1's details show #7 from its subject");
+  await row(fx.shas.H!).click();
+  await page.locator(`[data-commit="${fx.shas.H}"] [data-from-text] [data-request="#9"]`).waitFor({ timeout: 10000 });
+  ok("F9.3 H's (#9) too");
+
+  const asksFor = (sha: string) => count(new RegExp(`/api/git/commit-requests\\?.*sha=${sha}`));
+  await row(fx.shas.D!).click();
+  const hostLine = page.locator(`[data-commit="${fx.shas.D}"] [data-host-line="done"]`);
+  await hostLine.waitFor({ timeout: 10000 });
+  const hostText = (await hostLine.innerText()).replace(/\s+/g, " ");
+  check(hostText.includes("#7") && hostText.includes("merged · Add login") && hostText.includes("Show its changes") && hostText.includes("Open on GitHub"), `F9.4 D: #7 merged · Add login with both actions (${hostText})`);
+  await hostLine.locator('[data-kind="pr"]').click({ button: "right" });
+  check(has(await menuItems(), /^Ask Claude about this pull request/), "F9.9 the PR chip's menu in the Commit pane");
+  await row(fx.shas.C!).click();
+  await page.locator(`[data-commit="${fx.shas.C}"]`).waitFor({ timeout: 10000 });
+  await row(fx.shas.D!).click();
+  await hostLine.waitFor({ timeout: 10000 });
+  check(asksFor(fx.shas.D!) === 1, `F9.4 selecting D again asks nothing (${asksFor(fx.shas.D!)} asks)`);
+
+  // F9.5 the host fails: a quiet line with the reason, the log keeps working
+  const worldWas = readFileSync(fx.worldFile, "utf8");
+  writeFileSync(fx.worldFile, JSON.stringify({ ...JSON.parse(worldWas), gh: "offline" }));
+  await row(fx.shas.B!).click();
+  const errLine = page.locator(`[data-commit="${fx.shas.B}"] [data-host-line="error"]`);
+  await errLine.waitFor({ timeout: 10000 });
+  check((await errLine.innerText()).startsWith("Couldn't ask GitHub:"), `F9.5 offline: "${await errLine.innerText()}"`);
+  await errLine.click({ button: "right" });
+  check(has(await menuItems(), /^Retry/), "F9.5 the host line's menu: Retry · Copy");
+  writeFileSync(fx.worldFile, worldWas);
+  check((await page.locator(".rae-gitlog__row[data-sha]").count()) > 5, "F9.5 the log keeps working");
+
   // F4.8 the uncommitted row (after an edit; the Changes poll sees it on focus)
   const readme = join(fx.root, "README.md");
-  const { appendFileSync, readFileSync, writeFileSync } = await import("node:fs");
   const was = readFileSync(readme, "utf8");
   appendFileSync(readme, "\nedited\n");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));

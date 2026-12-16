@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeGitFixture } from "./gitFixture.ts";
@@ -86,6 +86,8 @@ describe("both servers answer the Git panel's routes alike", () => {
       [`/api/git/resolve?${P}&q=${encodeURIComponent("; rm -rf /")}`, 200],
       [`/api/git/locate?${P}&sha=${S.D}`, 200],
       [`/api/git/branch-flow?${P}&ref=refs/heads/feat/login`, 200],
+      [`/api/git/commit-requests?${P}&sha=${S.D}`, 200],
+      [`/api/git/commit-requests?${P}&sha=${S.T}`, 200],
       [`/api/git/log`, 400],
       [`/api/git/log?${P}&ref=--output=/tmp/x`, 400],
       [`/api/git/log?${P}&ref=main..x`, 400],
@@ -98,6 +100,8 @@ describe("both servers answer the Git panel's routes alike", () => {
       [`/api/git/commit?${P}&sha=${S.M1}&against=main`, 400],
       [`/api/git/locate?${P}&sha=g123`, 400],
       [`/api/git/branch-flow?${P}&ref=main`, 400],
+      [`/api/git/commit-requests?${P}&sha=--help`, 400],
+      [`/api/git/commit-requests?${P}&sha=HEAD`, 400],
     ];
     for (const [path, status] of cases) {
       const [d, v] = await both(path);
@@ -107,11 +111,26 @@ describe("both servers answer the Git panel's routes alike", () => {
     }
   });
   test("A17 the reads refuse cross-site requests and foreign origins on both servers", async () => {
-    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow"]) {
-      for (const h of [{ "Sec-Fetch-Site": "cross-site" }, { Origin: "https://evil.example" }]) {
+    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow", "commit-requests"]) {
+      for (const h of [{ "Sec-Fetch-Site": "cross-site" }, { Origin: "https://evil.example" }] as Record<string, string>[]) {
         const [d, v] = await both(`/api/git/${sub}?${P}&sha=${S.D}&q=main&ref=HEAD`, { headers: h });
         expect([sub, d.status, v.status]).toEqual([sub, 403, 403]);
       }
+    }
+  });
+  test("F9.10 /commit-requests: ok and unauthed answer alike", async () => {
+    const [d, v] = await both(`/api/git/commit-requests?${P}&sha=${S.D}`);
+    expect((d.body.requests as { number: number }[]).map((r) => r.number)).toEqual([7]);
+    expect(d.body).toEqual(v.body);
+    const was = readFileSync(fx.worldFile, "utf8");
+    writeFileSync(fx.worldFile, JSON.stringify({ ...JSON.parse(was), gh: "unauthed" }));
+    try {
+      const [d2, v2] = await both(`/api/git/commit-requests?${P}&sha=${S.C}`);
+      expect([d2.status, v2.status]).toEqual([200, 200]);
+      expect(d2.body.requests).toEqual([]);
+      expect(d2.body).toEqual(v2.body);
+    } finally {
+      writeFileSync(fx.worldFile, was);
     }
   });
   test("A15 a pair started with RAE_FAKE_NO_GIT=1 says git is missing", async () => {

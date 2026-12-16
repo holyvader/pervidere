@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { GraphNode, Snapshot } from "@rae/schema";
-import { changedDeclarations, changedLines } from "../src/lib/changedElements.ts";
+import { changedDeclarations, changedInWorkingTree, changedLines } from "../src/lib/changedElements.ts";
 
 const decl = (id: string, line: number, endLine: number, kind: GraphNode["kind"] = "function"): GraphNode =>
   ({ id, kind, name: id, filePath: "src/a.ts", loc: { line, column: 0 }, endLine }) as unknown as GraphNode;
@@ -59,5 +59,36 @@ describe("added or changed by name (the line diff can pair braces across functio
       { name: "useZoom", kind: "hook", line: 5 },
       { name: "helper", kind: "function", line: 6 },
     ]);
+  });
+});
+
+describe("changedInWorkingTree reads only what can matter (a switch can change thousands of files)", () => {
+  test("files with no scanned declaration aren't read; at most a few reads at once", async () => {
+    const real = globalThis.fetch;
+    let open = 0;
+    let most = 0;
+    const urls: string[] = [];
+    const before = "function a() {\n  return 1;\n}";
+    globalThis.fetch = (async (input: string) => {
+      urls.push(String(input));
+      open++;
+      most = Math.max(most, open);
+      await Bun.sleep(1);
+      open--;
+      const now = String(input).includes("sha=worktree");
+      return Response.json({ text: now ? before.replace("1", "2") : before });
+    }) as typeof fetch;
+    try {
+      // 2,000 bulk files nothing was scanned in, and 40 files with a declaration each
+      const nodes = Array.from({ length: 40 }, (_, i) => ({ ...decl(`d${i}`, 1, 3), filePath: `src/f${i}.ts` }) as GraphNode);
+      const files = [...Array.from({ length: 2000 }, (_, i) => ({ path: `bulk/f${i}.txt`, status: "modified" })), ...nodes.map((n) => ({ path: n.filePath!, status: "modified" }))];
+      const out = await changedInWorkingTree(snap(nodes), "HEAD", files as never);
+      expect(out.size).toBe(40);
+      expect(urls.some((u) => u.includes("bulk"))).toBe(false);
+      expect(urls.length).toBe(80);
+      expect(most).toBeLessThanOrEqual(16);
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 });

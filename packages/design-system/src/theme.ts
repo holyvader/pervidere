@@ -1,6 +1,7 @@
 import { createSystem, defaultConfig, defineConfig } from "@chakra-ui/react";
 import { textPx } from "./textSize.ts";
 import { KIND_HUES, paperTokens } from "./diagramPalettes.ts";
+import { GRAPH_LANES } from "./appThemes.ts";
 import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
 import { DIFF_TONES, type TonePair } from "./statusTones.ts";
 
@@ -129,6 +130,8 @@ const config = defineConfig({
           rowBg: v(ok(0.94, 0.035, 262), ok(0.24, 0.03, 262)),
           treeRow: v(ok(0.9, 0.06, 262), ok(0.3, 0.06, 262)),
         },
+        // The Git panel's commit-graph lanes (appThemes.ts GRAPH_LANES; derived per theme there too).
+        graph: Object.fromEntries(GRAPH_LANES.light.map((light, i) => [String(i + 1), v(light, GRAPH_LANES.dark[i]!)])),
         // `colorPalette="accent"`: the primary action (Add, Scan a project…), in the selection blue.
         accent: palette(262, [ok(0.56, 0.2, 262), ok(0.7, 0.15, 262)], ["#FFFFFF", "#0E1015"]),
         // Kept for `colorPalette="component"` (progress bars).

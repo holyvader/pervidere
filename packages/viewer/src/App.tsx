@@ -21,7 +21,8 @@ import { PaneSash, ViewPane } from "./components/views/ViewPane.tsx";
 import { readBesideRatio } from "./lib/pane.ts";
 import { BottomPanel } from "./components/panel/BottomPanel.tsx";
 import { BreakpointMenu } from "./components/debug/BreakpointMenu.tsx";
-import { togglePanel } from "./lib/panel.ts";
+import { hidePanel, showPanel, togglePanel, usePanel } from "./lib/panel.ts";
+import { focusGitLog } from "./lib/gitLog.ts";
 import { rememberMainFocus, showSideView } from "./lib/sideViews.ts";
 import { isMac, keyHint } from "./lib/keymap.ts";
 import { Watermark } from "./components/views/Watermark.tsx";
@@ -319,6 +320,18 @@ export function App() {
         if (useExplorer.getState().snapshot) togglePanel();
         return;
       }
+      // ⌘9 (Alt+9 off the Mac): the Git panel, focus in its log; again with focus there hides it (JetBrains')
+      if (e.code === "Digit9" && !e.shiftKey && !e.ctrlKey && (isMac ? e.metaKey && !e.altKey : e.altKey && !e.metaKey)) {
+        e.preventDefault();
+        if (!useExplorer.getState().snapshot) return;
+        const p = usePanel.getState();
+        if (p.open && p.tab === "git" && document.activeElement?.closest(".rae-gitlog")) hidePanel();
+        else {
+          showPanel("git");
+          focusGitLog();
+        }
+        return;
+      }
       // ⌃⌘I (Ctrl+Alt+I off the Mac) opens and closes Claude, the sidebar's tab beside Details (VS Code's chat)
       if (e.code === "KeyI" && e.ctrlKey && (isMac ? e.metaKey && !e.altKey : e.altKey && !e.metaKey) && !e.shiftKey) {
         e.preventDefault();
@@ -347,7 +360,7 @@ export function App() {
           </Box>
         )}
         {/* docked side by side, flush: file tree, canvas, details */}
-        <Flex flex="1" minH="0">
+        <Flex flex="1" minH="0" data-workbench="">
           <ActivityBar />
           <ErrorBoundary area="Project tree" kind="panel" resetKeys={[snapshot]} recovery={RECOVERY.files}>
             <FileTree />

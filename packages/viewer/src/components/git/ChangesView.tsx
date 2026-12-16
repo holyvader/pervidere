@@ -14,6 +14,7 @@ import { CompareSideView } from "./GitControls.tsx";
 import { useAgent } from "../../lib/agent.ts";
 import { copyText, elementMenu, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { historyEntries } from "../menus/historyMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import "./git.css";
 
@@ -379,7 +380,7 @@ function fileRowMenu(
           { type: "item", value: "file", label: "Open file", icon: <IconOpen size={I} />, onSelect: openFile },
           { type: "item", value: "fold", label: o.open ? "Hide changed elements" : "Show changed elements", onSelect: () => o.setOpen(!o.open) },
         ],
-    [{ type: "item", value: "all-changes", label: "Show in All changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges }, ...(showIn ? [showIn] : [])],
+    [{ type: "item", value: "all-changes", label: "Show in All changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges }, ...historyEntries(f.path), ...(showIn ? [showIn] : [])],
     [pathCopySubmenu(f.path), ...(gone ? [] : revealEntries(f.path))],
     node && !gone ? [{ type: "item", value: "ask", label: "Ask Claude about this change", icon: <IconAgent size={I} />, onSelect: () => useAgent.getState().attach([node.id]) }] : [],
     [{ type: "item", value: "tick", label: o.picked ? "Untick" : "Tick", onSelect: o.onPick }],

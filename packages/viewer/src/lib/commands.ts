@@ -3,7 +3,7 @@ import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
 import { useAgent } from "./agent.ts";
 import { reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
 import { isMac, keyHint } from "./keymap.ts";
-import { hidePanel, showPanel, togglePanel, usePanel } from "./panel.ts";
+import { hidePanel, showPanel, toggleGitPanel, togglePanel, usePanel } from "./panel.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
 import { showSideView } from "./sideViews.ts";
 import { MOD, VIEWS } from "./views.tsx";
@@ -70,6 +70,7 @@ export function listCommands(): Command[] {
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },
     { id: "panel.problems", label: "View: Problems", run: () => showPanel("problems") },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
+    { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: () => toggleGitPanel(true) },
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: () => useExplorer.getState().setBeside("code") },
     { id: "beside.preview", label: "View: Open Live Preview to the Side", run: () => useExplorer.getState().setBeside("preview") },

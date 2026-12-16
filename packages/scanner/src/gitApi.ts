@@ -1,14 +1,18 @@
 import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@rae/schema";
-import { type HostTool, listViaGh, listViaGlab, remoteRepo, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolStatus } from "./hostCli.ts";
+import { type HostTool, listViaGh, listViaGlab, remoteRepo, requestsOfCommitViaGh, requestsOfCommitViaGlab, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolStatus } from "./hostCli.ts";
 import type { ScanDiffRequest } from "./job.ts";
+import { fakeHostOn } from "./fakeHost.ts";
 import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef } from "./git.ts";
+import { withRepoLock } from "./repoLock.ts";
 
 import { readBranchIssues } from "./gitBranch.ts";
 
 export { gitPath, isBranchName, removeTrees };
 export { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitCreateBranch, readBranchIssues } from "./gitBranch.ts";
+export { GIT_LOG_ROUTES, gitLogRequest } from "./gitLog.ts";
+export { GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchAt, gitSwitch, gitSwitchCheck, gitWriteRequest, type GitWriteCtx } from "./gitWrite.ts";
 
 /*
  * What the viewer's scan dialog asks about git (GET /api/git, /api/git/requests), shared by the
@@ -101,7 +105,8 @@ export async function gitPull(path: string): Promise<GitOverview> {
   if (!repo.branch) return { ...now, error: "Not on a branch (detached HEAD): nothing to update" };
   if (repo.dirty) return { ...now, error: "There are uncommitted changes: commit or stash them first" };
   try {
-    await git(repo.root, ["pull", "--ff-only", "--quiet"], undefined, 180_000);
+    // one write at a time in the checkout (code review S7)
+    await withRepoLock(repo.root, () => git(repo.root, ["pull", "--ff-only", "--quiet"], undefined, 180_000));
   } catch (e) {
     const msg = why(e);
     return { ...(await gitOverview(path)), error: /not possible to fast-forward|diverg/i.test(msg) ? `${repo.branch} has diverged from its upstream: merge or rebase it in your own tools` : `Couldn't update: ${msg}` };
@@ -134,8 +139,10 @@ export async function gitTools(path: string): Promise<GitTools> {
   const [ghStatus, glabStatus] = await Promise.all([cachedStatus("gh", remote?.host, cwd), cachedStatus("glab", remote?.host, cwd)]);
   const statuses = { gh: ghStatus, glab: glabStatus };
   const auto = toolFor(info?.remote?.provider).find((t) => statuses[t].installed && statuses[t].authed) ?? "git";
-  return { host: remote?.host, gh: ghStatus, glab: glabStatus, auto };
+  return { host: remote?.host, gh: ghStatus, glab: glabStatus, auto, ...(fakeHostOn() ? { fake: true as const } : {}) };
 }
+
+const NO_HOST = "No GitHub or GitLab remote";
 
 /**
  * Pull / merge requests on origin. `git`: the refs the host publishes (`ls-remote`: open and closed,
@@ -157,16 +164,20 @@ export async function gitRequests(path: string, source: RequestSource = "auto"):
   if (source === "git") return viaGit();
   const info = await repoOf(folderOf(path)).catch(() => undefined);
   if (!info) return { requests: [], source: source === "auto" ? "git" : source, error: "Not in a git repository" };
+  // Auto's git listing is for a GitHub or GitLab origin only: another host's refs/pull/* are no pull
+  // requests of ours (spec F9.6: no host, no chips; test report m5). An explicit `git` still lists them.
+  const autoGit = (fallback?: string) => (!info.remote || info.remote.provider ? viaGit(fallback) : Promise.resolve<GitRequestList>({ requests: [], source: "git", fallback: fallback ?? NO_HOST }));
   const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
-  if (!remote) return source === "auto" ? viaGit() : { requests: [], source, error: "No origin remote" };
+  if (!remote) return source === "auto" ? autoGit() : { requests: [], source, error: "No origin remote" };
 
   let tool: HostTool;
   if (source === "auto") {
     const tools = await gitTools(path);
     if (tools.auto === "git") {
       const wanted = toolFor(info.remote?.provider)[0]!;
+      if (info.remote && !info.remote.provider) return autoGit();
       const why = tools[wanted].installed ? tools[wanted].error : `${wanted} isn't installed`;
-      return viaGit(why);
+      return autoGit(why);
     }
     tool = tools.auto;
   } else tool = source;
@@ -176,7 +187,31 @@ export async function gitRequests(path: string, source: RequestSource = "auto"):
     return { requests, source: tool };
   } catch (e) {
     const why = `${tool}: ${(e as Error).message}`;
-    return source === "auto" ? viaGit(why) : { requests: [], source: tool, error: why };
+    return source === "auto" ? autoGit(why) : { requests: [], source: tool, error: why };
+  }
+}
+
+/**
+ * The pull / merge requests that brought a commit in (open, merged or closed), through the host's
+ * CLI only when Auto picks it (installed and logged in); otherwise an empty list with the reason in
+ * `fallback`. Failures are an `error` in a 200: the panel shows a quiet line (spec F9).
+ */
+export async function gitCommitRequests(path: string, sha: string): Promise<GitRequestList> {
+  const info = await repoOf(folderOf(path)).catch(() => undefined);
+  if (!info) return { requests: [], source: "git", error: "Not in a git repository" };
+  const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
+  if (!remote || !info.remote?.provider) return { requests: [], source: "git", fallback: NO_HOST };
+  const tools = await gitTools(path);
+  if (tools.auto === "git") {
+    const wanted = toolFor(info.remote.provider)[0]!;
+    return { requests: [], source: "git", fallback: tools[wanted].installed ? (tools[wanted].error ?? `${wanted} isn't logged in`) : `${wanted} isn't installed` };
+  }
+  const tool = tools.auto;
+  try {
+    const requests = tool === "gh" ? await requestsOfCommitViaGh(info.root, remote, sha) : await requestsOfCommitViaGlab(info.root, remote, sha);
+    return { requests, source: tool };
+  } catch (e) {
+    return { requests: [], source: tool, error: e instanceof SyntaxError ? `${tool} answered something unexpected` : (e as Error).message };
   }
 }
 

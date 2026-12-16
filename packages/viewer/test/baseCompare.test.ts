@@ -3,7 +3,7 @@ import type { MenuEntry } from "@rae/design-system";
 import type { GraphNode, Snapshot } from "@rae/schema";
 import { baseMenu } from "../src/components/compare/baseMenu.tsx";
 import { elementMenu } from "../src/components/menus/elementMenu.tsx";
-import { baseDelta, changedOrder, closeBaseCompare, deltaText, goToChange, stepChanged, toggleBaseCompare, useBaseCompare } from "../src/lib/baseCompare.ts";
+import { baseDelta, changedOrder, closeBaseCompare, deltaText, goToChange, refreshBaseCompare, stepChanged, toggleBaseCompare, useBaseCompare } from "../src/lib/baseCompare.ts";
 import { keyHint } from "../src/lib/keymap.ts";
 import { useExplorer } from "../src/store.ts";
 import { system } from "../../design-system/src/theme.ts";
@@ -160,6 +160,36 @@ describe("theme: the base branch's colour is a theme key", () => {
     for (const k of ["solid", "subtle", "fg"]) {
       expect(system.token(`colors.diff.master.${k}`, "missing")).not.toBe("missing");
       expect(vars).toContain(`--chakra-colors-diff-master-${k}`);
+    }
+  });
+});
+
+describe("reading the changes since the base", () => {
+  test("a branch changing thousands of files: only files with a scanned declaration are read, a few at once", async () => {
+    const real = globalThis.fetch;
+    let open = 0;
+    let most = 0;
+    const sources: string[] = [];
+    const files = [...Array.from({ length: 2000 }, (_, i) => ({ path: `bulk/f${i}.txt`, status: "modified", additions: 1, deletions: 1 })), { path: "src/Button.tsx", status: "modified", additions: 6, deletions: 2 }];
+    globalThis.fetch = (async (input: string) => {
+      const url = String(input);
+      if (url.startsWith("/api/git/status")) return Response.json({ repo: { root: "/p", branch: "feature/size", defaultBranch: "master" }, compared: { sha: "abc1234def" }, files });
+      sources.push(url);
+      open++;
+      most = Math.max(most, open);
+      await Bun.sleep(1);
+      open--;
+      return Response.json({ text: url.includes("sha=worktree") ? AFTER : BEFORE });
+    }) as typeof fetch;
+    try {
+      useBaseCompare.setState({ dir: undefined, base: undefined, changes: new Map(), texts: new Map() });
+      await refreshBaseCompare();
+      expect(sources.some((u) => u.includes("bulk"))).toBe(false);
+      expect(most).toBeLessThanOrEqual(8);
+      expect(useBaseCompare.getState().changes.get("src/Button.tsx#Badge")).toBe("added");
+      expect(useBaseCompare.getState().files.length).toBe(2001);
+    } finally {
+      globalThis.fetch = real;
     }
   });
 });

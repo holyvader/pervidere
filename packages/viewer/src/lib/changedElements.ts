@@ -151,14 +151,38 @@ export function fileNodeOf(snapshot: Snapshot, path: string): GraphNode | undefi
  */
 export async function changedInWorkingTree(snapshot: Snapshot, sha: string, files: GitStatusFile[]): Promise<Map<string, ElementChange>> {
   const out = new Map<string, ElementChange>();
-  await Promise.all(
-    files.map(async (f) => {
+  // only files with a declaration changedDeclarations could mark, a few reads at a time: a switch can
+  // change thousands of files, and one request each at once runs the browser out of sockets
+  const declared = declaredFiles(snapshot);
+  await eachAtMost(
+    files.filter((f) => declared.has(f.path)),
+    READS_AT_ONCE,
+    async (f) => {
       try {
         for (const e of changedDeclarations(snapshot, f.path, await loadFileLines(snapshot.rootDir, sha, f))) out.set(e.node.id, e.change);
       } catch {
         /* unchanged, as far as this knows */
       }
-    }),
+    },
   );
   return out;
+}
+
+/** How many file reads the change marks run at once. */
+export const READS_AT_ONCE = 8;
+
+/** The files changedDeclarations can mark something in: a declaration with its lines. */
+export function declaredFiles(snapshot: Snapshot): Set<string> {
+  const out = new Set<string>();
+  for (const n of Object.values(snapshot.nodes)) if (n.filePath && n.kind !== "module" && n.loc && n.endLine) out.add(n.filePath);
+  return out;
+}
+
+/** Runs `fn` on every item, at most `n` at a time. */
+export async function eachAtMost<T>(items: readonly T[], n: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let i = 0;
+  const lane = async () => {
+    while (i < items.length) await fn(items[i++]!);
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, lane));
 }

@@ -283,6 +283,22 @@ describe("issue tracker colours (Jira, Linear and other plugin views)", () => {
     expect([dark.issueMention, dark.issueMentionYou]).toEqual(["#a3cfff", "#fde047"]);
   });
 
+  test("Git log lane colours (Bart's rule: every colour is a theme key): 8 optional Lane fields, defaults, kept readable", () => {
+    const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Git log").map((f) => f.label);
+    expect(fields).toEqual(["Lane 1", "Lane 2", "Lane 3", "Lane 4", "Lane 5", "Lane 6", "Lane 7", "Lane 8"]);
+    const base = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!, "Lanes");
+    expect(themes.optionalDefaults(base).graphLane1).toBe(themes.GRAPH_LANES.dark[0]);
+    expect(themes.issueTokens(base)["graph.1"]).toBeUndefined();
+    // a lane too dark for a dark background is lifted to 3 : 1, and wins over the default
+    const tokens = themes.issueTokens({ ...base, colors: { ...base.colors, graphLane3: "#202020" } });
+    expect(color.isHex(tokens["graph.3"]!)).toBe(true);
+    expect(color.contrast(tokens["graph.3"]!, base.colors.background)).toBeGreaterThanOrEqual(3);
+    const vars = themes.themeVariables({ ...base, colors: { ...base.colors, graphLane3: "#ff00ff" } });
+    expect(vars["--chakra-colors-graph-3"]).toBe(themes.ensureContrast("#ff00ff", base.colors.background, 3, base.colors.text));
+    const r = themes.parseThemeFile(themes.themeFile({ ...base, colors: { ...base.colors, graphLane8: "#123456" } }));
+    expect("theme" in r && r.theme.colors.graphLane8).toBe("#123456");
+  });
+
   test("defaults for the editor's swatches follow the mode; bad issue colours in a file are dropped", () => {
     const dark = themes.issueDefaults(themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!);
     const light = themes.issueDefaults(themes.BUILT_IN_THEMES.find((x) => x.id === "paper")!);
@@ -455,8 +471,8 @@ describe("test colours (Tests & coverage)", () => {
   });
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
-    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Issue trackers", "Tests & coverage"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.TEST_COLOR_KEYS]);
+    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage"]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");

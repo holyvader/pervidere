@@ -11,7 +11,7 @@ import { RevertDialog } from "./RevertDialog.tsx";
 import { dropComparison, OPEN_COMPARE_EVENT, openCompare, openKeptComparison, useCompareDialog } from "../../lib/compareDialog.ts";
 import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
-import { branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
+import { baseBranchOf, branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { openView, read, type View } from "../../lib/projects.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
@@ -20,6 +20,7 @@ import "./git.css";
 import { isComparison } from "../../lib/diff.ts";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
+import { compareBranchMenu } from "./compareMenus.tsx";
 
 /*
  * Git, in the top bar after the project's name (the open dialog has none of it):
@@ -50,12 +51,8 @@ function ago(iso: string | undefined): string | undefined {
 
 const numberOf = (r: GitRequest) => `${r.provider === "github" ? "#" : "!"}${r.number}`;
 
-/** The branch to compare with by default: origin's default branch, else main / master, else the first. */
-function defaultBase(git: GitOverview): string {
-  const names = git.branches.map((b) => b.name);
-  const repo = git.repo;
-  return [repo?.defaultBranch, repo?.defaultBranch && `origin/${repo.defaultBranch}`, "main", "master"].find((n): n is string => !!n && names.includes(n)) ?? names[0] ?? "";
-}
+/** The branch to compare with by default (lib/branches.ts). */
+const defaultBase = (git: GitOverview): string => baseBranchOf(git.branches.map((b) => b.name), git.repo);
 
 export function GitControls() {
   const snapshot = useExplorer((s) => s.snapshot);
@@ -620,7 +617,7 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
           <Text textStyle="panelLabel" color="fg.subtle" px="2.5" pt="1" pb="1.5">
             Your checkout
           </Text>
-          <BranchRow name={repo.branch ?? repo.head.slice(0, 7)} note={repo.dirty ? "its last commit" : "checked out"} onPick={() => pick({ base, head: "HEAD", against })} />
+          <BranchRow name={repo.branch ?? repo.head.slice(0, 7)} gitRef="HEAD" note={repo.dirty ? "its last commit" : "checked out"} onPick={() => pick({ base, head: "HEAD", against })} />
           <Text textStyle="panelLabel" color="fg.subtle" px="2.5" pt="3" pb="1.5">
             Branches
           </Text>
@@ -629,7 +626,7 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
             <Box key={g.label} role="group" aria-label={g.label}>
               <div className="rae-git-group">{g.label}</div>
               {g.rows.map(({ item: b, rest }) => (
-                <BranchRow key={b.ref} name={rest} author={b.author} note={b.subject} title={b.name} onPick={() => pick({ base, head: b.name, against })} />
+                <BranchRow key={b.ref} name={rest} gitRef={b.ref} author={b.author} note={b.subject} title={b.name} onPick={() => pick({ base, head: b.name, against })} />
               ))}
             </Box>
           ))}
@@ -649,23 +646,13 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
   );
 }
 
-function BranchRow({ name, author, note, title, onPick }: { name: string; author?: string; note?: string; title?: string; onPick: () => void }) {
+function BranchRow({ name, author, note, title, gitRef, onPick }: { name: string; author?: string; note?: string; title?: string; gitRef: string; onPick: () => void }) {
   return (
     <chakra.button
       type="button"
       className="rae-git-branch"
       onClick={onPick}
-      onContextMenu={(e) =>
-        openMenu(
-          e,
-          [
-            { type: "item", value: "compare", label: "Compare", onSelect: onPick },
-            { type: "separator" },
-            { type: "item", value: "copy", label: "Copy branch name", onSelect: () => copyText(title ?? name, "the branch") },
-          ],
-          name,
-        )
-      }
+      onContextMenu={(e) => openMenu(e, compareBranchMenu({ name, title, gitRef, onPick }), name)}
       title={title ? `${title}${note ? `: ${author ? `${author} · ` : ""}${note}` : ""}` : note}>
       <span className="rae-git-branch__name">{name}</span>
       {(note || author) && (

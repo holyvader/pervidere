@@ -9,6 +9,7 @@ import { useDiffChanges } from "../../lib/diffChanges.ts";
 import { type Keymap, keyHint, useKeymap } from "../../lib/keymap.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { copySubmenu, copyText, groups as menuGroups, showInSubmenu } from "../menus/elementMenu.tsx";
+import { historyEntries } from "../menus/historyMenu.tsx";
 import type { Snapshot } from "@rae/schema";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -365,6 +366,7 @@ function tabMenuEntries(snapshot: Snapshot, file: string, tabs: string[], split:
       { type: "item", value: "move", label: split ? "Move to the other group" : "Move into a new group", disabled: !split && tabs.length < 2, onSelect: () => moveToOtherGroup(file) },
       ...(split ? [{ type: "item" as const, value: "close-group", label: "Close this group", onSelect: closeGroup }] : []),
     ],
+    historyEntries(file),
     pathMenuEntries(snapshot, file),
   );
 }

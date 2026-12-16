@@ -45,6 +45,8 @@ const KEYS = {
   undo: `${MOD}Z`,
   redo: `${MOD}${SHIFT}Z`,
   panel: `${MOD}J`,
+  /** The Git panel (JetBrains' Git tool window key; App.tsx matches the Digit9 code). */
+  gitLog: isMac ? "⌘9" : "Alt+9",
   claude: isMac ? "⌃⌘I" : "Ctrl+Alt+I",
   /** The Claude composer: Ask → Plan → Edit (VS Code chat's key). */
   modeCycle: `${MOD}.`,

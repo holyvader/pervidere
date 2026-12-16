@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
-import { GIT_BRANCH_BODY_MAX, gitBranchRequest, gitFetch, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
+import { GIT_BRANCH_BODY_MAX, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { startPreview } from "../scanner/src/preview/proxy.ts";
@@ -241,151 +241,183 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       });
 
       // git, for diff scans: the repo a folder is in and its branches; open pull / merge requests (network)
-      server.middlewares.use("/api/git", async (req, res) => {
-        const url = new URL(req.url ?? "/", "http://localhost");
-        // Run this branch (scanner/src/branchRun.ts): {path, sha} → a clone at the commit; /remove {dir}
-        // a closed comparison's exported commits deleted (scanner/src/git.ts removeTrees)
-        if (url.pathname === "/trees/remove") {
-          if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
-          let body: { shas?: unknown };
-          try {
-            body = JSON.parse(await readBody(req)) as typeof body;
-          } catch {
-            return json(res, 400, { error: "Invalid JSON body" });
-          }
-          if (!Array.isArray(body.shas) || !body.shas.every((x) => typeof x === "string")) return json(res, 400, { error: "shas is required" });
-          return json(res, 200, { removed: removeTrees(body.shas as string[]) });
-        }
-        if (url.pathname === "/run-branch" || url.pathname === "/run-branch/remove") {
-          if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
-          let body: { path?: unknown; sha?: unknown; dir?: unknown };
-          try {
-            body = JSON.parse(await readBody(req)) as typeof body;
-          } catch {
-            return json(res, 400, { error: "Invalid JSON body" });
-          }
-          try {
-            if (url.pathname === "/run-branch/remove") {
-              if (typeof body.dir !== "string" || !body.dir) return json(res, 400, { error: "dir is required" });
-              const r = await removeBranchRun(body.dir);
-              return json(res, "error" in r ? 400 : 200, r);
-            }
-            if (typeof body.path !== "string" || !body.path || typeof body.sha !== "string") return json(res, 400, { error: "path and sha are required" });
-            return json(res, 200, await prepareBranchRun(resolve(body.path), body.sha));
-          } catch (e) {
-            return json(res, 400, { error: (e as Error).message });
-          }
-        }
-        if (url.pathname === "/revert") {
-          if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
-          let body: { path?: unknown; file?: unknown; from?: unknown; files?: unknown };
-          try {
-            body = JSON.parse(await readBody(req)) as typeof body;
-          } catch {
-            return json(res, 400, { error: "Invalid JSON body" });
-          }
-          const at = body.path;
-          if (typeof at !== "string" || !at) return json(res, 400, { error: "path is required" });
-          if (body.file !== undefined && (typeof body.file !== "string" || !body.file)) return json(res, 400, { error: "file must be a path" });
-          if (body.from !== undefined && typeof body.from !== "string") return json(res, 400, { error: "from must be a path" });
-          // the Changes view's selected files: [{file, from?}]
-          const many = Array.isArray(body.files) && body.files.length <= 5000 && body.files.every((x) => !!x && typeof x === "object" && typeof (x as { file?: unknown }).file === "string" && (x as { file: string }).file && ((x as { from?: unknown }).from === undefined || typeof (x as { from?: unknown }).from === "string")) ? (body.files as { file: string; from?: string }[]) : undefined;
-          if (body.files !== undefined && !many) return json(res, 400, { error: "files must be a list of {file, from?}" });
-          if (agentRunning(at)) return json(res, 409, { error: "Claude is working on the project: stop it first" });
-          if (running) return json(res, 409, { error: "A project is opening: try again when it's open" });
-          try {
-            // one file (the Changes view), else the whole project folder
-            return json(res, 200, many ? await revertFiles(resolve(at), many) : typeof body.file === "string" ? await revertFile(resolve(at), body.file, (body.from as string | undefined) || undefined) : await revertProject(resolve(at)));
-          } catch (e) {
-            return json(res, 400, { error: (e as Error).message });
-          }
-        }
-        // writing to a pull / merge request's review through gh / glab (scanner/src/reviewWrite.ts), as the desktop server
-        if (url.pathname.startsWith("/review/")) {
-          let body: unknown;
-          if (req.method === "POST") {
+      // guarded: a throw answers 500 instead of leaving the request hanging (as the desktop server does)
+      server.middlewares.use(
+        "/api/git",
+        guarded(async (req, res) => {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          // Run this branch (scanner/src/branchRun.ts): {path, sha} → a clone at the commit; /remove {dir}
+          // a closed comparison's exported commits deleted (scanner/src/git.ts removeTrees)
+          if (url.pathname === "/trees/remove") {
+            if (req.method !== "POST") return json(res, 405, { error: "POST only" });
+            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+            let body: { shas?: unknown };
             try {
-              body = JSON.parse(await readBody(req, REVIEW_BODY_MAX));
-            } catch (e) {
-              if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
-              body = undefined;
+              body = JSON.parse(await readBody(req)) as typeof body;
+            } catch {
+              return json(res, 400, { error: "Invalid JSON body" });
             }
+            if (!Array.isArray(body.shas) || !body.shas.every((x) => typeof x === "string")) return json(res, 400, { error: "shas is required" });
+            return json(res, 200, { removed: removeTrees(body.shas as string[]) });
           }
-          const r = await gitReviewRequest(url.pathname.slice("/review/".length), req.method, req.headers["content-type"] ?? "", body).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
-          res.setHeader("Cache-Control", "no-store");
-          return json(res, r.status, r.body);
-        }
-        // a plugin's Create branch and its ticket link (scanner/src/gitBranch.ts), as the desktop server
-        if (url.pathname === "/branch" || url.pathname === "/branch-issue") {
-          let body: unknown;
-          if (req.method === "POST") {
+          if (url.pathname === "/run-branch" || url.pathname === "/run-branch/remove") {
+            if (req.method !== "POST") return json(res, 405, { error: "POST only" });
+            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+            let body: { path?: unknown; sha?: unknown; dir?: unknown };
             try {
-              body = JSON.parse(await readBody(req, GIT_BRANCH_BODY_MAX));
+              body = JSON.parse(await readBody(req)) as typeof body;
+            } catch {
+              return json(res, 400, { error: "Invalid JSON body" });
+            }
+            try {
+              if (url.pathname === "/run-branch/remove") {
+                if (typeof body.dir !== "string" || !body.dir) return json(res, 400, { error: "dir is required" });
+                const r = await removeBranchRun(body.dir);
+                return json(res, "error" in r ? 400 : 200, r);
+              }
+              if (typeof body.path !== "string" || !body.path || typeof body.sha !== "string") return json(res, 400, { error: "path and sha are required" });
+              return json(res, 200, await prepareBranchRun(resolve(body.path), body.sha));
             } catch (e) {
-              if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
-              body = undefined;
+              return json(res, 400, { error: (e as Error).message });
             }
           }
-          let r: { status: number; body: unknown };
-          try {
-            r = await gitBranchRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, threadsCtx);
-          } catch (e) {
-            r = { status: 500, body: { error: String((e as Error)?.message ?? e).slice(0, 200) } };
+          if (url.pathname === "/revert") {
+            if (req.method !== "POST") return json(res, 405, { error: "POST only" });
+            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+            let body: { path?: unknown; file?: unknown; from?: unknown; files?: unknown };
+            try {
+              body = JSON.parse(await readBody(req)) as typeof body;
+            } catch {
+              return json(res, 400, { error: "Invalid JSON body" });
+            }
+            const at = body.path;
+            if (typeof at !== "string" || !at) return json(res, 400, { error: "path is required" });
+            if (body.file !== undefined && (typeof body.file !== "string" || !body.file)) return json(res, 400, { error: "file must be a path" });
+            if (body.from !== undefined && typeof body.from !== "string") return json(res, 400, { error: "from must be a path" });
+            // the Changes view's selected files: [{file, from?}]
+            const many = Array.isArray(body.files) && body.files.length <= 5000 && body.files.every((x) => !!x && typeof x === "object" && typeof (x as { file?: unknown }).file === "string" && (x as { file: string }).file && ((x as { from?: unknown }).from === undefined || typeof (x as { from?: unknown }).from === "string")) ? (body.files as { file: string; from?: string }[]) : undefined;
+            if (body.files !== undefined && !many) return json(res, 400, { error: "files must be a list of {file, from?}" });
+            if (agentRunning(at)) return json(res, 409, { error: "Claude is working on the project: stop it first" });
+            if (running) return json(res, 409, { error: "A project is opening: try again when it's open" });
+            try {
+              // one file (the Changes view), else the whole project folder
+              return json(res, 200, many ? await revertFiles(resolve(at), many) : typeof body.file === "string" ? await revertFile(resolve(at), body.file, (body.from as string | undefined) || undefined) : await revertProject(resolve(at)));
+            } catch (e) {
+              return json(res, 400, { error: (e as Error).message });
+            }
           }
-          res.setHeader("Cache-Control", "no-store");
-          return json(res, r.status, r.body);
-        }
-        // the Changes view: the working tree against HEAD or the base branch (read only)
-        if (url.pathname === "/status") {
+          // writing to a pull / merge request's review through gh / glab (scanner/src/reviewWrite.ts), as the desktop server
+          if (url.pathname.startsWith("/review/")) {
+            let body: unknown;
+            if (req.method === "POST") {
+              try {
+                body = JSON.parse(await readBody(req, REVIEW_BODY_MAX));
+              } catch (e) {
+                if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+                body = undefined;
+              }
+            }
+            const r = await gitReviewRequest(url.pathname.slice("/review/".length), req.method, req.headers["content-type"] ?? "", body).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
+            res.setHeader("Cache-Control", "no-store");
+            return json(res, r.status, r.body);
+          }
+          // a plugin's Create branch and its ticket link (scanner/src/gitBranch.ts), as the desktop server
+          if (url.pathname === "/branch" || url.pathname === "/branch-issue") {
+            let body: unknown;
+            if (req.method === "POST") {
+              try {
+                body = JSON.parse(await readBody(req, GIT_BRANCH_BODY_MAX));
+              } catch (e) {
+                if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+                body = undefined;
+              }
+            }
+            let r: { status: number; body: unknown };
+            try {
+              r = await gitBranchRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, threadsCtx);
+            } catch (e) {
+              r = { status: 500, body: { error: String((e as Error)?.message ?? e).slice(0, 200) } };
+            }
+            res.setHeader("Cache-Control", "no-store");
+            return json(res, r.status, r.body);
+          }
+          // the Git panel's writes (scanner/src/gitWrite.ts; F11), as the desktop server
+          if (GIT_WRITE_ROUTES.has(url.pathname)) {
+            res.setHeader("Cache-Control", "no-store");
+            let body: unknown;
+            if (req.method === "POST") {
+              try {
+                body = JSON.parse(await readBody(req, GIT_WRITE_BODY_MAX));
+              } catch (e) {
+                if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+                body = undefined;
+              }
+            }
+            let r: { status: number; body: unknown };
+            try {
+              r = (await gitWriteRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, url.searchParams, { ...threadsCtx, scanning: () => running })) ?? { status: 404, body: { error: "Not found" } };
+            } catch (e) {
+              r = { status: 500, body: { error: String((e as Error)?.message ?? e).slice(0, 200) } };
+            }
+            return json(res, r.status, r.body);
+          }
+          // the Changes view: the working tree against HEAD or the base branch (read only)
+          if (url.pathname === "/status") {
+            const q = url.searchParams.get("path");
+            if (!q) return json(res, 400, { error: "path is required" });
+            return json(res, 200, await gitStatus(resolve(q), url.searchParams.get("against") === "base" ? "base" : "head"));
+          }
+          if (url.pathname === "/changes") {
+            const q = url.searchParams.get("path");
+            if (!q) return json(res, 400, { error: "path is required" });
+            try {
+              return json(res, 200, { changes: await projectChanges(resolve(q)) });
+            } catch (e) {
+              return json(res, 400, { error: (e as Error).message });
+            }
+          }
+          if (url.pathname === "/fetch" || url.pathname === "/pull") {
+            if (req.method !== "POST") return json(res, 405, { error: "POST only" });
+            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+            let at: unknown;
+            try {
+              at = (JSON.parse(await readBody(req)) as { path?: unknown }).path;
+            } catch {
+              return json(res, 400, { error: "Invalid JSON body" });
+            }
+            if (typeof at !== "string" || !at) return json(res, 400, { error: "path is required" });
+            return json(res, 200, url.pathname === "/fetch" ? await gitFetch(resolve(at)) : await gitPull(resolve(at)));
+          }
+          // the Git panel (scanner/src/gitLog.ts), the router both servers share; before the catch-all below
+          {
+            const r = await gitLogRequest(url.pathname, req.method, url.searchParams);
+            if (r) {
+              res.setHeader("Cache-Control", "no-store");
+              return json(res, r.status, r.body);
+            }
+          }
           const q = url.searchParams.get("path");
           if (!q) return json(res, 400, { error: "path is required" });
-          return json(res, 200, await gitStatus(resolve(q), url.searchParams.get("against") === "base" ? "base" : "head"));
-        }
-        if (url.pathname === "/changes") {
-          const q = url.searchParams.get("path");
-          if (!q) return json(res, 400, { error: "path is required" });
-          try {
-            return json(res, 200, { changes: await projectChanges(resolve(q)) });
-          } catch (e) {
-            return json(res, 400, { error: (e as Error).message });
+          if (url.pathname === "/review") {
+            const provider = url.searchParams.get("provider") === "gitlab" ? "gitlab" : "github";
+            return json(res, 200, await gitReviewThreads(resolve(q), provider, Number(url.searchParams.get("number")), url.searchParams.get("url") ?? undefined));
           }
-        }
-        if (url.pathname === "/fetch" || url.pathname === "/pull") {
-          if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
-          let at: unknown;
-          try {
-            at = (JSON.parse(await readBody(req)) as { path?: unknown }).path;
-          } catch {
-            return json(res, 400, { error: "Invalid JSON body" });
+          if (url.pathname === "/source") {
+            const r = await gitSource(resolve(q), url.searchParams.get("sha") ?? "", url.searchParams.get("file") ?? "");
+            return json(res, "error" in r ? 400 : 200, r);
           }
-          if (typeof at !== "string" || !at) return json(res, 400, { error: "path is required" });
-          return json(res, 200, url.pathname === "/fetch" ? await gitFetch(resolve(at)) : await gitPull(resolve(at)));
-        }
-        const q = url.searchParams.get("path");
-        if (!q) return json(res, 400, { error: "path is required" });
-        if (url.pathname === "/review") {
-          const provider = url.searchParams.get("provider") === "gitlab" ? "gitlab" : "github";
-          return json(res, 200, await gitReviewThreads(resolve(q), provider, Number(url.searchParams.get("number")), url.searchParams.get("url") ?? undefined));
-        }
-        if (url.pathname === "/source") {
-          const r = await gitSource(resolve(q), url.searchParams.get("sha") ?? "", url.searchParams.get("file") ?? "");
-          return json(res, "error" in r ? 400 : 200, r);
-        }
-        if (url.pathname === "/tools" && url.searchParams.get("refresh")) refreshTools();
-        json(
-          res,
-          200,
-          url.pathname === "/requests"
-            ? await gitRequests(resolve(q), (url.searchParams.get("source") ?? "auto") as Parameters<typeof gitRequests>[1])
-            : url.pathname === "/tools"
-              ? await gitTools(resolve(q))
-              : await gitOverview(resolve(q)),
-        );
-      });
+          if (url.pathname === "/tools" && url.searchParams.get("refresh")) refreshTools();
+          json(
+            res,
+            200,
+            url.pathname === "/requests"
+              ? await gitRequests(resolve(q), (url.searchParams.get("source") ?? "auto") as Parameters<typeof gitRequests>[1])
+              : url.pathname === "/tools"
+                ? await gitTools(resolve(q))
+                : await gitOverview(resolve(q)),
+          );
+        }),
+      );
 
       // package.json scripts (scanner/src/scripts.ts): the same routes as the desktop app's server
       // GET /api/watch?path= → NDJSON: {type:"watching"}, then {type:"changed", files} per batch of

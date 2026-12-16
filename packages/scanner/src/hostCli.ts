@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import type { GitRequest, GitToolStatus, RequestSource, ReviewThread } from "@rae/schema";
+import { fakeHostOn, fakeHostRun, fakeToolPath } from "./fakeHost.ts";
 
 /*
  * Optional: the GitHub CLI (`gh`) and GitLab CLI (`glab`), for what git doesn't know about pull /
@@ -18,6 +19,8 @@ const found = new Map<HostTool, string | null>();
 
 /** Where `gh` / `glab` is: `RAE_GH` / `RAE_GLAB`, Homebrew (apps from the Finder get a bare PATH), PATH. Null when missing. */
 export function toolPath(tool: HostTool): string | null {
+  // the test world (RAE_FAKE_HOST=1): nothing is looked up on disk
+  if (fakeHostOn()) return fakeToolPath(tool);
   if (found.has(tool)) return found.get(tool)!;
   const exe = process.platform === "win32" ? `${tool}.exe` : tool;
   const env = process.env[ENV_OVERRIDE[tool]];
@@ -48,6 +51,7 @@ class ToolError extends Error {
 export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_000, input?: string): Promise<string> {
   const bin = toolPath(tool);
   if (!bin) return Promise.reject(new ToolError(`${tool} isn't installed`));
+  if (fakeHostOn()) return fakeHostRun(tool, args, timeoutMs).catch((e: Error) => Promise.reject(new ToolError(e.message, 1)));
   return new Promise((ok, fail) => {
     const child = execFile(
       bin,
@@ -166,6 +170,102 @@ export async function listViaGlab(root: string, remote: { host: string; path: st
       state: "open" as const,
       url: m.web_url,
       updatedAt: m.updated_at,
+      source: "glab" as const,
+    }));
+}
+
+// ── the requests that brought a commit in (Git panel, spec F9 / review A11) ──
+
+const SEGMENT = /^[\w.-]+$/;
+/** GitHub: exactly owner/repo; GitLab: 1–20 segments. Undefined when the path isn't safe to put in an endpoint. */
+export function hostProjectPath(tool: HostTool, path: string): string | undefined {
+  const parts = path.split("/");
+  if (parts.some((p) => !SEGMENT.test(p) || p === "." || p === "..")) return undefined;
+  if (tool === "gh" ? parts.length !== 2 : parts.length < 1 || parts.length > 20) return undefined;
+  return parts.join("/");
+}
+const COMMIT_SHA = /^[0-9a-f]{40,64}$/;
+
+/** GitHub's REST state → ours: closed with merged_at is merged. */
+export function ghState(state: unknown, mergedAt: unknown): GitRequest["state"] {
+  return state === "open" ? "open" : mergedAt ? "merged" : "closed";
+}
+/** GitLab's: opened → open, merged, closed / locked → closed. */
+export function glabState(state: unknown): GitRequest["state"] {
+  return state === "opened" ? "open" : state === "merged" ? "merged" : "closed";
+}
+
+interface GhCommitPull {
+  number: number;
+  title?: string;
+  state?: string;
+  merged_at?: string | null;
+  html_url?: string;
+  user?: { login?: string };
+  head?: { ref?: string; sha?: string };
+  base?: { ref?: string };
+  draft?: boolean;
+}
+interface GlabCommitMr {
+  iid: number;
+  title?: string;
+  state?: string;
+  web_url?: string;
+  author?: { username?: string };
+  source_branch?: string;
+  target_branch?: string;
+  sha?: string;
+  draft?: boolean;
+}
+
+/** `gh api --method GET --hostname H repos/<owner>/<repo>/commits/<sha>/pulls` (no field: a field would make it a POST). */
+export async function requestsOfCommitViaGh(root: string, remote: { host: string; path: string }, sha: string): Promise<GitRequest[]> {
+  const repo = hostProjectPath("gh", remote.path);
+  if (!repo) throw new Error("The origin remote isn't an owner/repository path");
+  if (!COMMIT_SHA.test(sha)) throw new Error("Not a commit sha");
+  const out = await run("gh", ["api", "--method", "GET", "--hostname", remote.host, `repos/${repo}/commits/${sha}/pulls`], root);
+  const list = JSON.parse(out) as GhCommitPull[];
+  if (!Array.isArray(list)) throw new Error("gh answered something unexpected");
+  return list
+    .filter((p) => Number.isInteger(p?.number) && p.number > 0)
+    .map((p) => ({
+      number: p.number,
+      provider: "github" as const,
+      ref: `refs/pull/${p.number}/head`,
+      sha: typeof p.head?.sha === "string" ? p.head.sha : "",
+      title: p.title,
+      author: p.user?.login,
+      headBranch: p.head?.ref,
+      baseBranch: p.base?.ref,
+      draft: !!p.draft,
+      state: ghState(p.state, p.merged_at),
+      url: p.html_url,
+      source: "gh" as const,
+    }));
+}
+
+/** `glab api --method GET --hostname H projects/<url-encoded path>/repository/commits/<sha>/merge_requests`. */
+export async function requestsOfCommitViaGlab(root: string, remote: { host: string; path: string }, sha: string): Promise<GitRequest[]> {
+  const project = hostProjectPath("glab", remote.path);
+  if (!project) throw new Error("The origin remote isn't a GitLab project path");
+  if (!COMMIT_SHA.test(sha)) throw new Error("Not a commit sha");
+  const out = await run("glab", ["api", "--method", "GET", "--hostname", remote.host, `projects/${encodeURIComponent(project)}/repository/commits/${sha}/merge_requests`], root);
+  const list = JSON.parse(out) as GlabCommitMr[];
+  if (!Array.isArray(list)) throw new Error("glab answered something unexpected");
+  return list
+    .filter((m) => Number.isInteger(m?.iid) && m.iid > 0)
+    .map((m) => ({
+      number: m.iid,
+      provider: "gitlab" as const,
+      ref: `refs/merge-requests/${m.iid}/head`,
+      sha: typeof m.sha === "string" ? m.sha : "",
+      title: m.title,
+      author: m.author?.username,
+      headBranch: m.source_branch,
+      baseBranch: m.target_branch,
+      draft: !!m.draft,
+      state: glabState(m.state),
+      url: m.web_url,
       source: "glab" as const,
     }));
 }

@@ -1,4 +1,4 @@
-import type { GitOverview, GitRequestList, GitStatus, GitTools, GraphNode, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@rae/schema";
+import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve, GitOverview, GitRequestList, GitStatus, GitTools, GraphNode, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@rae/schema";
 import { applyDiff } from "./diff.ts";
 
 export interface SnapshotList {
@@ -448,3 +448,39 @@ export async function deleteCodeFile(dir: string, file: string): Promise<{ delet
   const res = await fetch("/api/code/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: dir, file }) });
   return (await res.json()) as { deleted: boolean; trashed?: boolean; error?: string };
 }
+
+// ── the Git panel (GET /api/git/refs, /log, /commit, /resolve, /locate, /branch-flow) ──────────────
+
+/** A GET of the Git panel's: the answer when it has the expected shape, else an Error with the server's reason. */
+async function gitGet<T>(route: string, params: Record<string, string | string[] | undefined>, ok: (d: unknown) => boolean, signal?: AbortSignal): Promise<T> {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) for (const x of v === undefined ? [] : [v].flat()) sp.append(k, x);
+  let res: Response;
+  try {
+    res = await fetch(`/api/git/${route}?${sp}`, { signal });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new ServerUnreachable();
+  }
+  const data = (await res.json().catch(() => undefined)) as { error?: string } | undefined;
+  if (!res.ok) throw new Error(data?.error ?? `${route} failed (${res.status})`);
+  if (!data || typeof data !== "object" || !ok(data)) throw new Error(`Unexpected answer from ${route}`);
+  return data as T;
+}
+
+/** The app's server didn't answer at all (it stopped, or the network is down). */
+export class ServerUnreachable extends Error {
+  constructor() {
+    super("Can't reach the app's server");
+  }
+}
+
+const isArr = (d: unknown, k: string) => Array.isArray((d as Record<string, unknown>)[k]);
+
+export const fetchGitRefs = (path: string, signal?: AbortSignal) => gitGet<GitRefs>("refs", { path }, (d) => isArr(d, "local") && isArr(d, "remote") && isArr(d, "tags"), signal);
+export const fetchGitLog = (path: string, params: Record<string, string | string[] | undefined>, signal?: AbortSignal) => gitGet<GitLogPage>("log", { path, ...params }, (d) => isArr(d, "commits"), signal);
+export const fetchGitCommit = (path: string, sha: string, against?: string, signal?: AbortSignal) => gitGet<GitCommitDetails>("commit", { path, sha, against }, (d) => isArr(d, "files"), signal);
+export const fetchGitResolve = (path: string, q: string, signal?: AbortSignal) => gitGet<GitResolve>("resolve", { path, q }, (d) => isArr(d, "matches"), signal);
+export const fetchGitLocate = (path: string, sha: string, params: Record<string, string | string[] | undefined>, signal?: AbortSignal) => gitGet<GitLocate>("locate", { path, sha, ...params }, (d) => typeof (d as GitLocate).index === "number", signal);
+export const fetchGitCommitRequests = (path: string, sha: string, signal?: AbortSignal) => gitGet<GitRequestList>("commit-requests", { path, sha }, (d) => isArr(d, "requests"), signal);
+export const fetchBranchFlow = (path: string, ref: string, base?: string, signal?: AbortSignal) => gitGet<GitBranchFlow>("branch-flow", { path, ref, base }, () => true, signal);

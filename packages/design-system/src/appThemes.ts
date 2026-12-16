@@ -63,6 +63,15 @@ export interface ThemeColors {
   issueMentionYou?: string;
   /** Optional too: the base branch (master) when comparing a change with it in place (chip, header). */
   diffBase?: string;
+  /** Optional too: the Git panel's commit-graph lanes 1–8 (unset = `GRAPH_LANES`, kept readable on the background). */
+  graphLane1?: string;
+  graphLane2?: string;
+  graphLane3?: string;
+  graphLane4?: string;
+  graphLane5?: string;
+  graphLane6?: string;
+  graphLane7?: string;
+  graphLane8?: string;
   /**
    * Tests & coverage (the Tests workspace, the test bar, the gutter's run markers, the status item):
    * optional too; unset, tests keep the diff and quiet-text colours they always had (`testDefaults`).
@@ -85,19 +94,22 @@ export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "can
 export const ISSUE_COLOR_KEYS = ["issueLink", "issueHeader", "issueStatus", "issueDone", "issueActive", "issueUrgent", "issueTodo", "issueMention", "issueMentionYou"] as const satisfies readonly (keyof ThemeColors)[];
 export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
 
+/** The optional seeds for the Git panel's graph lanes, in lane order. */
+export const GRAPH_LANE_KEYS = ["graphLane1", "graphLane2", "graphLane3", "graphLane4", "graphLane5", "graphLane6", "graphLane7", "graphLane8"] as const satisfies readonly (keyof ThemeColors)[];
+
 /** The optional seeds for tests (stage 2 adds coverage's here). */
 export const TEST_COLOR_KEYS = ["testPassed", "testFailed", "testSkipped", "testRunning"] as const satisfies readonly (keyof ThemeColors)[];
 export type TestColorKey = (typeof TEST_COLOR_KEYS)[number];
 
-/** Every optional seed: the issue trackers', the Changes group's and the tests' (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...TEST_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+/** Every optional seed: the issue trackers', the Changes group's, the Git log's and the tests' (a theme without one keeps that part's default look). */
+export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
-export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Issue trackers" | "Tests & coverage";
+export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage";
 
 /** The editor's groups, in order. */
-export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Issue trackers", "Tests & coverage"];
+export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage"];
 
 /** What each seed is called in the theme editor, by group (THEME_COLOR_GROUPS). */
 export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
@@ -114,6 +126,7 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "punctuation", label: "Punctuation", group: "Code" },
   { key: "comment", label: "Comments", group: "Code" },
   { key: "diffBase", label: "Base branch (master)", group: "Changes" },
+  ...GRAPH_LANE_KEYS.map((key, i) => ({ key, label: `Lane ${i + 1}`, group: "Git log" as const })),
   { key: "issueLink", label: "Link badges", group: "Issue trackers" },
   { key: "issueHeader", label: "Ticket header", group: "Issue trackers" },
   { key: "issueStatus", label: "Status badge", group: "Issue trackers" },
@@ -179,6 +192,11 @@ export function issueTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     out["diff.master.fg"] = ensureContrast(c.diffBase, c.background, 4.5, c.text);
     out["diff.master.subtle"] = mix(c.background, c.diffBase, dark ? 0.2 : 0.12);
   }
+  // a theme's own lane colours, kept readable (lines need 3 : 1) like the defaults
+  GRAPH_LANE_KEYS.forEach((k, i) => {
+    const seed = c[k];
+    if (seed) out[`graph.${i + 1}`] = ensureContrast(seed, c.background, 3, c.text);
+  });
   return out;
 }
 
@@ -222,7 +240,8 @@ export function testTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<str
 
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact">): Record<OptionalColorKey, string> {
-  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...testDefaults(theme) };
+  const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
+  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -308,6 +327,15 @@ export const DEFAULT_THEME: Record<ThemeMode, string> = { dark: "graphite", ligh
 
 const SELECTION_BLUE: Record<ThemeMode, string> = { dark: oklch(0.72, 0.16, 262), light: oklch(0.52, 0.21, 262) };
 
+/**
+ * The Git panel's 8 lane colours (design §4, D7): hues that skip the selection blue, in an order
+ * where neighbouring lanes differ; light `oklch(0.50 0.14 h)`, dark `oklch(0.77 0.13 h)`.
+ */
+export const GRAPH_LANES: Record<ThemeMode, readonly string[]> = {
+  light: ["#2f751d", "#a43b38", "#00768f", "#974d00", "#764aa2", "#007b5f", "#983c75", "#776300"],
+  dark: ["#86c878", "#fc928a", "#1acae2", "#eda253", "#c79ef7", "#3ccfaf", "#ef91c7", "#c8b648"],
+};
+
 /** `kind.serverAction.solid` → `--chakra-colors-kind-server-action-solid`. */
 const cssVar = (path: string) => `--chakra-colors-${path.replace(/\./g, "-").replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
 
@@ -359,6 +387,8 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     "card.border": ensureContrast(mix(c.border, fg, 0.3), c.canvas, 3, fg),
     "selection.rowBg": mix(bg, blue, dark ? 0.16 : 0.1),
     "selection.treeRow": mix(bg, blue, dark ? 0.3 : 0.2),
+    // lanes stay readable (lines need 3 : 1) on any theme, custom and contributed ones too
+    ...Object.fromEntries(GRAPH_LANES[theme.mode].map((lane, i) => [`graph.${i + 1}`, ensureContrast(lane, bg, 3, fg)])),
     "syntax.name": c.name,
     "syntax.type": c.type,
     "syntax.literal": c.string,

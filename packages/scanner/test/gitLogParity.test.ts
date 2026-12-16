@@ -42,11 +42,25 @@ function start(extra: Record<string, string>, tag: string): [Promise<string>, Pr
   return [waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 30000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 40000)];
 }
 
+/*
+ * Shared setup (test report m9): the servers start and answer a first request of each kind here, in
+ * the hook's 120 s, not inside the first test's 5 s. A cold Vite (no dependency cache, a machine busy
+ * with other test files) spends seconds on its first requests; a test timing out made bun kill the
+ * spawned servers ("killed N dangling processes"), and every later test failed with ECONNREFUSED.
+ * Each test has its own realistic timeout too (TEST_MS).
+ */
+const TEST_MS = 30_000;
 beforeAll(async () => {
   const a = start({}, "a");
   const b = start({ RAE_FAKE_NO_GIT: "1" }, "b");
   [urls.desktop, urls.vite, urls.desktopNoGit, urls.viteNoGit] = await Promise.all([...a, ...b]);
-}, 60000);
+  const P0 = `path=${encodeURIComponent(fx.root)}`;
+  await Promise.all(
+    (Object.keys(urls) as Name[]).map(async (name) => {
+      for (const path of [`/api/git/refs?${P0}`, `/api/git/log?${P0}&limit=1`, `/api/git/switch-check?${P0}&branch=main`]) await fetch(`${urls[name].replace(/\/$/, "")}${path}`).then((r) => r.arrayBuffer());
+    }),
+  );
+}, 120_000);
 afterAll(() => {
   for (const p of procs) {
     try {
@@ -109,7 +123,7 @@ describe("both servers answer the Git panel's routes alike", () => {
       expect([path, d.body]).toEqual([path, v.body]);
       expect([path, d.cache, v.cache]).toEqual([path, "no-store", "no-store"]);
     }
-  });
+  }, TEST_MS);
   test("A17 the reads refuse cross-site requests and foreign origins on both servers", async () => {
     for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow", "commit-requests", "switch-check", "branch-at", "switch"]) {
       for (const h of [{ "Sec-Fetch-Site": "cross-site" }, { Origin: "https://evil.example" }] as Record<string, string>[]) {
@@ -117,7 +131,7 @@ describe("both servers answer the Git panel's routes alike", () => {
         expect([sub, d.status, v.status]).toEqual([sub, 403, 403]);
       }
     }
-  });
+  }, TEST_MS);
   test("F9.10 /commit-requests: ok and unauthed answer alike", async () => {
     const [d, v] = await both(`/api/git/commit-requests?${P}&sha=${S.D}`);
     expect((d.body.requests as { number: number }[]).map((r) => r.number)).toEqual([7]);
@@ -132,7 +146,7 @@ describe("both servers answer the Git panel's routes alike", () => {
     } finally {
       writeFileSync(fx.worldFile, was);
     }
-  });
+  }, TEST_MS);
   test("F11.8 the writes' gates and /switch-check answer alike (405 / 415 / 413, a path the app hasn't read)", async () => {
     const json = (body: string, type = "application/json"): RequestInit => ({ method: "POST", headers: { "content-type": type }, body });
     const cases: [string, RequestInit | undefined, number][] = [
@@ -160,12 +174,12 @@ describe("both servers answer the Git panel's routes alike", () => {
     const [d] = await both(`/api/git/switch-check?${P}&branch=feat/login`);
     expect(d.body).toMatchObject({ dirty: [], clobber: [] });
     expect(d.body.files).toBeGreaterThan(0);
-  });
+  }, TEST_MS);
   test("A15 a pair started with RAE_FAKE_NO_GIT=1 says git is missing", async () => {
     const [d, v] = await both(`/api/git/refs?${P}`, undefined, ["desktopNoGit", "viteNoGit"]);
     expect([d.status, v.status]).toEqual([200, 200]);
     expect(d.body).toEqual(v.body);
     expect(String(d.body.error)).toContain("git isn't installed");
     expect(d.body.repo).toBeNull();
-  });
+  }, TEST_MS);
 });

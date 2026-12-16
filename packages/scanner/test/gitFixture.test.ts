@@ -53,6 +53,13 @@ describe("the fixture repository", () => {
     const none = makeGitFixture(join(tmp, "none"), { provider: "none", bulk: false });
     expect((await gitOverview(none.root)).repo?.remote?.provider).toBeUndefined();
   });
+  test("--template works with a template that lacks the files the history edits (next-app, test report m8)", () => {
+    const next = makeGitFixture(join(tmp, "next"), { template: join(import.meta.dir, "../../fixtures/next-app"), bulk: false });
+    expect(Object.keys(next.shas)).toEqual(Object.keys(a.shas).filter((k) => k !== "BIG")); // BIG is the bulk commit
+    expect(git(next.root, "status", "--porcelain")).toBe("");
+    // the template's own files are there, with the history's
+    expect(git(next.root, "ls-tree", "-r", "--name-only", "HEAD").split("\n")).toEqual(expect.arrayContaining(["app/page.tsx", "src/App.tsx", "src/components/Button.tsx"]));
+  });
   test("F0.7 RAE_FAKE_NO_GIT=1 hides git; any other value doesn't", async () => {
     for (const [v, missing] of [["1", true], ["true", false], ["0", false], [" 1 ", false]] as const) {
       process.env.RAE_FAKE_NO_GIT = v;

@@ -190,6 +190,8 @@ export function makeGitFixture(dir: string, opts: GitFixtureOptions = {}): GitFi
   const template = opts.template ? readTemplate(resolve(opts.template)) : undefined;
   const initial: Record<string, string | Buffer> = {};
   for (const [p, t] of template ?? Object.entries(PLAIN)) initial[p] = t;
+  // the history edits these two files: a template without them (next-app) gets the plain ones (test report m8)
+  for (const p of ["src/App.tsx", "src/components/Button.tsx"]) initial[p] ??= PLAIN[p]!;
   initial["README.md"] = "# Demo\n\nA small project for the Git panel's tests. Teh typo is on purpose.\n";
   initial[".gitignore"] = ".explorer/\nnode_modules/\n.env\n";
   initial["src/old-name.ts"] = "export const named = 'a file that gets renamed';\nexport const lines = [1, 2, 3];\n";

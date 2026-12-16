@@ -11,6 +11,7 @@ import { makeGitFixture } from "./gitFixture.ts";
 const tmp = mkdtempSync(join(tmpdir(), "rae-fakehost-"));
 const fx = makeGitFixture(join(tmp, "fx"), { bulk: false });
 const gl = makeGitFixture(join(tmp, "gl"), { provider: "gitlab", bulk: false });
+const none = makeGitFixture(join(tmp, "none"), { provider: "none", bulk: false });
 const logFile = join(tmp, "calls.log");
 const saved = { on: process.env.RAE_FAKE_HOST, file: process.env.RAE_FAKE_HOST_FILE };
 afterAll(() => {
@@ -33,6 +34,13 @@ function world(file: string, patch: Record<string, unknown>) {
 const calls = () => readFileSync(logFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as string[]);
 
 describe("the fake host CLIs", () => {
+  test("F9.6 --provider none: Auto lists no requests (the origin's refs/pull/* aren't a host's), an explicit git source still does (test report m5)", async () => {
+    world(none.worldFile, {});
+    const auto = await gitRequests(none.root);
+    expect([auto.source, auto.requests.length, auto.fallback]).toEqual(["git", 0, "No GitHub or GitLab remote"]);
+    const explicit = await gitRequests(none.root, "git");
+    expect(explicit.requests.map((r) => r.number)).toEqual([12]);
+  });
   test("F0.4 gh ok: logged in, Auto picks gh, the open PR #12", async () => {
     world(fx.worldFile, { gh: "ok", log: undefined });
     const t = await gitTools(fx.root);

@@ -142,6 +142,8 @@ export async function gitTools(path: string): Promise<GitTools> {
   return { host: remote?.host, gh: ghStatus, glab: glabStatus, auto, ...(fakeHostOn() ? { fake: true as const } : {}) };
 }
 
+const NO_HOST = "No GitHub or GitLab remote";
+
 /**
  * Pull / merge requests on origin. `git`: the refs the host publishes (`ls-remote`: open and closed,
  * no titles). `gh` / `glab`: open ones with title, author, target branch. `auto` (default): the
@@ -162,16 +164,20 @@ export async function gitRequests(path: string, source: RequestSource = "auto"):
   if (source === "git") return viaGit();
   const info = await repoOf(folderOf(path)).catch(() => undefined);
   if (!info) return { requests: [], source: source === "auto" ? "git" : source, error: "Not in a git repository" };
+  // Auto's git listing is for a GitHub or GitLab origin only: another host's refs/pull/* are no pull
+  // requests of ours (spec F9.6: no host, no chips; test report m5). An explicit `git` still lists them.
+  const autoGit = (fallback?: string) => (!info.remote || info.remote.provider ? viaGit(fallback) : Promise.resolve<GitRequestList>({ requests: [], source: "git", fallback: fallback ?? NO_HOST }));
   const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
-  if (!remote) return source === "auto" ? viaGit() : { requests: [], source, error: "No origin remote" };
+  if (!remote) return source === "auto" ? autoGit() : { requests: [], source, error: "No origin remote" };
 
   let tool: HostTool;
   if (source === "auto") {
     const tools = await gitTools(path);
     if (tools.auto === "git") {
       const wanted = toolFor(info.remote?.provider)[0]!;
+      if (info.remote && !info.remote.provider) return autoGit();
       const why = tools[wanted].installed ? tools[wanted].error : `${wanted} isn't installed`;
-      return viaGit(why);
+      return autoGit(why);
     }
     tool = tools.auto;
   } else tool = source;
@@ -181,7 +187,7 @@ export async function gitRequests(path: string, source: RequestSource = "auto"):
     return { requests, source: tool };
   } catch (e) {
     const why = `${tool}: ${(e as Error).message}`;
-    return source === "auto" ? viaGit(why) : { requests: [], source: tool, error: why };
+    return source === "auto" ? autoGit(why) : { requests: [], source: tool, error: why };
   }
 }
 
@@ -194,7 +200,7 @@ export async function gitCommitRequests(path: string, sha: string): Promise<GitR
   const info = await repoOf(folderOf(path)).catch(() => undefined);
   if (!info) return { requests: [], source: "git", error: "Not in a git repository" };
   const remote = info.remote ? remoteRepo(info.remote.url) : undefined;
-  if (!remote || !info.remote?.provider) return { requests: [], source: "git", fallback: "No GitHub or GitLab remote" };
+  if (!remote || !info.remote?.provider) return { requests: [], source: "git", fallback: NO_HOST };
   const tools = await gitTools(path);
   if (tools.auto === "git") {
     const wanted = toolFor(info.remote.provider)[0]!;

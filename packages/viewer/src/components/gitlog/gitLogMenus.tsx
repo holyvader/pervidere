@@ -16,7 +16,7 @@ import {
   IconTag,
   IconUser,
 } from "@rae/design-system/icons";
-import type { GitCommitFile, GitRefBranch, GitRequest } from "@rae/schema";
+import type { GitCommitFile, GitRefBranch, GitRequest, GitTools } from "@rae/schema";
 import { IconStar } from "@rae/design-system/icons";
 import { openPlainFile } from "../../lib/codeEditor.ts";
 import { branchBase, requestOf } from "../../lib/gitCompare.ts";
@@ -25,7 +25,8 @@ import { openView } from "../../lib/projects.ts";
 import { elementMenu } from "../menus/elementMenu.tsx";
 import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 import { keyHint } from "../../lib/keymap.ts";
-import { clearFilter, clearFilters, fetchRepo, goToCommit, recheckTools, refresh, setFilters, showHistory, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
+import { clearFilter, clearFilters, fetchRepo, goToCommit, panelProvider, recheckTools, refresh, setFilters, setProvider, showHistory, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
+import { providerOptions, providerValue } from "./gitLogView.ts";
 import { commitOf, compareTwo, compareWithCurrent, compareWithWorktree, rangeAction, selectionEnds, showBranchChanges, showCommitChanges, showRangeChanges, showRequestChanges } from "../../lib/gitLogActions.ts";
 import { commitLink, filterChips, pillRef, type RefPill, shortSha } from "../../lib/gitLogModel.ts";
 import { ROOT_REASON } from "../../lib/gitCompare.ts";
@@ -81,9 +82,22 @@ export function headerMenu(copyFirst: MenuEntry[] = []): MenuEntry[] {
   );
 }
 
-/** The host chip: Check the CLIs again │ Copy the reason. */
-export function hostChipMenu(reason: string | undefined): MenuEntry[] {
-  return groups([item("recheck", "Check the CLIs again", recheckTools, { icon: <IconRescan size={I} /> })], reason ? [item("copy-reason", "Copy the reason", () => copyText(reason, "the reason"), { icon: <IconCopy size={I} /> })] : []);
+/** The Provider choices (Auto (what it finds) · GitLab · GitHub · None), the current one ticked. */
+export function providerEntries(tools: GitTools | undefined): MenuEntry[] {
+  const current = providerValue(tools);
+  return providerOptions(tools).map((o) => item(`provider:${o.value}`, o.label, () => void setProvider(o.value), { hint: o.value === current ? "✓" : undefined }));
+}
+
+/**
+ * The host chip and its area (the unknown-host message, the Provider dropdown): Provider ▸ · Check
+ * the CLIs again │ Copy ▸ (the reason, the host). `tools`: the panel's /tools answer (none: no Provider ▸).
+ */
+export function hostChipMenu(reason: string | undefined, tools?: GitTools): MenuEntry[] {
+  const copies = [...(reason ? [item("copy-reason", "Copy the reason", () => copyText(reason, "the reason"), { icon: <IconCopy size={I} /> })] : []), ...(tools?.host ? [item("copy-host", "Copy the host", () => copyText(tools.host!, "the host"), { icon: <IconCopy size={I} /> })] : [])];
+  return groups(
+    [...(tools?.remote ? [{ type: "submenu" as const, value: "provider", label: "Provider", icon: <IconLink size={I} />, entries: providerEntries(tools) }] : []), item("recheck", "Check the CLIs again", recheckTools, { icon: <IconRescan size={I} /> })],
+    copies,
+  );
 }
 
 export const TEST_DATA_TEXT = "Test data: RAE_FAKE_HOST is on. The GitHub and GitLab CLIs are replaced by a fake that answers from a fixture file.";
@@ -259,7 +273,8 @@ export function commitMenu(shas: readonly string[]): MenuEntry[] {
   ];
 
   const full = selectionEnds(shas).order;
-  const link = c && repo?.remote?.provider ? commitLink(repo.remote.url, repo.remote.provider, sha) : undefined;
+  const provider = panelProvider(s.refs, s.tools);
+  const link = c && repo?.remote && provider ? commitLink(repo.remote.url, provider, sha) : undefined;
   const msg = d && "commit" in d && d.commit ? [d.commit.subject, d.commit.body].filter(Boolean).join("\n\n") : c?.subject;
   const copy = copyMenu(
     many

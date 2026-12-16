@@ -1061,6 +1061,112 @@ try {
     await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs?.repo?.branch === "main", null, { timeout: 15000 });
   }
 
+  // ── SH self-hosted GitLab (Bart, 2026-12-16): the host found by glab's login, the honest message, the Provider setting ──
+  {
+    const SH = "repo.example.test";
+    const shUrl = `https://${SH}/qt/ca/demo.git`;
+    const worldWas = readFileSync(fx.worldFile, "utf8");
+    const hostLog = join(tmp, "hosts.log");
+    const setWorld = (patch: Record<string, unknown>) => writeFileSync(fx.worldFile, JSON.stringify({ ...JSON.parse(worldWas), hostLog, ...patch }));
+    const hostCalls = () => (readFileSync(hostLog, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) as { tool: string; host: string; env: Record<string, string>; args: string[] }[]);
+    const headText = async () => (await page.locator(".rae-gitlog__head").innerText()).replace(/\s+/g, " ");
+    const prChips = () => row(fx.shas.G!).locator('[data-kind="pr"]');
+    const waitHead = (re: RegExp, ms = 15000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector(".rae-gitlog__head")?.textContent ?? ""), re.source, { timeout: ms });
+    const recheck = async () => {
+      await page.locator("[data-host-chip], [data-host-unknown]").first().click({ button: "right" });
+      await page.getByRole("menuitem", { name: /^Check the CLIs again/ }).click();
+    };
+    // the fixture's origin moves to a self-hosted GitLab (still the local bare repo underneath, through insteadOf)
+    gitIn("remote", "set-url", "origin", shUrl);
+    gitIn("config", `url.${fx.origin}.insteadOf`, shUrl);
+    gitIn("push", "-q", "origin", `${fx.shas.G}:refs/merge-requests/12/head`);
+    setWorld({ gh: "ok", glab: "ok", hosts: { glab: [SH] } });
+    writeFileSync(hostLog, "");
+    await page.getByRole("button", { name: "Refresh" }).first().click();
+    await waitHead(/GitLab · glab \(repo\.example\.test\)/);
+    check((await headText()).includes(`GitLab · glab (${SH})`), `SH1 glab logged in to ${SH}: the chip says GitLab · glab (${SH})`);
+    const mr12 = row(fx.shas.G!).locator('[data-kind="pr"]', { hasText: "!12" });
+    check(await mr12.first().waitFor({ timeout: 15000 }).then(() => true, () => false), `SH1 the MR chip !12 on its head (${await prChips().allInnerTexts()})`);
+    const list = hostCalls().find((c) => c.tool === "glab" && c.args[0] === "mr");
+    check(!!list && list.host === SH && list.env.GITLAB_HOST === SH && list.args.includes(`https://${SH}/qt/ca/demo`), `SH1 the fake glab was asked for ${SH} (-R and GITLAB_HOST): ${JSON.stringify(list ?? null).slice(0, 200)}`);
+    await row(fx.shas.D!).click();
+    const brought = page.locator(`[data-commit="${fx.shas.D}"] [data-host-line="done"]`);
+    await brought.waitFor({ timeout: 10000 });
+    const broughtText = (await brought.innerText()).replace(/\s+/g, " ");
+    check(broughtText.includes("!7") && broughtText.includes("merged"), `SH1 D was brought in by !7 (${broughtText})`);
+    check(hostCalls().some((c) => c.tool === "glab" && c.args[0] === "api" && c.args.includes("--hostname") && c.args[c.args.indexOf("--hostname") + 1] === SH), "SH1 the commit's MRs asked of the same host (glab api --hostname)");
+    // right-click on the chip: its menu, with Provider ▸; ⇧F10 too
+    await page.locator("[data-host-chip]").click({ button: "right" });
+    let items = await menuItems(false);
+    check(has(items, /^Provider/) && has(items, /^Check the CLIs again/) && has(items, /^Copy the host/), `SH2 the host chip's menu: Provider ▸ · Check the CLIs again │ Copy the host (${items.join(" / ")})`);
+    await page.getByRole("menuitem", { name: /^Provider/ }).hover();
+    await page.getByRole("menuitem", { name: /^Auto \(GitLab via glab\)/ }).waitFor({ timeout: 3000 });
+    ok("SH2 Provider ▸ Auto (GitLab via glab) · GitLab · GitHub · None");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.locator("[data-host-chip]").focus();
+    await page.keyboard.press("Shift+F10");
+    check(has(await menuItems(), /^Check the CLIs again/), "SH2 ⇧F10 on the focused chip opens its menu");
+    check((await page.locator("[data-provider-pick] select").count()) === 1, "SH2 the Provider dropdown is in the header");
+    await page.locator("[data-provider-pick]").click({ button: "right", position: { x: 2, y: 2 } });
+    check(has(await menuItems(), /^Provider/), "SH2 the dropdown's area has the chip's menu");
+
+    // no login: the honest message and Set provider…, no chips, nothing asked of a host
+    setWorld({ gh: "ok", glab: "ok", hosts: {} });
+    await recheck();
+    await page.locator("[data-host-unknown]").waitFor({ timeout: 15000 });
+    const msg = (await page.locator("[data-host-unknown]").innerText()).replace(/\s+/g, " ");
+    check(msg.includes(`${SH} isn't a known GitHub or GitLab host. Log in with glab/gh, or set the provider.`) && msg.includes("Set provider…"), `SH3 no login: "${msg}"`);
+    check(!/Couldn't ask/.test(await headText()), "SH3 never “Couldn't ask GitLab: No GitHub or GitLab remote”");
+    await page.waitForFunction(() => !(window as any).__raeGitLog.getState().requests?.requests?.length, null, { timeout: 10000 });
+    check((await prChips().count()) === 0, "SH3 no MR chips");
+    await page.locator("[data-host-unknown]").click({ button: "right", position: { x: 5, y: 5 } });
+    check(has(await menuItems(), /^Provider/), "SH3 the message has the host chip's menu");
+    // Set provider… → GitLab: saved in git config; MR chips from git's refs (glab isn't logged in there)
+    await page.locator("[data-set-provider]").click();
+    await page.getByRole("menuitem", { name: /^GitLab$/ }).click();
+    await page.waitForFunction(() => (window as any).__raeGitLog.getState().tools?.setting === "gitlab", null, { timeout: 10000 });
+    check(gitIn("config", "--get", "remote.origin.raeprovider") === "gitlab", "SH4 Set provider… → GitLab writes remote.origin.raeprovider");
+    check(await mr12.first().waitFor({ timeout: 15000 }).then(() => true, () => false), "SH4 with the provider set to GitLab, the MR chip appears (from git's refs)");
+    check((await page.locator("[data-host-chip]").getAttribute("data-host-state")) === "git-only", "SH4 the chip: git only (glab isn't logged in there), not unknown");
+    // None from the dropdown: no chips, no host asked
+    await page.locator("[data-provider-pick] select").selectOption("none");
+    await page.waitForFunction(() => (window as any).__raeGitLog.getState().tools?.setting === "none", null, { timeout: 10000 });
+    await waitHead(/No provider/);
+    check(gitIn("config", "--get", "remote.origin.raeprovider") === "none", "SH5 the dropdown's None writes remote.origin.raeprovider = none");
+    await page.waitForFunction(() => !(window as any).__raeGitLog.getState().requests?.requests?.length, null, { timeout: 10000 });
+    check((await prChips().count()) === 0, "SH5 None removes the MR chips");
+    writeFileSync(hostLog, "");
+    const asked = count(/\/api\/git\/commit-requests/);
+    await row(fx.shas.C!).click();
+    await page.locator(`[data-commit="${fx.shas.C}"]`).waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    check(count(/\/api\/git\/commit-requests/) === asked && !hostCalls().some((c) => c.args[0] === "mr" || c.args[0] === "api"), "SH5 None: no host asked (no commit-requests, no glab mr / api)");
+    // back to Auto from the chip's menu, glab logged in again: GitLab · glab (host)
+    setWorld({ gh: "ok", glab: "ok", hosts: { glab: [SH] } });
+    await page.locator("[data-host-chip]").click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Provider/ }).hover();
+    await page.getByRole("menuitem", { name: /^Auto/ }).click();
+    await waitHead(/GitLab · glab \(repo\.example\.test\)/, 20000).catch(async () => {
+      await recheck();
+      await waitHead(/GitLab · glab \(repo\.example\.test\)/);
+    });
+    let unset = "";
+    try {
+      unset = gitIn("config", "--get", "remote.origin.raeprovider");
+    } catch {
+      unset = "";
+    }
+    check(unset === "" && (await headText()).includes(`GitLab · glab (${SH})`), "SH6 Auto removes the setting; glab's login names the host again");
+    await shot("self-hosted");
+    // the fixture back as it was
+    gitIn("remote", "set-url", "origin", fx.url);
+    writeFileSync(fx.worldFile, worldWas);
+    await page.getByRole("button", { name: "Refresh" }).first().click();
+    await recheck();
+    await waitHead(/GitHub · gh/);
+  }
+
   // F3.10 a render error in the panel: the panel's boundary with its reset
   const nErr = errors.length;
   await page.evaluate(() => (window as any).__raeGitLog.setState({ commits: [null], rows: [null] }));

@@ -1,4 +1,4 @@
-import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve, GitOverview, GitRequestList, GitStatus, GitTools, GraphNode, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@rae/schema";
+import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve, GitOverview, GitRequestList, GitStatus, GitTools, GraphNode, ProviderSetting, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@rae/schema";
 import { applyDiff } from "./diff.ts";
 
 export interface SnapshotList {
@@ -144,6 +144,13 @@ export async function fetchGitTools(path: string, refresh = false): Promise<GitT
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? "checking the CLIs failed");
   return data;
+}
+
+/** A remote's Provider setting (git config `remote.<name>.raeprovider`): github / gitlab / none, or auto (unset). */
+export async function setGitProvider(path: string, remote: string, provider: ProviderSetting | "auto"): Promise<void> {
+  const res = await fetch("/api/git/provider", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, remote, provider }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "Couldn't save the provider");
 }
 
 /** Pull / merge requests on origin, from `source` (a network call): git's refs, or the host's CLI. */

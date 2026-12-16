@@ -559,7 +559,7 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
         <Box overflowY={stacked ? undefined : "auto"} minH={stacked ? undefined : "0"} p="2" borderRightWidth={stacked ? undefined : "1px"} borderBottomWidth={stacked ? "1px" : undefined} borderColor="border">
           <Flex align="center" gap="2" px="2.5" pt="1" pb="1.5">
             <Text textStyle="panelLabel" color="fg.subtle" flex="1">
-              {repo.remote?.provider === "gitlab" ? "Open merge requests" : "Open pull requests"}
+              {(repo.remote?.provider ?? listed?.list?.requests[0]?.provider) === "gitlab" ? "Open merge requests" : "Open pull requests"}
               {sourceName ? ` · ${sourceName}` : ""}
             </Text>
             <Box w="130px" title="Where they're listed from: Auto uses the host's CLI (gh / glab) when logged in, else git">

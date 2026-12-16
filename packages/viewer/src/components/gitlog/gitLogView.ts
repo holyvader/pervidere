@@ -17,20 +17,54 @@ export function usePanelDir(): { dir?: string; away: boolean } {
   return { dir: home ?? (away ? undefined : snapshot?.rootDir) ?? snapshot?.rootDir, away };
 }
 
-const PROVIDER = { github: { host: "GitHub", tool: "gh" as const, what: "pull requests" }, gitlab: { host: "GitLab", tool: "glab" as const, what: "merge requests" } };
+const PROVIDER = { github: { host: "GitHub", tool: "gh" as const, what: "pull requests", public: "github.com" }, gitlab: { host: "GitLab", tool: "glab" as const, what: "merge requests", public: "gitlab.com" } };
 
-/** The host chip's text and tooltip (design §3), or none without a GitHub / GitLab remote. */
-export function hostChip(refs: GitRefs | undefined, tools: GitTools | undefined, requests: GitRequestList | undefined): { label: string; tip: string; ok: boolean } | undefined {
-  const provider = refs?.repo?.remote?.provider;
-  if (!provider || !tools) return undefined;
+export type HostChip = {
+  label: string;
+  tip: string;
+  ok: boolean;
+  /** ok / git-only: a known host; unknown: no setting, URL or login names it; none: the setting is None. */
+  state: "ok" | "git-only" | "unknown" | "none";
+};
+
+/** The header's words for a host nothing names (Bart: never "Couldn't ask GitLab: No GitHub or GitLab remote"). */
+export const unknownHostText = (host: string | undefined) => `${host ?? "This remote's host"} isn't a known GitHub or GitLab host. Log in with glab/gh, or set the provider.`;
+
+/**
+ * The host chip's text and tooltip (design §3; self-hosted, Bart 2026-12-16), from /tools: the
+ * provider (setting, URL or a CLI's login) with its CLI, and the host when it isn't the public one
+ * ("GitLab · glab (repo.example.test)"); "git only" with the reason; an unknown host says so (and
+ * the header offers Set provider…); the setting None says nothing is asked. None without a remote.
+ */
+export function hostChip(refs: GitRefs | undefined, tools: GitTools | undefined, requests: GitRequestList | undefined): HostChip | undefined {
+  const remote = refs?.repo?.remote;
+  if (!remote || !tools) return undefined;
+  if (tools.setting === "none") return { label: "No provider", tip: `The provider of ${tools.remote ?? remote.name} is set to None: no pull or merge requests are asked for.`, ok: false, state: "none" };
+  const provider = tools.provider;
+  if (!provider) return { label: "Unknown host", tip: unknownHostText(tools.host), ok: false, state: "unknown" };
   const p = PROVIDER[provider];
   const t = tools[p.tool];
-  const host = tools.host ?? (provider === "github" ? "github.com" : "gitlab.com");
-  if (!t.installed) return { label: "git only", tip: `${p.tool} isn't installed: ${p.what} are matched from git's refs, without titles.`, ok: false };
-  if (!t.authed) return { label: "git only", tip: t.error ?? `${p.tool} isn't logged in to ${host}: run \`${p.tool} auth login --hostname ${host}\`.`, ok: false };
-  if (requests?.fallback || (requests?.source === "git" && requests.error)) return { label: "git only", tip: `Couldn't ask ${p.host}: ${requests.fallback ?? requests.error}`, ok: false };
-  return { label: `${p.host} · ${p.tool}`, tip: `${p.what[0]!.toUpperCase()}${p.what.slice(1)} from the ${p.host} CLI`, ok: true };
+  const host = tools.host ?? p.public;
+  const at = host !== p.public ? ` (${host})` : "";
+  if (!t.installed) return { label: "git only", tip: `${p.tool} isn't installed: ${p.what} are matched from git's refs, without titles.`, ok: false, state: "git-only" };
+  if (!t.authed) return { label: "git only", tip: t.error ?? `${p.tool} isn't logged in to ${host}: run \`${p.tool} auth login --hostname ${host}\`.`, ok: false, state: "git-only" };
+  if (requests?.fallback || (requests?.source === "git" && requests.error)) return { label: "git only", tip: `Couldn't ask ${p.host}: ${requests.fallback ?? requests.error}`, ok: false, state: "git-only" };
+  const why = tools.providerFrom === "login" ? ` (${p.tool} is logged in to ${host})` : tools.providerFrom === "setting" ? " (set for this remote)" : "";
+  return { label: `${p.host} · ${p.tool}${at}`, tip: `${p.what[0]!.toUpperCase()}${p.what.slice(1)} from the ${p.host} CLI${why}`, ok: true, state: "ok" };
 }
+
+/** The Provider dropdown's options: Auto (what it finds), GitLab, GitHub, None. */
+export function providerOptions(tools: GitTools | undefined): { value: "auto" | "gitlab" | "github" | "none"; label: string }[] {
+  const d = tools?.detected;
+  const auto = d ? `Auto (${PROVIDER[d.provider].host} ${d.from === "url" ? "by its URL" : `via ${PROVIDER[d.provider].tool}`})` : "Auto (unknown host)";
+  return [
+    { value: "auto", label: auto },
+    { value: "gitlab", label: "GitLab" },
+    { value: "github", label: "GitHub" },
+    { value: "none", label: "None" },
+  ];
+}
+export const providerValue = (tools: GitTools | undefined) => tools?.setting ?? "auto";
 
 export const rowId = (sha: string) => `rae-gl-${sha}`;
 

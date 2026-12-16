@@ -2,7 +2,7 @@ import { Alert, Button, PANEL_STRIP, Panel, SegmentedControl, Tooltip, ActionIco
 import { IconChevronLeft, IconChevronRight, IconCopy } from "@rae/design-system/icons";
 import type { GitCommitDetails, GitRequest } from "@rae/schema";
 import { Fragment, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { goToCommit, hostAsks, loadCommitRequests, loadDetails, retryCommitRequests, showAgainst, useGitLog } from "../../lib/gitLog.ts";
+import { goToCommit, hostAsks, loadCommitRequests, loadDetails, panelProvider, retryCommitRequests, showAgainst, useGitLog } from "../../lib/gitLog.ts";
 import { commitOf, compareWithWorktree, loadRelation, rangeAction, relationUnknown, selectionEnds, showCommitChanges, showRangeChanges, showRequestChanges, compareTwo, useRelations } from "../../lib/gitLogActions.ts";
 import { fullDate, shortSha } from "../../lib/gitLogModel.ts";
 import { ROOT_REASON, unknownRelationNote, unrelatedNote } from "../../lib/gitCompare.ts";
@@ -158,7 +158,8 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
   const repo = useGitLog((s) => s.refs?.repo);
   const requests = useGitLog((s) => s.requests?.requests);
   const notice = useGitLog((s) => s.notice);
-  const provider = repo?.remote?.provider;
+  // the setting, the URL, or a CLI logged in to a self-hosted host (/tools)
+  const provider = useGitLog((s) => panelProvider(s.refs, s.tools));
   const [changes, setChanges] = useState<{ path?: string }>();
   // a file history opens at its file (F10), else at the first file
   const historyOf = useGitLog((s) => s.filters.file);

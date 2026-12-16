@@ -307,7 +307,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
           returnType: h.returnType,
           loc: h.loc,
         });
-        if (t) addEdge({ from: did, to: t.id, kind: "usesHook", specifiers: [h.member ?? t.importedName ?? h.local], line: h.loc?.line });
+        if (t) addEdge({ from: did, to: t.id, kind: "usesHook", specifiers: [h.member ?? t.importedName ?? h.local], line: h.loc?.line, col: h.loc?.col });
       }
       if (hooksUsed.length) node.hooksUsed = hooksUsed;
 
@@ -329,8 +329,8 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
         const kind: EdgeKind = target.kind === "component" ? "renders" : target.kind === "serverAction" ? "invokesAction" : "invokes";
         // which method: the target's (when it has one by that name) and the caller's (in a class)
         const member = c.member && target.functions?.some((fn) => fn.name === c.member) ? c.member : undefined;
-        const calls = kind === "invokes" && c.line && (member || c.in) ? [{ member, in: c.in, line: c.line }] : undefined;
-        addEdge({ from: did, to: target.id, kind, line: kind === "renders" ? undefined : c.line, calls });
+        const calls = kind === "invokes" && c.line && (member || c.in) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}) }] : undefined;
+        addEdge({ from: did, to: target.id, kind, line: kind === "renders" ? undefined : c.line, ...(kind !== "renders" && c.col ? { col: c.col } : {}), calls });
       }
 
       if (libraryCalls.length) node.libraryCalls = libraryCalls;

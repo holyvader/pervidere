@@ -62,10 +62,10 @@ for (const types of [true, false]) {
       expect(todoList.conditions!.map((c) => c.kind)).toEqual(["early-return", "suspense"]);
       const tree = s.nodes["app/page.tsx#HomePage"]!.renderTree!;
       expect(tree[0]!.tag).toBe("p");
-      expect(tree[0]!.conditions).toEqual([{ kind: "if", expr: "!user" }]);
+      expect(tree[0]!.conditions).toEqual([{ kind: "if", expr: "!user", at: { line: 8, col: 3 }, side: 0 }]);
       const a = tree[1]!.children.find((c) => c.tag === "a")!;
       expect(a.native).toBe(true);
-      expect(a.conditions).toEqual([{ kind: "and", expr: "user.isAdmin" }]);
+      expect(a.conditions).toEqual([{ kind: "and", expr: "user.isAdmin", at: { line: 14, col: 8 } }]);
     });
 
     test("hooks, invokes and server action invokes", () => {

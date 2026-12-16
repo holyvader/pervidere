@@ -234,6 +234,14 @@ export interface Condition {
   kind: ConditionKind;
   /** Source text, e.g. `user && isAdmin` → expr `user`. */
   expr: string;
+  /**
+   * Render trees only (never on edges): where the construct that decides this condition starts (the
+   * `if` / `switch` statement, the `&&` / `||` / `?:` expression, the `.map` / render-prop callback),
+   * so coverage can tie it to that branch. Absent on `prop` / `suspense` / `error-boundary`.
+   */
+  at?: Loc;
+  /** `if` / `early-return`: which arm of the `if` leads to this render (0 = then, 1 = else / skipped), istanbul's order. */
+  side?: 0 | 1;
 }
 
 export interface JsxProp {
@@ -387,6 +395,8 @@ export interface Edge {
   via?: Navigation["via"];
   /** Calls (`invokes`, `invokesAction`, `usesHook`): the line in the caller's file of its first call. */
   line?: number;
+  /** Its column (1-based), only for a real call (`f()`, `new F()`, a hook): never for a value use (`items.map(format)`). */
+  col?: number;
   /**
    * `invokes` into or out of a class: each call, first one per method — `member` the target's method
    * (`Foo.find()`, `repo.find()` with `repo: Foo`, `this.repo.find()`), `in` the caller's method when
@@ -399,6 +409,8 @@ export interface EdgeCall {
   member?: string;
   in?: string;
   line: number;
+  /** 1-based column of the call (see Edge.col). */
+  col?: number;
 }
 
 export interface ScanStats {

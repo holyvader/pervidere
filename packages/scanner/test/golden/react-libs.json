@@ -117,7 +117,12 @@
      "conditions": [
       {
        "kind": "early-return",
-       "expr": "!items.length"
+       "expr": "!items.length",
+       "at": {
+        "line": 8,
+        "col": 3
+       },
+       "side": 1
       }
      ],
      "loc": {
@@ -138,7 +143,11 @@
        "conditions": [
         {
          "kind": "ternary-true",
-         "expr": "admin"
+         "expr": "admin",
+         "at": {
+          "line": 9,
+          "col": 41
+         }
         }
        ],
        "loc": {
@@ -173,7 +182,11 @@
        "conditions": [
         {
          "kind": "ternary-false",
-         "expr": "admin"
+         "expr": "admin",
+         "at": {
+          "line": 9,
+          "col": 41
+         }
         }
        ],
        "loc": {
@@ -199,7 +212,11 @@
        "conditions": [
         {
          "kind": "map",
-         "expr": "items.map((i) => …)"
+         "expr": "items.map((i) => …)",
+         "at": {
+          "line": 9,
+          "col": 122
+         }
         }
        ],
        "loc": {
@@ -494,7 +511,11 @@
        "conditions": [
         {
          "kind": "ternary-true",
-         "expr": "q.data"
+         "expr": "q.data",
+         "at": {
+          "line": 10,
+          "col": 42
+         }
         }
        ],
        "loc": {
@@ -619,7 +640,8 @@
    "specifiers": [
     "useContext"
    ],
-   "line": 7
+   "line": 7,
+   "col": 17
   },
   {
    "from": "src/App.tsx#App",
@@ -743,7 +765,8 @@
    "specifiers": [
     "useQuery"
    ],
-   "line": 4
+   "line": 4,
+   "col": 37
   },
   {
    "from": "src/Users.tsx",
@@ -757,7 +780,8 @@
    "specifiers": [
     "useUsers"
    ],
-   "line": 6
+   "line": 6,
+   "col": 13
   },
   {
    "from": "src/Users.tsx#Users",
@@ -767,7 +791,8 @@
     "useQueryClient",
     "useMutation"
    ],
-   "line": 7
+   "line": 7,
+   "col": 14
   },
   {
    "from": "src/main.tsx",

@@ -79,6 +79,8 @@ export interface RawRef {
   conditions?: Condition[];
   /** Calls: the line of the first call (where the call tree points). */
   line?: number;
+  /** Its 1-based column: a real call only (not a value use). */
+  col?: number;
   /** Calls made in a class: the method (or field) they're made from. */
   in?: string;
   /** A call through an instance (`repo.find()`, `this.repo.find()`): the variable or field it went through; `local` is then the class. */

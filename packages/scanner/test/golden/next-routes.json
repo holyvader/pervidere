@@ -1499,7 +1499,8 @@
    "specifiers": [
     "useRouter"
    ],
-   "line": 4
+   "line": 4,
+   "col": 18
   },
   {
    "from": "app/(marketing)/page.tsx#Home",

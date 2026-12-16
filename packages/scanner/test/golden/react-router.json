@@ -1854,7 +1854,8 @@
    "from": "app/auth/login.tsx#action",
    "to": "app/session.server.ts#session",
    "kind": "invokes",
-   "line": 3
+   "line": 3,
+   "col": 40
   },
   {
    "from": "app/auth/login.tsx",
@@ -1920,7 +1921,8 @@
    "specifiers": [
     "useFetcher"
    ],
-   "line": 2
+   "line": 2,
+   "col": 54
   },
   {
    "from": "app/dashboard-home.tsx",
@@ -2019,7 +2021,8 @@
    "specifiers": [
     "useNavigate"
    ],
-   "line": 2
+   "line": 2,
+   "col": 51
   },
   {
    "from": "app/home.tsx#Home",

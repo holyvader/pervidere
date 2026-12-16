@@ -1279,13 +1279,15 @@
    "specifiers": [
     "useState"
    ],
-   "line": 4
+   "line": 4,
+   "col": 43
   },
   {
    "from": "components/Buy.tsx#Buy",
    "to": "lib/actions.ts#order",
    "kind": "invokesAction",
-   "line": 4
+   "line": 4,
+   "col": 101
   },
   {
    "from": "components/Greeting.tsx",

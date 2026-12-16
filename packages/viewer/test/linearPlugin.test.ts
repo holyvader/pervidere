@@ -34,7 +34,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
         requests.push({ filter: variables.filter });
         const data: Record<string, unknown> = { viewer: { id: "me", name: "Bart" }, issues: { nodes: [ISSUE], pageInfo: { hasNextPage: false } } };
         if (variables.people) data.users = { nodes: USERS };
-        if (variables.id) return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { issue: { ...ISSUE, ...opts.issue, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z" } } }) };
+        if (variables.id) return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { viewer: { id: "me", name: "Bart", displayName: "bart", url: "https://linear.app/acme/profiles/bart" }, issue: { ...ISSUE, ...opts.issue, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z" } } }) };
         return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data }) };
       },
     },
@@ -173,5 +173,28 @@ describe("Linear: the parent issue is a link to its ticket tab (owner feedback)"
     const q = run({});
     await settle();
     expect(((await q.open("ENG-1")).fields as { label: string }[]).some((f) => f.label === "Parent")).toBe(false);
+  });
+});
+
+describe("Linear: @mentions are highlighted (Bart 2026-12-16)", () => {
+  const text = [
+    "[@Bart](https://linear.app/acme/profiles/bart) and [Dana Kim](https://linear.app/acme/profiles/dana), @dana. @bart, mail dana@acme.test, @stranger",
+    "`@dana` stays code, [doc](https://linear.app/acme/doc/x) stays a link",
+    "```",
+    "@bart in a fence",
+    "```",
+  ].join("\n");
+  test("profile links and @names of people Linear listed become mention links; you are mention:you; code, mail and strangers stay", async () => {
+    const p = run({ issue: { description: text, comments: { nodes: [{ body: "@bart look", createdAt: "2026-01-01T00:00:00Z", user: { name: "Dana Kim" }, botActor: null }], pageInfo: { hasNextPage: false } } } });
+    await settle();
+    const d = (await p.open("ENG-1")) as { body: string; sections: { title: string; comments?: { body: string }[] }[] };
+    expect(d.body.split("\n")).toEqual([
+      "[@Bart](mention:you) and [@Dana Kim](mention:u-dana), [@dana](mention:u-dana). [@bart](mention:you), mail dana@acme.test, @stranger",
+      "`@dana` stays code, [doc](https://linear.app/acme/doc/x) stays a link",
+      "```",
+      "@bart in a fence",
+      "```",
+    ]);
+    expect(d.sections.find((s) => s.title === "Comments")!.comments![0]!.body).toBe("[@bart](mention:you) look");
   });
 });

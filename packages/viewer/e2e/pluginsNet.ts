@@ -272,6 +272,16 @@ check(!missing.length, `F7.11${missing.length ? ` (missing ${missing.join(", ")}
 }
 check((await space().locator('.rae-pdoc__md a[href="https://linear.app/acme/doc/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[data-plugin-link][href*="evil.test"]').count()) >= 1, "F4.12 every web link is a link badge (Bart: ticket text is trusted), linear.app and evil.test alike");
 check((await space().locator(".rae-pdoc__md b").count()) === 0 && doc.includes("<b>raw html stays text</b>"), "F4.12 raw HTML stays text");
+{
+  // Bart 2026-12-16: Linear's mentions (a profile link, a bare @name of a listed person) are pills; you twice (description + comment)
+  const names = await space().locator(".rae-pdoc__md .rae-pmd__mention").evaluateAll((els) => els.map((e) => `${e.textContent}${e.hasAttribute("data-you") ? "*" : ""}`));
+  check(names.join("|") === "@Bart Kowalski*|@dana|@bart*" && (await space().locator(".rae-pdoc__youchip").innerText()).includes("Mentions you · 2"), `Linear mentions: ${names.join(", ")}; Mentions you · 2`);
+  await space().locator(".rae-pdoc__md .rae-pmd__mention[data-you]").first().click({ button: "right" });
+  const t = (await page.locator("[role=menu]").last().innerText()).replace(/\s+/g, " ");
+  check(t.includes("Next mention of you") && t.includes("Previous mention of you") && t.includes("Copy name"), `Linear mentions: right-click with two of you: Next and Previous (${t.slice(0, 120)})`);
+  await page.keyboard.press("Escape");
+}
+
 check(await tab("ENG-101").isVisible(), "F7.11 the strip has a tab ENG-101");
 check((await page.locator(".rae-viewswitch").filter({ visible: true }).count()) === 0, "F7.18 no view switch is visible in the workspace");
 n0 = (await linearLog()).length;
@@ -665,6 +675,34 @@ async function jiraSection() {
     await space().locator('.rae-pdoc__md a[href="https://evil.test/cdn"]').click();
     const opened = (await page.evaluate(() => (window as any).__opened as string[])).slice(before);
     check(opened.includes("https://evil.test/cdn"), `AC 34 another site's link opens in the browser too (${opened.join(", ")})`);
+  }
+  // Bart 2026-12-16 (design D): @mentions are pills, you in amber; the header chip steps to them; menus on both
+  {
+    const others = space().locator(".rae-pdoc__md .rae-pmd__mention:not([data-you])");
+    const you = space().locator(".rae-pdoc__md .rae-pmd__mention[data-you]");
+    check((await others.first().innerText()) === "@Dana Kim" && (await you.count()) === 1 && (await you.innerText()) === "@Bart Kowalski", "mentions: @Dana Kim in the description, @Bart Kowalski (you) in a comment");
+    const [bgOther, bgYou] = await Promise.all([others.first().evaluate((e) => getComputedStyle(e).backgroundColor), you.evaluate((e) => getComputedStyle(e).backgroundColor)]);
+    check(bgOther !== bgYou && bgOther !== "rgba(0, 0, 0, 0)", `mentions: you stand out from others (${bgOther} / ${bgYou})`);
+    const chip = space().locator(".rae-pdoc__youchip");
+    check((await chip.innerText()).includes("Mentions you · 1"), "mentions: the header says Mentions you · 1");
+    check((await space().locator(".rae-pdoc__comment[data-you] .rae-pdoc__youtag").innerText()) === "Mentions you", "mentions: the comment that mentions you is marked");
+    await chip.click();
+    check(await until(() => you.evaluate((e) => e === document.activeElement)), "mentions: the chip moves to the mention of you");
+    const menu = page.locator("[role=menu]").last();
+    const menuText = async () => (await menu.innerText()).replace(/\s+/g, " ");
+    await page.keyboard.press("Shift+F10");
+    check(await until(async () => (await menuText()).includes("Copy @mention")), "mentions: ⇧F10 on the focused mention opens its menu");
+    await page.keyboard.press("Escape");
+    await others.first().click({ button: "right" });
+    await until(() => menu.isVisible());
+    const t1 = await menuText();
+    check(["Next mention of you", "Copy name", "Copy @mention", "Open in browser", "Copy key"].every((x) => t1.includes(x)) && !t1.includes("Previous mention of you"), `mentions: right-click a mention: steps, copies, the ticket's menu (${t1.slice(0, 160)})`);
+    await page.keyboard.press("Escape");
+    await chip.click({ button: "right" });
+    await until(() => menu.isVisible());
+    check((await menuText()).includes("Next mention of you"), "mentions: right-click the chip: Next mention of you");
+    await page.keyboard.press("Escape");
+    await shot("jira-mentions");
   }
   // Bart: the attached picture shows in place; the Attachments tiles preview pictures, videos and recordings in a dialog
   {

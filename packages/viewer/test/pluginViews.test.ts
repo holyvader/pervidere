@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { consentHosts, pluginState } from "../src/lib/pluginRules.ts";
-import { renderPluginMarkdown } from "../src/lib/pluginMarkdown.ts";
+import { mentionsOfYou, renderPluginMarkdown } from "../src/lib/pluginMarkdown.ts";
 import { closeTabs, filterValues, NO_TABS, normalizeDetail, normalizeView, openTab, pickedValues, putCapped, readTabs, savedTabs, VIEW_LIMITS, viewDelay, type ViewFilter } from "../src/lib/pluginViews.ts";
 import type { PluginInfo } from "@rae/schema/plugins";
 
@@ -225,5 +225,25 @@ describe("consent covers hosts, links and secret bindings (A1, A2)", () => {
     expect(pluginState(info(manifest), consent).state).toBe("run");
     expect(pluginState(info({ ...manifest, network: { hosts: ["api.linear.app", "evil.test"] } }), consent).state).toBe("needs-review");
     expect(pluginState(info({ ...manifest, secrets: [{ ...manifest.secrets[0], header: "X-Key" }] }), consent).state).toBe("needs-review");
+  });
+});
+
+describe("@mentions in plugin-mode markdown (Bart 2026-12-16)", () => {
+  const md = "[@Bart K](mention:you) ask [@Dana \\*Kim](mention:acc-dana) and [@Eve](mention:557058:f5-81.x_y), not [x](mention:<b>) or [y](mention:a b) `[@z](mention:you)`";
+  const out = renderPluginMarkdown(md, []);
+  test("a mention is a focusable highlighted name with a menu, never a link; you are marked", () => {
+    expect(out).toContain('<span class="rae-pmd__mention" data-mention="" data-you="" tabindex="0" data-menu="" title="Mentions you">@Bart K</span>');
+    expect(out).toContain('<span class="rae-pmd__mention" data-mention="" tabindex="0" data-menu="">@Dana *Kim</span>');
+    expect(out).toContain('<span class="rae-pmd__mention" data-mention="" tabindex="0" data-menu="">@Eve</span>');
+    expect(out).not.toContain('href="mention:');
+  });
+  test("an id with other characters is no mention (text and its address, as any other non-web link)", () => {
+    expect(out.match(/rae-pmd__mention/g)?.length).toBe(3);
+    expect(out).toContain('<span class="rae-pmd__url">mention:%3Cb%3E</span>');
+  });
+  test("mentionsOfYou counts mentions of you only, never inside code", () => {
+    expect(mentionsOfYou(md)).toBe(1);
+    expect(mentionsOfYou("[@a](mention:you)\n\n> [@a](mention:you)\n\n```\n[@a](mention:you)\n```")).toBe(2);
+    expect(mentionsOfYou("")).toBe(0);
   });
 });

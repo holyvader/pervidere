@@ -272,6 +272,17 @@ describe("issue tracker colours (Jira, Linear and other plugin views)", () => {
     expect("theme" in r && r.filled).toEqual([]);
   });
 
+  test("mention colours (Bart 2026-12-16): Mentions and Mentions of you in the Issue trackers group, as the variables the ticket CSS reads", () => {
+    const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Issue trackers").map((f) => f.label);
+    expect(fields.slice(-2)).toEqual(["Mentions", "Mentions of you"]);
+    const base = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!, "Mentions");
+    const tokens = themes.issueTokens({ ...base, colors: { ...base.colors, issueMention: "#3355ff", issueMentionYou: "#ffcc00" } });
+    for (const k of ["issue.mention.fg", "issue.mention.subtle", "issue.mention.muted", "issue.you.fg", "issue.you.subtle", "issue.you.muted"]) expect(color.isHex(tokens[k]!)).toBe(true);
+    expect(color.contrast(tokens["issue.mention.fg"]!, base.colors.background)).toBeGreaterThanOrEqual(4.5);
+    const dark = themes.issueDefaults(base);
+    expect([dark.issueMention, dark.issueMentionYou]).toEqual(["#a3cfff", "#fde047"]);
+  });
+
   test("defaults for the editor's swatches follow the mode; bad issue colours in a file are dropped", () => {
     const dark = themes.issueDefaults(themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!);
     const light = themes.issueDefaults(themes.BUILT_IN_THEMES.find((x) => x.id === "paper")!);

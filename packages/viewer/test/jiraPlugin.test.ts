@@ -379,7 +379,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
       { id: "ACME-103", label: "ACME-103 Test for an expired cookie", description: "Done", icon: "check", tone: "success" },
     ]);
     expect(doc.sections[2]!.comments!.map((c) => [c.author, c.body])).toEqual([
-      ["Dana Kim", "I can reproduce it on staging."],
+      ["Dana Kim", "I can reproduce it on staging.\n\n[@Bart Kowalski](mention:you) can you look before the release?"],
       ["Bart Kowalski", "Probably the middleware drops next."],
       ["Eve Novak", "Linked a pull request."],
     ]);
@@ -430,7 +430,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(doc.sections.at(-1)).toEqual({ title: "Comments", rows: [], more: { label: "Comments in Jira", url: "https://acme.atlassian.net/browse/ACME-101" } });
   });
   test("S1 a ticket opened during the start-up refresh: never more than the host's 4 in flight, nothing refused busy", async () => {
-    // start-up refresh (myself + users + search, then projects and two projects' statuses, one at a time) and the restored tab's open (issue + comments): 8 GETs
+    // start-up refresh (myself + users + search, then projects and two projects' statuses, one at a time) and the restored tab's open (issue + comments + myself, as who you are isn't known yet: mentions of you): 9 GETs
     const p = run({ delay: 20 });
     const { doc } = await p.open("ACME-107");
     await settle(150);
@@ -440,7 +440,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(doc.sections.find((x: { title: string }) => x.title === "Comments")?.comments?.length).toBe(30);
     expect(p.last().message).toBeUndefined();
     expect(labels(p.last().rows)).toEqual(["ACME · Acme Web · 4"]);
-    expect(p.calls.length).toBe(8);
+    expect(p.calls.length).toBe(9);
   });
   test("S1, N6 busy from the app: the list says Jira is busy, a ticket names itself", async () => {
     const busy = { throw: { code: "busy", message: "Too many requests: wait a moment" } };
@@ -793,5 +793,29 @@ describe("Jira: the parent / epic opens in a ticket tab (owner feedback)", () =>
     await settle();
     const { doc } = await p.open("ACME-1");
     expect(doc.fields.find((f) => f.label === "Parent")).toEqual({ label: "Parent", kind: "text", value: "acme-9/../x Odd" });
+  });
+});
+
+describe("Jira: @mentions are highlighted (Bart 2026-12-16)", () => {
+  test("a mention of someone is mention:<accountId>, of you mention:you; one without an id stays text", async () => {
+    const p = run();
+    await settle();
+    const { doc: d } = await p.open("ACME-101");
+    expect(d.body).toContain("Ask [@Dana Kim](mention:acc-dana)");
+    expect(d.sections.find((x: { title: string }) => x.title === "Comments")!.comments![0]!.body).toContain("[@Bart Kowalski](mention:you) can you look");
+    expect(await md(doc(p_({ type: "mention", attrs: { text: "@Nobody" } }), p_({ type: "mention", attrs: { id: "bad id!", text: "@Odd" } })))).toBe("@Nobody\n\n@Odd");
+  });
+  test("a ticket opened before the list knows who you are still marks you (one myself request)", async () => {
+    const p = run({ delay: 5 });
+    const { doc } = await p.open("ACME-101");
+    expect(doc.sections.find((x: { title: string }) => x.title === "Comments")!.comments![0]!.body).toContain("(mention:you)");
+  });
+  test("a Claude thread's prompt gets plain @names", async () => {
+    const p = run();
+    await settle();
+    await p.open("ACME-101");
+    await p.handlers.get("thread")!({ view: "issues", row: "ACME-101" });
+    expect(p.threads[0]!.prompt).toContain("Ask @Dana Kim");
+    expect(p.threads[0]!.prompt).not.toContain("mention:");
   });
 });

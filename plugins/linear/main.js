@@ -34,6 +34,7 @@ const ISSUES = `query Issues($filter: IssueFilter!, $people: Boolean!) {
   users(first: 50, filter: { active: { eq: true } }) @include(if: $people) { nodes { id name displayName } }
 }`;
 const ISSUE = `query Issue($id: String!) {
+  viewer { id name displayName url }
   issue(id: $id) {
     identifier title url description priority priorityLabel estimate dueDate createdAt updatedAt branchName
     state { name type } team { key name } assignee { name } creator { name }
@@ -200,7 +201,9 @@ async function open(id) {
   if (r.message) return { title: id, kicker: id, message: r.message };
   const i = r.data.issue;
   if (!i) return { title: id, kicker: id, message: { title: `${id} wasn't found`, description: "It may have been deleted, or moved to a team you can't see." } };
-  known.set(i.identifier, { identifier: i.identifier, title: i.title, url: i.url, branchName: i.branchName, description: i.description || "" });
+  const you = r.data.viewer || null;
+  const desc = withMentions(i.description || "", you);
+  known.set(i.identifier, { identifier: i.identifier, title: i.title, url: i.url, branchName: i.branchName, description: desc });
   const l = look(i.state.type);
   const fields = [{ label: "Status", value: i.state.name, icon: l.icon, tone: l.tone, pin: true }];
   fields.push(i.assignee ? { label: "Assignee", kind: "person", value: i.assignee.name, pin: true } : { label: "Assignee", value: "Unassigned", pin: true });
@@ -221,8 +224,8 @@ async function open(id) {
   const kids = (i.children && i.children.nodes) || [];
   if (kids.length) sections.push({ title: "Sub-issues", rows: kids.map((c) => ({ id: c.identifier, label: `${c.identifier} ${c.title}`, description: c.state.name, icon: look(c.state.type).icon, tone: look(c.state.type).tone })) });
   const comments = ((i.comments && i.comments.nodes) || []).slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  if (comments.length) sections.push({ title: "Comments", comments: comments.map((c) => ({ author: (c.user && c.user.name) || (c.botActor && c.botActor.name) || "Linear", time: c.createdAt, body: c.body || "" })), ...(i.comments.pageInfo && i.comments.pageInfo.hasNextPage ? { more: { label: "More comments in Linear", url: i.url } } : {}) });
-  return { title: i.title, kicker: i.identifier, url: i.url, icon: l.icon, tone: l.tone, state: { label: i.state.name, icon: l.icon, tone: l.tone }, crumbs: [i.team.key, i.identifier], fields, body: i.description || "", sections, actions: ["branch", "thread"] };
+  if (comments.length) sections.push({ title: "Comments", comments: comments.map((c) => ({ author: (c.user && c.user.name) || (c.botActor && c.botActor.name) || "Linear", time: c.createdAt, body: withMentions(c.body || "", you) })), ...(i.comments.pageInfo && i.comments.pageInfo.hasNextPage ? { more: { label: "More comments in Linear", url: i.url } } : {}) });
+  return { title: i.title, kicker: i.identifier, url: i.url, icon: l.icon, tone: l.tone, state: { label: i.state.name, icon: l.icon, tone: l.tone }, crumbs: [i.team.key, i.identifier], fields, body: desc, sections, actions: ["branch", "thread"] };
 }
 
 // ── Commands ─────────────────────────────────────────────────────────────────────────────────────
@@ -252,7 +255,7 @@ rae.commands.register("branch", async (arg) => {
 rae.commands.register("thread", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
-  const prompt = `Work on ${i.identifier}: ${i.title}\n${i.url}\n\n${(i.description || "").slice(0, 3000)}`;
+  const prompt = `Work on ${i.identifier}: ${i.title}\n${i.url}\n\n${plainMentions(i.description || "").slice(0, 3000)}`;
   try {
     await rae.threads.start({ title: cut(`${i.identifier} ${i.title}`, 120), prompt });
   } catch (e) {
@@ -271,3 +274,50 @@ rae.views.onOpen(VIEW, (row) => open(row));
   values = clean(await rae.views.filters(VIEW));
   await refresh(true);
 })();
+
+// ── Mentions (Bart 2026-12-16: highlighted in the app) ───────────────────────────────────────────
+
+/** `https://linear.app/<workspace>/profiles/<username>`: Linear's link to a person (how its markdown mentions one). */
+const PROFILE_RE = /^https:\/\/linear\.app\/[A-Za-z0-9_-]+\/profiles\/([A-Za-z0-9._-]{1,64})\/?$/;
+const mentionId = (name, you) => (you && (name === you.displayName || name === you.name) ? "you" : "u-" + name.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60));
+/**
+ * Linear's markdown with its mentions as the app's mention links: a link to someone's profile, and a bare
+ * `@username` of a person Linear listed (or you). `mention:you` when it is you. Code stays as it is.
+ */
+function withMentions(md, you) {
+  const youUser = you && typeof you.url === "string" ? (you.url.match(PROFILE_RE) || [])[1] : undefined;
+  const names = new Set(people.map((p) => p.displayName).filter((n) => typeof n === "string" && n));
+  if (you && typeof you.displayName === "string" && you.displayName) names.add(you.displayName);
+  const me = you ? { displayName: youUser || you.displayName, name: you.displayName } : null;
+  let fence = false;
+  return String(md)
+    .split("\n")
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) return (fence = !fence), line;
+      if (fence) return line;
+      // outside code spans only
+      return line
+        .split(/(`+[^`]*`+)/)
+        .map((part, k) =>
+          k % 2
+            ? part
+            : part
+                .replace(/\[([^\]\n]{1,80})\]\((https:\/\/linear\.app\/[^)\s]+)\)/g, (all, text, href) => {
+                  const u = href.match(PROFILE_RE);
+                  return u ? `[@${text.replace(/^@+/, "")}](mention:${mentionId(u[1], me)})` : all;
+                })
+                .replace(/(^|[\s(])@([A-Za-z0-9._-]{1,64})(?![\w@-])/g, (all, pre, name) => {
+                  const clean = name.replace(/\.+$/, "");
+                  if (!names.has(clean)) return all;
+                  return `${pre}[@${clean}](mention:${mentionId(clean, me)})${name.slice(clean.length)}`;
+                }),
+        )
+        .join("");
+    })
+    .join("\n");
+}
+
+/** Markdown with the app's mention links back to plain `@Name` (a Claude thread's prompt has no use for them). */
+function plainMentions(s) {
+  return String(s).replace(/\[(@[^\]\n]*)\]\(mention:[A-Za-z0-9:_.-]+\)/g, "$1");
+}

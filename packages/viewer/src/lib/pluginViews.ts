@@ -110,6 +110,7 @@ export interface DetailRow {
 export interface DetailComment {
   author: string;
   time: string;
+  /** Plugin-mode markdown, like the ticket's `body` (an @mention is `[@Name](mention:<id>)`, you `mention:you`). */
   body: string;
 }
 /** A file on the ticket (Bart 2026-12-15): pictures, videos and recordings preview in the app; other files open in the browser. */
@@ -136,6 +137,7 @@ export interface Detail {
   state?: { label: string; icon?: Icon; tone?: Tone };
   crumbs: string[];
   fields: DetailField[];
+  /** Plugin-mode markdown (lib/pluginMarkdown.ts): an @mention is `[@Name](mention:<id>)`, a mention of you `[@Name](mention:you)`. */
   body?: string;
   sections: DetailSection[];
   actions: string[];

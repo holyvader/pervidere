@@ -137,6 +137,7 @@ export {
   Film as IconVideo,
   AudioLines as IconAudio,
   ChevronLeft as IconChevronLeft,
+  AtSign as IconAt,
   Paperclip as IconAttachment,
   Image as IconImage,
   Quote as IconQuote,

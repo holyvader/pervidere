@@ -54,12 +54,16 @@ export interface ThemeColors {
   issueUrgent?: string;
   /** To do: neutral status icons and plain pills. */
   issueTodo?: string;
+  /** @mentions of other people in a ticket's description and comments. */
+  issueMention?: string;
+  /** @mentions of you, the "Mentions you" chip and the comments that mention you. */
+  issueMentionYou?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
 
 /** The optional seeds for issue trackers (a theme without one keeps the default look). */
-export const ISSUE_COLOR_KEYS = ["issueLink", "issueHeader", "issueStatus", "issueDone", "issueActive", "issueUrgent", "issueTodo"] as const satisfies readonly (keyof ThemeColors)[];
+export const ISSUE_COLOR_KEYS = ["issueLink", "issueHeader", "issueStatus", "issueDone", "issueActive", "issueUrgent", "issueTodo", "issueMention", "issueMentionYou"] as const satisfies readonly (keyof ThemeColors)[];
 export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
 
 export type ThemeColorGroup = "Interface" | "Code" | "Issue trackers";
@@ -85,6 +89,8 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "issueActive", label: "In progress & high", group: "Issue trackers" },
   { key: "issueDone", label: "Done & low", group: "Issue trackers" },
   { key: "issueUrgent", label: "Urgent & blocked", group: "Issue trackers" },
+  { key: "issueMention", label: "Mentions", group: "Issue trackers" },
+  { key: "issueMentionYou", label: "Mentions of you", group: "Issue trackers" },
 ];
 
 /**
@@ -102,11 +108,13 @@ export function issueDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact">
     issueActive: dark ? "#fdba74" : "#92310a",
     issueDone: dark ? "#86efac" : "#116932",
     issueUrgent: dark ? "#fca5a5" : "#991919",
+    issueMention: dark ? "#a3cfff" : "#173da6",
+    issueMentionYou: dark ? "#fde047" : "#845209",
   };
 }
 
 /** `issueDone` → `done`: the token group (`issue.done.fg` …) a seed writes. */
-const ISSUE_TOKEN: Record<IssueColorKey, string> = { issueLink: "link", issueHeader: "header", issueStatus: "status", issueDone: "done", issueActive: "active", issueUrgent: "urgent", issueTodo: "todo" };
+const ISSUE_TOKEN: Record<IssueColorKey, string> = { issueLink: "link", issueHeader: "header", issueStatus: "status", issueDone: "done", issueActive: "active", issueUrgent: "urgent", issueTodo: "todo", issueMention: "mention", issueMentionYou: "you" };
 
 /**
  * The issue tokens a theme sets (only for the seeds it has; the plugin views' CSS falls back to

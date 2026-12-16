@@ -187,7 +187,7 @@ interface FakeIssue {
   components?: string[];
   duedate?: string;
   /** In the default search (assigned + reported issues); sub-tasks are issues too but sit with Eve. */
-  comments?: { author: User; created: string; text: string }[];
+  comments?: { author: User; created: string; text: string; body?: unknown }[];
   commentTotal?: number;
   /** Never in a search (an epic on another board): opened only from its children's Parent link. */
   unlisted?: boolean;
@@ -226,7 +226,13 @@ export const FAKE_JIRA_ISSUES: FakeIssue[] = [
     components: ["Web", "Login"],
     duedate: "2026-12-19",
     comments: [
-      { author: DANA, created: "2026-12-13T08:00:00.000+0100", text: "I can reproduce it on staging." },
+      {
+        author: DANA,
+        created: "2026-12-13T08:00:00.000+0100",
+        text: "I can reproduce it on staging.",
+        // a mention of you (Bart): highlighted in the app
+        body: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "I can reproduce it on staging." }] }, { type: "paragraph", content: [{ type: "mention", attrs: { id: "acc-bart", text: "@Bart Kowalski" } }, { type: "text", text: " can you look before the release?" }] }] },
+      },
       { author: BART, created: "2026-12-13T09:00:00.000+0100", text: "Probably the middleware drops next." },
       { author: EVE, created: "2026-12-13T10:00:00.000+0100", text: "Linked a pull request." },
     ],
@@ -354,7 +360,7 @@ export function fakeJira(path: string, query: URLSearchParams, key: string, emai
   if (c) {
     const i = issueByKey(decodeURIComponent(c[1]!));
     if (!i) return { status: 404, body: { errorMessages: ["Issue does not exist or you do not have permission to see it."] } };
-    const all = (i.comments ?? []).map((x, n) => ({ id: String(10000 + n), author: person(x.author), created: x.created, updated: x.created, body: para(x.text) }));
+    const all = (i.comments ?? []).map((x, n) => ({ id: String(10000 + n), author: person(x.author), created: x.created, updated: x.created, body: x.body ?? para(x.text) }));
     const order = query.get("orderBy");
     const sorted = order === "-created" ? all.slice().reverse() : all;
     const max = Math.min(Number(query.get("maxResults") ?? 50), 100);

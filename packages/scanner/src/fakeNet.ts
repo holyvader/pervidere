@@ -74,7 +74,7 @@ interface FakeIssue {
   branchName: string;
   updatedAt: string;
 }
-const DESC_101 = `## Steps\n\n1. Sign in and wait for the session to time out.\n2. Click any link: you land on the home page, not where you were.\n\nExpected: back to the page you came from (\`?next=\` is kept).\n\n![screenshot](https://uploads.linear.app/fake/shot.png)\n\nSee [the auth doc](https://linear.app/acme/doc/auth) and [the CDN](https://evil.test/cdn).\n\n<b>raw html stays text</b>\n`;
+const DESC_101 = `[@Bart Kowalski](https://linear.app/acme/profiles/bart) can you take this? @dana saw it on staging, \`@eve\` is code.\n\n## Steps\n\n1. Sign in and wait for the session to time out.\n2. Click any link: you land on the home page, not where you were.\n\nExpected: back to the page you came from (\`?next=\` is kept).\n\n![screenshot](https://uploads.linear.app/fake/shot.png)\n\nSee [the auth doc](https://linear.app/acme/doc/auth) and [the CDN](https://evil.test/cdn).\n\n<b>raw html stays text</b>\n`;
 export const FAKE_ISSUES: FakeIssue[] = [
   { identifier: "ENG-101", title: "Fix login redirect", state: ST.started!, assignee: USERS[0], creator: USERS[1]!, priority: 2, priorityLabel: "High", description: DESC_101, branchName: "bartek/eng-101-fix-login-redirect", updatedAt: "2026-12-14T10:00:00.000Z" },
   { identifier: "ENG-107", title: "Cache the session list", state: ST.started!, assignee: USERS[0], creator: USERS[0]!, priority: 3, priorityLabel: "Medium", description: "Keep the list for 30 s.", branchName: "bartek/eng-107-cache-the-session-list", updatedAt: "2026-12-14T09:00:00.000Z" },
@@ -108,6 +108,7 @@ function detail(id: string) {
   const n = node(i);
   return {
     data: {
+      viewer: { id: VIEWER.id, name: VIEWER.name, displayName: VIEWER.displayName, url: `https://linear.app/acme/profiles/${VIEWER.displayName}` },
       issue: {
         ...n,
         priorityLabel: i.priorityLabel,
@@ -126,7 +127,7 @@ function detail(id: string) {
           nodes:
             i.identifier === "ENG-101"
               ? [
-                  { body: "I can reproduce it on **staging**.", createdAt: "2026-12-13T08:00:00.000Z", user: { name: "Dana Kim" }, botActor: null },
+                  { body: "I can reproduce it on **staging**.\n\n@bart can you look before the release?", createdAt: "2026-12-13T08:00:00.000Z", user: { name: "Dana Kim" }, botActor: null },
                   { body: "Probably the middleware drops `next`.", createdAt: "2026-12-13T09:00:00.000Z", user: { name: "Bart Kowalski" }, botActor: null },
                   { body: "Linked a pull request.", createdAt: "2026-12-13T10:00:00.000Z", user: null, botActor: { name: "GitHub" } },
                 ]

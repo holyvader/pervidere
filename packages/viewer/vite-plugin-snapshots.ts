@@ -8,7 +8,7 @@ import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts
 import { GIT_BRANCH_BODY_MAX, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
-import { startPreview } from "../scanner/src/preview/proxy.ts";
+import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
 import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
@@ -471,15 +471,18 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       server.middlewares.use("/api/preview", async (req, res) => {
         if (req.method !== "POST") return json(res, 405, { error: "POST only" });
         if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
-        let body: { target?: unknown; path?: unknown };
+        let body: { target?: unknown; path?: unknown; connect?: unknown; check?: unknown };
         try {
           body = JSON.parse(await readBody(req));
         } catch {
           return json(res, 400, { error: "Invalid JSON body" });
         }
         if (typeof body.target !== "string" || typeof body.path !== "string") return json(res, 400, { error: "target and path are required" });
+        const connect = typeof body.connect === "string" ? body.connect : undefined;
+        // `check`: where the address leads and whether a server answers there (the address editor), no proxy started
+        if (body.check === true) return json(res, 200, await checkTarget(body.target, connect));
         const viewer = typeof req.headers.origin === "string" ? req.headers.origin : `http://${req.headers.host ?? "localhost"}`;
-        const r = await startPreview(body.target, resolve(body.path), viewer);
+        const r = await startPreview(body.target, resolve(body.path), viewer, connect);
         return json(res, "error" in r ? 400 : 200, r);
       });
       server.middlewares.use("/api/scripts", async (req, res) => {

@@ -15,6 +15,8 @@ import { changedInWorkingTree, type ElementChange } from "../../lib/changedEleme
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { crumbsOf, marksOf, matchItems, type RouteContext, routeAt } from "../../lib/preview.ts";
 import { PreviewCrumbs } from "./PreviewCrumbs.tsx";
+import { type ConnState, PreviewAddressBar } from "./PreviewAddressBar.tsx";
+import { addRecent, addressFor, FRAME_SIZES, type FrameSize, type PreviewAddress, type RecentPage } from "../../lib/previewAddress.ts";
 import { isInstall, useScripts } from "../../lib/scripts.ts";
 import { readSetting, usePersistentState, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
@@ -301,7 +303,16 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   // Run this branch: its dev server (a copy of the compared commit) comes first while that comparison shows
   const branchUrl = useBranchRun((b) => (b.phase === "running" && b.rootDir === root && b.sha === runnableSha(snapshot) ? b.url : undefined));
   const target = embed ? (embed.target ?? "") : branchUrl || typed || candidates.find((u) => (builds[originOf(u)] ?? "dev") === "dev") || candidates[0] || "";
-  const [proxy, setProxy] = useState<{ target: string; url?: string; error?: string }>();
+  // the address bar (design D, lib/previewAddress.ts): the project's named addresses, the one shown, recent pages, the frame's size
+  const [addresses, setAddresses] = usePersistentState<PreviewAddress[]>(`rae.previewAddresses:${root}`, []);
+  const [addressId, setAddressId] = usePersistentState<string>(`rae.previewAddress:${root}`, "");
+  const [recent, setRecent] = usePersistentState<RecentPage[]>(`rae.previewRecent:${root}`, []);
+  const [frameSize, setFrameSize] = usePersistentState<FrameSize>("rae.previewSize", "fit");
+  const address = embed || branchUrl ? undefined : addressFor(addresses, target, addressId);
+  // a named address may connect somewhere else than its name (localhost asked as a tenant's name)
+  const connect = address?.connect;
+  const proxyKey = `${target}|${connect ?? ""}`;
+  const [proxy, setProxy] = useState<{ key: string; target: string; url?: string; error?: string }>();
   // one pick at a time (the app takes clicks otherwise): not kept
   const [inspect, setInspect] = useState(false);
   const afterPick = useRef(() => {});
@@ -356,15 +367,15 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         return target;
       }
     })();
-    void fetch("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target: origin, path: root }) })
+    void fetch("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target: origin, path: root, ...(connect ? { connect } : {}) }) })
       .then((r) => r.json() as Promise<{ url?: string; error?: string }>)
       .catch((e: Error) => ({ error: e.message }))
-      .then((r) => live && setProxy({ target, ...r }));
+      .then((r) => live && setProxy({ key: `${target}|${connect ?? ""}`, target, ...r }));
     return () => {
       live = false;
     };
-  }, [target, root]);
-  const proxyUrl = proxy?.target === target ? proxy.url : undefined;
+  }, [target, root, connect]);
+  const proxyUrl = proxy?.key === proxyKey ? proxy.url : undefined;
   useEffect(() => {
     afterPick.current = () => setInspect(false);
   });
@@ -657,6 +668,39 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   }, [page.href, path, pathKey]);
   const crumbs = useMemo(() => crumbsOf(snapshot, page.items, matched, page.href, shown ?? undefined, routeCtx), [snapshot, page, matched, shown, routeCtx]);
   const go = (p: string) => setStart((s) => ({ path: p.startsWith("/") ? p : `/${p}`, n: s.n + 1 }));
+  // the address bar's Go: another dev server (typed, a named address, a running one) keeps the page unless a path is given
+  const goTo_ = (to: { origin?: string; path?: string; address?: PreviewAddress }) => {
+    const next = to.path ?? path;
+    if (to.origin && to.origin !== originOf(target)) {
+      setTyped(to.origin);
+      writeSetting(targetKey, to.origin);
+      setStart((s) => ({ path: next || "/", n: s.n + 1 }));
+    } else if (to.path !== undefined) go(to.path || "/");
+    setAddressId(to.address?.id ?? (to.origin && to.origin !== originOf(target) ? "" : addressId));
+  };
+  // each page shown goes first in the recent list (as the app sees it: the dev server's address + path)
+  useEffect(() => {
+    if (isEmbed || !page.href || !target) return;
+    try {
+      setRecent(addRecent(recent, new URL(path, target).href));
+    } catch {
+      /* no address */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the page moves
+  }, [page.href, target]);
+  // the frame's size in CSS px (beside the size switch)
+  const [dims, setDims] = useState<{ width: number; height: number }>();
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setDims({ width: el.clientWidth, height: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [proxyUrl, start.n, frameSize]);
+  const conn: ConnState = !target ? "none" : proxy?.key === proxyKey && proxy.error ? "failed" : proxyUrl && page.href ? "connected" : "starting";
+  // Hard reload: the frame dropped and made again (a new document, its scripts run again), at the page shown
+  const hardReload = () => setStart((s) => ({ path: path || s.path, n: s.n + 1 }));
+  const device = frameSize === "fit" ? undefined : FRAME_SIZES[frameSize];
   // embedded: the host's navigation in, the page's path out (Before / After follow each other)
   const goTo = embed?.goTo;
   useEffect(() => {
@@ -704,33 +748,32 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         <ActionIconButton label="Back" icon={<IconBack />} size="2xs" disabled={!proxyUrl} onClick={() => send({ rae: "preview", type: "history", go: -1 })} />
         <ActionIconButton label="Forward" icon={<IconForward />} size="2xs" disabled={!proxyUrl} onClick={() => send({ rae: "preview", type: "history", go: 1 })} />
         <ActionIconButton label="Reload" icon={<IconRestart />} size="2xs" disabled={!proxyUrl} onClick={() => go(path)} />
-        <div className="rae-preview__omni">
-{!embed && (
-<>
-        <input
-          className="rae-preview__target"
-          aria-label="Dev server address"
-          placeholder="http://localhost:3000 or http://myapp.test:3000"
-          defaultValue={target}
-          key={target}
-          readOnly={!!embed}
-          list="rae-preview-targets"
-          onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
-            const v = e.currentTarget.value.trim();
-            setTyped(v);
-            writeSetting(targetKey, v || undefined);
-          }}
-        />
-        <datalist id="rae-preview-targets">
-          {candidates.map((u) => (
-            <option key={u} value={originOf(u)} />
-          ))}
-        </datalist>
-</>
-)}
-        <input className="rae-preview__path" aria-label="Path" title={embed ? target : undefined} key={path} defaultValue={path} disabled={!proxyUrl} onKeyDown={(e) => e.key === "Enter" && go(e.currentTarget.value.trim() || "/")} />
-        </div>
+        {embed ? (
+          <div className="rae-preview__omni">
+            <input className="rae-preview__path" aria-label="Path" title={target} key={path} defaultValue={path} disabled={!proxyUrl} onKeyDown={(e) => e.key === "Enter" && go(e.currentTarget.value.trim() || "/")} />
+          </div>
+        ) : (
+          <PreviewAddressBar
+            snapshot={snapshot}
+            target={target}
+            path={proxyUrl && page.href ? path : start.path}
+            state={conn}
+            error={proxy?.key === proxyKey ? proxy.error : undefined}
+            addresses={addresses}
+            setAddresses={setAddresses}
+            address={address}
+            candidates={candidates.map(originOf)}
+            recent={recent}
+            setRecent={setRecent}
+            size={frameSize}
+            setSize={setFrameSize}
+            dims={proxyUrl ? (device ?? dims) : undefined}
+            onGo={goTo_}
+            reload={() => go(path)}
+            hardReload={hardReload}
+            clear={() => send({ rae: "preview", type: "clear" })}
+          />
+        )}
         <span className="rae-preview__sep" />
         {!embed && baseName && (
           <ActionIconButton
@@ -828,7 +871,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
             )}
           </Watermark>
         </div>
-      ) : proxy?.target === target && proxy.error ? (
+      ) : proxy?.key === proxyKey && proxy.error ? (
         <div className="rae-preview__empty">
           <p>Couldn't preview {target}: {proxy.error}</p>
         </div>
@@ -837,13 +880,16 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
           <Spinner size="sm" />
         </div>
       ) : (
-        <iframe
-          key={`${proxyUrl}|${start.n}`}
-          ref={frame}
-          className="rae-preview__frame"
-          title="Live preview"
-          src={proxyUrl + start.path}
-        />
+        <div className="rae-preview__stage" data-size={frameSize}>
+          <iframe
+            key={`${proxyUrl}|${start.n}`}
+            ref={frame}
+            className="rae-preview__frame"
+            title="Live preview"
+            src={proxyUrl + start.path}
+            style={device ? { width: device.width, height: device.height, flex: "none" } : undefined}
+          />
+        </div>
       )}
       {pausedAt && (
         // over the page (not above it: the paused page can't lay itself out again)

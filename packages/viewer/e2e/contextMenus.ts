@@ -147,6 +147,38 @@ await page.evaluate(() => {
 });
 await expectMenu("a web link (fallback)", page.locator("#rae-e2e-link"), ["Open link", "Copy link"]);
 
+await page.evaluate(() => document.getElementById("rae-e2e-link")?.remove());
+// Live preview's address bar (design D): the field, a named address's chip, a suggestion row, the frame-size switch, ⋯
+await page.evaluate(() => {
+  const st = (window as any).__rae.getState();
+  const root = st.snapshot.rootDir;
+  localStorage.setItem(`rae.previewAddresses:${root}`, JSON.stringify([{ id: "pl", name: "PL", url: "http://127.0.0.1:9", tag: 1 }, { id: "cz", name: "CZ", url: "http://127.0.0.1:8", connect: "http://localhost:8", tag: 2 }]));
+  localStorage.setItem(`rae.previewAddress:${root}`, JSON.stringify("pl"));
+  localStorage.setItem(`rae.previewTarget:${root}`, JSON.stringify("http://127.0.0.1:9"));
+});
+await page.reload();
+await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
+await page.evaluate(() => (window as any).__rae.getState().setViewMode("preview"));
+await page.locator(".rae-addr").waitFor({ timeout: 5000 }).catch(() => {});
+await expectMenu("live preview: address field", page.locator(".rae-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Copy", "Clear cookies and storage"]);
+await expectMenu("live preview: address chip", page.locator(".rae-addr > .rae-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);
+await expectMenu("live preview: frame size", page.locator('[aria-label="Frame size"] [role=radio]').nth(1), ["Fit the pane", "Phone (390 × 844)", "Tablet (768 × 1024)"]);
+await page.locator(".rae-addr__show").click().catch(() => {});
+await expectMenu("live preview: suggestion row", page.locator(".rae-addr__row"), ["Go", "Copy address"]);
+await page.locator(".rae-addr__show, .rae-addr__input").first().click().catch(() => {});
+await expectMenu("live preview: address in the suggestions", page.locator(".rae-addr__drop .rae-addr__chip >> text=CZ"), ["Switch to CZ", "Edit…", "Delete"]);
+await page.keyboard.press("Escape");
+await page.getByRole("button", { name: /^More: hard reload/ }).click().catch(() => fail("live preview: ⋯ button not on screen"));
+try {
+  await menu.waitFor({ state: "visible", timeout: 3000 });
+  const t = await menu.innerText();
+  if (!/Hard reload/.test(t) || !/Clear cookies and storage/.test(t) || !/Fit the pane/.test(t)) fail(`live preview: ⋯ menu lacks entries (has ${t.slice(0, 120)})`);
+  else ok("live preview: ⋯ menu");
+  await page.keyboard.press("Escape");
+} catch {
+  fail("live preview: ⋯ opened no menu");
+}
+
 if (errors.length) fail(`page errors: ${errors.join(" | ")}`);
 console.log(failed ? `${failed} failed` : "all right-click checks passed");
 await browser.close();

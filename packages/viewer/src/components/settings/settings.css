@@ -49,3 +49,4 @@
 .rae-theme-tests .rae-tests__row { padding-left: 10px; padding-right: 10px; }
 .rae-theme-tests .rae-tests__row:hover { background: none; }
 .rae-theme-tests__badges { display: flex; gap: 6px; padding: 6px 10px 4px; }
+.rae-theme-preview { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); display: flex; flex-direction: column; gap: 6px; outline: none; }

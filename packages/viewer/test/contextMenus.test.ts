@@ -12,6 +12,7 @@ import type { AgentItem } from "../src/lib/agent.ts";
 import { currentGraph, useLoopEditor } from "../src/lib/loopEditor.ts";
 import { newLoop } from "../src/lib/loopGraph.ts";
 import { useExplorer } from "../src/store.ts";
+import { type AddressMenuContext, addressChipMenu, addressFieldMenu, moreMenu, sizeEntries, suggestionMenu } from "../src/components/menus/previewAddressMenu.tsx";
 
 /* CLAUDE.md's standing rule: every UI surface has a right-click menu. These check what each new one holds. */
 
@@ -232,5 +233,72 @@ describe("flow editor", () => {
     item(sub(es, "when"), "when:fail")!.onSelect();
     expect(currentGraph(useLoopEditor.getState())!.edges[0]!.when).toBe("fail");
     expect(labels(paneEntries(() => {}))).toEqual(["Add", "|", "Arrange", "Lay out top to bottom", "Fit view"]);
+  });
+});
+
+describe("Live preview address bar menus", () => {
+  const PL = { id: "pl", name: "PL", url: "http://itkpl.ca.local:3000", tag: 1 as const };
+  const CZ = { id: "cz", name: "CZ", url: "http://itkcz.ca.local:3000", connect: "http://localhost:3000", tag: 2 as const };
+  const calls: string[] = [];
+  const ctx = (over: Partial<AddressMenuContext> = {}): AddressMenuContext => ({
+    url: "http://itkpl.ca.local:3000/offers",
+    path: "/offers",
+    address: PL,
+    addresses: [PL, CZ],
+    connected: true,
+    size: "fit",
+    reload: () => calls.push("reload"),
+    hardReload: () => calls.push("hard"),
+    edit: () => calls.push("edit"),
+    clear: () => calls.push("clear"),
+    setSize: (x) => calls.push(`size:${x}`),
+    pick: (a) => calls.push(`pick:${a.id}`),
+    editAddress: (a) => calls.push(`editAddress:${a?.id ?? "new"}`),
+    duplicate: (a) => calls.push(`dup:${a.id}`),
+    remove: (a) => calls.push(`remove:${a.id}`),
+    copy: (t) => calls.push(`copy:${t}`),
+    ...over,
+  });
+
+  test("the field: reload · switch · edit, the address, size · copy · clear last", () => {
+    calls.length = 0;
+    const es = addressFieldMenu(ctx());
+    expect(labels(es)).toEqual(["Reload", "Hard reload", "|", "Switch to", "|", "Edit address", "Edit “PL”…", "Size", "|", "Copy", "|", "Clear cookies and storage"]);
+    expect(labels(sub(es, "switch"))).toEqual(["CZ"]);
+    expect(labels(sub(es, "copy"))).toEqual(["Address", "Path", "Dev server"]);
+    item(sub(es, "copy"), "copy-origin")!.onSelect();
+    item(es, "clear")!.onSelect();
+    expect(calls).toEqual(["copy:http://itkpl.ca.local:3000", "clear"]);
+    // not a named address: offer to save it; not connected: no reload or clear
+    const off = addressFieldMenu(ctx({ address: undefined, connected: false }));
+    expect(item(off, "save-address")?.label).toBe("Save as a named address…");
+    expect(item(off, "reload")?.disabled).toBe(true);
+    expect(item(off, "clear")?.disabled).toBe(true);
+  });
+
+  test("a chip: switch (when not shown) · edit, duplicate, new · copy · delete last", () => {
+    calls.length = 0;
+    expect(labels(addressChipMenu(ctx(), PL))).toEqual(["Edit…", "Duplicate", "New address…", "|", "Copy", "|", "Delete"]);
+    const cz = addressChipMenu(ctx(), CZ);
+    expect(labels(cz)).toEqual(["Switch to CZ", "|", "Edit…", "Duplicate", "New address…", "|", "Copy", "|", "Delete"]);
+    expect(labels(sub(cz, "copy"))).toEqual(["Address", "Connects to", "Name"]);
+    item(cz, "pick")!.onSelect();
+    item(cz, "delete")!.onSelect();
+    expect(calls).toEqual(["pick:cz", "remove:cz"]);
+  });
+
+  test("sizes tick the current one; ⋯ holds reload, clear, sizes, the address, copy", () => {
+    calls.length = 0;
+    const sizes = sizeEntries({ size: "phone", setSize: (x) => calls.push(x) });
+    expect(labels(sizes)).toEqual(["Fit the pane", "Phone (390 × 844)", "Tablet (768 × 1024)"]);
+    expect(sizes.map((e) => (e.type === "item" ? !!e.hint : false))).toEqual([false, true, false]);
+    item(sizes, "size-tablet")!.onSelect();
+    expect(calls).toEqual(["tablet"]);
+    expect(labels(moreMenu(ctx()))).toEqual(["Hard reload", "Clear cookies and storage", "|", "Fit the pane", "Phone (390 × 844)", "Tablet (768 × 1024)", "|", "Edit “PL”…", "|", "Copy address"]);
+  });
+
+  test("a suggestion row: go · copy · remove from recent (recent only)", () => {
+    expect(labels(suggestionMenu(ctx(), { label: "/offers", url: "u", go: () => {} }))).toEqual(["Go", "|", "Copy address"]);
+    expect(labels(suggestionMenu(ctx(), { label: "PL · /", url: "u", go: () => {}, forget: () => {} }))).toEqual(["Go", "|", "Copy address", "|", "Remove from recent"]);
   });
 });

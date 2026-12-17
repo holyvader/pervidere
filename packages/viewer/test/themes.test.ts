@@ -474,8 +474,8 @@ describe("test colours (Tests & coverage)", () => {
   });
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
-    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS]);
+    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview"]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");
@@ -563,5 +563,27 @@ describe("test colours (Tests & coverage)", () => {
     expect(bad.theme.colors.testFailed).toBeUndefined();
     expect(bad.theme.colors.testSkipped).toBe("#999999");
     expect(bad.filled).not.toContain("testFailed");
+  });
+});
+
+describe("Live preview colours (address bar)", () => {
+  test("the group: the connection dot and four address tags, all optional, defaults from PREVIEW_TONES", () => {
+    expect(themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Live preview").map((f) => f.key)).toEqual([...themes.PREVIEW_COLOR_KEYS]);
+    const dark = themes.BUILT_IN_THEMES.find((t) => t.mode === "dark")!;
+    const d = themes.previewDefaults(dark);
+    expect(Object.keys(d)).toEqual([...themes.PREVIEW_COLOR_KEYS]);
+    expect(Object.values(d).every((x) => /^#[0-9a-f]{6}$/i.test(x))).toBe(true);
+    expect(themes.previewTokens(dark)).toEqual({});
+  });
+
+  test("a seed writes solid, subtle and fg; fg reads on the chip's tint and the panel (≥ 4.5 : 1)", () => {
+    for (const base of themes.BUILT_IN_THEMES) {
+      const tok = themes.previewTokens({ ...base, colors: { ...base.colors, previewTag2: "#777777", previewConnected: "#00ff00" } });
+      expect(tok["preview.tag2.solid"]).toBe("#777777");
+      expect(color.contrast(tok["preview.tag2.fg"]!, tok["preview.tag2.subtle"]!)).toBeGreaterThanOrEqual(4.5);
+      expect(color.contrast(tok["preview.tag2.fg"]!, base.colors.background)).toBeGreaterThanOrEqual(4.5);
+      expect(tok["preview.connected.solid"]).toBe("#00ff00");
+      expect(tok["preview.tag1.solid"]).toBeUndefined();
+    }
   });
 });

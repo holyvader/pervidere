@@ -11,6 +11,7 @@ import { leaveWorkspace } from "../lib/leaveWorkspace.ts";
 import { FLIP_KEY, flipWorkspace, useWorkspace } from "../lib/workspace.ts";
 import { copyText, groups } from "./menus/elementMenu.tsx";
 import { openMenu } from "./menus/menuHost.ts";
+import { askCheckout } from "../lib/gitWrite.ts";
 
 const DIFF_MODES: { value: DiffMode; label: string }[] = [
   { value: "off", label: "Off" },
@@ -100,12 +101,32 @@ export function DiffBar({ diff }: { diff: SnapshotDiff }) {
 }
 
 /**
- * The bar while a branch's newest commit is shown (read from git, never checked out): which, and
- * the way back to the project.
+ * The bar while a branch's newest commit is shown (read from git, never checked out): which, Check
+ * out (the real git switch, behind its confirm dialog), Run this branch, and the way back to the project.
  */
 export function BranchBar({ commit }: { commit: NonNullable<Snapshot["commit"]> }) {
+  const rootDir = useExplorer((s) => s.snapshot?.rootDir);
+  const checkout = () => rootDir && askCheckout(rootDir, commit.ref);
   return (
-    <Flex role="region" aria-label="Branch view" align="center" gap="3" pl="3.5" pr="3" h="38px" flexShrink={0} minW="0" bg="diff.changed.subtle" borderBottomWidth="1px" borderColor="border" color="diff.changed.fg">
+    <Flex
+      role="region"
+      aria-label="Branch view"
+      data-menu=""
+      tabIndex={-1}
+      onContextMenu={(e) =>
+        openMenu(e, () =>
+          groups(
+            [{ type: "item", value: "checkout", label: `Check out ${commit.ref}…`, icon: <IconBranch size={14} />, onSelect: checkout }],
+            [{ type: "item", value: "run", label: "Run this branch", icon: <IconPlay size={14} />, onSelect: () => (void runBranch(useExplorer.getState().snapshot!), useExplorer.getState().setViewMode("preview")) }],
+            [{ type: "submenu", value: "copy", label: "Copy", entries: [{ type: "item", value: "copy:ref", label: "Branch name", onSelect: () => copyText(commit.ref, "the branch name") }, { type: "item", value: "copy:sha", label: "Commit hash", onSelect: () => copyText(commit.sha, "the hash") }] }],
+            [
+              { type: "item", value: "project", label: "Show the project (keep this)", hint: FLIP_KEY, onSelect: () => void flipWorkspace() },
+              { type: "item", value: "exit", label: "Back to project", onSelect: () => leaveWorkspace() },
+            ],
+          ),
+        )
+      }
+      align="center" gap="3" pl="3.5" pr="3" h="38px" flexShrink={0} minW="0" bg="diff.changed.subtle" borderBottomWidth="1px" borderColor="border" color="diff.changed.fg">
       <Flex align="center" gap="1.5" minW="0" fontSize={textPx(12)}>
         <IconBranch size={13} style={{ flexShrink: 0 }} />
         <Text as="span" truncate>
@@ -119,6 +140,24 @@ export function BranchBar({ commit }: { commit: NonNullable<Snapshot["commit"]> 
         </Text>
       </Flex>
       <Box flex="1" />
+      <Button
+        size="xs"
+        h="28px"
+        px="10px"
+        variant="outline"
+        rounded="l2"
+        flexShrink={0}
+        borderColor="diff.changed.solid"
+        color="diff.changed.fg"
+        _hover={{ bg: "blackAlpha.100" }}
+        fontSize={textPx(12)}
+        gap="6px"
+        data-branch-checkout=""
+        title={`git switch to ${commit.ref} in your project folder (asks first; uncommitted changes can be stashed)`}
+        onClick={checkout}
+      >
+        <IconBranch size={13} /> Check out
+      </Button>
       <RunBranchButton />
       <ExitButton what="branch" />
     </Flex>

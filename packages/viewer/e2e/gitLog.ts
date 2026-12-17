@@ -1024,7 +1024,7 @@ try {
     await brow("try/x").waitFor({ timeout: 10000 });
     check(gitIn("rev-parse", "refs/heads/try/x") === fx.shas.D && gitIn("rev-parse", "HEAD") === headWas && gitIn("status", "--porcelain=v2") === statusWas && gitIn("symbolic-ref", "--short", "HEAD") === "main", "F11.1 try/x = D; HEAD, branch and status unchanged; the branch is in the pane");
 
-    // F11.5 / A21 a switch with a modified file: refused in the dialog
+    // F11.5 a switch with a modified file: the dialog warns and offers Stash and switch (Bart, 2026-12-17)
     const readme = join(fx.root, "README.md");
     const was = readFileSync(readme, "utf8");
     appendFileSync(readme, "\nedited\n");
@@ -1033,10 +1033,10 @@ try {
     check(has(sItems, /^Switch to this branch…/) && has(sItems, /^New branch from here…/), "F11 a local branch row's menu: Switch to this branch… · New branch from here…");
     await page.getByRole("menuitem", { name: /^Switch to this branch…/ }).click();
     const sw = writeDialog("switch");
-    await sw.locator('[data-refusal="dirty"]').waitFor({ timeout: 10000 });
-    check((await sw.innerText()).includes("There are uncommitted changes: commit or stash them first.") && (await sw.innerText()).includes("README.md") && (await sw.locator("[data-git-write-ok]").isDisabled()), "F11.5 dirty: the refusal lists README.md and Switch is disabled");
+    await sw.locator("[data-switch-stash]").waitFor({ timeout: 10000 });
+    check((await sw.innerText()).includes("You have uncommitted changes in 1 file:") && (await sw.innerText()).includes("README.md") && (await sw.locator("[data-git-write-ok]").innerText()).includes("Stash and switch") && !(await sw.locator("[data-git-write-ok]").isDisabled()), "F11.5 dirty: the warning lists README.md and the button is Stash and switch");
     await sw.locator("[data-switch-from-to]").click({ button: "right" });
-    check(has(await menuItems(), /^Switch/), "F11 the Switch dialog's menu");
+    check(has(await menuItems(), /^Stash and switch/), "F11 the Switch dialog's menu (Stash and switch with changes)");
     await page.keyboard.press("Escape");
     await sw.waitFor({ state: "detached", timeout: 5000 });
     writeFileSync(readme, was);
@@ -1056,6 +1056,60 @@ try {
     await page.locator('[aria-label^="Branch fix/typo"]').first().waitFor({ state: "attached", timeout: 15000 });
     check(gitIn("symbolic-ref", "--short", "HEAD") === "fix/typo", "F11.4 HEAD is fix/typo; the pane's marker and the top bar's chip follow without a reload");
     // back to main for the steps below (as a terminal would)
+    gitIn("switch", "-q", "main");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs?.repo?.branch === "main", null, { timeout: 15000 });
+
+    // CO the top bar's branch picker checks out (Bart, 2026-12-17): its menus, a remote branch made local, changes stashed
+    const chip = page.locator('[aria-label^="Branch main"]').first();
+    await chip.waitFor({ timeout: 15000 });
+    await chip.click({ button: "right" });
+    const chipItems = await menuItems();
+    check(has(chipItems, /^Branches…/) && has(chipItems, /^Fetch/) && has(chipItems, /^Update project/), `CO the chip's menu: Branches… · Fetch · Update project (${chipItems.join(" / ")})`);
+    await chip.click();
+    const relRow = page.locator('[data-branch-row="origin/release/1.0"]');
+    await relRow.waitFor({ timeout: 10000 });
+    await relRow.click({ button: "right" });
+    const rowItems = await menuItems();
+    check(has(rowItems, /^Check out \(as release\/1\.0\)/) && has(rowItems, /^View read-only/) && has(rowItems, /^Show history in the Git log/) && has(rowItems, /^Copy/), `CO a remote row's menu: Check out (as release/1.0) · View read-only · Show history · Copy (${rowItems.join(" / ")})`);
+    if (!(await relRow.isVisible())) await chip.click();
+    appendFileSync(readme, "\nedited for the checkout\n");
+    await relRow.click();
+    const co = writeDialog("switch");
+    await co.locator("[data-switch-stash]").waitFor({ timeout: 10000 });
+    const coText = (await co.innerText()).replace(/\s+/g, " ");
+    check(coText.includes("Check out origin/release/1.0?") && coText.includes("Creates the local branch release/1.0, tracking origin/release/1.0.") && coText.includes("README.md"), `CO the dialog: Check out, the local branch it makes, the changes to stash (${coText.slice(0, 200)})`);
+    check((await co.locator("[data-git-write-ok]").innerText()).includes("Stash and check out"), "CO the button reads Stash and check out");
+    await co.locator("[data-git-write-ok]").click();
+    await co.waitFor({ state: "detached", timeout: 15000 });
+    await page.locator('[aria-label^="Branch release/1.0"]').first().waitFor({ state: "attached", timeout: 15000 });
+    check(gitIn("symbolic-ref", "--short", "HEAD") === "release/1.0" && gitIn("rev-parse", "HEAD") === fx.shas.R1 && gitIn("status", "--porcelain", "--untracked-files=no") === "" && gitIn("stash", "list", "--format=%s").includes("before checking out release/1.0"), "CO HEAD is release/1.0 at R1, the tree clean, the work in the stash; the chip follows");
+    // the work back, main checked out again (as a terminal would)
+    gitIn("switch", "-q", "main");
+    gitIn("stash", "pop", "-q");
+    check(readFileSync(readme, "utf8").includes("edited for the checkout"), "CO git stash pop brings the work back");
+    writeFileSync(readme, was);
+    gitIn("branch", "-q", "-D", "release/1.0");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs?.repo?.branch === "main", null, { timeout: 15000 });
+
+    // CO viewing read only stays in the row's menu; the Viewing bar offers Check out (button + its menu)
+    await page.locator('[aria-label^="Branch main"]').first().click();
+    await page.locator('[data-branch-row="feat/login"]').click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^View read-only/ }).click();
+    const bar = page.getByRole("region", { name: "Branch view" });
+    await bar.waitFor({ timeout: 60000 });
+    check(await bar.locator("[data-branch-checkout]").isVisible(), "CO the Viewing bar has Check out");
+    await bar.click({ button: "right", position: { x: 300, y: 10 } });
+    const barItems = await menuItems();
+    check(has(barItems, /^Check out (origin\/)?feat\/login…/) && has(barItems, /^Run this branch/) && has(barItems, /^Back to project/), `CO the Viewing bar's menu: Check out · Run this branch · Back to project (${barItems.join(" / ")})`);
+    await bar.locator("[data-branch-checkout]").click();
+    const co2 = writeDialog("switch");
+    await co2.locator("[data-switch-files]", { hasText: "differ." }).waitFor({ timeout: 10000 });
+    await co2.locator("[data-git-write-ok]").click();
+    await co2.waitFor({ state: "detached", timeout: 15000 });
+    await bar.waitFor({ state: "detached", timeout: 30000 });
+    check(gitIn("symbolic-ref", "--short", "HEAD") === "feat/login", "CO Check out from the Viewing bar: HEAD is feat/login and the read-only view is left");
     gitIn("switch", "-q", "main");
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await page.waitForFunction(() => (window as any).__raeGitLog.getState().refs?.repo?.branch === "main", null, { timeout: 15000 });

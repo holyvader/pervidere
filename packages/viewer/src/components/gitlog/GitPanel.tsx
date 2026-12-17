@@ -13,7 +13,6 @@ import { CommitPane } from "./CommitPane.tsx";
 import { clearAndGo, errorStateMenu, headerMenu, hostChipMenu, providerEntries, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
 import { LogTable } from "./LogTable.tsx";
 import { LogFilters } from "./LogFilters.tsx";
-import { GitWriteDialogs } from "./GitWriteDialogs.tsx";
 import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
 import { BRANCHES_DEFAULT_W, COMMIT_DEFAULT_W, fitPanes, GIT_LOG_KEYS, hostChip, paneLayout, providerOptions, providerValue, SIDE_MIN_W, usePanelDir } from "./gitLogView.ts";
 import { usePersistentState } from "../../lib/settings.ts";
@@ -70,7 +69,8 @@ export function GitPanel() {
       panelHooks.switchTo = undefined;
     };
   }, [away]);
-  useEffect(() => () => void (useGitWrite.getState().ask && closeGitWrite()), []);
+  // (the panel's own dialogs: the top bar's checkout stays open without the panel)
+  useEffect(() => () => void (useGitWrite.getState().ask && !(useGitWrite.getState().ask?.kind === "switch" && (useGitWrite.getState().ask as { leave?: boolean }).leave) && closeGitWrite()), []);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     markUserInput();
@@ -130,7 +130,6 @@ export function GitPanel() {
       ) : (
         <Panes />
       )}
-      <GitWriteDialogs />
       {focused && (
         <StatusSlot side="right">
           <StatusKeys title="Git log keys" shortcuts={GIT_LOG_KEYS} />

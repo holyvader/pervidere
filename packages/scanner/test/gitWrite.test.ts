@@ -173,9 +173,57 @@ describe("POST /switch", () => {
   });
 
   test("not a local branch, the current one, a remote name → 400", async () => {
-    for (const b of ["nope", "origin/main", "release/1.0", "main", "--force", "a..b"]) {
+    for (const b of ["nope", "origin/main", "origin/HEAD", "release/1.0", "main", "--force", "a..b"]) {
       expect([b, (await gitSwitch(ctx(), root, b)).status]).toEqual([b, 400]);
     }
+  });
+
+  test("a remote branch with no local twin: a tracking branch is made at its commit and checked out", async () => {
+    const r = await gitSwitch(ctx(), root, "origin/release/1.0");
+    expect(r).toEqual({ status: 200, body: { branch: "release/1.0", from: "main", head: S.R1, created: true, tracking: "origin/release/1.0" } });
+    expect(g("symbolic-ref", "--short", "HEAD")).toBe("release/1.0");
+    expect(g("rev-parse", "HEAD")).toBe(S.R1!);
+    expect(g("config", "--get", "branch.release/1.0.merge")).toBe("refs/heads/release/1.0");
+  });
+
+  test("a remote branch with a local twin: the local one is checked out (its own commits kept)", async () => {
+    const r = await gitSwitch(ctx(), root, "origin/feat/search");
+    expect(r).toEqual({ status: 200, body: { branch: "feat/search", from: "main", head: S.G2 } });
+    expect(g("symbolic-ref", "--short", "HEAD")).toBe("feat/search");
+    expect(g("rev-parse", "HEAD")).toBe(S.G2!);
+  });
+
+  test("stash: true with uncommitted changes: stashed, then checked out; the stash holds the work", async () => {
+    const f = join(root, "README.md");
+    writeFileSync(f, "my unsaved work\n");
+    const r = await gitSwitch(ctx(), root, "origin/release/1.0", true);
+    expect(r).toMatchObject({ status: 200, body: { branch: "release/1.0", stashed: "RAE: changes on main before checking out release/1.0" } });
+    expect(g("status", "--porcelain", "--untracked-files=no")).toBe("");
+    expect(g("stash", "list", "--format=%s")).toContain("RAE: changes on main before checking out release/1.0");
+    g("switch", "-q", "main");
+    g("stash", "pop", "-q");
+    expect(readFileSync(f, "utf8")).toBe("my unsaved work\n");
+  });
+
+  test("stash: true but the switch fails: the changes are popped back as they were", async () => {
+    const f = join(root, "README.md");
+    writeFileSync(f, "my unsaved work\n");
+    const wt = join(tmp, "wt-stash");
+    g("worktree", "add", "-q", wt, "feat/login");
+    try {
+      const r = await gitSwitch(ctx(), root, "feat/login", true);
+      expect(r).toMatchObject({ status: 409, body: { code: "busy" } });
+      expect((r.body as { error: string }).error).toContain("Your changes are back as they were.");
+      expect(readFileSync(f, "utf8")).toBe("my unsaved work\n");
+      expect(g("stash", "list")).toBe("");
+      expect(g("symbolic-ref", "--short", "HEAD")).toBe("main");
+    } finally {
+      g("worktree", "remove", "--force", wt);
+    }
+  });
+
+  test("a stash flag that isn't a boolean → 400", async () => {
+    expect((await gitSwitch(ctx(), root, "feat/login", "yes")).status).toBe(400);
   });
 
   test("A21 a branch checked out in another worktree → 409 busy with git's reason", async () => {
@@ -308,10 +356,19 @@ describe("GET /switch-check", () => {
     writeFileSync(join(root, "README.md"), "dirty\n");
     expect((await gitSwitchCheck(root, "feat/login", null)).dirty).toEqual(["README.md"]);
     expect((await gitSwitchCheck(root, null, S.T!)).files).toBe(g("diff", "--name-only", "--no-renames", "HEAD", S.T!).split("\n").filter(Boolean).length);
-    expect((await gitSwitchCheck(root, "nope", null)).error).toContain("no local branch");
+    expect((await gitSwitchCheck(root, "nope", null)).error).toContain("no branch named nope");
     const r = await gitWriteRequest("/switch-check", "GET", "", undefined, new URLSearchParams({ path: root, branch: "feat/login" }), ctx());
     expect(r?.status).toBe(200);
     expect(r?.body).toMatchObject({ files: differ, dirty: ["README.md"], clobber: [] });
+  });
+
+  test("a remote branch: the check names the local branch, whether it's made, and how far behind it is", async () => {
+    expect(await gitSwitchCheck(root, "origin/release/1.0", null)).toMatchObject({ local: "release/1.0", create: true, dirty: [], clobber: [] });
+    g("branch", "-f", "release/1.0", S.M1!);
+    expect(await gitSwitchCheck(root, "origin/release/1.0", null)).toMatchObject({ local: "release/1.0", behind: 1 });
+    const local = await gitSwitchCheck(root, "feat/login", null);
+    expect(local.local).toBeUndefined();
+    expect(local.create).toBeUndefined();
   });
 
   test("a case-insensitive disk: the check reads core.ignorecase like the switch does (impl review S1)", async () => {

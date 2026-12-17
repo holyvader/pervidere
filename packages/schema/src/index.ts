@@ -1063,6 +1063,12 @@ export interface GitSwitchCheck {
   dirty: string[];
   /** Files on disk that git doesn't track here but the branch does (git would overwrite them). */
   clobber: string[];
+  /** A remote branch asked for (`origin/main`): the local branch checked out instead (`main`). */
+  local?: string;
+  /** `local` doesn't exist yet: it is made at the remote branch's commit, tracking it. */
+  create?: true;
+  /** `local` exists and the remote branch has this many commits it doesn't. */
+  behind?: number;
   error?: string;
 }
 

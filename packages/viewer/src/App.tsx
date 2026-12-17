@@ -10,6 +10,7 @@ import { AgentPanel } from "./components/agent/AgentPanel.tsx";
 import { Canvas } from "./components/Canvas.tsx";
 import { ConfirmExpansion } from "./components/ConfirmExpansion.tsx";
 import { DeleteFileDialog } from "./components/DeleteFileDialog.tsx";
+import { GitWriteDialogs } from "./components/gitlog/GitWriteDialogs.tsx";
 import { FileActionDialog } from "./components/FileActionDialog.tsx";
 import { RenameRunDialog } from "./components/coverage/RenameRunDialog.tsx";
 import { DetailsPanel } from "./components/DetailsPanel.tsx";
@@ -560,6 +561,8 @@ export function App() {
       <DeleteFileDialog />
       <FileActionDialog />
       <RenameRunDialog />
+      {/* the Git panel's write dialogs and the top bar's branch checkout (lib/gitWrite.ts), mounted with or without the panel */}
+      <GitWriteDialogs />
       <PluginDialogs />
     </ReactFlowProvider>
   );

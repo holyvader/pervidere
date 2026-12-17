@@ -5,7 +5,7 @@ import { branchMenu, commitMenu, panelHooks, tagMenu } from "../src/components/g
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { useGitLog } from "../src/lib/gitLog.ts";
 import { NO_FILTERS } from "../src/lib/gitLogModel.ts";
-import { askNewBranch, askSwitch, checkRefusal, closeGitWrite, confirmNewBranch, confirmSwitch, listShown, nameProblem, refusalOf, switchRefusalNow, useGitWrite, writesAllowed } from "../src/lib/gitWrite.ts";
+import { askCheckout, askNewBranch, askSwitch, changesToStash, checkRefusal, switchedText, switchTargetLine, closeGitWrite, confirmNewBranch, confirmSwitch, listShown, nameProblem, refusalOf, switchRefusalNow, useGitWrite, writesAllowed } from "../src/lib/gitWrite.ts";
 import { useExplorer } from "../src/store.ts";
 
 /* The Git panel's safe writes on the client (spec F11, design §3 / §7): menus, the dialog's rules. */
@@ -61,7 +61,7 @@ describe("the menus' Git actions (design §7)", () => {
     expect(cur && "disabled" in cur && cur.disabled).toBe(true);
     const remote = labels(branchMenu(refs.remote[0]!));
     expect(remote.includes("Switch to this branch…")).toBe(false);
-    expect(remote.at(-1)).toBe("New branch from here…");
+    expect(remote.slice(-2)).toEqual(["Check out…", "New branch from here…"]);
   });
   test("a Claude thread's rae/ branch has no Switch (code review S6)", () => {
     const thread = { ...refs.local[1]!, name: "rae/par-abc123", ref: "refs/heads/rae/par-abc123" };
@@ -162,6 +162,37 @@ describe("the dialogs' rules", () => {
     expect(await confirmSwitch()).toBe(false);
     expect(useGitWrite.getState().refusal).toMatchObject({ code: "dirty", files: ["README.md"] });
     expect(useGitWrite.getState().ask?.kind).toBe("switch");
+  });
+  test("uncommitted changes aren't a refusal: the dialog offers to stash them, and the POST says stash", async () => {
+    answer = (url) => (url.includes("switch-check") ? { status: 200, body: { files: 3, dirty: ["README.md"], clobber: [] } } : { status: 200, body: { branch: "feat", from: "main", head: S("b"), stashed: "RAE: changes on main before checking out feat" } });
+    expect(checkRefusal({ files: 2, dirty: ["a"], clobber: [] })).toBeUndefined();
+    askSwitch("feat");
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(switchRefusalNow()).toBeUndefined();
+    expect(changesToStash()).toEqual(["README.md"]);
+    expect(await confirmSwitch(true)).toBe(true);
+    expect(posts()[0]!.body).toEqual({ path: "/r", branch: "feat", stash: true });
+  });
+  test("the top bar's checkout: asks for its folder (panel never opened), over a branch view, and leaves the view once done", async () => {
+    useGitLog.setState({ dir: undefined });
+    useExplorer.setState({ snapshot: { rootDir: "/p", commit: { ref: "origin/main", sha: S("b") } } as unknown as Snapshot });
+    askCheckout("/p", "origin/main", "feat");
+    expect(useGitWrite.getState().ask).toEqual({ kind: "switch", dir: "/p", branch: "origin/main", from: "feat", leave: true });
+    // an unrelated change of the panel's store doesn't close it
+    useGitLog.setState({ phase: "loading" });
+    expect(useGitWrite.getState().ask?.kind).toBe("switch");
+    expect(switchRefusalNow()?.code).not.toBe("comparison");
+    answer = (url) => (url.includes("switch-check") ? { status: 200, body: { files: 1, dirty: [], clobber: [], local: "main", behind: 2 } } : { status: 200, body: { branch: "main", from: "feat", head: S("b") } });
+    expect(await confirmSwitch()).toBe(true);
+    expect(posts().find((p) => p.url === "/api/git/switch")!.body).toEqual({ path: "/p", branch: "origin/main" });
+  });
+  test("what the dialog says for a remote branch, and the toast", () => {
+    expect(switchTargetLine("origin/main", { files: 1, dirty: [], clobber: [], local: "main", create: true })).toBe("Creates the local branch main, tracking origin/main.");
+    expect(switchTargetLine("origin/main", { files: 1, dirty: [], clobber: [], local: "main", behind: 2 })).toBe("Checks out your local main, 2 commits behind origin/main (Update project brings it up to date).");
+    expect(switchTargetLine("origin/main", { files: 1, dirty: [], clobber: [], local: "main" })).toBe("Checks out your local main.");
+    expect(switchTargetLine("feat", { files: 1, dirty: [], clobber: [] })).toBeUndefined();
+    expect(switchedText("main", {})).toBe("Checked out main");
+    expect(switchedText("main", { created: true, tracking: "origin/main", stashed: "RAE: x" })).toBe("Checked out main (a new local branch tracking origin/main). Your changes are in the stash: “RAE: x”");
   });
   test("F11.1 New branch: POST /api/git/branch-at {path, name, sha, switch:false}; a bad name sends nothing", async () => {
     askNewBranch(S("b"), "bbbbbbb On feat");

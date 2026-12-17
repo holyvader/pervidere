@@ -21,12 +21,17 @@ import { isComparison } from "../../lib/diff.ts";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { compareBranchMenu } from "./compareMenus.tsx";
+import { localTwin, pickerAreaMenu, pickerChipMenu, pickerRowMenu } from "./branchPickerMenus.tsx";
+import { askCheckout } from "../../lib/gitWrite.ts";
+import { showRefHistory } from "../../lib/gitLog.ts";
 
 /*
  * Git, in the top bar after the project's name (the open dialog has none of it):
  * - the branch chip: what's checked out (● uncommitted changes), or the branch whose newest commit is
- *   shown; its panel: Fetch, Update project, the working tree and every branch (read from a
- *   temporary copy: the checkout isn't touched);
+ *   shown; its panel: Fetch, Update project, the working tree and every branch. Picking a branch
+ *   checks it out (git switch, behind the confirm dialog of lib/gitWrite.ts; a remote one as its
+ *   local tracking branch; uncommitted changes stashed only when asked). Viewing its newest commit
+ *   read only (a temporary copy, the checkout untouched) is in the row's right-click menu;
  * Compare (pull / merge requests and branches) is in the Changes side view: CompareSideView.
  */
 
@@ -169,7 +174,8 @@ const sameBranch = (a: string, b: string) => a.replace(/^origin\//, "") === b.re
 /**
  * The branch chip: what the diagram shows (the checkout's branch, or another branch's newest commit),
  * and its panel — Fetch, Update project (pull, fast-forward only), the working tree, and every branch
- * under a search; picking one shows its newest commit (its cache at once, refreshed behind it).
+ * under a search; picking one checks it out (Bart, 2026-12-17: "I want to checkout it not to compare"),
+ * its menu also views its newest commit read only (its cache at once, refreshed behind it).
  */
 function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview; shown?: View; onRepo: (g: GitOverview) => void }) {
   const repo = git.repo!;
@@ -227,6 +233,46 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
     void openView(dir, view);
   };
   const canPull = !!repo.remote && !!repo.branch && !repo.dirty;
+  const askRevert = () => {
+    setOpen(false);
+    setRevertKey((k) => k + 1);
+    // after the popover has closed (140 ms): its focus going back to the chip would
+    // otherwise count as a click outside the dialog and close it at once
+    setTimeout(() => setReverting(true), 180);
+  };
+  /** Check out a listed branch (the checked-out one: back to the working tree). */
+  const checkout = (b: string, remote: boolean) => {
+    setOpen(false);
+    if (repo.branch && localTwin(b, remote) === repo.branch) return pick({ kind: "worktree" });
+    // after the popover has closed: its focus going back to the chip would close the dialog at once
+    setTimeout(() => askCheckout(dir, b, repo.branch ?? repo.head.slice(0, 7)), 180);
+  };
+  const history = (ref: string) => {
+    setOpen(false);
+    showRefHistory(ref, dir);
+  };
+  const actions = { canFetch: !!repo.remote && !busy, canPull: canPull && !busy, fetch: () => void act("fetch"), pull: () => void act("pull"), worktree: () => pick({ kind: "worktree" }) };
+  const chipMenu = () =>
+    pickerChipMenu({
+      ...actions,
+      name,
+      viewing: !!viewing,
+      open: () => setOpen(true),
+      checkoutViewed: () => viewing && checkout(viewing, !!git.branches.find((b) => b.name === viewing)?.remote || /^origin\//.test(viewing)),
+      history: () => history(viewing ?? "HEAD"),
+    });
+  const rowMenu = (b: GitBranch) =>
+    pickerRowMenu({
+      name: b.name,
+      remote: b.remote,
+      current: repo.branch ?? null,
+      viewing: !!viewing && sameBranch(viewing, b.name),
+      subject: b.subject,
+      checkout: () => checkout(b.name, b.remote),
+      view: () => pick({ kind: "branch", branch: b.name }),
+      history: () => history(b.ref),
+      worktree: actions.worktree,
+    });
 
   return (
     <>
@@ -248,6 +294,8 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
           className="rae-git-chip"
           aria-haspopup="dialog"
           aria-label={`Branch ${name}${repo.dirty && !viewing ? ", uncommitted changes" : ""}: branches, fetch, update`}
+          data-menu=""
+          onContextMenu={(e) => openMenu(e, chipMenu, name)}
           title={viewing ? `The newest commit of ${viewing}` : `${repo.branch ?? "Detached HEAD"}${repo.dirty ? " · uncommitted changes" : ""}`}
         >
           <IconBranch size={14} />
@@ -292,7 +340,14 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
         </Text>
       )}
       <Box p="2" pb="1">
-        <chakra.button type="button" className="rae-git-branch rae-git-branch--row" aria-current={shown?.kind === "worktree" || undefined} onClick={() => pick({ kind: "worktree" })}>
+        <chakra.button
+          type="button"
+          className="rae-git-branch rae-git-branch--row"
+          aria-current={shown?.kind === "worktree" || undefined}
+          onClick={() => pick({ kind: "worktree" })}
+          data-menu=""
+          onContextMenu={(e) => openMenu(e, () => pickerAreaMenu(actions), "Working tree")}
+        >
           <span className="rae-git-branch__name" style={{ fontFamily: "inherit", fontWeight: 500 }}>
             Working tree
           </span>
@@ -303,13 +358,9 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
             type="button"
             className="rae-git-branch rae-git-branch--row"
             title="Put the project folder back to its last commit (a backup is saved first)"
-            onClick={() => {
-              setOpen(false);
-              setRevertKey((k) => k + 1);
-              // after the popover has closed (140 ms): its focus going back to the chip would
-              // otherwise count as a click outside the dialog and close it at once
-              setTimeout(() => setReverting(true), 180);
-            }}
+            data-menu=""
+            onContextMenu={(e) => openMenu(e, [{ type: "item", value: "revert", label: "Revert all changes…", onSelect: askRevert }], "Revert all changes")}
+            onClick={askRevert}
           >
             <span className="rae-git-branch__name" style={{ fontFamily: "inherit", fontWeight: 500, color: "var(--chakra-colors-diff-removed-fg)" }}>
               Revert all changes…
@@ -322,9 +373,19 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
         <IconSearch size={13} />
         <chakra.input flex="1" minW="0" bg="transparent" outline="none" color="fg" fontSize={textPx(12.5)} placeholder="Search branches…" aria-label="Search branches" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
       </Flex>
-      <Box overflowY="auto" maxH="min(50vh, 380px)" px="2" pb="2">
+      <Box
+        overflowY="auto"
+        maxH="min(50vh, 380px)"
+        px="2"
+        pb="2"
+        onContextMenu={(e) => {
+          // the list's headers and gaps (a row opens its own menu first)
+          if ((e.target as HTMLElement).closest(".rae-git-branch")) return;
+          openMenu(e, () => pickerAreaMenu(actions), "Branches");
+        }}
+      >
         <Text textStyle="panelLabel" color="fg.subtle" px="2.5" pt="1.5" pb="1">
-          Branches · their newest commit
+          Branches · click to check out
         </Text>
         {!groups.length && <Note>{q ? "No branch matches." : "No branches."}</Note>}
         {groups.map((g) => (
@@ -336,8 +397,11 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
                 type="button"
                 className="rae-git-branch"
                 aria-current={(viewing && sameBranch(viewing, b.name)) || undefined}
-                onClick={() => pick({ kind: "branch", branch: b.name })}
-                title={`${b.name}: ${b.subject}`}
+                data-branch-row={b.name}
+                data-menu=""
+                onClick={() => checkout(b.name, b.remote)}
+                onContextMenu={(e) => openMenu(e, () => rowMenu(b), b.name)}
+                title={`${b.name}: ${b.subject}\nClick to check out${b.remote ? ` (as ${localTwin(b.name, true)})` : ""}; right-click to view it read only`}
               >
                 <span className="rae-git-branch__name">
                   {rest}

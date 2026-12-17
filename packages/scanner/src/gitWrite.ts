@@ -13,9 +13,15 @@ import { finishingIn, isThreadBranch, NOHOOKS, type ThreadsCtx } from "./threads
  * branch (`git switch --no-guess`), only with a clean tree and when no file git ignores would be
  * overwritten. Guards as the plugin's Create branch (gitBranch.ts): a project the app has read, never
  * a thread's copy, never while Claude works there or a scan runs, never during a merge / rebase…,
- * hooks off. Never `--force`, `--merge`, a stash or `--detach`. Everything is checked before a git
- * write runs. `GET /switch-check` is a read (under `readOnlyGit`); the two POSTs are the only code
- * of the panel not run under it. Both servers route /api/git/switch-check, /branch-at and /switch here.
+ * hooks off. Never `--force`, `--merge` or `--detach`. Everything is checked before a git write runs.
+ * `GET /switch-check` is a read (under `readOnlyGit`); the two POSTs are the only code of the panel
+ * not run under it. Both servers route /api/git/switch-check, /branch-at and /switch here.
+ *
+ * A switch also takes a remote branch (`origin/main`, the top bar's branch picker): its local twin is
+ * checked out, or made first as a tracking branch at the remote's commit (`git branch --track`). With
+ * uncommitted changes it is refused unless the person chose "Stash and check out" (`stash: true`):
+ * then `git stash push` (tracked files, nothing is ever discarded) runs right before the switch, and is
+ * popped back if the switch fails.
  */
 
 export interface GitWriteCtx extends ThreadsCtx {
@@ -80,11 +86,36 @@ export async function switchDiff(repo: string, target: string): Promise<{ files:
   return { files, clobber: [...clobber] };
 }
 
-/** The repo's root and the commit a local branch points at, or why not. */
-async function localBranch(repo: string, branch: unknown): Promise<string | Answer> {
-  if (typeof branch !== "string" || !isBranchName(branch)) return err(400, "invalid", "A valid local branch name is required");
-  const sha = (await git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`]).catch(() => "")).trim();
-  return sha || err(400, "invalid", `There is no local branch named ${branch}.`);
+/** What a switch to `branch` checks out: the local branch (`local`), at `sha`; `track`: the remote branch to make it from first. */
+interface Target {
+  local: string;
+  sha: string;
+  track?: string;
+}
+
+const commitOf = async (repo: string, ref: string) => (await git(repo, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).catch(() => "")).trim();
+
+/**
+ * The local branch a switch to `branch` checks out, or why not: a local branch by that name; else a
+ * remote one (`origin/main`): its local twin (`main`) when there is one, else a new tracking branch.
+ */
+async function targetOf(repo: string, branch: unknown): Promise<Target | Answer> {
+  if (typeof branch !== "string" || !isBranchName(branch)) return err(400, "invalid", "A valid branch name is required");
+  const sha = await commitOf(repo, `refs/heads/${branch}`);
+  if (sha) return { local: branch, sha };
+  const slash = branch.indexOf("/");
+  const remoteSha = slash > 0 ? await commitOf(repo, `refs/remotes/${branch}`) : "";
+  if (!remoteSha || branch.endsWith("/HEAD")) return err(400, "invalid", `There is no branch named ${branch}.`);
+  const local = branch.slice(slash + 1);
+  if (!isBranchName(local)) return err(400, "invalid", `There is no branch named ${branch}.`);
+  const twin = await commitOf(repo, `refs/heads/${local}`);
+  return twin ? { local, sha: twin } : { local, sha: remoteSha, track: branch };
+}
+
+/** Commits the remote branch has that its local twin doesn't (the dialog's "behind origin by N"). */
+async function behindBy(repo: string, local: string, remote: string): Promise<number> {
+  const n = await git(repo, ["rev-list", "--count", `refs/heads/${local}..refs/remotes/${remote}`]).catch(() => "0");
+  return Number(n.trim()) || 0;
 }
 
 /** GET /api/git/switch-check?path&branch (or &sha): the confirmation's counts and refusals, read only. */
@@ -95,24 +126,30 @@ export function gitSwitchCheck(path: string, branch: string | null, sha: string 
       const info = await repoOf(path);
       if (!info) return { ...none, error: "This project isn't in git." };
       let target: string;
+      let extra: Pick<GitSwitchCheck, "local" | "create" | "behind"> = {};
       if (branch !== null) {
-        const t = await localBranch(info.root, branch);
+        const t = await targetOf(info.root, branch);
         if (isAnswer(t)) return { ...none, error: (t.body as { error: string }).error };
-        target = t;
+        target = t.sha;
+        if (t.local !== branch || t.track) {
+          extra = { local: t.local, ...(t.track ? { create: true } : {}) };
+          const behind = t.track ? 0 : await behindBy(info.root, t.local, branch);
+          if (behind) extra.behind = behind;
+        }
       } else if (sha && SHA.test(sha)) target = sha;
       else return { ...none, error: "branch or sha is required" };
       const [dirty, d] = await Promise.all([dirtyFiles(info.root), switchDiff(info.root, target)]);
-      return { files: d.files.length, dirty: dirty.slice(0, SHOWN), clobber: d.clobber.slice(0, SHOWN) };
+      return { files: d.files.length, dirty: dirty.slice(0, SHOWN), clobber: d.clobber.slice(0, SHOWN), ...extra };
     } catch (e) {
       return { ...none, error: String((e as Error).message ?? e).split("\n")[0]!.slice(0, 200) };
     }
   });
 }
 
-/** The switch's guards for a target commit: uncommitted changes, ignored files in the way (A21, A22). */
-async function switchRefusal(repo: string, target: string): Promise<Answer | undefined> {
+/** The switch's guards for a target commit: uncommitted changes (unless they'll be stashed), ignored files in the way (A21, A22). */
+async function switchRefusal(repo: string, target: string, stash = false): Promise<Answer | undefined> {
   const dirty = await dirtyFiles(repo);
-  if (dirty.length) return { status: 409, body: { error: "There are uncommitted changes: commit or stash them first.", code: "dirty", files: dirty.slice(0, SHOWN) } };
+  if (dirty.length && !stash) return { status: 409, body: { error: "There are uncommitted changes: commit or stash them first.", code: "dirty", files: dirty.slice(0, SHOWN) } };
   const { clobber } = await switchDiff(repo, target);
   if (clobber.length) return { status: 409, body: { error: "Switching would overwrite files that aren't tracked here. Move them away first.", code: "clobber", files: clobber.slice(0, SHOWN) } };
   return undefined;
@@ -187,28 +224,54 @@ async function branchAt(ctx: GitWriteCtx, path: unknown, name: string, sha: stri
   return { status: 200, body: { branch: name, sha, switched: true, from } };
 }
 
-/** POST /api/git/switch {path, branch}: to an existing local branch, with a clean tree and nothing ignored in the way. */
-export async function gitSwitch(ctx: GitWriteCtx, path: unknown, branch: unknown): Promise<Answer> {
-  if (typeof branch !== "string" || !isBranchName(branch)) return err(400, "invalid", "A valid local branch name is required");
-  // a Claude thread's or parallel step's branch: the app moves and deletes it (code review S6)
-  if (isThreadBranch(branch)) return err(400, "thread_branch", "Branches under rae/ belong to Claude threads: switching to one isn't offered.");
+/** POST /api/git/switch {path, branch, stash?}: to a local branch, or a remote one's local twin (made when missing), with nothing ignored in the way; uncommitted changes stashed first only when asked. */
+export async function gitSwitch(ctx: GitWriteCtx, path: unknown, branch: unknown, stash?: unknown): Promise<Answer> {
+  if (typeof branch !== "string" || !isBranchName(branch)) return err(400, "invalid", "A valid branch name is required");
+  if (stash !== undefined && typeof stash !== "boolean") return err(400, "invalid", "stash must be true or false");
   const where = await repoFor(ctx, path);
   if (isAnswer(where)) return where;
-  return withRepoLock(where.repo, () => switchTo(ctx, path, branch));
+  return withRepoLock(where.repo, () => switchTo(ctx, path, branch, !!stash));
 }
 
-async function switchTo(ctx: GitWriteCtx, path: unknown, branch: string): Promise<Answer> {
+const STASH_NOTE = (to: string, from: string | null) => `RAE: changes on ${from ?? "a detached HEAD"} before checking out ${to}`;
+
+async function switchTo(ctx: GitWriteCtx, path: unknown, branch: string, stash: boolean): Promise<Answer> {
   const r = await writable(ctx, path);
   if (isAnswer(r)) return r;
-  const target = await localBranch(r.repo, branch);
+  const target = await targetOf(r.repo, branch);
   if (isAnswer(target)) return target;
+  // a Claude thread's or parallel step's branch: the app moves and deletes it (code review S6)
+  if (isThreadBranch(target.local) || isThreadBranch(branch)) return err(400, "thread_branch", "Branches under rae/ belong to Claude threads: switching to one isn't offered.");
   const from = await current(r.repo);
-  if (from === branch) return err(400, "invalid", `${branch} is already checked out.`);
-  const no = await switchRefusal(r.repo, target);
+  if (from === target.local) return err(400, "invalid", `${target.local} is already checked out.`);
+  const no = await switchRefusal(r.repo, target.sha, stash);
   if (no) return no;
-  const failed = await runSwitch(r.repo, branch);
-  if (failed) return failed;
-  return { status: 200, body: { branch, from, head: target } };
+  // the changes saved first (only tracked files: untracked ones stay where they are, as a switch leaves them)
+  let stashed: string | undefined;
+  if (stash && (await dirtyFiles(r.repo)).length) {
+    stashed = STASH_NOTE(target.local, from);
+    try {
+      await git(r.repo, [...NOHOOKS, "stash", "push", "--quiet", "--message", stashed]);
+    } catch (e) {
+      return err(400, "invalid", `Couldn't stash the changes: ${String((e as Error).message ?? e).trim().slice(0, 200)}`);
+    }
+  }
+  const undo = async (failed: Answer): Promise<Answer> => {
+    if (!stashed) return failed;
+    const back = await git(r.repo, [...NOHOOKS, "stash", "pop", "--index", "--quiet"]).then(() => true, () => false);
+    const b = failed.body as { error: string; code: string };
+    return { status: failed.status, body: { ...b, error: back ? `${b.error} Your changes are back as they were.` : `${b.error} Your changes are saved in the stash “${stashed}”.`, ...(back ? {} : { stashed }) } };
+  };
+  if (target.track) {
+    try {
+      await git(r.repo, [...NOHOOKS, "branch", "--track", "--", target.local, `refs/remotes/${target.track}`]);
+    } catch (e) {
+      return undo(err(400, "invalid", `Couldn't create ${target.local}: ${String((e as Error).message ?? e).trim().slice(0, 200)}`));
+    }
+  }
+  const failed = await runSwitch(r.repo, target.local);
+  if (failed) return undo(failed);
+  return { status: 200, body: { branch: target.local, from, head: target.sha, ...(target.track ? { created: true, tracking: target.track } : {}), ...(stashed ? { stashed } : {}) } };
 }
 
 /**
@@ -231,5 +294,5 @@ export async function gitWriteRequest(sub: string, method: string | undefined, c
   if (!contentType.startsWith("application/json")) return err(415, "invalid", "Content-Type must be application/json");
   const b = body as Record<string, unknown> | undefined;
   if (!b || typeof b !== "object" || Array.isArray(b)) return err(400, "invalid", "Invalid JSON body");
-  return sub === "/branch-at" ? gitBranchAt(ctx, b.path, b.name, b.sha, b.switch) : gitSwitch(ctx, b.path, b.branch);
+  return sub === "/branch-at" ? gitBranchAt(ctx, b.path, b.name, b.sha, b.switch) : gitSwitch(ctx, b.path, b.branch, b.stash);
 }

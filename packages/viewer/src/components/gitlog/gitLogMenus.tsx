@@ -505,6 +505,9 @@ export interface BranchMenuParts {
   flow?: { fork?: string; merge?: string };
 }
 
+/** A remote branch's local twin: `origin/feat/x` → `feat/x`. */
+const twinOf = (remote: string) => remote.slice(remote.indexOf("/") + 1);
+
 /** A branch row's menu (design §7); also the "In N branches" chips'. */
 export function branchMenu(b: GitRefBranch, parts: BranchMenuParts = {}): MenuEntry[] {
   const s = useGitLog.getState();
@@ -547,6 +550,10 @@ export function branchMenu(b: GitRefBranch, parts: BranchMenuParts = {}): MenuEn
           { type: "label", label: "Git actions" },
           // a Claude thread's / parallel step's rae/ branch: the app moves and deletes it (code review S6)
           ...(!b.remote && !b.name.startsWith("rae/") && panelHooks.switchTo ? [item("switch", "Switch to this branch…", later(() => panelHooks.switchTo!(b.name)), { disabled: !!b.current, ...(b.current ? { hint: "checked out" } : {}) })] : []),
+          // a remote branch: its local twin, made (tracking it) when missing
+          ...(b.remote && !b.name.endsWith("/HEAD") && !twinOf(b.name).startsWith("rae/") && panelHooks.switchTo
+            ? [item("checkout", "Check out…", later(() => panelHooks.switchTo!(b.name)), { disabled: current === twinOf(b.name), ...(current === twinOf(b.name) ? { hint: "checked out" } : {}) })]
+            : []),
           item("new-branch", "New branch from here…", later(() => panelHooks.newBranch!(b.sha, `${b.name} (${shortSha(b.sha)})`)), { icon: <IconBranch size={I} /> }),
         ]
       : [];
@@ -590,10 +597,10 @@ export function branchesEmptyMenu(clear?: () => void): MenuEntry[] {
 // ── the F11 dialogs' content (renders inside the dialog: menuHost's `container`) ────────────────
 
 /** The Switch dialog: Switch · Cancel │ Copy ▸ (Branch name · From → to · the refused files). With a text selection, its menu first. */
-export function switchDialogMenu(t: { branch: string; from: string; blocked: boolean; files?: readonly string[]; confirm: () => void; cancel: () => void }, target: EventTarget | null = null): MenuEntry[] {
+export function switchDialogMenu(t: { branch: string; from: string; verb?: string; blocked: boolean; files?: readonly string[]; confirm: () => void; cancel: () => void }, target: EventTarget | null = null): MenuEntry[] {
   return groups(
     selectionGroup(selectedTextAt(target)),
-    [item("confirm", "Switch", t.confirm, { icon: <IconBranch size={I} />, hint: "⏎", disabled: t.blocked }), item("cancel", "Cancel", t.cancel, { hint: "Esc" })],
+    [item("confirm", t.verb ?? "Switch", t.confirm, { icon: <IconBranch size={I} />, hint: "⏎", disabled: t.blocked }), item("cancel", "Cancel", t.cancel, { hint: "Esc" })],
     [
       copyMenu([
         item("copy:branch", "Branch name", () => copyText(t.branch, "the branch name")),

@@ -20,6 +20,30 @@ export function raePreviewHook(viewers: string[]): void {
   if (w.__raePreview || window.parent === window) return;
   w.__raePreview = true;
 
+  // The page runs on another site than the viewer framing it: Chromium drops cookies that aren't
+  // SameSite=None there (Lax is the default). The proxy rewrites the server's (previewCookie in
+  // proxy.ts); this does the same for the page's own `document.cookie = …`.
+  try {
+    const desc = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+    if (desc?.get && desc.set) {
+      const get = desc.get;
+      const set = desc.set;
+      Object.defineProperty(document, "cookie", {
+        configurable: true,
+        get() {
+          return get.call(document);
+        },
+        set(v: unknown) {
+          const parts = String(v).split(";");
+          const kept = parts.slice(1).filter((p) => !/^\s*(domain|samesite|secure|partitioned)\s*(=|$)/i.test(p));
+          set.call(document, [parts[0]!.trim(), ...kept.map((p) => p.trim()).filter(Boolean), "SameSite=None", "Secure", "Partitioned"].join("; "));
+        },
+      });
+    }
+  } catch {
+    /* the page's cookies as they are */
+  }
+
   type Inst = { id: number; name: string; server: boolean; frame: string | null; fibers: any[]; parent: number | undefined };
   const COMPONENT = new Set([0, 1, 11, 14, 15]);
   const HOST = 5;
@@ -808,6 +832,23 @@ export function raePreviewHook(viewers: string[]): void {
       post({ type: "applied", req: m.req, ...(error ? { error } : {}) });
     } else if (m.type === "history") {
       history.go(m.go === -1 ? -1 : 1);
+    } else if (m.type === "clear") {
+      // "Clear cookies and storage": the proxy expires every cookie the page sends (HttpOnly too), then this page's own
+      void fetch("/__rae_preview/clear", { method: "POST", credentials: "same-origin" })
+        .catch(() => undefined)
+        .finally(() => {
+          try {
+            localStorage.clear();
+            sessionStorage.clear();
+          } catch {
+            /* storage refused */
+          }
+          for (const c of document.cookie.split(";")) {
+            const n = c.split("=")[0]!.trim();
+            if (n) document.cookie = `${n}=; Path=/; Max-Age=0`;
+          }
+          location.reload();
+        });
     } else if (m.type === "select") {
       selected = new Set((Array.isArray(m.ids) ? m.ids : []).filter((id: unknown): id is number => typeof id === "number"));
       paint();

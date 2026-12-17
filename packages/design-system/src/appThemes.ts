@@ -14,7 +14,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch } from "./color.ts";
-import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch } from "./statusTones.ts";
+import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, PREVIEW_TONES, type PreviewTone } from "./statusTones.ts";
 import { inTokenScopes } from "./tokens.ts";
 
 const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
@@ -100,6 +100,17 @@ export interface ThemeColors {
   coverageGained?: string;
   /** Comparing two coverage runs (F18): ▼ lost. */
   coverageLost?: string;
+  /** Live preview: the address bar's dot when the page is connected. */
+  previewConnected?: string;
+  /** Live preview: the dot while the dev server / proxy is starting. */
+  previewStarting?: string;
+  /** Live preview: the dot when the address can't be reached. */
+  previewFailed?: string;
+  /** Live preview: the named addresses' tag colours 1–4 (the chip at the address's start). */
+  previewTag1?: string;
+  previewTag2?: string;
+  previewTag3?: string;
+  previewTag4?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
@@ -123,15 +134,19 @@ export type CoverageColorKey = (typeof COVERAGE_COLOR_KEYS)[number];
 export const COVERAGE_DELTA_KEYS = ["coverageGained", "coverageLost"] as const satisfies readonly (keyof ThemeColors)[];
 export type CoverageDeltaKey = (typeof COVERAGE_DELTA_KEYS)[number];
 
-/** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+/** The optional seeds of Live preview's address bar: the connection dot, the address tags. */
+export const PREVIEW_COLOR_KEYS = ["previewConnected", "previewStarting", "previewFailed", "previewTag1", "previewTag2", "previewTag3", "previewTag4"] as const satisfies readonly (keyof ThemeColors)[];
+export type PreviewColorKey = (typeof PREVIEW_COLOR_KEYS)[number];
+
+/** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
+export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
-export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage";
+export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage" | "Live preview";
 
 /** The editor's groups, in order. */
-export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage"];
+export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview"];
 
 /** What each seed is called in the theme editor, by group (THEME_COLOR_GROUPS). */
 export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
@@ -168,6 +183,10 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "coverageNone", label: "Not measured", group: "Tests & coverage" },
   { key: "coverageGained", label: "Coverage gained ▲", group: "Tests & coverage" },
   { key: "coverageLost", label: "Coverage lost ▼", group: "Tests & coverage" },
+  { key: "previewConnected", label: "Connected", group: "Live preview" },
+  { key: "previewStarting", label: "Starting", group: "Live preview" },
+  { key: "previewFailed", label: "Can't connect", group: "Live preview" },
+  ...([1, 2, 3, 4] as const).map((i) => ({ key: `previewTag${i}` as const, label: `Address tag ${i}`, group: "Live preview" as const })),
 ];
 
 /**
@@ -362,10 +381,39 @@ export function deltaTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
   return out;
 }
 
+/** `previewTag1` → `tag1`: the token group (`preview.tag1.fg` …) a seed writes. */
+const PREVIEW_TOKEN: Record<PreviewColorKey, PreviewTone> = { previewConnected: "connected", previewStarting: "starting", previewFailed: "failed", previewTag1: "tag1", previewTag2: "tag2", previewTag3: "tag3", previewTag4: "tag4" };
+
+/** What a Live preview seed looks like when a theme doesn't set it (theme.ts `preview.*`, PREVIEW_TONES). */
+export function previewDefaults(theme: Pick<AppTheme, "mode">): Record<PreviewColorKey, string> {
+  const t = PREVIEW_TONES[theme.mode];
+  return Object.fromEntries(PREVIEW_COLOR_KEYS.map((k) => [k, hexOf(t[PREVIEW_TOKEN[k]].solid)])) as Record<PreviewColorKey, string>;
+}
+
+/**
+ * The Live preview tokens a theme sets (only for the seeds it has): `solid` the seed (the dot),
+ * `subtle` the chip's tint, `fg` the chip's text, moved until it reads on that tint (≥ 4.5 : 1).
+ */
+export function previewTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<string, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const out: Record<string, string> = {};
+  for (const k of PREVIEW_COLOR_KEYS) {
+    const seed = c[k];
+    if (!seed) continue;
+    const name = PREVIEW_TOKEN[k];
+    const subtle = mix(c.background, seed, dark ? 0.22 : 0.14);
+    out[`preview.${name}.solid`] = seed;
+    out[`preview.${name}.subtle`] = subtle;
+    out[`preview.${name}.fg`] = ensureContrast(ensureContrast(seed, subtle, 4.5, c.text), c.background, 4.5, c.text);
+  }
+  return out;
+}
+
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme) };
+  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -526,7 +574,7 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */

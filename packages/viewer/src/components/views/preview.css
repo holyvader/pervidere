@@ -59,3 +59,47 @@ button.rae-crumbs__param:focus-visible { outline: 2px solid var(--sel); outline-
 .rae-preview__shot-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rae-preview__shot-text strong { font-weight: 600; }
 .rae-preview__shot-text span { color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the address bar (PreviewAddressBar.tsx, design D): chip · one address field · connection dot; colours from the theme's Live preview group */
+.rae-addr { position: relative; display: flex; align-items: center; gap: 6px; flex: 1; min-width: 160px; max-width: 640px; height: 28px; padding: 0 8px 0 4px; border: 1px solid var(--chakra-colors-border); border-radius: 7px; background: var(--chakra-colors-bg); font: calc(12px * var(--rae-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-fg); }
+.rae-addr[data-focus] { border-color: var(--sel, var(--chakra-colors-selection-solid)); box-shadow: 0 0 0 2px var(--chakra-colors-accent-focus-ring); }
+.rae-addr__show { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 22px; padding: 0 4px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: text; border-radius: 4px; }
+.rae-addr__show:focus-visible { outline: 2px solid var(--chakra-colors-accent-focus-ring); }
+.rae-addr__host { color: var(--chakra-colors-fg-muted); flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rae-addr__path { color: var(--chakra-colors-fg); overflow: hidden; text-overflow: ellipsis; }
+.rae-addr__input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 22px; padding: 0 4px; font: inherit; color: var(--chakra-colors-fg); }
+.rae-addr__dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--chakra-colors-fg-subtle); }
+.rae-addr__dot[data-state="connected"] { background: var(--chakra-colors-preview-connected-solid); box-shadow: 0 0 0 3px var(--chakra-colors-preview-connected-subtle); }
+.rae-addr__dot[data-state="starting"] { background: var(--chakra-colors-preview-starting-solid); box-shadow: 0 0 0 3px var(--chakra-colors-preview-starting-subtle); animation: rae-addr-pulse 1.2s ease-in-out infinite; }
+.rae-addr__dot[data-state="failed"] { background: var(--chakra-colors-preview-failed-solid); box-shadow: 0 0 0 3px var(--chakra-colors-preview-failed-subtle); }
+@keyframes rae-addr-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .rae-addr__dot[data-state="starting"] { animation: none; } }
+.rae-addr__chip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 5px; flex-shrink: 0; white-space: nowrap; cursor: pointer; font: 600 calc(11px * var(--rae-text-scale, 1))/1 var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-muted); }
+.rae-addr__chip:focus-visible { outline: 2px solid var(--chakra-colors-accent-focus-ring); }
+.rae-addr__chip[data-tag="1"] { color: var(--chakra-colors-preview-tag1-fg); background: var(--chakra-colors-preview-tag1-subtle); }
+.rae-addr__chip[data-tag="2"] { color: var(--chakra-colors-preview-tag2-fg); background: var(--chakra-colors-preview-tag2-subtle); }
+.rae-addr__chip[data-tag="3"] { color: var(--chakra-colors-preview-tag3-fg); background: var(--chakra-colors-preview-tag3-subtle); }
+.rae-addr__chip[data-tag="4"] { color: var(--chakra-colors-preview-tag4-fg); background: var(--chakra-colors-preview-tag4-subtle); }
+.rae-addr__chip[data-on] { box-shadow: inset 0 0 0 1px currentColor; }
+.rae-addr__chip--new { background: none; border: 1px dashed var(--chakra-colors-border-emphasized); font-weight: 500; }
+.rae-addr__drop { position: absolute; top: calc(100% + 5px); left: -1px; width: min(560px, 90vw); z-index: 20; padding: 0 0 4px; background: var(--chakra-colors-bg-panel); border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 8px; box-shadow: var(--chakra-shadows-popover); font: calc(12.5px * var(--rae-text-scale, 1))/1.4 var(--chakra-fonts-body); overflow: hidden; }
+.rae-addr__row-addresses { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 7px 12px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.rae-addr__sec { padding: 7px 12px 3px; font: 600 calc(10.5px * var(--rae-text-scale, 1))/1.4 var(--chakra-fonts-body); letter-spacing: .06em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
+.rae-addr__row { display: flex; align-items: center; gap: 9px; padding: 5px 12px; white-space: nowrap; cursor: pointer; overflow: hidden; }
+.rae-addr__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.rae-addr__ic { display: inline-flex; color: var(--chakra-colors-fg-muted); }
+.rae-addr__mono { font: calc(12px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg); overflow: hidden; text-overflow: ellipsis; }
+.rae-addr__sub { color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--rae-text-scale, 1)); overflow: hidden; text-overflow: ellipsis; }
+.rae-addr__dims { font: calc(11px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); flex-shrink: 0; white-space: nowrap; }
+.rae-addr-edit { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.rae-addr-edit__title { font-weight: 600; font-size: calc(13px * var(--rae-text-scale, 1)); }
+.rae-addr-edit__grid { display: grid; grid-template-columns: 1fr 2.4fr; gap: 8px; }
+.rae-addr-edit__check { font-size: calc(11.5px * var(--rae-text-scale, 1)); margin-top: -4px; color: var(--chakra-colors-fg-muted); }
+.rae-addr-edit__check[data-state="connected"] { color: var(--chakra-colors-preview-connected-fg); }
+.rae-addr-edit__check[data-state="starting"] { color: var(--chakra-colors-preview-starting-fg); }
+.rae-addr-edit__check[data-state="failed"] { color: var(--chakra-colors-preview-failed-fg); }
+.rae-addr-edit__foot { display: flex; gap: 8px; align-items: center; }
+/* the frame's stage: the pane, or a device's viewport centred in it */
+.rae-preview__stage { flex: 1; min-height: 0; display: flex; overflow: auto; }
+.rae-preview__stage[data-size="phone"], .rae-preview__stage[data-size="tablet"] { justify-content: center; align-items: flex-start; padding: 16px; background: var(--chakra-colors-bg-subtle); }
+.rae-preview__stage[data-size="phone"] .rae-preview__frame, .rae-preview__stage[data-size="tablet"] .rae-preview__frame { border-radius: 10px; box-shadow: 0 0 0 1px var(--chakra-colors-border-emphasized); }

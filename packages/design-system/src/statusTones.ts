@@ -42,6 +42,20 @@ export const COVERAGE_DELTA_TONES: Record<"light" | "dark", DeltaTones> = {
   light: { gained: { solid: [0.52, 0.13, 225], subtle: [0.95, 0.035, 225], fg: [0.44, 0.12, 225] }, lost: { solid: [0.58, 0.15, 50], subtle: [0.95, 0.04, 50], fg: [0.47, 0.13, 50] } },
   dark: { gained: { solid: [0.76, 0.12, 225], subtle: [0.3, 0.06, 225], fg: [0.86, 0.09, 225] }, lost: { solid: [0.75, 0.14, 55], subtle: [0.31, 0.06, 50], fg: [0.86, 0.1, 55] } },
 };
+/**
+ * Live preview (address bar D, 2026-12-17): the connection dot (connected green 150, starting amber 75,
+ * failed red 25) and the four address tag colours (teal 195, orange 50, pink 350, lime 125: no blue,
+ * hue 240–280 is selection's), each solid / subtle / fg, light then dark.
+ */
+export type PreviewTone = "connected" | "starting" | "failed" | "tag1" | "tag2" | "tag3" | "tag4";
+const previewHue: Record<PreviewTone, number> = { connected: 150, starting: 75, failed: 25, tag1: 195, tag2: 50, tag3: 350, tag4: 125 };
+const previewTone = (h: number, dark: boolean): { solid: Oklch; subtle: Oklch; fg: Oklch } =>
+  dark ? { solid: [0.75, 0.14, h], subtle: [0.31, 0.06, h], fg: [0.85, 0.1, h] } : { solid: [0.6, 0.15, h], subtle: [0.95, 0.04, h], fg: [0.45, 0.13, h] };
+export const PREVIEW_TONES: Record<"light" | "dark", Record<PreviewTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>> = {
+  light: Object.fromEntries(Object.entries(previewHue).map(([k, h]) => [k, previewTone(h, false)])) as Record<PreviewTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+  dark: Object.fromEntries(Object.entries(previewHue).map(([k, h]) => [k, previewTone(h, true)])) as Record<PreviewTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+};
+
 /** Not measured / stale: the muted import grey (relation.importsMuted), light then dark. */
 export const COVERAGE_NONE = ["#8a877f", "#6e727a"] as const;
 

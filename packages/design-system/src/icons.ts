@@ -153,6 +153,10 @@ export {
   Star as IconStar,
   Maximize2 as IconMaximize,
   Minimize2 as IconMinimize,
+  Monitor as IconMonitor,
+  Smartphone as IconPhone,
+  Tablet as IconTablet,
+  Cookie as IconCookie,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

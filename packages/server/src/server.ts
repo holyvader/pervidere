@@ -23,7 +23,7 @@ import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequ
 import { sweepForks } from "@rae/scanner/forks";
 import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, type ThreadsCtx } from "@rae/scanner/threads";
 import { refreshSnapshot } from "@rae/scanner/refresh";
-import { startPreview } from "@rae/scanner/preview";
+import { checkTarget, startPreview } from "@rae/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@rae/scanner/debugger";
 import { pipeTransport } from "@rae/scanner/debugger/cdp";
 import { freePort, portListeners } from "@rae/scanner/ports";
@@ -548,14 +548,17 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/preview") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    let body: { target?: unknown; path?: unknown };
+    let body: { target?: unknown; path?: unknown; connect?: unknown; check?: unknown };
     try {
       body = await req.json();
     } catch {
       return json({ error: "Invalid JSON body" }, 400);
     }
     if (typeof body.target !== "string" || typeof body.path !== "string") return json({ error: "target and path are required" }, 400);
-    const r = await startPreview(body.target, resolve(body.path), req.headers.get("origin") ?? url.origin);
+    const connect = typeof body.connect === "string" ? body.connect : undefined;
+    // `check`: where the address leads and whether a server answers there (the address editor), no proxy started
+    if (body.check === true) return json(await checkTarget(body.target, connect));
+    const r = await startPreview(body.target, resolve(body.path), req.headers.get("origin") ?? url.origin, connect);
     return json(r, "error" in r ? 400 : 200);
   }
 

@@ -40,6 +40,7 @@ import { StatusIcon } from "../tests/StatusIcon.tsx";
 import { useExplorer } from "../../store.ts";
 import "../compare/baseCompare.css";
 import "./settings.css";
+import "../views/preview.css";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { colorGroupMenu, colorRowMenu } from "./themeMenus.tsx";
@@ -208,11 +209,42 @@ function CoverageSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent
   );
 }
 
+/**
+ * Live preview's address bar drawn small with its real classes (preview.css): the four address
+ * tags and the connection dot's three states, in the theme's Live preview colours.
+ */
+function PreviewSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  return (
+    <div className="rae-theme-preview" aria-label="Live preview sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+      {(["connected", "starting", "failed"] as const).map((st, i) => (
+        <div key={st} className="rae-addr" style={{ maxWidth: "none", pointerEvents: "none" }}>
+          <span className="rae-addr__chip" data-tag={i + 1}>
+            {["PL", "CZ", "dev"][i]}
+          </span>
+          <span className="rae-addr__show">
+            <span className="rae-addr__host">{["itkpl.ca.local:3000", "itkcz.ca.local:3000", "localhost:3000"][i]}</span>
+            <span className="rae-addr__path">/offers</span>
+          </span>
+          <span className="rae-addr__dot" data-state={st} />
+        </div>
+      ))}
+      <div style={{ display: "flex", gap: 6 }}>
+        {[1, 2, 3, 4].map((t) => (
+          <span key={t} className="rae-addr__chip" data-tag={t}>
+            Tag {t}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** What each optional group is for, under its title in the editor. */
 const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
   "Git log": "The Git panel's commit-graph lanes. Unset colours keep the default look; any colour is kept readable on the background.",
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
+  "Live preview": "The Live preview address bar: the connection dot (connected, starting, can't connect) and the named addresses' tags. Unset colours keep the default look.",
   "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item, the coverage lens (covered, not covered, partly covered, not measured) and comparing two runs (gained, lost). Unset colours keep the default look.",
 };
 
@@ -535,6 +567,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           <IssueSample onContextMenu={sampleMenu("Issue trackers")} />
           <TestsSample onContextMenu={sampleMenu("Tests & coverage")} />
           <CoverageSample onContextMenu={sampleMenu("Tests & coverage")} />
+          <PreviewSample onContextMenu={sampleMenu("Live preview")} />
           {warnings.length > 0 ? (
             <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize={textPx(11.5)} role="status">
               <Text fontWeight="600" mb="0.5">

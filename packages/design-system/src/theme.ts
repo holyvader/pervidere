@@ -3,7 +3,7 @@ import { textPx } from "./textSize.ts";
 import { KIND_HUES, paperTokens } from "./diagramPalettes.ts";
 import { GRAPH_LANES } from "./appThemes.ts";
 import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
-import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, type TonePair } from "./statusTones.ts";
+import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, PREVIEW_TONES, type PreviewTone, type TonePair } from "./statusTones.ts";
 
 /**
  * Design tokens for Explorer ("Explorer Final" in Claude Design: Graphite shell, Paper light mode).
@@ -20,6 +20,7 @@ const tone = ([light, dark]: TonePair) => v(ok(...light), ok(...dark));
 const ref = (path: string) => ({ value: `{colors.${path}}` });
 const cov = (state: "covered" | "missed", part: "solid" | "subtle" | "fg") => v(ok(...COVERAGE_TONES.light[state][part]), ok(...COVERAGE_TONES.dark[state][part]));
 const delta = (state: "gained" | "lost", part: "solid" | "subtle" | "fg") => v(ok(...COVERAGE_DELTA_TONES.light[state][part]), ok(...COVERAGE_DELTA_TONES.dark[state][part]));
+const pv = (t: PreviewTone) => ({ solid: v(ok(...PREVIEW_TONES.light[t].solid), ok(...PREVIEW_TONES.dark[t].solid)), subtle: v(ok(...PREVIEW_TONES.light[t].subtle), ok(...PREVIEW_TONES.dark[t].subtle)), fg: v(ok(...PREVIEW_TONES.light[t].fg), ok(...PREVIEW_TONES.dark[t].fg)) });
 
 const HUE = KIND_HUES;
 
@@ -176,6 +177,9 @@ const config = defineConfig({
           gained: { solid: delta("gained", "solid"), subtle: delta("gained", "subtle"), fg: delta("gained", "fg") },
           lost: { solid: delta("lost", "solid"), subtle: delta("lost", "subtle"), fg: delta("lost", "fg") },
         },
+        // Live preview's address bar: the connection dot and the named addresses' tags (a theme's Live
+        // preview seeds override them, appThemes.ts previewTokens).
+        preview: { connected: pv("connected"), starting: pv("starting"), failed: pv("failed"), tag1: pv("tag1"), tag2: pv("tag2"), tag3: pv("tag3"), tag4: pv("tag4") },
         // Edge stroke, edge label, filter dot and details badge all use these.
         relation: {
           imports: paperTokens.relation.imports, // dashed when lazy; faint when type-only

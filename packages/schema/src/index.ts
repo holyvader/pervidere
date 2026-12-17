@@ -1423,6 +1423,8 @@ export type PreviewToPage =
   | { rae: "preview"; type: "marks"; marks: PreviewMark[]; inspect: boolean; labels: "changed" | "all" | "none" }
   /** The address bar's Back / Forward: the page's own history. */
   | { rae: "preview"; type: "history"; go: -1 | 1 }
+  /** The ⋯ menu's "Clear cookies and storage": the page's cookies (HttpOnly too, through the proxy), localStorage and sessionStorage, then a reload. */
+  | { rae: "preview"; type: "clear" }
   /** Flashes instances: `tone: "change"` in the diff colour (Claude's edits), `scroll: false` leaves the page where it is. */
   | { rae: "preview"; type: "highlight"; ids: number[]; tone?: "change"; scroll?: boolean }
   /** The element shown in the details: its instances outlined until another (none: `[]`). */

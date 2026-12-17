@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { devAddress, startPreview } from "../src/preview/proxy.ts";
+import { checkTarget, devAddress, originRewriter, previewCookie, startPreview } from "../src/preview/proxy.ts";
 
 const VIEWER = "http://localhost:5199";
 const page = "<html><head><title>x</title></head><body>app</body></html>";
@@ -53,7 +53,7 @@ describe("preview proxy targets", () => {
     const got = await through(r.url);
     expect(got.status).toBe(200);
     expect(got.body).toContain('<head><script src="/__rae_preview/hook.js"></script>');
-    expect(got.cookie).toBe("sid=1; Path=/; HttpOnly");
+    expect(got.cookie).toBe("sid=1; Path=/; HttpOnly; SameSite=None; Secure; Partitioned");
     expect((await through(r.url, "/go")).location).toBe(`${r.url}/there?x=1`);
   });
 
@@ -104,5 +104,68 @@ describe("preview proxy targets", () => {
     expect(await ask()).toBe(200);
     expect(await ask("cross-site")).toBe(403);
     expect(await ask("same-site")).toBe(403);
+  });
+
+  test("a tenant's name without /etc/hosts: connect to 127.0.0.1, ask as tenant.test; its absolute links and cookies stay in the preview", async () => {
+    const s = createServer((q, r) => {
+      const host = q.headers.host ?? "";
+      if (q.url === "/api") {
+        r.writeHead(200, { "content-type": "application/json" });
+        return void r.end(JSON.stringify({ next: `http://${host}/api/2`, other: `http://${host}0/x` }).replace(/\//g, "\\/"));
+      }
+      if (q.url === "/script.js") {
+        r.writeHead(200, { "content-type": "text/javascript" });
+        return void r.end(`fetch("http://${host}/api")`);
+      }
+      r.writeHead(200, { "content-type": "text/html; charset=utf-8", "set-cookie": ["tenant=pl; Path=/; SameSite=Lax", "sid=2; Domain=tenant.test; Secure; HttpOnly"] });
+      r.end(`<html><head></head><body>${host}<a href="http://${host}/offers">x</a><a href="http://${host}.evil/">y</a></body></html>`);
+    });
+    servers.push(s);
+    const port = await new Promise<number>((ok) => s.listen(0, "127.0.0.1", () => ok((s.address() as { port: number }).port)));
+    const r = await startPreview(`http://tenant.test:${port}`, dir, VIEWER, `http://127.0.0.1:${port}`);
+    if (!("url" in r)) throw new Error(r.error);
+    const res = await fetch(r.url + "/");
+    const body = await res.text();
+    expect(body).toContain(`<body>tenant.test:${port}<a href="${r.url}/offers">`);
+    expect(body).toContain(`http://tenant.test:${port}.evil/`);
+    expect(res.headers.getSetCookie()).toEqual(["tenant=pl; Path=/; SameSite=None; Secure; Partitioned", "sid=2; HttpOnly; SameSite=None; Secure; Partitioned"]);
+    const api = await (await fetch(r.url + "/api")).json();
+    expect(api).toEqual({ next: `${r.url}/api/2`, other: `http://tenant.test:${port}0/x` });
+    // scripts pass as they are
+    expect(await (await fetch(r.url + "/script.js")).text()).toBe(`fetch("http://tenant.test:${port}/api")`);
+    expect(await checkTarget(`http://tenant.test:${port}`, `http://127.0.0.1:${port}`)).toEqual({ host: "127.0.0.1", address: "127.0.0.1", kind: "loopback", answers: true });
+    expect(await startPreview(`http://tenant.test:${port}`, dir, VIEWER, "ftp://x")).toHaveProperty("error");
+  });
+
+  test("Clear cookies: the proxy expires every cookie the page sent, for its own pages only", async () => {
+    const s = createServer();
+    servers.push(s);
+    const port = await app(s, "127.0.0.1", () => `http://127.0.0.1:${port}`);
+    const r = await startPreview(`http://127.0.0.1:${port}`, dir, VIEWER);
+    if ("error" in r) throw new Error(r.error);
+    const res = await fetch(`${r.url}/__rae_preview/clear`, { method: "POST", headers: { cookie: "a=1; b=2; a=3", "sec-fetch-site": "same-origin" } });
+    expect(await res.json()).toEqual({ cleared: 2 });
+    expect(res.headers.getSetCookie()).toEqual(["a=; Path=/; Max-Age=0; SameSite=None; Secure; Partitioned", "b=; Path=/; Max-Age=0; SameSite=None; Secure; Partitioned"]);
+    expect((await fetch(`${r.url}/__rae_preview/clear`, { method: "POST", headers: { "sec-fetch-site": "cross-site" } })).status).toBe(403);
+  });
+});
+
+describe("preview cookies and links", () => {
+  test("cookies become SameSite=None; Secure; Partitioned without a Domain", () => {
+    expect(previewCookie("a=1")).toBe("a=1; SameSite=None; Secure; Partitioned");
+    expect(previewCookie("a=1; Domain=.x.test; Path=/; SameSite=Strict; secure; Partitioned; Max-Age=60")).toBe("a=1; Path=/; Max-Age=60; SameSite=None; Secure; Partitioned");
+    expect(previewCookie("samesite=1; Path=/")).toBe("samesite=1; Path=/; SameSite=None; Secure; Partitioned");
+  });
+
+  test("the origin rewriter swaps mentions cut anywhere between chunks, and only whole origins", () => {
+    const text = 'a http://app.test:3000/x "http:\\/\\/APP.test:3000\\/y" http://app.test:30001/z http://app.test:3000.evil b http://app.test:3000';
+    const want = 'a http://localhost:9/x "http:\\/\\/localhost:9\\/y" http://app.test:30001/z http://app.test:3000.evil b http://localhost:9';
+    for (let size = 1; size <= text.length; size++) {
+      const rw = originRewriter("http://app.test:3000", "http://localhost:9");
+      let out = "";
+      for (let i = 0; i < text.length; i += size) out += rw.push(text.slice(i, i + size));
+      out += rw.end();
+      expect(out).toBe(want);
+    }
   });
 });

@@ -18,10 +18,69 @@ import { raePreviewHook } from "./hook.ts";
 
 const HOOK_PATH = "/__rae_preview/hook.js";
 const RESOLVE_PATH = "/__rae_preview/resolve";
+/** POST from the preview's own page: expires every cookie the page sent (HttpOnly ones too), for "Clear cookies and storage". */
+const CLEAR_PATH = "/__rae_preview/clear";
 const TAG = `<script src="${HOOK_PATH}"></script>`;
 
 /** A dev server's origin: http(s), a host name or address, a port; nothing else. */
 const ORIGIN = /^https?:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d+)?$/i;
+
+/**
+ * A dev server's cookie as the preview's page can keep it. The page runs on another site than the
+ * viewer framing it (so the debugger pausing it never freezes the viewer): Chromium refuses and
+ * never sends a cookie that isn't `SameSite=None` in such a frame, and Lax is the default. So every
+ * cookie becomes `SameSite=None; Secure; Partitioned` (the proxy is on localhost / 127.0.0.1, a
+ * secure context: Secure is accepted over http; Partitioned keeps it working where third-party
+ * cookies are blocked), and loses its `Domain` (the page is on the proxy's address, not the dev
+ * server's name).
+ */
+export function previewCookie(cookie: string): string {
+  const parts = cookie.split(";");
+  const kept = parts.slice(1).filter((p) => !/^\s*(domain|samesite|secure|partitioned)\s*(=|$)/i.test(p));
+  return [parts[0]!.trim(), ...kept.map((p) => p.trim()).filter(Boolean), "SameSite=None", "Secure", "Partitioned"].join("; ");
+}
+
+/**
+ * Rewrites a text stream's mentions of the dev server's own origin (`http://app.test:3000`, also
+ * JSON-escaped `http:\/\/app.test:3000`) to the preview's, so absolute links and fetches a page
+ * builds from its Host / X-Forwarded-Host stay in the preview instead of going cross-origin.
+ * `push` takes chunks and returns what can be written now; `end` the rest (a mention cut between
+ * two chunks is held back until the next one).
+ */
+export function originRewriter(from: string | string[], to: string): { push: (chunk: string) => string; end: () => string } {
+  const pairs = new Map<string, string>(
+    (Array.isArray(from) ? from : [from]).flatMap((f): [string, string][] => [
+      [f.toLowerCase(), to],
+      [f.replace(/\//g, "\\/").toLowerCase(), to.replace(/\//g, "\\/")],
+    ]),
+  );
+  const longest = Math.max(...[...pairs.keys()].map((k) => k.length));
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  // a mention followed by more of a host name or port (`:30001`, `.evil`) is someone else's origin
+  const re = new RegExp(`(?:${[...pairs.keys()].map(esc).join("|")})(?![\\w.:-])`, "gi");
+  let tail = "";
+  const run = (s: string, final: boolean) => {
+    // a mention starting at or after `limit` may be cut by the chunk's end (or lack the character after it): held back
+    let limit = final ? s.length : Math.max(0, s.length - longest - 1);
+    let out = "";
+    let i = 0;
+    for (const m of s.matchAll(re)) {
+      if (m.index >= limit) break;
+      out += s.slice(i, m.index) + pairs.get(m[0].toLowerCase());
+      i = m.index + m[0].length;
+    }
+    limit = Math.max(limit, i);
+    tail = s.slice(limit);
+    return out + s.slice(i, limit);
+  };
+  return {
+    push: (chunk) => run(tail + chunk, false),
+    end: () => run(tail, true),
+  };
+}
+
+/** Content types whose text is rewritten (originRewriter): pages, React Server Components payloads, JSON. */
+const REWRITTEN = /text\/html|text\/x-component|application\/(?:[\w.+-]*\+)?json/i;
 
 /**
  * Addresses a dev server may be at: this machine (loopback) or a private network (a container, a VM,
@@ -96,22 +155,50 @@ const g = globalThis as { [PROXIES]?: Map<string, Promise<Running>> };
 for (const p of g[PROXIES]?.values() ?? []) void p.then((r) => (r.server.close(), r.server.closeAllConnections()), () => {});
 const proxies = (g[PROXIES] = new Map<string, Promise<Running>>());
 
+/** A typed origin as the proxy keys it: no trailing slash, 0.0.0.0 → localhost, lower case; undefined if it isn't one. */
+function cleanOrigin(o: string): string | undefined {
+  const origin = o.trim().replace(/\/$/, "").replace("://0.0.0.0", "://localhost").toLowerCase();
+  return ORIGIN.test(origin) ? origin : undefined;
+}
+
+const portOf = (u: URL) => Number(u.port || (u.protocol === "https:" ? 443 : 80));
+
+/**
+ * Where an address leads, for the address editor: the address a name resolves to (the one a proxy
+ * would pin), whether it's this machine or the private network, and whether something answers on
+ * the port. `connect`: as in startPreview (resolve that one; the target's name is only sent).
+ */
+export async function checkTarget(target: string, connect?: string): Promise<{ host: string; address: string; kind: "loopback" | "private"; answers: boolean } | { error: string }> {
+  const origin = cleanOrigin(target);
+  if (!origin) return { error: "Not a dev server's address (http(s)://host:port)" };
+  const via = connect?.trim() ? cleanOrigin(connect) : undefined;
+  if (connect?.trim() && !via) return { error: `Not an address to connect to (http(s)://host:port): ${connect}` };
+  const c = new URL(via ?? origin);
+  const at = await pin(c.hostname, portOf(c));
+  if ("error" in at) return at;
+  return { host: c.hostname, address: at.address, kind: at.kind, answers: await reachable(at.address, portOf(c)) };
+}
+
 /**
  * The proxy for a dev server (`target`: its origin) of the project at `root`, started if needed.
  * `viewer`: the origin of the page asking (the viewer): it alone (with any earlier ones) may frame
- * the proxy's pages and exchange messages with them.
+ * the proxy's pages and exchange messages with them. `connect` (optional): where to connect instead
+ * (`http://localhost:3000`), the target's name still sent as `Host`: a multi-tenant app's tenant
+ * without an /etc/hosts entry for it.
  */
-export async function startPreview(target: string, root: string, viewer: string): Promise<{ url: string } | { error: string }> {
+export async function startPreview(target: string, root: string, viewer: string, connect?: string): Promise<{ url: string } | { error: string }> {
   if (!/^https?:\/\/[^/]+$/.test(viewer)) return { error: "Unknown viewer origin" };
-  const origin = target.replace(/\/$/, "").replace("://0.0.0.0", "://localhost").toLowerCase();
-  if (!ORIGIN.test(origin)) return { error: "Not a dev server's address (http(s)://host:port)" };
-  const key = `${origin}|${root}`;
+  const origin = cleanOrigin(target);
+  if (!origin) return { error: "Not a dev server's address (http(s)://host:port)" };
+  const via = connect?.trim() ? cleanOrigin(connect) : undefined;
+  if (connect?.trim() && !via) return { error: `Not an address to connect to (http(s)://host:port): ${connect}` };
+  const key = `${origin}|${via ?? ""}|${root}`;
   let p = proxies.get(key);
   if (!p) {
-    const u = new URL(origin);
-    const at = await pin(u.hostname, Number(u.port || (u.protocol === "https:" ? 443 : 80)));
+    const c = new URL(via ?? origin);
+    const at = await pin(c.hostname, portOf(c));
     if ("error" in at) return at;
-    p = listen(origin, root, new Set(), at, new URL(viewer).hostname);
+    p = listen(origin, root, new Set(), at, new URL(viewer).hostname, via);
     proxies.set(key, p);
     p.catch(() => proxies.delete(key));
   }
@@ -124,11 +211,13 @@ export async function startPreview(target: string, root: string, viewer: string)
   }
 }
 
-function listen(upstream: string, root: string, viewers: Set<string>, pinned: { address: string; kind: "loopback" | "private" }, viewerHost: string): Promise<Running> {
+function listen(upstream: string, root: string, viewers: Set<string>, pinned: { address: string; kind: "loopback" | "private" }, viewerHost: string, via?: string): Promise<Running> {
   let at = pinned;
+  // `up`: the name the app is asked as (Host, redirects, links); `conn`: where the connection goes (the same unless `via`)
   const up = new URL(upstream);
-  const tls = up.protocol === "https:";
-  const port = Number(up.port || (tls ? 443 : 80));
+  const conn = new URL(via ?? upstream);
+  const tls = conn.protocol === "https:";
+  const port = portOf(conn);
   const servername = isIP(up.hostname.replace(/^\[|\]$/g, "")) ? undefined : up.hostname;
   // a dev server's certificate on this machine is often its own (self-signed, mkcert): accepted
   // there; on another machine of the network it must be valid
@@ -139,7 +228,7 @@ function listen(upstream: string, root: string, viewers: Set<string>, pinned: { 
   const repin = (e: Error) => {
     if ((e as NodeJS.ErrnoException).code !== "ECONNREFUSED" || repinning) return;
     repinning = true;
-    void pin(up.hostname, port)
+    void pin(conn.hostname, port)
       .then((next) => {
         if (!("error" in next)) at = next;
       })
@@ -214,6 +303,22 @@ function listen(upstream: string, root: string, viewers: Set<string>, pinned: { 
       });
       return;
     }
+    if (path === CLEAR_PATH && req.method === "POST") {
+      const site = req.headers["sec-fetch-site"];
+      if (site && site !== "same-origin") {
+        res.writeHead(403, { "content-type": "text/plain" });
+        res.end("Only the preview's own pages");
+        return;
+      }
+      const names = [...new Set((req.headers.cookie ?? "").split(";").map((c) => c.split("=")[0]!.trim()).filter(Boolean))];
+      res.writeHead(200, {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        "set-cookie": names.map((n) => `${n}=; Path=/; Max-Age=0; SameSite=None; Secure; Partitioned`),
+      });
+      res.end(JSON.stringify({ cleared: names.length }));
+      return;
+    }
     forward(req, res);
   });
 
@@ -243,29 +348,34 @@ function listen(upstream: string, root: string, viewers: Set<string>, pinned: { 
       if (typeof h.location === "string") {
         try {
           const loc = new URL(h.location);
-          if (loc.origin === up.origin) h.location = self + loc.pathname + loc.search + loc.hash;
+          if (loc.origin === up.origin || loc.origin === conn.origin) h.location = self + loc.pathname + loc.search + loc.hash;
         } catch {
           /* relative: as it is */
         }
       }
-      // the page is on the proxy's address: a cookie for the dev server's name would be refused there
+      // the page is on the proxy's address, framed by another site: see previewCookie
       const cookies = h["set-cookie"];
-      if (Array.isArray(cookies)) h["set-cookie"] = cookies.map((c) => c.replace(/;\s*domain=[^;]*/i, ""));
-      const html = String(h["content-type"] ?? "").includes("text/html");
-      if (!html) {
+      if (Array.isArray(cookies)) h["set-cookie"] = cookies.map(previewCookie);
+      const type = String(h["content-type"] ?? "");
+      const html = type.includes("text/html");
+      // compressed answers (the dev server ignored identity) pass as they are
+      if (!REWRITTEN.test(type) || (h["content-encoding"] && h["content-encoding"] !== "identity")) {
         res.writeHead(upRes.statusCode ?? 502, upRes.statusMessage, h);
         upRes.pipe(res);
         return;
       }
       delete h["content-length"];
       delete h.etag;
-      h["cache-control"] = "no-store";
+      if (html) h["cache-control"] = "no-store";
       res.writeHead(upRes.statusCode ?? 200, upRes.statusMessage, h);
+      // absolute links to the dev server (its name, or the address connected to) stay in the preview
+      const links = originRewriter([up.origin, conn.origin], self);
       // streamed pages (Next's, with Suspense) keep streaming: the tag goes in as soon as <head> has come
       let pending = "";
-      let done = false;
+      let done = !html;
       upRes.setEncoding("utf8");
-      upRes.on("data", (chunk: string) => {
+      upRes.on("data", (raw: string) => {
+        const chunk = links.push(raw);
         if (done) return void res.write(chunk);
         pending += chunk;
         const at = injectAt(pending);
@@ -277,11 +387,13 @@ function listen(upstream: string, root: string, viewers: Set<string>, pinned: { 
         }
       });
       upRes.on("end", () => {
-        if (!done && pending) {
+        const rest = links.end();
+        if (!done) {
+          pending += rest;
           const at = injectAt(pending);
           const i = at >= 0 ? at : 0;
           res.write(pending.slice(0, i) + TAG + pending.slice(i));
-        }
+        } else if (rest) res.write(rest);
         res.end();
       });
       upRes.on("error", () => res.destroy());

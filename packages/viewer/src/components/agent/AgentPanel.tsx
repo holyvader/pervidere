@@ -31,6 +31,9 @@ import { elementMenu, groups } from "../menus/elementMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { conversationEntries, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { LimitsRing } from "./LimitsRing.tsx";
+import { SlashSkills } from "./SlashSkills.tsx";
+import { applySkill, matchSkills, slashQuery } from "../../lib/slashSkills.ts";
+import { useLibrary } from "../../lib/agentLibrary.ts";
 import { ActivityRow, ClaudeStrip, QueueList, TurnEnd } from "./ConversationParts.tsx";
 
 /** Mentions of files as links to their elements on the diagram, for the open snapshot (none without one). */
@@ -691,6 +694,28 @@ function Composer() {
     if (insert) useAgent.setState({ insert: undefined });
   }, [insert]);
   const box = useRef<HTMLTextAreaElement>(null);
+  // "/" lists the skills (the `/word` at the caret), until Esc or a pick
+  const [caret, setCaret] = useState(0);
+  const [slashActive, setSlashActive] = useState(0);
+  const [slashClosed, setSlashClosed] = useState<number>();
+  const root = useExplorer((s) => s.snapshot?.rootDir);
+  const lib = useLibrary((s) => s.lib);
+  const libLoading = useLibrary((s) => s.loading);
+  const skillsOff = useAgent((s) => s.skillsOff);
+  const slash = slashQuery(text, caret);
+  const slashOpen = !!slash && slashClosed !== slash.start;
+  const slashList = slashOpen ? matchSkills(lib?.skills ?? [], slash!.query, skillsOff) : [];
+  useEffect(() => {
+    if (slashOpen && root) void useLibrary.getState().load(root);
+  }, [slashOpen, root]);
+  const pickSkill = (name: string) => {
+    if (!slash) return;
+    const next = applySkill(text, slash.start, caret, name);
+    setText(next.text);
+    setCaret(next.caret);
+    setSlashActive(0);
+    requestAnimationFrame(() => box.current?.setSelectionRange(next.caret, next.caret));
+  };
   // something was attached from the diagram, or text put in: the box takes the focus, ready for the
   // question, the caret after the text (typing goes on from there)
   useEffect(() => {
@@ -778,11 +803,39 @@ function Composer() {
       )}
       {!!queue?.length && <QueueList queue={queue} />}
       <Box position="relative">
+        {slashOpen && <SlashSkills skills={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={(sk) => pickSkill(sk.name)} onHover={setSlashActive} />}
         <Textarea
           ref={box}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setCaret(e.target.selectionStart);
+            setSlashActive(0);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+          aria-controls={slashOpen ? "rae-slash-skills" : undefined}
+          aria-activedescendant={slashOpen && slashList.length ? `rae-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
           onKeyDown={(e) => {
+            // the skills list has the keys while it's open
+            if (slashOpen) {
+              const n = slashList.length;
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                if (n) setSlashActive((i) => (Math.min(i, n - 1) + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                return;
+              }
+              if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && n && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                pickSkill(slashList[Math.min(slashActive, n - 1)]!.name);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setSlashClosed(slash!.start);
+                return;
+              }
+            }
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();

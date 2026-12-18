@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@rae/design-system";
 import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@rae/design-system/icons";
-import type { AgentLimit } from "@rae/schema";
+import type { AgentLimit, SkillDef } from "@rae/schema";
 import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { limitsText } from "../../lib/planLimits.ts";
 import { fileNodeOf } from "../../lib/changedElements.ts";
@@ -161,4 +161,16 @@ export function claudeStripMenu(): MenuEntry[] {
 /** The plan-limits ring (and its list): show the list · copy them. */
 export function limitsMenu(rows: readonly AgentLimit[], show?: () => void): MenuEntry[] {
   return groups(show ? [{ type: "item", value: "show", label: "Show all limits", onSelect: show }] : [], [{ type: "item", value: "copy", label: "Copy limits", icon: <IconCopy size={I} />, onSelect: () => copyText(limitsText(rows), "the limits") }]);
+}
+
+/** A skill in the "/" list: use it · show it in Agents & skills · copy its name · switch it on or off. */
+export function skillMenu(s: SkillDef, use: () => void): MenuEntry[] {
+  const a = useAgent.getState();
+  const off = a.skillsOff.includes(s.name);
+  return groups(
+    [{ type: "item", value: "use", label: "Use", onSelect: use }],
+    [{ type: "item", value: "library", label: "Show in Agents & skills", onSelect: () => a.showLibrary(true, "skills") }],
+    [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(`/${s.name}`, "the name") }],
+    [{ type: "item", value: "toggle", label: off ? "Switch on for this project" : "Switch off for this project", onSelect: () => a.setSkillOff(s.name, !off) }],
+  );
 }

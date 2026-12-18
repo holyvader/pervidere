@@ -736,6 +736,31 @@ try {
     await page.keyboard.press("Escape");
   }
 
+  // ── C3 (2026-12-18): "/" in the message box lists the skills ───────────────────────────────────
+  {
+    mkdirSync(join(proj, ".claude", "skills", "c3-deploy"), { recursive: true });
+    writeFileSync(join(proj, ".claude", "skills", "c3-deploy", "SKILL.md"), "---\nname: c3-deploy\ndescription: Deploys the app (e2e)\n---\nDeploy.\n");
+    // the Library reads the skills again when it opens
+    await page.evaluate(() => (window as any).__raeAgent.getState().showLibrary(true, "skills"));
+    await page.waitForTimeout(800);
+    await page.evaluate(() => (window as any).__raeAgent.getState().showLibrary(false));
+    await box().click();
+    await page.keyboard.type("/c3", { delay: 5 });
+    const list = panel().getByRole("listbox", { name: "Skills" });
+    await list.waitFor({ timeout: 3000 }).catch(() => {});
+    check(await list.getByRole("option", { name: /\/c3-deploy/ }).isVisible().catch(() => false), "C3.1 typing / lists the skills, filtered");
+    await shot("c3-slash");
+    await list.getByRole("option", { name: /\/c3-deploy/ }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Show in Agents & skills" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Show in Agents & skills" }).isVisible().catch(() => false), "C3.2 right-click on a skill: its menu");
+    await page.keyboard.press("Escape");
+    await box().click();
+    await page.keyboard.press("Enter");
+    check((await box().inputValue()) === "/c3-deploy ", `C3.3 Enter picks the skill (${JSON.stringify(await box().inputValue())})`);
+    check(!(await list.isVisible().catch(() => false)), "C3.3 …and the list closes");
+    await box().fill("");
+  }
+
   // ── F7/F8: plan mode and tasks ─────────────────────────────────────────────────────────────────
   {
     await newConversation();

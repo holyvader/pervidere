@@ -48,6 +48,8 @@ const KEYS = {
   /** The Git panel (JetBrains' Git tool window key; App.tsx matches the Digit9 code). */
   gitLog: isMac ? "⌘9" : "Alt+9",
   claude: isMac ? "⌃⌘I" : "Ctrl+Alt+I",
+  /** The secondary sidebar (Details or Claude) folded to its strip and back (App.tsx). */
+  detailsToggle: isMac ? "⌘⌥B" : "Ctrl+Alt+B",
   /** The Claude composer: Ask → Plan → Edit (VS Code chat's key). */
   modeCycle: `${MOD}.`,
   /** The open projects, most recently used first (App.tsx; the desktop app: a browser keeps Ctrl+Tab). */

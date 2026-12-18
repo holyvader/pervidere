@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, Panel, PanelBar, Select, Spinner, TagChip, Text, Textarea, textPx } from "@rae/design-system";
-import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@rae/design-system/icons";
+import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@rae/design-system/icons";
 import type { AgentMode } from "@rae/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
@@ -29,6 +29,8 @@ import { conversationMenu, conversationText } from "./conversationMenu.tsx";
 import type { MenuEntry } from "@rae/design-system";
 import { elementMenu, groups } from "../menus/elementMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
+import { conversationEntries, TOOL_WORDS } from "../../lib/conversationGroups.ts";
+import { ActivityRow, ClaudeStrip, QueueList, TurnEnd } from "./ConversationParts.tsx";
 
 /** Mentions of files as links to their elements on the diagram, for the open snapshot (none without one). */
 function useLinkOf(): LinkOf | undefined {
@@ -53,9 +55,12 @@ function PathText({ path, linkOf }: { path: string; linkOf?: LinkOf }) {
 export function AgentPanel() {
   const width = useExplorer((s) => s.sidebarWidth);
   const setWidth = useExplorer((s) => s.setSidebarWidth);
+  // folds to a strip as Details does (one state for the secondary sidebar: ⌘⌥B, the bar's Minimize)
+  const unfolded = useExplorer((s) => s.detailsOpen);
   return (
     <Panel
       resize={{ width, onWidthChange: setWidth, defaultWidth: SIDEBAR_WIDTH }}
+      collapse={{ collapsed: !unfolded, strip: <ClaudeStrip /> }}
       as="aside"
       aria-label="Claude"
       fontSize={textPx(12.5)}
@@ -146,6 +151,7 @@ function AgentBody() {
             showLibrary(false);
           }}
         />
+        <ActionIconButton label={`Minimize the panel (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setDetailsOpen(false)} />
         <ActionIconButton label="Close (Esc)" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => setOpen(false)} />
       </PanelBar>
       {status?.claude && snapshot && <ThreadStrip />}
@@ -273,7 +279,10 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   }, [items, draft, lanes]);
 
   const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");
-  const { asked, toolIds } = questionsOf(items);
+  const { asked } = questionsOf(items);
+  const entries = useMemo(() => conversationEntries(items), [items]);
+  // a step running says so on its own row (its spinner): no "Working…" under it
+  const liveActivity = entries.some((e) => e.type === "activity" && e.running);
   // only the latest plan, with no message after it, has its buttons (D7)
   const lastPlan = items.findLastIndex((it) => it.kind === "plan");
   const activePlan = !readOnly && !running && lastPlan >= 0 && !items.slice(lastPlan + 1).some((it) => it.kind === "user") ? lastPlan : -1;
@@ -287,7 +296,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       py="3"
       display="flex"
       flexDirection="column"
-      gap="3"
+      gap="2.5"
       role="log"
       aria-label="Conversation with Claude"
       // a flex column that scrolls: entries keep their height (one with overflow hidden, like a parallel
@@ -310,9 +319,10 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
           <Text>It edits the files in the project folder, and the diagram follows each edit as it lands. Anything else, like running a command, asks you first.</Text>
         </Flex>
       )}
-      {items.map((it, i) => {
-        if (it.kind === "tool" && asked.get(it.id) === "waiting") return null;
-        if (it.kind === "permission" && it.state !== "waiting" && toolIds.has(it.id)) return null;
+      {entries.map((en) => {
+        if (en.type === "activity") return <ActivityRow key={en.key} entry={en} answerOf={(id) => asked.get(id)} renderStep={(it) => <Item item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} />} />;
+        if (en.type === "files") return <TurnEnd key={en.key} entry={en} />;
+        const { item: it, index: i } = en;
         if (it.kind === "plan")
           return (
             <Box key={i} data-item={i} display="contents">
@@ -323,12 +333,12 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
         if (it.kind === "parallel") return <ParallelBlock key={it.id} item={it} lanes={lanes} renderItems={(xs, who) => <LaneItems items={xs} who={who} linkOf={linkOf} readOnly={readOnly} />} />;
         return (
           <Box key={i} data-item={i} display="contents">
-            <Item item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} />
+            <Item item={it} linkOf={linkOf} readOnly={readOnly} />
           </Box>
         );
       })}
       {draft && <Markdown text={draft} linkOf={linkOf} />}
-      {running && !draft && !waiting && items.at(-1)?.kind !== "parallel" && (
+      {running && !draft && !waiting && items.at(-1)?.kind !== "parallel" && !liveActivity && (
         <Flex align="center" gap="2" color="fg.subtle" role="status">
           {/* after Claude's last word, the diagram's final (typed) refresh still runs */}
           <Spinner size="xs" /> {items.at(-1)?.kind === "end" ? "Updating the diagram…" : "Working…"}
@@ -345,13 +355,13 @@ function questionsOf(items: AgentItem[]) {
   return { asked, toolIds: new Set(items.flatMap((it) => (it.kind === "tool" ? [it.id] : []))) };
 }
 
-/** A parallel step's transcript (inside its row): the panel's own items, its questions naming it. */
+/** A parallel step's transcript (inside its row): the panel's own entries (folded steps, file badges), its questions naming it. */
 function LaneItems({ items, who, linkOf, readOnly }: { items: AgentItem[]; who: string; linkOf?: LinkOf; readOnly?: boolean }) {
-  const { asked, toolIds } = questionsOf(items);
-  return items.map((it, i) => {
-    if (it.kind === "tool" && asked.get(it.id) === "waiting") return null;
-    if (it.kind === "permission" && it.state !== "waiting" && toolIds.has(it.id)) return null;
-    return <Item key={i} item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} who={who} />;
+  const { asked } = questionsOf(items);
+  return conversationEntries(items).map((en) => {
+    if (en.type === "activity") return <ActivityRow key={en.key} entry={en} answerOf={(id) => asked.get(id)} renderStep={(it) => <Item item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} who={who} />} />;
+    if (en.type === "files") return <TurnEnd key={en.key} entry={en} />;
+    return <Item key={en.index} item={en.item} linkOf={linkOf} readOnly={readOnly} who={who} />;
   });
 }
 
@@ -366,25 +376,11 @@ const TOOL_ICONS: Record<string, ReactNode> = {
   Glob: <IconSearch size={13} />,
 };
 
-/** What a tool call does, in words: Edit → "Edited", while it runs "Editing". */
-const TOOL_WORDS: Record<string, [string, string]> = {
-  Read: ["Reading", "Read"],
-  Write: ["Writing", "Wrote"],
-  Edit: ["Editing", "Edited"],
-  MultiEdit: ["Editing", "Edited"],
-  NotebookEdit: ["Editing", "Edited"],
-  Bash: ["Running", "Ran"],
-  Grep: ["Searching for", "Searched for"],
-  Glob: ["Looking for", "Looked for"],
-  WebFetch: ["Fetching", "Fetched"],
-  WebSearch: ["Searching the web for", "Searched the web for"],
-};
-
 function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer?: "waiting" | "allowed" | "denied"; linkOf?: LinkOf; readOnly?: boolean; /** A parallel step's label: its questions name it (D11). */ who?: string }) {
   switch (item.kind) {
     case "user":
       return (
-        <Box alignSelf="flex-end" maxW="88%" bg="bg.muted" rounded="l3" px="3" py="2" whiteSpace="pre-wrap" css={{ overflowWrap: "anywhere" }}>
+        <Box alignSelf="flex-end" maxW="88%" bg="bg.muted" rounded="l3" px="2.5" py="1.5" whiteSpace="pre-wrap" css={{ overflowWrap: "anywhere" }}>
           {item.agent && (
             <Flex mb="1">
               <TagChip color="kind.module.fg" mono title={`Sent to the ${item.agent} agent`}>
@@ -679,7 +675,8 @@ function Composer() {
   const insert = useAgent((s) => s.insert);
   const armed = useLoop((s) => s.armed);
   const armedGraph = useLoop((s) => s.armedGraph);
-  const { send, stop, detach, setMode } = useAgent.getState();
+  const queue = useAgent((s) => s.queue);
+  const { send, stop, detach, setMode, enqueue } = useAgent.getState();
   // text put in from elsewhere (a skill's Use): taken once — when the box mounts with it (it was
   // put in from the Library page), or by its number while the box is there — then cleared
   const [text, setText] = useState(() => insert?.text ?? "");
@@ -701,7 +698,13 @@ function Composer() {
     el.setSelectionRange(el.value.length, el.value.length);
   }, [focusToken]);
   const submit = () => {
-    if (!text.trim() || busy) return;
+    if (!text.trim()) return;
+    // Claude is working: the message waits in the queue (sent when the turn ends, or now by Send now)
+    if (busy) {
+      enqueue(text);
+      setText("");
+      return;
+    }
     if (armedGraph) void runGraph(armedGraph, text);
     else if (armed) void runLoop(armed, text, useAgent.getState().agentName || undefined);
     else void send(text);
@@ -709,8 +712,8 @@ function Composer() {
   };
   const offered = modesOffered(allowBypass, mode);
   const cycleMode = () => setMode(offered[(offered.indexOf(mode) + 1) % offered.length]!);
-  const placeholder = running
-    ? "Claude is working…"
+  const placeholder = busy
+    ? "Claude is working… a message waits in the queue"
     : revising && mode === "plan"
       ? "What should change in the plan?"
       : refs.length || (selected && !selectionOff)
@@ -771,6 +774,7 @@ function Composer() {
           <ActionIconButton label="Don't repeat" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().arm(undefined)} />
         </Flex>
       )}
+      {!!queue?.length && <QueueList queue={queue} />}
       <Box position="relative">
         <Textarea
           ref={box}
@@ -791,16 +795,17 @@ function Composer() {
           resize="none"
           size="sm"
           fontSize={textPx(12.5)}
-          pr="10"
+          pr={busy && text.trim() ? "16" : "10"}
           rounded="l3"
         />
-        <Box position="absolute" right="2" bottom="2">
+        <Flex position="absolute" right="2" bottom="2" gap="1">
+          {busy && text.trim() && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} size="xs" variant="outline" onClick={submit} />}
           {busy ? (
             <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} size="xs" variant="outline" onClick={() => void (looping ? stopLoop() : stop())} />
           ) : (
             <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} size="xs" variant="solid" colorPalette="accent" disabled={!text.trim()} onClick={submit} />
           )}
-        </Box>
+        </Flex>
       </Box>
       <Flex align="center" gap="2" mt="2">
         <Box title={`${MODE_LABEL[mode]}: ${MODE_HINT[mode]} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>

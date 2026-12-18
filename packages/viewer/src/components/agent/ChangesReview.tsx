@@ -2,6 +2,7 @@ import { ActionIconButton, Box, Button, chakra, Flex, Text, textPx } from "@rae/
 import { IconCheck, IconChevronDown, IconChevronRight, IconUndo } from "@rae/design-system/icons";
 import type { SnapshotDiff } from "@rae/schema";
 import { type KeyboardEvent, useMemo, useState } from "react";
+import { usePersistentState } from "../../lib/settings.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { isScanning } from "../../lib/scanJob.ts";
@@ -34,7 +35,8 @@ export function ChangesReview() {
   const diff = useExplorer((s) => s.snapshot?.diff);
   // a project read running (a discard-all's, the watcher's): the server refuses a discard meanwhile
   const scanning = useExplorer((s) => isScanning(s.scan));
-  const [open, setOpen] = useState(true);
+  // folded by default (compact: each turn's badges already name its files), kept as you leave it
+  const [open, setOpen] = usePersistentState("rae.agentChangesOpen", false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -80,12 +82,30 @@ export function ChangesReview() {
 
   return (
     <Box mb="2.5" fontSize={textPx(12)}>
-      <chakra.button type="button" aria-expanded={open} display="flex" alignItems="center" gap="1" h="26px" w="full" color="fg.muted" _hover={{ color: "fg" }} onClick={() => setOpen((o) => !o)}>
-        {open ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />}
-        <Text as="span" fontWeight="medium">
-          Claude changed {rows.length} {rows.length === 1 ? "file" : "files"}
-        </Text>
-      </chakra.button>
+      <Flex align="center" gap="1" h="24px">
+        <chakra.button type="button" aria-expanded={open} display="flex" alignItems="center" gap="1" h="full" flex="1" minW="0" color="fg.muted" _hover={{ color: "fg" }} onClick={() => setOpen(!open)}>
+          {open ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />}
+          <Text as="span" fontWeight="medium" truncate>
+            Claude changed {rows.length} {rows.length === 1 ? "file" : "files"}
+          </Text>
+          {!open && unreviewed.length < rows.length && (
+            <Text as="span" color="fg.subtle" flexShrink={0}>
+              · {rows.length - unreviewed.length} reviewed
+            </Text>
+          )}
+        </chakra.button>
+        {/* folded: Keep all / Discard… stay on its line */}
+        {!open && !confirming && (
+          <>
+            <Button size="2xs" variant="ghost" h="20px" disabled={running} onClick={keep} title="The changes stay; from the next message on, the diagram compares with the project as it is then">
+              Keep all
+            </Button>
+            <Button size="2xs" variant="ghost" h="20px" color="diff.removed.fg" disabled={!canDiscard || !unreviewed.length} title={baseline?.sha ? `Put the files back as they were at ${time}` : "Discarding needs a git repository (or the app restarted since this conversation started)"} onClick={() => setConfirming(true)}>
+              {anyReviewed ? `Discard ${unreviewed.length}…` : "Discard…"}
+            </Button>
+          </>
+        )}
+      </Flex>
       {open && (
         <>
           <Box role="list" aria-label="Files Claude changed" maxH={`${5 * 26}px`} overflowY="auto" onKeyDown={onListKey}>
@@ -172,35 +192,7 @@ export function ChangesReview() {
               {error}
             </Text>
           )}
-          {confirming ? (
-            <Box mt="2" px="3" py="2.5" rounded="l3" borderWidth="1px" borderColor="diff.removed.solid" bg="diff.removed.subtle">
-              <Text mb="2">
-                Put {unreviewed.length} {unreviewed.length === 1 ? "file back as it was" : "files back as they were"} at {time}? Edits you made to those files since then are lost too.
-              </Text>
-              <Flex gap="2" justify="flex-end">
-                <Button size="xs" variant="outline" onClick={() => setConfirming(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  size="xs"
-                  colorPalette="red"
-                  loading={discarding}
-                  onClick={() => {
-                    const files = anyReviewed ? unreviewed.flatMap((r) => [r.path, ...(r.from ? [r.from] : [])]) : undefined;
-                    setError(undefined);
-                    // a refused partial discard says why here (discarding everything says it in the conversation)
-                    void discard(files)
-                      .then((err) => {
-                        if (err && files) setError(`Couldn't discard: ${err}`);
-                      })
-                      .finally(() => setConfirming(false));
-                  }}
-                >
-                  Discard changes
-                </Button>
-              </Flex>
-            </Box>
-          ) : (
+          {!confirming && (
             <Flex gap="2" mt="1.5" justify="flex-end">
               <Button size="2xs" variant="outline" disabled={running} onClick={keep} title="The changes stay; from the next message on, the diagram compares with the project as it is then">
                 Keep all
@@ -218,6 +210,35 @@ export function ChangesReview() {
             </Flex>
           )}
         </>
+      )}
+      {confirming && (
+        <Box mt="2" px="3" py="2.5" rounded="l3" borderWidth="1px" borderColor="diff.removed.solid" bg="diff.removed.subtle">
+          <Text mb="2">
+            Put {unreviewed.length} {unreviewed.length === 1 ? "file back as it was" : "files back as they were"} at {time}? Edits you made to those files since then are lost too.
+          </Text>
+          <Flex gap="2" justify="flex-end">
+            <Button size="xs" variant="outline" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="xs"
+              colorPalette="red"
+              loading={discarding}
+              onClick={() => {
+                const files = anyReviewed ? unreviewed.flatMap((r) => [r.path, ...(r.from ? [r.from] : [])]) : undefined;
+                setError(undefined);
+                // a refused partial discard says why here (discarding everything says it in the conversation)
+                void discard(files)
+                  .then((err) => {
+                    if (err && files) setError(`Couldn't discard: ${err}`);
+                  })
+                  .finally(() => setConfirming(false));
+              }}
+            >
+              Discard changes
+            </Button>
+          </Flex>
+        </Box>
       )}
     </Box>
   );

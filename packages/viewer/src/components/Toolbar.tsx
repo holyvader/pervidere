@@ -8,7 +8,7 @@ import { IconAgent, IconSearch } from "@rae/design-system/icons";
 import { openPalette } from "../lib/codeEditor.ts";
 import { MOD } from "../lib/views.tsx";
 import type { SnapshotList } from "../lib/api.ts";
-import { useAgent } from "../lib/agent.ts";
+import { toggleClaude, useAgent } from "../lib/agent.ts";
 import { useExplorer } from "../store.ts";
 
 
@@ -122,7 +122,7 @@ function AgentButton() {
         bg={open ? "bg.muted" : undefined}
         aria-pressed={open}
         css={{ "& svg": { width: "15px", height: "15px" } }}
-        onClick={() => useAgent.getState().setOpen(!open)}
+        onClick={toggleClaude}
       />
       {running && <Box position="absolute" top="5px" right="5px" w="6px" h="6px" rounded="full" bg="diff.added.solid" pointerEvents="none" />}
     </Box>

@@ -1,9 +1,14 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconCheck, IconClose, IconCode, IconCopy, IconQuote } from "@rae/design-system/icons";
-import { type AgentItem, useAgent } from "../../lib/agent.ts";
+import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@rae/design-system/icons";
+import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { fileNodeOf } from "../../lib/changedElements.ts";
+import { stepText, type TurnFile } from "../../lib/conversationGroups.ts";
+import { openDiff } from "../../lib/gitStatus.ts";
+import { keyHint } from "../../lib/keymap.ts";
+import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
 import { askClaudeAbout, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*
@@ -80,5 +85,73 @@ export function conversationMenu(target: EventTarget | null, items: AgentItem[],
     selectionGroup(selectedTextAt(target)),
     it ? itemEntries(it, readOnly) : [],
     items.length ? [{ type: "item", value: "copy-all", label: "Copy conversation", onSelect: () => copyText(conversationText(items), "the conversation") }] : [],
+  );
+}
+
+/** A changed file's badge (a turn's end): open it or its diff · Show in ▸ / Copy ▸ / Reveal · Ask Claude. */
+export function fileBadgeMenu(f: TurnFile): MenuEntry[] {
+  const snap = useExplorer.getState().snapshot;
+  const node = snap ? fileNodeOf(snap, f.path) : undefined;
+  const showIn = node ? showInSubmenu(node.id) : undefined;
+  const gone = f.status === "D";
+  return groups(
+    gone
+      ? []
+      : [
+          { type: "item", value: "open", label: "Open file", icon: <IconCode size={I} />, onSelect: () => openFile(f.path) },
+          { type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path) },
+        ],
+    [...(showIn ? [showIn] : []), pathCopySubmenu(f.path), ...(gone ? [] : revealEntries(f.path))],
+    node ? [{ type: "item", value: "ask", label: "Ask Claude about this file", icon: <IconAgent size={I} />, onSelect: () => useAgent.getState().attach([node.id]) }] : [],
+  );
+}
+
+/** Opens a changed file's badge: the file in Code (a deleted one has nothing to open). */
+export const openTurnFile = (f: TurnFile) => {
+  if (f.status !== "D") openFile(f.path);
+};
+
+/** A folded activity row: unfold / fold it · copy what ran. */
+export function activityMenu(steps: readonly { item: AgentItem }[], open: boolean, toggle: () => void): MenuEntry[] {
+  const commands = steps.flatMap(({ item }) => (item.kind === "tool" && item.name === "Bash" ? [item.summary] : []));
+  const lines = steps.map(({ item }) => stepText(item)).filter(Boolean);
+  return groups(
+    [{ type: "item", value: "toggle", label: open ? "Hide the steps" : "Show the steps", icon: open ? <IconChevronDown size={I} /> : <IconChevronRight size={I} />, onSelect: toggle }],
+    [
+      { type: "item", value: "copy-steps", label: "Copy the steps", icon: <IconCopy size={I} />, onSelect: () => copyText(lines.join("\n"), "the steps") },
+      ...(commands.length ? [{ type: "item" as const, value: "copy-commands", label: commands.length === 1 ? "Copy command" : "Copy commands", icon: <IconCopy size={I} />, onSelect: () => copyText(commands.join("\n"), commands.length === 1 ? "the command" : "the commands") }] : []),
+    ],
+  );
+}
+
+/** A message waiting in the queue: Send now · Edit · Copy · Remove. */
+export function queuedMenu(q: QueuedMessage): MenuEntry[] {
+  const a = useAgent.getState();
+  return groups(
+    [
+      { type: "item", value: "send-now", label: "Send now", icon: <IconArrowUp size={I} />, onSelect: () => void a.sendQueuedNow(q.id) },
+      {
+        type: "item",
+        value: "edit",
+        label: "Edit (back to the message box)",
+        icon: <IconEdit size={I} />,
+        onSelect: () => {
+          const text = a.unqueue(q.id);
+          if (text) a.insertText(text);
+        },
+      },
+    ],
+    [{ type: "item", value: "copy", label: "Copy message", icon: <IconCopy size={I} />, onSelect: () => copyText(q.text, "the message") }],
+    [{ type: "item", value: "remove", label: "Remove from the queue", icon: <IconClose size={I} />, onSelect: () => void a.unqueue(q.id) }],
+  );
+}
+
+/** The Claude panel folded to its strip: open it · switch to Details · close it. */
+export function claudeStripMenu(): MenuEntry[] {
+  const open = () => useExplorer.getState().setDetailsOpen(true);
+  return groups(
+    [{ type: "item", value: "open", label: "Show Claude", hint: keyHint("claude"), icon: <IconAgent size={I} />, onSelect: open }],
+    [{ type: "item", value: "details", label: "Show Details", onSelect: () => (useAgent.getState().setOpen(false), open()) }],
+    [{ type: "item", value: "close", label: "Close Claude", icon: <IconClose size={I} />, onSelect: () => useAgent.getState().setOpen(false) }],
   );
 }

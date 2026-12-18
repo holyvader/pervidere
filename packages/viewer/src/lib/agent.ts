@@ -297,10 +297,18 @@ export interface Conversation {
   todos?: AgentTodo[];
   /** Parallel steps' transcripts, by `<block id>/<branch id>`. */
   lanes?: Record<string, Lane>;
+  /** Messages written while Claude worked: sent one by one as turns end (or now, by Send now). */
+  queue?: QueuedMessage[];
+}
+
+/** A message waiting for the turn going on to end. */
+export interface QueuedMessage {
+  id: string;
+  text: string;
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
-export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "model" | "followError" | "baseline" | "todos" | "lanes"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
+export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
   items: [],
   draft: "",
   changed: [],
@@ -310,6 +318,7 @@ export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" |
   baseline: undefined,
   todos: undefined,
   lanes: undefined,
+  queue: undefined,
   reviewed: [],
   activeFile: undefined,
 };
@@ -374,6 +383,36 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
     case "done":
       return c.draft ? { ...c, draft: "", items: [...c.items, { kind: "text", text: c.draft }] } : c;
   }
+}
+
+/** Threads whose next queued message goes even after a stop (Send now). */
+const sendNow = new Set<string>();
+const dropQueued = (q: QueuedMessage[] | undefined, id: string) => {
+  const rest = (q ?? []).filter((m) => m.id !== id);
+  return rest.length ? rest : undefined;
+};
+
+/**
+ * A turn ended: the thread's first queued message is sent — not after a stop you asked for (the
+ * queue waits, each message with its Send now), nor while a turn, a loop or a question holds it.
+ */
+export function drainQueue(key: { root: string; thread: string }, stopped = false) {
+  const tk = `${key.root}\n${key.thread}`;
+  const forced = sendNow.delete(tk);
+  if (stopped && !forced) return;
+  const c = threadHooks.get(key.root, key.thread);
+  const next = c.queue?.[0];
+  if (!next || turnRunning(key.root, key.thread) || loopHere(useAgent.getState(), key)) return;
+  threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, next.id) }));
+  const shown = threadHooks.key();
+  const onScreen = shown?.root === key.root && shown.thread === key.thread;
+  void useAgent.getState().send(next.text, onScreen ? {} : { target: key });
+}
+
+/** ⌃⌘I and the toolbar's Claude: opens the panel (unfolding the sidebar), or closes it when it's open and unfolded. */
+export function toggleClaude() {
+  const a = useAgent.getState();
+  a.setOpen(!(a.open && useExplorer.getState().detailsOpen));
 }
 
 const OPEN_KEY = "rae.agentOpen";
@@ -469,6 +508,12 @@ export interface AgentState extends Conversation {
   /** Stops the turn of the thread on screen, or of `target` (the agent loop's). */
   stop: (target?: { root: string; thread: string }) => Promise<void>;
   answer: (id: string, allow: boolean) => Promise<void>;
+  /** Puts a message in the thread's queue (Claude is working): it's sent when the turn ends. */
+  enqueue: (text: string) => void;
+  /** Takes a message out of the queue (and returns its text). */
+  unqueue: (id: string) => string | undefined;
+  /** Sends a queued message now: the turn going on stops, and this one goes first. */
+  sendQueuedNow: (id: string) => Promise<void>;
   /** A new conversation (not while a turn runs). */
   reset: () => void;
   /** Diagram elements attached to the next message ("Ask Claude about this"). */
@@ -643,6 +688,8 @@ export const useAgent = create<AgentState>((set, get) => ({
 
   setOpen: (open) => {
     writeSetting(OPEN_KEY, open || undefined);
+    // the secondary sidebar folded to its strip: opening Claude unfolds it
+    if (open && !useExplorer.getState().detailsOpen) useExplorer.getState().setDetailsOpen(true);
     set({ open });
     if (open && !get().status) void get().checkStatus();
   },
@@ -739,10 +786,38 @@ export const useAgent = create<AgentState>((set, get) => ({
     const items = cur().items;
     const end = items.at(-1);
     if (end?.kind === "end" && end.plan) outcome = { ok: true, stopped: false };
+    // the next queued message, once this turn's promise has settled (a loop awaiting it goes on first)
+    setTimeout(() => drainQueue(key, outcome.stopped), 0);
     return { ...outcome, lastText };
   },
 
   // the server stops the session; the stream then ends by itself (cancelled, done)
+  enqueue: (text) => {
+    const t = text.trim();
+    const key = threadHooks.key();
+    if (!t || !key) return;
+    threadHooks.update(key.root, key.thread, (s) => ({ queue: [...(s.queue ?? []), { id: newId(), text: t }] }));
+  },
+  unqueue: (id) => {
+    const key = threadHooks.key();
+    if (!key) return undefined;
+    const found = threadHooks.get(key.root, key.thread).queue?.find((q) => q.id === id);
+    threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, id) }));
+    return found?.text;
+  },
+  sendQueuedNow: async (id) => {
+    const key = threadHooks.key();
+    if (!key) return;
+    const c = threadHooks.get(key.root, key.thread);
+    const q = c.queue?.find((m) => m.id === id);
+    if (!q) return;
+    // first in line, and sent even though the turn ends stopped
+    threadHooks.update(key.root, key.thread, (s) => ({ queue: [q, ...(dropQueued(s.queue, id) ?? [])] }));
+    sendNow.add(`${key.root}\n${key.thread}`);
+    if (turnRunning(key.root, key.thread)) await get().stop(key);
+    else drainQueue(key);
+  },
+
   stop: async (target) => {
     const key = target?.root ? target : threadHooks.key();
     if (!key) return;

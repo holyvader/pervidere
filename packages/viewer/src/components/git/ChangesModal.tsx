@@ -1763,7 +1763,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
             <span className="rae-calls__badge" data-tone="http">
               {r.call.method}
             </span>
-            <span className="rae-calls__path">{r.call.path}</span>
+            <span className="rae-calls__path">{r.path ?? r.call.path}</span>
           </>,
         );
         return;

@@ -115,7 +115,12 @@ export interface ApiCall {
   via: "fetch" | "rpc" | "http" | "trpc";
   /** GET / POST / … ; tRPC: QUERY / MUTATION. */
   method: string;
-  /** As written: `/changes/:change/design-docs/:id`, `https://api.x.com/users/[…]` (`[…]`: a computed part), tRPC `user.byId`. */
+  /**
+   * As written: `/changes/:change/design-docs/:id`, `https://api.x.com/users/[…]` (`[…]`: a computed part), tRPC `user.byId`.
+   * Constants are filled in (`{API_URL}/x` → `https://api.x.com/x` when the project defines it); a name left in braces
+   * (`{API_URL}`, `{url}`) is one that isn't a string constant of the project — an environment variable, a parameter
+   * (the call tree fills a parameter in from the call site's arguments, EdgeCall.args).
+   */
   path: string;
   /** The client it goes through (`api`, `axios`, `trpc`); none for fetch. */
   client?: string;
@@ -290,6 +295,8 @@ export interface GraphNode {
   libraryCalls?: { name: string; lib: NodeId; line?: number }[];
   /** Calls to an API it makes itself (not through what it calls): the call graph's leaves. */
   apiCalls?: ApiCall[];
+  /** A class: its methods calling its own other methods (`this.load()`), by method (`member`) and where from (`in`). */
+  selfCalls?: EdgeCall[];
   /** React Query queries / mutations it defines. */
   queries?: QueryUse[];
   /** React Query keys it invalidates / refetches / resets (a key matches every query it prefixes). */
@@ -411,6 +418,8 @@ export interface EdgeCall {
   line: number;
   /** 1-based column of the call (see Edge.col). */
   col?: number;
+  /** The arguments that are URLs, constants filled in (`""` for the others): the call tree fills the callee's URL parameters in with them. */
+  args?: string[];
 }
 
 export interface ScanStats {

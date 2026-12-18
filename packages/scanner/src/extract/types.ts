@@ -85,6 +85,8 @@ export interface RawRef {
   in?: string;
   /** A call through an instance (`repo.find()`, `this.repo.find()`): the variable or field it went through; `local` is then the class. */
   via?: string;
+  /** Calls: the arguments that are URLs (data/extract.ts; `""` for the others), so the call tree can fill in a wrapper's URL parameter. */
+  args?: string[];
 }
 
 export type DeclKind = "component" | "hook" | "serverAction" | "function" | "type";
@@ -109,6 +111,8 @@ export interface DeclExtract {
   hooks: RawHook[];
   functions: RawFn[];
   calls: RawRef[];
+  /** A class's `extends` (a name: local or imported); a method it doesn't have is looked up there. */
+  superClass?: string;
   renders: RawRef[];
   renderTree: RawJsxNode[];
   directives: string[];
@@ -178,7 +182,9 @@ export interface FileExtract {
    * file-named routes of its folder there.
    */
   routeConfig?: RouteConfigEntry[];
-  /** local alias → decl local (e.g. `const Memo = memo(Stats)`). */
+  /** Module-level string constants a URL may be built from, as URLs (`API_URL`, `ENDPOINTS.ONGOING`; data/extract.ts). */
+  consts?: Record<string, string>;
+  /** local alias → decl local (e.g. `const Memo = memo(Stats)`, an instance `const api = new Api()`). */
   aliases: Record<string, string>;
   /** Module-level constants a call makes, by the function called (`route` ← `getRouteApi`, `Route` ← `createFileRoute`): a hook on them (`route.useParams()`) is that function's library's. */
   madeBy?: Record<string, string>;

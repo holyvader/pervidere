@@ -1,5 +1,5 @@
 import { basename, dirname, relative } from "node:path";
-import type { Condition, Edge, EdgeKind, GraphNode, HookUsage, ImportType, JsxNode, NodeId } from "@rae/schema";
+import type { Condition, Edge, EdgeCall, EdgeKind, GraphNode, HookUsage, ImportType, JsxNode, NodeId } from "@rae/schema";
 import type { FileExtract, RawJsxNode, Resolved } from "./extract/types.ts";
 import { activeAdapters, roleOf, runGraphPasses, type GraphContext } from "./frameworks/index.ts";
 import type { ProjectInfo } from "./project.ts";
@@ -227,6 +227,53 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     return t;
   }
 
+  /**
+   * A URL with its constants filled in (`{API_URL}/x`, `{ENDPOINTS.ONGOING}`): the file's own string
+   * constants and ones imported from other project files (FileExtract.consts). What isn't one stays `{name}`.
+   */
+  function resolveText(f: FileExtract, text: string, depth = 0): string {
+    if (depth > 4 || !text.includes("{")) return text;
+    return text.replace(/\{([A-Za-z_$][\w$]*)((?:\.[\w$]+)*)\}/g, (all, head: string, rest: string) => constOf(f, head, rest, depth) ?? all);
+  }
+  function constOf(f: FileExtract, head: string, rest: string, depth: number): string | undefined {
+    if (depth > 4) return undefined;
+    const key = head + rest;
+    if (f.consts && Object.hasOwn(f.consts, key)) return resolveText(f, f.consts[key]!, depth + 1);
+    const imp = indexOf(f).imports.get(head);
+    const g = imp?.resolved.kind === "local" ? files.get(imp.resolved.path) : undefined;
+    if (!imp || !g) return undefined;
+    if (imp.imported !== "*") return exportedConst(g, imp.imported, rest, depth + 1);
+    const [name, ...more] = rest.slice(1).split(".");
+    return name ? exportedConst(g, name, more.map((m) => `.${m}`).join(""), depth + 1) : undefined;
+  }
+  function exportedConst(g: FileExtract, name: string, rest: string, depth: number): string | undefined {
+    if (depth > 4) return undefined;
+    const e = indexOf(g).exports.get(name);
+    if (e?.local) return constOf(g, e.local, rest, depth + 1);
+    const r = e?.from !== undefined ? g.imports[e.from]?.resolved : undefined;
+    const h = r?.kind === "local" ? files.get(r.path) : undefined;
+    return h ? exportedConst(h, e!.imported ?? name, rest, depth + 1) : undefined;
+  }
+
+  /** A class's base class (`extends`), when it's the project's own. */
+  const baseOf = (f: FileExtract, d: FileExtract["decls"][number]): GraphNode | undefined => {
+    if (!d.superClass) return undefined;
+    const t = resolveLocal(f, d.superClass);
+    const n = t && nodes[t.id];
+    return n?.kind === "function" ? n : undefined;
+  };
+  const bases = new Map<NodeId, NodeId>();
+  for (const f of files.values()) for (const d of f.decls) {
+    const b = baseOf(f, d);
+    if (b) bases.set(declId(f.absPath, d.local), b.id);
+  }
+  /** The class (it or a base class) that has method `member`. */
+  const ownerOf = (id: NodeId, member: string): GraphNode | undefined => {
+    let cur: NodeId | undefined = id;
+    for (let i = 0; cur && i < 6; i++, cur = bases.get(cur)) if (nodes[cur]?.functions?.some((fn) => fn.name === member)) return nodes[cur];
+    return undefined;
+  };
+
   const addEdge = (e: Edge, mergeKey = `${e.kind}\0${e.from}\0${e.to}\0${e.importType ?? ""}`) => {
     if (e.from === e.to) return;
     const existing = edgeIndex.get(mergeKey);
@@ -314,26 +361,38 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       // invokes (only scanned decls; calls into libraries are visible via module imports — and listed
       // on the node, for the call tree: `libraryCalls`)
       const libraryCalls: NonNullable<GraphNode["libraryCalls"]> = [];
+      if (node.apiCalls) node.apiCalls = node.apiCalls.map((a) => (a.path.includes("{") ? { ...a, path: resolveText(f, a.path) } : a));
+      const selfCalls: EdgeCall[] = [];
       for (const c of d.calls) {
         const t = resolveRef(f, c.local, c.member);
-        const target = t && nodes[t.id];
+        let target = t && nodes[t.id];
+        const args = c.args?.map((a) => resolveText(f, a));
+        // a method a class inherits (`this.get(…)`, `ReservationService.get(…)` defined on BaseService): its base class's
+        if (c.member && target?.kind === "function" && target.functions && !target.functions.some((fn) => fn.name === c.member)) target = ownerOf(target.id, c.member) ?? target;
+        if (target?.id === did) {
+          // its own method calling another of its methods (`this.load()`): kept on the node, the call tree follows it
+          if (c.member && c.line && target.functions?.some((fn) => fn.name === c.member)) selfCalls.push({ member: c.member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}) });
+          continue;
+        }
         // through an instance (`repo.find()`): only a class's method counts (an interface's isn't code)
         if (c.via && target && target.kind !== "function" && target.kind !== "external") continue;
         if (t && target?.kind === "external") {
-          const name = c.via ? `${t.importedName ?? c.local}.${c.member}` : (t.importedName ?? (c.member ? `${c.local}.${c.member}` : c.local));
+          const imported = t.importedName === "default" ? c.local : t.importedName;
+          const name = c.via ? `${imported ?? c.local}.${c.member}` : (imported ?? (c.member ? `${c.local}.${c.member}` : c.local));
           if (!libraryCalls.some((l) => l.name === name && l.lib === target.id)) libraryCalls.push({ name, lib: target.id, line: c.line });
           continue;
         }
-        if (!target || (target.kind === "module" && !usesExportOf(t, target, mid))) continue;
+        if (!t || !target || (target.kind === "module" && !usesExportOf(t, target, mid))) continue;
         // a component called (a helper returning JSX: `{markIconOf(x)}`) or passed as a value renders it
         const kind: EdgeKind = target.kind === "component" ? "renders" : target.kind === "serverAction" ? "invokesAction" : "invokes";
         // which method: the target's (when it has one by that name) and the caller's (in a class)
         const member = c.member && target.functions?.some((fn) => fn.name === c.member) ? c.member : undefined;
-        const calls = kind === "invokes" && c.line && (member || c.in) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}) }] : undefined;
+        const calls = kind === "invokes" && c.line && (member || c.in || args) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}) }] : undefined;
         addEdge({ from: did, to: target.id, kind, line: kind === "renders" ? undefined : c.line, ...(kind !== "renders" && c.col ? { col: c.col } : {}), calls });
       }
 
       if (libraryCalls.length) node.libraryCalls = libraryCalls;
+      if (selfCalls.length) node.selfCalls = selfCalls;
 
       // renders
       for (const r of d.renders) {

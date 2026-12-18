@@ -42,8 +42,8 @@ describe("API calls and React Query", () => {
     expect(calls("userById")).toEqual(["rpc GET /users/:id (api)"]);
     expect(s.nodes["src/users.ts#userById"]?.queries).toEqual([{ kind: "query", key: ["users", "{id}"], line: 5 }]);
   });
-  test("fetch with its method; template parts as […]; another service's URL as written", () => {
-    expect(calls("saveUser")).toEqual(["fetch PUT /api/users/[…]"]);
+  test("fetch with its method; a template's names in braces; another service's URL as written", () => {
+    expect(calls("saveUser")).toEqual(["fetch PUT /api/users/{id}"]);
     expect(calls("external")).toEqual(["fetch POST https://payments.example.com/v1/charges"]);
   });
   test("an HTTP client's method; a tRPC procedure", () => {

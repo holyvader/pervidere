@@ -537,6 +537,32 @@ export type ScanEvent =
  * Text arrives as `delta`s while it is written, then once whole as `text`. Only the main agent's
  * messages are sent; a subagent's file edits still come as `file` events.
  */
+/** Tokens one turn used: input (fresh), cache read / written, output. */
+export interface AgentTokens {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
+/** One usage-limit meter of a claude.ai plan. */
+export interface AgentLimit {
+  /** The meter: `session`, `weekly_all`, `weekly_scoped` (usage endpoint) or a rate-limit type (`five_hour`, `seven_day`, `seven_day_opus`…). */
+  kind: string;
+  /** How people read it: "Session", "Week · all models", "Week · Opus". */
+  label: string;
+  /** Its group, shown as a heading: "session", "weekly", "other". */
+  group: string;
+  /** Share of the window used, 0–100. */
+  percent: number;
+  /** When the window resets (ISO 8601). */
+  resetsAt?: string;
+  /** The server's grading: normal, warning, critical. */
+  severity?: string;
+  /** The meter a single-value indicator shows (the server's pick). */
+  active?: boolean;
+}
+
 export type AgentEvent =
   /** The session started (or resumed): its id continues it later (`resume`). */
   | { type: "session"; sessionId: string; model: string; cwd: string; permissionMode: string; agent?: string }
@@ -568,8 +594,13 @@ export type AgentEvent =
    */
   | { type: "baseline"; id: string; at: string; sha?: string }
   | { type: "refresh_error"; message: string }
-  /** The turn ended: Claude's final text, and what it cost. */
-  | { type: "result"; ok: boolean; text: string; sessionId: string; turns: number; costUsd: number; ms: number }
+  /** The turn ended: Claude's final text, what it cost, and the tokens its main loop used (`tokens`, when Claude Code says). */
+  | { type: "result"; ok: boolean; text: string; sessionId: string; turns: number; costUsd: number; ms: number; tokens?: AgentTokens }
+  /**
+   * The claude.ai plan's usage limits (subscription logins only): every meter Claude Code knows of,
+   * as the usage endpoint gives them (after a turn), or the one a rate-limit notice named (during one).
+   */
+  | { type: "limits"; rows: AgentLimit[]; complete: boolean }
   | { type: "error"; message: string }
   | { type: "cancelled" }
   /** Claude finished planning (plan mode's ExitPlanMode): the plan, shown as a card; the turn then ends as "Plan ready". */

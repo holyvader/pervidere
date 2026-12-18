@@ -30,6 +30,7 @@ import type { MenuEntry } from "@rae/design-system";
 import { elementMenu, groups } from "../menus/elementMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { conversationEntries, TOOL_WORDS } from "../../lib/conversationGroups.ts";
+import { LimitsRing } from "./LimitsRing.tsx";
 import { ActivityRow, ClaudeStrip, QueueList, TurnEnd } from "./ConversationParts.tsx";
 
 /** Mentions of files as links to their elements on the diagram, for the open snapshot (none without one). */
@@ -124,6 +125,7 @@ function AgentBody() {
     <>
       <PanelBar label={<SidebarTabs />}>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
+        <LimitsRing />
         {cost > 0 && (
           <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" title="Cost of this conversation" aria-label={`Cost of this conversation: $${cost.toFixed(2)}`}>
             ${cost.toFixed(2)}

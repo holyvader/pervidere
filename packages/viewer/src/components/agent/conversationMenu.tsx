@@ -1,6 +1,8 @@
 import type { MenuEntry } from "@rae/design-system";
 import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@rae/design-system/icons";
+import type { AgentLimit } from "@rae/schema";
 import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { limitsText } from "../../lib/planLimits.ts";
 import { fileNodeOf } from "../../lib/changedElements.ts";
 import { stepText, type TurnFile } from "../../lib/conversationGroups.ts";
 import { openDiff } from "../../lib/gitStatus.ts";
@@ -154,4 +156,9 @@ export function claudeStripMenu(): MenuEntry[] {
     [{ type: "item", value: "details", label: "Show Details", onSelect: () => (useAgent.getState().setOpen(false), open()) }],
     [{ type: "item", value: "close", label: "Close Claude", icon: <IconClose size={I} />, onSelect: () => useAgent.getState().setOpen(false) }],
   );
+}
+
+/** The plan-limits ring (and its list): show the list · copy them. */
+export function limitsMenu(rows: readonly AgentLimit[], show?: () => void): MenuEntry[] {
+  return groups(show ? [{ type: "item", value: "show", label: "Show all limits", onSelect: show }] : [], [{ type: "item", value: "copy", label: "Copy limits", icon: <IconCopy size={I} />, onSelect: () => copyText(limitsText(rows), "the limits") }]);
 }

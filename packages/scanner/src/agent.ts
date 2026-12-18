@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { AGENT_MODES, type AgentEvent, type AgentLimit, type AgentMode, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@rae/schema";
+import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
@@ -109,6 +110,8 @@ export interface AgentRequest {
   scope?: string;
   /** A writer lane's fork (scanner/src/forks.ts): the lane runs in its own copy of the project (L1c). */
   fork?: string;
+  /** Images and files sent with the message (agentAttachments.ts): saved, listed under the prompt, images / PDFs inline. */
+  attachments?: AgentAttachment[];
 }
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -754,6 +757,8 @@ export interface AgentRunOptions {
   snapshotsDir?: string;
   /** Threads (worktrees, records, attachments): without it only Main runs. */
   threads?: ThreadsCtx;
+  /** Where a message's attachments are saved (default: the system's temp folder). */
+  attachmentsDir?: string;
 }
 
 /** Runs one turn of a session (a new one, or `resume`d), emitting events; resolves after `done`. Never throws. */
@@ -962,7 +967,15 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   let resulted = false;
   try {
     const query = opts.query ?? (fake ? fakeQuery : sdkQuery);
-    const q = query({ prompt: req.prompt, options });
+    // attachments: saved where Claude may read them (their own folders only), images and PDFs inline too
+    let prompt: Parameters<typeof sdkQuery>[0]["prompt"] = req.prompt;
+    if (req.attachments?.length) {
+      const saved = saveAttachments(opts.attachmentsDir ?? join(tmpdir(), "rae-agent-attachments"), req.attachments);
+      prompt = promptWith(req.prompt, req.attachments, saved);
+      options.additionalDirectories = [...(options.additionalDirectories ?? []), ...saved.map((s) => dirname(s.path))];
+      log(`agent: ${saved.length} attachment(s), ${saved.filter((s) => s.inline).length} inline`);
+    }
+    const q = query({ prompt, options });
     for await (const m of q) {
       // the plan's meters once the turn has its answer (an experimental control request: never holds the turn)
       if (m.type === "result") {
@@ -1037,6 +1050,8 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   if (b.lane !== undefined && (typeof b.lane !== "string" || !LANE_RE.test(b.lane))) return { error: "lane must be a step id" };
   if (b.scope !== undefined && (typeof b.scope !== "string" || !!handoffProblem(b.scope))) return { error: "scope must be a project-relative path outside .git, .claude and node_modules" };
   if (b.fork !== undefined && (typeof b.fork !== "string" || !THREAD_ID.test(b.fork))) return { error: "fork must be a fork id" };
+  const attachments = b.attachments === undefined ? undefined : parseAttachments(b.attachments);
+  if (attachments && "error" in attachments) return { error: attachments.error };
   if (b.skillsOff !== undefined && (!Array.isArray(b.skillsOff) || b.skillsOff.length > 100 || !b.skillsOff.every((n) => typeof n === "string" && ENTRY_NAME.test(n)))) return { error: "skillsOff must be up to 100 skill names" };
   return {
     path: b.path,
@@ -1054,6 +1069,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
     ...(b.lane ? { lane: b.lane as string } : {}),
     ...(typeof b.scope === "string" ? { scope: b.scope } : {}),
     ...(typeof b.fork === "string" ? { fork: b.fork } : {}),
+    ...(attachments?.length ? { attachments } : {}),
   };
 }
 

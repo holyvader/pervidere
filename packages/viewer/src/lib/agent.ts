@@ -5,6 +5,7 @@ import { fetchSnapshot, readNdjson } from "./api.ts";
 import { applyDiff, isComparison } from "./diff.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { sendableAgent, sendableSkillsOff } from "./agentLibrary.ts";
+import { type AgentFile, attachmentsPayload, FILES_ONLY_PROMPT, fitAttachments, forgetLocal, keptFile, readAttachment } from "./agentFiles.ts";
 import { type AgentRef, refsOf, SELECTION_MAX, selectionKey, selectionRefs, withRefs } from "./agentRefs.ts";
 import { openView, read } from "./projects.ts";
 import { isFolder } from "../graph/drawn.ts";
@@ -43,6 +44,8 @@ export interface AgentTurn {
   lane?: string;
   /** The one path a lane's edit tools may write (project-relative). */
   scope?: string;
+  /** Images and files sent with the message (lib/agentFiles.ts). */
+  attachments?: { id: string; name: string; type: string; data: string }[];
   /** A writer lane's fork: it runs in its own copy of the project (lib/forks.ts). */
   fork?: string;
 }
@@ -214,7 +217,7 @@ export function followRefresh(e: Extract<AgentEvent, { type: "refresh" }>): Prom
 
 /** One entry of the conversation, in order. */
 export type AgentItem =
-  | { kind: "user"; text: string; refs?: AgentRef[]; agent?: string }
+  | { kind: "user"; text: string; refs?: AgentRef[]; agent?: string; /** Images and files sent with it (no bytes: shown from the server's copy). */ files?: AgentFile[] }
   /** Something the app did (Keep, Discard), said in the conversation. */
   | { kind: "note"; text: string }
   /** Claude's text (whole: streamed text is `draft` until it is). */
@@ -305,6 +308,8 @@ export interface Conversation {
 export interface QueuedMessage {
   id: string;
   text: string;
+  /** Images and files that go with it. */
+  files?: AgentFile[];
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
@@ -408,7 +413,7 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
   threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, next.id) }));
   const shown = threadHooks.key();
   const onScreen = shown?.root === key.root && shown.thread === key.thread;
-  void useAgent.getState().send(next.text, onScreen ? {} : { target: key });
+  void useAgent.getState().send(next.text, { ...(onScreen ? {} : { target: key }), ...(next.files?.length ? { files: next.files } : {}) });
 }
 
 /** ⌃⌘I and the toolbar's Claude: opens the panel (unfolding the sidebar), or closes it when it's open and unfolded. */
@@ -497,6 +502,8 @@ export interface SendOverrides {
   model?: string;
   /** The thread a turn goes to when it isn't the one on screen (the agent loop's, S6): its events go to it wherever it is. */
   target?: { root: string; thread: string };
+  /** Images and files for this message (a queued one's), instead of those attached in the composer. */
+  files?: AgentFile[];
 }
 
 /** How a turn ended, for the loop. */
@@ -531,15 +538,22 @@ export interface AgentState extends Conversation {
   stop: (target?: { root: string; thread: string }) => Promise<void>;
   answer: (id: string, allow: boolean) => Promise<void>;
   /** Puts a message in the thread's queue (Claude is working): it's sent when the turn ends. */
-  enqueue: (text: string) => void;
-  /** Takes a message out of the queue (and returns its text). */
-  unqueue: (id: string) => string | undefined;
+  enqueue: (text: string, files?: AgentFile[]) => void;
+  /** Takes a message out of the queue (and returns its text; with `restoreFiles` its files go back to the composer: Edit). */
+  unqueue: (id: string, restoreFiles?: boolean) => string | undefined;
   /** Sends a queued message now: the turn going on stops, and this one goes first. */
   sendQueuedNow: (id: string) => Promise<void>;
   /** A new conversation (not while a turn runs). */
   reset: () => void;
   /** Diagram elements attached to the next message ("Ask Claude about this"). */
   refs: AgentRef[];
+  /** Images and files attached to the next message (dropped, pasted or picked; lib/agentFiles.ts). */
+  files: AgentFile[];
+  /** Files being read (scaled, encoded) before they show as chips. */
+  filesReading: number;
+  /** Reads files into attachments of the next message (refusing what's over the limits, with a notice). */
+  addFiles: (files: readonly (File | Blob)[]) => Promise<void>;
+  removeFile: (id: string) => void;
   /** Bumped when the message box should take the focus (something was attached). */
   focusToken: number;
   /** Attaches elements to the next message and opens the panel on it. */
@@ -641,6 +655,8 @@ export const useAgent = create<AgentState>((set, get) => ({
   running: false,
   limits: readSetting<PlanLimits | undefined>(LIMITS_KEY, undefined),
   refs: [],
+  files: [],
+  filesReading: 0,
   focusToken: 0,
   discarding: false,
   conversationId: newId(),
@@ -730,7 +746,10 @@ export const useAgent = create<AgentState>((set, get) => ({
     const first = useExplorer.getState().snapshot;
     const stopped: TurnOutcome = { ok: false, stopped: true };
     const key = over.target ?? threadHooks.key();
-    if (!text || !first || !key || turnRunning(key.root, key.thread)) return stopped;
+    const shownFirst = threadHooks.key();
+    const filesHere = !over.target || (shownFirst?.root === over.target.root && shownFirst.thread === over.target.thread);
+    const hasFiles = !!over.files?.length || (filesHere && get().files.length > 0);
+    if ((!text && !hasFiles) || !first || !key || turnRunning(key.root, key.thread)) return stopped;
     const tk = `${key.root}\n${key.thread}`;
     const main = key.thread === "main" && key.root === first.rootDir;
     // the thread's conversation, on screen (useAgent) or kept in the background (lib/threads.ts)
@@ -757,6 +776,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const selection = useExplorer.getState().selection;
     const selected = !onScreen || get().selectionOff === selectionKey(selection) ? [] : selectionRefs(snapshot, selection, get().refs).slice(0, SELECTION_MAX);
     const refs = onScreen ? [...get().refs, ...selected] : [];
+    const files = over.files ?? (onScreen ? get().files : []);
     const mode = over.mode ?? get().mode;
     const agent = sendableAgent(over.agent ?? (get().agentName || undefined));
     const resume = over.resume === null ? undefined : (over.resume ?? cur().sessionId);
@@ -764,8 +784,8 @@ export const useAgent = create<AgentState>((set, get) => ({
     const ai = threadHooks.settings(key.root);
     const model = over.model ?? (get().modelChoice || ai.model || undefined);
     const skillsOff = sendableSkillsOff(get().skillsOff);
-    if (onScreen) set({ refs: [], selectionOff: undefined, revising: false });
-    apply((s) => ({ running: true, activeFile: undefined, items: [...s.items, { kind: "user", text, ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}) }] }));
+    if (onScreen) set({ refs: [], selectionOff: undefined, revising: false, ...(over.files ? {} : { files: [] }) });
+    apply((s) => ({ running: true, activeFile: undefined, items: [...s.items, { kind: "user", text, ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
     if (follow) followTurnStart();
@@ -773,7 +793,8 @@ export const useAgent = create<AgentState>((set, get) => ({
       await runAgentTurn(
         {
           path: key.root,
-          prompt: withRefs(text, refs),
+          prompt: withRefs(text || FILES_ONLY_PROMPT, refs),
+          ...(files.length ? { attachments: attachmentsPayload(files) } : {}),
           resume,
           mode,
           ...(key.thread !== "main" ? { thread: key.thread } : {}),
@@ -816,17 +837,18 @@ export const useAgent = create<AgentState>((set, get) => ({
   },
 
   // the server stops the session; the stream then ends by itself (cancelled, done)
-  enqueue: (text) => {
+  enqueue: (text, files) => {
     const t = text.trim();
     const key = threadHooks.key();
-    if (!t || !key) return;
-    threadHooks.update(key.root, key.thread, (s) => ({ queue: [...(s.queue ?? []), { id: newId(), text: t }] }));
+    if ((!t && !files?.length) || !key) return;
+    threadHooks.update(key.root, key.thread, (s) => ({ queue: [...(s.queue ?? []), { id: newId(), text: t, ...(files?.length ? { files } : {}) }] }));
   },
-  unqueue: (id) => {
+  unqueue: (id, restoreFiles) => {
     const key = threadHooks.key();
     if (!key) return undefined;
     const found = threadHooks.get(key.root, key.thread).queue?.find((q) => q.id === id);
     threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, id) }));
+    if (restoreFiles && found?.files?.length) set((s) => ({ files: [...s.files, ...found.files!.filter((f) => !s.files.some((g) => g.id === f.id))] }));
     return found?.text;
   },
   sendQueuedNow: async (id) => {
@@ -886,6 +908,31 @@ export const useAgent = create<AgentState>((set, get) => ({
 
   detach: (id) => set((s) => ({ refs: s.refs.filter((r) => r.id !== id) })),
 
+  addFiles: async (list) => {
+    if (!list.length) return;
+    const named = list.map((f) => ({ f, name: (f as File).name || "pasted", size: f.size }));
+    const { take, refused } = fitAttachments([...get().files, ...Array.from({ length: get().filesReading }, () => ({ size: 0 }))], named);
+    if (refused.length) useExplorer.getState().notify(refused.length === 1 ? `Not attached: ${refused[0]}` : `Not attached (${refused.length}): ${refused.join("; ")}`);
+    if (!take.length) return;
+    if (!get().open) get().setOpen(true);
+    set((s) => ({ filesReading: s.filesReading + take.length }));
+    for (const { f, name } of take) {
+      try {
+        const file = await readAttachment(f, name);
+        set((s) => ({ files: [...s.files, file], focusToken: s.focusToken + 1 }));
+      } catch (e) {
+        useExplorer.getState().notify(`Couldn't read ${name}: ${(e as Error).message}`);
+      } finally {
+        set((s) => ({ filesReading: Math.max(0, s.filesReading - 1) }));
+      }
+    }
+  },
+
+  removeFile: (id) => {
+    forgetLocal(id);
+    set((s) => ({ files: s.files.filter((f) => f.id !== id) }));
+  },
+
   toggleSelection: () => {
     const key = selectionKey(useExplorer.getState().selection);
     set((s) => ({ selectionOff: s.selectionOff === key ? undefined : key }));
@@ -935,7 +982,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     // the conversation goes to the History (read-only), a new one begins
     const s = get();
     const done = s.items.length ? [{ ...toRecord(s), endedAt: new Date().toISOString() }] : [];
-    set({ ...EMPTY_CONVERSATION, refs: [], conversationId: newId(), startedAt: undefined, past: [...done, ...s.past].slice(0, HISTORY_KEPT), project: useExplorer.getState().snapshot?.rootDir });
+    set({ ...EMPTY_CONVERSATION, refs: [], files: [], conversationId: newId(), startedAt: undefined, past: [...done, ...s.past].slice(0, HISTORY_KEPT), project: useExplorer.getState().snapshot?.rootDir });
     void clearChanges();
   },
 }));

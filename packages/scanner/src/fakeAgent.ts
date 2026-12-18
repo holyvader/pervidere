@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { promptParts } from "./agentAttachments.ts";
 
 /*
  * A stand-in for the Agent SDK's `query` (RAE_FAKE_AGENT=1): no Claude Code, no login, no network.
@@ -26,6 +27,9 @@ import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anth
  *   [[put <relpath> <text…>]]      a Write: the file's whole content becomes the text + newline
  *   [[setline <relpath> <n> <text…>]]  an Edit of line n of an existing file (`fake-error no such line` when it has none)
  *   [[rm <relpath>]]               removes a regular file (as an Edit tool would: hooks, the folder rule)
+ *
+ * A message with images or PDFs inline (agentAttachments.ts) also gets `fake-attachments images=N documents=M dirs=K`
+ * (K = the working directories added for its saved files).
  *
  * `turn=N` acts only when the prompt's `Round N of` / `Iteration N of` / `Review round N` marker says N (none = 1);
  * `step=<label>` only when the prompt's `step "<label>"` marker (a loop graph step's prompt) names that label:
@@ -201,16 +205,18 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 
-async function* run(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
+async function* run(input: string | AsyncIterable<unknown>, o: Options): AsyncGenerator<SDKMessage> {
   active++;
   try {
-    yield* turnOf(prompt, o);
+    // a message with images / PDFs (agentAttachments.ts): its text is the prompt, and the fake says what came inline
+    const { text: prompt, images, documents } = await promptParts(input);
+    yield* turnOf(prompt, o, images || documents ? `fake-attachments images=${images} documents=${documents} dirs=${(o.additionalDirectories ?? []).length}` : undefined);
   } finally {
     active--;
   }
 }
 
-async function* turnOf(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
+async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenerator<SDKMessage> {
   const sessionId = o.resume ?? randomUUID();
   const cwd = o.cwd ?? process.cwd();
   const signal = o.abortController?.signal;
@@ -231,6 +237,7 @@ async function* turnOf(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
   const commandsAsk = mode !== "bypassPermissions" && mode !== "auto";
   yield msg({ type: "system", subtype: "init", model: o.model ?? "fake-model", cwd, permissionMode: mode, tools: [], mcp_servers: [], apiKeySource: "none", claude_code_version: "fake", slash_commands: [] });
   yield text(echoOptions(o));
+  if (inline) yield text(inline);
   const turn = promptTurn(prompt);
   const step = promptStep(prompt);
   let last = "Done.";
@@ -383,4 +390,4 @@ const fakeUsage = async () => {
 
 /** `query`'s shape: `{ prompt, options }` → the session's messages. */
 export const fakeQuery = ((p: { prompt: string | AsyncIterable<unknown>; options?: Options }) =>
-  Object.assign(run(typeof p.prompt === "string" ? p.prompt : "", p.options ?? {}), { usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: fakeUsage })) as unknown as typeof sdkQuery;
+  Object.assign(run(p.prompt, p.options ?? {}), { usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: fakeUsage })) as unknown as typeof sdkQuery;

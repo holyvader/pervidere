@@ -115,6 +115,11 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - The Claude panel's conversations are kept per project (`scanner/src/agentHistory.ts`, GET / PUT
   /api/agent/history): one JSON file per project (sha1 of its real path) in `agent-history/` next to the
   snapshots folder (dev: `.explorer/agent-history/`), at most 50 past ones and 16 MB, written atomically.
+- Images and files sent with a message (`scanner/src/agentAttachments.ts`): base64 in the POST /api/agent body
+  (`attachments`: ≤ 10, 20 MB each, 30 MB together), saved to `agent-attachments/<uuid>/<name>` next to the
+  snapshots folder (swept after 30 days), each folder added to the turn's `additionalDirectories`; PNG / JPEG /
+  GIF / WebP ≤ 3.75 MB and PDFs also go inline as image / document blocks (the prompt becomes one SDK user
+  message). GET /api/agent/attachment?id= serves one back with a sandbox CSP (both servers).
 - The agents and skills Claude Code reads (`scanner/src/agentLibrary.ts`, `libraryRequest`): GET
   /api/agent/library?path= lists `.claude/agents/*.md` and `.claude/skills/*/SKILL.md` of the project (editable)
   and of `~/.claude` (read-only), plus four built-ins passed as `agents`; POST /library/save | /library/delete

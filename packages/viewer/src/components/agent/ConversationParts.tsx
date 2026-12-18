@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx } from "@rae/design-system";
-import { IconAgent, IconCheck, IconChevronRight, IconClose, IconDetailsOpen, IconQueued } from "@rae/design-system/icons";
+import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, IconDetailsOpen, IconQueued } from "@rae/design-system/icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { activitySummary, type ConversationEntry, turnFiles, type TurnFile } from "../../lib/conversationGroups.ts";
@@ -180,7 +180,7 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
           borderStyle="dashed"
           borderColor="border.emphasized"
           fontSize={textPx(12)}
-          title={`${q.text}\n\nSent when Claude finishes`}
+          title={`${q.text}${q.files?.length ? `\n${q.files.map((f) => f.name).join(", ")}` : ""}\n\nSent when Claude finishes`}
           _focusVisible={{ outline: "1.5px solid var(--chakra-colors-selection-solid)", outlineOffset: "-1.5px" }}
           onContextMenu={(e) => openMenu(e, () => queuedMenu(q), "Queued message")}
         >
@@ -190,6 +190,12 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
           <Text as="span" flex="1" minW="0" truncate color="fg.muted">
             {q.text}
           </Text>
+          {!!q.files?.length && (
+            <Flex as="span" align="center" gap="0.5" color="fg.subtle" flexShrink={0} fontSize={textPx(11)} title={q.files.map((f) => f.name).join(", ")}>
+              <IconAttachment size={11} />
+              {q.files.length}
+            </Flex>
+          )}
           <Button size="2xs" variant="ghost" h="18px" px="1.5" fontSize={textPx(11)} onClick={() => void sendQueuedNow(q.id)}>
             Send now
           </Button>

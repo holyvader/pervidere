@@ -28,6 +28,10 @@ export {
   THEME_COLOR_FIELDS,
   THEME_COLOR_KEYS,
   GRAPH_LANES,
+  CODE_COLOR_KEYS,
+  type CodeColorKey,
+  codeColors,
+  codeDefaults,
   ISSUE_COLOR_KEYS,
   type IssueColorKey,
   issueDefaults,
@@ -64,7 +68,7 @@ export {
   type ThemeState,
   useAppThemes,
 } from "./appThemes.ts";
-export { contrast, isDark, isHex, mix, normalizeHex, oklch } from "./color.ts";
+export { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
 export { applyStoredDiagramPalette, DIAGRAM_PALETTES, setDiagramPalette, useDiagramPalette, type DiagramPaletteId } from "./diagramPalettes.ts";
 export { dur, EASE, MOTION, motionMs, type MotionKey } from "./motion.ts";
 export { system, type BoundaryToken, type NodeKindToken } from "./theme.ts";

@@ -1367,13 +1367,85 @@ export interface CodeHint {
   tag: "unused" | "deprecated";
 }
 
+/**
+ * What the checker knows about a name that its spelling doesn't tell (drawn over the editor's
+ * colours): a parameter, a type parameter, a module-level variable (not a function), where it's
+ * declared and wherever it's used.
+ */
+export interface CodeSemantic {
+  line: number;
+  col: number;
+  len: number;
+  kind: "param" | "tparam" | "global";
+}
+
+const SEMANTIC_MAX = 6000;
+
+type AstNode = TsNode & { name?: AstNode; initializer?: AstNode; declarationList?: { declarations?: AstNode[] }; elements?: AstNode[]; tagName?: AstNode };
+
+const FUNCTION_KINDS = new Set<number>([SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression]);
+const JSX_TAG_PARENTS = new Set<number>([SyntaxKind.JsxOpeningElement, SyntaxKind.JsxSelfClosingElement, SyntaxKind.JsxClosingElement]);
+
+/** The identifiers a binding name declares (`a`, `{ a, b: [c] }`). */
+function bindingNames(n: AstNode | undefined, out: AstNode[]) {
+  if (!n) return;
+  if (n.kind === SyntaxKind.Identifier) out.push(n);
+  else if (n.kind === SyntaxKind.ObjectBindingPattern || n.kind === SyntaxKind.ArrayBindingPattern) for (const e of n.elements ?? []) bindingNames(e.name, out);
+}
+
+/** A file's parameters, type parameters and module-level variables, declared and used (one checker call). */
+async function semanticTokens(project: Project, sf: TsNode, path: string): Promise<CodeSemantic[]> {
+  const ids: AstNode[] = [];
+  const decl = { param: [] as AstNode[], tparam: [] as AstNode[], global: [] as AstNode[] };
+  // module level: `const x = …` / `let` / `var`, unless it holds a function (that's a function's colour)
+  sf.forEachChild((st) => {
+    const s = st as AstNode;
+    if (s.kind !== SyntaxKind.VariableStatement) return undefined;
+    for (const d of s.declarationList?.declarations ?? []) if (!d.initializer || !FUNCTION_KINDS.has(d.initializer.kind)) bindingNames(d.name, decl.global);
+    return undefined;
+  });
+  const visit = (n: TsNode): undefined => {
+    if (ids.length >= SEMANTIC_MAX) return undefined;
+    const a = n as AstNode;
+    if (a.kind === SyntaxKind.Identifier) ids.push(a);
+    else if (a.kind === SyntaxKind.Parameter) bindingNames(a.name, decl.param);
+    else if (a.kind === SyntaxKind.TypeParameter && a.name) decl.tparam.push(a.name);
+    n.forEachChild(visit);
+    return undefined;
+  };
+  sf.forEachChild(visit);
+  if (!ids.length) return [];
+  const syms = await project.checker.getSymbolAtLocation(ids as never[]);
+  const symOf = new Map<AstNode, TsSymbol | undefined>(ids.map((n, i) => [n, syms[i]]));
+  const kindOf = new Map<number, CodeSemantic["kind"]>();
+  for (const k of ["global", "tparam", "param"] as const)
+    for (const n of decl[k]) {
+      const sym = symOf.get(n);
+      if (sym) kindOf.set(sym.id, k);
+    }
+  if (!kindOf.size) return [];
+  const { starts } = fileText(path);
+  const out: CodeSemantic[] = [];
+  for (const n of ids) {
+    const sym = symOf.get(n);
+    const kind = sym && kindOf.get(sym.id);
+    if (!kind) continue;
+    // a JSX tag keeps the component's colour
+    if (kind === "global" && n.parent && JSX_TAG_PARENTS.has(n.parent.kind) && (n.parent as AstNode).tagName === n) continue;
+    const [from, to] = span(n, sf);
+    const line = lineAt(starts, from);
+    out.push({ line: line + 1, col: from - starts[line]!, len: to - from, kind });
+  }
+  return out;
+}
+
 const chainText = (d: TsDiagnostic, depth = 0): string => [`${"  ".repeat(depth)}${d.text}`, ...(d.messageChain ?? []).map((c) => chainText(c, depth + 1))].join("\n");
 
 /** The file's errors and warnings (syntax and types), as the editor's squiggles. */
-export function fileProblems(root: string, file: string, rev?: string): Promise<{ problems: CodeProblem[]; hints?: CodeHint[]; error?: string }> {
+export function fileProblems(root: string, file: string, rev?: string): Promise<{ problems: CodeProblem[]; hints?: CodeHint[]; semantic?: CodeSemantic[]; error?: string }> {
   return serial(root, async () => {
     try {
-      const { project, path } = await prepare(root, file, 1, 0, rev);
+      const { project, path, sf } = await prepare(root, file, 1, 0, rev);
       const all = [...(await project.program.getSyntacticDiagnostics(path)), ...(await project.program.getSemanticDiagnostics(path))] as unknown as TsDiagnostic[];
       const problems: CodeProblem[] = [];
       for (const d of all) {
@@ -1399,7 +1471,9 @@ export function fileProblems(root: string, file: string, rev?: string): Promise<
         const end = d.endPosition ?? d.startPosition;
         hints.push({ line: d.startPosition.line + 1, col: d.startPosition.character, endLine: end.line + 1, endCol: end.character, message: chainText(d), code: d.code, tag: d.reportsDeprecated ? "deprecated" : "unused" });
       }
-      return { problems, ...(hints.length ? { hints } : {}) };
+      // the checker's colours: parameters, type parameters, module-level variables
+      const semantic = await semanticTokens(project, sf, path).catch(() => []);
+      return { problems, ...(hints.length ? { hints } : {}), ...(semantic.length ? { semantic } : {}) };
     } catch (e) {
       return { problems: [], error: (e as Error).message };
     }

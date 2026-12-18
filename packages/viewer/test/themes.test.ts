@@ -110,13 +110,17 @@ describe("theme files", () => {
         { "scope": "keyword.control, storage.type", "settings": { "foreground": "#c792ea" } },
         { "scope": "string.quoted", "settings": { "foreground": "#ecc48d" } },
         { "scope": "entity.name.type.class", "settings": { "foreground": "#ffcb8b" } },
+        { "scope": "entity.name.function", "settings": { "foreground": "#82aaff" } },
+        { "scope": "variable.parameter", "settings": { "foreground": "#d7dbe0" } },
       ],
     }`;
     const r = themes.parseThemeFile(vscode);
     if (!("theme" in r)) throw new Error(r.error);
     expect(r.theme.label).toBe("Night Owlish");
     expect(r.theme.mode).toBe("dark");
-    expect(r.theme.colors).toMatchObject({ code: "#011627", background: "#011627", sidebar: "#010e1a", text: "#d6deeb", border: "#5f7e97", comment: "#637777", keyword: "#c792ea", string: "#ecc48d", type: "#ffcb8b" });
+    expect(r.theme.colors).toMatchObject({ code: "#011627", background: "#011627", sidebar: "#010e1a", text: "#d6deeb", border: "#5f7e97", comment: "#637777", keyword: "#c792ea", string: "#ecc48d", type: "#ffcb8b", function: "#82aaff", parameter: "#d7dbe0" });
+    // the finer colours it doesn't have stay unset (derived)
+    expect(r.theme.colors.number).toBeUndefined();
   });
 
   test("JSON with comments: only comments outside strings go", () => {
@@ -383,11 +387,47 @@ describe("editor colours per language", () => {
     expect(JSON.parse(store.get("rae.editorThemes")!).tokens).toBeUndefined();
   });
 
-  test("a token's colour before any pick comes from the theme (functions from names, numbers from strings)", () => {
+  test("a token's colour before any pick comes from the theme: its own seed, else derived (functions, numbers… no longer the text's or strings')", () => {
     const midnight = themes.BUILT_IN_THEMES.find((t) => t.id === "midnight")!;
-    expect(editor.tokenColor(midnight, "function")).toBe(midnight.colors.name);
-    expect(editor.tokenColor(midnight, "number")).toBe(midnight.colors.string);
+    const d = themes.codeDefaults(midnight);
+    expect(editor.tokenColor(midnight, "function")).toBe(d.function);
+    expect(editor.tokenColor(midnight, "number")).toBe(d.number);
+    expect(editor.tokenColor(midnight, "parameter")).toBe(d.parameter);
     expect(editor.tokenColor(midnight, "variable")).toBe(midnight.colors.text);
+    expect(editor.tokenColor({ ...midnight, colors: { ...midnight.colors, function: "#123456" } }, "function")).toBe("#123456");
+    expect(editor.tokenFace("parameter").italic).toBe(true);
+    // another theme picked for a language lends its finer colours too
+    expect(editor.editorVariables(midnight)).toMatchObject({ "--rae-ed-function": d.function, "--rae-ed-operator": d.operator, "--rae-ed-global": d.global });
+  });
+
+  test("the finer code colours: every theme has them, readable on its code background, told apart from keywords, types and strings", () => {
+    for (const t of themes.BUILT_IN_THEMES) {
+      const d = themes.codeColors(t);
+      for (const k of themes.CODE_COLOR_KEYS) expect(color.contrast(d[k], t.colors.code)).toBeGreaterThanOrEqual(4.5);
+      const hues = (["function", "property", "number", "operator", "global"] as const).map((k) => color.toOklch(d[k])![2]);
+      const used = [t.colors.keyword, t.colors.type, t.colors.string].map((x) => color.toOklch(x)!).filter((x) => x[1] > 0.03).map((x) => x[2]);
+      const gap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+      for (const h of hues) for (const u of used) expect(gap(h, u)).toBeGreaterThanOrEqual(20);
+      // no two the same, but constants share the numbers'
+      expect(new Set(hues.map((h) => Math.round(h))).size).toBe(hues.length);
+      expect(d.constant).toBe(d.number);
+    }
+    // a custom theme's own seed wins; its warnings check it
+    const graphite = themes.BUILT_IN_THEMES[0]!;
+    expect(themes.codeColors({ colors: { ...graphite.colors, number: "#ff0000" } }).number).toBe("#ff0000");
+    expect(themes.themeWarnings({ ...graphite.colors, function: "#202020" }).some((w) => w.startsWith("Functions on code"))).toBe(true);
+    expect(themes.themeTokens(graphite)["syntax.function"]).toBe(themes.codeDefaults(graphite).function);
+  });
+
+  test("Graphite's and Paper's finer code colours in theme.ts are their derived ones", async () => {
+    const src = await Bun.file(new URL("../../design-system/src/theme.ts", import.meta.url)).text();
+    const paper = themes.BUILT_IN_THEMES.find((t) => t.id === "paper")!;
+    const graphite = themes.BUILT_IN_THEMES.find((t) => t.id === "graphite")!;
+    for (const k of themes.CODE_COLOR_KEYS) {
+      const m = new RegExp(`\\b${k}: v\\("(#[0-9a-f]{6})", "(#[0-9a-f]{6})"\\)`).exec(src);
+      expect(m, k).not.toBeNull();
+      expect([m![1], m![2]]).toEqual([themes.codeDefaults(paper)[k], themes.codeDefaults(graphite)[k]]);
+    }
   });
 
   test("choices are stored and written to the editor stylesheet", () => {
@@ -475,7 +515,7 @@ describe("test colours (Tests & coverage)", () => {
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
     expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.CODE_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");

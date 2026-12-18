@@ -13,7 +13,7 @@
  * with `rae.themeLight` / `rae.themeDark`; custom themes live in `rae.customThemes`.
  */
 import { useSyncExternalStore } from "react";
-import { contrast, isDark, isHex, mix, normalizeHex, oklch } from "./color.ts";
+import { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
 import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
 import { inTokenScopes } from "./tokens.ts";
 
@@ -35,12 +35,30 @@ export interface ThemeColors {
   code: string;
   keyword: string;
   type: string;
-  /** Names: variables, properties, attributes. */
+  /** Names: variables (and, in tooltips, props and attributes). */
   name: string;
-  /** Strings and numbers. */
+  /** Strings (and numbers unless `number` is set). */
   string: string;
   punctuation: string;
   comment: string;
+  /**
+   * Code, optional: the editor's finer colours. Unset, each is derived from the keyword's lightness
+   * and chroma on a hue of its own (`codeDefaults`), so every theme, custom ones too, has them.
+   */
+  /** Function and method names: calls and definitions (definitions bold). */
+  function?: string;
+  /** Properties, object keys, attributes. */
+  property?: string;
+  /** Numbers and units. */
+  number?: string;
+  /** true, false, null, undefined, this, super. */
+  constant?: string;
+  /** Operators: = => + - || && ! === ?? … */
+  operator?: string;
+  /** Function parameters, where declared and where used (italic; from the type checker). */
+  parameter?: string;
+  /** Module-level variables and constants, where declared and where used (from the type checker). */
+  global?: string;
   /**
    * Issue trackers (the built-in Jira and Linear plugins, and any plugin view): optional, so themes
    * made before them, and the built-ins, keep the look they had (`ISSUE_DEFAULTS`).
@@ -123,6 +141,10 @@ export interface ThemeColors {
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
 
+/** The optional seeds of the editor's finer code colours (derived from the theme when unset). */
+export const CODE_COLOR_KEYS = ["function", "property", "number", "constant", "operator", "parameter", "global"] as const satisfies readonly (keyof ThemeColors)[];
+export type CodeColorKey = (typeof CODE_COLOR_KEYS)[number];
+
 /** The optional seeds for issue trackers (a theme without one keeps the default look). */
 export const ISSUE_COLOR_KEYS = ["issueLink", "issueHeader", "issueStatus", "issueDone", "issueActive", "issueUrgent", "issueTodo", "issueMention", "issueMentionYou"] as const satisfies readonly (keyof ThemeColors)[];
 export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
@@ -151,7 +173,7 @@ export const PROJECT_COLOR_KEYS = ["projectJira", "projectLinear", "projectClaud
 export type ProjectColorKey = (typeof PROJECT_COLOR_KEYS)[number];
 
 /** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
@@ -170,8 +192,15 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "code", label: "Code background", group: "Code" },
   { key: "keyword", label: "Keywords", group: "Code" },
   { key: "type", label: "Types & tags", group: "Code" },
-  { key: "name", label: "Names", group: "Code" },
-  { key: "string", label: "Strings & numbers", group: "Code" },
+  { key: "name", label: "Variables", group: "Code" },
+  { key: "function", label: "Functions", group: "Code" },
+  { key: "property", label: "Properties & keys", group: "Code" },
+  { key: "parameter", label: "Parameters", group: "Code" },
+  { key: "global", label: "Module constants", group: "Code" },
+  { key: "string", label: "Strings", group: "Code" },
+  { key: "number", label: "Numbers", group: "Code" },
+  { key: "constant", label: "true, null, this", group: "Code" },
+  { key: "operator", label: "Operators", group: "Code" },
   { key: "punctuation", label: "Punctuation", group: "Code" },
   { key: "comment", label: "Comments", group: "Code" },
   { key: "diffBase", label: "Base branch (master)", group: "Changes" },
@@ -204,6 +233,66 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "projectClaude", label: "Claude thread", group: "Projects" },
   { key: "projectParallel", label: "Parallel step", group: "Projects" },
 ];
+
+/**
+ * Where on the hue wheel each finer code colour may sit, and its own hue in that range (blue
+ * functions, coral properties, green numbers, cyan operators, pink module constants on the default
+ * themes). It moves within its range, as little as it can, to keep 30° from the theme's keyword,
+ * type and string hues and from the ones already taken.
+ */
+const CODE_HUES: Record<"function" | "property" | "number" | "operator" | "global", { hue: number; from: number; to: number; chroma: number }> = {
+  function: { hue: 250, from: 220, to: 280, chroma: 1 },
+  property: { hue: 20, from: -15, to: 45, chroma: 0.9 },
+  number: { hue: 135, from: 95, to: 165, chroma: 0.9 },
+  operator: { hue: 205, from: 180, to: 240, chroma: 0.75 },
+  global: { hue: 340, from: 285, to: 370, chroma: 1 },
+};
+
+const hueGap = (a: number, b: number) => {
+  const d = Math.abs((((a - b) % 360) + 360) % 360);
+  return Math.min(d, 360 - d);
+};
+
+/**
+ * What a code seed looks like when a theme doesn't set it: the keyword's lightness and chroma on a
+ * hue of its own (`CODE_HUES`), kept readable on the code background (≥ 4.5 : 1); constants share the
+ * numbers' colour, parameters are the names' colour warmed toward the strings'.
+ */
+export function codeDefaults(theme: Pick<AppTheme, "colors">): Record<CodeColorKey, string> {
+  const c = theme.colors;
+  const [l, ch] = toOklch(c.keyword) ?? [0.75, 0.1, 300];
+  const chroma = Math.max(0.07, Math.min(ch, 0.16));
+  const taken = [c.keyword, c.type, c.string].map((x) => toOklch(x)).filter((x): x is [number, number, number] => !!x && x[1] > 0.03).map((x) => x[2]);
+  const pick = (role: keyof typeof CODE_HUES) => {
+    const r = CODE_HUES[role];
+    // the range's hues, nearest the role's own first; judged by the hue the colour really has (clipped, made readable)
+    const hues: number[] = [];
+    for (let h = r.from; h <= r.to; h += 5) hues.push(h);
+    hues.sort((a, b) => Math.abs(a - r.hue) - Math.abs(b - r.hue));
+    let best: { color: string; hue: number; gap: number } | undefined;
+    for (const h of hues) {
+      const color = ensureContrast(oklch(l, chroma * r.chroma, (h + 360) % 360), c.code, 4.5, c.text);
+      const hue = toOklch(color)?.[2] ?? h;
+      const gap = Math.min(360, ...taken.map((t) => hueGap(hue, t)));
+      if (!best || gap > best.gap) best = { color, hue, gap };
+      if (gap >= 30) break;
+    }
+    taken.push(best!.hue);
+    return best!.color;
+  };
+  const fn = pick("function");
+  const property = pick("property");
+  const number = pick("number");
+  const operator = pick("operator");
+  const global = pick("global");
+  return { function: fn, property, number, constant: number, operator, parameter: ensureContrast(mix(c.name, c.string, 0.35), c.code, 4.5, c.text), global };
+}
+
+/** A theme's code colours: its own seeds, else the derived ones. */
+export function codeColors(theme: Pick<AppTheme, "colors">): Record<CodeColorKey, string> {
+  const d = codeDefaults(theme);
+  return Object.fromEntries(CODE_COLOR_KEYS.map((k) => [k, theme.colors[k] ?? d[k]])) as Record<CodeColorKey, string>;
+}
 
 /**
  * What an issue seed looks like when a theme doesn't set it: the colours the plugin views use
@@ -454,7 +543,7 @@ export function projectTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme) };
+  return { ...codeDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -609,6 +698,7 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     "syntax.punct": c.punctuation,
     "syntax.comment": c.comment,
     "syntax.bg": c.code,
+    ...Object.fromEntries(Object.entries(codeColors(theme)).map(([k, v]) => [`syntax.${k}`, v])),
   };
 }
 
@@ -628,6 +718,7 @@ export function themeWarnings(colors: ThemeColors): string[] {
   check("text", "background", 4.5, "Text on panels");
   check("text", "sidebar", 4.5, "Text on the toolbar");
   for (const k of ["keyword", "type", "name", "string"] as const) check(k, "code", 4.5, `${THEME_COLOR_FIELDS.find((f) => f.key === k)!.label} on code`);
+  for (const k of CODE_COLOR_KEYS) if (colors[k]) check(k, "code", 4.5, `${THEME_COLOR_FIELDS.find((f) => f.key === k)!.label} on code`);
   check("comment", "code", 3, "Comments on code");
   // a pill's text is moved until it reads, but a band too close to the text can't be fixed for it
   if (colors.issueHeader) check("text", "issueHeader", 4.5, "Text on the ticket header");
@@ -727,6 +818,8 @@ const solidHex = (v: unknown): string | undefined => {
 const baseFor = (mode: ThemeMode) => BUILT_IN_THEMES.find((t) => t.id === DEFAULT_THEME[mode])!;
 
 /** A VS Code colour theme (`colors` + `tokenColors`) as our seeds; undefined when it isn't one. */
+const definedOnly = <T extends Record<string, string | undefined>>(o: T): Partial<Record<keyof T, string>> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<Record<keyof T, string>>;
+
 export function fromVsCodeTheme(v: unknown): AppTheme | undefined {
   if (!v || typeof v !== "object") return undefined;
   const o = v as { name?: unknown; type?: unknown; colors?: Record<string, unknown>; tokenColors?: unknown };
@@ -771,6 +864,16 @@ export function fromVsCodeTheme(v: unknown): AppTheme | undefined {
       string: scopeColor("string", "constant.numeric") ?? base.string,
       punctuation: scopeColor("punctuation", "meta.brace", "keyword.operator") ?? mix(text, code, 0.45),
       comment: scopeColor("comment", "punctuation.definition.comment") ?? mix(text, code, 0.4),
+      // the finer code colours, when the theme has them (else derived like any theme's)
+      ...definedOnly({
+        function: scopeColor("entity.name.function", "support.function", "meta.function-call"),
+        property: scopeColor("variable.other.property", "variable.other.object.property", "meta.object-literal.key", "support.type.property-name"),
+        number: scopeColor("constant.numeric"),
+        constant: scopeColor("constant.language"),
+        operator: scopeColor("keyword.operator"),
+        parameter: scopeColor("variable.parameter"),
+        global: scopeColor("variable.other.constant"),
+      }),
     },
   };
   return theme;

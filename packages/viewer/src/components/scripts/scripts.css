@@ -70,3 +70,5 @@
   word-break: break-word;
   user-select: text;
 }
+.rae-runlog__link { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 2px; cursor: pointer; }
+.rae-runlog__link:hover { text-decoration-color: currentColor; }

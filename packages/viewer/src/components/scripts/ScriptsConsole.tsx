@@ -1,11 +1,13 @@
 import { ActionIconButton, Box, chakra, Flex, Link, Text, textPx } from "@rae/design-system";
-import { IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@rae/design-system/icons";
+import { IconClear, IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@rae/design-system/icons";
 import { useEffect, useRef } from "react";
-import { firstScript, isInstall, portOf, type RunView, runWords, scriptLabel, scriptPort, useScripts } from "../../lib/scripts.ts";
+import { firstScript, isInstall, portOf, type RunView, runWords, scriptLabel, scriptLinkFile, scriptPort, useScripts } from "../../lib/scripts.ts";
 import { FreePortButton } from "./FreePort.tsx";
 import { RunLog } from "./RunLog.tsx";
+import { isClearKey } from "./runLogMenu.tsx";
+import { scriptRowMenu } from "./scriptsMenu.tsx";
+import { keyHint } from "../../lib/keymap.ts";
 import "./scripts.css";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer } from "../../store.ts";
@@ -37,7 +39,8 @@ export function RunMark({ run }: { run?: RunView }) {
 
 export function ScriptsConsole() {
   const { open, info, error, runs, selected } = useScripts();
-  const { run, stop, restart, show, close, dismiss } = useScripts.getState();
+  const { run, stop, restart, show, close, dismiss, clearLog } = useScripts.getState();
+  const actions = { show, run: (n: string, o?: { debug?: boolean }) => void run(n, o), restart: (n: string, o?: { debug?: boolean }) => void restart(n, o), stop: (n: string) => void stop(n), dismiss: (n: string) => void dismiss(n), clearLog };
   const sheet = useRef<HTMLElement>(null);
 
   // Esc closes it (when focus is in it)
@@ -62,6 +65,10 @@ export function ScriptsConsole() {
         if (e.key === "Escape") {
           e.stopPropagation();
           close();
+        } else if (current && isClearKey(e.nativeEvent)) {
+          e.preventDefault();
+          e.stopPropagation();
+          clearLog(current);
         }
       }}
     >
@@ -91,33 +98,9 @@ export function ScriptsConsole() {
               className="rae-scripts__row"
               data-on={on || undefined}
               data-install={install || undefined}
-              onContextMenu={(e) => {
-                const going = r?.summary.status === "running";
-                openMenu(
-                  e,
-                  () =>
-                    groups(
-                      [{ type: "item", value: "show", label: "Show output", onSelect: () => show(name) }],
-                      going
-                        ? [
-                            { type: "item", value: "restart", label: "Restart", icon: <IconRestart size={14} />, onSelect: () => void restart(name) },
-                            ...(install ? [] : [{ type: "item" as const, value: "restart-debug", label: r?.summary.debug ? "Restart without the debugger" : "Restart with the debugger", icon: <IconDebug size={14} />, onSelect: () => void restart(name, { debug: !r?.summary.debug }) }]),
-                            { type: "item", value: "stop", label: "Stop", icon: <IconStop size={14} />, onSelect: () => void stop(name) },
-                          ]
-                        : [
-                            { type: "item", value: "run", label: install ? "Install the dependencies" : "Run", icon: <IconPlay size={14} />, onSelect: () => void run(name) },
-                            ...(install ? [] : [{ type: "item" as const, value: "run-debug", label: "Run with the debugger", icon: <IconDebug size={14} />, onSelect: () => void run(name, { debug: true }) }]),
-                            ...(r ? [{ type: "item" as const, value: "dismiss", label: "Dismiss this run", icon: <IconClose size={14} />, onSelect: () => void dismiss(name) }] : []),
-                          ],
-                      [
-                        { type: "item", value: "copy-cmd", label: "Copy command", onSelect: () => copyText(info?.scripts[name] ?? name, "the command") },
-                        ...(r?.summary.url ? [{ type: "item" as const, value: "copy-url", label: "Copy URL", onSelect: () => copyText(r.summary.url!, "the URL") }] : []),
-                        ...(info ? [{ type: "item" as const, value: "pkg", label: "Open package.json", onSelect: () => openPackageJson(info.dir) }] : []),
-                      ],
-                    ),
-                  scriptLabel(name),
-                );
-              }}
+              onContextMenu={(e) =>
+                openMenu(e, () => scriptRowMenu(name, { command: info?.scripts[name], run: r, install }, { ...actions, ...(info ? { openPackageJson: () => openPackageJson(info.dir) } : {}) }), scriptLabel(name))
+              }
             >
               <button
                 type="button"
@@ -198,18 +181,34 @@ export function ScriptsConsole() {
               </>
             ))}
           {current && !isInstall(current) && port !== undefined && <FreePortButton port={port} />}
+          {view && <ActionIconButton size="xs" label={`Clear the output (${keyHint("clearOutput")})`} icon={<IconClear />} disabled={!view.log} onClick={() => clearLog(current!)} />}
         </Flex>
-        <RunLog log={view?.log ?? ""} resetKey={current} empty={view ? "…" : current ? (isInstall(current) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${current}".`) : ""} />
+        <RunLog
+          log={view?.log ?? ""}
+          label="Script output"
+          resetKey={current}
+          onClear={current && view ? () => clearLog(current) : undefined}
+          onLink={(file, line, col) => {
+            const rel = scriptLinkFile(file, info?.dir, useExplorer.getState().snapshot?.rootDir);
+            if (!rel) return useExplorer.getState().notify(`${file} is outside the project: the Code view opens the project's own files`);
+            openInCode(rel, line, col);
+          }}
+          empty={view ? "…" : current ? (isInstall(current) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${current}".`) : ""} />
       </Flex>
     </chakra.section>
   );
 }
 
+/** A project file in Code, at a line (the folder's package.json, a link in the output). */
+function openInCode(file: string, line: number, col?: number) {
+  const st = useExplorer.getState();
+  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  openCode({ file, line, ...(col ? { col } : {}) });
+}
+
 /** The folder's package.json in Code. */
 function openPackageJson(dir: string) {
-  const st = useExplorer.getState();
-  const root = st.snapshot?.rootDir.replace(/\/$/, "");
+  const root = useExplorer.getState().snapshot?.rootDir.replace(/\/$/, "");
   const rel = root && dir.startsWith(`${root}/`) ? `${dir.slice(root.length + 1)}/` : "";
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
-  openCode({ file: `${rel}package.json`, line: 1 });
+  openInCode(`${rel}package.json`, 1);
 }

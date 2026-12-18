@@ -165,7 +165,7 @@ describe("bits", () => {
     expect(s.map((l) => l.n)).toEqual([5, 6, 7, 8, 9, 10, 11, 12, 13]);
     expect(s.find((l) => l.at)?.text).toBe("l9");
     expect(sideBySide('{\n  "a": 99,\n}', '{\n  "a": 25,\n}')).toEqual([{ e: "{", a: "{", eOnly: false, aOnly: false }, { e: '  "a": 99,', a: '  "a": 25,', eOnly: true, aOnly: true }, { e: "}", a: "}", eOnly: false, aOnly: false }]);
-    expect(linkPieces("at src/a.test.ts:9:5 here")).toEqual([{ text: "at " }, { text: "src/a.test.ts:9:5", file: "src/a.test.ts", line: 9 }, { text: " here" }]);
+    expect(linkPieces("at src/a.test.ts:9:5 here")).toEqual([{ text: "at " }, { text: "src/a.test.ts:9:5", file: "src/a.test.ts", line: 9, col: 5 }, { text: " here" }]);
   });
   test("the keys: ⌃⇧R / ⌃⇧D on the Mac, Ctrl+Shift+F10 / F9 elsewhere; nothing with ⌘ or ⌥", () => {
     const k = (o: object) => ({ key: "", code: "", ctrlKey: true, shiftKey: true, metaKey: false, altKey: false, ...o });

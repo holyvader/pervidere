@@ -28,6 +28,19 @@ await page.addInitScript((file) => {
   localStorage.setItem("rae.scanMerge", "false");
   if (!localStorage.getItem("rae.lastSnapshot")) localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
+// a finished "e2e-out" run with a file link in its output, so the Scripts output's link menu and Clear show
+await page.route(/\/api\/scripts\?/, async (route) => {
+  const res = await route.fetch();
+  const data = await res.json();
+  if (data.scripts) {
+    data.scripts["e2e-out"] = "echo out";
+    data.runs = [{ id: "e2e-run", dir: data.dir, script: "e2e-out", command: "echo out", status: "exited", exitCode: 0, startedAt: Date.now() - 2000, endedAt: Date.now(), url: null }, ...(data.runs ?? [])];
+  }
+  await route.fulfill({ response: res, json: data });
+});
+await page.route(/\/api\/scripts\/log\?id=e2e-run/, (route) =>
+  route.fulfill({ contentType: "application/x-ndjson", body: `${JSON.stringify({ type: "out", seq: 0, stream: "stderr", text: "Error: boom\n    at Page (src/app/page.tsx:3:5)\n" })}\n` }),
+);
 await page.goto(url);
 await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
 await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
@@ -101,6 +114,16 @@ if (await page.locator(".rae-bpanel__tab").count()) {
   if (await page.locator(".rae-scripts__row").count()) {
     await expectMenu("script row", page.locator(".rae-scripts__row"), [/Run|Install|Stop/, "Copy command", "Open package.json"]);
     await expectMenu("script output", page.locator(".rae-scripts__log"), ["Copy all output", "Select all"]);
+    // a run's output: a file link has Open at line; Clear output (last) empties it
+    await page.locator(".rae-scripts__row", { hasText: "e2e-out" }).locator("button").first().click();
+    await page.locator(".rae-scripts__log .rae-runlog__link").first().waitFor({ timeout: 5000 }).catch(() => {});
+    await expectMenu("script output link", page.locator(".rae-scripts__log .rae-runlog__link"), ["Open at line", "Copy path:line", "Copy all output", "Clear output"]);
+    await expectMenu("script row with a run", page.locator(".rae-scripts__row", { hasText: "e2e-out" }), ["Show output", "Copy command", "Clear output", "Dismiss this run"]);
+    await page.locator(".rae-scripts__row", { hasText: "e2e-out" }).click({ button: "right" });
+    await menu.getByText("Clear output").click();
+    await page.waitForTimeout(200);
+    if ((await page.locator(".rae-scripts__log").innerText()).includes("boom")) fail("Clear output left the output");
+    else ok("Clear output empties the script output");
   } else fail("scripts list didn't load");
 } else fail("bottom panel didn't open");
 // Settings, a dialog: a theme tile's menu renders inside it; selected text gets Copy (the dialog's fallback)

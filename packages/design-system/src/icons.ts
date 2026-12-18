@@ -157,6 +157,8 @@ export {
   Monitor as IconMonitor,
   Smartphone as IconPhone,
   Tablet as IconTablet,
+  Scaling as IconResponsive,
+  RotateCw as IconRotate,
   Cookie as IconCookie,
   Clock3 as IconQueued,
 } from "lucide-react";

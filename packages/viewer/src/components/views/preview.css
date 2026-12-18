@@ -101,5 +101,29 @@ button.rae-crumbs__param:focus-visible { outline: 2px solid var(--sel); outline-
 .rae-addr-edit__foot { display: flex; gap: 8px; align-items: center; }
 /* the frame's stage: the pane, or a device's viewport centred in it */
 .rae-preview__stage { flex: 1; min-height: 0; display: flex; overflow: auto; }
-.rae-preview__stage[data-size="phone"], .rae-preview__stage[data-size="tablet"] { justify-content: center; align-items: flex-start; padding: 16px; background: var(--chakra-colors-bg-subtle); }
-.rae-preview__stage[data-size="phone"] .rae-preview__frame, .rae-preview__stage[data-size="tablet"] .rae-preview__frame { border-radius: 10px; box-shadow: 0 0 0 1px var(--chakra-colors-border-emphasized); }
+.rae-preview__device { flex: 1; min-width: 0; min-height: 0; display: flex; position: relative; }
+.rae-preview__stage[data-size="phone"], .rae-preview__stage[data-size="responsive"] { align-items: flex-start; overflow: auto; padding: 16px 20px 22px; background: var(--chakra-colors-bg-subtle); }
+.rae-preview__stage[data-size="phone"] .rae-preview__device, .rae-preview__stage[data-size="responsive"] .rae-preview__device { flex: none; margin: 0 auto; } /* auto margins centre it, and keep its left edge reachable when it is wider than the pane */
+.rae-preview__stage[data-size="phone"] .rae-preview__frame, .rae-preview__stage[data-size="responsive"] .rae-preview__frame { border-radius: 10px; box-shadow: 0 0 0 1px var(--chakra-colors-border-emphasized); }
+.rae-preview__stage[data-size="responsive"] .rae-preview__frame { border-radius: 4px; }
+/* responsive: the frame's drag handles (right, bottom, corner), a grip in each */
+.rae-resize { position: absolute; z-index: 2; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.rae-resize::after { content: ""; border-radius: 3px; background: var(--chakra-colors-border-emphasized); transition: background-color var(--rae-dur-hover, 100ms) ease; }
+.rae-resize:hover::after { background: var(--chakra-colors-fg-muted); }
+.rae-resize--x { top: 0; bottom: 0; right: -15px; width: 12px; cursor: ew-resize; }
+.rae-resize--x::after { width: 4px; height: 36px; }
+.rae-resize--y { left: 0; right: 0; bottom: -15px; height: 12px; cursor: ns-resize; }
+.rae-resize--y::after { width: 36px; height: 4px; }
+.rae-resize--xy { right: -15px; bottom: -15px; width: 12px; height: 12px; cursor: nwse-resize; }
+.rae-resize--xy::after { width: 6px; height: 6px; border-radius: 1px; }
+.rae-resize__cover { position: fixed; inset: 0; z-index: 1000; }
+/* the phone picker and responsive W × H, beside the size switch */
+.rae-addr__device { all: unset; box-sizing: border-box; overflow: hidden; display: inline-flex; align-items: center; gap: 6px; height: 24px; min-width: 96px; max-width: 280px; flex-shrink: 1; padding: 0 5px 0 8px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; cursor: pointer; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg); white-space: nowrap; }
+.rae-addr__device:hover { background: var(--chakra-colors-bg-muted); }
+.rae-addr__device:focus-visible, .rae-addr__num:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.rae-addr__device svg { flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.rae-addr__device .rae-addr__dims { flex-shrink: 0; }
+.rae-addr__zoom { flex-shrink: 0; padding: 1px 5px; border-radius: 4px; background: var(--chakra-colors-bg-muted); font: calc(11px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
+.rae-addr__device-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rae-addr__resp { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font: calc(11px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); }
+.rae-addr__num { all: unset; box-sizing: border-box; width: 48px; height: 22px; padding: 0 4px; text-align: center; border: 1px solid var(--chakra-colors-border); border-radius: 4px; background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); font: inherit; }

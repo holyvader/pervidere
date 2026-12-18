@@ -1,13 +1,13 @@
-import { ActionIconButton, Button, FormField, Input, Popover, SegmentedControl } from "@rae/design-system";
-import { IconCheck, IconHistory, IconMonitor, IconMore, IconPhone, IconPlay, IconPlus, IconRoute, IconTablet, IconTag, IconTrash } from "@rae/design-system/icons";
+import { ActionIconButton, Button, FormField, Input, Popover } from "@rae/design-system";
+import { IconCheck, IconHistory, IconMore, IconPlay, IconPlus, IconRoute, IconTag, IconTrash } from "@rae/design-system/icons";
 import type { Snapshot } from "@rae/schema";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { type AddressMenuContext, addressChipMenu, addressFieldMenu, moreMenu, sizeEntries, suggestionMenu } from "../menus/previewAddressMenu.tsx";
+import { type AddressMenuContext, addressChipMenu, addressFieldMenu, type FrameMenuContext, moreMenu, suggestionMenu } from "../menus/previewAddressMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { copyText } from "../menus/elementMenu.tsx";
+import { FrameSizeControls } from "./PreviewFrameSize.tsx";
 import {
   displayParts,
-  type FrameSize,
   nameFor,
   nextTag,
   originOfUrl,
@@ -45,8 +45,10 @@ export interface AddressBarProps {
   candidates: string[];
   recent: RecentPage[];
   setRecent: (r: RecentPage[]) => void;
-  size: FrameSize;
-  setSize: (s: FrameSize) => void;
+  /** The frame's size: fit, a phone, responsive (PreviewFrameSize.tsx). */
+  frame: Omit<FrameMenuContext, "copy">;
+  /** The frame drawn smaller to fit the pane (1: actual size). */
+  scale?: number;
   /** The frame's size in CSS px (shown beside the switch). */
   dims?: { width: number; height: number };
   /** Go: another origin (typed, a dev server; `address` when it's a named one) and/or a path. */
@@ -97,12 +99,11 @@ export function PreviewAddressBar(p: AddressBarProps) {
     address,
     addresses,
     connected: state === "connected",
-    size: p.size,
+    ...p.frame,
     reload: p.reload,
     hardReload: p.hardReload,
     edit: startEdit,
     clear: p.clear,
-    setSize: p.setSize,
     pick: (a) => p.onGo({ origin: originOfUrl(a.url), address: a }),
     editAddress: openEditor,
     duplicate: (a) => p.setAddresses(saveAddress(addresses, { ...a, id: newId(), tag: nextTag(addresses) })),
@@ -241,23 +242,7 @@ export function PreviewAddressBar(p: AddressBarProps) {
           </div>
         )}
       </div>
-      <SegmentedControl
-        label="Frame size"
-        compact
-        value={p.size}
-        onValueChange={(v) => p.setSize(v as FrameSize)}
-        onSegmentContextMenu={(_v, e) => openMenu(e, () => sizeEntries(ctx), "Size")}
-        options={[
-          { value: "fit", label: "", icon: <IconMonitor size={13} />, title: "Fit the pane" },
-          { value: "phone", label: "", icon: <IconPhone size={13} />, title: "Phone (390 × 844)" },
-          { value: "tablet", label: "", icon: <IconTablet size={13} />, title: "Tablet (768 × 1024)" },
-        ]}
-      />
-      {p.dims && (
-        <span className="rae-addr__dims" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => sizeEntries(ctx), "Size")}>
-          {Math.round(p.dims.width)} × {Math.round(p.dims.height)}
-        </span>
-      )}
+      <FrameSizeControls frame={ctx} dims={p.dims} scale={p.scale} />
       <ActionIconButton
         label="More: hard reload, clear cookies and storage, frame size, copy address"
         icon={<IconMore />}

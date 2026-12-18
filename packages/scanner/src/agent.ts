@@ -3,7 +3,7 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { AGENT_MODES, type AgentEvent, type AgentMode, type AgentStatus, type AgentTodo, type Snapshot } from "@rae/schema";
+import { AGENT_MODES, type AgentEvent, type AgentLimit, type AgentMode, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@rae/schema";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
@@ -656,9 +656,86 @@ export function toEvents(dir: string, m: SDKMessage): AgentEvent[] {
   }
   if (m.type === "result") {
     const text = m.subtype === "success" ? m.result : m.errors.join("\n") || m.subtype;
-    return [{ type: "result", ok: m.subtype === "success" && !m.is_error, text, sessionId: m.session_id, turns: m.num_turns, costUsd: m.total_cost_usd, ms: m.duration_ms }];
+    const tokens = tokensOf(m.usage);
+    return [{ type: "result", ok: m.subtype === "success" && !m.is_error, text, sessionId: m.session_id, turns: m.num_turns, costUsd: m.total_cost_usd, ms: m.duration_ms, ...(tokens ? { tokens } : {}) }];
+  }
+  if (m.type === "rate_limit_event") {
+    const row = limitFromNotice(m.rate_limit_info);
+    return row ? [{ type: "limits", rows: [row], complete: false }] : [];
   }
   return [];
+}
+
+/** A result's `usage` (the main loop's, this turn) as token counts; none when it says nothing. */
+export function tokensOf(u: unknown): AgentTokens | undefined {
+  const o = (u && typeof u === "object" ? u : {}) as Record<string, unknown>;
+  const n = (k: string) => (typeof o[k] === "number" && Number.isFinite(o[k]) ? (o[k] as number) : 0);
+  const t = { input: n("input_tokens"), output: n("output_tokens"), cacheRead: n("cache_read_input_tokens"), cacheWrite: n("cache_creation_input_tokens") };
+  return t.input + t.output + t.cacheRead + t.cacheWrite > 0 ? t : undefined;
+}
+
+/** Rate-limit notice types as the usage endpoint's meters (so the two merge), with how to say them. */
+const NOTICE_KINDS: Record<string, { kind: string; label: string; group: string }> = {
+  five_hour: { kind: "session", label: "Session", group: "session" },
+  seven_day: { kind: "weekly_all", label: "Week · all models", group: "weekly" },
+  seven_day_opus: { kind: "weekly_opus", label: "Week · Opus", group: "weekly" },
+  seven_day_sonnet: { kind: "weekly_sonnet", label: "Week · Sonnet", group: "weekly" },
+  seven_day_overage_included: { kind: "weekly_overage", label: "Week · with extra usage", group: "weekly" },
+  overage: { kind: "overage", label: "Extra usage", group: "other" },
+};
+const clampPct = (p: number) => Math.max(0, Math.min(100, p));
+
+/** A rate-limit notice's meter (only one that says how much is used: `utilization`, a 0–1 share). */
+export function limitFromNotice(info: { rateLimitType?: string; utilization?: number; resetsAt?: number; status?: string } | undefined): AgentLimit | undefined {
+  if (!info?.rateLimitType || typeof info.utilization !== "number" || !Number.isFinite(info.utilization)) return undefined;
+  const k = NOTICE_KINDS[info.rateLimitType] ?? { kind: info.rateLimitType, label: info.rateLimitType.replace(/_/g, " "), group: "other" };
+  const pct = info.utilization <= 1 ? info.utilization * 100 : info.utilization;
+  return {
+    ...k,
+    percent: clampPct(Math.round(pct)),
+    ...(info.resetsAt ? { resetsAt: new Date(info.resetsAt * 1000).toISOString() } : {}),
+    ...(info.status === "rejected" ? { severity: "critical" } : info.status === "allowed_warning" ? { severity: "warning" } : {}),
+  };
+}
+
+/** The usage endpoint's rows (`/usage`'s data) as meters; undefined when the plan has none (API key, Bedrock…). */
+export function limitsFromUsage(r: unknown): AgentLimit[] | undefined {
+  const rows = (r as { rate_limits?: { limits?: unknown } } | undefined)?.rate_limits?.limits;
+  if (!Array.isArray(rows)) return undefined;
+  return rows.flatMap((x): AgentLimit[] => {
+    const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    if (typeof o.kind !== "string" || typeof o.percent !== "number") return [];
+    const scope = o.scope as { model?: { display_name?: string } | null; surface?: { display_name?: string } | null } | null | undefined;
+    const scoped = scope?.model?.display_name ?? scope?.surface?.display_name;
+    const label = o.kind === "session" ? "Session" : o.kind === "weekly_all" ? "Week · all models" : scoped ? `Week · ${scoped}` : o.kind.replace(/_/g, " ");
+    return [
+      {
+        kind: scoped ? `${o.kind}:${scoped}` : o.kind,
+        label,
+        group: typeof o.group === "string" ? o.group : "other",
+        percent: clampPct(Math.round(o.percent)),
+        ...(typeof o.resets_at === "string" ? { resetsAt: o.resets_at } : {}),
+        ...(typeof o.severity === "string" ? { severity: o.severity } : {}),
+        ...(o.is_active === true ? { active: true } : {}),
+      },
+    ];
+  });
+}
+
+/** The plan's usage meters from Claude Code (`/usage`'s data), within 3 s; none on failure or without a plan. */
+async function planLimits(q: unknown, log: (line: string) => void): Promise<AgentLimit[] | undefined> {
+  const ask = (q as { usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?: (o: { skipBehaviors: boolean }) => Promise<unknown> }).usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET;
+  if (typeof ask !== "function") return undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const r = await Promise.race([ask.call(q, { skipBehaviors: true }), new Promise<undefined>((res) => (timer = setTimeout(res, 3000, undefined)))]);
+    return limitsFromUsage(r);
+  } catch (e) {
+    log(`agent: plan limits unavailable: ${(e as Error).message}`);
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface AgentRunOptions {
@@ -885,7 +962,13 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   let resulted = false;
   try {
     const query = opts.query ?? (fake ? fakeQuery : sdkQuery);
-    for await (const m of query({ prompt: req.prompt, options })) {
+    const q = query({ prompt: req.prompt, options });
+    for await (const m of q) {
+      // the plan's meters once the turn has its answer (an experimental control request: never holds the turn)
+      if (m.type === "result") {
+        const rows = await planLimits(q, log);
+        if (rows?.length) emit({ type: "limits", rows, complete: true });
+      }
       for (const e of toEvents(dir, m)) {
         if (e.type === "text") lastText = e.text;
         if (e.type === "result") {

@@ -5,7 +5,7 @@ import type { Snapshot } from "@rae/schema";
  * project's named addresses (a tenant each: PL, CZ, dev…) as a chip at its start, each optionally
  * connecting somewhere else than its name (`connect`: localhost:3000 asked as itkpl.ca.local, no
  * /etc/hosts entry needed), the pages of the app as suggestions, recent addresses, and the frame's
- * size (fit the pane, phone, tablet). Pure parts here (unit tested in test/previewAddress.test.ts);
+ * size (fit the pane, a phone from the list, responsive). Pure parts here (unit tested in test/previewAddress.test.ts);
  * the bar is components/views/PreviewAddressBar.tsx.
  */
 
@@ -30,12 +30,88 @@ export interface RecentPage {
 
 export const RECENT_MAX = 8;
 
-/** The frame's size: fit the pane, or a device's viewport (CSS px). */
-export type FrameSize = "fit" | "phone" | "tablet";
-export const FRAME_SIZES: Record<Exclude<FrameSize, "fit">, { width: number; height: number; label: string }> = {
-  phone: { width: 390, height: 844, label: "Phone" },
-  tablet: { width: 768, height: 1024, label: "Tablet" },
-};
+/**
+ * The frame's size (Bart 2026-12-18): fit the pane, a phone picked from the list (its CSS viewport,
+ * upright or turned), or responsive: any width × height, dragged by the frame's edges or typed.
+ */
+export type FrameSize = "fit" | "phone" | "responsive";
+
+/** A phone's CSS viewport (what `innerWidth` / `innerHeight` report in a full-screen browser, upright). */
+export interface Phone {
+  id: string;
+  name: string;
+  brand: "Apple" | "Google" | "Samsung" | "Other";
+  width: number;
+  height: number;
+  /** Device pixel ratio (shown only: the frame can't change the page's). */
+  dpr: number;
+}
+
+/** Popular phones, newest first in each brand (viewports from screensizechecker.com / yesviz.com, 2026-12). */
+export const PHONES: Phone[] = [
+  { id: "iphone-17-pro-max", name: "iPhone 17 Pro Max / 16 Pro Max", brand: "Apple", width: 440, height: 956, dpr: 3 },
+  { id: "iphone-17-pro", name: "iPhone 17 / 17 Pro / 16 Pro", brand: "Apple", width: 402, height: 874, dpr: 3 },
+  { id: "iphone-air", name: "iPhone Air", brand: "Apple", width: 420, height: 912, dpr: 3 },
+  { id: "iphone-16-plus", name: "iPhone 16 Plus / 15 Pro Max", brand: "Apple", width: 430, height: 932, dpr: 3 },
+  { id: "iphone-16", name: "iPhone 16 / 15 / 15 Pro", brand: "Apple", width: 393, height: 852, dpr: 3 },
+  { id: "iphone-16e", name: "iPhone 16e / 14 / 13", brand: "Apple", width: 390, height: 844, dpr: 3 },
+  { id: "iphone-13-mini", name: "iPhone 13 mini", brand: "Apple", width: 375, height: 812, dpr: 3 },
+  { id: "iphone-se", name: "iPhone SE", brand: "Apple", width: 375, height: 667, dpr: 2 },
+  { id: "pixel-10-pro-xl", name: "Pixel 10 Pro XL / 9 Pro XL", brand: "Google", width: 414, height: 921, dpr: 3.25 },
+  { id: "pixel-10-pro", name: "Pixel 10 Pro / 9 Pro", brand: "Google", width: 410, height: 914, dpr: 3.125 },
+  { id: "pixel-10", name: "Pixel 10 / 9", brand: "Google", width: 412, height: 923, dpr: 2.625 },
+  { id: "pixel-8", name: "Pixel 8 / 7", brand: "Google", width: 412, height: 915, dpr: 2.625 },
+  { id: "galaxy-s25-ultra", name: "Galaxy S25 Ultra / S25+", brand: "Samsung", width: 412, height: 891, dpr: 3.5 },
+  { id: "galaxy-s25", name: "Galaxy S25 / S24", brand: "Samsung", width: 360, height: 780, dpr: 3 },
+  { id: "galaxy-z-flip6", name: "Galaxy Z Flip6", brand: "Samsung", width: 393, height: 960, dpr: 2.75 },
+  { id: "galaxy-z-fold6-cover", name: "Galaxy Z Fold6 (closed)", brand: "Samsung", width: 323, height: 792, dpr: 3 },
+  { id: "galaxy-z-fold6", name: "Galaxy Z Fold6 (open)", brand: "Samsung", width: 619, height: 720, dpr: 3 },
+  { id: "xiaomi-15-pro", name: "Xiaomi 15 Pro", brand: "Other", width: 412, height: 914, dpr: 3.5 },
+  { id: "oppo-find-x8-pro", name: "OPPO Find X8 Pro", brand: "Other", width: 395, height: 869, dpr: 3.2 },
+];
+export const DEFAULT_PHONE = "iphone-16";
+
+/** The phone with this id, else the default one. */
+export function phoneById(id: string | undefined): Phone {
+  return PHONES.find((p) => p.id === id) ?? PHONES.find((p) => p.id === DEFAULT_PHONE)!;
+}
+
+/** The phones by brand, in the list's order. */
+export function phonesByBrand(): [Phone["brand"], Phone[]][] {
+  const out = new Map<Phone["brand"], Phone[]>();
+  for (const p of PHONES) out.set(p.brand, [...(out.get(p.brand) ?? []), p]);
+  return [...out];
+}
+
+/** A size kept by an older version: its "tablet" is responsive now, anything unknown fits the pane. */
+export function normalizeFrameSize(v: unknown): FrameSize {
+  return v === "phone" || v === "responsive" ? v : v === "tablet" ? "responsive" : "fit";
+}
+
+/** Responsive mode's smallest and largest frame (CSS px). */
+export const RESPONSIVE_MIN = 200;
+export const RESPONSIVE_MAX = 4000;
+export const RESPONSIVE_DEFAULT = { width: 768, height: 1024 };
+
+/** A typed or dragged responsive size, rounded and kept within bounds. */
+export function clampSize(s: { width: number; height: number }): { width: number; height: number } {
+  const c = (n: number) => (Number.isFinite(n) ? Math.min(RESPONSIVE_MAX, Math.max(RESPONSIVE_MIN, Math.round(n))) : RESPONSIVE_MIN);
+  return { width: c(s.width), height: c(s.height) };
+}
+
+/** How much a device's frame is drawn down to fit the pane's width (1 when it fits; never under a quarter). */
+export function frameScaleFor(device: { width: number }, room: { width: number }): number {
+  if (room.width <= 0 || device.width <= room.width) return 1;
+  return Math.max(0.25, Math.floor((room.width / device.width) * 100) / 100);
+}
+
+/** The frame's viewport in CSS px, or undefined when it fits the pane. */
+export function frameViewport(f: { size: FrameSize; phone?: string; landscape?: boolean; responsive?: { width: number; height: number } }): { width: number; height: number } | undefined {
+  if (f.size === "fit") return undefined;
+  if (f.size === "responsive") return clampSize(f.responsive ?? RESPONSIVE_DEFAULT);
+  const p = phoneById(f.phone);
+  return f.landscape ? { width: p.height, height: p.width } : { width: p.width, height: p.height };
+}
 
 /** `http://Host:3000/` → `http://host:3000`; undefined when it isn't an http(s) origin. */
 export function originOfUrl(u: string): string | undefined {

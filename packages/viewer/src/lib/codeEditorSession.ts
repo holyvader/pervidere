@@ -35,6 +35,7 @@ import { language } from "./codeHighlight.ts";
 import { onLanguagesChange } from "./pluginLanguages.ts";
 import { formatOnSave, formatWithProject } from "./formatter.ts";
 import { useExplorer } from "../store.ts";
+import { formatWarnings } from "./warnings.ts";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -137,11 +138,8 @@ export async function reformatCurrent(onSave = false): Promise<boolean> {
   const text = doc.toString();
   const r = await formatWithProject(f.root, f.file, text);
   if (!onSave) c.view.focus();
-  if (r.lintError && !onSave) useExplorer.getState().notify(r.lintError);
-  if (r.text === undefined) {
-    if (!onSave || r.name) useExplorer.getState().notify(r.name ? `${r.name} couldn't format ${f.file.split("/").pop()}: ${r.error}` : `${r.error}`);
-    return false;
-  }
+  formatWarnings(f.root, f.file, r, onSave);
+  if (r.text === undefined) return false;
   if (r.text === text || session.current?.view !== c.view || !c.view.state.doc.eq(doc)) return r.text === text;
   c.view.dispatch({ changes: minimalChange(text, r.text), annotations: [Transaction.userEvent.of("input.format")] });
   return true;

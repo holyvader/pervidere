@@ -31,7 +31,8 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `quit` to the sidecar's stdin and kills it 400 ms later (a closed stdin also makes it stop its
   scripts). The page gets **nothing from Electron**: no preload, `contextIsolation` + `sandbox`, the
   window stays on the sidecar (127.0.0.1) and the loading page, only http(s) links open in the browser.
-  `will-navigate` pins the main frame only, so plugin code must never run in a document, only in the
+  `will-navigate` and `will-redirect` pin the main frame only (`will-redirect` also fires for frames, and
+  its preventDefault cancels the frame's load: the live preview's redirects must go through), so plugin code must never run in a document, only in the
   worker inside the plugin's sandboxed iframe (viewer lib/pluginHost.ts).
 - Plugin network (`/api/plugins/fetch`, scanner/src/pluginNet.ts) resolves once, blocks private /
   loopback / link-local / mapped addresses, pins the checked address for the socket (the name stays

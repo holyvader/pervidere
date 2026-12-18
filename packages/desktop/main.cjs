@@ -185,8 +185,10 @@ function createWindow() {
   win.webContents.on("will-navigate", (e, url) => {
     if (!isOwnPage(url)) e.preventDefault();
   });
-  win.webContents.on("will-redirect", (e, url) => {
-    if (!isOwnPage(url)) e.preventDefault();
+  // will-redirect also fires for frames (the live preview's redirects, e.g. a login redirect), and
+  // preventDefault cancels the frame's whole load: pin the main frame only, as will-navigate does
+  win.webContents.on("will-redirect", (e) => {
+    if (e.isMainFrame && !isOwnPage(e.url)) e.preventDefault();
   });
   void win.loadFile(loadingPage);
   start(win);

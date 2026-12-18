@@ -6,11 +6,15 @@ import { syncStorage } from "./lib/storage.ts";
 import { applyStoredEditorThemes } from "./lib/editorThemes.ts";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary.tsx";
 import { watchUncaughtErrors } from "./lib/uncaughtErrors.ts";
+import { pinShell } from "./lib/pinShell.ts";
 
 // Safari's engine (the desktop app's web view): flagged so the canvas can skip hover animations,
 // which make it rasterise a card as a layer at 1× — blurry under the diagram's zoom until it ends.
 const ua = navigator.userAgent;
 if (/AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) document.documentElement.dataset.webkit = "";
+
+// the window itself never scrolls (lib/pinShell.ts)
+pinShell();
 
 // The desktop app's stored settings and diagrams first (they live on its server): everything else
 // is loaded after, because the store reads its settings from localStorage as it loads.

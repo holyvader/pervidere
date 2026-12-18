@@ -37,7 +37,8 @@ const palette = (h: number, solid: [string, string], contrast: [string, string])
 
 const config = defineConfig({
   globalCss: {
-    "html, body, #root": { height: "100%", margin: 0 },
+    // the window never scrolls: panels scroll inside themselves (the viewer's lib/pinShell.ts undoes scrolls by code)
+    "html, body, #root": { height: "100%", margin: 0, overflow: "hidden", overscrollBehavior: "none" },
     // motion.ts: the durations as variables, 0ms under reduced motion
     ":root": { ...motionVars, _motionReduce: motionVarsReduced },
     html: { colorScheme: "light" },

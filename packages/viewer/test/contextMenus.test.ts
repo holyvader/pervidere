@@ -12,7 +12,7 @@ import type { AgentItem } from "../src/lib/agent.ts";
 import { currentGraph, useLoopEditor } from "../src/lib/loopEditor.ts";
 import { newLoop } from "../src/lib/loopGraph.ts";
 import { useExplorer } from "../src/store.ts";
-import { type AddressMenuContext, addressChipMenu, addressFieldMenu, moreMenu, sizeEntries, suggestionMenu } from "../src/components/menus/previewAddressMenu.tsx";
+import { type AddressMenuContext, addressChipMenu, addressFieldMenu, moreMenu, phonePickerMenu, responsiveMenu, sizeEntries, suggestionMenu } from "../src/components/menus/previewAddressMenu.tsx";
 
 /* CLAUDE.md's standing rule: every UI surface has a right-click menu. These check what each new one holds. */
 
@@ -247,6 +247,13 @@ describe("Live preview address bar menus", () => {
     addresses: [PL, CZ],
     connected: true,
     size: "fit",
+    phone: "iphone-16",
+    setPhone: (id) => calls.push(`phone:${id}`),
+    landscape: false,
+    rotate: () => calls.push("rotate"),
+    responsive: { width: 768, height: 1024 },
+    setResponsive: (r) => calls.push(`resp:${r.width}x${r.height}`),
+    fillPane: () => calls.push("fill"),
     reload: () => calls.push("reload"),
     hardReload: () => calls.push("hard"),
     edit: () => calls.push("edit"),
@@ -287,14 +294,48 @@ describe("Live preview address bar menus", () => {
     expect(calls).toEqual(["pick:cz", "remove:cz"]);
   });
 
-  test("sizes tick the current one; ⋯ holds reload, clear, sizes, the address, copy", () => {
+  test("sizes: fit · phone ▸ · responsive · turn, the current one ticked; ⋯ holds reload, clear, sizes, the address, copy", () => {
     calls.length = 0;
-    const sizes = sizeEntries({ size: "phone", setSize: (x) => calls.push(x) });
-    expect(labels(sizes)).toEqual(["Fit the pane", "Phone (390 × 844)", "Tablet (768 × 1024)"]);
-    expect(sizes.map((e) => (e.type === "item" ? !!e.hint : false))).toEqual([false, true, false]);
-    item(sizes, "size-tablet")!.onSelect();
-    expect(calls).toEqual(["tablet"]);
-    expect(labels(moreMenu(ctx()))).toEqual(["Hard reload", "Clear cookies and storage", "|", "Fit the pane", "Phone (390 × 844)", "Tablet (768 × 1024)", "|", "Edit “PL”…", "|", "Copy address"]);
+    const sizes = sizeEntries(ctx({ size: "phone" }));
+    expect(labels(sizes)).toEqual(["Fit the pane", "Phone: iPhone 16 / 15 / 15 Pro", "Responsive (768 × 1024)", "Turn to landscape"]);
+    expect(sizes.map((e) => (e.type === "item" || e.type === "submenu" ? !!e.hint : false))).toEqual([false, true, false, false]);
+    // the phones by brand, the picked one ticked, its viewport as the hint
+    const phones = sub(sizes, "size-phone");
+    expect(labels(phones).filter((l) => l.startsWith("#"))).toEqual(["#Apple", "#Google", "#Samsung", "#Other"]);
+    const picked = item(phones, "phone-iphone-16")!;
+    expect([!!picked.icon, picked.hint]).toEqual([true, "393 × 852"]);
+    item(phones, "phone-galaxy-s25")!.onSelect();
+    item(sizes, "size-responsive")!.onSelect();
+    item(sizes, "rotate")!.onSelect();
+    expect(calls).toEqual(["phone:galaxy-s25", "size:responsive", "rotate"]);
+    // fit: nothing to turn; landscape: the hints turn too
+    expect(item(sizeEntries(ctx()), "rotate")?.disabled).toBe(true);
+    expect(item(sub(sizeEntries(ctx({ size: "phone", landscape: true })), "size-phone"), "phone-iphone-16")?.hint).toBe("852 × 393");
+    expect(labels(moreMenu(ctx()))).toEqual(["Hard reload", "Clear cookies and storage", "|", "Fit the pane", "Phone", "Responsive (768 × 1024)", "Turn to landscape", "|", "Edit “PL”…", "|", "Copy address"]);
+  });
+
+  test("the phone picker: phones · turn · copy the size", () => {
+    calls.length = 0;
+    const es = phonePickerMenu(ctx({ size: "phone" }));
+    expect(labels(es).slice(0, 2)).toEqual(["#Apple", "iPhone 17 Pro Max / 16 Pro Max"]);
+    expect(labels(es).slice(-3)).toEqual(["Turn to landscape", "|", "Copy size"]);
+    item(es, "copy-size")!.onSelect();
+    item(es, "rotate")!.onSelect();
+    expect(calls).toEqual(["copy:393 × 852", "rotate"]);
+  });
+
+  test("responsive: widths · fill, swap, phone · copy · back to fit", () => {
+    calls.length = 0;
+    const es = responsiveMenu(ctx({ size: "responsive" }));
+    expect(labels(es)).toEqual(["Small phone", "Phone", "Tablet", "Small laptop", "Laptop", "Desktop", "|", "Fill the pane", "Swap width and height", "Phone", "|", "Copy size", "|", "Fit the pane"]);
+    expect(item(es, "width-768")?.icon).toBeTruthy();
+    item(es, "width-375")!.onSelect();
+    item(es, "fill")!.onSelect();
+    item(es, "copy-size")!.onSelect();
+    item(es, "fit")!.onSelect();
+    expect(calls).toEqual(["resp:375x1024", "fill", "copy:768 × 1024", "size:fit"]);
+    // the pane's size unknown: no fill
+    expect(item(responsiveMenu(ctx({ size: "responsive", fillPane: undefined })), "fill")).toBeUndefined();
   });
 
   test("a suggestion row: go · copy · remove from recent (recent only)", () => {

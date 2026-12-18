@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Snapshot } from "@rae/schema";
-import { addRecent, addressFor, displayParts, nameFor, nextTag, pageSuggestions, parseAddressInput, pathOfPattern, type PreviewAddress, RECENT_MAX, saveAddress } from "../src/lib/previewAddress.ts";
+import { addRecent, addressFor, displayParts, nameFor, nextTag, pageSuggestions, parseAddressInput, pathOfPattern, type PreviewAddress, RECENT_MAX, saveAddress, PHONES, phoneById, frameViewport, normalizeFrameSize, clampSize, RESPONSIVE_MIN, DEFAULT_PHONE, frameScaleFor } from "../src/lib/previewAddress.ts";
 
 const PL: PreviewAddress = { id: "pl", name: "PL", url: "http://itkpl.ca.local:3000", tag: 1 };
 const CZ: PreviewAddress = { id: "cz", name: "CZ", url: "http://itkcz.ca.local:3000", connect: "http://localhost:3000", tag: 2 };
@@ -87,5 +87,29 @@ describe("suggestions", () => {
     ]);
     for (let i = 0; i < 20; i++) r = addRecent(r, `http://a/x${i}`, i);
     expect(r.length).toBe(RECENT_MAX);
+  });
+});
+
+describe("frame size", () => {
+  test("an older version's tablet is responsive now; anything unknown fits", () => {
+    expect(["phone", "responsive", "tablet", "fit", "x", undefined].map(normalizeFrameSize)).toEqual(["phone", "responsive", "responsive", "fit", "fit", "fit"]);
+  });
+  test("phones: unique ids, upright sizes, an unknown id gives the default", () => {
+    expect(new Set(PHONES.map((p) => p.id)).size).toBe(PHONES.length);
+    expect(PHONES.filter((p) => !p.id.includes("fold6")).every((p) => p.height > p.width)).toBe(true);
+    expect(phoneById("nope").id).toBe(DEFAULT_PHONE);
+  });
+  test("the viewport: none when fitting, the phone (turned), responsive within bounds", () => {
+    expect(frameViewport({ size: "fit" })).toBeUndefined();
+    expect(frameViewport({ size: "phone", phone: "iphone-16" })).toEqual({ width: 393, height: 852 });
+    expect(frameViewport({ size: "phone", phone: "iphone-16", landscape: true })).toEqual({ width: 852, height: 393 });
+    expect(frameViewport({ size: "responsive", responsive: { width: 50, height: 600.4 } })).toEqual({ width: RESPONSIVE_MIN, height: 600 });
+    expect(clampSize({ width: NaN, height: 99999 })).toEqual({ width: RESPONSIVE_MIN, height: 4000 });
+  });
+  test("a device wider than the pane is drawn smaller, never under a quarter", () => {
+    expect(frameScaleFor({ width: 393 }, { width: 600 })).toBe(1);
+    expect(frameScaleFor({ width: 891 }, { width: 584 })).toBe(0.65);
+    expect(frameScaleFor({ width: 4000 }, { width: 100 })).toBe(0.25);
+    expect(frameScaleFor({ width: 800 }, { width: 0 })).toBe(1);
   });
 });

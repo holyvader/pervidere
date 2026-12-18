@@ -144,7 +144,8 @@ export function SegmentedControl({
     >
       {options.map((o) => {
         const on = o.value === value;
-        const named = !compact || on || !o.icon;
+        // an icon alone (compact, or no label at all) sits in the middle: no empty label beside it
+        const named = (!compact || on || !o.icon) && o.label !== "" && o.label != null;
         const button = (
           <chakra.button
             key={o.value}
@@ -159,8 +160,9 @@ export function SegmentedControl({
             onContextMenu={onSegmentContextMenu ? (e) => onSegmentContextMenu(o.value, e) : undefined}
             display="inline-flex"
             alignItems="center"
+            justifyContent="center"
             gap="6px"
-            px={on ? "9px" : "7px"}
+            px={on && named ? "9px" : "7px"}
             rounded="5px"
             lineHeight="1"
             fontSize={textPx(12)}

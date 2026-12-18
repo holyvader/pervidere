@@ -39,7 +39,7 @@ await page.route(/\/api\/scripts\?/, async (route) => {
   await route.fulfill({ response: res, json: data });
 });
 await page.route(/\/api\/scripts\/log\?id=e2e-run/, (route) =>
-  route.fulfill({ contentType: "application/x-ndjson", body: `${JSON.stringify({ type: "out", seq: 0, stream: "stderr", text: "Error: boom\n    at Page (src/app/page.tsx:3:5)\n" })}\n` }),
+  route.fulfill({ contentType: "application/x-ndjson", body: `${JSON.stringify({ type: "out", seq: 0, stream: "stderr", text: '{"level":"error","message":"boom in json","tenant":{"id":"t1"}}\nError: boom\n    at Page (src/app/page.tsx:3:5)\n' })}\n` }),
 );
 await page.goto(url);
 await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
@@ -48,10 +48,10 @@ await page.waitForTimeout(1500);
 
 const menu = page.locator("[role=menu]").last();
 /** Right-clicks `target` and checks the menu that opens holds `items` (by their text). */
-async function expectMenu(what: string, target: Locator, items: (string | RegExp)[], opts: { inDialog?: boolean } = {}) {
+async function expectMenu(what: string, target: Locator, items: (string | RegExp)[], opts: { inDialog?: boolean; position?: { x: number; y: number } } = {}) {
   if (await menu.isVisible()) await page.keyboard.press("Escape");
   try {
-    await target.first().click({ button: "right", timeout: 5000 });
+    await target.first().click({ button: "right", timeout: 5000, ...(opts.position ? { position: opts.position } : {}) });
   } catch {
     return fail(`${what}: not on screen`);
   }
@@ -113,17 +113,40 @@ if (await page.locator(".rae-bpanel__tab").count()) {
   await page.locator(".rae-scripts__row").first().waitFor({ timeout: 8000 }).catch(() => {});
   if (await page.locator(".rae-scripts__row").count()) {
     await expectMenu("script row", page.locator(".rae-scripts__row"), [/Run|Install|Stop/, "Copy command", "Open package.json"]);
-    await expectMenu("script output", page.locator(".rae-scripts__log"), ["Copy all output", "Select all"]);
-    // a run's output: a file link has Open at line; Clear output (last) empties it
+    // a run's output as events (design A): a link opens in Code, an event has its own menu, Raw shows the text
     await page.locator(".rae-scripts__row", { hasText: "e2e-out" }).locator("button").first().click();
-    await page.locator(".rae-scripts__log .rae-runlog__link").first().waitFor({ timeout: 5000 }).catch(() => {});
-    await expectMenu("script output link", page.locator(".rae-scripts__log .rae-runlog__link"), ["Open at line", "Copy path:line", "Copy all output", "Clear output"]);
+    await page.locator(".rae-log .rae-log__ev").first().waitFor({ timeout: 5000 }).catch(() => {});
+    await expectMenu("script output event", page.locator(".rae-log__ev--json .rae-log__head"), ["Expand", "Hide lines like this", "Copy", "Show in Raw", "Ask Claude about this error", "Clear output"]);
+    await expectMenu("script output field chip", page.locator(".rae-log__ev--json .rae-log__rowfield"), ["Filter by tenant.id = t1"]);
+    await page.locator(".rae-log__ev--error .rae-log__head").first().click();
+    await expectMenu("script output link", page.locator(".rae-log .rae-runlog__link"), ["Open at line", "Copy path:line", "Open first app frame", "Clear output"]);
+    const logBox = await page.locator(".rae-log").boundingBox();
+    await expectMenu("script output, empty area", page.locator(".rae-log"), ["Copy all output", "Select all", "Clear output"], { position: { x: 40, y: Math.max(10, (logBox?.height ?? 40) - 8) } });
+    await page.locator(".rae-logbar__toggle", { hasText: "Raw" }).click();
+    await expectMenu("script output, raw", page.locator(".rae-scripts__log"), ["Copy all output", "Clear output"]);
+    await page.locator(".rae-logbar__toggle", { hasText: "Raw" }).click();
     await expectMenu("script row with a run", page.locator(".rae-scripts__row", { hasText: "e2e-out" }), ["Show output", "Copy command", "Clear output", "Dismiss this run"]);
     await page.locator(".rae-scripts__row", { hasText: "e2e-out" }).click({ button: "right" });
     await menu.getByText("Clear output").click();
     await page.waitForTimeout(200);
-    if ((await page.locator(".rae-scripts__log").innerText()).includes("boom")) fail("Clear output left the output");
+    if ((await page.locator(".rae-scripts").innerText()).includes("boom")) fail("Clear output left the output");
     else ok("Clear output empties the script output");
+    // the Debug console: %c styles, a parsed stack's link has Open at line
+    await page.locator(".rae-bpanel__tab", { hasText: "Debug" }).click();
+    await page.evaluate(async () => {
+      const path = "/src/lib/debugger.ts";
+      const m = (await import(/* @vite-ignore */ path)) as { useDebugger: { setState: (s: unknown) => void } };
+      const S = (v: string) => ({ t: "string" as const, v });
+      m.useDebugger.setState({ console: [
+        { seq: 9001, level: "log", args: [S("%cSTOP!"), S("color:red;font-size:48px")], time: 1 },
+        { seq: 9002, level: "error", args: [S("Error: boom\n    at Page (src/app/page.tsx:3:5)\n    at Other (src/app/b.tsx:1:1)")], time: 2 },
+      ] });
+    });
+    await page.locator(".rae-dbg__parsed .rae-log__head").first().click().catch(() => {});
+    const big = await page.locator(".rae-dbg__fmt .rae-dbg__str", { hasText: "STOP!" }).evaluate((el) => getComputedStyle(el).fontSize).catch(() => "");
+    if (big === "32px") ok("Debug console applies %c styles");
+    else fail(`Debug console %c: font-size ${big || "not found"}`);
+    await expectMenu("debug console link", page.locator(".rae-dbg__log .rae-runlog__link"), ["Open at line", "Copy path:line", "Copy console", "Clear console"]);
   } else fail("scripts list didn't load");
 } else fail("bottom panel didn't open");
 // Settings, a dialog: a theme tile's menu renders inside it; selected text gets Copy (the dialog's fallback)

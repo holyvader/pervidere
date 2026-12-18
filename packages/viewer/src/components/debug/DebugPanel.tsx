@@ -1,4 +1,7 @@
 import type { DebugConsoleEntry, DebugFrame, DebugStatus, LiveValue } from "@rae/schema";
+import { consoleFormat, plainConsoleText } from "../../lib/consoleFormat.ts";
+import { parseLog } from "../../lib/logParse.ts";
+import { LinkText, LogEventRow } from "../output/LogEvents.tsx";
 import { ActionIconButton, SegmentedControl, Select } from "@rae/design-system";
 import { IconChevronDown, IconChevronRight, IconClear, IconClose, IconDebug, IconLogpoint, IconServer, IconPause, IconResume, IconStepInto, IconStepOut, IconStepOver, IconTests } from "@rae/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -24,7 +27,7 @@ import {
   shortSite,
   useDebugger,
 } from "../../lib/debugger.ts";
-import { useScripts } from "../../lib/scripts.ts";
+import { scriptLinkFile, useScripts } from "../../lib/scripts.ts";
 import { useTests } from "../../lib/tests.ts";
 import { debugRunMenu, showRunInTests } from "../tests/testsMenu.tsx";
 import { debugRunLine } from "../../lib/testsView.ts";
@@ -458,6 +461,64 @@ function Breakpoints() {
   );
 }
 
+/** A `path:line` link in a console message (LinkText, a parsed stack), or undefined. */
+function consoleLinkAt(target: EventTarget): { file: string; line: number; col?: number } | undefined {
+  const link = (target as HTMLElement).closest<HTMLElement>("[data-log-file]");
+  return link ? { file: link.dataset.logFile!, line: Number(link.dataset.logLine), ...(link.dataset.logCol ? { col: Number(link.dataset.logCol) } : {}) } : undefined;
+}
+
+/** Opens a console link in Code: a path inside the project (relative ones are from its root). */
+function openConsoleLink(at: { file: string; line: number; col?: number }) {
+  const root = useExplorer.getState().snapshot?.rootDir;
+  const rel = scriptLinkFile(at.file, root, root);
+  if (!rel) return useExplorer.getState().notify(`${at.file} is outside the project: the Code view opens the project's own files`);
+  const st = useExplorer.getState();
+  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  openCode({ file: rel, line: at.line, ...(at.col ? { col: at.col } : {}) });
+}
+
+/**
+ * A console message's arguments: the format string read (`%c` styles, `%s` `%d` `%o`…), links in
+ * its text; a message that is one structured log line, a stack or a request (a server's JSON
+ * logger, an error's stack) drawn as an output event that opens in place.
+ */
+function ConsoleArgs({ args }: { args: LiveValue[] }) {
+  const [open, setOpen] = useState(false);
+  const segs = consoleFormat(args);
+  const plain = plainConsoleText(segs);
+  const parsed = plain !== undefined && plain.length < 200_000 ? parseLog(plain, { group: true }).filter((x) => x.kind !== "text" || x.raw.trim()) : undefined;
+  if (parsed && parsed.length === 1 && parsed[0]!.kind !== "text") {
+    return (
+      <span className="rae-dbg__args rae-dbg__parsed">
+        <LogEventRow e={parsed[0]!} ekey="0" open={open} onToggle={() => setOpen(!open)} root={useExplorer.getState().snapshot?.rootDir} />
+      </span>
+    );
+  }
+  return (
+    <span className="rae-dbg__args">
+      <span className="rae-dbg__fmt">
+        {segs.map((sg, i) =>
+          "text" in sg ? (
+            <span key={i} className="rae-dbg__str" style={sg.style}>
+              <LinkText text={sg.text} />
+            </span>
+          ) : sg.value.t === "string" ? (
+            <span key={i} className="rae-dbg__str">
+              {sg.value.v}
+            </span>
+          ) : sg.value.t === "more" && sg.value.ref ? (
+            <span key={i} className="rae-live__tree rae-dbg__inline">
+              <ValueRow inst={0} path={{ section: "", keys: [] }} label="" value={sg.value} depth={0} load={loadRef} />
+            </span>
+          ) : (
+            <ValueText key={i} value={sg.value} />
+          ),
+        )}
+      </span>
+    </span>
+  );
+}
+
 /** Rows the console draws (the latest); the rest are kept, counted. */
 const SHOWN_MAX = 300;
 
@@ -501,10 +562,21 @@ function Console() {
       <ol
         className="rae-dbg__log"
         aria-label="Console"
+        onClick={(e) => {
+          const at = consoleLinkAt(e.target);
+          if (at && !window.getSelection()?.toString()) openConsoleLink(at);
+        }}
         onContextMenu={(e) => {
           const li = (e.target as HTMLElement).closest<HTMLElement>(".rae-dbg__entry");
+          const at = consoleLinkAt(e.target);
           openMenu(e, () =>
             groups(
+              at
+                ? [
+                    { type: "item", value: "open-at", label: "Open at line", onSelect: () => openConsoleLink(at) },
+                    { type: "item", value: "copy-line", label: "Copy path:line", onSelect: () => copyText(`${at.file}:${at.line}`, "path and line") },
+                  ]
+                : [],
               selectionGroup(selectedTextAt(e.target)),
               li ? [{ type: "item", value: "copy-entry", label: "Copy message", onSelect: () => copyText((li.textContent ?? "").trim(), "the message") }] : [],
               [
@@ -534,21 +606,7 @@ function Console() {
               </span>
             )}
             {LEVEL_LABEL[e.level] && <span className="rae-dbg__sr">{LEVEL_LABEL[e.level]}: </span>}
-            <span className="rae-dbg__args">
-              {e.args.map((a, i) =>
-                a.t === "string" ? (
-                  <span key={i} className="rae-dbg__str">
-                    {a.v}
-                  </span>
-                ) : a.t === "more" && a.ref ? (
-                  <span key={i} className="rae-live__tree rae-dbg__inline">
-                    <ValueRow inst={0} path={{ section: "", keys: [] }} label="" value={a} depth={0} load={loadRef} />
-                  </span>
-                ) : (
-                  <ValueText key={i} value={a} />
-                ),
-              )}
-            </span>
+            <ConsoleArgs args={e.args} />
             {e.at && (
               <button type="button" className="rae-dbg__at" onClick={() => openCode({ file: e.at!.file, line: e.at!.line })} title={`${e.at.file}:${e.at.line}`}>
                 {shortSite(e.at.file, e.at.line)}

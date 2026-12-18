@@ -346,10 +346,10 @@ export function sideBySide(expected: string, actual: string): { e?: string; a?: 
 /**
  * Path:line pieces of a run's output (A19 links): plain text and links, in order. A folder may hold
  * Next's `[param]` and `(group)` names (not as the path's first character, so a stack frame's `(` stays
- * outside); `file://` and `webpack-internal:///(rsc)/` in front are left out of the path.
+ * outside); never from the middle of a word or URL (`localhost:3000/_next/…` isn't a path); `file://` and `webpack-internal:///(rsc)/` in front are left out of the path.
  */
 export const LINK_RE =
-  /(?:file:\/\/|webpack-internal:\/\/\/(?:\([\w-]+\)\/)?)?((?:\.{0,2}\/)?[\w@.\-[][\w@.\-[\]()]*(?:\/[\w@.\-[\]()]+)*\.(?:[cm]?[jt]sx?|mdx?|css|scss|json|vue|svelte|astro)):(\d+)(?::(\d+))?/g;
+  /(?<![\w:/.@-])(?:file:\/\/|webpack-internal:\/\/\/(?:\([\w-]+\)\/)?)?((?:\.{0,2}\/)?[\w@.\-[][\w@.\-[\]()]*(?:\/[\w@.\-[\]()]+)*\.(?:[cm]?[jt]sx?|mdx?|css|scss|json|vue|svelte|astro)):(\d+)(?::(\d+))?/g;
 export function linkPieces(text: string): ({ text: string } | { text: string; file: string; line: number; col?: number })[] {
   const out: ({ text: string } | { text: string; file: string; line: number; col?: number })[] = [];
   let at = 0;

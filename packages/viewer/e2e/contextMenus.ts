@@ -231,6 +231,16 @@ try {
   fail("live preview: ⋯ opened no menu");
 }
 
+// the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown
+await page.keyboard.press("Escape");
+await page.evaluate(() => (window as any).__raeWarn({ key: "format:e2e", title: "Prettier couldn't format payments.json", detail: "error: Expected \")\"", file: "app/page.tsx", source: "Prettier" }));
+await expectMenu("status bar: warnings chip", page.locator(".rae-status__warnings"), ["Show warnings", "Copy all warnings", "Clear all warnings"]);
+await page.locator(".rae-status__warnings").click().catch(() => fail("status bar: warnings chip not on screen"));
+await page.locator(".rae-warnings__row").first().waitFor({ timeout: 3000 }).catch(() => fail("status bar: warnings dropdown didn't open"));
+if (!(await page.locator(".rae-warnings__detail").first().innerText().catch(() => "")).includes("Expected")) fail("status bar: warning row lacks its details");
+await expectMenu("status bar: warning row", page.locator(".rae-warnings__row"), ["Open page.tsx", "Copy", "Ask Claude about this warning", "Dismiss"]);
+await page.keyboard.press("Escape");
+
 // the window never scrolls (lib/pinShell.ts): a scroll by code on the page, #root or the shell is undone
 await page.keyboard.press("Escape");
 const slid = await page.evaluate(async () => {

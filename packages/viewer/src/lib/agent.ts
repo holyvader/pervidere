@@ -1,4 +1,4 @@
-import type { AgentConversationRecord, AgentEvent, AgentHistory, AgentMode, AgentStatus, AgentTodo, ForkLane } from "@rae/schema";
+import type { AgentConversationRecord, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@rae/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { fetchSnapshot, readNdjson } from "./api.ts";
@@ -224,7 +224,7 @@ export type AgentItem =
   | { kind: "file"; path: string }
   | { kind: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; state: "waiting" | "allowed" | "denied" }
   /** A turn ended: finished (`ok`), failed (`text` says why) or stopped. */
-  | { kind: "end"; ok: boolean; stopped?: boolean; text?: string; costUsd?: number; ms?: number; plan?: boolean }
+  | { kind: "end"; ok: boolean; stopped?: boolean; text?: string; costUsd?: number; ms?: number; plan?: boolean; tokens?: AgentTokens }
   | { kind: "error"; text: string }
   /** A finished plan (plan mode): Implement / Revise on the latest one. */
   | { kind: "plan"; id: string; text: string }
@@ -333,7 +333,7 @@ const planned = (items: readonly AgentItem[]) => {
   return false;
 };
 /** The end of a turn that showed a plan: ready, never an error. */
-const planEnd = (c: Conversation, e?: { costUsd?: number; ms?: number }): Conversation => ({ ...c, draft: "", items: [...c.items, { kind: "end", ok: true, plan: true, ...(e?.costUsd ? { costUsd: e.costUsd } : {}), ...(e?.ms !== undefined ? { ms: e.ms } : {}) }] });
+const planEnd = (c: Conversation, e?: { costUsd?: number; ms?: number; tokens?: AgentTokens }): Conversation => ({ ...c, draft: "", items: [...c.items, { kind: "end", ok: true, plan: true, ...(e?.costUsd ? { costUsd: e.costUsd } : {}), ...(e?.ms !== undefined ? { ms: e.ms } : {}), ...(e?.tokens ? { tokens: e.tokens } : {}) }] });
 
 /** A conversation after one event (pure: the store and the tests use it). */
 export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
@@ -369,7 +369,7 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
     case "result":
       if (planned(c.items)) return c.items.at(-1)?.kind === "end" ? c : planEnd(c, e);
       // a finished turn's text is already in the conversation; a failed one says why
-      return { ...c, draft: "", items: [...c.items, { kind: "end", ok: e.ok, ...(e.ok ? {} : { text: e.text }), costUsd: e.costUsd, ms: e.ms }] };
+      return { ...c, draft: "", items: [...c.items, { kind: "end", ok: e.ok, ...(e.ok ? {} : { text: e.text }), costUsd: e.costUsd, ms: e.ms, ...(e.tokens ? { tokens: e.tokens } : {}) }] };
     case "cancelled":
       if (planned(c.items)) return c.items.at(-1)?.kind === "end" ? c : planEnd(c);
       return { ...c, draft: "", items: [...c.items, { kind: "end", ok: false, stopped: true }] };
@@ -380,6 +380,8 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
       return { ...c, draft: "", items: [...(c.draft ? [...c.items, { kind: "text" as const, text: c.draft }] : c.items), { kind: "plan", id: e.id, text: e.text }] };
     case "todos":
       return { ...c, todos: e.items };
+    case "limits":
+      return c; // the plan's, not the conversation's (noteLimits)
     case "done":
       return c.draft ? { ...c, draft: "", items: [...c.items, { kind: "text", text: c.draft }] } : c;
   }
@@ -413,6 +415,24 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
 export function toggleClaude() {
   const a = useAgent.getState();
   a.setOpen(!(a.open && useExplorer.getState().detailsOpen));
+}
+
+const LIMITS_KEY = "rae.claudeLimits";
+/** The plan's usage meters as last reported (any thread's turn), with when. */
+export interface PlanLimits {
+  rows: AgentLimit[];
+  at: number;
+}
+/**
+ * Keeps the plan's meters: a full list (after a turn) replaces them, a rate-limit notice (during one)
+ * updates its meter. Kept in localStorage, so the ring shows the last known state after a reload.
+ */
+export function noteLimits(rows: AgentLimit[], complete: boolean) {
+  const prev = useAgent.getState().limits?.rows ?? [];
+  const next = complete ? rows : [...prev.filter((p) => !rows.some((r) => r.kind === p.kind)), ...rows];
+  const limits = { rows: next, at: Date.now() };
+  writeSetting(LIMITS_KEY, limits);
+  useAgent.setState({ limits });
 }
 
 const OPEN_KEY = "rae.agentOpen";
@@ -501,6 +521,8 @@ export interface AgentState extends Conversation {
   project?: string;
   /** A turn is running. */
   running: boolean;
+  /** The claude.ai plan's usage meters, last reported (none with an API key). */
+  limits?: PlanLimits;
   setOpen: (open: boolean) => void;
   checkStatus: (refresh?: boolean) => Promise<void>;
   /** Sends a message about the open project: a new session, or the same one continued (`over`: one turn's mode, agent, session). */
@@ -617,6 +639,7 @@ export const useAgent = create<AgentState>((set, get) => ({
   revising: false,
   open: readSetting(OPEN_KEY, false),
   running: false,
+  limits: readSetting<PlanLimits | undefined>(LIMITS_KEY, undefined),
   refs: [],
   focusToken: 0,
   discarding: false,
@@ -763,6 +786,7 @@ export const useAgent = create<AgentState>((set, get) => ({
         },
         (e) => {
           if (e.type === "refresh" && follow) void followRefresh(e);
+          if (e.type === "limits") noteLimits(e.rows, e.complete);
           if (e.type === "text") lastText = e.text;
           if (e.type === "result") outcome = { ok: e.ok, stopped: false, ...(e.sessionId ? { sessionId: e.sessionId } : {}) };
           if (e.type === "cancelled") outcome = { ok: false, stopped: true };

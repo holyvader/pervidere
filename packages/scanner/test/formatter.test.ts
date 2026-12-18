@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { forgetFormatters, formatterFor, formatText } from "../src/formatter.ts";
+import { forgetFormatters, formatterFor, formatText, launchOf } from "../src/formatter.ts";
 
 const dirs: string[] = [];
 /** A git repository with these files (its root is where looking up stops). */
@@ -77,6 +77,29 @@ describe("the project's formatter", () => {
     expect((await formatText(none, join(none, "src/a.ts"), "x")).error).toContain("No formatter");
     const missing = project({ "biome.json": "{}", "a.ts": "" });
     expect((await formatText(missing, join(missing, "a.ts"), "x")).error).toContain("not installed");
+  });
+
+  test("a pnpm / npm shell shim runs the script it execs, with this runtime (not parsed as JS)", async () => {
+    // pnpm's node_modules/.bin/prettier, as Bart's project had it (Bun read it as JS: "Expected ')'")
+    const SHIM = `#!/bin/sh
+basedir=$(dirname "$(echo "$0" | sed -e 's,\\\\,/,g')")
+case \`uname\` in
+    *CYGWIN*) basedir=\`cygpath -w "$basedir"\`;;
+esac
+if [ -x "$basedir/node" ]; then
+  exec "$basedir/node"  "$basedir/../prettier/bin/prettier.cjs" "$@"
+else
+  exec node  "$basedir/../prettier/bin/prettier.cjs" "$@"
+fi
+`;
+    const dir = project({ ".prettierrc": "{}", "node_modules/.bin/prettier": SHIM, "node_modules/prettier/bin/prettier.cjs": FAKE, "src/a.json": "" });
+    chmodSync(join(dir, "node_modules/.bin/prettier"), 0o755);
+    const bin = join(dir, "node_modules/.bin/prettier");
+    expect(launchOf(bin, ["--x"])).toEqual([process.execPath, [join(dir, "node_modules/prettier/bin/prettier.cjs"), "--x"]]);
+    expect(await formatText(dir, join(dir, "src/a.json"), '{"a":1}')).toEqual({ text: '{"A":1}', formatter: "prettier" });
+    // a shim whose script isn't there: run by sh, as written
+    writeFileSync(bin, "#!/bin/sh\nexec true\n");
+    expect(launchOf(bin, [])).toEqual(["/bin/sh", [bin]]);
   });
 
   test("Biome runs its check (lint fixes + imports), not only format", async () => {

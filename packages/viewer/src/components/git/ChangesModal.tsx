@@ -25,7 +25,7 @@ import { compareElementMenu, type CompareFilter, type CompareMenuContext, compar
 import { CompareFileList, CompareHeader } from "./CompareRunsParts.tsx";
 import { CoverageCompare } from "./CoverageCompare.tsx";
 import type { CoverageSummary } from "@rae/schema/coverage";
-import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, type ListedFile, listedFiles, projectFiles, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts } from "../../lib/allChanges.ts";
+import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, type ListedFile, listedFiles, projectFiles, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts, hangGone, oldSpot, type OldSpot, placeByOld } from "../../lib/allChanges.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
 import { displayName } from "../../lib/displayName.ts";
@@ -111,6 +111,8 @@ export interface RemovedHere extends RemovedDeclaration {
   usedIn: string[];
   /** Changed files that rendered it (`<Name`) before the change (its own file included). */
   renderedIn: string[];
+  /** Where each of those files had it (by path): the trees put it back there, not at the end. */
+  spots: Record<string, OldSpot>;
 }
 
 /** A removed component in the render tree, under what rendered it: `gone|<path>|<name>`. */
@@ -187,7 +189,25 @@ function useAllChanges(src: ChangesSource) {
       if (l.after !== undefined) now.set(p, l.after);
     }
     const m = new Map<string, RemovedHere[]>();
-    for (const [p, l] of lines) if (l.removed?.length) m.set(p, l.removed.map((r) => ({ ...r, path: p, usedIn: wasUsedIn(r.name, p, before, now), renderedIn: wasRenderedIn(r.name, before, now) })));
+    for (const [p, l] of lines)
+      if (l.removed?.length)
+        m.set(
+          p,
+          l.removed.map((r) => {
+            const usedIn = wasUsedIn(r.name, p, before, now);
+            const renderedIn = wasRenderedIn(r.name, before, now);
+            const spots: Record<string, OldSpot> = {};
+            for (const path of renderedIn) {
+              const spot = oldSpot(before.get(path)!, r.name, "render");
+              if (spot && (spot.host !== r.name || path !== p)) spots[path] = spot;
+            }
+            for (const path of usedIn) {
+              const spot = spots[path] ? undefined : oldSpot(before.get(path)!, r.name, "use");
+              if (spot) spots[path] = spot;
+            }
+            return { ...r, path: p, usedIn, renderedIn, spots };
+          }),
+        );
     return m;
   }, [lines]);
   /** Every changed element (and changed file's node) → added / changed. */
@@ -500,8 +520,11 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     const m = new Map<string, RemovedHere[]>();
     for (const r of removedAll) {
       for (const path of r.renderedIn) {
+        // the component the old text rendered it in, when it's still there; else the file's changed ones
+        const spot = r.spots[path];
+        const own = spot?.host ? Object.values(snapshot.nodes).find((n) => n.filePath === path && n.name === spot.host && n.kind === "component" && !isFileLikeNode(n)) : undefined;
         const changed = (byFile?.get(path) ?? []).filter((e) => e.node.kind === "component").map((e) => e.node.id);
-        const hosts = changed.length ? changed : Object.values(snapshot.nodes).filter((n) => n.filePath === path && n.kind === "component").map((n) => n.id);
+        const hosts = own ? [own.id] : changed.length ? changed : Object.values(snapshot.nodes).filter((n) => n.filePath === path && n.kind === "component").map((n) => n.id);
         for (const h of hosts) {
           const at = m.get(h) ?? [];
           const same = at.findIndex((x) => x.name === r.name);
@@ -1482,11 +1505,20 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
   const cmp = useCompareMarks();
   const ghostById = useMemo(() => new Map([...ghosts.values()].flat().map((r) => [ghostId(r), r])), [ghosts]);
   const { trees, loose, placed } = useMemo(() => {
+    // what a branch's element is written as (`<Card>`): matched against the old text's tags
+    const nameOf = (k: StackNode) => k.tag ?? (ghostById.get(k.id)?.name || snapshot.nodes[k.id]?.name);
     // removed components hang under what rendered them, and are kept by the cut like a change
     const withGhosts = (n: StackNode): StackNode => {
       const gone = ghosts.get(n.id);
       const kids = n.kids.map(withGhosts);
-      return gone?.length ? { ...n, kids: [...kids, ...gone.map((r) => ({ id: ghostId(r), via: "renders" as const, kids: [], leaves: 1 }))] } : kids.some((k, i) => k !== n.kids[i]) ? { ...n, kids } : n;
+      let out = kids.some((k, i) => k !== n.kids[i]) ? { ...n, kids } : n;
+      // each where the host's old text rendered it (inside the element it was in), else last
+      for (const r of gone ?? []) {
+        const ghost: StackNode = { id: ghostId(r), via: "renders", kids: [], leaves: 1 };
+        const spot = Object.entries(r.spots).find(([path, sp]) => sp.host === snapshot.nodes[n.id]?.name && snapshot.nodes[n.id]?.filePath === path)?.[1];
+        out = spot ? hangGone(out, ghost, spot, nameOf) : { ...out, kids: [...out.kids, ghost] };
+      }
+      return out;
     };
     const keep = new Set([...ids, ...ghostById.keys()]);
     const forest = renderForest(snapshot, index, filter.libraries);
@@ -1652,6 +1684,8 @@ function DeltaBadge({ m }: { m: DeltaMark }) {
 /* ---------------------------------------------------------------- Call tree */
 
 const CALL_OPEN_DEPTH = 2;
+/** A removed call in a caller's calls, where the old text had it. */
+type GoneRow = { kind: "gone"; r: RemovedHere };
 
 /** Who renders a component (elements, not files), and how many components it renders. */
 function rendersOf(snapshot: Snapshot, index: GraphIndex, id: string): { by: string[]; renders: string[] } {
@@ -1673,6 +1707,19 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         .sort((a, b) => a.filePath.localeCompare(b.filePath) || (a.loc?.line ?? 0) - (b.loc?.line ?? 0)),
     [snapshot, ids],
   );
+  // each removed one under the root whose old text called or rendered it (the declaration it was in)
+  const goneFrom = useMemo(() => {
+    const m = new Map<string, { r: RemovedHere; spot: OldSpot }[]>();
+    for (const r of removed) {
+      for (const [path, spot] of Object.entries(r.spots)) {
+        const host = spot.host && roots.find((n) => n.filePath === path && n.name === spot.host);
+        if (!host || host.name === r.name) continue;
+        m.set(host.id, [...(m.get(host.id) ?? []), { r, spot }]);
+      }
+    }
+    return m;
+  }, [removed, roots]);
+  const placedGone = useMemo(() => new Set([...goneFrom.values()].flat().map((g) => ghostId(g.r))), [goneFrom]);
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const flip = (k: string) => setToggled((c) => (c.has(k) ? new Set([...c].filter((x) => x !== k)) : new Set([...c, k])));
   const isOpen = (key: string, depth: number) => (depth < CALL_OPEN_DEPTH) !== toggled.has(key);
@@ -1730,8 +1777,38 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
     const Icon = KIND_META[n.kind].icon;
     return <Icon size={14} className="rae-calls__icon" data-kind={n.kind} aria-label={KIND_META[n.kind].label} />;
   };
-  const walk = (r: CallRow, key: string, depth: number) => {
+  // a removed one where its caller's old text had it: struck through, a click shows its diff
+  const goneRow = (r: RemovedHere, key: string, depth: number) => {
+    rows.push(
+      <div
+        key={key}
+        role="treeitem"
+        aria-level={depth + 1}
+        tabIndex={0}
+        className="rae-rtree__row rae-calls__row"
+        data-change="removed"
+        data-m-gone={goneKey(r)}
+        data-opens=""
+        style={{ paddingLeft: 8 + depth * 18 } as CSSProperties}
+        title={`${r.name} · removed from ${r.path} (was line ${r.line}): click to see its diff`}
+        onClick={() => onOpenRemoved(r)}
+        onKeyDown={(e) => e.key === "Enter" && onOpenRemoved(r)}
+      >
+        {guides(depth)}
+        <Chevron branch={false} open={false} onFlip={() => undefined} />
+        <span className="rae-calls__name rae-allch__removed-name">{r.kind === "component" ? `<${r.name} />` : r.kind === "hook" || r.kind === "function" ? `${r.name}()` : r.name}</span>
+        <span className="rae-stack__change" data-change="removed" title="removed">
+          D
+        </span>
+        <span className="rae-calls__dim">{baseName(r.path)}</span>
+      </div>,
+    );
+  };
+  const walk = (r: CallRow | GoneRow, key: string, depth: number) => {
     switch (r.kind) {
+      case "gone":
+        goneRow(r.r, key, depth);
+        return;
       case "el": {
         const n = snapshot.nodes[r.id];
         const change = changes.get(r.id);
@@ -1827,6 +1904,14 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
   roots.forEach((n, i) => {
     const key = `r${i}`;
     const tree = callTree(snapshot, index, n.id);
+    // what the change removed from it: calls among its calls, components among what it renders, each where the old text had it
+    const lost = goneFrom.get(n.id) ?? [];
+    let callRows: (CallRow | GoneRow)[] = tree.rows;
+    let rendered: (string | RemovedHere)[] = n.kind === "component" ? rendersOf(snapshot, index, n.id).renders : [];
+    for (const { r, spot } of lost) {
+      if (r.kind === "component") rendered = placeByOld(rendered, r, spot.at, (x) => spot.tags.get(typeof x === "string" ? (snapshot.nodes[x]?.name ?? "") : x.name));
+      else callRows = placeByOld(callRows, { kind: "gone", r }, spot.at, (x) => (x.kind === "el" ? spot.calls.get(x.member ?? snapshot.nodes[x.id]?.name ?? "") : x.kind === "gone" ? spot.calls.get(x.r.name) : undefined));
+    }
     const callers = callersOf(snapshot, index, n.id);
     const rendering = n.kind === "component" ? rendersOf(snapshot, index, n.id) : undefined;
     const change = changes.get(n.id);
@@ -1835,7 +1920,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
       key,
       0,
       // nothing under it: no chevron
-      tree.rows.length > 0 || callers.length > 0 || !!rendering?.by.length || !!rendering?.renders.length,
+      callRows.length > 0 || callers.length > 0 || !!rendering?.by.length || rendered.length > 0,
       <>
         {kindIcon(n)}
         <span className="rae-calls__name" data-change={change}>
@@ -1845,13 +1930,14 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         {mark && <DeltaBadge m={mark} />}
         <span className="rae-calls__dim">
           {n.filePath} · calls {tree.rows.length} · called by {callers.length}
+          {lost.length > 0 && ` · removed ${lost.length}`}
           {rendering && ` · renders ${rendering.renders.length} · rendered by ${rendering.by.length}`}
         </span>
       </>,
       { change, title: n.filePath, id: n.id, mark },
     );
     if (!open) return;
-    tree.rows.forEach((r, j) => walk(r, `${key}.${j}`, 1));
+    callRows.forEach((r, j) => walk(r, `${key}.${j}`, 1));
     if (callers.length) {
       const ck = `${key}.callers`;
       const cOpen = row(ck, 1, true, <span className="rae-allch__dim">called by {callers.length}</span>);
@@ -1875,11 +1961,12 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           );
         });
     }
-    const list = (k: string, title: string, ids: string[]) => {
+    const list = (k: string, title: string, ids: (string | RemovedHere)[]) => {
       if (!ids.length) return;
       const lk = `${key}.${k}`;
       if (!row(lk, 1, true, <span className="rae-allch__dim">{title}</span>)) return;
       ids.forEach((c, j) => {
+        if (typeof c !== "string") return goneRow(c, `${lk}.${j}`, 2);
         const cn = snapshot.nodes[c];
         const cc = changes.get(c);
         row(
@@ -1899,7 +1986,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
       });
     };
     if (rendering) {
-      list("renders", `renders ${rendering.renders.length}`, rendering.renders);
+      list("renders", `renders ${rendering.renders.length}`, rendered);
       list("renderers", `rendered by ${rendering.by.length}`, rendering.by);
     }
   });
@@ -1909,7 +1996,8 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
       <div className="rae-rtree__list" role="tree" aria-label="Call trees">
         {rows}
       </div>
-      <RemovedList removed={removed} onOpen={onOpenRemoved} />
+      {/* what no root's old text called or rendered (its caller unchanged, or a file deleted with it) */}
+      <RemovedList removed={removed.filter((r) => !placedGone.has(ghostId(r)))} onOpen={onOpenRemoved} />
     </div>
   );
 }

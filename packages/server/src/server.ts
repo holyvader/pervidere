@@ -31,6 +31,7 @@ import { SCAN_VERSION } from "@rae/scanner/version";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "@rae/scanner/session-diff";
 import { projectChanges, revertFile, revertFiles, revertProject } from "@rae/scanner/revert";
 import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
+import { ATTACHMENT_HEADERS, attachmentFile } from "@rae/scanner/agent-attachments";
 import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
 import { libraryRequest } from "@rae/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
@@ -85,6 +86,7 @@ mkdirSync(snapshotsDir, { recursive: true });
 const storageFile = join(dirname(snapshotsDir), "viewer-storage.json");
 /** The Claude panel's conversations, per project, next to the snapshots folder. */
 const agentHistoryDir = join(dirname(snapshotsDir), "agent-history");
+const agentAttachmentsDir = join(dirname(snapshotsDir), "agent-attachments");
 // "Run this branch": throwaway clones of compared commits, in the app's data (scanner/src/branchRun.ts)
 const branchRunsDir = join(dirname(snapshotsDir), "branch-runs");
 // commits a comparison reads, exported (scanner/src/git.ts exportCommit): in the app's data too
@@ -767,6 +769,14 @@ async function api(req: Request, url: URL): Promise<Response> {
     return json(r.body, r.status);
   }
 
+  // an image or file sent with a message, shown again in the conversation (agentAttachments.ts)
+  if (path === "/api/agent/attachment") {
+    if (req.method !== "GET") return json({ error: "GET only" }, 405);
+    const f = attachmentFile(agentAttachmentsDir, url.searchParams.get("id") ?? "");
+    if (!f) return json({ error: "No such attachment" }, 404);
+    return new Response(Bun.file(f.path), { headers: { ...ATTACHMENT_HEADERS, "Content-Type": f.type } });
+  }
+
   // Claude Code on the open project (scanner/src/agent.ts): status, a session turn as NDJSON
   // AgentEvents, answers to its permission questions, stop. Same routes as the Vite plugin.
   if (path === "/api/agent") {
@@ -802,7 +812,7 @@ async function api(req: Request, url: URL): Promise<Response> {
           if (scanning) throw new Error("A project is opening: the diagram catches up after it");
           return refreshSnapshot(snapshotsDir, snapshot, { types, rootDir, onWarn: (m) => log(`warn: ${m}`) });
         };
-        void runAgent({ ...parsed, path: resolve(parsed.path) }, send, { signal: abort.signal, onLog: log, refresh, snapshotsDir, threads: threadsCtx }).finally(() => {
+        void runAgent({ ...parsed, path: resolve(parsed.path) }, send, { signal: abort.signal, onLog: log, refresh, snapshotsDir, threads: threadsCtx, attachmentsDir: agentAttachmentsDir }).finally(() => {
           try {
             controller?.close();
           } catch {

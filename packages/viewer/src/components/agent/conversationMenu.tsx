@@ -45,7 +45,7 @@ export function itemText(it: AgentItem): string | undefined {
 /** The whole conversation as Markdown: your messages quoted, Claude's as they are. */
 export function conversationText(items: AgentItem[]): string {
   return items
-    .map((it) => (it.kind === "user" ? `**You:** ${it.text}` : it.kind === "text" || it.kind === "plan" ? it.text : it.kind === "tool" ? `_${it.name}: ${it.summary}_` : undefined))
+    .map((it) => (it.kind === "user" ? `**You:** ${it.text}${it.files?.length ? `${it.text ? " " : ""}(attached: ${it.files.map((f) => f.name).join(", ")})` : ""}` : it.kind === "text" || it.kind === "plan" ? it.text : it.kind === "tool" ? `_${it.name}: ${it.summary}_` : undefined))
     .filter((x): x is string => !!x)
     .join("\n\n");
 }
@@ -138,7 +138,7 @@ export function queuedMenu(q: QueuedMessage): MenuEntry[] {
         label: "Edit (back to the message box)",
         icon: <IconEdit size={I} />,
         onSelect: () => {
-          const text = a.unqueue(q.id);
+          const text = a.unqueue(q.id, true);
           if (text) a.insertText(text);
         },
       },

@@ -1,0 +1,214 @@
+/**
+ * Images and other files dropped, pasted or picked in the Claude panel's message box.
+ *
+ * Each one comes with the message as base64 and is saved under `<data>/agent-attachments/<id>/<name>`,
+ * a folder the turn adds to Claude Code's working directories, so Claude can open it (Read) or copy it
+ * into the project. Images Claude can see (PNG, JPEG, GIF, WebP up to IMAGE_INLINE_MAX) and PDFs also go
+ * inline, as image / document blocks of the user message, the way Claude Code sends a pasted image.
+ * The app shows a sent attachment again through `GET /api/agent/attachment?id=` (`attachmentFile`).
+ */
+import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { extname, join } from "node:path";
+
+/** At most this many attachments with one message. */
+export const ATTACH_MAX = 10;
+/** One attachment's size (decoded). */
+export const ATTACH_FILE_MAX = 20 * 1024 * 1024;
+/** All of one message's attachments together (decoded). */
+export const ATTACH_TOTAL_MAX = 30 * 1024 * 1024;
+/** Images Claude sees inline (the API's image types). */
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
+/** An inline image's size: base64 of at most 5 MB, the API's limit (a bigger one is only saved). */
+export const IMAGE_INLINE_MAX = Math.floor((5 * 1024 * 1024 * 3) / 4);
+/** A PDF goes inline up to this size (the API's request limit is 32 MB). */
+export const PDF_INLINE_MAX = ATTACH_FILE_MAX;
+/** Saved attachments older than this are removed when the next ones are saved. */
+export const ATTACH_KEEP_MS = 30 * 24 * 3600 * 1000;
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const MIME = /^[\w.+-]+\/[\w.+-]+$/;
+
+export interface AgentAttachment {
+  /** A UUID the page made: the attachment's folder, and how the page shows it again. */
+  id: string;
+  name: string;
+  /** Its MIME type, as the page knew it ("" when it didn't). */
+  type: string;
+  /** Its bytes, base64. */
+  data: string;
+}
+
+export interface SavedAttachment {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  /** Absolute (real) path of the saved file. */
+  path: string;
+  /** How Claude gets it besides the path. */
+  inline?: "image" | "document";
+}
+
+/** A file name safe to write: no folders, no control characters, no leading dot, at most 120 characters. */
+export function safeName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? "";
+  // eslint-disable-next-line no-control-regex
+  let out = base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "_").replace(/^[.\s]+/, "").trim();
+  if (out.length > 120) {
+    const ext = extname(out).slice(0, 16);
+    out = out.slice(0, 120 - ext.length) + ext;
+  }
+  return out || "file";
+}
+
+const decodedSize = (b64: string) => Math.floor((b64.length * 3) / 4) - (b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0);
+
+/** Reads an /api/agent request's `attachments`: the list checked, or an error to send back (400 / 413). */
+export function parseAttachments(raw: unknown): AgentAttachment[] | { error: string; status?: number } {
+  if (!Array.isArray(raw)) return { error: "attachments must be a list" };
+  if (raw.length > ATTACH_MAX) return { error: `At most ${ATTACH_MAX} attachments with one message` };
+  const out: AgentAttachment[] = [];
+  const ids = new Set<string>();
+  let total = 0;
+  for (const a of raw) {
+    const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
+    if (typeof r.id !== "string" || !ID.test(r.id) || ids.has(r.id)) return { error: "each attachment needs its own id (a UUID)" };
+    if (typeof r.name !== "string" || !r.name.trim() || r.name.length > 500) return { error: "each attachment needs a name" };
+    if (r.type !== undefined && (typeof r.type !== "string" || (r.type !== "" && !MIME.test(r.type)))) return { error: "an attachment's type must be a MIME type" };
+    if (typeof r.data !== "string" || !B64.test(r.data) || r.data.length % 4 !== 0) return { error: "an attachment's data must be base64" };
+    const size = decodedSize(r.data);
+    if (size > ATTACH_FILE_MAX) return { error: `${r.name} is larger than ${ATTACH_FILE_MAX / 1024 / 1024} MB`, status: 413 };
+    total += size;
+    if (total > ATTACH_TOTAL_MAX) return { error: `The attachments are larger than ${ATTACH_TOTAL_MAX / 1024 / 1024} MB together`, status: 413 };
+    ids.add(r.id);
+    out.push({ id: r.id, name: r.name, type: (r.type as string | undefined) ?? "", data: r.data });
+  }
+  return out;
+}
+
+/** How an attachment reaches Claude besides its path. */
+export function inlineKind(type: string, size: number): SavedAttachment["inline"] {
+  if ((IMAGE_TYPES as readonly string[]).includes(type) && size <= IMAGE_INLINE_MAX) return "image";
+  if (type === "application/pdf" && size <= PDF_INLINE_MAX) return "document";
+  return undefined;
+}
+
+/** Removes saved attachments older than ATTACH_KEEP_MS (best effort). */
+export function sweepAttachments(root: string, now = Date.now()): void {
+  if (!existsSync(root)) return;
+  for (const d of readdirSync(root)) {
+    if (!ID.test(d)) continue;
+    try {
+      if (now - statSync(join(root, d)).mtimeMs > ATTACH_KEEP_MS) rmSync(join(root, d), { recursive: true, force: true });
+    } catch {
+      /* gone already */
+    }
+  }
+}
+
+/** Saves a message's attachments under `root` (each in its own folder). */
+export function saveAttachments(root: string, list: readonly AgentAttachment[]): SavedAttachment[] {
+  mkdirSync(root, { recursive: true });
+  sweepAttachments(root);
+  const real = realpathSync(root);
+  return list.map((a) => {
+    const dir = join(real, a.id);
+    mkdirSync(dir, { recursive: true });
+    const name = safeName(a.name);
+    const bytes = Buffer.from(a.data, "base64");
+    const path = join(dir, name);
+    writeFileSync(path, bytes);
+    const inline = inlineKind(a.type, bytes.length);
+    return { id: a.id, name, type: a.type, size: bytes.length, path, ...(inline ? { inline } : {}) };
+  });
+}
+
+const sizeText = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+/** The lines under the message that list the attachments (paths Claude can open or copy). */
+export function attachmentNote(saved: readonly SavedAttachment[]): string {
+  if (!saved.length) return "";
+  const lines = saved.map((s) => `- ${s.name} (${s.type || "unknown type"}, ${sizeText(s.size)}${s.inline === "image" ? ", shown above" : s.inline === "document" ? ", included above" : ""}): ${s.path}`);
+  return `\n\nThe user attached ${saved.length === 1 ? "this file" : "these files"} in React App Explorer (saved outside the project; read ${saved.length === 1 ? "it" : "them"} from there, or copy into the project if asked):\n${lines.join("\n")}`;
+}
+
+/** The prompt for the SDK: plain text, or one user message with the images / PDFs as blocks before the text. */
+export function promptWith(text: string, list: readonly AgentAttachment[], saved: readonly SavedAttachment[]): string | AsyncIterable<SDKUserMessage> {
+  const full = text + attachmentNote(saved);
+  const blocks: unknown[] = [];
+  saved.forEach((s, i) => {
+    const data = list[i]!.data;
+    if (s.inline === "image") blocks.push({ type: "image", source: { type: "base64", media_type: s.type, data } });
+    else if (s.inline === "document") blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data }, title: s.name });
+  });
+  if (!blocks.length) return full;
+  const message = { type: "user", message: { role: "user", content: [...blocks, { type: "text", text: full }] }, parent_tool_use_id: null } as unknown as SDKUserMessage;
+  return (async function* () {
+    yield message;
+  })();
+}
+
+/** The text of a prompt (`promptWith`'s either shape), for whoever reads only text (the fake agent). */
+export async function promptParts(prompt: string | AsyncIterable<unknown>): Promise<{ text: string; images: number; documents: number }> {
+  if (typeof prompt === "string") return { text: prompt, images: 0, documents: 0 };
+  let text = "";
+  let images = 0;
+  let documents = 0;
+  for await (const m of prompt) {
+    const content = (m as { message?: { content?: unknown } }).message?.content;
+    if (typeof content === "string") text += content;
+    else if (Array.isArray(content))
+      for (const b of content as { type?: string; text?: string }[]) {
+        if (b.type === "text") text += b.text ?? "";
+        else if (b.type === "image") images++;
+        else if (b.type === "document") documents++;
+      }
+  }
+  return { text, images, documents };
+}
+
+const TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".bmp": "image/bmp",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".pdf": "application/pdf",
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/plain; charset=utf-8",
+  ".json": "text/plain; charset=utf-8",
+  ".csv": "text/plain; charset=utf-8",
+  ".log": "text/plain; charset=utf-8",
+};
+
+/** A saved attachment by its id (the only file in its folder), for the app to show again. */
+export function attachmentFile(root: string, id: string): { path: string; name: string; type: string; size: number } | undefined {
+  if (!ID.test(id)) return undefined;
+  const dir = join(root, id);
+  try {
+    const names = readdirSync(dir).filter((n) => statSync(join(dir, n)).isFile());
+    if (names.length !== 1) return undefined;
+    const name = names[0]!;
+    const path = join(dir, name);
+    return { path, name, type: TYPES[extname(name).toLowerCase()] ?? "application/octet-stream", size: statSync(path).size };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Headers for serving one: never run as a page on the app's origin (an SVG's script, an HTML file). */
+export const ATTACHMENT_HEADERS = { "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600" } as const;

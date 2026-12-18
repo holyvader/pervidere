@@ -1,0 +1,14 @@
+/* Attachments in the Claude panel (Attachments.tsx): the drop target and the preview dialog's stage */
+.rae-adrop {
+  border: 2px dashed var(--chakra-colors-accent-solid);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--chakra-colors-bg-panel) 88%, transparent);
+  color: var(--chakra-colors-accent-fg);
+  backdrop-filter: blur(1px);
+}
+.rae-afile { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--chakra-colors-bg-subtle); }
+.rae-afile img, .rae-afile video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.rae-afile audio { width: min(560px, 100%); }
+.rae-afile pre { align-self: stretch; flex: 1; margin: 0; overflow: auto; font: 12px/1.5 var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg); }
+.rae-achip__thumb { width: 20px; height: 20px; border-radius: 3px; object-fit: cover; flex-shrink: 0; }
+.rae-asent__thumb { display: block; max-height: 96px; max-width: 160px; object-fit: cover; }

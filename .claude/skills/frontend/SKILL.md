@@ -27,7 +27,11 @@ src/components/agent/   the Claude panel (AgentPanel: the secondary sidebar's Cl
                         compare view" matters (Compare button, Refresh, saved diagram key, views).
                         "Ask Claude about this" (node menu, folders too; the whole selection when it's part of it)
                         attaches `AgentRef`s (lib/agentRefs.ts: kind, name, path, lines) as chips; `withRefs` puts
-                        them under the message Claude gets. Keep (comparison starts over) / Discard (POST
+                        them under the message Claude gets. **Attachments** (lib/agentFiles.ts, Attachments.tsx, attachmentMenu.tsx): files dropped
+                        on the panel (FileDropZone), pasted into the box, or picked with the paperclip become
+                        `useAgent.files` chips (big inline images scaled to 2000 px first; a webp thumbnail kept
+                        with the sent message, never the bytes); they go as `attachments` with the turn
+                        (and with a queued message); a sent one is previewed from GET /api/agent/attachment. Keep (comparison starts over) / Discard (POST
                         /api/agent/discard: the server puts back what changed since the baseline commit, inside the
                         project, then the project is read again) show after a turn that changed files.
                         Conversations are kept with the project: `loadHistory` on each project opened, saved 0.6 s

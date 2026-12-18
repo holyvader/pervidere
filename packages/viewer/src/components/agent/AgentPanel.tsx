@@ -35,6 +35,8 @@ import { SlashSkills } from "./SlashSkills.tsx";
 import { applySkill, matchSkills, slashQuery } from "../../lib/slashSkills.ts";
 import { useLibrary } from "../../lib/agentLibrary.ts";
 import { ActivityRow, ClaudeStrip, QueueList, TurnEnd } from "./ConversationParts.tsx";
+import { AttachButton, ComposerFiles, FileDropZone, FilePreviewHost, SentFiles } from "./Attachments.tsx";
+import { filesOf } from "../../lib/agentFiles.ts";
 
 /** Mentions of files as links to their elements on the diagram, for the open snapshot (none without one). */
 function useLinkOf(): LinkOf | undefined {
@@ -118,9 +120,12 @@ function AgentBody() {
   else
     body = (
       <>
-        <Conversation />
-        <FinishBar />
-        <Composer />
+        <FileDropZone>
+          <Conversation />
+          <FinishBar />
+          <Composer />
+        </FileDropZone>
+        <FilePreviewHost />
       </>
     );
 
@@ -394,6 +399,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
             </Flex>
           )}
           {item.text}
+          {item.files && <SentFiles files={item.files} />}
           {item.refs && (
             <Flex gap="1" wrap="wrap" mt="1.5">
               {item.refs.map((r) => (
@@ -681,6 +687,8 @@ function Composer() {
   const armed = useLoop((s) => s.armed);
   const armedGraph = useLoop((s) => s.armedGraph);
   const queue = useAgent((s) => s.queue);
+  const files = useAgent((s) => s.files);
+  const reading = useAgent((s) => s.filesReading);
   const { send, stop, detach, setMode, enqueue } = useAgent.getState();
   // text put in from elsewhere (a skill's Use): taken once — when the box mounts with it (it was
   // put in from the Library page), or by its number while the box is there — then cleared
@@ -724,11 +732,13 @@ function Composer() {
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, [focusToken]);
+  const ready = (!!text.trim() || files.length > 0) && !reading;
   const submit = () => {
-    if (!text.trim()) return;
+    if (!ready) return;
     // Claude is working: the message waits in the queue (sent when the turn ends, or now by Send now)
     if (busy) {
-      enqueue(text);
+      enqueue(text, files);
+      if (files.length) useAgent.setState({ files: [] });
       setText("");
       return;
     }
@@ -743,7 +753,7 @@ function Composer() {
     ? "Claude is working… a message waits in the queue"
     : revising && mode === "plan"
       ? "What should change in the plan?"
-      : refs.length || (selected && !selectionOff)
+      : refs.length || files.length || (selected && !selectionOff)
         ? "What should Claude do with these?"
         : MODE_PLACEHOLDER[mode];
   return (
@@ -757,6 +767,7 @@ function Composer() {
           {followError ? `The diagram couldn't follow the last edits: ${followError}` : "The diagram follows Claude's edits in the working tree; open it to watch them land."}
         </Text>
       )}
+      <ComposerFiles />
       {refs.length > 0 && (
         <Flex gap="1" wrap="wrap" mb="2" aria-label="Attached from the diagram">
           {refs.map((r) => (
@@ -813,6 +824,13 @@ function Composer() {
             setSlashActive(0);
           }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+          // a pasted screenshot or copied file is attached (text pastes as usual)
+          onPaste={(e) => {
+            const pasted = filesOf(e.clipboardData);
+            if (!pasted.length) return;
+            e.preventDefault();
+            void useAgent.getState().addFiles(pasted);
+          }}
           aria-controls={slashOpen ? "rae-slash-skills" : undefined}
           aria-activedescendant={slashOpen && slashList.length ? `rae-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
           onKeyDown={(e) => {
@@ -850,15 +868,16 @@ function Composer() {
           resize="none"
           size="sm"
           fontSize={textPx(12.5)}
-          pr={busy && text.trim() ? "16" : "10"}
+          pr={busy && ready ? "24" : "16"}
           rounded="l3"
         />
         <Flex position="absolute" right="2" bottom="2" gap="1">
-          {busy && text.trim() && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} size="xs" variant="outline" onClick={submit} />}
+          <AttachButton />
+          {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} size="xs" variant="outline" onClick={submit} />}
           {busy ? (
             <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} size="xs" variant="outline" onClick={() => void (looping ? stopLoop() : stop())} />
           ) : (
-            <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} size="xs" variant="solid" colorPalette="accent" disabled={!text.trim()} onClick={submit} />
+            <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} size="xs" variant="solid" colorPalette="accent" disabled={!ready} onClick={submit} />
           )}
         </Flex>
       </Box>

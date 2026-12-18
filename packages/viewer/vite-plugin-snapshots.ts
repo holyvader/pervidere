@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
@@ -17,6 +17,7 @@ import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BOD
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
+import { ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
@@ -689,6 +690,17 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           const r = loopsRequest(url.pathname.slice("/loops".length), req.method, url.searchParams, req.headers["content-type"] ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
           return json(res, r.status, r.body);
         }
+        // an image or file sent with a message, shown again in the conversation (agentAttachments.ts)
+        if (url.pathname === "/attachment") {
+          if (req.method !== "GET") return json(res, 405, { error: "GET only" });
+          const f = attachmentFile(join(dir, "..", "agent-attachments"), url.searchParams.get("id") ?? "");
+          if (!f) return json(res, 404, { error: "No such attachment" });
+          res.statusCode = 200;
+          for (const [k, v] of Object.entries(ATTACHMENT_HEADERS)) res.setHeader(k, v);
+          res.setHeader("Content-Type", f.type);
+          res.setHeader("Content-Length", String(f.size));
+          return void createReadStream(f.path).pipe(res);
+        }
         if (top && req.method === "GET") {
           if (url.searchParams.has("refresh")) findClaude(true);
           return json(res, 200, agentStatus());
@@ -751,7 +763,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         res.on("close", () => abort.abort());
         await runAgent({ ...parsed, path: resolve(parsed.path) }, (e) => {
           if (!res.writableEnded) res.write(JSON.stringify(e) + "\n");
-        }, { signal: abort.signal, onLog: (m) => server.config.logger.info(m), refresh: refreshSnapshot, snapshotsDir: dir, threads: threadsCtx });
+        }, { signal: abort.signal, onLog: (m) => server.config.logger.info(m), refresh: refreshSnapshot, snapshotsDir: dir, threads: threadsCtx, attachmentsDir: join(dir, "..", "agent-attachments") });
         if (!res.writableEnded) res.end();
       });
 

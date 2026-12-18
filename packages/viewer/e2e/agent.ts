@@ -761,6 +761,95 @@ try {
     await box().fill("");
   }
 
+  // ── A1 (2026-12-18): images and files with a message (dropped, pasted, picked) ──────────────────
+  {
+    await newConversation();
+    // a 3000 × 1000 PNG (scaled down to 2000 wide before it's sent) and a text file, made in the page
+    const pngB64 = await page.evaluate(async () => {
+      const c = document.createElement("canvas");
+      c.width = 3000;
+      c.height = 1000;
+      const g = c.getContext("2d")!;
+      g.fillStyle = "#c33";
+      g.fillRect(0, 0, 3000, 1000);
+      const b = await new Promise<Blob>((ok) => c.toBlob((x) => ok(x!), "image/png"));
+      const u = new Uint8Array(await b.arrayBuffer());
+      let s = "";
+      for (const x of u) s += String.fromCharCode(x);
+      return btoa(s);
+    });
+    // the paperclip's file input
+    await panel().getByTestId("attach-input").setInputFiles([{ name: "wide.png", mimeType: "image/png", buffer: Buffer.from(pngB64, "base64") }]);
+    const chips = panel().getByRole("group", { name: "Attached files" });
+    await chips.locator("[data-attachment]").first().waitFor({ timeout: 5000 }).catch(() => {});
+    check((await chips.locator("[data-attachment]").count()) === 1, "A1.1 the paperclip attaches a picked image as a chip");
+    const title = (await chips.locator("[data-attachment]").first().getAttribute("title")) ?? "";
+    check(title.includes("scaled down from 3000 × 1000") && title.includes("Claude sees it"), `A1.2 a wide image is scaled down; the tooltip says so (${JSON.stringify(title)})`);
+    // a drop on the panel: the drop target shows while dragging, the file is attached on drop
+    const dt = await page.evaluateHandle(() => {
+      const d = new DataTransfer();
+      d.items.add(new File(["hello from a file"], "notes.txt", { type: "text/plain" }));
+      return d;
+    });
+    const zone = log();
+    await zone.dispatchEvent("dragenter", { dataTransfer: dt });
+    check(await panel().getByTestId("attach-drop").isVisible().catch(() => false), "A1.3 dragging files over the panel shows the drop target");
+    await zone.dispatchEvent("drop", { dataTransfer: dt });
+    await page.waitForFunction(() => (window as any).__raeAgent.getState().files.length === 2, null, { timeout: 5000 }).catch(() => {});
+    check((await chips.locator("[data-attachment]").count()) === 2 && !(await panel().getByTestId("attach-drop").isVisible().catch(() => false)), "A1.4 a dropped file is attached; the drop target goes");
+    // a paste into the message box
+    await box().click();
+    await box().evaluate((el) => {
+      const d = new DataTransfer();
+      d.items.add(new File(["%PDF-1.4 fake"], "spec.pdf", { type: "application/pdf" }));
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
+    });
+    await page.waitForFunction(() => (window as any).__raeAgent.getState().files.length === 3, null, { timeout: 5000 }).catch(() => {});
+    check((await chips.locator("[data-attachment]").count()) === 3, "A1.5 a pasted file is attached");
+    await shot("a1-composer");
+    // right-click a chip: its menu; Don't attach removes it
+    await chips.locator("[data-attachment]").nth(2).click({ button: "right" });
+    const menuOk = await page.getByRole("menuitem", { name: "Don't attach" }).isVisible().catch(() => false);
+    check(menuOk && (await page.getByRole("menuitem", { name: "Save a copy…" }).isVisible().catch(() => false)), "A1.6 right-click on a chip: Preview · Copy · Save a copy · Don't attach");
+    await page.getByRole("menuitem", { name: "Don't attach" }).click();
+    check((await chips.locator("[data-attachment]").count()) === 2, "A1.6 …Don't attach removes it");
+    // send: the fake agent sees the image inline, the paths under the prompt
+    await send("What's on this? [[echo]]");
+    const text = await log().innerText();
+    check(text.includes("fake-attachments images=1 documents=0 dirs=2"), "A1.7 the image goes inline; both files' folders are readable");
+    check(text.includes("wide.png (image/png") && text.includes("notes.txt (text/plain"), "A1.8 the prompt lists the saved files");
+    check((await panel().getByRole("group", { name: "Attached files" }).count()) === 0, "A1.9 the composer's chips go with the message");
+    // the sent message: the thumbnail; a click previews the server's copy
+    const thumb = log().getByRole("button", { name: "Preview wide.png" });
+    check(await thumb.isVisible().catch(() => false), "A1.10 the sent message shows the image's thumbnail");
+    await thumb.click();
+    const preview = page.getByTestId("attachment-preview");
+    await preview.locator("img").waitFor({ timeout: 5000 }).catch(() => {});
+    const natural = await preview.locator("img").evaluate((im: HTMLImageElement) => im.decode().then(() => im.naturalWidth).catch(() => 0)).catch(() => 0);
+    check(natural === 2000, `A1.11 the preview shows the image as sent (${natural}px wide)`);
+    await page.waitForTimeout(500);
+    await shot("a1-preview");
+    await preview.click({ button: "right" });
+    check(await page.getByRole("menuitem", { name: "Close preview" }).isVisible().catch(() => false), "A1.12 right-click in the preview: its menu, in the dialog");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    // the text file's chip in the sent message: right-click, Preview shows its text
+    const sent = log().locator("[data-attachment]").filter({ hasText: "notes.txt" });
+    await sent.click({ button: "right" });
+    check(!(await page.getByRole("menuitem", { name: "Don't attach" }).isVisible().catch(() => false)) && (await page.getByRole("menuitem", { name: "Preview" }).isVisible().catch(() => false)), "A1.13 a sent file's menu: Preview, no Don't attach");
+    await page.getByRole("menuitem", { name: "Preview" }).click();
+    await page.getByTestId("attachment-preview").locator("pre").waitFor({ timeout: 5000 }).catch(() => {});
+    const pre = (await page.getByTestId("attachment-preview").locator("pre").innerText().catch(() => "")) ?? "";
+    check(pre.includes("hello from a file"), `A1.14 a text file's preview shows its text (${JSON.stringify(pre || (await page.getByTestId("attachment-preview").innerText().catch((e) => String(e))).slice(0, 200))})`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    // the server's copy is served sandboxed
+    const id = await page.evaluate(() => ((window as any).__raeAgent.getState().items.find((i: any) => i.kind === "user")?.files ?? [])[0]?.id);
+    const res = await fetch(`${url}api/agent/attachment?id=${id}`);
+    check(res.ok && (res.headers.get("content-security-policy") ?? "").includes("sandbox") && res.headers.get("content-type") === "image/png", "A1.15 the saved copy is served as an image, sandboxed");
+  }
+
   // ── F7/F8: plan mode and tasks ─────────────────────────────────────────────────────────────────
   {
     await newConversation();

@@ -24,6 +24,7 @@
     "./session-diff": "./src/sessionDiff.ts",
     "./revert": "./src/revert.ts",
     "./agent-history": "./src/agentHistory.ts",
+    "./agent-attachments": "./src/agentAttachments.ts",
     "./snapshot-index": "./src/snapshotIndex.ts",
     "./watch": "./src/watch.ts",
     "./version": "./src/version.ts",

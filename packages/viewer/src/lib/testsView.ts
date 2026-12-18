@@ -343,14 +343,19 @@ export function sideBySide(expected: string, actual: string): { e?: string; a?: 
   return rows;
 }
 
-/** Path:line pieces of a run's output (A19 links): plain text and links, in order. */
-export const LINK_RE = /((?:\.{0,2}\/)?(?:[\w@.-]+\/)*[\w@.-]+\.[cm]?[jt]sx?):(\d+)(?::(\d+))?/g;
-export function linkPieces(text: string): ({ text: string } | { text: string; file: string; line: number })[] {
-  const out: ({ text: string } | { text: string; file: string; line: number })[] = [];
+/**
+ * Path:line pieces of a run's output (A19 links): plain text and links, in order. A folder may hold
+ * Next's `[param]` and `(group)` names (not as the path's first character, so a stack frame's `(` stays
+ * outside); `file://` and `webpack-internal:///(rsc)/` in front are left out of the path.
+ */
+export const LINK_RE =
+  /(?:file:\/\/|webpack-internal:\/\/\/(?:\([\w-]+\)\/)?)?((?:\.{0,2}\/)?[\w@.\-[][\w@.\-[\]()]*(?:\/[\w@.\-[\]()]+)*\.(?:[cm]?[jt]sx?|mdx?|css|scss|json|vue|svelte|astro)):(\d+)(?::(\d+))?/g;
+export function linkPieces(text: string): ({ text: string } | { text: string; file: string; line: number; col?: number })[] {
+  const out: ({ text: string } | { text: string; file: string; line: number; col?: number })[] = [];
   let at = 0;
   for (const m of text.matchAll(LINK_RE)) {
     if (m.index! > at) out.push({ text: text.slice(at, m.index) });
-    out.push({ text: m[0], file: m[1]!.replace(/^\.\//, ""), line: Number(m[2]) });
+    out.push({ text: m[0], file: m[1]!.replace(/^\.\//, ""), line: Number(m[2]), ...(m[3] ? { col: Number(m[3]) } : {}) });
     at = m.index! + m[0].length;
   }
   if (at < text.length) out.push({ text: text.slice(at) });

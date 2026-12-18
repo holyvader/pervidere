@@ -42,6 +42,8 @@ interface ScriptsState {
   restart: (script: string, opts?: RunOptions) => Promise<void>;
   /** Forgets a finished run (failed, done, stopped): its chip and output go, here and on the server. */
   dismiss: (script: string) => Promise<void>;
+  /** Empties a run's output on screen (it keeps running): only what comes after shows, also after a reload. */
+  clearLog: (script: string) => void;
   show: (script?: string) => void;
   close: () => void;
 }
@@ -60,6 +62,27 @@ export function portOf(url: string): string {
   }
 }
 const following = new Map<string, AbortController>();
+
+/** Where each cleared run's output starts again (run id → output piece), for the tab's life: a reload doesn't bring it back. */
+const CLEARED_KEY = "rae.scripts.cleared";
+function clearedFrom(id: string): number {
+  try {
+    return (JSON.parse(sessionStorage.getItem(CLEARED_KEY) ?? "{}") as Record<string, number>)[id] ?? 0;
+  } catch {
+    return 0;
+  }
+}
+function rememberCleared(id: string, next: number) {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(CLEARED_KEY) ?? "{}") as Record<string, number>;
+    all[id] = next;
+    // only the latest few runs matter (each script's latest run is the one shown)
+    const keep = Object.entries(all).slice(-50);
+    sessionStorage.setItem(CLEARED_KEY, JSON.stringify(Object.fromEntries(keep)));
+  } catch {
+    /* no storage: cleared until a reload */
+  }
+}
 /** Each folder's console as it was left (another project on screen): its scripts, runs and selection. */
 const cache = new Map<string, { info: ScriptsInfo; runs: Record<string, RunView>; selected?: string }>();
 
@@ -175,7 +198,7 @@ export const useScripts = create<ScriptsState>((set, get) => {
         const latest = new Map<string, RunSummary>();
         for (const r of runs) if (!latest.has(r.script)) latest.set(r.script, r);
         const before = get().runs;
-        set({ info, runs: Object.fromEntries([...latest].map(([script, summary]) => [script, before[script]?.summary.id === summary.id ? { ...before[script]!, summary } : { summary, log: "", next: 0 }])) });
+        set({ info, runs: Object.fromEntries([...latest].map(([script, summary]) => [script, before[script]?.summary.id === summary.id ? { ...before[script]!, summary } : { summary, log: "", next: clearedFrom(summary.id) }])) });
         followSelected();
       } catch (e) {
         if (get().dir === dir) set({ error: (e as Error).message });
@@ -239,6 +262,13 @@ export const useScripts = create<ScriptsState>((set, get) => {
       if (!run.summary.id.startsWith("failed-")) await fetch("/api/scripts/dismiss", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: run.summary.id }) }).catch(() => {});
     },
 
+    clearLog: (script) => {
+      const run = get().runs[script];
+      if (!run || !run.log) return;
+      rememberCleared(run.summary.id, run.next);
+      set((s) => ({ runs: { ...s.runs, [script]: { ...s.runs[script]!, log: "" } } }));
+    },
+
     show: (script) => {
       set((s) => ({ open: true, selected: script ?? s.selected ?? firstScript(s.info?.scripts) }));
       followSelected();
@@ -292,3 +322,18 @@ export function matchingScripts(term: string, scripts: Record<string, string>): 
   return [...names.filter((n) => n.toLowerCase().includes(t)), ...names.filter((n) => !n.toLowerCase().includes(t) && scripts[n]!.toLowerCase().includes(t))];
 }
 
+
+/**
+ * A `path:line` link in a script's output, as a project file for Code (or undefined: outside the
+ * project). A script runs in its package's folder (`dir`), so a relative path is from there (Next's
+ * `[browser]` frames: `src/app/page.tsx:31`); an absolute one must be inside the project (`root`).
+ */
+export function scriptLinkFile(file: string, dir: string | undefined, root: string | undefined): string | undefined {
+  const r = root?.replace(/\/$/, "");
+  const clean = file.replace(/^file:\/\//, "");
+  if (clean.startsWith("/")) return r && clean.startsWith(`${r}/`) ? clean.slice(r.length + 1) : undefined;
+  if (clean.startsWith("../")) return undefined;
+  const d = dir?.replace(/\/$/, "");
+  const rel = r && d && d.startsWith(`${r}/`) ? `${d.slice(r.length + 1)}/` : "";
+  return `${rel}${clean.replace(/^\.\//, "")}`;
+}

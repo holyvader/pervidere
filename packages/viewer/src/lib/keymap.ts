@@ -62,6 +62,8 @@ const KEYS = {
   prevUncovered: `${SHIFT}F7`,
   /** Compare the element shown with master, in the view you're in (lib/baseCompare.ts; ⌥⌘D hides the Dock on macOS). */
   compareBase: `${ALT}${SHIFT}D`,
+  /** Clears a run's output (Scripts / Tests output, focus in it; a shell's clear-screen key). */
+  clearOutput: `${CTRL}L`,
 } as const;
 export type KeyAction = keyof typeof KEYS;
 

@@ -357,8 +357,30 @@ async function* turnOf(prompt: string, o: Options): AsyncGenerator<SDKMessage> {
     yield msg({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["fake failure"], num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: {}, modelUsage: {}, permission_denials: [] });
     return;
   }
-  yield msg({ type: "result", subtype: "success", result: last, is_error: false, num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: {}, modelUsage: {}, permission_denials: [] });
+  // a plan's rate-limit notice, as a subscription login gets them
+  yield msg({ type: "rate_limit_event", rate_limit_info: { status: "allowed", rateLimitType: "five_hour", utilization: FAKE_LIMITS.session / 100, resetsAt: Math.floor(Date.now() / 1000) + 3600 }, uuid: crypto.randomUUID(), session_id: "fake" });
+  yield msg({ type: "result", subtype: "success", result: last, is_error: false, num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: FAKE_USAGE, modelUsage: {}, permission_denials: [] });
 }
 
+/** What a fake turn reports it used (its result's `usage`). */
+export const FAKE_USAGE = { input_tokens: 1200, output_tokens: 340, cache_read_input_tokens: 8000, cache_creation_input_tokens: 500 };
+/** The fake plan's meters, % used. */
+export const FAKE_LIMITS = { session: 38, weekly: 12, opus: 25 };
+/** The usage endpoint's answer (`usage_EXPERIMENTAL…`), as the CLI passes it on. */
+const fakeUsage = async () => {
+  const at = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
+  return {
+    rate_limits_available: true,
+    rate_limits: {
+      limits: [
+        { kind: "session", group: "session", percent: FAKE_LIMITS.session, resets_at: at(1), severity: "normal", is_active: true },
+        { kind: "weekly_all", group: "weekly", percent: FAKE_LIMITS.weekly, resets_at: at(90), severity: "normal", is_active: false },
+        { kind: "weekly_scoped", group: "weekly", percent: FAKE_LIMITS.opus, resets_at: at(90), scope: { model: { display_name: "Opus" } }, severity: "normal", is_active: false },
+      ],
+    },
+  };
+};
+
 /** `query`'s shape: `{ prompt, options }` → the session's messages. */
-export const fakeQuery = ((p: { prompt: string | AsyncIterable<unknown>; options?: Options }) => run(typeof p.prompt === "string" ? p.prompt : "", p.options ?? {})) as unknown as typeof sdkQuery;
+export const fakeQuery = ((p: { prompt: string | AsyncIterable<unknown>; options?: Options }) =>
+  Object.assign(run(typeof p.prompt === "string" ? p.prompt : "", p.options ?? {}), { usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: fakeUsage })) as unknown as typeof sdkQuery;

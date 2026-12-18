@@ -79,7 +79,8 @@ describe("directives", () => {
 
   test("hello: init, the options echoed, a result costing $0.01", async () => {
     const events = await turn("hello");
-    expect(events.map((e) => e.type)).toEqual(["session", "text", "result", "done"]);
+    // the plan's rate-limit notice, then its meters once the turn has its answer (2026-12-18)
+    expect(events.map((e) => e.type)).toEqual(["session", "text", "limits", "limits", "result", "done"]);
     expect(texts(events)[0]).toBe('fake-options {"disallowedTools":["AskUserQuestion"],"permissionMode":"acceptEdits"}');
     expect(events.find((e) => e.type === "result")).toMatchObject({ ok: true, costUsd: 0.01 });
   });
@@ -91,7 +92,7 @@ describe("directives", () => {
   test("write: an Edit between tool and result, the file appended, the hook run; bad paths refused", async () => {
     const outside = join(dirname(dir), `rae-fake-abs-${Date.now()}.txt`);
     const events = await turn(`[[write src/x.tsx]] [[write ../out.txt]] [[write /tmp/../etc/x]] [[write ${outside}]]`);
-    expect(events.map((e) => e.type)).toEqual(["session", "text", "tool", "file", "tool_result", "text", "text", "tool", "tool_result", "text", "result", "done"]);
+    expect(events.map((e) => e.type)).toEqual(["session", "text", "tool", "file", "tool_result", "text", "text", "tool", "tool_result", "text", "limits", "limits", "result", "done"]);
     expect(events.find((e) => e.type === "tool")).toMatchObject({ name: "Edit", summary: "src/x.tsx" });
     expect(events.find((e) => e.type === "file")).toMatchObject({ path: "src/x.tsx", tool: "Edit" });
     expect(readFileSync(join(dir, "src/x.tsx"), "utf8")).toMatch(/^\/\/ fake edit \d+\n$/);

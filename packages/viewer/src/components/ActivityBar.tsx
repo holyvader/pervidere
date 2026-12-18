@@ -1,5 +1,6 @@
 import { ActionIconButton, Box, Flex, textPx } from "@rae/design-system";
-import { IconDiff, IconFiles, IconGitGraph, IconScripts, IconSearch, IconSettings, IconTests } from "@rae/design-system/icons";
+import { IconDiff, IconFiles, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@rae/design-system/icons";
+import { useClaudeTabStates } from "../lib/openProjects.ts";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
 import { useExplorer } from "../store.ts";
@@ -47,9 +48,13 @@ export function ActivityBar() {
   const hasTests = useTests((s) => !!s.info?.packages.length);
   const testsFailed = useTests((s) => Object.values(s.results).filter((r) => r.status === "failed").length + Object.values(s.fileResults).filter((f) => f.status === "failed" && !!f.errors?.length).length);
   const testsRunning = useTests((s) => s.run?.status === "running");
+  // threads waiting for an answer anywhere (the Projects item's badge; the top bar says it too)
+  const needsYou = useClaudeTabStates((s) => new Set(Object.entries(s).filter(([, v]) => v === "needs-input").map(([k]) => k)).size);
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;
   return (
     <Flex data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
+      {/* Projects (design board 1): every folder and worktree; the only side view with no project open */}
+      <Item label="Projects" active={!snapshot || (!space && open && view === "projects")} icon={<IconProjects />} badge={needsYou || undefined} badgeTone="fail" onClick={() => (snapshot ? pickSideView("projects") : undefined)} />
       {snapshot && (
         <>
           <Item label={`Explorer (${SHIFT_MOD}E)`} active={!space && open && view === "project"} icon={<IconFiles />} onClick={() => pickSideView("project")} />

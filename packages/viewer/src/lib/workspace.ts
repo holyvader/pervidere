@@ -79,7 +79,9 @@ export const useWorkspace = create<{ home?: { rootDir: string; name?: string; br
 export const stash = (): Stash => ({ explorer: pick(useExplorer.getState(), EXPLORER_KEYS), code: pick(useCodeEditor.getState(), CODE_KEYS), stale: false });
 export const restore = (w: Stash) => {
   useCodeEditor.setState({ ...w.code, results: undefined, peek: undefined, palette: undefined, rename: undefined });
-  useExplorer.setState({ ...w.explorer, menu: null, pending: undefined, focusId: undefined, fitIds: undefined, viewFocus: undefined });
+  // the Projects panel is the app's, not a project's: a switch made from it keeps it on screen
+  const keep = useExplorer.getState().treeView === "projects" ? { treeView: "projects" as const } : {};
+  useExplorer.setState({ ...w.explorer, ...keep, menu: null, pending: undefined, focusId: undefined, fitIds: undefined, viewFocus: undefined });
 };
 /** What a read-only workspace shows, in a few words: `main ← feature`, `origin/main 1a2b3c4`. */
 export function awayLabel(s: Snapshot | undefined): string {

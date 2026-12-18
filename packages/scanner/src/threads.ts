@@ -36,6 +36,8 @@ export interface ThreadsCtx {
   workingIn?: (dir: string) => boolean;
   /** The folders a thread may be made on: the projects the app has read (its snapshot index). */
   knownRoot?: (dir: string) => boolean;
+  /** Where the app's own worktrees go (Start work, New worktree…: worktrees.ts). */
+  worktreesRoot?: string;
 }
 
 export const MAX_THREADS = 12;
@@ -68,6 +70,8 @@ export const MARKER_NAME = MARKER;
  * Where thread worktrees go: RAE_THREADS_DIR, else the app's data (desktop) or, in dev, a folder of the
  * temp folder of that data folder's own (never shared by two dev servers with different records: S1).
  */
+/** Where the app's worktrees go (worktrees.ts): RAE_WORKTREES_DIR, else the app's data (desktop) or a temp folder of that data folder's own (dev). */
+export const worktreesRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.RAE_WORKTREES_DIR || (desktop ? join(dataDir, "worktrees") : join(tmpdir(), "rae-worktrees", hash20(real(dataDir))));
 export const threadsRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.RAE_THREADS_DIR || (desktop ? join(dataDir, "threads") : join(tmpdir(), "rae-threads", hash20(real(dataDir))));
 
 export const real = (p: string) => {

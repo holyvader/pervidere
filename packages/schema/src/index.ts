@@ -827,6 +827,61 @@ export interface GitOverview {
   issues?: Record<string, import("./plugins.ts").BranchIssue>;
 }
 
+/**
+ * POST /api/git/worktrees {paths}: the Projects panel's list (Bart 2026-12-18). Each folder the app knows,
+ * grouped by repository (its common git dir), with every worktree git lists for that repository.
+ */
+export interface WorktreeList {
+  repos: WorktreeRepo[];
+  /** Each asked folder: the repository it belongs to (`WorktreeRepo.key`), or none (no git / missing). */
+  folders: { path: string; repo?: string; sub?: string; missing?: boolean; pkg?: PackageLabel }[];
+  error?: string;
+}
+/** A folder's package.json name and version (version left out when it is 0.0.0). */
+export interface PackageLabel {
+  name?: string;
+  version?: string;
+}
+export interface WorktreeRepo {
+  /** The common git dir (real path): one per repository, shared by all its worktrees. */
+  key: string;
+  /** The main worktree's top folder. */
+  top: string;
+  remote?: GitRepo["remote"];
+  defaultBranch?: string;
+  worktrees: WorktreeInfo[];
+  /** More worktrees than were read (only the first ones are listed). */
+  more?: number;
+}
+export interface WorktreeInfo {
+  /** The worktree's top folder. */
+  tree: string;
+  /** Where Claude works in a thread's copy; else the tree (the viewer adds a folder's `sub` for a monorepo package). */
+  dir: string;
+  /** main: the repository's own checkout; thread: a Claude thread's copy; parallel: a parallel step's copy; worktree: any other (the app's or the user's). */
+  kind: "main" | "thread" | "parallel" | "worktree";
+  branch?: string;
+  /** The checked-out commit (short). */
+  head?: string;
+  detached?: boolean;
+  locked?: boolean;
+  /** Its folder is gone (git can prune it). */
+  missing?: boolean;
+  upstream?: string;
+  ahead?: number;
+  behind?: number;
+  /** Changed files (staged, unstaged and untracked), when read. */
+  changed?: number;
+  /** A merge, rebase, cherry-pick, revert or bisect in progress. */
+  operation?: string;
+  /** Its branch's ticket (`branch.<name>.raeissue`). */
+  issue?: import("./plugins.ts").BranchIssue;
+  /** A thread's copy: its project and thread. */
+  thread?: { rootDir: string; id: string; title: string };
+  /** Made by the app (Start work / New worktree), in its worktrees folder. */
+  app?: boolean;
+}
+
 export interface GitRepo {
   /** The repo's top folder (real path). */
   root: string;
@@ -1148,7 +1203,7 @@ export const INSTALL_SCRIPT = "(install)";
 export interface ScriptsInfo {
   /** The folder holding the package.json. */
   dir: string;
-  /** package.json's `name` and `version`, when they are non-empty strings (project tabs show them). */
+  /** package.json's `name` and `version`, when they are non-empty strings (the Projects panel shows them). */
   name?: string;
   version?: string;
   manager: PackageManager;

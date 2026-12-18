@@ -56,6 +56,17 @@ export const PREVIEW_TONES: Record<"light" | "dark", Record<PreviewTone, { solid
   dark: Object.fromEntries(Object.entries(previewHue).map(([k, h]) => [k, previewTone(h, true)])) as Record<PreviewTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
 };
 
+/**
+ * The Projects panel (2026-12-18): where a worktree came from. Jira ticket (cyan 215), Linear ticket
+ * (violet 300), Claude thread (orange 45), parallel step (teal 170): no blue, hue 240–280 is selection's.
+ */
+export type ProjectTone = "jira" | "linear" | "claude" | "parallel";
+const projectHue: Record<ProjectTone, number> = { jira: 215, linear: 300, claude: 45, parallel: 170 };
+export const PROJECT_TONES: Record<"light" | "dark", Record<ProjectTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>> = {
+  light: Object.fromEntries(Object.entries(projectHue).map(([k, h]) => [k, previewTone(h, false)])) as Record<ProjectTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+  dark: Object.fromEntries(Object.entries(projectHue).map(([k, h]) => [k, previewTone(h, true)])) as Record<ProjectTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+};
+
 /** Not measured / stale: the muted import grey (relation.importsMuted), light then dark. */
 export const COVERAGE_NONE = ["#8a877f", "#6e727a"] as const;
 

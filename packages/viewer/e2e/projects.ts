@@ -1,0 +1,220 @@
+/**
+ * Headless end-to-end test of the Projects panel (Bart 2026-12-18, design canvas "Projects and
+ * worktrees panel"): repositories with all their worktrees, a ticket's worktree marked, a folder
+ * without git, the filter and chips, every right-click menu, New worktree → opens it, Remove worktree,
+ * no project tabs in the top bar, and the page with no project open.
+ * Sets itself up: a git copy of packages/fixtures/next-app ("web-app" 3.0.0) with the user's own
+ * worktree (hotfix) and a ticket worktree (branch.<b>.raeissue = ACME-7), a plain copy of react-app
+ * (no git), both scanned, and a dev server on PORT (default 5251) with RAE_WORKTREES_DIR in the temp folder.
+ * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/projects.ts [outDir]
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium, type Page } from "playwright-core";
+
+const repo = resolve(import.meta.dir, "../../..");
+const port = Number(process.env.PORT ?? 5251);
+const url = `http://localhost:${port}/`;
+const outDir = process.argv[2];
+const keep = process.env.KEEP === "1";
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-proj-e2e-")));
+const web = join(tmp, "web");
+const hotfix = join(tmp, "web-hotfix");
+const ticket = join(tmp, "web-acme-7");
+const notes = join(tmp, "notes");
+const snapshots = join(tmp, "snapshots");
+const worktrees = join(tmp, "worktrees");
+const gitIn = (cwd: string) => (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+cpSync(join(repo, "packages/fixtures/next-app"), web, { recursive: true, filter: (src) => !src.includes(".explorer") });
+cpSync(join(repo, "packages/fixtures/react-app"), notes, { recursive: true, filter: (src) => !src.includes(".explorer") });
+writeFileSync(join(web, ".gitignore"), ".explorer/\nnode_modules/\n");
+{
+  const pkg = JSON.parse(readFileSync(join(web, "package.json"), "utf8"));
+  writeFileSync(join(web, "package.json"), JSON.stringify({ ...pkg, name: "web-app", version: "3.0.0" }, null, 2) + "\n");
+  const git = gitIn(web);
+  git("init", "-q", "-b", "main");
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  git("worktree", "add", "-q", "-b", "hotfix", hotfix);
+  git("worktree", "add", "-q", "-b", "ACME-7-fix-login", ticket);
+  git("config", "branch.ACME-7-fix-login.raeissue", JSON.stringify({ plugin: "jira", view: "issues", row: "ACME-7", kicker: "ACME-7", title: "Fix login redirect" }));
+  writeFileSync(join(hotfix, "HOTFIX.md"), "wip\n"); // one changed file in the user's worktree
+}
+for (const dir of [notes, web]) execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), dir, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
+
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
+  cwd: repo,
+  env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads"), RAE_WORKTREES_DIR: worktrees },
+  detached: true,
+  stdio: ["ignore", "pipe", "pipe"],
+});
+let serverLog = "";
+server.stdout!.on("data", (d) => (serverLog += d));
+server.stderr!.on("data", (d) => (serverLog += d));
+const stopServer = () => {
+  if (keep) return console.log(`(KEEP=1: server pid ${server.pid} on ${url}, folder ${tmp})`);
+  try {
+    process.kill(-server.pid!, "SIGTERM");
+  } catch {
+    /* gone */
+  }
+  rmSync(tmp, { recursive: true, force: true });
+};
+process.on("exit", stopServer);
+for (let i = 0; i < 100; i++) {
+  try {
+    if ((await fetch(`${url}api/agent`)).ok) break;
+  } catch {
+    /* not yet */
+  }
+  await Bun.sleep(200);
+}
+
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+const page: Page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
+const errors: string[] = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("response", (r) => r.status() >= 400 && console.log(`  (HTTP ${r.status()} ${r.request().method()} ${r.url().replace(url, "/")})`));
+let failures = 0;
+const fail = (msg: string) => {
+  failures++;
+  console.error(`✖ ${msg}`);
+  process.exitCode = 1;
+};
+const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : fail(msg));
+const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+const until = async (fn: () => Promise<boolean>, ms: number) => {
+  for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await fn().catch(() => false)) return true;
+  return false;
+};
+await page.addInitScript(() => {
+  if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
+});
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+const root = () => store<string | undefined>("s.snapshot?.rootDir");
+const menu = page.locator("[role=menu]").last();
+async function menuText(target: ReturnType<Page["locator"]>, position?: { x: number; y: number }) {
+  await target.first().click({ button: "right", ...(position ? { position } : {}) });
+  await menu.waitFor({ timeout: 3000 }).catch(() => {});
+  const t = (await menu.innerText().catch(() => "")).replace(/\s+/g, " ");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {});
+  return t;
+}
+const panel = page.locator("[data-projects-panel]");
+const row = (dir: string) => panel.locator(`[data-proj-item][data-dir="${dir}"]`);
+
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+  if ((await root()) !== web) await page.evaluate((d) => (window as any).__raeProjects.read(d, {}), web);
+  await until(async () => (await root()) === web, 20000);
+  check((await root()) === web, `web is open (${await root()})`);
+
+  // ── the top bar: no project tabs ─────────────────────────────────────────────────────────────
+  check((await page.getByRole("tablist", { name: "Open projects" }).count()) === 0, "the top bar has no project tabs");
+  check((await page.getByRole("button", { name: /^Folder: / }).innerText()).includes("web-app"), "the top bar's folder button names the project");
+
+  // ── the panel: groups, rows, marks ───────────────────────────────────────────────────────────
+  await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();
+  await panel.waitFor({ timeout: 5000 });
+  await until(async () => (await row(ticket).count()) > 0 && (await row(notes).count()) > 0, 15000);
+  const header = panel.locator(`[data-group="${web}"]`);
+  check((await header.getAttribute("data-label")) === "web-app 3.0.0", `the repository's header: package.json name + version (${await header.getAttribute("data-label")})`);
+  check((await header.innerText()).includes("2 worktrees"), "…and counts its 2 worktrees");
+  check((await row(web).getAttribute("data-state")) === "screen" && ((await row(web).getAttribute("aria-label")) ?? "").startsWith("Main checkout, main"), `the main checkout row is on screen (${await row(web).getAttribute("aria-label")})`);
+  const t = row(ticket);
+  check((await t.getAttribute("data-origin")) === "jira" && (await t.locator(".rae-proj__badge").innerText()) === "ACME-7" && (await t.locator(".rae-proj__title").innerText()) === "Fix login redirect", "the ticket's worktree: Jira badge ACME-7 and the ticket's title");
+  check((await t.innerText()).includes("ACME-7-fix-login"), "…its second line names the branch");
+  const h = row(hotfix);
+  check((await h.locator(".rae-proj__badge").innerText()) === "Worktree" && (await h.innerText()).includes("1 changed"), "the user's own worktree: Worktree badge, 1 changed");
+  const order = await panel.locator(`[data-proj-item][data-dir]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-dir")));
+  check(order.indexOf(web) < order.indexOf(ticket) && order.indexOf(ticket) < order.indexOf(hotfix), "rows: main checkout, then the ticket, then other worktrees");
+  check((await panel.getByRole("group", { name: "Folders without git" }).innerText()).includes("fixture-react-app"), "a folder without git is listed apart, by its package name");
+  await shot("projects-panel");
+
+  // ── filter and chips ─────────────────────────────────────────────────────────────────────────
+  await panel.getByLabel("Filter projects").fill("acme");
+  await until(async () => (await row(hotfix).count()) === 0, 3000);
+  check((await row(ticket).count()) === 1 && (await row(hotfix).count()) === 0 && (await row(notes).count()) === 0, "filter “acme” keeps only the ticket's row");
+  await panel.getByLabel("Filter projects").fill("");
+  await panel.getByRole("radio", { name: /From tickets/ }).click();
+  check((await row(ticket).count()) === 1 && (await row(web).count()) === 0, "chip From tickets: only ticket worktrees");
+  await panel.getByRole("radio", { name: /^All/ }).click();
+  await until(async () => (await row(web).count()) === 1, 3000);
+
+  // ── menus ────────────────────────────────────────────────────────────────────────────────────
+  const tm = await menuText(t);
+  check(tm.includes("Open ticket ACME-7") && tm.includes("Copy") && tm.includes("Ask Claude about this worktree") && tm.includes("Remove worktree…") && tm.includes("Remove worktree and branch…"), `ticket row menu (${tm.slice(0, 200)})`);
+  const bm = await menuText(t.locator(".rae-proj__badge"));
+  check(bm.includes("Open ticket") && bm.includes("Copy key") && bm.includes("Unlink ticket"), `ticket badge menu (${bm})`);
+  const gm = await menuText(header);
+  check(gm.includes("Open main checkout") && gm.includes("New worktree…") && gm.includes("Prune missing worktrees") && gm.includes("Remove from list"), `repository header menu (${gm.slice(0, 200)})`);
+  const listBox = await panel.locator("[role=tree]").boundingBox();
+  const am = await menuText(panel.locator("[role=tree]"), { x: 20, y: (listBox?.height ?? 40) - 6 });
+  check(am.includes("Open folder…") && am.includes("Show") && am.includes("Collapse all") && am.includes("Ask Claude what's in progress"), `empty area menu (${am})`);
+  await row(web).focus();
+  await page.keyboard.press("Shift+F10");
+  check(await until(() => menu.isVisible(), 2000), "⇧F10 on a focused row opens its menu");
+  await page.keyboard.press("Escape");
+
+  // ── New worktree… opens it ───────────────────────────────────────────────────────────────────
+  await panel.getByRole("button", { name: "New worktree…" }).click();
+  const dlg = page.getByRole("dialog", { name: "New worktree" });
+  await dlg.waitFor({ timeout: 3000 });
+  await dlg.locator("[data-worktree-branch]").fill("feature-x");
+  await page.waitForTimeout(500);
+  await shot("new-worktree");
+  await dlg.getByRole("button", { name: "Create and open" }).click();
+  await until(async () => ((await root()) ?? "").startsWith(worktrees), 30000);
+  const made = (await root()) ?? "";
+  check(made.startsWith(worktrees) && existsSync(made) && gitIn(web)("worktree", "list").includes("feature-x"), `New worktree made feature-x in the app's worktrees folder and opened it (${made})`);
+  await until(async () => (await row(made).getAttribute("data-state")) === "screen", 15000);
+  check((await row(made).getAttribute("data-state")) === "screen" && (await panel.isVisible()), "…the panel stays on screen with the new row selected");
+  check((await row(web).getAttribute("data-state")) === "open", "…and the main checkout is still open");
+
+  // ── Remove worktree ──────────────────────────────────────────────────────────────────────────
+  await row(web).click();
+  await until(async () => (await root()) === web, 10000);
+  await row(made).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Remove worktree and branch…" }).click();
+  const rm = page.getByRole("dialog", { name: /^Remove / });
+  await rm.waitFor({ timeout: 3000 });
+  await rm.locator("[data-worktree-remove]").click();
+  await until(async () => (await row(made).count()) === 0, 10000);
+  check(!existsSync(made) && !gitIn(web)("branch", "--list", "feature-x").trim(), "Remove worktree and branch: the folder and the branch are gone");
+  await until(async () => (await panel.getByRole("group", { name: "Missing folders" }).count()) === 0, 5000);
+  check((await panel.getByRole("group", { name: "Missing folders" }).count()) === 0, "…and it isn't listed as a missing folder (its snapshots went with it)");
+
+  // ── no project open ──────────────────────────────────────────────────────────────────────────
+  await row(web).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Close", exact: true }).click();
+  await until(async () => !(await root()), 10000);
+  const none = page.locator("[data-no-project]");
+  check(!(await root()) && (await none.isVisible()) && (await none.innerText()).includes("No project open"), "closing the last project shows No project open");
+  check(await panel.isVisible(), "…with the Projects panel beside it");
+  check((await none.getByRole("button", { name: /^Reopen / }).count()) === 1, "…a Reopen button for the last folder");
+  await until(async () => (await none.locator(`[data-dir="${ticket}"]`).count()) === 1, 5000);
+  check((await none.locator(`[data-dir="${ticket}"]`).count()) === 1, "…and the ticket worktree under Your ticket worktrees");
+  const nm = await menuText(none, { x: 10, y: 10 });
+  check(nm.includes("Open folder…") && nm.includes("Reopen"), `the page's menu (${nm})`);
+  await shot("no-project");
+  await none.getByRole("button", { name: /^Reopen / }).click();
+  await until(async () => !!(await root()), 20000);
+  check(!!(await root()), `Reopen brings a project back (${await root()})`);
+
+  const bad = errors.filter((e) => !/Failed to load resource/.test(e));
+  check(bad.length === 0, `no console errors${bad.length ? `: ${bad.slice(0, 3).join(" | ")}` : ""}`);
+} catch (e) {
+  fail(`threw: ${(e as Error).stack ?? e}`);
+  if (process.env.DEBUG) console.log(serverLog.slice(-3000));
+} finally {
+  await browser.close();
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(process.exitCode ?? 0);
+}

@@ -1,0 +1,97 @@
+import { BrandMark, Button, type MenuEntry } from "@rae/design-system";
+import { IconFolderOpen, IconHistory } from "@rae/design-system/icons";
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useMemo } from "react";
+import { type SnapshotList } from "../../lib/api.ts";
+import { scannedFolders } from "../../lib/folders.ts";
+import { type PanelGroup, type PanelRow, panelModel, useProjectsPanel } from "../../lib/projectsPanel.ts";
+import { useLabels } from "../../lib/projectLabels.ts";
+import { read } from "../../lib/projects.ts";
+import { copyText, groups } from "../menus/elementMenu.tsx";
+import { revealEntries } from "../menus/fileMenu.tsx";
+import { openMenu } from "../menus/menuHost.ts";
+import { rowActions, tilde, usePanelContext } from "./panelRows.ts";
+import { Row } from "./ProjectsPanel.tsx";
+import { noProjectMenuEntries } from "./projectsMenus.tsx";
+import "./projects.css";
+
+/** The last folder's menu: reopen, copy its path, reveal it. */
+function lastMenuEntries(dir: string, label: string, run: () => void): MenuEntry[] {
+  return groups([{ type: "item", value: "reopen", label: `Reopen ${label}`, onSelect: run }], [{ type: "item", value: "copy-path", label: "Copy path", onSelect: () => copyText(dir, "path") }, ...revealEntries(dir)]);
+}
+
+/**
+ * The main area with no project open (design board 6): open a folder or the last one, then what is
+ * waiting for you (Claude threads that asked something) and your ticket worktrees, each a row like
+ * the Projects panel's (same click, keys and menu).
+ */
+export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onOpenFolder: () => void }) {
+  const wt = useProjectsPanel((s) => s.list);
+  const ctx = usePanelContext();
+  const labelFor = useLabels();
+  const model = useMemo(() => panelModel(wt, ctx), [wt, ctx]);
+  const withGroup = (pick: (r: PanelRow) => boolean): (readonly [PanelGroup | undefined, PanelRow])[] => model.groups.flatMap((g) => g.rows.filter(pick).map((r) => [g as PanelGroup | undefined, r] as const)).concat(model.folders.filter(pick).map((r) => [undefined, r] as const));
+  const waiting = withGroup((r) => r.activity === "needs-input");
+  const tickets = withGroup((r) => !!r.issue && r.kind !== "main" && r.activity !== "needs-input");
+  // the newest scanned folder the Projects list found on disk (a removed worktree is gone from both)
+  const there = new Set(wt?.folders.filter((f) => !f.missing).map((f) => f.path) ?? []);
+  const last = scannedFolders(list).find((f) => there.has(f.dir));
+  const lastLabel = last ? labelFor(last.dir) : "";
+  const reopen = last ? () => void read(last.dir, {}) : undefined;
+  const showProjects = () => document.querySelector<HTMLElement>("[data-projects-panel] [data-proj-item]")?.focus();
+  const areaMenu = (e: ReactMouseEvent) => {
+    if ((e.target as HTMLElement).closest("[data-proj-item], [data-menu]")) return;
+    openMenu(e, () => noProjectMenuEntries({ openFolder: onOpenFolder, reopen: reopen && { label: lastLabel, run: reopen }, showProjects }), "No project open");
+  };
+
+  return (
+    <div className="rae-noproj" data-no-project="" onContextMenu={areaMenu}>
+      <div className="rae-noproj__col">
+        <div className="rae-noproj__head">
+          <BrandMark size={44} tile />
+          <div>
+            <h2 className="rae-noproj__title">No project open</h2>
+            <p className="rae-noproj__sub">Pick one in Projects on the left, or open a folder.</p>
+          </div>
+        </div>
+        <div className="rae-noproj__actions">
+          <Button colorPalette="accent" size="sm" onClick={onOpenFolder}>
+            <IconFolderOpen size={15} /> Open folder…
+          </Button>
+          {last && reopen && (
+            <Button size="sm" variant="outline" onClick={reopen} data-menu="" title={last.dir} onContextMenu={(e) => openMenu(e, lastMenuEntries(last.dir, lastLabel, reopen), lastLabel)}>
+              <IconHistory size={15} /> Reopen {lastLabel}
+              <span className="rae-noproj__path">{tilde(last.dir)}</span>
+            </Button>
+          )}
+        </div>
+        <Section title="Waiting for you" count={waiting.length} empty="No Claude thread is waiting for an answer.">
+          {waiting.map(([g, r]) => (
+            <Row key={r.dir} row={r} actions={rowActions(g, r)} project={g?.title} />
+          ))}
+        </Section>
+        <Section title="Your ticket worktrees" count={tickets.length} empty="Start work on a Jira or Linear ticket to get a worktree for it here.">
+          {tickets.map(([g, r]) => (
+            <Row key={r.dir} row={r} actions={rowActions(g, r)} project={g?.title} />
+          ))}
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, count, empty, children }: { title: string; count: number; empty: string; children: ReactNode }) {
+  return (
+    <section className="rae-noproj__section" aria-label={title}>
+      <div className="rae-proj__section">
+        {title} {count > 0 && <span className="rae-proj__count">{count}</span>}
+      </div>
+      {count ? (
+        <div role="tree" aria-label={title} className="rae-noproj__rows">
+          {children}
+        </div>
+      ) : (
+        <p className="rae-proj__note">{empty}</p>
+      )}
+    </section>
+  );
+}

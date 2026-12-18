@@ -222,6 +222,23 @@ export async function createBranchNow(ask: BranchAsk): Promise<{ error?: string;
   return {};
 }
 
+/**
+ * Start work in a new worktree (Projects panel, board 3): POST /api/git/worktree with the ticket link,
+ * then the new folder opens and the plugin hears `{ created, branch, dir }`.
+ */
+export async function createWorktreeNow(ask: BranchAsk): Promise<{ error?: string; retry?: boolean }> {
+  const { createWorktree, refreshProjects } = await import("./projectsPanel.ts");
+  const r = await createWorktree(ask.dir, ask.name, ask.issue ? { issue: ask.issue } : {});
+  if (r.error || !r.dir) return { error: branchErrorText(r.code, r.error ?? "no folder"), retry: r.code === "busy" };
+  useExplorer.getState().notify(`Created the worktree ${ask.name}${ask.issue ? ` for ${ask.issue.kicker}` : ""}`);
+  usePluginUi.setState((s) => ({ gitTick: s.gitTick + 1, branch: undefined }));
+  ask.resolve(ok({ created: true, branch: ask.name, dir: r.dir }));
+  const { switchTo, useOpenProjects } = await import("./openProjects.ts");
+  void refreshProjects(useOpenProjects.getState().order);
+  await switchTo(r.dir);
+  return {};
+}
+
 /** Removes the ticket link of a branch (the toolbar chip's menu). */
 export async function unlinkBranch(dir: string, branch: string) {
   await postJson("/api/git/branch-issue", { path: dir, branch });

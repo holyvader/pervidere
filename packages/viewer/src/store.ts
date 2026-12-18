@@ -86,7 +86,7 @@ export interface ScanState {
 
 /** The diff view: nothing marked, the overlay (colours, ghosts), or the overlay plus the selection's changed lines. */
 export type DiffMode = "off" | "overlay" | "code";
-export type TreeView = "project" | "diff" | "search" | "tests" | `plugin:${string}`;
+export type TreeView = "projects" | "project" | "diff" | "search" | "tests" | `plugin:${string}`;
 /** A side view that brings a workspace over the main area: the Tests workspace, or a plugin's `tabs` view. */
 export type SpaceView = "tests" | `plugin:${string}`;
 /** The workspace over the main area (design §18; Tests: D11): a `tabs` plugin view or Tests, and what to go back to. */

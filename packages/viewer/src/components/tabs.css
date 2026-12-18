@@ -30,6 +30,3 @@
 /* the title bar's project tabs: 28px inside the 38px bar */
 /* its own width is the tabs' (width, set by ProjectTabs.tsx), never what they ask for when the title bar
    is short (`contain`): it then scrolls, down to the active tab's width (its min-width) */
-.rae-projtabs { height: 38px; flex: 0 1 auto; contain: inline-size; }
-.rae-projtabs .rae-ttab { padding: 0 8px 0 10px; font-size: calc(12.5px * var(--rae-text-scale, 1)); font-weight: 400; }
-.rae-projtabs .rae-ttab[aria-selected="true"] { font-weight: 500; }

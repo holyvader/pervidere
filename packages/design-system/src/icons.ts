@@ -95,6 +95,8 @@ export {
   Rows3 as IconInline,
   Rows3 as IconParallel,
   GitBranch as IconBranch,
+  GitFork as IconWorktree,
+  Folders as IconProjects,
   Ellipsis as IconMore,
   Sun as IconLight,
   Moon as IconDark,

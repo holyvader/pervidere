@@ -1,0 +1,161 @@
+import type { MenuEntry } from "@rae/design-system";
+import { IconAgent, IconCheck, IconCopy, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTicket, IconTrash, IconWorktree } from "@rae/design-system/icons";
+import { issueUrl, unlinkBranch } from "../../lib/pluginBridge.ts";
+import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
+import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { revealEntries } from "../menus/fileMenu.tsx";
+import { askClaudeAbout } from "../menus/textMenu.tsx";
+
+/*
+ * The Projects panel's right-click menus (CLAUDE.md: every surface has one), in the house order:
+ * navigate · the place's own actions · Copy ▸ / reveal · Ask Claude · destructive last. Each takes what
+ * it does as callbacks (the panel's), so the entries are testable without a DOM (test/projectsPanel.test.ts).
+ */
+
+export interface RowMenuActions {
+  open: () => void;
+  close: () => void;
+  ticket: (browser?: boolean) => void;
+  thread: () => void;
+  newWorktree: () => void;
+  remove: (withBranch: boolean) => void;
+  prune: () => void;
+  forget: () => void;
+  refresh: () => void;
+}
+
+const item = (value: string, label: string, onSelect: () => void, extra: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect, ...extra });
+
+/** What a row tells Claude (Ask Claude about this worktree). */
+export function rowSummary(r: PanelRow, project?: string): string {
+  const parts = [
+    `${r.kind === "main" ? "Main checkout" : r.kind === "thread" ? "Claude thread copy" : r.kind === "parallel" ? "Parallel step copy" : r.kind === "folder" ? "Folder" : "Worktree"}${project ? ` of ${project}` : ""}: ${r.title}`,
+    r.issue ? `Ticket ${r.issue.kicker}: ${r.issue.title}` : "",
+    r.branch ? `Branch ${r.branch}${r.ahead !== undefined ? ` (${r.ahead} ahead, ${r.behind} behind ${r.upstream ?? "upstream"})` : ""}` : r.head ? `Detached at ${r.head}` : "",
+    r.changed !== undefined ? `${r.changed} changed files` : "",
+    `Folder ${r.dir}`,
+  ];
+  return parts.filter(Boolean).join("\n");
+}
+
+/** Copy ▸ for a row: path, branch, ticket key and link. */
+function rowCopy(r: PanelRow): MenuEntry {
+  const url = r.issue ? issueUrl(r.issue) : undefined;
+  const entries: MenuEntry[] = [
+    item("copy:path", "Path", () => copyText(r.dir, "path")),
+    ...(r.branch ? [item("copy:branch", "Branch name", () => copyText(r.branch!, "branch name"))] : []),
+    ...(r.issue ? [item("copy:key", "Ticket key", () => copyText(r.issue!.kicker, "ticket key"))] : []),
+    ...(url ? [item("copy:link", "Ticket link", () => copyText(url, "ticket link"))] : []),
+  ];
+  return { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries };
+}
+
+/** A worktree / checkout / thread copy row. */
+export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string): MenuEntry[] {
+  const missing = r.state === "missing";
+  const open = r.state === "open" || r.state === "screen";
+  const removable = r.kind === "worktree" && !missing;
+  return groups(
+    [
+      ...(missing ? [] : [item("open", r.state === "screen" ? "Shown" : "Open", a.open, { icon: <IconOpen size={I} />, disabled: r.state === "screen", hint: "↵" })]),
+      ...(r.issue ? [item("ticket", `Open ticket ${r.issue.kicker}`, () => a.ticket(false), { icon: <IconTicket size={I} /> })] : []),
+      ...(r.issue && issueUrl(r.issue) ? [item("ticket-browser", `Open ${r.issue.kicker} in the browser`, () => a.ticket(true), { icon: <IconExternal size={I} /> })] : []),
+      ...(r.thread && !missing ? [item("thread", "Show Claude thread", a.thread, { icon: <IconAgent size={I} /> })] : []),
+    ],
+    [
+      ...(open ? [item("close", "Close", a.close)] : []),
+      ...(r.kind === "main" ? [item("new-worktree", "New worktree…", later(a.newWorktree), { icon: <IconWorktree size={I} /> })] : []),
+      ...(missing ? [item("prune", "Prune missing worktrees", a.prune)] : []),
+      item("refresh", "Read again", a.refresh, { icon: <IconRescan size={I} /> }),
+    ],
+    [rowCopy(r), ...(missing ? [] : revealEntries(r.dir, r.dir))],
+    [item("ask", r.kind === "folder" ? "Ask Claude about this project" : "Ask Claude about this worktree", () => askClaudeAbout(rowSummary(r, project)), { icon: <IconAgent size={I} /> })],
+    [
+      ...(removable ? [item("remove", "Remove worktree…", later(() => a.remove(false)), { icon: <IconTrash size={I} /> })] : []),
+      ...(removable && r.branch ? [item("remove-branch", "Remove worktree and branch…", later(() => a.remove(true)))] : []),
+      ...(r.kind === "folder" || r.kind === "main" ? [item("forget", "Remove from list", a.forget)] : []),
+    ],
+  );
+}
+
+export interface GroupMenuActions {
+  open: () => void;
+  newWorktree: () => void;
+  prune: () => void;
+  refresh: () => void;
+  forget: () => void;
+}
+
+/** A repository's header. */
+export function groupMenuEntries(g: PanelGroup, collapsed: boolean, a: GroupMenuActions): MenuEntry[] {
+  return groups(
+    [item("open-main", "Open main checkout", a.open, { icon: <IconOpen size={I} /> }), item("fold", collapsed ? "Expand" : "Collapse", () => toggleGroup(g.key, !collapsed))],
+    [item("new-worktree", "New worktree…", later(a.newWorktree), { icon: <IconWorktree size={I} /> }), item("prune", "Prune missing worktrees", a.prune), item("refresh", "Read again", a.refresh, { icon: <IconRescan size={I} /> })],
+    [
+      {
+        type: "submenu",
+        value: "copy",
+        label: "Copy",
+        icon: <IconCopy size={I} />,
+        entries: [item("copy:name", "Name", () => copyText(g.title, "name")), item("copy:path", "Path", () => copyText(g.path, "path")), ...(g.remoteUrl ? [item("copy:remote", "Remote URL", () => copyText(g.remoteUrl!, "remote URL"))] : [])],
+      },
+      ...revealEntries(g.path, g.path),
+    ],
+    [item("ask", "Ask Claude about this project", () => askClaudeAbout(`Project ${g.title}${g.version ? ` ${g.version}` : ""}\nFolder ${g.path}${g.remote ? `\nRemote ${g.remote}` : ""}\nWorktrees: ${g.rows.map((r) => `${r.badge ?? ""} ${r.title} (${r.branch ?? r.head ?? "?"})`).join("; ")}`), { icon: <IconAgent size={I} /> })],
+    [item("forget", "Remove from list", a.forget)],
+  );
+}
+
+/** The origin badge (a ticket key). */
+export function badgeMenuEntries(r: PanelRow, a: Pick<RowMenuActions, "ticket"> & { unlinked: () => void }): MenuEntry[] {
+  if (!r.issue) return [];
+  const url = issueUrl(r.issue);
+  return groups(
+    [item("ticket", "Open ticket", () => a.ticket(false), { icon: <IconTicket size={I} /> }), ...(url ? [item("ticket-browser", "Open in the browser", () => a.ticket(true), { icon: <IconExternal size={I} /> })] : [])],
+    [item("copy:key", "Copy key", () => copyText(r.issue!.kicker, "ticket key")), ...(url ? [item("copy:link", "Copy link", () => copyText(url, "ticket link"))] : [])],
+    r.branch ? [item("unlink", "Unlink ticket", () => void unlinkBranch(r.dir, r.branch!).then(a.unlinked))] : [],
+  );
+}
+
+export interface AreaMenuActions {
+  openFolder: () => void;
+  newWorktree?: () => void;
+  refresh: () => void;
+  collapseAll: () => void;
+  expandAll: () => void;
+  askProgress: () => void;
+}
+
+const CHIPS: { chip: Chip; label: string }[] = [
+  { chip: "all", label: "All" },
+  { chip: "open", label: "Open" },
+  { chip: "needs", label: "Needs you" },
+  { chip: "tickets", label: "From tickets" },
+];
+
+/** The panel's empty area (and its header). */
+export function areaMenuEntries(a: AreaMenuActions, chip: Chip, openFolderKey?: string): MenuEntry[] {
+  return groups(
+    [item("open-folder", "Open folder…", later(a.openFolder), { icon: <IconPlus size={I} />, ...(openFolderKey ? { hint: openFolderKey } : {}) })],
+    [
+      ...(a.newWorktree ? [item("new-worktree", "New worktree…", later(a.newWorktree), { icon: <IconWorktree size={I} /> })] : []),
+      { type: "submenu", value: "show", label: "Show", entries: CHIPS.map((c) => item(`show:${c.chip}`, c.label, () => useProjectsPanel.setState({ chip: c.chip }), { icon: chip === c.chip ? <IconCheck size={I} /> : undefined })) },
+      item("collapse-all", "Collapse all", a.collapseAll),
+      item("expand-all", "Expand all", a.expandAll),
+      item("refresh", "Read again", a.refresh, { icon: <IconRescan size={I} /> }),
+    ],
+    [item("ask", "Ask Claude what's in progress", a.askProgress, { icon: <IconAgent size={I} /> })],
+  );
+}
+
+/** The no-project page's empty-area menu: the page's own buttons. */
+export function noProjectMenuEntries(a: { openFolder: () => void; reopen?: { label: string; run: () => void }; showProjects: () => void }): MenuEntry[] {
+  return groups(
+    [
+      { type: "item", value: "open", label: "Open folder…", icon: <IconFolderOpen size={I} />, onSelect: a.openFolder },
+      ...(a.reopen ? [{ type: "item" as const, value: "reopen", label: `Reopen ${a.reopen.label}`, icon: <IconHistory size={I} />, onSelect: a.reopen.run }] : []),
+    ],
+    [{ type: "item", value: "projects", label: "Focus the Projects panel", icon: <IconProjects size={I} />, onSelect: a.showProjects }],
+  );
+}
+

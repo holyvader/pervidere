@@ -2,8 +2,8 @@ import { DiagramHeader } from "./components/canvas/DiagramHeader.tsx";
 import { QuickOpen } from "./components/views/QuickOpen.tsx";
 import { LoopEditorDialog } from "./components/loops/LoopEditorDialog.tsx";
 import { CANVAS_ADD } from "./lib/features.ts";
-import { Box, BrandMark, Button, EmptyState, Flex, Spinner, Text } from "@rae/design-system";
-import { IconFolderOpen, IconPlus, IconSelect } from "@rae/design-system/icons";
+import { Box, Button, EmptyState, Flex, Spinner, Text } from "@rae/design-system";
+import { IconPlus, IconSelect } from "@rae/design-system/icons";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AgentPanel } from "./components/agent/AgentPanel.tsx";
@@ -49,6 +49,8 @@ import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
 import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
 import { runInContext, startTests } from "./lib/tests.ts";
 import { lensKeyOf, testKeyOf } from "./lib/testsView.ts";
+import { NoProjectView } from "./components/projects/NoProjectView.tsx";
+import { openFolderDialog } from "./lib/openFolder.ts";
 import { CoverageBar, MissingPopover } from "./components/coverage/CoverageBar.tsx";
 import { toggleCoverageLens } from "./lib/coverage.ts";
 import { PluginDialogs } from "./components/plugins/PluginDialogs.tsx";
@@ -110,6 +112,9 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [scanOpen, setScanOpen] = useState(false);
+  useEffect(() => {
+    openFolderDialog.open = () => setScanOpen(true);
+  }, []);
   const [librariesOpen, setLibrariesOpen] = useState(false);
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
 
@@ -392,17 +397,7 @@ export function App() {
                 <Spinner />
               </Flex>
             ) : !snapshot ? (
-              <Flex h="full" align="center" justify="center">
-                <EmptyState
-                  icon={<BrandMark size={72} tile />}
-                  title="Explore a React or Next.js app"
-                  description="Open a project folder to map its components, hooks, routes and how they connect."
-                >
-                  <Button colorPalette="accent" size="sm" onClick={() => setScanOpen(true)}>
-                    <IconFolderOpen size={15} /> Open project
-                  </Button>
-                </EmptyState>
-              </Flex>
+              <NoProjectView list={list} onOpenFolder={() => setScanOpen(true)} />
             ) : (
               <>
                 {/* under the render stack the diagram stays as it is, out of reach (focus, screen readers) */}

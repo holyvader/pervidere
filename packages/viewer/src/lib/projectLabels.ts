@@ -3,15 +3,15 @@ import { projectName } from "./paths.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 
 /*
- * What a project is called wherever the app names it (project tabs, the folder switcher, recent
+ * What a project is called wherever the app names it (the Projects panel, the folder switcher, recent
  * folders, Manage projects, the command palette): its package.json `name`, with the `version` after
  * it unless that is 0.0.0 ("my-app 1.2.0"); the folder's name when there is no package.json or it
  * has no name. The full path stays in the tooltips.
  *
  * Read through `/api/scripts` (it already reads the package.json: name, version, scripts). Kept per
  * folder in `rae.projectLabels` so names show at once after a reload, and read again when:
- * the project is opened or read again, its package.json changes (lib/watch.ts), the project tabs'
- * 5 s poll answers (components/ProjectTabs.tsx), or the folder switcher opens (its recent folders).
+ * the project is opened or read again, its package.json changes (lib/watch.ts), the open projects'
+ * 5 s poll answers (lib/runningScripts.ts), or the folder switcher opens (its recent folders).
  */
 
 /** package.json's identity; `null`: read, and there is no package.json (or no name). */

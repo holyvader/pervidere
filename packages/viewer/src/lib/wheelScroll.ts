@@ -1,7 +1,7 @@
 import { type RefObject, useEffect } from "react";
 
 /**
- * A plain vertical mouse wheel over a horizontal strip that overflows (the project tabs, the thread
+ * A plain vertical mouse wheel over a horizontal strip that overflows (the thread
  * tabs) scrolls it sideways (design §2 Overflow). Nothing else: a trackpad's sideways swipe and
  * Shift+wheel already scroll it, and a strip that fits, or is at its end, lets the page have the wheel.
  */

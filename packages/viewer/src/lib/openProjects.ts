@@ -11,7 +11,7 @@ import { exportPair, importPair, isAway, LAST_SNAPSHOT_KEY, onLeaveProject, type
  * Several projects in one window (F1.1): one slot per open project, kept in memory while another is
  * on screen — its diagram, undo history, selection, views, Code tabs with their unsaved texts
  * (CodeMirror states), and its comparison pair (lib/workspace.ts). A switch is a memory swap: no
- * fetch, no loading screen. The tabs (components/ProjectTabs.tsx) list `order`; `rae.openProjects`
+ * fetch, no loading screen. The Projects panel (components/projects/ProjectsPanel.tsx) marks `order` open; `rae.openProjects`
  * keeps them over a reload (only the active one loads; the others come back from the cache on their
  * first visit). Not kept: selection history, the live preview page (it remounts).
  */

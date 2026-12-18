@@ -169,7 +169,7 @@ async function runSwitch(repo: string, branch: string): Promise<Answer | undefin
 }
 
 /** The shared guards: the repo (A7's refusals), Claude, a scan, an operation in progress. */
-async function writable(ctx: GitWriteCtx, path: unknown): Promise<{ root: string; repo: string } | Answer> {
+export async function writable(ctx: GitWriteCtx, path: unknown): Promise<{ root: string; repo: string } | Answer> {
   const r = await repoFor(ctx, path);
   if (isAnswer(r)) return r;
   // anywhere in the repository: a monorepo opened as two projects shares one checkout (code review S5)

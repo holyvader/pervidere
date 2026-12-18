@@ -11,7 +11,7 @@ import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirS
 import { arch, homedir, release, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { GIT_BRANCH_BODY_MAX, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
+import { GIT_BRANCH_BODY_MAX, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
 import { closeCodeNav, codeRequest } from "@rae/scanner/code-nav";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@rae/scanner/scripts";
 import { runScanJob, type ScanEvent } from "@rae/scanner/job";
@@ -492,6 +492,23 @@ async function api(req: Request, url: URL): Promise<Response> {
     const sub = path.slice("/api/git".length);
     const r = (await gitWriteRequest(sub, req.method, req.headers.get("content-type") ?? "", body, url.searchParams, { ...threadsCtx, scanning: () => !!scanning }).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }))) ?? { status: 404, body: { error: "Not found" } };
     if (req.method === "POST") log(`git ${sub}: ${r.status}${r.status === 200 ? ` ${JSON.stringify(r.body).slice(0, 160)}` : ""}`);
+    return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
+  }
+  // the Changes panel's Commit dialog (scanner/src/gitCommit.ts: commit, push, commit-message): the router both servers share
+  if (path.startsWith("/api/git/") && GIT_COMMIT_ROUTES.has(path.slice("/api/git".length))) {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, GIT_COMMIT_BODY_MAX);
+      if (text === null) return Response.json({ error: "Request body too large" }, { status: 413, headers: { "Cache-Control": "no-store" } });
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const sub = path.slice("/api/git".length);
+    const r = (await gitCommitRequest(sub, req.method, req.headers.get("content-type") ?? "", body, { ...threadsCtx, scanning: () => !!scanning }).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }))) ?? { status: 404, body: { error: "Not found" } };
+    log(`git ${sub}: ${r.status}${r.status === 200 && sub !== "/commit-message" ? ` ${JSON.stringify(r.body).slice(0, 160)}` : ""}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }
   // the Git panel (scanner/src/gitLog.ts: refs, log, commit, resolve, locate, branch flow): the router both servers share

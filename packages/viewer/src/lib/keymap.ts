@@ -66,6 +66,9 @@ const KEYS = {
   compareBase: `${ALT}${SHIFT}D`,
   /** Clears a run's output (Scripts / Tests output, focus in it; a shell's clear-screen key). */
   clearOutput: `${CTRL}L`,
+  /** The Commit dialog (components/git/CommitDialog.tsx): Commit, and Commit and push. */
+  commit: isMac ? "⌘↵" : "Ctrl+Enter",
+  commitPush: isMac ? "⌘⇧↵" : "Ctrl+Shift+Enter",
 } as const;
 export type KeyAction = keyof typeof KEYS;
 

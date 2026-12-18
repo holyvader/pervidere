@@ -1,7 +1,7 @@
 import { ActionIconButton, type MenuEntry, SegmentedControl, Spinner } from "@rae/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCopy, IconFile, IconOpen, IconPlay, IconRescan, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCommit, IconCopy, IconFile, IconOpen, IconPlay, IconPush, IconRescan, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
 import type { GitStatusFile, Snapshot } from "@rae/schema";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { revertFile, revertFiles } from "../../lib/api.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, fileNodeOf, loadFileLines } from "../../lib/changedElements.ts";
 import { openCode, setTabDiff, useCodeEditor } from "../../lib/codeEditor.ts";
@@ -10,6 +10,7 @@ import { useExplorer } from "../../store.ts";
 import { ExplorerSection } from "../explorer/ExplorerSection.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
 import { openAllChanges } from "../../lib/compareDialog.ts";
+import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { runChangedTests } from "../../lib/testsChanged.ts";
 import { CompareSideView } from "./GitControls.tsx";
 import { useAgent } from "../../lib/agent.ts";
@@ -52,6 +53,9 @@ export function ChangesView() {
   const files = useMemo(() => (mine ? (status?.files ?? []) : []), [mine, status]);
   useEffect(() => void refreshGitStatus(), []);
   const ref = status?.compared?.ref;
+  // a commit takes uncommitted changes: against the base branch the list also holds the branch's commits,
+  // so the buttons show whenever the project is in git (the dialog reads the changes against HEAD itself)
+  const canCommit = mine && !!status?.repo && (against === "base" || files.length > 0);
   // the files ticked for Revert selected (only ones still listed count)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const chosen = useMemo(() => files.filter((f) => picked.has(f.path)), [files, picked]);
@@ -63,6 +67,8 @@ export function ChangesView() {
         title={files.length ? `Changes · ${files.length}` : "Changes"}
         menu={() => [
           { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, disabled: !files.length, onSelect: openAllChanges },
+          { type: "item", value: "commit", label: "Commit…", icon: <IconCommit size={I} />, disabled: !canCommit, onSelect: () => void openCommitDialog() },
+          { type: "item", value: "commit-push", label: "Commit and push…", icon: <IconPush size={I} />, disabled: !canCommit, onSelect: () => void openCommitDialog({ push: true }) },
           // F17: the changed files' linked tests in one run
           { type: "item", value: "run-changed", label: "Run tests for my changes", icon: <IconPlay size={I} />, disabled: !files.length, onSelect: () => void runChangedTests("run") },
           { type: "item", value: "refresh", label: "Refresh", icon: <IconRescan size={I} />, onSelect: () => void refreshGitStatus() },
@@ -70,6 +76,7 @@ export function ChangesView() {
         grow={3}
         actions={
           <>
+            {canCommit && <ActionIconButton label="Commit…" icon={<IconCommit />} size="2xs" onClick={() => void openCommitDialog()} />}
             {files.length > 0 && <ActionIconButton label="Show all changes" icon={<IconViewDiagram />} size="2xs" onClick={openAllChanges} />}
             <ActionIconButton label="Refresh" icon={<IconRescan />} size="2xs" onClick={() => void refreshGitStatus()} />
           </>
@@ -99,6 +106,7 @@ export function ChangesView() {
             <div className="rae-scm__note">No changes against {ref === "HEAD" ? "the last commit" : ref}.</div>
           ) : (
             <>
+            <CommitButtons />
             <button type="button" className="rae-scm__showall" title="Every change in one read-only window: the changed files, and the Diagram, Render tree and Call tree of what they touch" onClick={openAllChanges}>
               <IconViewDiagram size={13} /> Show all changes
             </button>
@@ -141,6 +149,31 @@ export function ChangesView() {
       <ExplorerSection id="compare" title="Compare a branch or pull request" grow={2} defaultOpen={false}>
         <CompareSideView />
       </ExplorerSection>
+    </div>
+  );
+}
+
+/**
+ * Commit and Commit and push: each opens the Commit dialog (components/git/CommitDialog.tsx) with the
+ * changes against HEAD, every file ticked; the button picked is the dialog's main one. Right-click:
+ * both, and Show all changes.
+ */
+function CommitButtons() {
+  const menu = (e: ReactMouseEvent) =>
+    openMenu(e, [
+      { type: "item", value: "commit", label: "Commit…", icon: <IconCommit size={I} />, onSelect: () => void openCommitDialog() },
+      { type: "item", value: "commit-push", label: "Commit and push…", icon: <IconPush size={I} />, onSelect: () => void openCommitDialog({ push: true }) },
+      { type: "separator" },
+      { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges },
+    ], "Commit");
+  return (
+    <div className="rae-scm__commit" onContextMenu={menu}>
+      <button type="button" className="rae-scm__commit-btn" data-primary="" data-action="scm-commit" data-menu="" title="Pick files, write a message and commit them" onClick={() => void openCommitDialog()}>
+        <IconCommit size={13} /> Commit
+      </button>
+      <button type="button" className="rae-scm__commit-btn" data-action="scm-commit-push" data-menu="" title="Commit, then push the branch" onClick={() => void openCommitDialog({ push: true })}>
+        <IconPush size={13} /> Commit and push
+      </button>
     </div>
   );
 }
@@ -386,7 +419,7 @@ function fileRowMenu(
     [{ type: "item", value: "all-changes", label: "Show in All changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges }, ...historyEntries(f.path), ...(showIn ? [showIn] : [])],
     [pathCopySubmenu(f.path), ...(gone ? [] : revealEntries(f.path))],
     node && !gone ? [{ type: "item", value: "ask", label: "Ask Claude about this change", icon: <IconAgent size={I} />, onSelect: () => useAgent.getState().attach([node.id]) }] : [],
-    [{ type: "item", value: "tick", label: o.picked ? "Untick" : "Tick", onSelect: o.onPick }],
+    [{ type: "item", value: "tick", label: o.picked ? "Untick" : "Tick", onSelect: o.onPick }, { type: "item", value: "commit-file", label: "Commit this file…", icon: <IconCommit size={I} />, onSelect: () => void openCommitDialog({ only: [f.path] }) }],
     [{ type: "item", value: "revert", label: o.confirm ? "Revert (confirm on the row)" : "Revert…", icon: <IconUndo size={I} />, onSelect: o.revert }],
   );
 }

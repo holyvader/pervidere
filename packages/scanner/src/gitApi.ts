@@ -13,6 +13,7 @@ export { gitPath, isBranchName, removeTrees };
 export { GIT_BRANCH_BODY_MAX, GIT_BRANCH_ROUTES, gitBranchRequest, gitCreateBranch, gitSetProvider, readBranchIssues } from "./gitBranch.ts";
 export { GIT_LOG_ROUTES, gitLogRequest } from "./gitLog.ts";
 export { GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, gitBranchAt, gitSwitch, gitSwitchCheck, gitWriteRequest, type GitWriteCtx } from "./gitWrite.ts";
+export { GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitCommit, gitCommitMessage, gitCommitRequest, gitPush } from "./gitCommit.ts";
 
 /*
  * What the viewer's scan dialog asks about git (GET /api/git, /api/git/requests), shared by the

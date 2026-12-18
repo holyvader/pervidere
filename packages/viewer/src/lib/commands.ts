@@ -6,7 +6,7 @@ import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, useTe
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
-import { useAgent } from "./agent.ts";
+import { toggleClaude, useAgent } from "./agent.ts";
 import { reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
 import { isMac, keyHint } from "./keymap.ts";
 import { hidePanel, showPanel, toggleGitPanel, togglePanel, usePanel } from "./panel.ts";
@@ -114,7 +114,7 @@ export function listCommands(): Command[] {
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: () => useExplorer.getState().setBeside("code") },
     { id: "beside.preview", label: "View: Open Live Preview to the Side", run: () => useExplorer.getState().setBeside("preview") },
     ...(useExplorer.getState().beside ? [{ id: "beside.close", label: "View: Close the Side View", run: () => useExplorer.getState().setBeside(undefined) }] : []),
-    { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: () => useAgent.getState().setOpen(!useAgent.getState().open) },
+    { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: toggleClaude },
     {
       id: "claude.thread",
       label: "Claude: New Thread",

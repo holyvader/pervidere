@@ -1,6 +1,6 @@
 import type { LibraryScope, LoopGraph, LoopNode } from "@rae/schema";
 import { readSetting, writeSetting } from "./settings.ts";
-import { type AgentItem, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
+import { type AgentItem, drainQueue, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
 import { useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
@@ -243,9 +243,13 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
       end.phase === "passed" ? `Passed after ${end.iteration} ${end.iteration === 1 ? "iteration" : "iterations"}` : end.phase === "max" ? `Stopped at the maximum of ${max} iterations` : end.reason === "turn" ? "Flow stopped: Claude's turn didn't finish" : "Flow stopped",
     );
   } finally {
+    const at = useAgent.getState().loopAt;
+    const stopped = useLoop.getState().stopRequested;
     useAgent.setState({ loopRun: undefined, loopAt: undefined });
     useLoop.setState({ running: false, stopRequested: false });
     bound = undefined;
+    // messages queued while the flow ran: the first goes now (not after Stop flow)
+    if (at) setTimeout(() => drainQueue(at, stopped), 0);
   }
 }
 
@@ -674,8 +678,10 @@ export async function runGraph(graph: LoopGraph, task: string) {
     return true;
   } finally {
     threadHooks.update(key.root, key.thread, () => ({ sessionId: home }));
+    const stopped = useLoop.getState().stopRequested;
     useAgent.setState({ loopRun: undefined, loopAt: undefined });
     useLoop.setState({ running: false, stopRequested: false, checkpoint: undefined });
+    setTimeout(() => drainQueue(key, stopped), 0);
     waiting = undefined;
     bound = undefined;
   }

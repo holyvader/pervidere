@@ -157,6 +157,7 @@ export {
   Smartphone as IconPhone,
   Tablet as IconTablet,
   Cookie as IconCookie,
+  Clock3 as IconQueued,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
 export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

@@ -67,7 +67,7 @@ import { fetchSnapshot, fetchSnapshotList, type SnapshotList } from "./lib/api.t
 import { useExplorer } from "./store.ts";
 import { ImpactModal } from "./components/ImpactModal.tsx";
 import { readSetting, writeSetting } from "./lib/settings.ts";
-import { useAgent } from "./lib/agent.ts";
+import { toggleClaude, useAgent } from "./lib/agent.ts";
 import "./lib/codeFollow.ts";
 import "./lib/threads.ts";
 import "./lib/aiSettings.ts";
@@ -348,8 +348,7 @@ export function App() {
       // ⌃⌘I (Ctrl+Alt+I off the Mac) opens and closes Claude, the sidebar's tab beside Details (VS Code's chat)
       if (e.code === "KeyI" && e.ctrlKey && (isMac ? e.metaKey && !e.altKey : e.altKey && !e.metaKey) && !e.shiftKey) {
         e.preventDefault();
-        const a = useAgent.getState();
-        a.setOpen(!a.open);
+        toggleClaude();
         return;
       }
       if (CANVAS_ADD && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && useExplorer.getState().snapshot) {

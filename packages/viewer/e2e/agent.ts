@@ -92,6 +92,8 @@ const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: t
 
 await page.addInitScript(() => {
   if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
+  // the changed-files list unfolded (folded by default since the compact panel; C1 folds it)
+  if (!localStorage.getItem("rae.agentChangesOpen")) localStorage.setItem("rae.agentChangesOpen", "true");
 });
 
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
@@ -637,6 +639,76 @@ try {
     await panel().getByRole("button", { name: "Keep all" }).click();
     git("checkout", "-q", "--", "components");
     await until(() => store<boolean>(`!(${userFn})`), 10000);
+  }
+
+  // ── C1: the compact conversation (2026-12-18): folded steps, file badges, the queue, the folded panel ──
+  {
+    await newConversation();
+    await pickMode("Edit");
+    await send("[[write lib/c1-a.ts]] [[write lib/c1-b.ts]] [[put lib/c1-new.ts hello]] [[say Two edits and a new file.]]");
+    const act = log().locator("[data-activity]").last().getByRole("button").first();
+    check(await act.isVisible().catch(() => false), "C1.1 the turn's tool calls fold into one activity row");
+    check((await act.getAttribute("aria-expanded")) === "false", "C1.1 …collapsed at first");
+    check((await log().getByRole("list", { name: "Steps" }).count()) === 0 && !/Edited c1-a\.ts\n/.test(await log().innerText()), "C1.1 …its steps aren't listed");
+    await act.click();
+    check((await log().getByRole("list", { name: "Steps" }).getByRole("listitem").count()) >= 3, "C1.2 a click unfolds the steps");
+    await act.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Hide the steps" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Hide the steps" }).isVisible().catch(() => false), "C1.3 right-click on the activity row: Hide the steps");
+    await page.keyboard.press("Escape");
+    const badges = log().locator(".rae-ai-badge");
+    check((await badges.count()) === 3, `C1.4 the changed files are badges (${await badges.count()})`);
+    const added = log().getByRole("button", { name: "Added lib/c1-new.ts" });
+    check(await added.isVisible().catch(() => false), "C1.4 …the new file's badge says A");
+    check((await added.getAttribute("title")) === "lib/c1-new.ts", "C1.4 …its tooltip is the path");
+    await panel().getByRole("button", { name: /^Claude changed/ }).click();
+    check(!(await panel().getByRole("list", { name: "Files Claude changed" }).isVisible().catch(() => false)) && (await panel().getByRole("button", { name: "Keep all" }).isVisible()), "C1.4 the changes list folds to one line, Keep all on it");
+    await shot("c1-compact");
+    await added.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open file" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Open file" }).isVisible().catch(() => false), "C1.5 right-click on a badge: Open file");
+    await page.keyboard.press("Escape");
+    await added.click();
+    check(await until(async () => (await activeTab()) === "c1-new.ts", 3000), "C1.5 a click on a badge opens the file in Code");
+    await setView("diagram");
+
+    // the queue: a message written while Claude works waits, then goes when the turn ends
+    await type("[[sleep 2500]] first");
+    await panel().getByRole("button", { name: /^Stop/ }).waitFor({ timeout: 5000 }).catch(() => {});
+    await type("[[say queued reply]] second");
+    const queued = panel().getByRole("list", { name: "Queued messages" }).getByRole("listitem");
+    check((await queued.count()) === 1, "C1.6 Enter while Claude works puts the message in the queue");
+    await queued.first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Send now" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Send now" }).isVisible().catch(() => false), "C1.7 right-click on a queued message: Send now");
+    await page.keyboard.press("Escape");
+    await shot("c1-queue");
+    await until(async () => /queued reply/.test(await log().innerText()), 10000);
+    check(/queued reply/.test(await log().innerText()), "C1.8 the queued message is sent when the turn ends");
+    await idle();
+
+    // Send now: stops the turn and sends it at once
+    await type("[[sleep 20000]] long");
+    await panel().getByRole("button", { name: /^Stop/ }).waitFor({ timeout: 5000 }).catch(() => {});
+    await type("[[say sent now]] urgent");
+    await queued.first().getByRole("button", { name: "Send now" }).click();
+    await until(async () => /sent now/.test(await log().innerText()), 10000);
+    check(/sent now/.test(await log().innerText()) && /Stopped/.test(await log().innerText()), "C1.9 Send now stops the turn and sends the message");
+    await idle();
+
+    // the whole panel folds to a strip with Claude's tab picked
+    await panel().getByRole("button", { name: /^Minimize the panel/ }).click();
+    const strip = page.getByRole("button", { name: "Show Claude" });
+    await strip.waitFor({ timeout: 3000 }).catch(() => {});
+    check(await strip.isVisible().catch(() => false), "C1.10 Minimize folds the Claude panel to a strip");
+    await shot("c1-folded");
+    await strip.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Show Details" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Show Details" }).isVisible().catch(() => false), "C1.11 right-click on the strip: its menu");
+    await page.keyboard.press("Escape");
+    await strip.click();
+    check(await panel().getByRole("textbox", { name: "Message to Claude" }).isVisible().catch(() => false), "C1.10 …and the strip opens it again");
+    await panel().getByRole("button", { name: /^Claude changed/ }).click();
   }
 
   // ── F7/F8: plan mode and tasks ─────────────────────────────────────────────────────────────────

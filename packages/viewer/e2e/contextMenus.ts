@@ -86,9 +86,18 @@ await expectMenu("details panel (a section)", page.getByText("Render tree", { ex
 // the diagram's breadcrumb
 await expectMenu("diagram breadcrumb element", page.locator(".rae-crumbs button.rae-crumbs__seg"), ["Show details", "Copy"]);
 await expectMenu("diagram breadcrumb folder", page.locator(".rae-crumbs span.rae-crumbs__seg").nth(1), ["Copy"]);
-// project tabs (the strip shows once a project is open in it)
-if (await page.locator(".rae-ttab").count()) await expectMenu("project tab", page.locator(".rae-ttab"), ["Close", "Close others", "Open package.json", "Copy"]);
-else console.log("· no project tab strip in this layout: skipped");
+// the Projects panel (activity bar: Projects): a row, a repository's header, the empty area; then back to the files
+await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();
+await page.locator('[data-projects-panel] [data-proj-item][data-state="screen"]').waitFor({ timeout: 15000 }).catch(() => {});
+await expectMenu("Projects panel: the open project's row", page.locator('[data-projects-panel] [data-proj-item][data-state="screen"]'), ["Shown", "Copy", /Ask Claude about this (worktree|project)/]);
+if (await page.locator("[data-projects-panel] [data-group]").count()) await expectMenu("Projects panel: a repository header", page.locator("[data-projects-panel] [data-group]"), ["Open main checkout", "New worktree…", "Copy", "Ask Claude about this project"]);
+else console.log("· the fixture isn't in git: no repository header");
+{
+  const list = page.locator("[data-projects-panel] [role=tree]");
+  const h = (await list.boundingBox())?.height ?? 40;
+  await expectMenu("Projects panel: the empty area", list, ["Open folder…", "Show", "Read again"], { position: { x: 20, y: h - 6 } });
+}
+await page.locator("[data-activity-bar]").getByRole("tab", { name: /^Explorer/ }).click();
 // the project switcher in the title bar
 await expectMenu("project switcher", page.locator('[aria-haspopup="dialog"][aria-label^="Folder:"]'), ["Switch folder…", "Open package.json", "Copy"]);
 // the switcher's list: the current project's row (named from its package.json), then Manage projects' rows (a dialog)

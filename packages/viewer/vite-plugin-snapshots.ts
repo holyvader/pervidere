@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
-import { GIT_BRANCH_BODY_MAX, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
+import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
@@ -13,7 +13,7 @@ import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
 import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
 import { sweepForks } from "../scanner/src/forks.ts";
-import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
+import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
@@ -137,7 +137,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
   };
 
   // Claude threads: worktrees in this data folder's own temp folder (or RAE_THREADS_DIR), records beside the snapshots
-  const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(dir), false), dataDir: dirname(dir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
+  const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(dir), false), worktreesRoot: worktreesRootFor(dirname(dir), false), dataDir: dirname(dir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
   void sweepForks(threadsCtx).catch(() => {});
   void sweepThreads(threadsCtx).catch(() => {});
   const pluginsDir = resolve(repoRoot, pluginsDirFor(dirname(dir)));
@@ -330,7 +330,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             let body: unknown;
             if (req.method === "POST") {
               try {
-                body = JSON.parse(await readBody(req, GIT_BRANCH_BODY_MAX));
+                body = JSON.parse(await readBody(req, gitBranchBodyMax(url.pathname)));
               } catch (e) {
                 if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
                 body = undefined;

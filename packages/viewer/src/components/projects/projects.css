@@ -1,0 +1,78 @@
+/*
+ * The Projects panel (design canvas boards 1, 2, 6): plain HTML rows on the design-system token
+ * variables. Two lines a row; origin colours are the theme's Projects seeds (project.*), the rest
+ * the shell's own tokens.
+ */
+.rae-proj__chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.rae-proj__chip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--chakra-colors-border); font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); cursor: pointer; }
+.rae-proj__chip:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
+.rae-proj__chip[aria-checked="true"] { border-color: transparent; background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); font-weight: 600; }
+.rae-proj__chip:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.rae-proj__count { color: var(--chakra-colors-fg-subtle); font-weight: 500; }
+.rae-proj__list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 0 10px; }
+.rae-proj__note { padding: 8px 14px; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.rae-proj__link { all: unset; color: var(--chakra-colors-fg); text-decoration: underline; cursor: pointer; }
+.rae-proj__section { padding: 12px 10px 4px 14px; font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
+
+.rae-proj__repo, .rae-proj__row { display: flex; align-items: flex-start; gap: 8px; margin: 0 6px; border-radius: 5px; cursor: pointer; outline: none; }
+.rae-proj__repo { padding: 7px 8px 5px 6px; margin-top: 4px; color: var(--chakra-colors-fg-subtle); }
+.rae-proj__repo > svg { margin-top: 3px; flex-shrink: 0; }
+.rae-proj__repo .rae-proj__name { font-weight: 700; color: var(--chakra-colors-fg); }
+.rae-proj__row { padding: 5px 8px 5px 22px; }
+.rae-proj__row[data-nested] { padding-left: 38px; }
+.rae-proj__repo:hover, .rae-proj__row:hover { background: var(--chakra-colors-bg-subtle); }
+.rae-proj__repo:focus-visible, .rae-proj__row:focus-visible { box-shadow: inset 0 0 0 2px var(--chakra-colors-selection-solid); }
+.rae-proj__row[data-state="screen"] { background: var(--chakra-colors-selection-row-bg); box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.rae-proj__row[data-state="screen"]:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid), inset 0 0 0 2px var(--chakra-colors-selection-solid); }
+.rae-proj__row[data-state="closed"] .rae-proj__title { color: var(--chakra-colors-fg-muted); }
+.rae-proj__row[data-state="missing"] { opacity: 0.8; }
+
+.rae-proj__icon { display: inline-flex; margin-top: 2px; flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.rae-proj__icon[data-origin="jira"] { color: var(--chakra-colors-project-jira-solid); }
+.rae-proj__icon[data-origin="linear"], .rae-proj__icon[data-origin="ticket"] { color: var(--chakra-colors-project-linear-solid); }
+.rae-proj__icon[data-origin="claude"] { color: var(--chakra-colors-project-claude-solid); }
+.rae-proj__icon[data-origin="parallel"] { color: var(--chakra-colors-project-parallel-solid); }
+
+.rae-proj__body { flex: 1; min-width: 0; }
+.rae-proj__l1 { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: calc(12.5px * var(--rae-text-scale, 1)); line-height: 18px; color: var(--chakra-colors-fg); white-space: nowrap; }
+.rae-proj__l2 { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 1px; font-size: calc(11.5px * var(--rae-text-scale, 1)); line-height: 16px; color: var(--chakra-colors-fg-muted); white-space: nowrap; overflow: hidden; }
+.rae-proj__title { font-weight: 500; }
+.rae-proj__mono { font-family: var(--chakra-fonts-mono); font-size: 0.92em; }
+.rae-proj__trunc { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-proj__muted { color: var(--chakra-colors-fg-subtle); font-weight: 400; }
+.rae-proj__right { margin-left: auto; font-size: calc(11px * var(--rae-text-scale, 1)); }
+.rae-proj__sep { color: var(--chakra-colors-fg-subtle); }
+.rae-proj__ahead { color: var(--chakra-colors-diff-added-fg); }
+.rae-proj__behind { color: var(--chakra-colors-diff-removed-fg); }
+.rae-proj__warn { color: var(--chakra-colors-diff-changed-fg); }
+.rae-proj__unsaved { color: var(--chakra-colors-fg); }
+.rae-proj__gone { text-decoration: line-through; }
+
+.rae-proj__badge { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px; font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; flex-shrink: 0; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg-muted); }
+.rae-proj__badge[data-origin="worktree"] { background: transparent; box-shadow: inset 0 0 0 1px var(--chakra-colors-border-emphasized); }
+.rae-proj__badge[data-origin="jira"] { background: var(--chakra-colors-project-jira-subtle); color: var(--chakra-colors-project-jira-fg); }
+.rae-proj__badge[data-origin="linear"], .rae-proj__badge[data-origin="ticket"] { background: var(--chakra-colors-project-linear-subtle); color: var(--chakra-colors-project-linear-fg); }
+.rae-proj__badge[data-origin="claude"] { background: var(--chakra-colors-project-claude-subtle); color: var(--chakra-colors-project-claude-fg); }
+.rae-proj__badge[data-origin="parallel"] { background: var(--chakra-colors-project-parallel-subtle); color: var(--chakra-colors-project-parallel-fg); }
+
+.rae-proj__activity { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; flex-shrink: 0; font-size: calc(11px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.rae-proj__activity[data-activity="needs-input"] { color: var(--chakra-colors-diff-changed-fg); font-weight: 600; }
+.rae-proj__activity[data-activity="working"] { color: var(--chakra-colors-fg-muted); }
+.rae-proj__activity[data-activity="script"], .rae-proj__activity[data-activity="open"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-proj__dot { width: 6px; height: 6px; border-radius: 3px; background: var(--chakra-colors-diff-added-solid); }
+/* the top bar's "N needs you" */
+.rae-proj__needs { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 11px; border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-diff-changed-fg); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.rae-proj__needs:hover { background: var(--chakra-colors-bg-subtle); }
+.rae-proj__needs:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.rae-proj__needs-dot { width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+/* the main area with no project open (design board 6) */
+.rae-noproj { height: 100%; overflow: auto; display: flex; justify-content: center; padding: 56px 24px 32px; }
+.rae-noproj__col { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; }
+.rae-noproj__head { display: flex; align-items: center; gap: 14px; }
+.rae-noproj__title { margin: 0; font-size: calc(18px * var(--rae-text-scale, 1)); font-weight: 700; color: var(--chakra-colors-fg); }
+.rae-noproj__sub { margin: 2px 0 0; font-size: calc(12.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.rae-noproj__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rae-noproj__path { margin-left: 6px; font-family: var(--chakra-fonts-mono); font-size: calc(11px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.rae-noproj__section .rae-proj__section { padding-left: 0; }
+.rae-noproj__section .rae-proj__note { padding-left: 0; }
+.rae-noproj__rows { border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; }

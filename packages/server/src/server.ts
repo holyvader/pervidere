@@ -11,7 +11,7 @@ import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirS
 import { arch, homedir, release, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { GIT_BRANCH_BODY_MAX, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
+import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
 import { closeCodeNav, codeRequest } from "@rae/scanner/code-nav";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@rae/scanner/scripts";
 import { runScanJob, type ScanEvent } from "@rae/scanner/job";
@@ -21,7 +21,7 @@ import { isBranchName, removeTrees } from "@rae/scanner/git";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "@rae/scanner/review-write";
 import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@rae/scanner/agent";
 import { sweepForks } from "@rae/scanner/forks";
-import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, type ThreadsCtx } from "@rae/scanner/threads";
+import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@rae/scanner/threads";
 import { refreshSnapshot } from "@rae/scanner/refresh";
 import { checkTarget, startPreview } from "@rae/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@rae/scanner/debugger";
@@ -101,7 +101,7 @@ const builtinPluginsDir = builtinDir && resolve(builtinDir);
 // network (RAE_FAKE_NET=1: the fake world), the keychain (Bun.secrets; RAE_FAKE_KEYCHAIN=1: memory)
 const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env, builtinPluginsDir);
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
-const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
+const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), worktreesRoot: worktreesRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
 void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
 void sweepThreads(threadsCtx).then((r) => (r.removed.length || r.lost.length) && log(`threads: swept ${r.removed.length}, lost ${r.lost.length}`)).catch((e) => log(`threads: sweep failed: ${(e as Error).message}`));
 
@@ -465,7 +465,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path.startsWith("/api/git/") && GIT_BRANCH_ROUTES.has(path.slice("/api/git".length))) {
     let body: unknown;
     if (req.method === "POST") {
-      const text = await readCapped(req, GIT_BRANCH_BODY_MAX);
+      const text = await readCapped(req, gitBranchBodyMax(path.slice("/api/git".length)));
       if (text === null) return Response.json({ error: "Request body too large" }, { status: 413, headers: { "Cache-Control": "no-store" } });
       try {
         body = JSON.parse(text);

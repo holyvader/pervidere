@@ -1,0 +1,307 @@
+import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot, Tooltip } from "@rae/design-system";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconFolder, IconParallel, IconPlus, IconRescan, IconTicket, IconWorktree } from "@rae/design-system/icons";
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
+import { useOpenProjects } from "../../lib/openProjects.ts";
+import { activityWord, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
+import { openMenu } from "../menus/menuHost.ts";
+import { askClaudeAbout } from "../menus/textMenu.tsx";
+import { doPrune, openRow, refreshNow, viaOf } from "./projectActions.ts";
+import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
+import { ProjectDialogs } from "./ProjectDialogs.tsx";
+import { forget, newWorktree, rowActions, rowTip, tilde, usePanelContext } from "./panelRows.ts";
+import "./projects.css";
+
+/*
+ * The Projects panel (activity bar: Projects; design canvas boards 1, 2, 4, 6): every folder the app
+ * knows, by repository, each worktree a two-line row — origin badge + title, then ticket status ·
+ * branch · ahead/behind · changed · unsaved; the activity word on the right. Click / Enter opens,
+ * every part has a right-click menu (⇧F10 on a focused row). Read again every 15 s while shown.
+ */
+
+const REFRESH_MS = 15_000;
+
+/** Folder icon of each origin. */
+function OriginIcon({ row }: { row: PanelRow }) {
+  const s = 14;
+  if (row.issue) return <IconTicket size={s} />;
+  if (row.kind === "thread") return <IconAgent size={s} />;
+  if (row.kind === "parallel") return <IconParallel size={s} />;
+  if (row.kind === "worktree") return <IconWorktree size={s} />;
+  return <IconFolder size={s} />;
+}
+
+const PROVIDER: Record<string, string> = { github: "GitHub", gitlab: "GitLab" };
+
+
+export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
+  const list = useProjectsPanel((s) => s.list);
+  const loading = useProjectsPanel((s) => s.loading);
+  const error = useProjectsPanel((s) => s.error);
+  const filter = useProjectsPanel((s) => s.filter);
+  const chip = useProjectsPanel((s) => s.chip);
+  const collapsed = useProjectsPanel((s) => s.collapsed);
+  const order = useOpenProjects((s) => s.order);
+  const ctx = usePanelContext();
+  const model = useMemo(() => panelModel(list, ctx), [list, ctx]);
+  const shown = useMemo(() => filterModel(model, filter, chip), [model, filter, chip]);
+  const counts = useMemo(() => chipCounts(model), [model]);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // read when shown, when the open projects change, every 15 s and when the window comes back
+  const orderKey = order.join("\n");
+  useEffect(() => {
+    refreshNow();
+    const t = setInterval(() => document.visibilityState === "visible" && refreshNow(), REFRESH_MS);
+    const onFocus = () => refreshNow();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [orderKey]);
+
+  const allKeys = model.groups.map((g) => g.key);
+  const areaMenu = (e: ReactMouseEvent) =>
+    openMenu(
+      e,
+      () =>
+        areaMenuEntries(
+          {
+            openFolder: onOpenFolder,
+            newWorktree: ctx.onScreen ? () => newWorktree(ctx.onScreen!) : undefined,
+            refresh: refreshNow,
+            collapseAll: () => allKeys.forEach((k) => toggleGroup(k, true)),
+            expandAll: () => allKeys.forEach((k) => toggleGroup(k, false)),
+            askProgress: () => askClaudeAbout(`What's in progress across my projects:\n${model.groups.flatMap((g) => g.rows.filter((r) => r.kind !== "main").map((r) => rowSummary(r, g.title))).join("\n\n")}`),
+          },
+          chip,
+        ),
+      "Projects",
+    );
+
+  // ↑ ↓ move between rows and headers; → / ← open or fold a header
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-proj-item]") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) return;
+    const to = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : undefined;
+    if (to !== undefined) {
+      e.preventDefault();
+      items[Math.max(0, Math.min(items.length - 1, to))]?.focus();
+    }
+  };
+
+  const empty = !!list && !model.groups.length && !model.folders.length && !model.missing.length;
+  return (
+    <Box display="flex" flexDirection="column" h="full" minH="0" data-projects-panel="" onContextMenu={areaMenu}>
+      <PanelBar label="Projects">
+        {loading && <Spinner size="xs" color="fg.subtle" mr="1" />}
+        <ActionIconButton label="Open folder…" icon={<IconPlus />} size="xs" onClick={onOpenFolder} />
+        {ctx.onScreen && <ActionIconButton label="New worktree…" icon={<IconWorktree />} size="xs" onClick={() => newWorktree(ctx.onScreen!)} />}
+        <ActionIconButton label="Read again" icon={<IconRescan />} size="xs" onClick={refreshNow} />
+        <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="xs" onClick={() => allKeys.forEach((k) => toggleGroup(k, true))} />
+      </PanelBar>
+      <Box px="2.5" pt="2" pb="1.5">
+        <SearchInput size="xs" value={filter} onValueChange={(v) => useProjectsPanel.setState({ filter: v })} placeholder="Filter by name, branch, ticket or path" aria-label="Filter projects" data-menu="" />
+        <div className="rae-proj__chips" role="radiogroup" aria-label="Show">
+          {(
+            [
+              ["all", "All", undefined],
+              ["open", "Open", counts.open],
+              ["needs", "Needs you", counts.needs],
+              ["tickets", "From tickets", counts.tickets],
+            ] as const
+          ).map(([c, label, n]) => (
+            <button key={c} type="button" role="radio" aria-checked={chip === c} className="rae-proj__chip" onClick={() => useProjectsPanel.setState({ chip: c })}>
+              {label}
+              {n ? <span className="rae-proj__count">{n}</span> : null}
+            </button>
+          ))}
+        </div>
+      </Box>
+      <div className="rae-proj__list" ref={listRef} role="tree" aria-label="Projects and worktrees" onKeyDown={onKeyDown}>
+        {error && !list && <div className="rae-proj__note">Couldn't read the projects: {error}</div>}
+        {empty && (
+          <div className="rae-proj__note">
+            No projects yet. <button type="button" className="rae-proj__link" onClick={onOpenFolder}>Open a folder</button> to start.
+          </div>
+        )}
+        {list && !empty && !shown.groups.length && !shown.folders.length && <div className="rae-proj__note">Nothing matches.</div>}
+        {shown.groups.map((g) => {
+          const isCollapsed = !!collapsed[g.key] && !filter;
+          return (
+            <div key={g.key} role="group" aria-label={g.title}>
+              <GroupHeader
+                g={g}
+                collapsed={isCollapsed}
+                onMenu={(e) =>
+                  openMenu(
+                    e,
+                    () =>
+                      groupMenuEntries(g, isCollapsed, {
+                        open: () => void openRow({ dir: g.path, state: "closed" }),
+                        newWorktree: () => newWorktree(g.path),
+                        prune: () => void doPrune(viaOf(g)),
+                        refresh: refreshNow,
+                        forget: () => void forget(g.rows.filter((r) => r.kind === "main").map((r) => r.dir)),
+                      }),
+                    g.title,
+                  )
+                }
+              />
+              {!isCollapsed && g.rows.map((r) => <Row key={r.dir} row={r} nested={r.kind === "parallel"} actions={rowActions(g, r)} project={g.title} />)}
+              {!isCollapsed && g.more ? <div className="rae-proj__note">{g.more} more worktrees aren't listed</div> : null}
+            </div>
+          );
+        })}
+        {shown.folders.length > 0 && (
+          <div role="group" aria-label="Folders without git">
+            <div className="rae-proj__section">Folders without git</div>
+            {shown.folders.map((r) => (
+              <Row key={r.dir} row={r} actions={rowActions(undefined, r)} />
+            ))}
+          </div>
+        )}
+        {shown.missing.length > 0 && (
+          <div role="group" aria-label="Missing folders">
+            <div className="rae-proj__section">Missing</div>
+            {shown.missing.map((dir) => (
+              <div
+                key={dir}
+                className="rae-proj__row"
+                data-state="missing"
+                data-proj-item=""
+                data-menu=""
+                tabIndex={-1}
+                role="treeitem"
+                onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "forget", label: "Remove from list", onSelect: () => void forget([dir]) }], dir)}
+              >
+                <IconFolder size={14} />
+                <div className="rae-proj__body">
+                  <div className="rae-proj__l1 rae-proj__gone">{dir.split("/").pop()}</div>
+                  <div className="rae-proj__l2 rae-proj__mono">{dir}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <ProjectDialogs />
+    </Box>
+  );
+}
+
+function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boolean; onMenu: (e: ReactMouseEvent) => void }) {
+  return (
+    <div
+      className="rae-proj__repo"
+      role="treeitem"
+      aria-label={`${g.title}${g.version ? ` ${g.version}` : ""}${g.remote ? `, ${g.remote}` : ""}`}
+      data-group={g.path}
+      data-label={`${g.title}${g.version ? ` ${g.version}` : ""}`}
+      aria-expanded={!collapsed}
+      tabIndex={0}
+      data-proj-item=""
+      data-menu=""
+      onClick={() => toggleGroup(g.key)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " " || (e.key === "ArrowRight" && collapsed) || (e.key === "ArrowLeft" && !collapsed)) {
+          e.preventDefault();
+          toggleGroup(g.key);
+        }
+      }}
+      onContextMenu={onMenu}
+    >
+      {collapsed ? <IconChevronRight size={12} /> : <IconChevronDown size={12} />}
+      <div className="rae-proj__body">
+        <div className="rae-proj__l1">
+          <span className="rae-proj__name">{g.title}</span>
+          {g.version && <span className="rae-proj__muted">{g.version}</span>}
+          <span className="rae-proj__right rae-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>
+        </div>
+        <div className="rae-proj__l2">
+          {g.provider && <span>{PROVIDER[g.provider]}</span>}
+          {g.remote && <span className="rae-proj__mono rae-proj__trunc">{g.remote}</span>}
+          {g.remote && <span className="rae-proj__sep">·</span>}
+          <span className="rae-proj__mono rae-proj__trunc">{tilde(g.path)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+export function Row({ row, nested, actions, project }: { row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string }) {
+  const word = activityWord(row);
+  const tip = rowTip(row, project);
+  const sep = <span className="rae-proj__sep">·</span>;
+  const parts: ReactNode[] = [];
+  if (row.issue && row.kind === "main") parts.push(<span key="m" className="rae-proj__muted">Main checkout</span>);
+  if (row.operation) parts.push(<span key="op" className="rae-proj__warn">{cap(row.operation)} in progress</span>);
+  if (row.branch && !row.titleIsBranch) parts.push(<span key="b" className="rae-proj__mono rae-proj__trunc">{row.branch}</span>);
+  else if (!row.branch && row.head && row.kind !== "folder" && !row.titleIsBranch) parts.push(<span key="h" className="rae-proj__mono">detached {row.head}</span>);
+  if (row.ahead) parts.push(<span key="a" className="rae-proj__ahead">↑{row.ahead}</span>);
+  if (row.behind) parts.push(<span key="bh" className="rae-proj__behind">↓{row.behind}</span>);
+  if (row.changed !== undefined && row.kind !== "folder") parts.push(<span key="c">{row.changed ? `${row.changed} changed` : "clean"}</span>);
+  if (row.unsaved) parts.push(<span key="u" className="rae-proj__unsaved">● {row.unsaved} unsaved</span>);
+  if (row.kind === "folder") parts.push(<span key="p" className="rae-proj__mono rae-proj__trunc">{tilde(row.dir)}</span>);
+  if (row.state === "missing") parts.push(<span key="g" className="rae-proj__mono rae-proj__trunc rae-proj__gone">{tilde(row.tree)}</span>);
+  const line2 = parts.flatMap((p, i) => (i ? [<span key={`s${i}`}>{sep}</span>, p] : [p]));
+  return (
+    <Tooltip content={<span style={{ whiteSpace: "pre-line" }}>{tip}</span>} placement="right">
+      <div
+        className="rae-proj__row"
+        role="treeitem"
+        aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
+        aria-selected={row.state === "screen"}
+        aria-current={row.state === "screen" ? "true" : undefined}
+        tabIndex={row.state === "screen" ? 0 : -1}
+        data-proj-item=""
+        data-menu=""
+        data-dir={row.dir}
+        data-unsaved={row.unsaved ? "true" : undefined}
+        data-claude={row.activity === "needs-input" || row.activity === "working" ? row.activity : undefined}
+        data-state={row.state}
+        data-origin={row.origin}
+        data-nested={nested ? "" : undefined}
+        onClick={actions.open}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            actions.open();
+          }
+        }}
+        onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, project), row.badge ? `${row.badge} · ${row.title}` : row.title)}
+      >
+        <span className="rae-proj__icon" data-origin={row.origin}>
+          <OriginIcon row={row} />
+        </span>
+        <div className="rae-proj__body">
+          <div className="rae-proj__l1">
+            {row.badge && (
+              <span
+                className="rae-proj__badge"
+                data-origin={row.origin}
+                onContextMenu={row.issue ? (e) => openMenu(e, () => badgeMenuEntries(row, { ticket: actions.ticket, unlinked: actions.refresh }), row.badge) : undefined}
+              >
+                {row.badge}
+              </span>
+            )}
+            <span className={`rae-proj__title rae-proj__trunc${row.titleIsBranch ? " rae-proj__mono" : ""}`}>{row.title}</span>
+            {row.version && <span className="rae-proj__muted">{row.version}</span>}
+          </div>
+          {line2.length > 0 && <div className="rae-proj__l2">{line2}</div>}
+        </div>
+        {word && (
+          <span className="rae-proj__activity" data-activity={row.activity ?? row.state}>
+            {(row.activity === "needs-input" || row.activity === "working" || row.activity === "done") && <StateDot state={row.activity} size={6} spin={row.activity === "working"} />}
+            {row.activity === "script" && <span className="rae-proj__dot" />}
+            {word}
+          </span>
+        )}
+      </div>
+    </Tooltip>
+  );
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+

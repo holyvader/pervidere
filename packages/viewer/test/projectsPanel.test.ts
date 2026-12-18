@@ -1,0 +1,170 @@
+import { describe, expect, test } from "bun:test";
+import type { MenuEntry } from "@rae/design-system";
+import type { WorktreeList } from "@rae/schema";
+import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, remoteLabel } from "../src/lib/projectsPanel.ts";
+import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "../src/components/projects/projectsMenus.tsx";
+import { branchFromTicket } from "../src/components/projects/projectActions.ts";
+import { needsYouMenuEntries } from "../src/components/projects/needsYou.tsx";
+import { branchMenuEntries } from "../src/components/plugins/branchMenu.tsx";
+
+const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : String(e.label)));
+const sub = (es: MenuEntry[], value: string) => {
+  const e = es.find((x) => "value" in x && x.value === value);
+  return e?.type === "submenu" ? e.entries : [];
+};
+const noop = () => {};
+
+const LIST: WorktreeList = {
+  repos: [
+    {
+      key: "/w/web/.git",
+      top: "/w/web",
+      remote: { name: "origin", url: "git@github.com:acme/web.git", provider: "github" } as never,
+      defaultBranch: "main",
+      worktrees: [
+        { tree: "/w/web", dir: "/w/web", kind: "main", branch: "main", head: "abc1234", upstream: "origin/main", ahead: 0, behind: 2, changed: 3 },
+        { tree: "/data/worktrees/web-1/ACME-142", dir: "/data/worktrees/web-1/ACME-142", kind: "worktree", branch: "ACME-142-projects-panel", head: "def5678", changed: 0, app: true, issue: { plugin: "jira", view: "issues", row: "ACME-142", kicker: "ACME-142", title: "Projects panel in the sidebar", url: "https://acme.atlassian.net/browse/ACME-142" } },
+        { tree: "/data/threads/h/t1/tree", dir: "/data/threads/h/t1/tree", kind: "thread", branch: "rae/fix-login-t1", head: "1111111", thread: { rootDir: "/w/web", id: "t1", title: "Fix login" } },
+        { tree: "/data/threads/h/t1-a/tree", dir: "/data/threads/h/t1-a/tree", kind: "parallel", branch: "rae/par-t1-a", head: "2222222" },
+        { tree: "/w/web-hotfix", dir: "/w/web-hotfix", kind: "worktree", branch: "hotfix", head: "3333333", changed: 1 },
+        { tree: "/w/web-gone", dir: "/w/web-gone", kind: "worktree", branch: "old", head: "4444444", missing: true },
+      ],
+    },
+  ],
+  folders: [
+    { path: "/w/web", repo: "/w/web/.git" },
+    { path: "/w/notes", pkg: { name: "notes", version: "1.0.0" } },
+    { path: "/w/lost", missing: true },
+  ],
+};
+
+const ctx = (over: Partial<PanelContext> = {}): PanelContext => ({
+  onScreen: "/w/web",
+  open: new Set(["/w/web", "/data/threads/h/t1/tree"]),
+  unsaved: (d) => (d === "/w/web" ? 2 : 0),
+  activity: ({ thread }) => (thread?.id === "t1" ? "needs-input" : undefined),
+  label: (d) => (d === "/w/web" ? { name: "web", version: "2.1.0" } : undefined),
+  ...over,
+});
+
+const actions = (): RowMenuActions => ({ open: noop, close: noop, ticket: noop, thread: noop, newWorktree: noop, remove: noop, prune: noop, forget: noop, refresh: noop });
+
+describe("projects panel model", () => {
+  test("one group per repository: main first, then the ticket, the thread, the parallel copy, the user's worktree", () => {
+    const m = panelModel(LIST, ctx());
+    expect(m.groups).toHaveLength(1);
+    const g = m.groups[0]!;
+    expect(g.title).toBe("web");
+    expect(g.version).toBe("2.1.0");
+    expect(g.remote).toBe("acme/web");
+    expect(g.provider).toBe("github");
+    expect(g.rows.map((r) => r.badge)).toEqual(["Main checkout", "ACME-142", "Claude thread", "Parallel step", "Worktree", "Worktree"]);
+    const [main, ticket, thread] = g.rows;
+    expect(main!.state).toBe("screen");
+    expect(main!.unsaved).toBe(2);
+    expect(main!.titleIsBranch).toBe(true);
+    expect(ticket!.origin).toBe("jira");
+    expect(ticket!.title).toBe("Projects panel in the sidebar");
+    expect(ticket!.branch).toBe("ACME-142-projects-panel");
+    expect(thread!.origin).toBe("claude");
+    expect(thread!.title).toBe("Fix login");
+    expect(thread!.state).toBe("open");
+    expect(thread!.activity).toBe("needs-input");
+    expect(g.rows.find((r) => r.tree === "/w/web-gone")!.state).toBe("missing");
+  });
+
+  test("a folder without git is its own row with its package name; a missing folder is listed apart", () => {
+    const m = panelModel(LIST, ctx());
+    expect(m.folders.map((f) => [f.title, f.version, f.kind])).toEqual([["notes", "1.0.0", "folder"]]);
+    expect(m.missing).toEqual(["/w/lost"]);
+  });
+
+  test("filter text and chips", () => {
+    const m = panelModel(LIST, ctx());
+    expect(chipCounts(m)).toEqual({ open: 2, needs: 1, tickets: 1 });
+    expect(filterModel(m, "acme-142", "all").groups[0]!.rows.map((r) => r.badge)).toEqual(["ACME-142"]);
+    // the group's own name keeps all its rows
+    expect(filterModel(m, "acme/web", "all").groups[0]!.rows).toHaveLength(6);
+    expect(filterModel(m, "", "needs").groups[0]!.rows.map((r) => r.title)).toEqual(["Fix login"]);
+    expect(filterModel(m, "", "tickets").folders).toEqual([]);
+    expect(filterModel(m, "", "open").missing).toEqual([]);
+    expect(filterModel(m, "nothing-like-this", "all").groups).toEqual([]);
+  });
+
+  test("activity words and remote labels", () => {
+    expect(activityWord({ activity: "needs-input", state: "open" })).toBe("Needs you");
+    expect(activityWord({ activity: undefined, state: "open" })).toBe("Open");
+    expect(activityWord({ activity: undefined, state: "closed" })).toBe("");
+    expect(activityWord({ activity: undefined, state: "missing" })).toBe("Missing");
+    expect(remoteLabel("https://gitlab.com/acme/web.git")).toBe("acme/web");
+    expect(remoteLabel("git@repo.example.com:team/app.git")).toBe("repo.example.com/team/app");
+    expect(knownFolders(undefined, ["/a", "/a", "/b"])).toEqual(["/a", "/b"]);
+  });
+
+  test("a branch name from a ticket", () => {
+    expect(branchFromTicket("ACME-142", "Projects panel in the sidebar!")).toBe("acme-142-projects-panel-in-the-sidebar");
+    expect(branchFromTicket("ENG-1", "Café crème")).toBe("eng-1-cafe-creme");
+    expect(branchFromTicket("X-1", "a".repeat(200)).length).toBeLessThanOrEqual(60);
+  });
+});
+
+describe("projects panel menus", () => {
+  const m = panelModel(LIST, ctx());
+  const g = m.groups[0]!;
+  const row = (badge: string) => g.rows.find((r) => r.badge === badge)!;
+
+  test("main checkout: navigate · own actions · copy/reveal · Ask Claude · remove from list", () => {
+    const es = rowMenuEntries(row("Main checkout"), actions(), "web");
+    expect(labels(es)[0]).toBe("Shown");
+    expect(labels(es)).toContain("Close");
+    expect(labels(es)).toContain("New worktree…");
+    expect(labels(es)).toContain("Ask Claude about this worktree");
+    expect(labels(es).at(-1)).toBe("Remove from list");
+    expect(labels(sub(es, "copy"))).toEqual(["Path", "Branch name"]);
+  });
+
+  // the ticket's link is only offered for an installed plugin's own site (allowedUrl): none here
+  test("a ticket worktree opens the ticket, copies its key, removes the worktree last", () => {
+    const es = rowMenuEntries(row("ACME-142"), actions(), "web");
+    expect(labels(es).slice(0, 2)).toEqual(["Open", "Open ticket ACME-142"]);
+    expect(labels(sub(es, "copy"))).toEqual(["Path", "Branch name", "Ticket key"]);
+    expect(labels(es).slice(-2)).toEqual(["Remove worktree…", "Remove worktree and branch…"]);
+    expect(rowSummary(row("ACME-142"), "web")).toContain("Ticket ACME-142: Projects panel in the sidebar");
+  });
+
+  test("a thread copy shows its thread and can't be removed here", () => {
+    const es = rowMenuEntries(row("Claude thread"), actions(), "web");
+    expect(labels(es)).toContain("Show Claude thread");
+    expect(labels(es)).not.toContain("Remove worktree…");
+  });
+
+  test("a missing worktree offers prune, no open", () => {
+    const es = rowMenuEntries(g.rows.find((r) => r.state === "missing")!, actions(), "web");
+    expect(labels(es)).not.toContain("Open");
+    expect(labels(es)).toContain("Prune missing worktrees");
+  });
+
+  test("group header, badge, empty area", () => {
+    const ge = groupMenuEntries(g, false, { open: noop, newWorktree: noop, prune: noop, refresh: noop, forget: noop });
+    expect(labels(ge).slice(0, 2)).toEqual(["Open main checkout", "Collapse"]);
+    expect(labels(sub(ge, "copy"))).toEqual(["Name", "Path", "Remote URL"]);
+    expect(labels(ge).at(-1)).toBe("Remove from list");
+    const be = badgeMenuEntries(row("ACME-142"), { ticket: noop, unlinked: noop });
+    expect(labels(be)).toEqual(["Open ticket", "|", "Copy key", "|", "Unlink ticket"]);
+    expect(badgeMenuEntries(row("Worktree"), { ticket: noop, unlinked: noop })).toEqual([]);
+    const ae = areaMenuEntries({ openFolder: noop, newWorktree: noop, refresh: noop, collapseAll: noop, expandAll: noop, askProgress: noop }, "needs");
+    expect(labels(ae)[0]).toBe("Open folder…");
+    expect(labels(sub(ae, "show"))).toEqual(["All", "Open", "Needs you", "From tickets"]);
+    expect(labels(ae).at(-1)).toBe("Ask Claude what's in progress");
+  });
+
+  test("needs-you chip, no-project page, Start work dialog", () => {
+    expect(labels(needsYouMenuEntries(["/w/web"], noop, noop))).toEqual(["Open web", "|", "Show in Projects", "|", "Copy names"]);
+    expect(labels(noProjectMenuEntries({ openFolder: noop, reopen: { label: "web", run: noop }, showProjects: noop }))).toEqual(["Open folder…", "Reopen web", "|", "Focus the Projects panel"]);
+    expect(labels(noProjectMenuEntries({ openFolder: noop, showProjects: noop }))).toEqual(["Open folder…", "|", "Focus the Projects panel"]);
+    const be = branchMenuEntries({ name: "acme-142-x", where: "worktree", canCreate: true, create: noop, cancel: noop });
+    expect(labels(be)).toEqual(["Create in a new worktree", "Create and switch this checkout", "|", "Copy branch name", "|", "Cancel"]);
+    const off = branchMenuEntries({ name: "x", where: "here", canCreate: false, create: noop, cancel: noop });
+    expect(off.filter((e) => e.type === "item" && e.disabled).length).toBe(2);
+  });
+});

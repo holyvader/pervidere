@@ -1,8 +1,10 @@
-import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, Text, textPx } from "@rae/design-system";
+import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, SegmentedControl, Text, textPx } from "@rae/design-system";
 import { IconLink } from "@rae/design-system/icons";
+import { type BranchWhere, branchMenuEntries } from "./branchMenu.tsx";
+import { onDialogMenu } from "../gitlog/gitLogMenus.tsx";
 import { allowedUrl, productOf, siteHostOf, usernameError } from "@rae/schema/plugins";
 import { type KeyboardEvent, useRef, useState } from "react";
-import { type BranchAsk, createBranchNow, type SecretAsk, saveSecret, usePluginUi } from "../../lib/pluginBridge.ts";
+import { type BranchAsk, createBranchNow, createWorktreeNow, type SecretAsk, saveSecret, usePluginUi } from "../../lib/pluginBridge.ts";
 import { ok } from "../../lib/pluginHost.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { openInBrowser, secretFieldError } from "../../lib/pluginLinks.ts";
@@ -145,15 +147,19 @@ function BranchConfirm({ ask }: { ask: BranchAsk }) {
   const [busy, setBusy] = useState(false);
   // refused before it ran (the branch exists, not in git): shown at once, Create stays off (design §4)
   const [error, setError] = useState<{ text: string; retry?: boolean } | undefined>(ask.refusal && { text: ask.refusal.text });
+  // a ticket's branch goes to its own worktree by default (Projects panel design, board 3)
+  const [where, setWhere] = useState<BranchWhere>(ask.issue ? "worktree" : "here");
   const cancel = useRef<HTMLButtonElement>(null);
-  const create = async () => {
+  const create = async (to: BranchWhere = where) => {
     setBusy(true);
     setError(undefined);
-    const r = await createBranchNow(ask);
+    const r = to === "worktree" ? await createWorktreeNow(ask) : await createBranchNow(ask);
     setBusy(false);
     if (r.error) setError({ text: r.error, retry: r.retry });
   };
   const close = () => ask.resolve(ok({ created: false }));
+  const canCreate = !busy && !(error && !error.retry);
+  const menu = () => branchMenuEntries({ name: ask.name, where, canCreate, create: (w) => (setWhere(w), void create(w)), cancel: close });
   return (
     <Modal
       open
@@ -166,13 +172,13 @@ function BranchConfirm({ ask }: { ask: BranchAsk }) {
           <Button ref={cancel} size="sm" variant="ghost" onClick={close}>
             Cancel
           </Button>
-          <Button size="sm" colorPalette="accent" loading={busy} loadingText="Creating…" disabled={!!error && !error.retry} onClick={() => void create()}>
-            Create branch
+          <Button size="sm" colorPalette="accent" loading={busy} loadingText="Creating…" disabled={!!error && !error.retry} onClick={() => void create()} data-branch-create={where}>
+            {where === "worktree" ? "Create worktree" : "Create branch"}
           </Button>
         </Flex>
       }
     >
-      <Flex direction="column" gap="2" fontSize={textPx(13)}>
+      <Flex direction="column" gap="2" fontSize={textPx(13)} data-menu="" onContextMenu={(e) => onDialogMenu(e, menu)}>
         {ask.refusal ? (
           // refused before it ran: the design's error copy only, no "wants to create … and switch to it"
           <Alert status="error">{ask.refusal.text}</Alert>
@@ -182,6 +188,20 @@ function BranchConfirm({ ask }: { ask: BranchAsk }) {
             <Box fontFamily="mono" fontSize={textPx(12)} bg="bg.subtle" borderWidth="1px" borderColor="border" borderRadius="l2" px="2" py="1.5" userSelect="text" wordBreak="break-all" data-branch-name="">
               {ask.name}
             </Box>
+            <SegmentedControl
+              label="Where"
+              value={where}
+              onValueChange={(v) => setWhere(v as BranchWhere)}
+              options={[
+                { value: "worktree", label: "New worktree", title: "A folder of its own next to this one: this checkout stays as it is" },
+                { value: "here", label: "This checkout", title: "Switch the open folder to the new branch" },
+              ]}
+            />
+            {where === "worktree" ? (
+              <Text>
+                in a new worktree, from origin's default branch (or <code>{ask.head ?? "HEAD"}</code> when there's no origin). It opens in the app; this checkout and its changes stay as they are.
+              </Text>
+            ) : (
             <Text>
               {ask.from ? (
                 <>
@@ -200,7 +220,8 @@ function BranchConfirm({ ask }: { ask: BranchAsk }) {
                 </>
               )}
             </Text>
-            {ask.dirty && <Text color="fg.muted">Your uncommitted changes come along.</Text>}
+            )}
+            {ask.dirty && where === "here" && <Text color="fg.muted">Your uncommitted changes come along.</Text>}
             {ask.issue && (
               <Flex align="center" gap="1.5" color="fg.subtle" fontSize={textPx(12)}>
                 <IconLink size={13} /> Linked to {ask.issue.kicker}. The app shows it next to the branch.

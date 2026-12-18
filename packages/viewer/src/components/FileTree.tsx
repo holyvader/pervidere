@@ -29,6 +29,11 @@ import { ExplorerSection } from "./explorer/ExplorerSection.tsx";
 import { Outline } from "./explorer/Outline.tsx";
 import { OUTLINE_SECTION } from "../lib/features.ts";
 import { SearchView } from "./explorer/SearchView.tsx";
+import { ProjectsPanel } from "./projects/ProjectsPanel.tsx";
+import { openFolderDialog } from "../lib/openFolder.ts";
+
+/** The Projects panel's width when it was never resized (two-line rows want more than the tree). */
+const PROJECTS_WIDTH = 340;
 
 /**
  * The scanned files as a tree on the left — collapsible (to a thin strip) and resizable, both kept.
@@ -153,7 +158,15 @@ export function FileTree() {
     [onDiagram],
   );
 
-  if (!snapshot) return null;
+  // the Projects panel (activity bar: Projects): also the side bar with no project open, never folded then
+  if (!snapshot || view === "projects")
+    return (
+      <Panel resize={{ width: Math.max(width, 300), onWidthChange: setTreeWidth, min: 300, max: 560, defaultWidth: PROJECTS_WIDTH, side: "left" }} collapse={{ collapsed: !!snapshot && !open, strip: null, width: 0 }} display="flex" flexDirection="column" overflowY="hidden">
+        <ErrorBoundary area="Projects" kind="panel" recovery={RECOVERY.projects}>
+          <ProjectsPanel onOpenFolder={() => openFolderDialog.open()} />
+        </ErrorBoundary>
+      </Panel>
+    );
   // a plugin's side view (design §1): its own bar, filters and rows
   const pluginItem = isPluginTreeView(view) ? sideViewItem(view.slice("plugin:".length)) : undefined;
   if (view === "tests")

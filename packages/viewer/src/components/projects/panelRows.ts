@@ -1,0 +1,87 @@
+import { useMemo } from "react";
+import { useCodeEditor } from "../../lib/codeEditor.ts";
+import { useClaudeTabStates, useOpenProjects } from "../../lib/openProjects.ts";
+import { useProjectLabels } from "../../lib/projectLabels.ts";
+import { removeProjects } from "../../lib/projects.ts";
+import { activityOfThread, type Activity, type PanelContext, type PanelGroup, type PanelRow } from "../../lib/projectsPanel.ts";
+import { useRunningScripts } from "../../lib/runningScripts.ts";
+import { threadsWithState, useThreads } from "../../lib/threads.ts";
+import { useExplorer } from "../../store.ts";
+import { closeRow, doPrune, openRow, openRowTicket, refreshNow, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
+import type { RowMenuActions } from "./projectsMenus.tsx";
+
+/* The Projects panel's rows outside React's components: their actions, the app state they read, their tooltip. */
+
+export const newWorktree = (dir: string) => useProjectDialogs.setState({ create: { dir, name: "" } });
+export async function forget(dirs: string[]) {
+  await removeProjects(dirs);
+  const { fetchSnapshotList } = await import("../../lib/api.ts");
+  await fetchSnapshotList().catch(() => undefined);
+  refreshNow();
+}
+/** What a row's click, keys and menu do (its group, when it has one, is the project it goes through). */
+export const rowActions = (g: PanelGroup | undefined, r: PanelRow): RowMenuActions => ({
+  open: () => void openRow(r),
+  close: () => closeRow(r),
+  ticket: (browser?: boolean) => void openRowTicket(r, browser),
+  thread: () => void showThread(r),
+  newWorktree: () => newWorktree(g ? g.path : r.dir),
+  remove: (withBranch: boolean) => useProjectDialogs.setState({ remove: { row: r, withBranch, via: g ? viaOf(g) : r.dir } }),
+  prune: () => void doPrune(g ? viaOf(g) : r.dir),
+  forget: () => void forget([r.dir]),
+  refresh: refreshNow,
+});
+
+/** The app's state the rows need, as one context (recomputed when any of it changes). */
+export function usePanelContext(): PanelContext {
+  const onScreen = useExplorer((s) => s.snapshot?.rootDir);
+  const order = useOpenProjects((s) => s.order);
+  const unsavedBg = useOpenProjects((s) => s.unsaved);
+  const dirty = useCodeEditor((s) => s.dirty);
+  const tabStates = useClaudeTabStates((s) => s);
+  const threads = useThreads((s) => s.byProject);
+  const pkgs = useProjectLabels((s) => s.pkgs);
+  const scripts = useRunningScripts(order);
+  return useMemo(() => {
+    const open = new Set(order);
+    const threadState = (rootDir: string, id: string): Activity => {
+      const t = threadsWithState(rootDir).find((x) => x.rec.id === id);
+      return t ? activityOfThread(t.state, t.seen) : undefined;
+    };
+    return {
+      onScreen,
+      open,
+      unsaved: (dir) => (dir === onScreen ? Object.keys(dirty).length : (unsavedBg[dir]?.length ?? 0)),
+      activity: ({ dir, kind, thread }) => {
+        if (thread) return threadState(thread.rootDir, thread.id);
+        if (kind === "main" || kind === "folder") {
+          const main = threads[dir] ? threadState(dir, "main") : undefined;
+          if (main === "needs-input" || main === "working") return main;
+        }
+        const t = tabStates[dir];
+        if (t) return t;
+        return scripts.has(dir) ? "script" : undefined;
+      },
+      label: (dir) => pkgs[dir],
+    };
+    // threads: its states are read through threadsWithState
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onScreen, order, unsavedBg, dirty, tabStates, threads, pkgs, scripts]);
+}
+
+const HOME = /^(\/Users\/[^/]+|\/home\/[^/]+)/;
+export const tilde = (p: string) => p.replace(HOME, "~");
+
+/** The row's tooltip: everything that identifies it, one fact a line. */
+export function rowTip(r: PanelRow, project?: string): string {
+  return [
+    r.issue ? `${r.issue.kicker} · ${r.issue.title}` : r.title,
+    r.kind === "main" ? `Main checkout${project ? ` of ${project}` : ""}` : r.kind === "thread" ? `Claude thread${r.thread ? ` “${r.thread.title}”` : ""}` : r.kind === "parallel" ? "A parallel step's copy" : r.kind === "folder" ? "Folder without git" : r.app ? "Worktree made by the app" : "Worktree",
+    r.branch ? `Branch ${r.branch}${r.upstream ? ` → ${r.upstream}` : ""}` : r.head ? `Detached at ${r.head}` : "",
+    r.changed !== undefined ? (r.changed ? `${r.changed} changed files` : "No changes") : "",
+    r.locked ? "Locked" : "",
+    `Folder ${r.dir}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

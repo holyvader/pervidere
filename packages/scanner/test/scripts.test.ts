@@ -45,7 +45,7 @@ describe("package.json scripts", () => {
     expect(listScripts(join(dir, "nope"))).toHaveProperty("error");
   });
 
-  test("gives package.json's name and version when they are non-empty strings (project tabs)", () => {
+  test("gives package.json's name and version when they are non-empty strings (the Projects panel)", () => {
     const other = mkdtempSync(join(tmpdir(), "rae-pkg-"));
     try {
       writeFileSync(join(other, "package.json"), JSON.stringify({ name: " my-app ", version: "1.2.0" }));

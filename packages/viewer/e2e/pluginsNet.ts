@@ -374,6 +374,8 @@ await until(() => title().isVisible());
 await space().getByRole("button", { name: "Create Branch" }).click();
 const confirm = page.getByRole("dialog", { name: "Create branch?" });
 await confirm.waitFor({ timeout: 5000 });
+check((await confirm.locator("[data-branch-create]").getAttribute("data-branch-create")) === "worktree", "Projects panel: a ticket's branch goes to a new worktree by default");
+await confirm.getByRole("radio", { name: "This checkout" }).click();
 const confirmText = await confirm.innerText();
 check(confirmText.includes("Linear wants to create") && confirmText.includes("bartek/eng-101-fix-login-redirect") && confirmText.includes("from main") && confirmText.includes("Linked to ENG-101. The app shows it next to the branch."), "F5 / F7.17 Create branch? names the branch, from main, and the link");
 await confirm.getByRole("button", { name: "Create branch" }).click();
@@ -394,7 +396,7 @@ check((await linearLog()).filter((e) => e.query === "issue").length === n0, "F7.
 // ── Create Branch again: the branch exists (F5.6; fix round 1, bug 1) ────────────────────────────
 await space().getByRole("button", { name: "Create Branch" }).click();
 check(await until(() => confirm.getByText("A branch named bartek/eng-101-fix-login-redirect already exists.").isVisible(), 5000), "F5.6 a second Create Branch: the dialog says A branch named … already exists.");
-check(await confirm.getByRole("button", { name: "Create branch" }).isDisabled().catch(() => false), "F5.6 … and its Create branch button is off");
+check(await confirm.locator("[data-branch-create]").isDisabled().catch(() => false), "F5.6 … and its Create button is off");
 check(!(await confirm.innerText()).includes("wants to create"), "F5.6 … with the error copy only, no \"wants to create … and switch to it\" (fix round 2)");
 if (await confirm.isVisible()) await confirm.getByRole("button", { name: "Cancel" }).click();
 check(await until(async () => !(await confirm.isVisible())), "F5.6 Cancel closes it");
@@ -839,6 +841,7 @@ async function jiraSection() {
   await space().getByRole("button", { name: "Create Branch" }).click();
   const jconfirm = page.getByRole("dialog", { name: "Create branch?" });
   await jconfirm.waitFor({ timeout: 5000 });
+  await jconfirm.getByRole("radio", { name: "This checkout" }).click();
   const jcText = await jconfirm.innerText();
   check(jcText.includes("Jira wants to create") && jcText.includes("ACME-101-fix-login-redirect") && jcText.includes("Linked to ACME-101. The app shows it next to the branch."), "AC 39 Create branch? proposes ACME-101-fix-login-redirect, linked to ACME-101");
   await jconfirm.getByRole("button", { name: "Create branch" }).click();

@@ -3,6 +3,7 @@ import { IconAgent, IconCheck, IconChevronRight, IconClose, IconDetailsOpen, Ico
 import { type ReactNode, useMemo, useState } from "react";
 import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { activitySummary, type ConversationEntry, turnFiles, type TurnFile } from "../../lib/conversationGroups.ts";
+import { shortCount, tokensTitle, totalTokens } from "../../lib/planLimits.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { activityMenu, claudeStripMenu, fileBadgeMenu, openTurnFile, queuedMenu } from "./conversationMenu.tsx";
@@ -144,6 +145,11 @@ export function TurnEnd({ entry }: { entry: Extract<ConversationEntry, { type: "
           {end.ok && <IconCheck size={11} />}
           {word}
           {end.ms !== undefined && ` · ${formatMs(end.ms)}`}
+          {end.tokens && (
+            <Text as="span" title={tokensTitle(end.tokens)}>
+              {` · ${shortCount(totalTokens(end.tokens))} tokens`}
+            </Text>
+          )}
           {!!end.costUsd && ` · $${end.costUsd.toFixed(end.costUsd < 0.1 ? 3 : 2)}`}
         </Flex>
       )}

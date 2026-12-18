@@ -565,8 +565,8 @@ try {
     const notices = ev.filter(([, e]) => e.startsWith("notice Claude added"));
     check(notices.length === 1 && notices[0]![0] >= turnEnd, `D9 "Claude added N elements…" once per turn, at its end (${JSON.stringify(notices)})`);
     await page.evaluate(() => (window as any).__rae.setState({ confirmAbove: 25 }));
-    await panel().getByRole("button", { name: /^Discard all/ }).click();
-    await panel().getByRole("button", { name: "Discard changes", exact: true }).click();
+    // (no Discard all in the panel since 2026-12-18: the store's discard puts the fixture back)
+    await page.evaluate(() => (window as any).__raeAgent.getState().discard());
     await until(async () => !existsSync(join(proj, "components", "Fresh1.tsx")), 5000);
     await page.waitForTimeout(1500);
   }
@@ -602,13 +602,13 @@ try {
     const mark = panel().getByRole("button", { name: "Mark Header.tsx reviewed" });
     await mark.click();
     check((await mark.getAttribute("aria-pressed")) === "true", "F2.4 Mark reviewed is pressed");
-    check(await panel().getByRole("button", { name: /^Discard 0 unreviewed/ }).isDisabled(), "F2.4 …and nothing is left to discard");
     await shot("f2-review");
-    await panel().getByRole("button", { name: "Keep all" }).click();
-    check(await until(async () => (await list.count()) === 0, 3000), "F2.5 Keep all clears the list");
+    check((await panel().getByRole("button", { name: /^Keep all|^Discard all|^Discard \d+ unreviewed/ }).count()) === 0, "F2.5 no Keep all / Discard all: Claude's edits stay in the working tree");
+    await page.evaluate(() => (window as any).__raeAgent.getState().keep());
+    check(await until(async () => (await list.count()) === 0, 3000), "F2.5 …(the store's keep still clears the list)");
   }
 
-  // ── Fix round 2: a refused "Discard N unreviewed…" says why; the user's own edits while Claude's
+  // ── Fix round 2: a refused discard says why; the user's own edits while Claude's
   //    changes are on screen reach the diagram, and the next conversation doesn't take them for Claude's
   {
     await newConversation();
@@ -620,10 +620,9 @@ try {
     const refusal = "A project is opening: try again when it's open";
     await page.route("**/api/agent/discard", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: refusal }) }));
     allowed.push(/status of 409/);
-    await panel().getByRole("button", { name: /^Discard 1 unreviewed/ }).click();
-    await panel().getByRole("button", { name: "Discard changes", exact: true }).click();
+    await panel().getByRole("button", { name: "Discard changes to Chart.tsx" }).click();
     const alerts = async () => (await panel().getByRole("alert").allInnerTexts()).join(" ");
-    check(await until(async () => (await alerts()).includes(`Couldn't discard: ${refusal}`), 3000), `R2 a refused "Discard 1 unreviewed…" says why (${await alerts()})`);
+    check(await until(async () => (await alerts()).includes(`Couldn't discard Chart.tsx: ${refusal}`), 3000), `R2 a refused discard says why (${await alerts()})`);
     await page.unroute("**/api/agent/discard");
 
     const header = join(proj, "components", "Header.tsx");
@@ -636,7 +635,7 @@ try {
     await send("[[write components/Chart.tsx]]");
     const nodes = await store<Record<string, string>>("s.snapshot.diff?.nodes ?? {}");
     check(!!nodes["components/Chart.tsx"] && !Object.keys(nodes).some((k) => k.startsWith("components/Header.tsx")), `N1 a new conversation doesn't take the user's edit for Claude's (${JSON.stringify(nodes)})`);
-    await panel().getByRole("button", { name: "Keep all" }).click();
+    await page.evaluate(() => (window as any).__raeAgent.getState().keep());
     git("checkout", "-q", "--", "components");
     await until(() => store<boolean>(`!(${userFn})`), 10000);
   }
@@ -662,7 +661,7 @@ try {
     check(await added.isVisible().catch(() => false), "C1.4 …the new file's badge says A");
     check((await added.getAttribute("title")) === "lib/c1-new.ts", "C1.4 …its tooltip is the path");
     await panel().getByRole("button", { name: /^Claude changed/ }).click();
-    check(!(await panel().getByRole("list", { name: "Files Claude changed" }).isVisible().catch(() => false)) && (await panel().getByRole("button", { name: "Keep all" }).isVisible()), "C1.4 the changes list folds to one line, Keep all on it");
+    check(!(await panel().getByRole("list", { name: "Files Claude changed" }).isVisible().catch(() => false)) && (await panel().getByRole("button", { name: "Keep all" }).count()) === 0, "C1.4 the changes list folds to one line, no Keep all");
     await shot("c1-compact");
     await added.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Open file" }).waitFor({ timeout: 3000 }).catch(() => {});
@@ -709,6 +708,57 @@ try {
     await strip.click();
     check(await panel().getByRole("textbox", { name: "Message to Claude" }).isVisible().catch(() => false), "C1.10 …and the strip opens it again");
     await panel().getByRole("button", { name: /^Claude changed/ }).click();
+  }
+
+  // ── C2 (2026-12-18): Markdown tables, tokens on the Done line, the plan-limits ring ───────────────
+  {
+    await newConversation();
+    await send("[[say Widths: | Language | Bar | |---|--:| | PL | 390 px |]]");
+    // (the fake joins its arguments with spaces: the table comes from the store instead)
+    await page.evaluate(() => (window as any).__raeAgent.setState((s: any) => ({ items: [...s.items, { kind: "text", text: "| Language | Bar width |\n|---|--:|\n| PL | 390 px |\n| EN | 390 px |" }] })));
+    const table = log().locator('[data-md="table"] table').last();
+    check(await table.isVisible().catch(() => false), "C2.1 a Markdown table in Claude's reply is drawn as a table");
+    check((await table.locator("tbody tr").count()) === 2 && (await table.locator("th").first().innerText()) === "Language", "C2.1 …with its head and 2 rows");
+    check(/10k tokens/.test(await log().innerText()), `C2.2 the Done line says how many tokens the turn used (${(await log().innerText()).match(/Done[^\n]*/)?.[0]})`);
+    const ring = panel().getByRole("button", { name: /^Plan limits/ });
+    check(await ring.isVisible().catch(() => false), "C2.3 the plan-limits ring shows in the panel's bar");
+    check(/62% left/.test((await ring.getAttribute("aria-label")) ?? ""), `C2.3 …with the session's % left (${await ring.getAttribute("aria-label")})`);
+    await ring.click();
+    const pop = page.getByRole("dialog", { name: "Plan limits" });
+    await pop.waitFor({ timeout: 3000 }).catch(() => {});
+    const popText = (await pop.innerText().catch(() => "")) ?? "";
+    check(/SESSION/i.test(popText) && /WEEKLY/i.test(popText) && /Week · Opus/.test(popText) && /75% left/.test(popText), `C2.4 the dropdown lists the limits by type (${popText.replace(/\n/g, " | ")})`);
+    await shot("c2-limits");
+    await page.keyboard.press("Escape");
+    await ring.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Copy limits" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Copy limits" }).isVisible().catch(() => false), "C2.5 right-click on the ring: Copy limits");
+    await page.keyboard.press("Escape");
+  }
+
+  // ── C3 (2026-12-18): "/" in the message box lists the skills ───────────────────────────────────
+  {
+    mkdirSync(join(proj, ".claude", "skills", "c3-deploy"), { recursive: true });
+    writeFileSync(join(proj, ".claude", "skills", "c3-deploy", "SKILL.md"), "---\nname: c3-deploy\ndescription: Deploys the app (e2e)\n---\nDeploy.\n");
+    // the Library reads the skills again when it opens
+    await page.evaluate(() => (window as any).__raeAgent.getState().showLibrary(true, "skills"));
+    await page.waitForTimeout(800);
+    await page.evaluate(() => (window as any).__raeAgent.getState().showLibrary(false));
+    await box().click();
+    await page.keyboard.type("/c3", { delay: 5 });
+    const list = panel().getByRole("listbox", { name: "Skills" });
+    await list.waitFor({ timeout: 3000 }).catch(() => {});
+    check(await list.getByRole("option", { name: /\/c3-deploy/ }).isVisible().catch(() => false), "C3.1 typing / lists the skills, filtered");
+    await shot("c3-slash");
+    await list.getByRole("option", { name: /\/c3-deploy/ }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Show in Agents & skills" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Show in Agents & skills" }).isVisible().catch(() => false), "C3.2 right-click on a skill: its menu");
+    await page.keyboard.press("Escape");
+    await box().click();
+    await page.keyboard.press("Enter");
+    check((await box().inputValue()) === "/c3-deploy ", `C3.3 Enter picks the skill (${JSON.stringify(await box().inputValue())})`);
+    check(!(await list.isVisible().catch(() => false)), "C3.3 …and the list closes");
+    await box().fill("");
   }
 
   // ── F7/F8: plan mode and tasks ─────────────────────────────────────────────────────────────────

@@ -194,17 +194,41 @@ function argsFor(name: FormatterName, file: string): string[] {
 
 const FORMAT_TIMEOUT_MS = 15_000;
 
-/** A launcher run on stdin: JS ones (`#!`… node) with this runtime, a native one (dprint) as it is. */
-function runOnStdin(bin: string, args: string[], cwd: string, text: string): Promise<{ code: number | null; out: string; err: string }> {
-  const head = Buffer.alloc(2);
+/**
+ * How a launcher runs: a JS one (`#!/usr/bin/env node`) with this runtime; a shell shim (pnpm's and
+ * npm's `#!/bin/sh` launchers: `exec node "$basedir/../prettier/bin/prettier.cjs" "$@"`) by the
+ * script it execs, with this runtime too (run as JS it's a syntax error, and Node needn't be on
+ * PATH); a native one (dprint) as it is. A shim whose script can't be read runs under `sh`.
+ */
+export function launchOf(bin: string, args: string[]): [string, string[]] {
+  const head = Buffer.alloc(4096);
   const fd = openSync(bin, "r");
+  let n = 0;
   try {
-    readSync(fd, head, 0, 2, 0);
+    n = readSync(fd, head, 0, head.length, 0);
   } finally {
     closeSync(fd);
   }
-  const native = head.toString("latin1") !== "#!";
-  const [cmd, argv] = native ? [bin, args] : [process.execPath, [bin, ...args]];
+  const text = head.subarray(0, n).toString("utf8");
+  if (!text.startsWith("#!")) return [bin, args];
+  const shebang = text.slice(0, text.indexOf("\n") >>> 0);
+  if (/\b(node|bun)\b/.test(shebang)) return [process.execPath, [bin, ...args]];
+  const script = shimTarget(bin, text);
+  return script ? [process.execPath, [script, ...args]] : ["/bin/sh", [bin, ...args]];
+}
+
+/** The JS file a shell shim execs (`"$basedir/<path>.js"`), when it's there. */
+function shimTarget(bin: string, text: string): string | undefined {
+  for (const m of text.matchAll(/"\$basedir\/([^"$]+\.[cm]?js)"/g)) {
+    const to = resolve(dirname(bin), m[1]!);
+    if (existsSync(to)) return to;
+  }
+  return undefined;
+}
+
+/** A launcher run on stdin (`launchOf`). */
+function runOnStdin(bin: string, args: string[], cwd: string, text: string): Promise<{ code: number | null; out: string; err: string }> {
+  const [cmd, argv] = launchOf(bin, args);
   return new Promise((done) => {
     const child = spawn(cmd, argv, { cwd, env: { ...process.env, BUN_BE_BUN: "1" }, stdio: ["pipe", "pipe", "pipe"] });
     let out = "";

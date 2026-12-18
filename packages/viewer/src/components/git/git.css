@@ -136,6 +136,13 @@
 .rae-scm__showall:hover { background: var(--chakra-colors-bg-muted); }
 .rae-scm__showall:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 .rae-scm__showall > svg { color: var(--chakra-colors-fg-subtle); }
+.rae-scm__commit { display: flex; gap: 6px; margin: 2px 8px 4px 10px; }
+.rae-scm__commit-btn { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 24px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rae-scm__commit-btn:hover { background: var(--chakra-colors-bg-muted); }
+.rae-scm__commit-btn > svg { flex-shrink: 0; }
+.rae-scm__commit-btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.rae-scm__commit-btn[data-primary] { background: var(--chakra-colors-accent-solid); border-color: var(--chakra-colors-accent-solid); color: var(--chakra-colors-accent-contrast); }
+.rae-scm__commit-btn[data-primary]:hover { background: color-mix(in oklab, var(--chakra-colors-accent-solid) 88%, var(--chakra-colors-fg)); }
 
 .rae-allch { display: flex; flex: 1; min-height: 0; width: 100%; border-top: 1px solid var(--chakra-colors-border); }
 .rae-allch__side { flex-shrink: 0; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-right: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); }
@@ -298,3 +305,32 @@ span.rae-allch__crumb:hover { text-decoration: none; }
 .rae-allch__risk { margin-left: auto; padding-left: 6px; font-size: calc(11.5px * var(--rae-text-scale, 1)); white-space: nowrap; }
 .rae-allch__tcov { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
 .rae-allch__tcov .rae-cov-risk { font-weight: 600; }
+
+/* ---- Commit dialog (CommitDialog.tsx): files + message on the left, the picked file's diff on the right */
+.rae-commit { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(260px, 34%) minmax(0, 1fr); font-size: calc(12.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg); border-top: 1px solid var(--chakra-colors-border-muted); }
+.rae-commit__side { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--chakra-colors-border-muted); }
+.rae-commit__files { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rae-commit__loading { flex-direction: row; align-items: center; gap: 8px; padding: 12px; color: var(--chakra-colors-fg-muted); }
+.rae-commit__bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.rae-commit__all { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer; }
+.rae-commit__all-label { font-weight: 500; }
+.rae-commit__bar .rae-scm__counts { margin-left: auto; }
+.rae-commit__tree { flex: 1; min-height: 0; overflow: auto; padding-bottom: 6px; }
+.rae-commit__row { display: flex; align-items: center; padding-left: 12px; }
+.rae-commit__row .rae-tree__row { flex: 1; min-width: 0; }
+.rae-commit__row:not([data-ticked]) .rae-tree__name { color: var(--chakra-colors-fg-muted); }
+.rae-commit__form { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-top: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-bg-subtle); }
+.rae-commit__msg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rae-commit__label { font-weight: 500; color: var(--chakra-colors-fg-muted); }
+.rae-commit__message { font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--rae-text-scale, 1)); resize: vertical; min-height: 96px; }
+.rae-commit__hooks { display: flex; align-items: center; gap: 6px; color: var(--chakra-colors-fg-muted); cursor: pointer; width: fit-content; }
+.rae-commit__foot { display: flex; flex-direction: column; gap: 8px; }
+.rae-commit__status { display: flex; align-items: flex-start; gap: 6px; min-height: 18px; color: var(--chakra-colors-fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
+.rae-commit__error { color: var(--chakra-colors-fg-error); }
+.rae-commit__hint { color: var(--chakra-colors-fg-subtle); }
+.rae-commit__buttons { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.rae-commit__buttons button { gap: 6px; }
+.rae-commit__diff { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; outline: none; }
+.rae-commit__empty { padding: 24px; color: var(--chakra-colors-fg-muted); }
+.rae-commit__title { display: inline-flex; align-items: center; gap: 6px; }
+.rae-commit__branch { font-family: var(--chakra-fonts-mono); }

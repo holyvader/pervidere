@@ -58,6 +58,7 @@ import { read, registerProjectHost } from "./lib/projects.ts";
 import { Notice } from "./components/Notice.tsx";
 import { ScanProgress } from "./components/ScanProgress.tsx";
 import { ChangesModal } from "./components/git/ChangesModal.tsx";
+import { CommitDialog } from "./components/git/CommitDialog.tsx";
 import { isComparison } from "./lib/diff.ts";
 import { showComparison, useCompareDialog } from "./lib/compareDialog.ts";
 import { ProjectsModal } from "./components/ProjectsModal.tsx";
@@ -546,6 +547,7 @@ export function App() {
       <LibrariesModal open={librariesOpen} onOpenChange={setLibrariesOpen} />
       <ErrorBoundary area="All changes" kind="panel" resetKeys={[snapshot]}>
         <ChangesModal />
+        <CommitDialog />
       </ErrorBoundary>
       <ImpactModal />
       <ElementMenuHost />

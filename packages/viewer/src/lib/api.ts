@@ -244,6 +244,27 @@ export async function fetchGitStatus(path: string, against: GitStatus["against"]
   return data;
 }
 
+/** A file the Commit dialog commits: project-relative, a rename's old path too. */
+export type CommitFileRef = { file: string; from?: string };
+
+async function postGit<T>(route: string, body: unknown, fallback: string): Promise<T> {
+  const res = await fetch(`/api/git/${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok || data.error) throw new Error(data.error ?? `${fallback} (${res.status})`);
+  return data;
+}
+
+/** Commits only these files of the project folder (the Commit dialog); hooks run unless `hooks` is false. */
+export const commitFiles = (path: string, files: CommitFileRef[], message: string, hooks: boolean) =>
+  postGit<{ sha: string; branch: string | null; files: number }>("commit-files", { path, files, message, hooks }, "Couldn't commit");
+
+/** Pushes the current branch (published with an upstream when it has none). Never forced. */
+export const pushBranch = (path: string, hooks: boolean) => postGit<{ branch: string; remote: string; upstream: string; created: boolean }>("push", { path, hooks }, "Couldn't push");
+
+/** Claude's commit message for these files' changes (nothing in the repository changes). */
+export const generateCommitMessage = (path: string, files: CommitFileRef[], model?: string) =>
+  postGit<{ message: string }>("commit-message", { path, files, ...(model ? { model } : {}) }, "Claude couldn't write a message").then((r) => r.message);
+
 /** Reverts files of a project folder to their last commit, with one backup (the Changes view's selection). */
 export async function revertFiles(path: string, files: { file: string; from?: string }[]): Promise<{ reverted: number; backup: string | null }> {
   const res = await fetch("/api/git/revert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, files }) });

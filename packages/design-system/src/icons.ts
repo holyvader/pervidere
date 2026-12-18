@@ -148,6 +148,7 @@ export {
   CopyPlus as IconDuplicate,
   GitGraph as IconGitGraph,
   GitCommitHorizontal as IconCommit,
+  CloudUpload as IconPush,
   GitMerge as IconMerge,
   GitPullRequest as IconPullRequest,
   Star as IconStar,

@@ -208,7 +208,13 @@ await page.evaluate(() => (window as any).__rae.getState().setViewMode("preview"
 await page.locator(".rae-addr").waitFor({ timeout: 5000 }).catch(() => {});
 await expectMenu("live preview: address field", page.locator(".rae-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Copy", "Clear cookies and storage"]);
 await expectMenu("live preview: address chip", page.locator(".rae-addr > .rae-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);
-await expectMenu("live preview: frame size", page.locator('[aria-label="Frame size"] [role=radio]').nth(1), ["Fit the pane", "Phone (390 × 844)", "Tablet (768 × 1024)"]);
+await expectMenu("live preview: frame size", page.locator('[aria-label="Frame size"] [role=radio]').nth(1), ["Fit the pane", "Phone", /Responsive \(\d+ × \d+\)/, "Turn to landscape"]);
+// phone: the picker (popular phones by brand) · turn · copy the size; responsive: widths · fill/swap · copy · fit
+await page.locator('[aria-label="Frame size"] [role=radio]').nth(1).click().catch(() => {});
+await expectMenu("live preview: phone picker", page.locator(".rae-addr__device"), [/Apple/i, "iPhone 16 / 15 / 15 Pro", /Google/i, /Samsung/i, "Turn to landscape", "Copy size"]);
+await page.locator('[aria-label="Frame size"] [role=radio]').nth(2).click().catch(() => {});
+await expectMenu("live preview: responsive size", page.locator(".rae-addr__resp"), ["Small phone", "Tablet", "Desktop", "Swap width and height", "Copy size", "Fit the pane"], { position: { x: 54, y: 10 } });
+await page.locator('[aria-label="Frame size"] [role=radio]').nth(0).click().catch(() => {});
 await page.locator(".rae-addr__show").click().catch(() => {});
 await expectMenu("live preview: suggestion row", page.locator(".rae-addr__row"), ["Go", "Copy address"]);
 await page.locator(".rae-addr__show, .rae-addr__input").first().click().catch(() => {});

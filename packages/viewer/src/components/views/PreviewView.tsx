@@ -16,7 +16,10 @@ import { useGitStatus } from "../../lib/gitStatus.ts";
 import { crumbsOf, marksOf, matchItems, type RouteContext, routeAt } from "../../lib/preview.ts";
 import { PreviewCrumbs } from "./PreviewCrumbs.tsx";
 import { type ConnState, PreviewAddressBar } from "./PreviewAddressBar.tsx";
-import { addRecent, addressFor, FRAME_SIZES, type FrameSize, type PreviewAddress, type RecentPage } from "../../lib/previewAddress.ts";
+import { addRecent, addressFor, clampSize, DEFAULT_PHONE, type FrameSize, frameScaleFor, frameViewport, normalizeFrameSize, type PreviewAddress, RESPONSIVE_DEFAULT, type RecentPage } from "../../lib/previewAddress.ts";
+import type { FrameMenuContext } from "../menus/previewAddressMenu.tsx";
+import { ResponsiveHandles } from "./PreviewFrameSize.tsx";
+import { copyText } from "../menus/elementMenu.tsx";
 import { isInstall, useScripts } from "../../lib/scripts.ts";
 import { readSetting, usePersistentState, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
@@ -307,7 +310,12 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   const [addresses, setAddresses] = usePersistentState<PreviewAddress[]>(`rae.previewAddresses:${root}`, []);
   const [addressId, setAddressId] = usePersistentState<string>(`rae.previewAddress:${root}`, "");
   const [recent, setRecent] = usePersistentState<RecentPage[]>(`rae.previewRecent:${root}`, []);
-  const [frameSize, setFrameSize] = usePersistentState<FrameSize>("rae.previewSize", "fit");
+  // the frame's size: fit, a phone from the list (upright or turned), responsive (any W × H)
+  const [storedSize, setFrameSize] = usePersistentState<FrameSize>("rae.previewSize", "fit");
+  const frameSize = normalizeFrameSize(storedSize);
+  const [phoneId, setPhoneId] = usePersistentState<string>("rae.previewPhone", DEFAULT_PHONE);
+  const [landscape, setLandscape] = usePersistentState<boolean>("rae.previewLandscape", false);
+  const [responsive, setResponsive] = usePersistentState<{ width: number; height: number }>("rae.previewResponsive", RESPONSIVE_DEFAULT);
   const address = embed || branchUrl ? undefined : addressFor(addresses, target, addressId);
   // a named address may connect somewhere else than its name (localhost asked as a tenant's name)
   const connect = address?.connect;
@@ -700,7 +708,30 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   const conn: ConnState = !target ? "none" : proxy?.key === proxyKey && proxy.error ? "failed" : proxyUrl && page.href ? "connected" : "starting";
   // Hard reload: the frame dropped and made again (a new document, its scripts run again), at the page shown
   const hardReload = () => setStart((s) => ({ path: path || s.path, n: s.n + 1 }));
-  const device = frameSize === "fit" ? undefined : FRAME_SIZES[frameSize];
+  const device = frameViewport({ size: frameSize, phone: phoneId, landscape, responsive });
+  // the pane's room for the frame (responsive: double-click an edge or "Fill the pane")
+  const [stageRoom, setStageRoom] = useState<{ width: number; height: number }>();
+  const stage = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setStageRoom({ width: el.clientWidth - 56, height: el.clientHeight - 44 }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [proxyUrl, frameSize]);
+  // a device wider than the pane is drawn smaller (the page still lays out at its own width), like DevTools' fit zoom
+  const frameScale = device && stageRoom ? frameScaleFor(device, stageRoom) : 1;
+  const frameCtl: Omit<FrameMenuContext, "copy"> = {
+    size: frameSize,
+    setSize: setFrameSize,
+    phone: phoneId,
+    setPhone: (id) => (setPhoneId(id), setFrameSize("phone")),
+    landscape,
+    rotate: () => (frameSize === "responsive" ? setResponsive({ width: responsive.height, height: responsive.width }) : setLandscape(!landscape)),
+    responsive: clampSize(responsive),
+    setResponsive: (r) => (setResponsive(clampSize(r)), frameSize !== "responsive" && setFrameSize("responsive")),
+    fillPane: stageRoom ? () => setResponsive(clampSize(stageRoom)) : undefined,
+  };
   // embedded: the host's navigation in, the page's path out (Before / After follow each other)
   const goTo = embed?.goTo;
   useEffect(() => {
@@ -765,8 +796,8 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
             candidates={candidates.map(originOf)}
             recent={recent}
             setRecent={setRecent}
-            size={frameSize}
-            setSize={setFrameSize}
+            frame={frameCtl}
+            scale={frameScale}
             dims={proxyUrl ? (device ?? dims) : undefined}
             onGo={goTo_}
             reload={() => go(path)}
@@ -880,20 +911,23 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
           <Spinner size="sm" />
         </div>
       ) : (
-        <div className="rae-preview__stage" data-size={frameSize}>
-          <iframe
-            key={`${proxyUrl}|${start.n}`}
-            ref={frame}
-            className="rae-preview__frame"
-            title="Live preview"
-            src={proxyUrl + start.path}
-            style={device ? { width: device.width, height: device.height, flex: "none" } : undefined}
-          />
+        <div className="rae-preview__stage" data-size={frameSize} ref={stage}>
+          <div className="rae-preview__device" style={device ? { width: device.width * frameScale, height: device.height * frameScale } : undefined}>
+            <iframe
+              key={`${proxyUrl}|${start.n}`}
+              ref={frame}
+              className="rae-preview__frame"
+              title="Live preview"
+              src={proxyUrl + start.path}
+              style={device ? { width: device.width, height: device.height, flex: "none", ...(frameScale < 1 ? { transform: `scale(${frameScale})`, transformOrigin: "0 0" } : {}) } : undefined}
+            />
+            {frameSize === "responsive" && <ResponsiveHandles frame={{ ...frameCtl, copy: copyText }} pane={stageRoom} scale={frameScale} />}
+          </div>
         </div>
       )}
       {pausedAt && (
         // over the page (not above it: the paused page can't lay itself out again)
-        <div className="rae-pausedbar" role="status" style={{ top: (frame.current?.offsetTop ?? 0) + 8 }} title={pausedOnServer ? "The dev server is paused: the page waits for its answer" : undefined}>
+        <div className="rae-pausedbar" role="status" style={{ top: (stage.current?.offsetTop ?? frame.current?.offsetTop ?? 0) + 8 }} title={pausedOnServer ? "The dev server is paused: the page waits for its answer" : undefined}>
           <span className="rae-pausedbar__text">
             {pausedOnServer ? "Server paused in " : "Paused in "}
             {pausedAt.name}

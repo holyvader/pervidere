@@ -1,15 +1,35 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconCheck, IconCookie, IconCopy, IconDuplicate, IconEdit, IconMonitor, IconPhone, IconPlus, IconRestart, IconRoute, IconTablet, IconTag, IconTrash } from "@rae/design-system/icons";
-import { FRAME_SIZES, type FrameSize, type PreviewAddress } from "../../lib/previewAddress.ts";
+import type { ReactNode } from "react";
+import { IconCheck, IconCookie, IconCopy, IconDuplicate, IconEdit, IconFit, IconMonitor, IconPhone, IconPlus, IconResponsive, IconRestart, IconRotate, IconRoute, IconTag, IconTrash } from "@rae/design-system/icons";
+import { type FrameSize, frameViewport, phoneById, phonesByBrand, type PreviewAddress } from "../../lib/previewAddress.ts";
 import { groups } from "./elementMenu.tsx";
 
 /*
  * Right-click menus of Live preview's address bar (CLAUDE.md: every surface has one): the address
- * field, an address chip, a suggestion row, the frame-size switch and the ⋯ button. Group order:
+ * field, an address chip, a suggestion row, the frame-size switch, the phone picker, the responsive
+ * size and the ⋯ button. Group order:
  * navigate · the place's own actions · copy · destructive last. Unit tested in contextMenus.test.ts.
  */
 
-export interface AddressMenuContext {
+/** The frame's size and what changes it (the size switch, the phone picker, the responsive size). */
+export interface FrameMenuContext {
+  size: FrameSize;
+  setSize: (s: FrameSize) => void;
+  /** The phone picked (id in PHONES), kept when another size is shown. */
+  phone: string;
+  setPhone: (id: string) => void;
+  /** The phone turned on its side. */
+  landscape: boolean;
+  /** Phone: turn it; responsive: swap width and height. */
+  rotate: () => void;
+  responsive: { width: number; height: number };
+  setResponsive: (s: { width: number; height: number }) => void;
+  /** Responsive sized to the whole pane (when it's known). */
+  fillPane?: () => void;
+  copy: (text: string, what: string) => void;
+}
+
+export interface AddressMenuContext extends FrameMenuContext {
   /** The page's full address as the app sees it (`http://itkpl.ca.local:3000/offers`). */
   url: string;
   path: string;
@@ -17,25 +37,81 @@ export interface AddressMenuContext {
   address?: PreviewAddress;
   addresses: PreviewAddress[];
   connected: boolean;
-  size: FrameSize;
   reload: () => void;
   hardReload: () => void;
   edit: () => void;
   clear: () => void;
-  setSize: (s: FrameSize) => void;
   pick: (a: PreviewAddress) => void;
   editAddress: (a?: PreviewAddress) => void;
   duplicate: (a: PreviewAddress) => void;
   remove: (a: PreviewAddress) => void;
-  copy: (text: string, what: string) => void;
 }
 
-const SIZE_ICON = { fit: <IconMonitor size={14} />, phone: <IconPhone size={14} />, tablet: <IconTablet size={14} /> };
+const SIZE_ICON: Record<FrameSize, ReactNode> = { fit: <IconMonitor size={14} />, phone: <IconPhone size={14} />, responsive: <IconResponsive size={14} /> };
+const tick = (on: boolean) => (on ? <IconCheck size={13} /> : undefined);
+const dims = (s: { width: number; height: number }) => `${s.width} × ${s.height}`;
 
-/** The frame sizes, the current one ticked. */
-export function sizeEntries(c: Pick<AddressMenuContext, "size" | "setSize">): MenuEntry[] {
-  const all: [FrameSize, string][] = [["fit", "Fit the pane"], ...(Object.entries(FRAME_SIZES) as [FrameSize, { width: number; height: number; label: string }][]).map(([k, v]): [FrameSize, string] => [k, `${v.label} (${v.width} × ${v.height})`])];
-  return all.map(([k, label]) => ({ type: "item", value: `size-${k}`, label, icon: SIZE_ICON[k], hint: c.size === k ? <IconCheck size={13} /> : undefined, onSelect: () => c.setSize(k) }));
+/** Widths to jump to in responsive mode (common breakpoints), the height kept. */
+export const RESPONSIVE_WIDTHS: [number, string][] = [
+  [320, "Small phone"],
+  [375, "Phone"],
+  [768, "Tablet"],
+  [1024, "Small laptop"],
+  [1280, "Laptop"],
+  [1440, "Desktop"],
+];
+
+/** The phones by brand (a label each), the picked one ticked when phones are shown; picking one shows it. */
+export function phoneEntries(c: Pick<FrameMenuContext, "size" | "phone" | "landscape" | "setPhone">): MenuEntry[] {
+  const out: MenuEntry[] = [];
+  for (const [brand, phones] of phonesByBrand()) {
+    if (out.length) out.push({ type: "separator" });
+    out.push({ type: "label", label: brand });
+    for (const p of phones)
+      out.push({
+        type: "item",
+        value: `phone-${p.id}`,
+        label: p.name,
+        icon: tick(c.size === "phone" && c.phone === p.id),
+        hint: c.landscape ? dims({ width: p.height, height: p.width }) : dims(p),
+        onSelect: () => c.setPhone(p.id),
+      });
+  }
+  return out;
+}
+
+const rotateLabel = (c: Pick<FrameMenuContext, "size" | "landscape">) => (c.size === "responsive" ? "Swap width and height" : c.landscape ? "Turn upright" : "Turn to landscape");
+
+/** The frame sizes, the current one ticked: Fit · Phone ▸ · Responsive, then turning it. */
+export function sizeEntries(c: FrameMenuContext): MenuEntry[] {
+  const phone = phoneById(c.phone);
+  return [
+    { type: "item", value: "size-fit", label: "Fit the pane", icon: SIZE_ICON.fit, hint: tick(c.size === "fit"), onSelect: () => c.setSize("fit") },
+    { type: "submenu", value: "size-phone", label: c.size === "phone" ? `Phone: ${phone.name}` : "Phone", icon: SIZE_ICON.phone, hint: tick(c.size === "phone"), entries: phoneEntries(c) },
+    { type: "item", value: "size-responsive", label: `Responsive (${dims(c.responsive)})`, icon: SIZE_ICON.responsive, hint: tick(c.size === "responsive"), onSelect: () => c.setSize("responsive") },
+    { type: "item", value: "rotate", label: rotateLabel(c), icon: <IconRotate size={14} />, disabled: c.size === "fit", onSelect: c.rotate },
+  ];
+}
+
+/** The phone picker (its click and right-click): the phones · turn · copy the size. */
+export function phonePickerMenu(c: FrameMenuContext): MenuEntry[] {
+  const v = frameViewport(c) ?? phoneById(c.phone);
+  return groups(phoneEntries(c), [{ type: "item", value: "rotate", label: rotateLabel(c), icon: <IconRotate size={14} />, onSelect: c.rotate }], [{ type: "item", value: "copy-size", label: "Copy size", icon: <IconCopy size={14} />, hint: dims(v), onSelect: () => c.copy(dims(v), "the size") }]);
+}
+
+/** Responsive mode's size (the W × H fields' row and the frame's edges): widths · fill, swap · copy · back to fit. */
+export function responsiveMenu(c: FrameMenuContext): MenuEntry[] {
+  const r = c.responsive;
+  return groups(
+    RESPONSIVE_WIDTHS.map(([w, label]) => ({ type: "item" as const, value: `width-${w}`, label, hint: `${w} px`, icon: tick(r.width === w), onSelect: () => c.setResponsive({ width: w, height: r.height }) })),
+    [
+      ...(c.fillPane ? [{ type: "item" as const, value: "fill", label: "Fill the pane", icon: <IconFit size={14} />, onSelect: c.fillPane }] : []),
+      { type: "item", value: "rotate", label: "Swap width and height", icon: <IconRotate size={14} />, onSelect: c.rotate },
+      { type: "submenu", value: "phone", label: "Phone", icon: SIZE_ICON.phone, entries: phoneEntries(c) },
+    ],
+    [{ type: "item", value: "copy-size", label: "Copy size", icon: <IconCopy size={14} />, hint: dims(r), onSelect: () => c.copy(dims(r), "the size") }],
+    [{ type: "item", value: "fit", label: "Fit the pane", icon: SIZE_ICON.fit, onSelect: () => c.setSize("fit") }],
+  );
 }
 
 const copyGroup = (c: AddressMenuContext): MenuEntry[] => {

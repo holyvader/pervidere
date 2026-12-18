@@ -21,7 +21,8 @@ export interface CallSite {
 export type CallRow =
   /** `member`: the class's method called (`Foo.find(…)`); its rows are then that method's own calls. */
   | { kind: "el"; id: string; via: "hook" | "call" | "action"; kids: CallRow[]; site?: CallSite; member?: string }
-  | { kind: "api"; call: ApiCall; owner: string }
+  /** `path`: the call's URL with what the call sites hand in filled in (a helper's `{url}` parameter); else `call.path`. */
+  | { kind: "api"; call: ApiCall; owner: string; path?: string }
   | { kind: "invalidates"; key: string[]; owner: string; kids: CallRow[] }
   | { kind: "query"; id: string; key: string[]; readers: string[]; line: number }
   | { kind: "context"; name: string; owner: string; providers: string[]; line?: number }
@@ -69,9 +70,9 @@ export function hasCallTree(s: Snapshot, index: GraphIndex, id: string): boolean
  * source order: a class's methods each on their own (`member`). `inMember`: only the calls made from
  * that method of it (a class).
  */
-export function calleesOf(s: Snapshot, index: GraphIndex, id: string, inMember?: string): { id: string; via: "hook" | "call" | "action"; line?: number; col?: number; member?: string }[] {
+export function calleesOf(s: Snapshot, index: GraphIndex, id: string, inMember?: string): Callee[] {
   const seen = new Set<string>();
-  const out: { id: string; via: "hook" | "call" | "action"; line?: number; col?: number; member?: string }[] = [];
+  const out: Callee[] = [];
   for (const e of index.out.get(id) ?? []) {
     const via = CALLS[e.kind];
     const to = s.nodes[e.to];
@@ -82,10 +83,49 @@ export function calleesOf(s: Snapshot, index: GraphIndex, id: string, inMember?:
       const key = `${e.to}.${c.member ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ id: e.to, via, line: c.line || e.line, ...(c.line ? (c.col ? { col: c.col } : {}) : e.col ? { col: e.col } : {}), member: c.member });
+      out.push({ id: e.to, via, line: c.line || e.line, ...(c.line ? (c.col ? { col: c.col } : {}) : e.col ? { col: e.col } : {}), member: c.member, ...("args" in c && c.args ? { args: c.args } : {}) });
+    }
+  }
+  // a class's method calling its own other methods (`this.load()`)
+  if (inMember !== undefined) {
+    for (const c of s.nodes[id]?.selfCalls ?? []) {
+      if (c.in !== inMember || seen.has(`${id}.${c.member}`)) continue;
+      seen.add(`${id}.${c.member}`);
+      out.push({ id, via: "call", line: c.line, ...(c.col ? { col: c.col } : {}), member: c.member, ...(c.args ? { args: c.args } : {}) });
     }
   }
   return out.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
+}
+
+/** One thing an element calls: `args`, the arguments that are URLs (EdgeCall.args). */
+export interface Callee {
+  id: string;
+  via: "hook" | "call" | "action";
+  line?: number;
+  col?: number;
+  member?: string;
+  args?: string[];
+}
+
+/**
+ * A URL with the parameters a call hands in filled in: `{url}` → what the caller passed as `url`.
+ * `env`: parameter name → the text the call site gave it.
+ */
+export function fillUrl(path: string, env: ReadonlyMap<string, string> | undefined): string {
+  if (!env?.size || !path.includes("{")) return path;
+  return path.replace(/\{([A-Za-z_$][\w$]*)\}/g, (all, name: string) => env.get(name) ?? all);
+}
+
+/** The parameters a call fills in: the callee's (method's) parameter names → the call site's URL arguments (themselves filled in from the caller's). */
+function argsEnv(n: GraphNode, member: string | undefined, args: string[] | undefined, outer: ReadonlyMap<string, string> | undefined): Map<string, string> | undefined {
+  if (!args?.length) return undefined;
+  const params = signatureOf(n, member)?.params ?? [];
+  const env = new Map<string, string>();
+  args.forEach((a, i) => {
+    const name = params[i]?.name;
+    if (a && name && /^[A-Za-z_$][\w$]*$/.test(name)) env.set(name, fillUrl(a, outer));
+  });
+  return env.size ? env : undefined;
 }
 
 /** Within a class's method (its lines), or anywhere when no method is meant. */
@@ -123,7 +163,7 @@ function refreshed(s: Snapshot, index: GraphIndex, key: string[]): CallRow[] {
 export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows: CallRow[]; truncated: boolean } {
   let count = 0;
   let truncated = false;
-  const grow = (id: string, path: ReadonlySet<string>, depth: number, member?: string): CallRow[] => {
+  const grow = (id: string, path: ReadonlySet<string>, depth: number, member?: string, env?: ReadonlyMap<string, string>): CallRow[] => {
     const n = s.nodes[id];
     const rows: CallRow[] = [];
     const self = `${id}.${member ?? ""}`;
@@ -140,7 +180,11 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
       rows.push({ kind: "context", name, owner: id, providers: contextUses(s).get(name)?.providers ?? [], line: h.loc?.line });
     }
     // what it does with data itself: its API calls (leaves), what it invalidates
-    for (const call of n.apiCalls ?? []) if (!member || here(call.line)) rows.push({ kind: "api", call, owner: id });
+    for (const call of n.apiCalls ?? []) {
+      if (member && !here(call.line)) continue;
+      const filled = fillUrl(call.path, env);
+      rows.push({ kind: "api", call, owner: id, ...(filled !== call.path ? { path: filled } : {}) });
+    }
     if (!member) for (const key of n.invalidatesQueries ?? []) rows.push({ kind: "invalidates", key, owner: id, kids: refreshed(s, index, key) });
     // libraries' hooks and functions it calls (leaves: a library isn't followed), React's own left out
     const libs = new Set<string>();
@@ -152,15 +196,22 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
     };
     // (the project's own hooks are calls, rows of their own; a context read is a CONTEXT row)
     for (const h of n.hooksUsed ?? []) if (isLibraryHook(s, h) && here(h.loc?.line)) lib(h.hook, h.targetId, "hook", h.loc?.line);
-    for (const c of n.libraryCalls ?? []) if (here(c.line)) lib(c.name, c.lib, "call", c.line);
-    const add = (to: string, via: "hook" | "call" | "action", site?: CallSite, called?: string) => {
+    // (a library call that is an API call — `axios({ url })`, `ky.get(…)` — is its API row)
+    const isApi = (c: { name: string; line?: number }) => !!n.apiCalls?.some((a) => a.line === c.line && a.client && (c.name === a.client || c.name.startsWith(`${a.client}.`)));
+    for (const c of n.libraryCalls ?? []) if (here(c.line) && !isApi(c)) lib(c.name, c.lib, "call", c.line);
+    const add = (to: string, via: "hook" | "call" | "action", site?: CallSite, called?: string, args?: string[]) => {
       if (++count > MAX_ROWS) {
         truncated = true;
         return;
       }
-      rows.push({ kind: "el", id: to, via, kids: grow(to, next, depth + 1, called), site, member: called });
+      const target = s.nodes[to];
+      const inner = target ? argsEnv(target, called, args, env) : undefined;
+      const kids = grow(to, next, depth + 1, called, inner);
+      // what builds an API call's URL (`axios({ url: ENDPOINTS.BY_ID(id) })`, `fetch(urlOf(x))`) and calls nothing: in the API row already
+      if (!kids.length && site && n.apiCalls?.some((a) => a.line === site.line)) return;
+      rows.push({ kind: "el", id: to, via, kids, site, member: called });
     };
-    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member);
+    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member, c.args);
     return rows;
   };
   const rows = grow(rootId, new Set(), 0);

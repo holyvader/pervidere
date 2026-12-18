@@ -752,7 +752,7 @@
    },
    "libraryCalls": [
     {
-     "name": "default",
+     "name": "clsx",
      "lib": "ext:clsx",
      "line": 7
     }

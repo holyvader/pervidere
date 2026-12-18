@@ -533,7 +533,7 @@ export function CallTreeView() {
                   {fold}
                   {src(
                     <>
-                      <Tok k="kw">{row.call.method}</Tok> <Tok k="str">{`'${row.call.path}'`}</Tok>
+                      <Tok k="kw">{row.call.method}</Tok> <Tok k="str">{`'${row.path ?? row.call.path}'`}</Tok>
                     </>,
                     `${row.call.via === "fetch" ? "fetch" : `${row.call.client ?? row.call.via}${row.call.via === "trpc" ? " · tRPC" : ""}`} · API, ends here`,
                   )}

@@ -221,6 +221,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           else candidates.push({ local: "default", cls: inner, wrapped: false });
         } else if (inner?.type === "Identifier") {
           out.exports.push({ exported: "default", local: inner.name });
+        } else if (inner?.type === "NewExpression" && unwrap(inner.callee)?.type === "Identifier") {
+          // `export default new ReservationService()`: the class's methods
+          out.exports.push({ exported: "default", local: unwrap(inner.callee).name });
         } else if (inner?.type === "CallExpression") {
           const wrapped = ui.unwrapWrapper(inner);
           if (wrapped?.type === "Identifier") {
@@ -264,6 +267,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
             candidates.push({ local: d.id.name, fn: init, nameNode: d.id, wrapped: false });
           } else if (init?.type === "ClassExpression") {
             candidates.push({ local: d.id.name, cls: init, nameNode: d.id, wrapped: false });
+          } else if (init?.type === "NewExpression" && unwrap(init.callee)?.type === "Identifier") {
+            // an instance (`export const reservationService = new ReservationService()`): calls through it are the class's methods
+            out.aliases[d.id.name] = unwrap(init.callee).name;
           } else if (init?.type === "CallExpression") {
             const wrapped = ui.unwrapWrapper(init);
             if (wrapped?.type === "Identifier") out.aliases[d.id.name] = wrapped.name;
@@ -398,6 +404,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       directives,
     };
     if (propsParam) decl.props = propsOf(propsParam);
+    if (c.cls && unwrap(c.cls.superClass)?.type === "Identifier") decl.superClass = unwrap(c.cls.superClass).name;
     if (c.cls) {
       // its methods' parameter and return types (the call tree writes a method's signature with them)
       const parts = (c.cls.body?.body ?? []).flatMap((m: N) => {
@@ -569,6 +576,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
             local = obj.name;
             const cls = instances.get(obj.name);
             if (cls) [local, via] = [cls, obj.name];
+          } else if (inClass && (obj?.type === "ThisExpression" || obj?.type === "Super")) {
+            // its own method (`this.get(…)`; static ones too) or its base class's (`super.get(…)`)
+            local = obj.type === "Super" ? decl.superClass : decl.local;
           } else if (obj?.type === "MemberExpression" && unwrap(obj.object)?.type === "ThisExpression" && !obj.computed && obj.property?.type === "Identifier") {
             const cls = instances.get(`this.${obj.property.name}`);
             if (cls) [local, via] = [cls, `this.${obj.property.name}`];

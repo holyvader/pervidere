@@ -1,6 +1,8 @@
 import { ActionIconButton, Box, chakra, Flex, Link, Text, textPx } from "@rae/design-system";
 import { IconClear, IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@rae/design-system/icons";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePersistentState } from "../../lib/settings.ts";
+import { type OutputView, OutputToolbar, StructuredLog } from "../output/StructuredLog.tsx";
 import { firstScript, isInstall, portOf, type RunView, runWords, scriptLabel, scriptLinkFile, scriptPort, useScripts } from "../../lib/scripts.ts";
 import { FreePortButton } from "./FreePort.tsx";
 import { RunLog } from "./RunLog.tsx";
@@ -42,6 +44,16 @@ export function ScriptsConsole() {
   const { run, stop, restart, show, close, dismiss, clearLog } = useScripts.getState();
   const actions = { show, run: (n: string, o?: { debug?: boolean }) => void run(n, o), restart: (n: string, o?: { debug?: boolean }) => void restart(n, o), stop: (n: string) => void stop(n), dismiss: (n: string) => void dismiss(n), clearLog };
   const sheet = useRef<HTMLElement>(null);
+  // the output's view (design A): Raw and Group repeats are kept, the filter is this console's
+  const [raw, setRaw] = usePersistentState<boolean>("rae.scripts.raw", false);
+  const [group, setGroup] = usePersistentState<boolean>("rae.scripts.group", true);
+  const [filters, setFilters] = useState<Omit<OutputView, "group">>({ query: "", kind: "all", hidden: new Set() });
+  const outView: OutputView = { ...filters, group };
+  const setView = (v: Partial<OutputView>) => {
+    if (v.group !== undefined) setGroup(v.group);
+    const { group: _g, ...rest } = v;
+    if (Object.keys(rest).length) setFilters((f) => ({ ...f, ...rest }));
+  };
 
   // Esc closes it (when focus is in it)
   useEffect(() => {
@@ -183,17 +195,26 @@ export function ScriptsConsole() {
           {current && !isInstall(current) && port !== undefined && <FreePortButton port={port} />}
           {view && <ActionIconButton size="xs" label={`Clear the output (${keyHint("clearOutput")})`} icon={<IconClear />} disabled={!view.log} onClick={() => clearLog(current!)} />}
         </Flex>
-        <RunLog
-          log={view?.log ?? ""}
-          label="Script output"
-          resetKey={current}
-          onClear={current && view ? () => clearLog(current) : undefined}
-          onLink={(file, line, col) => {
+        {(() => {
+          const log = view?.log ?? "";
+          const clear = current && view ? () => clearLog(current) : undefined;
+          const onLink = (file: string, line: number, col?: number) => {
             const rel = scriptLinkFile(file, info?.dir, useExplorer.getState().snapshot?.rootDir);
             if (!rel) return useExplorer.getState().notify(`${file} is outside the project: the Code view opens the project's own files`);
             openInCode(rel, line, col);
-          }}
-          empty={view ? "…" : current ? (isInstall(current) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${current}".`) : ""} />
+          };
+          const empty = view ? "…" : current ? (isInstall(current) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${current}".`) : "";
+          return (
+            <>
+              {view && <OutputToolbar log={log} view={outView} onView={setView} raw={raw} onRaw={setRaw} />}
+              {raw || !view ? (
+                <RunLog log={log} label="Script output" resetKey={current} onClear={clear} onLink={onLink} empty={empty} />
+              ) : (
+                <StructuredLog log={log} view={outView} onView={setView} root={useExplorer.getState().snapshot?.rootDir} resetKey={current} label="Script output" empty={empty} onLink={onLink} onClear={clear} onShowRaw={() => setRaw(true)} />
+              )}
+            </>
+          );
+        })()}
       </Flex>
     </chakra.section>
   );

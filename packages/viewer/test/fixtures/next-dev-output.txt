@@ -1,0 +1,33 @@
+{"log.level":"error","@timestamp":"2026-12-18T08:58:19.260Z","process.pid":47703,"host.hostname":"dev-mbp.local","ecs.version":"8.10.0","user":{"id":"u123"},"trace":{"id":null},"tenant":{"id":"shop-pl"},"error":{"type":"SyntaxError","message":"Unexpected token 'u', \"upstream c\"... is not valid JSON","stack_trace":"SyntaxError: Unexpected token 'u', \"upstream c\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:4394:19)\n    at successSteps (node:internal/deps/undici/undici:7048:27)\n    at readAllBytes (node:internal/deps/undici/undici:5965:13)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"},"message":"[CustomerAccountApiService] Failed to fetch bookings"}
+{"log.level":"error","@timestamp":"2026-12-18T08:58:19.277Z","process.pid":47703,"host.hostname":"dev-mbp.local","ecs.version":"8.10.0","trace":{"id":null},"tenant":{"id":"shop-pl"},"error":{"type":"ResponseError","message":"Response returned an error code","stack_trace":"ResponseError: Response returned an error code\n    at CustomerApi.request (/Users/me/app/apps/web/.next/dev/server/chunks/ssr/_1t69._.js:18450:15)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async CustomerAccountApiService.getCustomer (/Users/me/app/apps/web/.next/dev/server/chunks/ssr/_1t69._.js:2447:30)"},"message":"Failed to fetch customer for header"}
+ GET /user/reservations 200 in 1235ms (next.js: 43ms, proxy.ts: 626ms, application-code: 566ms)
+ │ GET https://api.example.test/api/web-config-app?locale=pl 200 in 2ms (cache hit)
+ │ POST https://identity.example.test/v1/accounts:lookup?key=SECRETKEY123 200 in 217ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET https://api.example.test/customer-account/v1/bookings?take=10&type=upcoming 503 in 266ms (cache skip)
+ │ │ Cache skipped reason: (auto no cache)
+[browser] ResponseError: Response returned an error code
+    at BookingsApi.request (src/services/CustomerAccountApiService/generated/runtime.ts:140:15)
+    at CustomerAccountApiService.getBookings (src/services/CustomerAccountApiService/client.ts:145:14)
+    at <anonymous> (src/services/ReservationsService/ReservationService.ts:45:24)
+    at ReservationsActiveListPage (src/app/[appBasePath]/[locale]/(authorized)/reservations/(list)/page.tsx:31:55)
+  138 |             return response;
+  139 |         }
+> 140 |         throw new ResponseError(response, 'Response returned an error code');
+      |               ^
+  141 |     }
+  142 |
+  143 |     private async createFetchParams(context: RequestOpts) { (src/components/molecules/ErrorPage/useReportError.ts:10:13)
+[browser] ResponseError: Response returned an error code
+    at BookingsApi.request (src/services/CustomerAccountApiService/generated/runtime.ts:140:15)
+    at CustomerAccountApiService.getBookings (src/services/CustomerAccountApiService/client.ts:145:14)
+    at <anonymous> (src/services/ReservationsService/ReservationService.ts:45:24)
+    at ReservationsActiveListPage (src/app/[appBasePath]/[locale]/(authorized)/reservations/(list)/page.tsx:31:55)
+  138 |             return response;
+  139 |         }
+> 140 |         throw new ResponseError(response, 'Response returned an error code');
+      |               ^
+  141 |     }
+  142 |
+  143 |     private async createFetchParams(context: RequestOpts) { (src/components/molecules/ErrorPage/useReportError.ts:10:13)
+ ✓ Ready in 1.2s

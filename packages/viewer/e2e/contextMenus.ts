@@ -225,6 +225,24 @@ try {
   fail("live preview: ⋯ opened no menu");
 }
 
+// the window never scrolls (lib/pinShell.ts): a scroll by code on the page, #root or the shell is undone
+await page.keyboard.press("Escape");
+const slid = await page.evaluate(async () => {
+  const boxes = [document.scrollingElement!, document.getElementById("root")!, document.querySelector("[data-shell]")!];
+  // something past the shell's edge (as a panel's content can be), brought into view by code
+  const tall = document.createElement("div");
+  tall.style.cssText = "height:1200px;flex-shrink:0";
+  boxes[2].append(tall);
+  tall.scrollIntoView({ block: "end" });
+  for (const b of boxes) b.scrollTop = 400;
+  await new Promise((r) => setTimeout(r, 100));
+  const at = boxes.map((b) => b.scrollTop).concat([Math.round(document.querySelector("[data-shell]")!.getBoundingClientRect().top)]);
+  tall.remove();
+  return at;
+});
+if (slid.every((n) => n === 0)) ok("the window doesn't scroll past the app");
+else fail(`the window scrolled: ${slid.join(", ")}`);
+
 if (errors.length) fail(`page errors: ${errors.join(" | ")}`);
 console.log(failed ? `${failed} failed` : "all right-click checks passed");
 await browser.close();

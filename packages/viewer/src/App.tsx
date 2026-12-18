@@ -363,7 +363,7 @@ export function App() {
 
   return (
     <ReactFlowProvider>
-      <Flex direction="column" h="100vh" bg="shell.bg">
+      <Flex direction="column" h="100vh" bg="shell.bg" overflow="hidden" data-shell="">
         <Toolbar list={list} onScan={() => setScanOpen(true)} onScanPath={(path) => void read(path, {})} onManageSnapshots={() => setSnapshotsOpen(true)} />
         {snapshot?.diff && <DiffBar diff={snapshot.diff} />}
         {snapshot?.commit && !snapshot.diff && <BranchBar commit={snapshot.commit} />}

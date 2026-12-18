@@ -1,4 +1,4 @@
-import { type AppTheme, allThemes, getThemeState, isHex, mix, normalizeHex, onAppThemeChange } from "@rae/design-system";
+import { type AppTheme, allThemes, codeColors, getThemeState, isHex, mix, normalizeHex, onAppThemeChange } from "@rae/design-system";
 import { useSyncExternalStore } from "react";
 import { readSetting, writeSetting } from "./settings.ts";
 import { onLanguagesChange, pluginLanguageFor, pluginLanguages } from "./pluginLanguages.ts";
@@ -38,17 +38,21 @@ export function editorLanguage(file: string): EditorLanguage | undefined {
 }
 
 /** The code colours a language can set one by one (codeHighlight.ts's groups). */
-export type EditorToken = "keyword" | "type" | "function" | "variable" | "property" | "string" | "number" | "punct" | "comment";
+export type EditorToken = "keyword" | "constant" | "type" | "function" | "variable" | "parameter" | "global" | "property" | "string" | "number" | "operator" | "punct" | "comment";
 
 export const EDITOR_TOKENS: { id: EditorToken; label: string }[] = [
   { id: "keyword", label: "Keywords" },
+  { id: "constant", label: "true, false, null, this" },
   { id: "type", label: "Types, classes & tags" },
   { id: "function", label: "Functions" },
   { id: "variable", label: "Variables" },
+  { id: "parameter", label: "Parameters" },
+  { id: "global", label: "Module constants" },
   { id: "property", label: "Properties, keys & attributes" },
   { id: "string", label: "Strings" },
   { id: "number", label: "Numbers & units" },
-  { id: "punct", label: "Punctuation & operators" },
+  { id: "operator", label: "Operators" },
+  { id: "punct", label: "Punctuation" },
   { id: "comment", label: "Comments" },
 ];
 
@@ -62,12 +66,13 @@ export interface TokenStyle {
 /** The colour a token has in a theme, before any language's own pick. */
 export function tokenColor(theme: AppTheme, token: EditorToken): string {
   const c = theme.colors;
-  const map: Record<EditorToken, string> = { keyword: c.keyword, type: c.type, function: c.name, variable: c.text, property: c.name, string: c.string, number: c.string, punct: c.punctuation, comment: c.comment };
+  const d = codeColors(theme);
+  const map: Record<EditorToken, string> = { keyword: c.keyword, constant: d.constant, type: c.type, function: d.function, variable: c.text, parameter: d.parameter, global: d.global, property: d.property, string: c.string, number: d.number, operator: d.operator, punct: c.punctuation, comment: c.comment };
   return map[token];
 }
 
 /** A token's weight and slant in a theme, before any language's own pick. */
-export const tokenFace = (token: EditorToken): Required<Omit<TokenStyle, "color">> => ({ bold: false, italic: token === "comment" });
+export const tokenFace = (token: EditorToken): Required<Omit<TokenStyle, "color">> => ({ bold: false, italic: token === "comment" || token === "parameter" });
 
 /** "app": the app theme's code colours; any other value is an app theme's id. */
 export const FOLLOW_APP = "app";
@@ -151,6 +156,8 @@ export function editorVariables(theme: AppTheme): Record<string, string> {
     "--rae-ed-literal": c.string,
     "--rae-ed-punct": c.punctuation,
     "--rae-ed-comment": c.comment,
+    // the finer colours: the theme's own, else derived from it
+    ...Object.fromEntries(Object.entries(codeColors(theme)).map(([k, v]) => [`--rae-ed-${k}`, v])),
     "color-scheme": theme.mode,
   };
 }

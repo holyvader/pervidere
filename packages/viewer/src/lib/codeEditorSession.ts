@@ -263,8 +263,8 @@ export const editorHooks: CodeHooks = {
     if (!r) return undefined;
     // (the text moved on meanwhile: the next run answers)
     if ([...files.values()].some((f) => f.file === file && f.state.doc === doc)) setProblems(file, r.problems);
-    // (hints are drawn, not listed as problems)
-    return [...r.problems, ...(r.hints ?? [])];
+    // (hints are drawn, not listed as problems; the checker's colours are drawn too)
+    return { items: [...r.problems, ...(r.hints ?? [])], semantic: r.semantic ?? [] };
   },
   cssVariables: () => {
     const root = useExplorer.getState().snapshot?.rootDir;

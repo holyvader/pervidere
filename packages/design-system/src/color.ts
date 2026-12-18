@@ -79,3 +79,13 @@ export function oklch(l: number, c: number, h: number): string {
   const r = (h * Math.PI) / 180;
   return toHex(fromOklab([l, c * Math.cos(r), c * Math.sin(r)]));
 }
+
+/** A hex colour as `[l, c, h]` in OKLCH (h in degrees, 0 for greys), the inverse of `oklch`. */
+export function toOklch(hex: string): [number, number, number] | undefined {
+  const rgb = parseHex(hex);
+  if (!rgb) return undefined;
+  const [l, a, b] = toOklab(rgb);
+  const c = Math.hypot(a, b);
+  const h = c < 1e-4 ? 0 : ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+  return [l, c, h];
+}

@@ -36,8 +36,9 @@ import {
   ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
-import { highlight, language } from "./codeHighlight.ts";
-import type { CodeCompletion, CodeHint, CodeHover, CodeProblem } from "./api.ts";
+import { highlight, language, structureCss } from "./codeHighlight.ts";
+import { structureHighlight } from "./codeStructure.ts";
+import type { CodeCompletion, CodeHint, CodeHover, CodeProblem, CodeSemantic } from "./api.ts";
 import { attributeValue, completionClass, completionParts, picking, type RaeCompletion, toOptions } from "./completion.ts";
 import { type SignatureAsk, signatureHints } from "./signatureHelp.ts";
 import { pairedTags } from "./jsxTags.ts";
@@ -493,6 +494,45 @@ function problemRange(doc: Text, p: Pick<CodeProblem, "line" | "col" | "endLine"
   return { from, to };
 }
 
+/** The checker's colours (`rae-sx-*` marks), moved along with edits until its next answer. */
+const setSemantic = StateEffect.define<DecorationSet>();
+const SEMANTIC_MARKS: Record<CodeSemantic["kind"], Decoration> = {
+  param: Decoration.mark({ class: "rae-sx-param" }),
+  tparam: Decoration.mark({ class: "rae-sx-tparam" }),
+  global: Decoration.mark({ class: "rae-sx-global" }),
+};
+export const semanticField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update: (deco, tr) => {
+    for (const e of tr.effects) if (e.is(setSemantic)) return e.value;
+    return tr.docChanged ? deco.map(tr.changes) : deco;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+/** The checker's tokens as marks on a text (ones past its end, or across a line end, left out). */
+export function semanticDecorations(doc: Text, tokens: readonly CodeSemantic[]): DecorationSet {
+  const ranges = [];
+  for (const t of tokens) {
+    if (t.line < 1 || t.line > doc.lines || t.len <= 0) continue;
+    const line = doc.line(t.line);
+    if (t.col + t.len > line.length) continue;
+    ranges.push(SEMANTIC_MARKS[t.kind].range(line.from + t.col, line.from + t.col + t.len));
+  }
+  return Decoration.set(ranges, true);
+}
+
+/** The `rae-sx-*` rules, added to the page once. */
+function structureStyles(): Extension {
+  if (typeof document !== "undefined" && !document.getElementById("rae-sx-classes")) {
+    const style = document.createElement("style");
+    style.id = "rae-sx-classes";
+    style.textContent = structureCss;
+    document.head.appendChild(style);
+  }
+  return [];
+}
+
 /** TypeScript's problems as the editor's diagnostics. */
 /** "Cannot find name 'X'" (and "… Did you mean", "Cannot find namespace"): fixed by an import. */
 export const MISSING_NAME = new Set([2304, 2552, 2503, 2686]);
@@ -607,7 +647,8 @@ export interface CodeHooks {
   /** The docs panel of a completion row. */
   /** `from`: one to import, from that module. */
   completionDetail: (file: string, line: number, col: number, name: string, from?: string) => Promise<(CodeHover & { source?: string }) | undefined>;
-  problems: (file: string, doc: Text) => Promise<(CodeProblem | CodeHint)[] | undefined>;
+  /** Problems and hints, and the checker's colours (parameters, module-level variables). */
+  problems: (file: string, doc: Text) => Promise<{ items: (CodeProblem | CodeHint)[]; semantic: CodeSemantic[] } | undefined>;
   /** The custom properties (`--name:`) the project's stylesheets declare, for completion. */
   cssVariables?: () => Promise<CssVariable[]>;
   /** The IDE's keys and the ⌘-click, on the name at an offset. */
@@ -847,6 +888,8 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     fileFacet.of(file),
     languageConf.of(language(file)),
     syntaxHighlighting(highlight),
+    // what the tags can't tell: definitions, parameters, type parameters (scripts); the checker's on top
+    script ? [structureHighlight, semanticField, structureStyles()] : [],
     theme,
     indentConf.of(indentExtensions(indent)),
     mergeConf.of([]),
@@ -900,7 +943,9 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
         if (!hooks.checker()) return [];
         const doc = view.state.doc;
         const problems = await hooks.problems(file, doc);
-        return problems ? toDiagnostics(doc, problems, readOnly ? undefined : openImportFix) : [];
+        // the checker's colours, for this text (a newer one waits for its own answer)
+        if (problems && view.state.doc === doc) view.dispatch({ effects: setSemantic.of(semanticDecorations(doc, problems.semantic)) });
+        return problems ? toDiagnostics(doc, problems.items, readOnly ? undefined : openImportFix) : [];
       },
       { delay: 250 },
     ) : [],

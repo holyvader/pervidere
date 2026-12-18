@@ -63,6 +63,32 @@ describe("code navigation (tsgo)", () => {
     closeCodeNav();
   }, 60_000);
 
+  test("semantic colours: parameters, type parameters and module-level variables, declared and used", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rae-semantic-"));
+    writeFileSync(join(dir, "tsconfig.json"), `{ "compilerOptions": { "strict": true, "noEmit": true, "jsx": "preserve" } }`);
+    const code = [
+      "export const LIMIT = 2;",
+      "const make = <T,>(unpack: (v: T) => T) => ({ a: unpack });",
+      "export function initials({ first }: { first: string }, last: string): string {",
+      "  return first.slice(0, LIMIT) + last;",
+      "}",
+      "const Box = (p: { x: number }) => <div>{p.x}</div>;",
+      "export const el = <Box x={LIMIT} />;",
+      "export { make };",
+    ].join("\n");
+    writeFileSync(join(dir, "a.tsx"), code);
+    const r = await fileProblems(dir, "a.tsx", "s1");
+    const lines = code.split("\n");
+    const got = (r.semantic ?? []).map((t) => `${t.kind}:${t.line}:${lines[t.line - 1]!.slice(t.col, t.col + t.len)}`);
+    expect(got).toEqual(
+      expect.arrayContaining(["global:1:LIMIT", "tparam:2:T", "param:2:unpack", "param:3:first", "param:3:last", "param:4:first", "param:4:last", "global:4:LIMIT", "param:6:p", "global:7:el", "global:7:LIMIT"]),
+    );
+    // functions keep their colour (make, Box, initials), a JSX tag its component's; a property isn't a parameter
+    expect(got.some((g) => /:(make|Box|initials)$/.test(g))).toBe(false);
+    expect(got).not.toContain("param:4:slice");
+    closeCodeNav();
+  }, 60_000);
+
   test("find in files: plain, whole word, regex, case", async () => {
     const plain = await searchFiles(root, "getUser");
     expect(plain.locations.map((l) => `${l.file}:${l.line}`)).toEqual(expect.arrayContaining(["app/page.tsx:2", "app/page.tsx:7", "lib/data.ts:6"]));

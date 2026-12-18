@@ -358,11 +358,19 @@ export interface CodeHint extends Omit<CodeProblem, "severity"> {
   tag: "unused" | "deprecated";
 }
 
-/** A file's errors and warnings (the working tree), and its hints. */
-export async function fetchProblems(dir: string, file: string, rev?: string): Promise<{ problems: CodeProblem[]; hints?: CodeHint[]; error?: string }> {
+/** What the checker knows about a name (scanner's codeNav `CodeSemantic`): a parameter, a type parameter, a module-level variable. */
+export interface CodeSemantic {
+  line: number;
+  col: number;
+  len: number;
+  kind: "param" | "tparam" | "global";
+}
+
+/** A file's errors and warnings (the working tree), its hints and the checker's colours. */
+export async function fetchProblems(dir: string, file: string, rev?: string): Promise<{ problems: CodeProblem[]; hints?: CodeHint[]; semantic?: CodeSemantic[]; error?: string }> {
   const q = new URLSearchParams({ path: dir, file, ...(rev ? { rev } : {}) });
   const res = await fetch(`/api/code/problems?${q}`);
-  return (await res.json()) as { problems: CodeProblem[]; hints?: CodeHint[]; error?: string };
+  return (await res.json()) as { problems: CodeProblem[]; hints?: CodeHint[]; semantic?: CodeSemantic[]; error?: string };
 }
 
 export interface SearchOptions {

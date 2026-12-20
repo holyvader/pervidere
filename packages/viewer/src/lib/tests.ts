@@ -1,8 +1,10 @@
-import { type ChangedRunAnswer, isE2eRunner, type TestFileResult, type TestPackage, type TestResult, type TestRunEvent, type TestRunMode, type TestRunSummary, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
+import { type ChangedRunAnswer, isE2eRunner, type TestFileResult, type TestPackage, type TestResult, type TestRunEvent, type TestRunMode, type TestRunSummary, type TestScope, type TestsInfo, type TestsState, type TestsWatchEvent } from "@rae/schema/tests";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useExplorer, codeShown } from "../store.ts";
-import { readSetting, writeSetting } from "./settings.ts";
+import { readSetting, readTestsWatch, writeSetting, writeTestsWatch } from "./settings.ts";
+import { createWatch, WATCH_OFF, type WatchController, type WatchStart, type WatchView } from "./testsWatch.ts";
+import { readNdjson } from "./api.ts";
 import { debugCommand, followDebugger, sendBreakpoints, setBreakpoint, shortSite, useDebugger } from "./debugger.ts";
 import { saveWatchers, useCodeEditor } from "./codeEditor.ts";
 import { INSTALL_SCRIPT } from "@rae/schema";
@@ -49,6 +51,8 @@ interface TestsStore extends RunCtx {
   setupFor?: string;
   /** The last "Run tests for my changes" (F17): the other packages it touched, the changed files no test is linked to. */
   changedNote?: { more: string[]; unlinked: string[] };
+  /** Watch mode of this project (spec test-watch F2; lib/testsWatch.ts). */
+  watch: WatchView;
 }
 
 const OUTPUT_KEEP = 400_000;
@@ -76,6 +80,7 @@ export const useTests = create<TestsStore>(() => ({
   runs: [],
   output: "",
   folded: {},
+  watch: WATCH_OFF,
   filter: storedFilter(),
   tab: readSetting<TestsTab>(TAB_KEY, "result"),
 }));
@@ -143,6 +148,8 @@ export async function loadTestState() {
 
 function switchRoot(root: string) {
   stopFollowing();
+  // watch mode: the old project's stream stops, this one's starts once its tests are read, if it's on (2.8)
+  watch?.setRoot(root);
   takeCoverageState(undefined);
   useTests.setState({ root, info: undefined, results: {}, fileResults: {}, run: undefined, runs: [], output: "", done: {}, picked: readSetting<string | null>(pickedKey(root), null) ?? undefined, folded: readSetting<Record<string, true> | null>(foldedKey(root), null) ?? {}, error: undefined });
 }
@@ -241,6 +248,24 @@ const RESYNC_MS = 300;
 
 // ── actions ───────────────────────────────────────────────────────────────────────────────────────
 
+/** A run the server started: on screen, followed (its output from the start). */
+function takeStarted(answer: ChangedRunAnswer, mode: TestRunMode, changed: boolean): TestRunSummary {
+  const { more, unlinked, ...run } = answer;
+  if (mode === "coverage") useCoverage.setState({ callout: undefined });
+  useTests.setState({ run, runs: [run, ...useTests.getState().runs], output: "", done: {}, starting: undefined, changedNote: changed ? { more: more ?? [], unlinked: unlinked ?? [] } : undefined });
+  void follow(run, 0);
+  return run;
+}
+type RunError = Error & { status?: number; body?: { running?: TestRunSummary; error?: string; provider?: string; package?: string; install?: string } };
+/** Another run began first (409 with it): that one is shown and followed, from its start (N8). */
+function followBusy(err: RunError): boolean {
+  if (err.status !== 409 || !err.body?.running) return false;
+  useTests.setState({ run: err.body.running, output: "", done: {} });
+  void follow(err.body.running, 0);
+  return true;
+}
+const providerMissing = (err: RunError, pkg: string) => err.status === 409 && err.body?.error === "coverage-provider" && (noteProviderMissing({ provider: err.body.provider ?? "", package: err.body.package ?? pkg, install: err.body.install ?? "" }), true);
+
 /** Starts a run of `scope` (F3). Debug sends the breakpoints first (A4) and shows the run's output. */
 export async function runTests(scope: TestScope, mode: TestRunMode = "run", changed?: readonly string[]): Promise<TestRunSummary | undefined> {
   const root = rootNow();
@@ -254,24 +279,34 @@ export async function runTests(scope: TestScope, mode: TestRunMode = "run", chan
     }
     // Run tests for my changes (F17): the server picks the linked tests and the package
     const answer = changed ? await post<ChangedRunAnswer>("/run-changed", { files: changed, mode }) : await post<TestRunSummary>("/run", { scope, mode });
-    const { more, unlinked, ...run } = answer as ChangedRunAnswer;
-    if (mode === "coverage") useCoverage.setState({ callout: undefined });
-    useTests.setState({ run, runs: [run, ...useTests.getState().runs], output: "", done: {}, starting: undefined, changedNote: changed ? { more: more ?? [], unlinked: unlinked ?? [] } : undefined });
-    void follow(run, 0);
-    return run;
+    return takeStarted(answer, mode, !!changed);
   } catch (e) {
     useTests.setState({ starting: undefined });
-    const err = e as Error & { status?: number; body?: { running?: TestRunSummary; error?: string; provider?: string; package?: string; install?: string } };
+    const err = e as RunError;
     // coverage can't run: the callout says why and what to type (F8), no toast
-    if (err.status === 409 && err.body?.error === "coverage-provider") return void noteProviderMissing({ provider: err.body.provider ?? "", package: err.body.package ?? scope.package, install: err.body.install ?? "" });
+    if (providerMissing(err, scope.package)) return undefined;
     if (changed && err.status === 400 && err.message === NO_LINKED) return void useExplorer.getState().notify(NO_LINKED, { label: "Run all", run: () => void runAll(mode) });
-    if (err.status === 409 && err.body?.running) {
-      // its output from the start, not after the previous run's (N8)
-      useTests.setState({ run: err.body.running, output: "", done: {} });
-      void follow(err.body.running, 0);
-    }
+    followBusy(err);
     useExplorer.getState().notify(err.message);
     return undefined;
+  }
+}
+
+/** Watch mode (spec test-watch F2): run-changed with `trigger: "watch"`, silent (never a toast); the controller (lib/testsWatch.ts) reads the outcome. */
+export async function startWatchRun(files: readonly string[], mode: "run" | "coverage"): Promise<WatchStart> {
+  if (!rootNow()) return { error: "No project" };
+  if (useTests.getState().starting || useTests.getState().run?.status === "running") return { busy: true };
+  useTests.setState({ starting: mode });
+  try {
+    const answer = await post<ChangedRunAnswer>("/run-changed", { files, mode, trigger: "watch" });
+    return { run: takeStarted(answer, mode, true) };
+  } catch (e) {
+    useTests.setState({ starting: undefined });
+    const err = e as RunError;
+    if (providerMissing(err, "")) return { provider: true };
+    if (err.status === 400 && err.message === NO_LINKED) return { noLinked: true };
+    if (err.status === 409) return (followBusy(err), { busy: true });
+    return { error: err.message };
   }
 }
 
@@ -281,11 +316,11 @@ export const NO_LINKED = "No tests are linked to the changed files";
 /** Run tests for my changes (F17): one run of the linked tests (the package with the most of them). */
 export const runChangedFiles = (files: readonly string[], mode: TestRunMode = "run") => runTests({ package: "" }, mode, files);
 
-export async function stopTests() {
+export async function stopTests(id?: string) {
   const run = useTests.getState().run;
-  if (!run || run.status !== "running") return;
+  if (!id && (!run || run.status !== "running")) return;
   try {
-    await post("/stop", { id: run.id });
+    await post("/stop", { id: id ?? run!.id });
   } catch (e) {
     useExplorer.getState().notify((e as Error).message);
   }
@@ -382,6 +417,50 @@ export const usePausedSite = () => {
   return pausedSite();
 };
 
+// ── watch mode (spec test-watch) ──────────────────────────────────────────────────────────────────
+
+let watch: WatchController | undefined;
+/** Files saved in the app's editor, and when (the loop guard never counts a user's save). */
+const userSaves = new Map<string, number>();
+
+/** GET /api/tests/watch as NDJSON; `ended` once when it closes or fails, never after the returned stop. */
+function openWatchStream(root: string, onEvent: (e: TestsWatchEvent) => void, ended: () => void): () => void {
+  const ctl = new AbortController();
+  void (async () => {
+    try {
+      const res = await fetch(`/api/tests/watch?path=${encodeURIComponent(root)}`, { signal: ctl.signal });
+      if (res.ok && res.body) await readNdjson<TestsWatchEvent>(res.body, onEvent);
+    } catch {
+      /* aborted, or the server went away */
+    }
+    if (!ctl.signal.aborted) ended();
+  })();
+  return () => ctl.abort();
+}
+
+function watchController(): WatchController {
+  watch ??= createWatch({
+    now: () => {
+      const s = useTests.getState();
+      return { ...(s.info ? { info: s.info } : {}), ...(s.run ? { run: s.run } : {}), starting: !!s.starting };
+    },
+    start: (files, mode): Promise<WatchStart> => startWatchRun(files, mode),
+    stop: (id) => stopTests(id),
+    open: openWatchStream,
+    publish: (v) => useTests.setState({ watch: v }),
+    load: readTestsWatch,
+    save: writeTestsWatch,
+    savedByUser: (f) => Date.now() - (userSaves.get(f) ?? 0) < 3000,
+  });
+  return watch;
+}
+
+/** Watch on / off for the open project (the toolbar, the test bar, the status item, the palette, menus). */
+export const toggleWatch = (on = !useTests.getState().watch.on) => watchController().setOn(on);
+/** Watch runs with coverage (the lens refreshes). */
+export const toggleWatchCoverage = (on = !useTests.getState().watch.coverage) => watchController().setCoverage(on);
+export const retryWatch = () => watchController().retry();
+export const resumeWatch = () => watchController().resume();
 // ── wiring ────────────────────────────────────────────────────────────────────────────────────────
 
 let started = false;
@@ -394,6 +473,13 @@ export function startTests() {
   // the e2e's handle (e2e/tests.ts), as `__rae` is the store's
   if (import.meta.env.DEV) (window as unknown as { __raeTests: unknown }).__raeTests = { store: useTests, setBreakpoint, debugCommand, debugger: useDebugger };
   let root = rootNow();
+  const w = watchController();
+  // the controller follows the store: a run ended (the queue, a restart), the tests read again (the stream)
+  useTests.subscribe((s, p) => {
+    if (s.run === p.run && s.starting === p.starting && s.info === p.info) return;
+    w.kick();
+    if (s.info !== p.info && s.watch.ready !== w.view().ready) useTests.setState({ watch: w.view() });
+  });
   if (root) {
     void loadTests();
     void loadTestState();
@@ -410,7 +496,10 @@ export function startTests() {
     if (now) {
       void loadTests();
       void loadTestState();
-    } else stopFollowing();
+    } else {
+      stopFollowing();
+      w.setRoot(undefined);
+    }
   });
   let written = useCodeEditor.getState().written;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -425,6 +514,7 @@ export function startTests() {
   });
   // a save (⌘S) too: the file's new mtime makes its results stale (D13, tester m2), its tests may have moved
   saveWatchers.add(refreshSoon);
+  saveWatchers.add((file) => userSaves.set(file, Date.now()));
   // coverage marks of a file saved or changed on disk are read again (A38)
   saveWatchers.add((file) => onFilesChanged([file]));
   changeListeners.add((dir, files) => {

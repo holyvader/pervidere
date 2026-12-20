@@ -45,6 +45,7 @@ export {
   X as IconClose,
   EyeOff as IconHide,
   Eye as IconPreview,
+  Eye as IconWatch,
   X as IconRemove,
   PackageOpen as IconUnwrap,
   ExternalLink as IconOpen,

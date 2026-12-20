@@ -45,3 +45,21 @@ export function usePersistentState<T>(key: string, fallback: T, legacy?: (raw: s
   };
   return [value, update];
 }
+
+/** Watch mode per project (spec test-watch F2): `rae.testsWatch` = { [root]: { on, coverage } }; default off. */
+export interface TestsWatchSetting {
+  on: boolean;
+  coverage: boolean;
+}
+const TESTS_WATCH_KEY = "rae.testsWatch";
+export function readTestsWatch(root: string): TestsWatchSetting {
+  const all = readSetting<Record<string, Partial<TestsWatchSetting>> | null>(TESTS_WATCH_KEY, null);
+  const v = all && typeof all === "object" ? all[root] : undefined;
+  return { on: v?.on === true, coverage: v?.coverage === true };
+}
+export function writeTestsWatch(root: string, v: TestsWatchSetting): void {
+  const all = { ...(readSetting<Record<string, TestsWatchSetting> | null>(TESTS_WATCH_KEY, null) ?? {}) };
+  if (!v.on && !v.coverage) delete all[root];
+  else all[root] = { on: v.on, coverage: v.coverage };
+  writeSetting(TESTS_WATCH_KEY, Object.keys(all).length ? all : undefined);
+}

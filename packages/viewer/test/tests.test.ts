@@ -236,7 +236,7 @@ describe("menus (CLAUDE.md: every surface)", () => {
     expect(labels(packageMenu(pkg))).toEqual(["Run", "Debug", "Run with coverage", "Run failed here", "|", "Show setup", "|", "Copy"]);
     expect(labels(packageMenu(info.packages[1]!))).toEqual(["Show setup", "|", "Install", "|", "Copy why", "Open package.json"]);
     // destructive last (code review S6)
-    expect(labels(treeAreaMenu())).toEqual(["Run all", "Run failed", "Run all with coverage", "Stop", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Clear results"]);
+    expect(labels(treeAreaMenu())).toEqual(["Run all", "Run failed", "Run all with coverage", "Stop", "Watch", "Watch with coverage", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Clear results"]);
     expect(labels(chipMenu("failed"))).toEqual(["Only this", "Clear filter"]);
     expect(labels(runnerMenu(info.packages[1]!))).toEqual(["Show setup", "Open package.json", "|", "Install", "|", "Copy runner and version"]);
     // inside the setup popover (tester m6): no Show setup; an evidence line adds its copy; Install when not installed
@@ -251,7 +251,7 @@ describe("menus (CLAUDE.md: every surface)", () => {
     expect(labels(detailMenu({ file, node: leaf, result: failed() }, "node x"))).toEqual(["Open test", "|", "Run", "Debug", "|", "Copy command line", "|", "Ask Claude to fix"]);
   });
   test("Code: the bar, its popover rows, a gutter marker, the failure widget, the element menu's Tests group", () => {
-    expect(labels(barMenu("src/price.ts", [file], ["src/price.ts"], [failed()]))).toEqual(["Open test file", "|", "Run", "Debug", "Run with coverage", "Stop", "|", "Coverage lens", "Show what's missing", "|", "Copy", "Show in Tests", "|", "Ask Claude to fix the failing tests", "Ask Claude to write tests for this file"]);
+    expect(labels(barMenu("src/price.ts", [file], ["src/price.ts"], [failed()]))).toEqual(["Open test file", "|", "Run", "Debug", "Run with coverage", "Stop", "Watch", "Watch with coverage", "|", "Coverage lens", "Show what's missing", "|", "Copy", "Show in Tests", "|", "Ask Claude to fix the failing tests", "Ask Claude to write tests for this file"]);
     expect(labels(popoverRowMenu(file))).toEqual(["Open test", "|", "Run", "Debug", "Show in Tests", "|", "Copy"]);
     expect(labels(gutterMenu(file, leaf))).toEqual(["Run b", "Debug b", "Run with coverage", "|", "Show in Tests", "|", "Copy test name"]);
     expect(labels(failureMenu(file, failed()))).toEqual(["Show in Tests", "Debug", "|", "Copy message", "|", "Ask Claude to fix"]);
@@ -569,7 +569,7 @@ describe("fix round 2 (implementation review R1, R2, R4, R5, N1, N2, N9, N12)", 
     expect(ids()).toContain("tests.runFailed");
   });
   test("R3: the panel bar's menu (the tree area's + Hide the side panel); the Result / Output strip's", () => {
-    expect(labels(panelBarMenu())).toEqual(["Run all", "Run failed", "Run all with coverage", "Stop", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Hide the side panel", "|", "Clear results"]);
+    expect(labels(panelBarMenu())).toEqual(["Run all", "Run failed", "Run all with coverage", "Stop", "Watch", "Watch with coverage", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Hide the side panel", "|", "Clear results"]);
     expect(labels(detailTabsMenu("result", "node x"))).toEqual(["Show Result", "Show Output", "Show Coverage", "|", "Copy command line"]);
     expect(labels(detailTabsMenu("output", undefined))).toEqual(["Show Result", "Show Output", "Show Coverage"]);
     const shown = detailTabsMenu("output", undefined).find((e) => e.type === "item" && e.value === "tab-output") as Extract<MenuEntry, { type: "item" }>;

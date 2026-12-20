@@ -1,4 +1,4 @@
-import { useExplorer } from "../store.ts";
+import { useExplorer, diagramShown } from "../store.ts";
 
 /*
  * ⇧F10 and the Menu key open the right-click menu of what has the keyboard focus (VS Code,
@@ -32,7 +32,7 @@ export function onMenuKey(e: KeyboardEvent) {
     return;
   }
   const st = useExplorer.getState();
-  if (st.viewMode !== "diagram" || !st.selectedId) return;
+  if (!diagramShown(st) || !st.selectedId) return;
   const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(st.selectedId)}"]`);
   if (!node) return;
   const r = node.getBoundingClientRect();

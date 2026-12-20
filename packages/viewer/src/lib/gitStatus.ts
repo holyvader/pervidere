@@ -4,7 +4,7 @@ import { isComparison } from "./diff.ts";
 import { fetchGitStatus } from "./api.ts";
 import { openCode, setTabDiff, useCodeEditor } from "./codeEditor.ts";
 import { readSetting, writeSetting } from "./settings.ts";
-import { useExplorer } from "../store.ts";
+import { useExplorer, showCode } from "../store.ts";
 
 /*
  * The Changes view's list (an editor's Source Control): the open project's working tree against
@@ -109,8 +109,7 @@ export function comparedSha(dir: string): string | undefined {
 
 /** Opens a project file in the Code view as a diff against what the Changes view compares with. */
 export function openDiff(file: string, line = 1) {
-  const st = useExplorer.getState();
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  showCode();
   setTabDiff(file, true);
   openCode({ file, line });
 }

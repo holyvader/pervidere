@@ -8,7 +8,7 @@ import { openDiff, setAgainst, useGitStatus } from "./gitStatus.ts";
 import { openAllChanges } from "./compareDialog.ts";
 import { runCommit, stopBranchRun, useBranchRun } from "./branchRun.ts";
 import { elementAtLine, openCode, useCodeEditor } from "./codeEditor.ts";
-import { useExplorer } from "../store.ts";
+import { useExplorer, showCode } from "../store.ts";
 
 /*
  * Compare with master, in place: on a feature branch, which elements changed since the base branch
@@ -284,7 +284,7 @@ export function diffInCode(id: string) {
   const st = useExplorer.getState();
   const n = st.snapshot?.nodes[id];
   if (!n?.filePath) return;
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  showCode();
   const d = baseDelta(id);
   const first = d?.lines.find((l) => l.type === "add");
   openCode({ file: n.filePath, line: first && first.type === "add" ? first.b : (n.loc?.line ?? 1), name: n.name });

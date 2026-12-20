@@ -4,7 +4,7 @@ import { openCode } from "../../lib/codeEditor.ts";
 import { switchTo } from "../../lib/openProjects.ts";
 import { projectName } from "../../lib/paths.ts";
 import { packageLabel, useProjectLabels } from "../../lib/projectLabels.ts";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, showCode } from "../../store.ts";
 import { copyText, groups, I } from "./elementMenu.tsx";
 import { revealEntries } from "./fileMenu.tsx";
 
@@ -17,8 +17,7 @@ import { revealEntries } from "./fileMenu.tsx";
 export async function openPackageJson(root: string) {
   if (useExplorer.getState().snapshot?.rootDir !== root) await switchTo(root);
   if (useExplorer.getState().snapshot?.rootDir !== root) return;
-  const st = useExplorer.getState();
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  showCode();
   openCode({ file: "package.json", line: 1 });
 }
 

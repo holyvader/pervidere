@@ -31,7 +31,7 @@ import { scriptLinkFile, useScripts } from "../../lib/scripts.ts";
 import { useTests } from "../../lib/tests.ts";
 import { debugRunMenu, showRunInTests } from "../tests/testsMenu.tsx";
 import { debugRunLine } from "../../lib/testsView.ts";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, showCode } from "../../store.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { ValueRow, ValueText } from "./ValueTree.tsx";
 import "./debug.css";
@@ -472,8 +472,7 @@ function openConsoleLink(at: { file: string; line: number; col?: number }) {
   const root = useExplorer.getState().snapshot?.rootDir;
   const rel = scriptLinkFile(at.file, root, root);
   if (!rel) return useExplorer.getState().notify(`${at.file} is outside the project: the Code view opens the project's own files`);
-  const st = useExplorer.getState();
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  showCode();
   openCode({ file: rel, line: at.line, ...(at.col ? { col: at.col } : {}) });
 }
 

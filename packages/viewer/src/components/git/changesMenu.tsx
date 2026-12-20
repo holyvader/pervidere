@@ -7,7 +7,7 @@ import type { ChangesScope, ChangesViewKind } from "../../lib/allChanges.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { closeCompareDialog } from "../../lib/compareDialog.ts";
 import { displayName } from "../../lib/displayName.ts";
-import { useExplorer } from "../../store.ts";
+import { showCode } from "../../store.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { setCoverageMode, useCoverage } from "../../lib/coverage.ts";
 import { runChangedFiles } from "../../lib/tests.ts";
@@ -60,8 +60,7 @@ const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 /** A file in the main window's Code view (the window closes). */
 export function openInMainCode(file: string, line = 1) {
   closeCompareDialog();
-  const st = useExplorer.getState();
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  showCode();
   openCode({ file, line });
 }
 

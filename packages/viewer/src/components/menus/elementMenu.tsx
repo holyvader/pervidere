@@ -23,7 +23,7 @@ import { hasCode } from "../../lib/nodeDiff.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { revealInTree } from "../../lib/treeReveal.ts";
 import { VIEWS } from "../../lib/views.tsx";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, diagramShown } from "../../store.ts";
 import { openInView } from "../views/follow.ts";
 import { showDetails } from "../views/showDetails.ts";
 import { useAgent } from "../../lib/agent.ts";
@@ -218,7 +218,7 @@ export function copySubmenu(ids: string[]): MenuEntry | undefined {
 /** The element in the project tree: shown (its details) and its row revealed. */
 export function revealInProjectTree(id: string) {
   const st = useExplorer.getState();
-  if (st.viewMode === "diagram" && st.graph.elements.some((e) => e.id === id)) st.select(id);
+  if (diagramShown(st) && st.graph.elements.some((e) => e.id === id)) st.select(id);
   else {
     st.select(undefined);
     st.inspect(id);
@@ -244,7 +244,7 @@ export function showInSubmenu(id: string): MenuEntry | undefined {
       if (v.value === st.viewMode || v.value === "preview" || (v.value === "code" && !node!.filePath)) continue;
       entries.push({ type: "item", value: `view:${v.value}`, label: v.label, icon: v.icon, onSelect: later(() => openInView(id, v.value)) });
     }
-  if (folder && st.viewMode !== "diagram")
+  if (folder && !diagramShown(st))
     entries.push({ type: "item", value: "view:diagram", label: "Diagram", icon: VIEWS.find((v) => v.value === "diagram")?.icon, onSelect: later(() => openInView(id, "diagram")) });
   entries.push({ type: "item", value: "project-tree", label: "Project tree", icon: <IconFolderTree size={I} />, onSelect: later(() => revealInProjectTree(id)) });
   return { type: "submenu", value: "show-in", label: "Show in", icon: <IconViewOptions size={I} />, entries };

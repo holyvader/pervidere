@@ -9,7 +9,7 @@ import { openDiff } from "../../lib/gitStatus.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, showCode } from "../../store.ts";
 import { copyText, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
 import { askClaudeAbout, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
@@ -51,8 +51,7 @@ export function conversationText(items: AgentItem[]): string {
 }
 
 const openFile = (path: string) => {
-  const st = useExplorer.getState();
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  showCode();
   openCode({ file: path, line: 1 });
 };
 

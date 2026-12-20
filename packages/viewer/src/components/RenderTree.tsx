@@ -3,7 +3,7 @@ import { Box, CodeToken, Flex, TagChip, Text, dur } from "@rae/design-system";
 import { IconChevronDown, IconChevronRight } from "@rae/design-system/icons";
 import { useState } from "react";
 import { CONDITION_LABEL, formatCondition } from "../lib/conditions.ts";
-import { useExplorer } from "../store.ts";
+import { useExplorer, diagramShown } from "../store.ts";
 import { openLinked } from "./views/follow.ts";
 import { countElements } from "../lib/renderTree.ts";
 import { SourceCode } from "./Code.tsx";
@@ -67,7 +67,7 @@ function RenderTreeNode({ node, depth, openDepth, cov }: { node: JsxNode; depth:
   const [all, setAll] = useState(false);
   const [showProps, setShowProps] = useState(false);
   const snapshot = useExplorer((s) => s.snapshot);
-  const onDiagramView = useExplorer((s) => s.viewMode === "diagram");
+  const onDiagramView = useExplorer((s) => diagramShown(s));
   const target = node.targetId ? snapshot?.nodes[node.targetId] : undefined;
   const hasChildren = node.children.length > 0;
   const prop = node.conditions.find((c) => c.kind === "prop")?.expr;

@@ -1,6 +1,6 @@
 import { FOLDER_PREFIX } from "../../graph/drawn.ts";
 import { biggestRoot, placeHolds, rootHolding, stackRoots } from "../../graph/renderStack.ts";
-import { isStackView, relationFilterOf, useExplorer, type ViewMode } from "../../store.ts";
+import { isStackView, relationFilterOf, useExplorer, type ViewMode, diagramShown } from "../../store.ts";
 import { showDetails } from "./showDetails.ts";
 import { codeBeside, openNodeInCode } from "../../lib/codeEditor.ts";
 
@@ -31,7 +31,7 @@ export function followInView(id: string) {
  */
 export function openLinked(id: string, opts: Parameters<ReturnType<typeof useExplorer.getState>["addNodes"]>[1] = {}) {
   const st = useExplorer.getState();
-  if (st.viewMode === "diagram") return st.addNodes([id], { select: id, focus: id, ...opts });
+  if (diagramShown(st)) return st.addNodes([id], { select: id, focus: id, ...opts });
   showDetails(id);
   followInView(id);
   if (st.viewMode === "code") openNodeInCode(id);

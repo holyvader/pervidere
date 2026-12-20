@@ -183,9 +183,11 @@ export function baseDelta(id: string): ElementDelta | undefined {
   return d;
 }
 
-/** Which view the comparison opens in for the main view shown. */
-export function whereOf(viewMode: string): BaseWhere {
-  return viewMode === "tree" ? "tree" : viewMode === "calls" ? "calls" : viewMode === "code" ? "code" : viewMode === "preview" ? "details" : "diagram";
+/** Which view the comparison opens in for the area worked in: a right panel, else the editor's view of its file. */
+export function whereOf(st: { viewMode: string; area: string }): BaseWhere {
+  if (st.area === "diagram") return "diagram";
+  if (st.area === "preview") return "details";
+  return st.viewMode === "tree" ? "tree" : st.viewMode === "calls" ? "calls" : "code";
 }
 
 export function openBaseCompare(id: string, where: BaseWhere, at?: { x: number; y: number }) {
@@ -214,12 +216,12 @@ export function shownElement(): string | undefined {
 export function toggleBaseCompare(id = shownElement(), where?: BaseWhere, opts: { row?: string; anchor?: Element | null } = {}): boolean {
   const st = useBaseCompare.getState();
   if (!st.base) return false;
-  const mode = useExplorer.getState().viewMode;
-  if (mode === "preview" && !where) {
+  const ex = useExplorer.getState();
+  if (ex.area === "preview" && !where) {
     useBaseCompare.setState({ previewSide: !st.previewSide });
     return true;
   }
-  const w = where ?? whereOf(mode);
+  const w = where ?? whereOf(ex);
   if (st.open && st.open.where === w && (!id || st.open.id === id)) {
     closeBaseCompare();
     return true;
@@ -314,7 +316,7 @@ export function goToChange(by: 1 | -1) {
   const next = from ? stepChanged(from, by) : changedOrder()[0];
   if (!next) return;
   const st = useExplorer.getState();
-  const where = open?.where ?? whereOf(st.viewMode);
+  const where = open?.where ?? whereOf(st);
   if (where === "code") return diffInCode(next);
   if (where === "diagram") st.addNodes([next], { select: next, focus: next });
   else st.select(next);

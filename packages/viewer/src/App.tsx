@@ -18,8 +18,9 @@ import { SettingsModal } from "./components/settings/SettingsModal.tsx";
 import { isFileView } from "./lib/viewModel.ts";
 import { CodeView } from "./components/views/CodeView.tsx";
 import { PreviewView } from "./components/views/PreviewView.tsx";
-import { PaneSash, ViewPane } from "./components/views/ViewPane.tsx";
-import { readBesideRatio } from "./lib/pane.ts";
+import { ViewPane } from "./components/views/ViewPane.tsx";
+import { RightDock } from "./components/views/RightDock.tsx";
+import { keyboardFocus } from "./lib/pane.ts";
 import { BottomPanel } from "./components/panel/BottomPanel.tsx";
 import { BreakpointMenu } from "./components/debug/BreakpointMenu.tsx";
 import { hidePanel, showPanel, togglePanel, usePanel } from "./lib/panel.ts";
@@ -85,7 +86,6 @@ let startupRefreshDone = false;
 export function App() {
   const snapshot = useExplorer((s) => s.snapshot);
   const visible = useExplorer((s) => s.visible);
-  const viewMode = useExplorer((s) => s.viewMode);
   const pluginSpace = useExplorer((s) => s.pluginSpace);
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
@@ -95,15 +95,10 @@ export function App() {
   const [testsMounted, setTestsMounted] = useState(false);
   if (inTests && !testsMounted) setTestsMounted(true);
   const agentOpen = useAgent((s) => s.open);
-  // the live preview, once shown, is kept (hidden under the other views) while the same project is open
-  // a second view beside the main one (Code ⇄ live preview), sharing the width by a sash
-  const beside = useExplorer((s) => s.beside);
-  const [besideRatio, setBesideRatio] = useState(readBesideRatio);
-  const split = !!beside;
-  const paneOf = (v: "code" | "preview") => (beside === v ? "beside" : "main");
-  // (the editor is the main pane while a file view is the main view)
+  // the live preview, once shown, is kept (hidden, its panel closed) while the same project is open
   const previewRoot = useExplorer((s) => s.snapshot?.rootDir);
-  const previewShown = viewMode === "preview" || beside === "preview";
+  const previewShown = useExplorer((s) => s.panels.preview);
+  const diagramOpen = useExplorer((s) => s.panels.diagram);
   const [previewOpenedIn, setPreviewOpenedIn] = useState<string>();
   if (previewShown && previewRoot && previewOpenedIn !== previewRoot) setPreviewOpenedIn(previewRoot);
   const previewOpened = previewShown || (!!previewRoot && previewOpenedIn === previewRoot);
@@ -283,13 +278,12 @@ export function App() {
         st.setSettingsOpen(!st.settingsOpen);
         return;
       }
-      // ⌘1 – ⌘5: the main views (the toolbar's tabs)
+      // ⌘1 – ⌘3: the focused group's view of its file; ⌘4 / ⌘5: show or hide the Diagram, the Live preview
       const view = viewByKey(e);
       if (view) {
         e.preventDefault();
-        // ⌘1 – ⌘3: the focused group's view of its file; ⌘4 / ⌘5: the Diagram, the Live preview
         if (isFileView(view)) useExplorer.getState().setFileView(view);
-        useExplorer.getState().setViewMode(view);
+        else useExplorer.getState().setPanel(view);
         return;
       }
       // the side panels and views (VS Code's keys): ⌘B the side panel, ⌘⌥B the details, ⌘⇧E / ⌘⇧F / ⌃⇧G Explorer, Search, Changes
@@ -297,13 +291,7 @@ export function App() {
         const mod = e.metaKey || e.ctrlKey;
         const st = useExplorer.getState();
         const side = mod && !e.shiftKey && e.code === "KeyB" ? (e.altKey ? "details" : "tree") : undefined;
-        const view = mod && e.shiftKey && !e.altKey && (isMac ? e.metaKey : true) && e.code === "KeyE" ? "project" : mod && e.shiftKey && !e.altKey && e.code === "KeyF" && !isFileView(st.viewMode) ? "search" : e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === "KeyG" ? "diff" : undefined;
-        // ⌘\ outside Code (whose own splits its editor): Code beside the view, or closes it
-        if (mod && !e.shiftKey && !e.altKey && e.key === "\\" && !isFileView(st.viewMode) && !(document.activeElement as HTMLElement | null)?.closest?.(".rae-codev")) {
-          e.preventDefault();
-          st.setBeside(st.beside === "code" ? undefined : "code");
-          return;
-        }
+        const view = mod && e.shiftKey && !e.altKey && (isMac ? e.metaKey : true) && e.code === "KeyE" ? "project" : mod && e.shiftKey && !e.altKey && e.code === "KeyF" && st.area !== "editor" ? "search" : e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === "KeyG" ? "diff" : undefined;
         // ⌃⇧G with a comparison open or kept: between it and the project (lib/workspace.ts), else Changes
         if (view === "diff" && flipWorkspace()) {
           e.preventDefault();
@@ -389,8 +377,6 @@ export function App() {
           {/* the plugin workspace (design §18) draws over the main column, which stays mounted: hidden + inert */}
           <Box flex="1" minW="0" position="relative" display="flex">
           <Flex flex="1" direction="column" minW="0" style={pluginSpace ? { visibility: "hidden" } : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined} onFocus={(e) => rememberMainFocus(e.target)}>
-          {/* the diagram's editor tab strip and breadcrumb (the other views draw their own, over the canvas) */}
-          {snapshot && !loading && viewMode === "diagram" && !split && <DiagramHeader />}
           <Box flex="1" position="relative" minW="0" minH="0" bg="canvas.bg" overflow="hidden">
             {!pluginSpace && <ScanProgress />}
             {!pluginSpace && <Notice />}
@@ -402,41 +388,33 @@ export function App() {
               <NoProjectView list={list} onOpenFolder={() => setScanOpen(true)} />
             ) : (
               <>
-                {/* under the render stack the diagram stays as it is, out of reach (focus, screen readers) */}
-                <ViewPane pane="main" split={split} ratio={besideRatio} inert={viewMode !== "diagram"}>
-                  <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
-                    {/* beside another view, the diagram's strip is its pane's own */}
-                    {viewMode === "diagram" && split && <DiagramHeader />}
-                    <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
-                      <ErrorBoundary area="Diagram" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.diagram}>
-                        <Canvas />
+                {/* the editor and, on its right, the Diagram and the Live preview as panels (design: per-file views and side panels) */}
+                <div className="rae-workbench">
+                  <div className="rae-workbench__editor" onPointerDownCapture={() => useExplorer.getState().setArea("editor")} onFocusCapture={(e) => keyboardFocus(e.target) && useExplorer.getState().setArea("editor")}>
+                    {/* the editor: file tabs, each file in Code, Render tree or Call tree */}
+                    <ViewPane pane="main" split={false} ratio={1}>
+                      <ErrorBoundary area="Editor" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.code}>
+                        <CodeView />
                       </ErrorBoundary>
-                    </div>
+                    </ViewPane>
+                    {/* ⌘F: find an element in the editor's tree */}
+                    <ViewFind scope="editor" />
                   </div>
-                </ViewPane>
-                {/* the editor: file tabs, each file in Code, Render tree or Call tree (design: per-file views) */}
-                {(isFileView(viewMode) || beside === "code") && (
-                  <ViewPane pane={paneOf("code")} split={split} ratio={besideRatio}>
-                    <ErrorBoundary area="Editor" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.code}>
-                      <CodeView />
-                    </ErrorBoundary>
-                  </ViewPane>
-                )}
-                {/* once opened, the live preview stays mounted (hidden) so its page keeps its state */}
-                {previewOpened && (
-                  <ViewPane pane={paneOf("preview")} split={split} ratio={besideRatio} hidden={!previewShown}>
-                    <ErrorBoundary area="Live preview" kind="view" resetKeys={[previewRoot]} recovery={RECOVERY.preview}>
-                      <PreviewView active={previewShown} />
-                    </ErrorBoundary>
-                  </ViewPane>
-                )}
-                {split && <PaneSash ratio={besideRatio} onRatio={setBesideRatio} />}
-                {/* ⌘F: find an element in the view shown */}
-                <ViewFind />
-                {/* the empty diagram: a watermark, as an empty editor's (adding is from the tree), centred in its pane */}
-                {viewMode === "diagram" && visible.length === 0 && (
-                  <ViewPane pane="main" split={split} ratio={besideRatio} passive>
-                    {!CANVAS_ADD && viewMode === "diagram" && visible.length === 0 && (
+                  <RightDock
+                    previewMounted={previewOpened}
+                    diagram={
+                      <>
+                        <DiagramHeader />
+                        <div className="rae-dock__body">
+                          <ErrorBoundary area="Diagram" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.diagram}>
+                            <Canvas />
+                          </ErrorBoundary>
+                          <ViewFind scope="diagram" />
+                          {/* the empty diagram: a watermark, as an empty editor's (adding is from the tree) */}
+                          {diagramOpen && visible.length === 0 && (
+                            <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+
+                    {!CANVAS_ADD && visible.length === 0 && (
                       <Watermark
                         rows={[
                           ["Drag from the Project tree"],
@@ -448,7 +426,7 @@ export function App() {
                         ]}
                       />
                     )}
-                    {CANVAS_ADD && viewMode === "diagram" && visible.length === 0 && (
+                    {CANVAS_ADD && visible.length === 0 && (
                       <Flex position="absolute" inset="0" align="center" justify="center" pointerEvents="none">
                         <Box pointerEvents="all">
                           <EmptyState
@@ -476,8 +454,21 @@ export function App() {
                         </Box>
                       </Flex>
                     )}
-                  </ViewPane>
-                )}
+                                              </div>
+                          )}
+                        </div>
+                      </>
+                    }
+                    preview={
+                      <div className="rae-dock__body">
+                        {/* once opened, the live preview stays mounted (hidden) so its page keeps its state */}
+                        <ErrorBoundary area="Live preview" kind="view" resetKeys={[previewRoot]} recovery={RECOVERY.preview}>
+                          <PreviewView active={previewShown} />
+                        </ErrorBoundary>
+                      </div>
+                    }
+                  />
+                </div>
               </>
             )}
           </Box>

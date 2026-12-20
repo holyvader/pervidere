@@ -3,25 +3,27 @@ import { displayName } from "../../lib/displayName.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { useExplorer } from "../../store.ts";
 import { ToolsBox } from "../StatusBar.tsx";
-import { ViewTabs } from "../ViewTabs.tsx";
+import { PanelEnd, PanelLead } from "../views/RightDock.tsx";
 import { showDetails } from "../views/showDetails.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 
 /**
- * The diagram's editor tab strip and breadcrumb (App.tsx, over the canvas while it's the view): the
- * views, the Diagram tab, the diagram's tools on the right (zoom, fit, re-layout, minimap,
+ * The diagram's strip and breadcrumb (its right panel, App.tsx): the panel's name, the diagram's
+ * tools on the right (zoom, fit, re-layout, minimap,
  * relations: portalled in by `CanvasStatusBar` through `ToolsSlot`); under it where the element
  * shown sits (project › folders › file › element), or how many are selected.
  */
 export function DiagramHeader() {
+  // (the Diagram is a right panel: its name first, its close last)
   return (
     <>
       <div className="rae-rtree__tabs">
-        <ViewTabs />
+        <PanelLead />
         <span className="rae-rtree__tools-gap" />
         <ToolsBox />
+        <PanelEnd wrap />
       </div>
       <DiagramCrumbs />
     </>

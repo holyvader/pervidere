@@ -55,8 +55,6 @@ import { effectiveView, isFileView } from "../../lib/viewModel.ts";
 import { fileCan, noViewWhy } from "../../lib/fileViews.ts";
 import { fileNoticeMenuEntries } from "../../lib/fileViewMenus.ts";
 import { FileViewSwitch, PanelToggles } from "./FileViewSwitch.tsx";
-import { BesideClose } from "./BesideTools.tsx";
-import { usePane } from "../../lib/pane.ts";
 import { RenderTreeView } from "./RenderTreeView.tsx";
 import { CallTreeView } from "./CallTreeView.tsx";
 import { findInCurrent, saveCurrent } from "../../lib/codeEditorSession.ts";
@@ -176,7 +174,7 @@ export function CodeView() {
         </>
       ) : (
         <>
-        <ViewStrip label="Open files" />
+        <ViewStrip label="Open files" views={false} lead={<FileViewSwitch side="left" />} tools={<PanelToggles />} />
         <div className="rae-codev__empty-area">
           <Watermark
             rows={[
@@ -237,7 +235,6 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   const remembered = useExplorer((s) => s.groupViews[side]);
   const view = active ? effectiveView(remembered, fileCan(snapshot, active)) : "code";
   const fallback = !!active && view !== remembered && remembered !== "code" ? remembered : undefined;
-  const pane = usePane();
   const [noticeMenu, setNoticeMenu] = useState<{ x: number; y: number }>();
   return (
     <section className="rae-codev__group-pane" data-focused={(split && focused) || undefined} aria-label={split ? `${side === "left" ? "Left" : "Right"} editor group` : undefined} onMouseDownCapture={here} onFocusCapture={here}>
@@ -257,8 +254,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             {!split && <ActionIconButton label={`Split editor (${MOD}\\)`} icon={<IconSplit />} size="2xs" disabled={!active} onClick={() => splitEditor()} />}
             {split && <ActionIconButton label="Close this group" icon={<IconClose />} size="2xs" onClick={() => (here(), closeGroup())} />}
             {/* the right panels' toggles: at the strip's right end (the last group's) */}
-            {(!split || side === "right") && pane !== "beside" && <PanelToggles />}
-            {pane === "beside" && (!split || side === "right") && <BesideClose />}
+            {(!split || side === "right") && <PanelToggles />}
           </>
         }
       >

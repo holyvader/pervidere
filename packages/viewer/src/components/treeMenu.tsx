@@ -7,7 +7,7 @@ import type { Snapshot } from "@rae/schema";
 import type { TreeNode } from "../graph/tree.ts";
 import { fileTargetOf } from "../lib/fileOps.ts";
 import { deletePathEntry, fileActionEntries, plainRowMenu } from "./menus/fileTreeMenu.tsx";
-import { useExplorer, diagramShown } from "../store.ts";
+import { useExplorer, diagramOpen } from "../store.ts";
 import { diagramOwn, folderOwn, relationsGroup } from "./nodeMenu.tsx";
 import { elementMenu } from "./menus/elementMenu.tsx";
 import { pinEntry } from "./views/viewMenu.tsx";
@@ -40,7 +40,7 @@ export function treeMenuEntries(n: TreeNode, changesView: boolean): MenuEntry[] 
 /** The routes entry where it belongs: a route row or the Routes group, a route's file, a folder holding routes; only on the diagram. */
 export function routesFor(n: TreeNode, changesView: boolean): MenuEntry | null {
   const st = useExplorer.getState();
-  if (!diagramShown(st) || !st.snapshot) return null;
+  if (!diagramOpen(st) || !st.snapshot) return null;
   const s = st.snapshot;
   if (n.kind === "routes" || n.kind === "route") return routesEntry(changesView);
   const files = routeFiles(s);
@@ -87,7 +87,7 @@ export function elementMenuFor(id: string, routes?: MenuEntry | null, file: { fi
   const s = st.snapshot;
   if (!s) return [];
   const extra = [...(file.files ?? []), ...(routes ? [{ type: "separator" } as MenuEntry, routes] : [])];
-  if (!diagramShown(st)) {
+  if (!diagramOpen(st)) {
     if (!s.nodes[id] && !isFolder(id)) return [];
     const pin = pinEntry(id);
     return elementMenu(id, { own: pin ? [pin] : [], extra: tidy(extra), destructive: file.destructive });

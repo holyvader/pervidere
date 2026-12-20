@@ -190,6 +190,9 @@ interface ExplorerState {
   panels: Panels;
   /** The right dock's width (px, remembered). */
   panelWidth: number;
+  /** Where the user works now (VS Code's active editor group): the editor, or a right panel (pointer or focus last went there). */
+  area: "editor" | PanelId;
+  setArea: (area: "editor" | PanelId) => void;
   /** The editor group with the focus (mirrors lib/codeEditor.ts `side`): `viewMode` is its view. */
   focusedSide: GroupSide;
   /** The focused group moved (lib/codeEditor.ts): the main view becomes that group's view. */
@@ -395,19 +398,14 @@ const isKnown = (s: Snapshot | undefined, id: string) => {
 export const codeToSide: { run?: () => void } = {};
 
 export const useExplorer = create<ExplorerState>((set, get) => {
-  /**
-   * Keeps the editor area's model in step with the one main view and the view beside, which still
-   * decide what is drawn: the panels shown, and the left group's view when a file view is main.
-   */
+  /** Keeps the focused group's remembered view in step with the main view (`viewMode` is that view). */
   const syncModel = () => {
     const st = get();
-    const panels: Panels = { diagram: st.viewMode === "diagram", preview: st.viewMode === "preview" || st.beside === "preview" };
     const side = st.focusedSide;
-    const groupViews = isFileView(st.viewMode) && st.groupViews[side] !== st.viewMode ? { ...st.groupViews, [side]: st.viewMode } : st.groupViews;
-    if (panels.diagram === st.panels.diagram && panels.preview === st.panels.preview && groupViews === st.groupViews) return;
-    writeSetting(KEYS.panels, panels);
+    if (!isFileView(st.viewMode) || st.groupViews[side] === st.viewMode) return;
+    const groupViews = { ...st.groupViews, [side]: st.viewMode };
     writeSetting(KEYS.groupViews, groupViews);
-    set({ panels, groupViews });
+    set({ groupViews });
   };
   /**
    * Applies a state change that may alter what is drawn: derives the new drawn graph
@@ -479,8 +477,9 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     pluginSpace: null,
     // a view no longer offered (the ledger, 0.1.38) reads as the diagram
     // the render stack (until 0.1.41) became the call tree; a view no longer offered reads as the diagram
-    beside: ((b) => (b === "code" || b === "preview" ? b : undefined))(readSetting<string | null>(KEYS.beside, null)),
-    viewMode: ((m) => (m === "calls" || m === "stack" ? "calls" : m === "tree" ? "tree" : m === "code" ? "code" : m === "preview" ? "preview" : "diagram"))(readSetting<string>(KEYS.viewMode, "diagram")),
+    // (the Diagram and the Live preview are panels: the main view is the focused group's view of its file)
+    beside: undefined,
+    viewMode: ((m) => (m === "calls" || m === "stack" ? "calls" : m === "tree" ? "tree" : "code"))(readSetting<string>(KEYS.viewMode, "code")),
     // the editor area's model: stored, or read once from the old main view / view beside
     ...((legacy) => ({
       groupViews: readGroupViews(readSetting<unknown>(KEYS.groupViews, null), legacy.groupViews),
@@ -488,6 +487,10 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     }))(migrateViews({ viewMode: readSetting<unknown>(KEYS.viewMode, null) ?? undefined, beside: readSetting<unknown>(KEYS.beside, null) ?? undefined })),
     panelWidth: clampPanelWidth(readSetting(KEYS.panelWidth, PANEL_WIDTH)),
     focusedSide: "left",
+    area: "editor",
+    setArea: (area) => {
+      if (get().area !== area && (area === "editor" || get().panels[area])) set({ area });
+    },
     focusSide: (side) => {
       if (get().focusedSide === side) return;
       set({ focusedSide: side });
@@ -498,21 +501,20 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       const groupViews = { ...get().groupViews, [side]: view };
       writeSetting(KEYS.groupViews, groupViews);
       set({ groupViews });
-      // the focused group's view is the main view (another group's changes in place; so does the
-      // Code beside the Diagram or the Live preview)
+      // the focused group's view is the main view (another group's changes in place)
       const st = get();
-      if (side === st.focusedSide && st.viewMode !== view && (isFileView(st.viewMode) || st.beside !== "code")) st.setViewMode(view);
+      if (side === st.focusedSide && st.viewMode !== view) st.setViewMode(view);
     },
     setPanel: (id, open) => {
       const st = get();
+      // a panel opened from anywhere leaves the plugin workspace (design §18), as a view did
+      if (open !== false) st.leavePluginSpace();
       const on = open ?? !st.panels[id];
       if (on === st.panels[id]) return;
-      // (drawn today as the main view, or the live preview beside Code)
-      if (on) {
-        if (id === "preview" && st.viewMode === "code") st.setBeside("preview");
-        else st.setViewMode(id);
-      } else if (st.beside === id) st.setBeside(undefined);
-      else if (st.viewMode === id) st.setViewMode(get().groupViews[get().focusedSide]);
+      const panels = { ...st.panels, [id]: on };
+      writeSetting(KEYS.panels, panels);
+      // a panel opened is where the work goes; closed, the work goes back to the editor
+      set({ panels, area: on ? id : st.area === id ? "editor" : st.area });
     },
     setPanelWidth: (width) => {
       const panelWidth = clampPanelWidth(width);
@@ -877,44 +879,20 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     setViewMode: (mode) => {
       // anything that asks for a built-in view leaves the plugin workspace (design §18), even the same mode
       get().leavePluginSpace();
-      const from = get().viewMode;
+      // the Diagram and the Live preview are panels on the right: asked for as a view, the panel opens
+      if (!isFileView(mode)) return void get().setPanel(mode, true);
       writeSetting(KEYS.viewMode, mode);
       set({ viewMode: mode });
-      // the view beside picked as the main one: the two swap (or the side closes, for a view that can't sit there)
-      if (get().beside === mode) {
-        const beside = from !== mode && isBesideView(from) ? from : undefined;
-        writeSetting(KEYS.beside, beside ?? null);
-        set({ beside });
-      }
-      // the editor as the main view holds Code itself: no Code beside it
-      if (isFileView(mode) && get().beside === "code") {
-        writeSetting(KEYS.beside, null);
-        set({ beside: undefined });
-      }
-      // from the live preview into a tree: the route on screen opens as a tab (its entry point), and the
-      // element shown there is gone to in it (the Call tree starts at it)
-      if (from === "preview" && (mode === "tree" || mode === "calls")) {
-        const { previewRoute, snapshot } = get();
-        if (previewRoute && snapshot?.rootDir && snapshot.nodes[previewRoute]) {
-          get().pinTreeStart(snapshot.rootDir, previewRoute);
-          const shown = get().inspectedId ?? get().selectedId;
-          if (shown) set((s) => ({ viewFocus: { id: shown, n: (s.viewFocus?.n ?? 0) + 1 }, tabStart: { tab: previewRoute, id: shown } }));
-        }
-      }
       // the stack's place now has the details open when it was opened
       if (isStackView(mode)) set((s) => ({ stackPlace: { ...s.stackPlace, shown: s.inspectedId ?? s.selectedId } }));
       syncModel();
     },
     setBeside: (view) => {
       get().leavePluginSpace();
-      const { viewMode } = get();
-      // the editor is the main view: Code to the side is its second group (lib/codeEditor.ts)
-      if (view === "code" && isFileView(viewMode)) return void codeToSide.run?.();
-      writeSetting(KEYS.beside, view ?? null);
-      set({ beside: view });
-      // the main view can't be the one beside: it becomes the other one (Code ⇄ live preview)
-      if (view && viewMode === view) get().setViewMode(view === "code" ? "preview" : "code");
-      syncModel();
+      // Code to the side: the editor's second group, in Code (lib/codeEditor.ts); the Live preview to
+      // the side: its panel. (Nothing sits beside the editor any more: closing it closes nothing.)
+      if (view === "code") codeToSide.run?.();
+      else if (view === "preview") get().setPanel("preview", true);
     },
     stackGo: (place) => {
       const { stackPlace: at, stackPast } = get();
@@ -1161,13 +1139,17 @@ useExplorer.subscribe((s, prev) => {
  * What the editor area shows, asked by intent (lib/viewModel.ts): readers use these, never `viewMode`
  * or `beside` directly, so the model behind them can change in one place.
  */
-type ShownState = Pick<ExplorerState, "viewMode" | "beside" | "panels" | "groupViews">;
-/** The editor (file tabs, each in Code, Render tree or Call tree) is on screen: the main view, or beside another. */
-export const codeShown = (s: ShownState) => isFileView(s.viewMode) || s.beside === "code";
-/** The diagram is on screen. */
-export const diagramShown = (s: ShownState) => s.viewMode === "diagram";
-/** The live preview is on screen (the main view, or beside Code). */
-export const previewShown = (s: ShownState) => s.viewMode === "preview" || s.beside === "preview";
+type ShownState = Pick<ExplorerState, "viewMode" | "beside" | "panels" | "groupViews" | "area">;
+/** The editor (file tabs, each in Code, Render tree or Call tree) is on screen: always, beside the panels. */
+export const codeShown = (s: ShownState) => isFileView(s.viewMode);
+/**
+ * The diagram is the view worked in: its panel open and used last (a pick, a link, a key acts on it
+ * rather than on the editor). `diagramOpen`: its panel is on screen at all.
+ */
+export const diagramShown = (s: ShownState) => s.panels.diagram && s.area === "diagram";
+export const diagramOpen = (s: ShownState) => s.panels.diagram;
+/** The live preview is on screen (its panel on the right). */
+export const previewShown = (s: ShownState) => s.panels.preview;
 /** The focused editor's view of its file, when the editor is what's in front. */
 export const focusedFileView = (s: ShownState): FileView | undefined => (isFileView(s.viewMode) ? s.viewMode : undefined);
 /** Puts the code itself on screen: the focused group shows Code ("Open in Code", a file's link). */

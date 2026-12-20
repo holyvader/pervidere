@@ -269,7 +269,7 @@ describe("menus (CLAUDE.md: a unit test for each new menu's entries)", () => {
   });
   test("Side by side ▾: the three views (✓ on the open one) and Close the split", () => {
     useCodeEditor.setState({ tabs: ["a.ts"], active: "a.ts", other: { tabs: ["a.ts"], active: "a.ts" }, side: "left" });
-    useExplorer.setState({ viewMode: "calls", beside: undefined, focusedSide: "left", groupViews: { left: "calls", right: "code" } });
+    useExplorer.setState({ viewMode: "calls", beside: undefined, area: "editor", focusedSide: "left", groupViews: { left: "calls", right: "code" } });
     const es = sideBySideEntries();
     expect(labels(es)).toEqual(["Render tree", "Call tree", "Diagram", "|", "Close the split"]);
     expect(es.map((e) => (e.type === "item" ? e.hint : undefined))).toEqual([undefined, "✓", undefined, undefined, undefined]);

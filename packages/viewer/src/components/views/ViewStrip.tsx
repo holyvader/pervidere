@@ -1,28 +1,28 @@
 import type { ReactNode } from "react";
-import { ViewTabs } from "../ViewTabs.tsx";
-import { usePane } from "../../lib/pane.ts";
-import { BesideClose, BesideTab, BesideToggle } from "./BesideTools.tsx";
+import { usePanel } from "../../lib/pane.ts";
+import { PanelEnd, PanelLead } from "./RightDock.tsx";
 
 /**
- * The editor tab strip a view draws on top (VS Code's): the views as its first tabs (`ViewTabs`),
- * then the view's own tabs (`children`: files, starts, or one tab naming the view), then its tools
- * on the right. Every view has one, so switching views never moves anything but the content.
- * `views={false}` leaves the views out (the editor's groups: `lead` is their file-view switch).
+ * The tab strip a view draws on top (VS Code's): in a right panel its name first (`views`), then the
+ * view's own tabs (`children`: files, starts, or one tab naming the view), then its tools on the
+ * right (a panel's close last). The editor's groups pass `views={false}` and their file-view switch
+ * as `lead`.
  */
 export function ViewStrip({ children, tools, label, views = true, lead }: { children?: ReactNode; tools?: ReactNode; label: string; views?: boolean; lead?: ReactNode }) {
-  // beside another view (store `beside`): its own name first, and a close at the end
-  const pane = usePane();
+  // in a right panel (the Live preview): its name first, and its close at the end
+  const panel = usePanel();
+  const inPanel = views && !!panel;
   return (
     <div className="rae-rtree__tabs">
-      {views && (pane === "beside" ? <BesideTab /> : <ViewTabs />)}
+      {views && <PanelLead />}
       {lead}
       <div className="rae-rtree__tablist" role="tablist" aria-label={label}>
         {children}
       </div>
-      {(tools || views) && (
+      {(tools || inPanel) && (
         <div className="rae-rtree__tools">
           {tools}
-          {views && (pane === "beside" ? <BesideClose /> : <BesideToggle />)}
+          {inPanel && <PanelEnd />}
         </div>
       )}
     </div>

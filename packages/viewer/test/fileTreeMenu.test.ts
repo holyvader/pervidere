@@ -61,13 +61,15 @@ describe("a file the scan didn't model (.json, .md)", () => {
 
 describe("the routes", () => {
   test("only on a route's file, a folder holding routes, a route row; and only on the diagram", () => {
+    // (the diagram worked in: its panel open and used last)
+    useExplorer.setState({ panels: { diagram: true, preview: false }, area: "diagram" });
     expect((routesFor(row("app/blog/page.tsx", "file", "app/blog/page.tsx", { id: "app/blog/page.tsx" }), false) as { value?: string } | null)?.value).toBe("routes-all");
     expect(routesFor(row("src/Button.tsx", "file", "src/Button.tsx", { id: "src/Button.tsx" }), false)).toBeNull();
     expect((routesFor(row("dir:app/blog", "folder", "app/blog"), false) as { value?: string } | null)?.value).toBe("routes-folder");
     expect(routesFor(row("dir:src", "folder", "src"), false)).toBeNull();
     expect((routesFor(row("route:/blog", "route", "/blog", { id: "route:/blog" }), false) as { value?: string } | null)?.value).toBe("routes-all");
     expect(routesFor(readme, false)).toBeNull();
-    useExplorer.getState().setViewMode("code");
+    useExplorer.getState().setPanel("diagram", false);
     expect(routesFor(row("app/blog/page.tsx", "file", "app/blog/page.tsx", { id: "app/blog/page.tsx" }), false)).toBeNull();
   });
 

@@ -1,6 +1,6 @@
 import type { CoverageFileData, CoverageState } from "@rae/schema/coverage";
 import { holds } from "@rae/schema/coverage";
-import { useExplorer } from "../store.ts";
+import { diagramShown, showCode, useExplorer } from "../store.ts";
 import { closeGroup, codeBeside, codeGroupBeside, elementAtLine, focusGroup, inCodeBeside, nodePos, openCode, openInCodeBeside, splitEditor, useCodeEditor, withoutFollow } from "./codeEditor.ts";
 import { type CovFocus, fileCoverageOf, setCoverageMode, useCoverage } from "./coverage.ts";
 
@@ -97,7 +97,7 @@ export function armAround(d: CoverageFileData | undefined, line: number, col: nu
 /**
  * Side by side with a view (F16): the lens on (its last mode), that view and Code side by side, at
  * the element shown. A tree is the editor split (design: per-file views): the file in two groups, one
- * in the tree (focused), the other in Code. The Diagram keeps Code beside it. From Code (A34) the
+ * in the tree (focused), the other in Code. The Diagram is its right panel, beside the editor in Code. From Code (A34) the
  * open file stays where it is.
  */
 export function openCoverageSplit(view: SplitView) {
@@ -106,9 +106,9 @@ export function openCoverageSplit(view: SplitView) {
   const st = useExplorer.getState();
   if (view === "diagram") {
     const fromCode = st.viewMode === "code";
-    if (st.viewMode !== view) st.setViewMode(view);
-    if (useExplorer.getState().beside !== "code") useExplorer.getState().setBeside("code");
+    st.setPanel("diagram", true);
     if (fromCode) return;
+    showCode();
     const now = useExplorer.getState();
     const shown = now.inspectedId ?? now.selectedId;
     if (shown) openInCodeBeside(shown, { quiet: true });
@@ -118,7 +118,6 @@ export function openCoverageSplit(view: SplitView) {
   const shownId = st.inspectedId ?? st.selectedId;
   const shownPos = shownId && st.snapshot ? nodePos(st.snapshot.nodes[shownId]!) : undefined;
   if (!useCodeEditor.getState().active && shownPos) openCode(shownPos);
-  if (st.beside) st.setBeside(undefined);
   if (!useCodeEditor.getState().active) return void st.setFileView(view);
   if (!useCodeEditor.getState().other) splitEditor();
   const codeSide = useCodeEditor.getState().side;
@@ -133,16 +132,15 @@ export function openCoverageSplit(view: SplitView) {
 export function closeCoverageSplit() {
   const st = useExplorer.getState();
   const g = codeGroupBeside();
-  if (st.beside) st.setBeside(undefined);
-  else if (g) {
+  if (g) {
     focusGroup(g);
     closeGroup();
-  }
+  } else if (diagramShown(st)) st.setPanel("diagram", false);
   useCoverage.setState({ focus: undefined, away: undefined });
 }
 
-/** The split is up: a tree or the diagram with Code beside. */
-export const splitOpen = () => codeBeside() && useExplorer.getState().viewMode !== "preview";
+/** The split is up: a tree beside Code (the editor split), or the Diagram's panel worked in beside the editor. */
+export const splitOpen = () => codeBeside() || diagramShown(useExplorer.getState());
 
 let seq = 0;
 /** Writes the shared highlight (a deliberate act in one pane); nothing while the lens is off or Follow is. */

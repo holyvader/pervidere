@@ -15,7 +15,7 @@ import { showSideView } from "./sideViews.ts";
 import { MOD, VIEWS } from "./views.tsx";
 import { canFlip, flipWorkspace, isAway } from "./workspace.ts";
 import { relationFilterOf, useExplorer } from "../store.ts";
-import { isFileView } from "./viewModel.ts";
+import { isFileView, type PanelId } from "./viewModel.ts";
 import { appRootFile } from "./fileViews.ts";
 import { renderForest } from "../graph/renderStack.ts";
 import { openCode as openFile } from "./codeEditor.ts";
@@ -105,13 +105,14 @@ export function openAppRoot() {
 
 export function listCommands(): Command[] {
   const st = useExplorer.getState();
+  // ⌘1 – ⌘3: the file's views; ⌘4 / ⌘5: the right panels, shown or hidden
   const out: Command[] = VIEWS.map((v, i) => ({
     id: `view.${v.value}`,
-    label: `View: ${v.label}`,
+    label: isFileView(v.value) ? `View: ${v.label}` : `View: ${st.panels[v.value as PanelId] ? "Hide" : "Show"} ${v.label}`,
     keys: `${MOD}${i + 1}`,
     run: () => {
       if (isFileView(v.value)) useExplorer.getState().setFileView(v.value);
-      useExplorer.getState().setViewMode(v.value);
+      else useExplorer.getState().setPanel(v.value as PanelId);
     },
   }));
   out.push(
@@ -137,8 +138,6 @@ export function listCommands(): Command[] {
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: () => toggleGitPanel(true) },
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: () => useExplorer.getState().setBeside("code") },
-    { id: "beside.preview", label: "View: Open Live Preview to the Side", run: () => useExplorer.getState().setBeside("preview") },
-    ...(useExplorer.getState().beside ? [{ id: "beside.close", label: "View: Close the Side View", run: () => useExplorer.getState().setBeside(undefined) }] : []),
     { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: toggleClaude },
     {
       id: "claude.thread",

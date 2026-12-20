@@ -1,44 +1,53 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { useExplorer } from "../src/store.ts";
+import { diagramShown, useExplorer } from "../src/store.ts";
 
-// two views side by side (store `beside`): Code or the live preview next to the main view
-describe("a view beside the main one", () => {
+// the Diagram and the Live preview are panels on the right (design: per-file views and side panels):
+// asked for as views (the old main views, "to the side"), their panel opens; the editor stays
+describe("the right panels", () => {
   beforeEach(() => {
-    useExplorer.getState().setBeside(undefined);
+    const st = useExplorer.getState();
+    st.setPanel("diagram", false);
+    st.setPanel("preview", false);
+    st.setFileView("code");
+  });
+  const state = () => [useExplorer.getState().viewMode, useExplorer.getState().panels.diagram, useExplorer.getState().panels.preview];
+
+  test("the Diagram asked for as a view opens its panel; the editor keeps its view", () => {
+    useExplorer.getState().setFileView("tree");
     useExplorer.getState().setViewMode("diagram");
-  });
-  const state = () => [useExplorer.getState().viewMode, useExplorer.getState().beside];
-
-  test("opens next to the main view and closes", () => {
-    useExplorer.getState().setBeside("code");
-    expect(state()).toEqual(["diagram", "code"]);
-    useExplorer.getState().setBeside(undefined);
-    expect(state()).toEqual(["diagram", undefined]);
+    expect(state()).toEqual(["tree", true, false]);
+    expect(diagramShown(useExplorer.getState())).toBe(true);
   });
 
-  test("picking the view beside as the main one swaps the two", () => {
-    useExplorer.getState().setViewMode("preview");
-    useExplorer.getState().setBeside("code");
-    useExplorer.getState().setViewMode("code");
-    expect(state()).toEqual(["code", "preview"]);
+  test("both panels open at once; toggling closes one", () => {
+    useExplorer.getState().setPanel("diagram");
+    useExplorer.getState().setPanel("preview");
+    expect(state()).toEqual(["code", true, true]);
+    useExplorer.getState().setPanel("diagram");
+    expect(state()).toEqual(["code", false, true]);
   });
 
-  test("a tree as the main view: Code beside it is the editor's second group (no view beside)", () => {
-    useExplorer.getState().setViewMode("tree");
-    useExplorer.getState().setBeside("code");
-    useExplorer.getState().setViewMode("code");
-    expect(state()).toEqual(["code", undefined]);
+  test("the Live preview to the side is its panel", () => {
+    useExplorer.getState().setBeside("preview");
+    expect(state()).toEqual(["code", false, true]);
+    expect(useExplorer.getState().beside).toBeUndefined();
+  });
+
+  test("the area worked in: a panel opened, then the editor again when it closes", () => {
+    useExplorer.getState().setPanel("preview", true);
+    expect(useExplorer.getState().area).toBe("preview");
+    useExplorer.getState().setArea("editor");
+    expect(useExplorer.getState().area).toBe("editor");
+    useExplorer.getState().setArea("diagram");
+    expect(useExplorer.getState().area).toBe("editor"); // (its panel is closed)
+    useExplorer.getState().setPanel("diagram", true);
+    useExplorer.getState().setPanel("diagram", false);
+    expect(useExplorer.getState().area).toBe("editor");
   });
 
   test("Code to the side of the editor is its second group, not a view beside", () => {
-    useExplorer.getState().setViewMode("code");
     useExplorer.getState().setBeside("code");
-    expect(state()).toEqual(["code", undefined]);
-  });
-
-  test("the live preview beside opened as the main view keeps Code beside it; a file view main clears Code beside", () => {
-    useExplorer.getState().setBeside("code");
-    useExplorer.getState().setViewMode("tree");
-    expect(state()).toEqual(["tree", undefined]);
+    expect(useExplorer.getState().viewMode).toBe("code");
+    expect(useExplorer.getState().beside).toBeUndefined();
   });
 });

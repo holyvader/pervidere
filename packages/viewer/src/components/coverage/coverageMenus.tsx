@@ -7,7 +7,7 @@ import { againScope, clearCoverage, elementCoverageNow, deleteSnapshot, pinSnaps
 import { coverageLine, type ElementCov } from "../../lib/coverageLens.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { runAll, runFiles, runTests, setTestsTab, showTests, useTests } from "../../lib/tests.ts";
-import { useExplorer } from "../../store.ts";
+import { diagramShown, useExplorer } from "../../store.ts";
 import { copyText, groups, I, later, revealInProjectTree } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu } from "../menus/fileMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
@@ -65,7 +65,7 @@ export function sideBySideEntries(): MenuEntry[] {
   const st = useExplorer.getState();
   const open = splitOpen();
   return [
-    ...(["tree", "calls", "diagram"] as SplitView[]).map((v) => item(`split:${v}`, SPLIT_LABEL[v], later(() => openCoverageSplit(v)), { hint: open && st.viewMode === v ? "✓" : undefined })),
+    ...(["tree", "calls", "diagram"] as SplitView[]).map((v) => item(`split:${v}`, SPLIT_LABEL[v], later(() => openCoverageSplit(v)), { hint: open && (v === "diagram" ? diagramShown(st) : !diagramShown(st) && st.viewMode === v) ? "✓" : undefined })),
     { type: "separator" as const },
     item("split:close", "Close the split", closeCoverageSplit, { disabled: !open }),
   ];

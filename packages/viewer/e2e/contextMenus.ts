@@ -75,6 +75,8 @@ async function expectMenu(what: string, target: Locator, items: (string | RegExp
 }
 
 // an element on the diagram, so the details and the breadcrumb show it
+// (the Diagram is a right panel: open, whatever an earlier run left)
+await page.evaluate(() => (window as any).__rae.getState().setPanel("diagram", true));
 if (!(await page.locator('input[aria-label="Filter files"]').isVisible())) await page.getByRole("button", { name: "Filter files" }).click();
 await page.locator('input[aria-label="Filter files"]').fill("HomePage");
 await page.locator('[role=treeitem][data-id="app/page.tsx#HomePage"]').dragTo(page.locator(".react-flow__pane"), { targetPosition: { x: 300, y: 200 } });
@@ -254,6 +256,18 @@ await expectMenu("editor: file view switch", page.locator(".rae-fileview-switch"
 await page.evaluate(() => (window as any).__rae.getState().setFileView("tree"));
 await expectMenu("editor: no render tree notice", page.locator(".rae-fileview__notice"), ["Stay on Code", "Copy message"]);
 await page.evaluate(() => (window as any).__rae.getState().setFileView("code"));
+
+// the right dock: a panel's name, the dock's edge, the sash between the two panels
+await page.evaluate(() => {
+  const ex = (window as any).__rae.getState();
+  ex.setPanel("diagram", true);
+  ex.setPanel("preview", true);
+});
+await expectMenu("dock: Diagram panel name", page.locator('.rae-dock__panel[data-panel="diagram"] .rae-dock__title'), ["Hide Diagram", "Hide Live preview", "Reset the Panel Width"]);
+await expectMenu("dock: Live preview panel name", page.locator('.rae-dock__panel[data-panel="preview"] .rae-dock__title'), ["Hide Live preview", "Hide Diagram", "Reset the Panel Width"]);
+await expectMenu("dock: its edge", page.locator(".rae-dock__sash"), ["Reset the Panel Width", "Hide Diagram", "Hide Live preview"]);
+await expectMenu("dock: between the panels", page.locator(".rae-dock__hsash"), ["Share the Height Equally", "Hide Diagram", "Hide Live preview"]);
+await page.evaluate(() => (window as any).__rae.getState().setPanel("preview", false));
 
 // the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown
 await page.keyboard.press("Escape");

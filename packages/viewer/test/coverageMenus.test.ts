@@ -110,12 +110,12 @@ describe("Open in Code with the lens (N4)", () => {
       expect(useExplorer.getState().viewMode).toBe("code");
       expect(useCodeEditor.getState().active).toBe("src/price.ts");
       expect(useCodeEditor.getState().caret["src/price.ts"]?.line).toBe(4);
-      // with Code beside the diagram: it opens there, and the diagram stays
+      // with the Diagram's panel worked in beside the editor: it opens in the editor, and the diagram stays
       useCodeEditor.setState({ tabs: [], active: undefined });
-      useExplorer.setState({ viewMode: "diagram", beside: "code", codeView: undefined });
+      useExplorer.setState({ viewMode: "code", panels: { diagram: true, preview: false }, area: "diagram", codeView: undefined });
       openWithLens("src/price.ts#price");
       expect(useExplorer.getState().codeView).toBeUndefined();
-      expect(useExplorer.getState().viewMode).toBe("diagram");
+      expect(useExplorer.getState().panels.diagram).toBe(true);
       expect(useCodeEditor.getState().active).toBe("src/price.ts");
     } finally {
       useExplorer.setState({ snapshot: was, viewMode: "diagram", beside: undefined, codeView: undefined });

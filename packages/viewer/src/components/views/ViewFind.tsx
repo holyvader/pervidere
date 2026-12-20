@@ -24,13 +24,15 @@ const TYPE_DELAY = 250;
  * are marked where they're drawn; the current one stronger. Not while the code dialog is open: it
  * has its own.
  */
-export function ViewFind() {
+export function ViewFind({ scope }: { scope: "editor" | "diagram" }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState<number>();
   const input = useRef<HTMLInputElement>(null);
   const anchor = useRef<HTMLSpanElement>(null);
-  const mode = useExplorer((s) => s.viewMode);
+  // (one in the editor, for its trees; one in the Diagram's panel)
+  const viewMode = useExplorer((s) => s.viewMode);
+  const mode = scope === "diagram" ? "diagram" : viewMode;
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   const graph = useExplorer((s) => s.graph);
@@ -41,8 +43,10 @@ export function ViewFind() {
     const onKey = (e: KeyboardEvent) => {
       const st = useExplorer.getState();
       // ⌥⌘F too: the render tree's Filter (VS Code's tree filter key)
-      const treeFilter = st.viewMode === "tree" && (e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyF";
-      if (!(isFindKey(e) || treeFilter) || st.codeView || !st.snapshot || st.viewMode === "code" || st.viewMode === "preview") return;
+      const treeFilter = scope === "editor" && st.viewMode === "tree" && (e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyF";
+      if (!(isFindKey(e) || treeFilter) || st.codeView || !st.snapshot) return;
+      // the area worked in finds: the Diagram's panel, or the editor's Render / Call tree (Code has its own)
+      if (scope === "diagram" ? !diagramShown(st) : st.area !== "editor" || st.viewMode === "code") return;
       e.preventDefault();
       setOpen(true);
       input.current?.focus();
@@ -50,6 +54,7 @@ export function ViewFind() {
     };
     // a view's Filter tool (the render tree's, ⌥⌘F there): the same find, opened from a button
     const onAsk = () => {
+      if (scope !== "editor") return;
       setOpen(true);
       requestAnimationFrame(() => (input.current?.focus(), input.current?.select()));
     };
@@ -59,7 +64,7 @@ export function ViewFind() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener(OPEN_FIND, onAsk);
     };
-  }, []);
+  }, [scope]);
 
   // what can be found in this view, in its order (an element once), with the tags it's written as
   // (`<Link />`, `<SomeContext.Provider />`: a library's or a file's, found by them)
@@ -100,7 +105,7 @@ export function ViewFind() {
 
   const go = (id: string) => {
     const st = useExplorer.getState();
-    if (diagramShown(st)) {
+    if (scope === "diagram") {
       st.inspect(undefined);
       st.select(id);
       st.addNodes([], { focus: id });
@@ -128,6 +133,7 @@ export function ViewFind() {
       go(first);
     }, TYPE_DELAY);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new query (or view) only
   }, [query, mode]);
 
   // the marks: every matching name drawn, the current element's stronger; again when the view redraws

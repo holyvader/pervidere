@@ -309,3 +309,31 @@ button.rae-calls__ln:focus-visible { outline: 1.5px solid var(--sel); outline-of
 .rae-calls__tok--cmt { color: var(--rae-ed-comment, var(--chakra-colors-syntax-comment)); font-style: var(--rae-ed-comment-style, italic); }
 /* Debug in the live preview: an element's render count (Render tree rows, diagram cards) */
 .rae-renders { flex-shrink: 0; padding: 0 5px; border-radius: 8px; font: 600 calc(10.5px * var(--rae-text-scale, 1))/16px var(--chakra-fonts-mono); color: var(--chakra-colors-blue-fg); background: var(--chakra-colors-blue-subtle); }
+
+/* The right dock (RightDock.tsx): the Diagram and the Live preview as panels beside the editor */
+.rae-dock { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-canvas-bg); }
+.rae-dock[hidden] { display: none; }
+.rae-dock__panel { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.rae-dock__panel[hidden] { display: none; }
+.rae-dock__panel > .rae-dock__body { position: relative; flex: 1; min-height: 0; }
+.rae-dock__sash { position: absolute; top: 0; bottom: 0; left: -3px; width: 6px; z-index: 8; cursor: col-resize; touch-action: none; }
+.rae-dock__hsash { position: relative; flex: 0 0 6px; margin: -3px 0; z-index: 7; cursor: row-resize; touch-action: none; }
+.rae-dock__sash::after, .rae-dock__hsash::after { content: ""; position: absolute; background: transparent; transition: background var(--rae-dur-hover) var(--rae-ease); }
+.rae-dock__sash::after { top: 0; bottom: 0; left: 2px; width: 2px; }
+.rae-dock__hsash::after { left: 0; right: 0; top: 2px; height: 2px; }
+.rae-dock__hsash { border-top: 1px solid var(--chakra-colors-border); }
+.rae-dock__sash:hover::after, .rae-dock__sash[data-dragging]::after, .rae-dock__sash:focus-visible::after,
+.rae-dock__hsash:hover::after, .rae-dock__hsash[data-dragging]::after, .rae-dock__hsash:focus-visible::after { background: var(--chakra-colors-selection-solid); }
+.rae-dock__title { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; flex: none; font-size: calc(12px * var(--rae-text-scale, 1)); font-weight: 600; color: var(--chakra-colors-fg); white-space: nowrap; outline: none; }
+.rae-dock__title svg { width: 14px; height: 14px; }
+.rae-dock__title:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
+/* the area worked in (store `area`): its panel's strip marked, as VS Code's active editor group */
+.rae-dock__panel[data-active] > .rae-rtree__tabs, .rae-dock__panel[data-active] .rae-view > .rae-rtree__tabs { box-shadow: inset 0 2px 0 var(--chakra-colors-selection-solid); }
+.rae-dock__close { display: flex; align-items: center; padding: 0 6px 0 2px; flex: none; }
+/* the editor and the right dock side by side (App.tsx) */
+.rae-workbench { position: absolute; inset: 0; display: flex; min-width: 0; min-height: 0; }
+.rae-workbench__editor { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; }
+/* a panel's strip on a narrow dock: its tools scroll sideways, the name and the close stay */
+.rae-dock__panel .rae-rtree__tabs { min-width: 0; }
+.rae-dock__panel .rae-rtree__tools { min-width: 0; flex-shrink: 1; overflow-x: auto; scrollbar-width: none; }
+.rae-dock__panel .rae-rtree__tools::-webkit-scrollbar { display: none; }

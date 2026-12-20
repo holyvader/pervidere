@@ -534,10 +534,13 @@ export function codeGroupBeside(): GroupSide | undefined {
   return left !== "code" && right === "code" ? "right" : left === "code" && right !== "code" ? "left" : undefined;
 }
 
-/** Code sits beside what's in front (store `beside`, or the editor's other group): what's picked elsewhere opens there too. */
+/**
+ * Code sits beside where the work is (the editor's other group beside a tree, or the editor beside the
+ * Diagram or the Live preview worked in): what's picked there opens in the editor too.
+ */
 export const codeBeside = () => {
   const st = useExplorer.getState();
-  return (st.beside === "code" && !isFileView(st.viewMode)) || !!codeGroupBeside();
+  return !!codeGroupBeside() || (st.area !== "editor" && st.panels[st.area]);
 };
 
 /** Runs `open` (an openCode) in the Code group beside the tree when there's one, the focus left where it was. */
@@ -888,3 +891,20 @@ codeToSide.run = () => {
 // the focused group's view is the main view (store `focusedSide`)
 useCodeEditor.subscribe((s, prev) => s.side !== prev.side && useExplorer.getState().focusSide(s.side));
 useExplorer.getState().focusSide(useCodeEditor.getState().side);
+
+/*
+ * The Diagram's panel follows the editor (design: side panels): another file shown in the focused
+ * group, drawn on the diagram, is centred there. Never added (the diagram keeps what was put on it),
+ * never selected (the selection is the user's: the details, the tree's reveal stay), and not while
+ * the work is in the diagram itself (its picks open files: no echo).
+ */
+export function followFileOnDiagram(file: string | undefined) {
+  const ex = useExplorer.getState();
+  if (!file || !ex.snapshot?.nodes || !ex.panels.diagram || ex.area === "diagram") return;
+  const id = fileNodeId(ex.snapshot, file);
+  if (!id || !ex.graph.elements.some((e) => e.id === id)) return;
+  ex.addNodes([], { focus: id });
+}
+useCodeEditor.subscribe((s, prev) => {
+  if (s.active !== prev.active || s.side !== prev.side) followFileOnDiagram(s.active);
+});

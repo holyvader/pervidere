@@ -433,6 +433,7 @@ export function BasePeek({ id, hunks, at, onRevert, width }: { id: string; hunks
 export function BaseCompareHost() {
   const open = useBaseCompare((s) => s.open);
   const viewMode = useExplorer((s) => s.viewMode);
+  const diagram = useExplorer((s) => s.panels.diagram);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -451,8 +452,9 @@ export function BaseCompareHost() {
   // the view changed under it: closed (Details' section stays, it's no popover)
   useEffect(() => {
     const o = useBaseCompare.getState().open;
-    if (o && o.where !== "details" && o.where !== (viewMode === "tree" ? "tree" : viewMode === "calls" ? "calls" : viewMode === "code" ? "code" : viewMode === "diagram" ? "diagram" : "")) closeBaseCompare();
-  }, [viewMode]);
-  if (!open || open.where !== "diagram" || viewMode !== "diagram") return null;
+    // (the diagram's popover stays while its panel is open; a tree's or Code's while the editor shows that view)
+    if (o && o.where !== "details" && (o.where === "diagram" ? !diagram : o.where !== viewMode)) closeBaseCompare();
+  }, [viewMode, diagram]);
+  if (!open || open.where !== "diagram" || !diagram) return null;
   return <DiagramPopover key={open.id} id={open.id} at={open.at} />;
 }

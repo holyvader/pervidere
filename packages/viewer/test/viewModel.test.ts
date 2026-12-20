@@ -51,10 +51,11 @@ describe("a file without the remembered view shows Code", () => {
   });
 });
 
-describe("the store keeps the model with what is drawn", () => {
+describe("the store keeps the model", () => {
   beforeEach(() => {
-    useExplorer.getState().setBeside(undefined);
-    useExplorer.getState().setViewMode("diagram");
+    useExplorer.getState().setPanel("diagram", false);
+    useExplorer.getState().setPanel("preview", false);
+    useExplorer.getState().setFileView("code");
   });
   test("a file view picked is the group's remembered view", () => {
     useExplorer.getState().setFileView("calls");
@@ -71,7 +72,7 @@ describe("the store keeps the model with what is drawn", () => {
     expect(useExplorer.getState().viewMode).toBe("tree");
     expect(useExplorer.getState().panels.diagram).toBe(false);
   });
-  test("the live preview opened from Code sits beside it", () => {
+  test("the live preview opened from Code sits beside it (its panel)", () => {
     useExplorer.getState().setFileView("code");
     useExplorer.getState().setPanel("preview");
     expect(codeShown(useExplorer.getState()) && previewShown(useExplorer.getState())).toBe(true);

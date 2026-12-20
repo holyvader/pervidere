@@ -1,6 +1,6 @@
 import type { DebugBreakpoint, DebugConsoleEntry, DebugEvent, DebugPaused, DebugStatus, LiveValue } from "@rae/schema";
 import { create } from "zustand";
-import { useExplorer } from "../store.ts";
+import { showCode, useExplorer } from "../store.ts";
 import { elementAtLine, openCode } from "./codeEditor.ts";
 import { showPanel, usePanel } from "./panel.ts";
 import { useScripts } from "./scripts.ts";
@@ -179,13 +179,11 @@ function selectPaused(file: string, line: number) {
 }
 
 /**
- * Shows the paused line in the Code view. The live preview stays where it is (it holds the page that
- * paused): when it's the main view, Code opens beside it.
+ * Shows the paused line in the editor, in Code. The live preview stays where it is (its panel holds
+ * the page that paused).
  */
 export function revealFrame(file: string, line: number) {
-  const ex = useExplorer.getState();
-  if (ex.viewMode === "preview" && ex.beside !== "code") ex.setBeside("code");
-  else if (ex.viewMode !== "code" && ex.beside !== "code" && ex.beside !== "preview") ex.setBeside("code");
+  showCode();
   openCode({ file, line }, false);
 }
 

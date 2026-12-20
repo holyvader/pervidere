@@ -6,7 +6,7 @@ import { CodeNavContext } from "./codeNavContext.ts";
 import { displayName } from "../lib/displayName.ts";
 import { KIND_META } from "../lib/kinds.tsx";
 import type { Tok } from "../lib/syntax.ts";
-import { useExplorer, diagramShown } from "../store.ts";
+import { useExplorer, diagramOpen } from "../store.ts";
 import { openLinked } from "./views/follow.ts";
 
 /*
@@ -36,7 +36,7 @@ export function CodeToken({ tok, prev }: { tok: Tok; prev?: Tok }) {
 /** Back, Forward, and putting the element shown on the diagram. */
 export function CodeNavBar({ id }: { id: NodeId }) {
   const view = useExplorer((s) => s.codeView);
-  const diagram = useExplorer((s) => diagramShown(s));
+  const diagram = useExplorer((s) => diagramOpen(s));
   const { codeStep, showCode } = useExplorer.getState();
   if (!view) return null;
   const canBack = view.at > 0;

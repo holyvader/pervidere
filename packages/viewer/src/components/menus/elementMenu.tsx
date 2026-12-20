@@ -23,7 +23,7 @@ import { hasCode } from "../../lib/nodeDiff.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { revealInTree } from "../../lib/treeReveal.ts";
 import { VIEWS } from "../../lib/views.tsx";
-import { useExplorer, diagramShown } from "../../store.ts";
+import { useExplorer, diagramShown, diagramOpen } from "../../store.ts";
 import { openInView } from "../views/follow.ts";
 import { showDetails } from "../views/showDetails.ts";
 import { useAgent } from "../../lib/agent.ts";
@@ -121,7 +121,7 @@ export function navigateGroup(id: string): MenuEntry[] {
   // on a branch: changed since master, compared where you are (lib/baseCompare.ts), or with another branch in All changes
   const base = useBaseCompare.getState();
   if (!comparing && base.base && base.changes.has(id)) {
-    out.push({ type: "item", value: "compare-base", label: `Compare with ${base.base}`, icon: <IconDiff size={I} />, hint: keyHint("compareBase"), onSelect: later(() => toggleBaseCompare(id, whereOf(useExplorer.getState().viewMode))) });
+    out.push({ type: "item", value: "compare-base", label: `Compare with ${base.base}`, icon: <IconDiff size={I} />, hint: keyHint("compareBase"), onSelect: later(() => toggleBaseCompare(id, whereOf(useExplorer.getState()))) });
     out.push({ type: "item", value: "compare-other", label: "Compare with another branch…", icon: <IconDiff size={I} />, onSelect: later(openCompareList) });
   }
   return out;
@@ -218,7 +218,7 @@ export function copySubmenu(ids: string[]): MenuEntry | undefined {
 /** The element in the project tree: shown (its details) and its row revealed. */
 export function revealInProjectTree(id: string) {
   const st = useExplorer.getState();
-  if (diagramShown(st) && st.graph.elements.some((e) => e.id === id)) st.select(id);
+  if (diagramOpen(st) && st.graph.elements.some((e) => e.id === id)) st.select(id);
   else {
     st.select(undefined);
     st.inspect(id);

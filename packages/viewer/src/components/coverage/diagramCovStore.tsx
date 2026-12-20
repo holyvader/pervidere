@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useExplorer, diagramShown } from "../../store.ts";
+import { useExplorer, diagramOpen } from "../../store.ts";
 import { focusElement, noteAway, useFocusFor } from "../../lib/coverageSplit.ts";
 import type { Snapshot } from "@rae/schema";
 import type { ElementCov } from "../../lib/coverageLens.ts";
@@ -67,7 +67,7 @@ export function NodeCovChip({ id, from, className }: { id: string; from?: Elemen
 export function DiagramFocus() {
   const focus = useFocusFor("diagram");
   // (the canvas stays mounted under another view: only the diagram on screen answers)
-  const shown = useExplorer((s) => diagramShown(s));
+  const shown = useExplorer((s) => diagramOpen(s));
   useEffect(() => {
     if (!focus || !shown) return;
     const id = focusElement(focus);

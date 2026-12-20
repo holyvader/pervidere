@@ -5,7 +5,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { childEdges, downKinds, INVOKES, parentEdges } from "../graph/relations.ts";
 import { CHANGE_WORD } from "../lib/diff.ts";
 import { KIND_META, fileNote, routeCaption } from "../lib/kinds.tsx";
-import { SIDEBAR_WIDTH, useExplorer, useRelationFilter, diagramShown } from "../store.ts";
+import { SIDEBAR_WIDTH, useExplorer, useRelationFilter, diagramOpen } from "../store.ts";
 import { isFolder } from "../graph/drawn.ts";
 import { SidebarTabs } from "./SidebarTabs.tsx";
 import "./details/details.css";
@@ -52,7 +52,7 @@ export function DetailsPanel() {
   // what the file tree points at, else the diagram's selection
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const onDiagram = useExplorer((s) => !!selectedId && s.graph.elements.some((e) => e.id === selectedId));
-  const diagram = useExplorer((s) => diagramShown(s));
+  const diagram = useExplorer((s) => diagramOpen(s));
   const multiSelected = useExplorer((s) => !s.inspectedId && s.selection.length > 1);
   const selection = useExplorer((s) => s.selection);
   const filter = useRelationFilter();

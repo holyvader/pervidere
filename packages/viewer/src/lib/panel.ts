@@ -107,5 +107,5 @@ export function toggleGitPanel(force?: boolean) {
 // Maximized, picking a side view, another view or Settings restores the panel first (D1).
 useExplorer.subscribe((s, prev) => {
   if (!isMaximized()) return;
-  if (s.treeView !== prev.treeView || s.treeOpen !== prev.treeOpen || s.viewMode !== prev.viewMode || s.settingsOpen !== prev.settingsOpen || s.pluginSpace !== prev.pluginSpace) usePanel.setState({ maximized: false });
+  if (s.treeView !== prev.treeView || s.treeOpen !== prev.treeOpen || s.viewMode !== prev.viewMode || s.panels !== prev.panels || s.settingsOpen !== prev.settingsOpen || s.pluginSpace !== prev.pluginSpace) usePanel.setState({ maximized: false });
 });

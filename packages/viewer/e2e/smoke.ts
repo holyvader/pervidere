@@ -54,6 +54,8 @@ await page
   .catch(() => {
     throw new Error("the snapshot merged single-declaration files: scan with `--no-merge`");
   });
+// the Diagram is a right panel beside the editor: open (whatever an earlier run left)
+await page.evaluate(() => (window as any).__rae.getState().setPanel("diagram", true));
 await page.getByText("Drag from the Project tree").waitFor();
 // Adding goes through the Project tree (the canvas's own picker is off: CANVAS_ADD in lib/features.ts).
 // The left activity bar: Explorer, Search, Changes, Scripts, Settings.
@@ -327,7 +329,8 @@ await page.getByRole("tree", { name: "What App calls" }).waitFor();
 await pickView("Render tree");
 const rtree = page.getByRole("tree", { name: "Render tree" });
 await rtree.getByRole("treeitem").first().waitFor();
-await rtree.getByRole("treeitem").nth(1).click();
+// (on its name: the row's code button opens the code instead)
+await rtree.getByRole("treeitem").nth(1).locator(".rae-rtree__name").first().click();
 if (!(await store<string | undefined>("s.inspectedId ?? s.selectedId"))) fail("a render tree row should show its element's details");
 // the Code view: entered with nothing open, it opens the element shown (App) in a tab; a ⌃-click on a
 // name goes to its declaration (TypeScript's checker), ⇧F12 lists its usages, ⌃[ goes back
@@ -338,6 +341,8 @@ await page.evaluate(() => {
   st.select(undefined);
   st.inspect(app.id);
 });
+// (the Diagram's panel closed: the editor has the width these clicks on words expect)
+await page.evaluate(() => (window as any).__rae.getState().setPanel("diagram", false));
 await pickView("Code");
 const activeTab = page.locator(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name");
 await activeTab.waitFor();
@@ -526,9 +531,14 @@ if ((await page.locator(".rae-codev__group-pane").count()) !== 1) fail("closing 
   if ((await callsPane.locator(".rae-rtree__tab[aria-selected=true] .rae-codev__tab-name").textContent()) !== "App.tsx") fail("the call tree group should keep its file");
   await panes.nth(1).getByRole("button", { name: "Close this group" }).click();
 }
-// the Diagram from the editor: its toggle at the strip's end
+// the Diagram is a right panel: its toggle at the editor strip's end hides and shows it, the editor stays
+const diagramPanel = page.locator('.rae-dock__panel[data-panel="diagram"]');
+if (!(await diagramPanel.isVisible())) await page.getByRole("button", { name: /^Show the Diagram/ }).first().click();
+await page.getByRole("button", { name: /^Hide the Diagram/ }).first().click();
+if (await diagramPanel.isVisible()) fail("Hide the Diagram should close its panel");
 await page.getByRole("button", { name: /^Show the Diagram/ }).first().click();
-if ((await page.locator(".rae-view").count()) !== 0) fail("the diagram view should hide the other views");
+await diagramPanel.waitFor({ timeout: 3000 }).catch(() => fail("Show the Diagram should open its panel"));
+if (!(await page.locator(".rae-codev").isVisible())) fail("the editor should stay beside the Diagram");
 if (errors.length) fail(`console errors:\n${errors.join("\n")}`);
 if (!process.exitCode) console.log(`✔ viewer smoke test passed (${onCanvas} nodes on canvas)`);
 await browser.close();

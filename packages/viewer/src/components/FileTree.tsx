@@ -1,4 +1,3 @@
-import { isFileView } from "../lib/viewModel.ts";
 import { TestsSidePanel } from "./tests/TestsSidePanel.tsx";
 import { ErrorBoundary } from "./errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./errors/recovery.ts";
@@ -10,14 +9,14 @@ import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState }
 /** The project's root folder, for the menu off the rows. */
 const ROOT: FileTarget = { path: "", folder: true };
 import { plainFileKey, type TreeNode } from "../graph/tree.ts";
-import { isPluginTreeView, relationFilterOf, TREE_WIDTH, useExplorer, diagramShown } from "../store.ts";
+import { isPluginTreeView, relationFilterOf, TREE_WIDTH, useExplorer, diagramOpen } from "../store.ts";
 import { sideViewItem } from "../lib/pluginBridge.ts";
 import { usePlugins } from "../lib/plugins.ts";
 import { PluginSidePanel } from "./plugins/PluginView.tsx";
 import { withContents } from "../graph/folder.ts";
 import { ChangesList } from "./ChangesList.tsx";
 import { followInView } from "./views/follow.ts";
-import { fileNodeId, openInCodeBeside, openNodeInCode, openPlainFile, useCodeEditor } from "../lib/codeEditor.ts";
+import { fileNodeId, openNodeInCode, openPlainFile, useCodeEditor } from "../lib/codeEditor.ts";
 import { useTreeReveal } from "../lib/treeReveal.ts";
 import { hasCallTree } from "../graph/callTree.ts";
 import { ElementTree } from "./picker/ElementTree.tsx";
@@ -49,6 +48,7 @@ export function FileTree() {
   const graph = useExplorer((s) => s.graph);
   const selection = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const viewMode = useExplorer((s) => s.viewMode);
+  const diagramView = useExplorer((s) => diagramOpen(s));
   const activeFile = useCodeEditor((s) => s.active);
   const revealed = useTreeReveal((s) => s.n);
   const { setTreeOpen, setTreeWidth } = useExplorer.getState();
@@ -104,9 +104,9 @@ export function FileTree() {
     if (!menu) return [];
     if (menu.node) return treeMenuEntries(menu.node, showChanges);
     if (menu.place === "files") return plainRowMenu(ROOT);
-    const routes = viewMode === "diagram" ? routesEntry(showChanges) : null;
+    const routes = diagramView ? routesEntry(showChanges) : null;
     return routes ? [routes] : [];
-  }, [menu, showChanges, viewMode]);
+  }, [menu, showChanges, diagramView]);
   // a focused row's file keys (⌘C / ⌘X / ⌘V, ⌘D, F2, ⌘⌫): a scanned file's delete asks with its users listed
   const onRowKey = useCallback((n: TreeNode, e: KeyboardEvent) => fileRowKey(n, e, n.id && canDelete(n.id) ? () => askDelete(n.id!) : undefined), []);
   useEffect(() => {
@@ -114,7 +114,6 @@ export function FileTree() {
   }, [filtering]);
 
   // adding (picking rows, dragging them, the panel's routes) is the diagram's: not in the stack or tree
-  const diagramView = useExplorer((s) => diagramShown(s));
   // the call tree as the main view: what has no call tree to show is greyed out (still clickable: it says why)
   const callsView = useExplorer((s) => s.viewMode === "calls");
   const index = useExplorer((s) => s.index);
@@ -142,13 +141,10 @@ export function FileTree() {
       // the render stack as the main view: go there in it first (the place left keeps its details)
       followInView(id);
       const st = useExplorer.getState();
-      // the Code view (main, or beside another view): its file opens in a tab, at the element, so both
-      // views show the same place
-      // (the editor as the main view: the file opens in the focused group, in that group's view)
-      if (isFileView(st.viewMode)) openNodeInCode(id);
-      else openInCodeBeside(id);
-      // (selected and centred on the diagram only while it's the main view)
-      if (diagramShown(st) && onDiagram.has(id)) {
+      // the editor: the file opens in the focused group, in that group's view (design: per-file views)
+      openNodeInCode(id);
+      // (selected and centred on the diagram too while its panel is open and it's drawn there)
+      if (diagramOpen(st) && onDiagram.has(id)) {
         st.inspect(undefined);
         st.addNodes([id], { select: id, focus: id });
       } else {

@@ -160,3 +160,15 @@
 .rae-codev__scroll[data-md="preview"] > .rae-codev__code { display: none; }
 .rae-codev__scroll > .rae-mdprev { flex: 1; min-width: 0; }
 .rae-codev__scroll[data-md="split"] > .rae-mdprev { border-left: 1px solid var(--chakra-colors-border); }
+
+/* a group's view of its file (design: per-file views): the Render tree / Call tree fill the group under its path row */
+.rae-fileview__body { position: relative; flex: 1; min-height: 0; min-width: 0; }
+.rae-fileview-switch { display: inline-flex; flex-shrink: 0; }
+/* the file lacks the remembered view: why, and a way to stay on Code */
+.rae-fileview__notice { display: flex; align-items: center; gap: 10px; padding: 5px 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); color: var(--fg-muted); font-size: calc(12px * var(--rae-text-scale, 1)); flex-shrink: 0; }
+.rae-fileview__notice > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rae-fileview__notice-btn { all: unset; cursor: pointer; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.rae-fileview__notice-btn:hover { color: var(--sel); }
+.rae-fileview__notice-btn:focus-visible { outline: 1.5px solid var(--sel); outline-offset: 2px; border-radius: 3px; }
+/* a file view's own tools, at the right of its breadcrumb row */
+.rae-fileview__tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }

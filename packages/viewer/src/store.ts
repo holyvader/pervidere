@@ -190,6 +190,10 @@ interface ExplorerState {
   panels: Panels;
   /** The right dock's width (px, remembered). */
   panelWidth: number;
+  /** The editor group with the focus (mirrors lib/codeEditor.ts `side`): `viewMode` is its view. */
+  focusedSide: GroupSide;
+  /** The focused group moved (lib/codeEditor.ts): the main view becomes that group's view. */
+  focusSide: (side: GroupSide) => void;
   /** A group's view of its file (the focused group's when `side` is left out). */
   setFileView: (view: FileView, side?: GroupSide) => void;
   /** Opens or closes a right panel (toggles when `open` is left out). */
@@ -387,6 +391,9 @@ const isKnown = (s: Snapshot | undefined, id: string) => {
   return Object.values(s.nodes).some((n) => (n.kind === "module" || n.file) && n.filePath.startsWith(prefix));
 };
 
+/** Code to the side of the editor: its second group showing Code (set by lib/codeEditor.ts, which imports the store). */
+export const codeToSide: { run?: () => void } = {};
+
 export const useExplorer = create<ExplorerState>((set, get) => {
   /**
    * Keeps the editor area's model in step with the one main view and the view beside, which still
@@ -395,7 +402,8 @@ export const useExplorer = create<ExplorerState>((set, get) => {
   const syncModel = () => {
     const st = get();
     const panels: Panels = { diagram: st.viewMode === "diagram", preview: st.viewMode === "preview" || st.beside === "preview" };
-    const groupViews = isFileView(st.viewMode) && st.groupViews.left !== st.viewMode ? { ...st.groupViews, left: st.viewMode } : st.groupViews;
+    const side = st.focusedSide;
+    const groupViews = isFileView(st.viewMode) && st.groupViews[side] !== st.viewMode ? { ...st.groupViews, [side]: st.viewMode } : st.groupViews;
     if (panels.diagram === st.panels.diagram && panels.preview === st.panels.preview && groupViews === st.groupViews) return;
     writeSetting(KEYS.panels, panels);
     writeSetting(KEYS.groupViews, groupViews);
@@ -479,12 +487,21 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       panels: readPanels(readSetting<unknown>(KEYS.panels, null), legacy.panels),
     }))(migrateViews({ viewMode: readSetting<unknown>(KEYS.viewMode, null) ?? undefined, beside: readSetting<unknown>(KEYS.beside, null) ?? undefined })),
     panelWidth: clampPanelWidth(readSetting(KEYS.panelWidth, PANEL_WIDTH)),
-    setFileView: (view, side = "left") => {
+    focusedSide: "left",
+    focusSide: (side) => {
+      if (get().focusedSide === side) return;
+      set({ focusedSide: side });
+      const view = get().groupViews[side];
+      if (isFileView(get().viewMode) && get().viewMode !== view) get().setViewMode(view);
+    },
+    setFileView: (view, side = get().focusedSide) => {
       const groupViews = { ...get().groupViews, [side]: view };
       writeSetting(KEYS.groupViews, groupViews);
       set({ groupViews });
-      // (the views drawn today still follow the one main view)
-      if (get().viewMode !== view) get().setViewMode(view);
+      // the focused group's view is the main view (another group's changes in place; so does the
+      // Code beside the Diagram or the Live preview)
+      const st = get();
+      if (side === st.focusedSide && st.viewMode !== view && (isFileView(st.viewMode) || st.beside !== "code")) st.setViewMode(view);
     },
     setPanel: (id, open) => {
       const st = get();
@@ -495,7 +512,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
         if (id === "preview" && st.viewMode === "code") st.setBeside("preview");
         else st.setViewMode(id);
       } else if (st.beside === id) st.setBeside(undefined);
-      else if (st.viewMode === id) st.setViewMode(get().groupViews.left);
+      else if (st.viewMode === id) st.setViewMode(get().groupViews[get().focusedSide]);
     },
     setPanelWidth: (width) => {
       const panelWidth = clampPanelWidth(width);
@@ -869,6 +886,11 @@ export const useExplorer = create<ExplorerState>((set, get) => {
         writeSetting(KEYS.beside, beside ?? null);
         set({ beside });
       }
+      // the editor as the main view holds Code itself: no Code beside it
+      if (isFileView(mode) && get().beside === "code") {
+        writeSetting(KEYS.beside, null);
+        set({ beside: undefined });
+      }
       // from the live preview into a tree: the route on screen opens as a tab (its entry point), and the
       // element shown there is gone to in it (the Call tree starts at it)
       if (from === "preview" && (mode === "tree" || mode === "calls")) {
@@ -886,6 +908,8 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     setBeside: (view) => {
       get().leavePluginSpace();
       const { viewMode } = get();
+      // the editor is the main view: Code to the side is its second group (lib/codeEditor.ts)
+      if (view === "code" && isFileView(viewMode)) return void codeToSide.run?.();
       writeSetting(KEYS.beside, view ?? null);
       set({ beside: view });
       // the main view can't be the one beside: it becomes the other one (Code ⇄ live preview)
@@ -1138,16 +1162,22 @@ useExplorer.subscribe((s, prev) => {
  * or `beside` directly, so the model behind them can change in one place.
  */
 type ShownState = Pick<ExplorerState, "viewMode" | "beside" | "panels" | "groupViews">;
-/** The Code view is on screen (the main view, or beside another). */
-export const codeShown = (s: ShownState) => s.viewMode === "code" || s.beside === "code";
+/** The editor (file tabs, each in Code, Render tree or Call tree) is on screen: the main view, or beside another. */
+export const codeShown = (s: ShownState) => isFileView(s.viewMode) || s.beside === "code";
 /** The diagram is on screen. */
 export const diagramShown = (s: ShownState) => s.viewMode === "diagram";
 /** The live preview is on screen (the main view, or beside Code). */
 export const previewShown = (s: ShownState) => s.viewMode === "preview" || s.beside === "preview";
 /** The focused editor's view of its file, when the editor is what's in front. */
 export const focusedFileView = (s: ShownState): FileView | undefined => (isFileView(s.viewMode) ? s.viewMode : undefined);
-/** Puts the Code view on screen, unless it already is. */
+/** Puts the code itself on screen: the focused group shows Code ("Open in Code", a file's link). */
 export function showCode() {
   const st = useExplorer.getState();
-  if (!codeShown(st)) st.setViewMode("code");
+  st.setFileView("code");
+  if (!codeShown(useExplorer.getState())) st.setViewMode("code");
+}
+/** Puts the editor on screen for a file opened (a tab, the project tree, ⌘P): the group keeps its view. */
+export function showEditor() {
+  const st = useExplorer.getState();
+  if (!codeShown(st)) st.setViewMode(st.groupViews[st.focusedSide]);
 }

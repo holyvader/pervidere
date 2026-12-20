@@ -2,6 +2,7 @@ import { FOLDER_PREFIX } from "../../graph/drawn.ts";
 import { biggestRoot, placeHolds, rootHolding, stackRoots } from "../../graph/renderStack.ts";
 import { isStackView, relationFilterOf, useExplorer, type ViewMode, diagramShown } from "../../store.ts";
 import { showDetails } from "./showDetails.ts";
+import { isFileView } from "../../lib/viewModel.ts";
 import { codeBeside, openNodeInCode } from "../../lib/codeEditor.ts";
 
 /**
@@ -34,7 +35,8 @@ export function openLinked(id: string, opts: Parameters<ReturnType<typeof useExp
   if (diagramShown(st)) return st.addNodes([id], { select: id, focus: id, ...opts });
   showDetails(id);
   followInView(id);
-  if (st.viewMode === "code") openNodeInCode(id);
+  // the editor: the element's file in the focused group, in its view (design: per-file views)
+  if (isFileView(st.viewMode)) openNodeInCode(id);
 }
 
 /** "Open in Render tree" (the details' bar, Live preview's menu): that view, at the element; Show in ▸ Code with Code beside opens it there. */
@@ -43,6 +45,7 @@ export function openInView(id: string, mode: ViewMode) {
   st.setDetailsOpen(true);
   // Code already beside the view: it opens there, the view stays (showDetails opens it in Code)
   if (mode === "code" && codeBeside()) return void showDetails(id);
+  if (isFileView(mode)) st.setFileView(mode);
   if (st.viewMode !== mode) st.setViewMode(mode);
   openLinked(id);
 }

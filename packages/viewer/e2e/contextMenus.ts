@@ -240,6 +240,21 @@ try {
   fail("live preview: ⋯ opened no menu");
 }
 
+// the file view switch (Code · Render tree · Call tree of the open file) and the notice when a file has no such view
+await page.keyboard.press("Escape");
+await page.evaluate(() => {
+  const ex = (window as any).__rae.getState();
+  ex.setFileView("code");
+  ex.setViewMode("code");
+  (window as any).__raeCode.openCode({ file: "lib/format.ts", line: 1 });
+});
+await page.locator(".rae-codev__tab-name", { hasText: "format.ts" }).first().waitFor({ timeout: 5000 }).catch(() => fail("editor: format.ts didn't open"));
+await page.waitForTimeout(300);
+await expectMenu("editor: file view switch", page.locator(".rae-fileview-switch"), ["Code", "Render tree", "Call tree", "Open App Root in the Render Tree", /Show Diagram|Hide Diagram/, /Show Live preview|Hide Live preview/]);
+await page.evaluate(() => (window as any).__rae.getState().setFileView("tree"));
+await expectMenu("editor: no render tree notice", page.locator(".rae-fileview__notice"), ["Stay on Code", "Copy message"]);
+await page.evaluate(() => (window as any).__rae.getState().setFileView("code"));
+
 // the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown
 await page.keyboard.press("Escape");
 await page.evaluate(() => (window as any).__raeWarn({ key: "format:e2e", title: "Prettier couldn't format payments.json", detail: "error: Expected \")\"", file: "app/page.tsx", source: "Prettier" }));

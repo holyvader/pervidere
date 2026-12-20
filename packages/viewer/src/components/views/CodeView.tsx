@@ -50,7 +50,15 @@ import { isMarkdownFile, isRasterImage, isSvgFile, opensInCode } from "../../lib
 import { markdownModeOf, type MarkdownMode, setMarkdownMode, useMarkdownMode } from "../../lib/markdownPreview.ts";
 import { MarkdownPreview } from "./MarkdownPreview.tsx";
 import { ImagePreview, SvgPreview } from "./ImagePreview.tsx";
-import { useExplorer } from "../../store.ts";
+import { showCode, useExplorer } from "../../store.ts";
+import { effectiveView, isFileView } from "../../lib/viewModel.ts";
+import { fileCan, noViewWhy } from "../../lib/fileViews.ts";
+import { fileNoticeMenuEntries } from "../../lib/fileViewMenus.ts";
+import { FileViewSwitch, PanelToggles } from "./FileViewSwitch.tsx";
+import { BesideClose } from "./BesideTools.tsx";
+import { usePane } from "../../lib/pane.ts";
+import { RenderTreeView } from "./RenderTreeView.tsx";
+import { CallTreeView } from "./CallTreeView.tsx";
 import { findInCurrent, saveCurrent } from "../../lib/codeEditorSession.ts";
 import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
 
@@ -135,7 +143,7 @@ export function CodeView() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || typingElsewhere(e.target) || useExplorer.getState().codeView) return;
-      if (useExplorer.getState().viewMode !== "code" && !root.current?.contains(document.activeElement)) return;
+      if (!isFileView(useExplorer.getState().viewMode) && !root.current?.contains(document.activeElement)) return;
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
       // (⌘P, ⌘T, ⌘⇧O, ⌃G are the window's: QuickOpen.tsx)
@@ -144,8 +152,7 @@ export function CodeView() {
       else if (mod && !e.shiftKey && !e.altKey && k === "s") void saveCurrent();
       else if (mod && !e.shiftKey && !e.altKey && k === "f") findInCurrent();
       else if (mod && !e.shiftKey && !e.altKey && e.key === "\\") splitEditor();
-      // ⌘1 / ⌘2: the first / second group
-      else if (mod && !e.shiftKey && !e.altKey && (e.key === "1" || e.key === "2") && useCodeEditor.getState().other) focusGroupKeys(e.key === "1" ? "left" : "right");
+      // (⌘1 – ⌘3 are the file's views, the window's: App.tsx; a click focuses a group)
       else return;
       e.preventDefault();
     };
@@ -187,12 +194,6 @@ export function CodeView() {
   );
 }
 
-/** ⌘1 / ⌘2: a group focused, its editor too. */
-function focusGroupKeys(side: GroupSide) {
-  focusGroup(side);
-  useCodeEditor.setState((s) => ({ reveal: s.reveal + 1 }));
-}
-
 /**
  * An editor group: its tabs, the path of the file shown, the editor. Split (⌘\), there are two side
  * by side; the focused one (a click or the focus in it) is where moves, pickers and ⌘S act.
@@ -232,11 +233,18 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   // (an SVG too: its picture beside its text; another image is shown as its picture alone)
   const mdMode = active && (isMarkdownFile(active) || isSvgFile(active)) ? markdownModeOf(mdByFile, active) : undefined;
   const picture = !!active && isRasterImage(active);
+  // the group's view of its file (design: per-file views): the one remembered, else Code for a file without it
+  const remembered = useExplorer((s) => s.groupViews[side]);
+  const view = active ? effectiveView(remembered, fileCan(snapshot, active)) : "code";
+  const fallback = !!active && view !== remembered && remembered !== "code" ? remembered : undefined;
+  const pane = usePane();
+  const [noticeMenu, setNoticeMenu] = useState<{ x: number; y: number }>();
   return (
     <section className="rae-codev__group-pane" data-focused={(split && focused) || undefined} aria-label={split ? `${side === "left" ? "Left" : "Right"} editor group` : undefined} onMouseDownCapture={here} onFocusCapture={here}>
       <ViewStrip
         label="Open files"
-        views={side === "left"}
+        views={false}
+        lead={<FileViewSwitch side={side} file={active} />}
         tools={
           <>
             {busy && focused && <Spinner size="xs" />}
@@ -248,6 +256,9 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             )}
             {!split && <ActionIconButton label={`Split editor (${MOD}\\)`} icon={<IconSplit />} size="2xs" disabled={!active} onClick={() => splitEditor()} />}
             {split && <ActionIconButton label="Close this group" icon={<IconClose />} size="2xs" onClick={() => (here(), closeGroup())} />}
+            {/* the right panels' toggles: at the strip's right end (the last group's) */}
+            {(!split || side === "right") && pane !== "beside" && <PanelToggles />}
+            {pane === "beside" && (!split || side === "right") && <BesideClose />}
           </>
         }
       >
@@ -303,6 +314,29 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
               </span>
             )}
           </div>
+          {fallback && (
+            <div className="rae-fileview__notice" role="status" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setNoticeMenu({ x: e.clientX, y: e.clientY }))}>
+              <span>{noViewWhy(fallback, active)}. Showing Code; the {fallback === "tree" ? "Render tree" : "Call tree"} comes back on the next file that has one.</span>
+              <button type="button" className="rae-fileview__notice-btn" onClick={() => useExplorer.getState().setFileView("code", side)}>
+                Stay on Code
+              </button>
+              <ContextMenu
+                at={noticeMenu ?? null}
+                onClose={() => setNoticeMenu(undefined)}
+                entries={fileNoticeMenuEntries(fallback, active, () => useExplorer.getState().setFileView("code", side))}
+              />
+            </div>
+          )}
+          {view === "tree" ? (
+            <div className="rae-fileview__body">
+              <RenderTreeView file={active} />
+            </div>
+          ) : view === "calls" ? (
+            <div className="rae-fileview__body">
+              <CallTreeView file={active} />
+            </div>
+          ) : (
+          <>
           {exact && !picture && <TestBar file={active} />}
           <div className="rae-codev__scroll" data-md={mdMode}>
             {picture ? (
@@ -312,6 +346,8 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             )}
             {mdMode && mdMode !== "code" && (isSvgFile(active) ? <SvgPreview file={active} /> : <MarkdownPreview file={active} root={snapshot.rootDir} sha={sourceOf(snapshot).sha} />)}
           </div>
+          </>
+          )}
         </>
       )}
       <ContextMenu at={tabMenu?.at ?? null} onClose={() => setTabMenu(undefined)} entries={tabMenu ? tabMenuEntries(snapshot, tabMenu.file, tabs, split) : []} />
@@ -828,5 +864,5 @@ function folderEntries(files: string[], dir: string, depth: number): MenuEntry[]
 /** Opens a result in the Code view, switching to it from another view (the bottom panel is every view's). */
 function reach(pos: Parameters<typeof openCode>[0]) {
   openCode(pos);
-  if (useExplorer.getState().viewMode !== "code") useExplorer.getState().setViewMode("code");
+  showCode();
 }

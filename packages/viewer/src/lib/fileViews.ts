@@ -1,0 +1,97 @@
+import type { GraphNode, Snapshot } from "@rae/schema";
+import type { FileCan } from "./viewModel.ts";
+
+/*
+ * What each file can show besides Code (lib/viewModel.ts): its render tree starts at the components
+ * and routes it declares, its call tree at the file itself (each declaration that calls something).
+ * Indexed once per snapshot.
+ */
+
+/** Kinds a call tree starts from (the Call tree's STARTS). */
+const CALLERS = new Set(["component", "hook", "function", "serverAction"]);
+
+export interface FileStarts {
+  /** The file's module node. */
+  module?: string;
+  /** Where its render tree starts: its routes, then its components; the default export (it shares the file's role) first, then source order. */
+  roots: string[];
+  /** Declarations a call tree can start from. */
+  callers: string[];
+}
+
+const EMPTY: FileStarts = { roots: [], callers: [] };
+const cache = new WeakMap<Snapshot, Map<string, FileStarts>>();
+
+function indexOf(s: Snapshot): Map<string, FileStarts> {
+  let m = cache.get(s);
+  if (m) return m;
+  m = new Map();
+  const decls = new Map<string, GraphNode[]>();
+  for (const n of Object.values(s.nodes)) {
+    if (!n.filePath) continue;
+    if (n.kind === "external") continue;
+    // (a declaration standing for its whole file, `file: true`, is both: the scan merged the two)
+    if (n.kind === "module" || n.file) {
+      const at = m.get(n.filePath) ?? { roots: [], callers: [] };
+      m.set(n.filePath, { ...at, module: n.id });
+    }
+    if (n.kind !== "module") (decls.get(n.filePath) ?? decls.set(n.filePath, []).get(n.filePath)!).push(n);
+  }
+  // (a file's default export shares its framework role: a page, a layout)
+  const order = (a: GraphNode, b: GraphNode) => Number(!!b.role) - Number(!!a.role) || (a.loc?.line ?? 0) - (b.loc?.line ?? 0);
+  for (const [file, list] of decls) {
+    const at = m.get(file) ?? { roots: [], callers: [] };
+    const routes = list.filter((n) => n.kind === "route").sort(order);
+    const comps = list.filter((n) => n.kind === "component").sort(order);
+    m.set(file, { ...at, roots: [...routes, ...comps].map((n) => n.id), callers: list.filter((n) => CALLERS.has(n.kind)).sort(order).map((n) => n.id) });
+  }
+  cache.set(s, m);
+  return m;
+}
+
+/** A file's starts (none for a file the scan didn't model). */
+export function fileStarts(s: Snapshot | undefined, file: string | undefined): FileStarts {
+  if (!s || !file) return EMPTY;
+  return indexOf(s).get(file) ?? EMPTY;
+}
+
+/** Which views besides Code the file has. */
+export function fileCan(s: Snapshot | undefined, file: string | undefined): FileCan {
+  const f = fileStarts(s, file);
+  return { tree: f.roots.length > 0, calls: !!f.module && f.callers.length > 0 };
+}
+
+/** Why a file has no such view, for the switch's tooltip and the notice. */
+export function noViewWhy(view: "tree" | "calls", file: string): string {
+  const name = file.slice(file.lastIndexOf("/") + 1);
+  return view === "tree" ? `${name} declares no component or route: it has no render tree` : `${name} declares nothing that calls: it has no call tree`;
+}
+
+/**
+ * The render tree's pinned starts (before per-file views, `rae.treePins`) as file tabs, once: each
+ * start's file after the tabs open, in pin order, none twice. Starts whose file isn't modeled drop.
+ */
+export function pinsToTabs(s: Snapshot, pins: readonly string[], tabs: readonly string[]): string[] {
+  const out = [...tabs];
+  for (const id of pins) {
+    const n = s.nodes[id];
+    // (a route's file is its folder: its page's file stands for it)
+    const file = n?.kind === "route" ? Object.values(s.nodes).find((x) => x.kind === "component" && x.role === "page" && x.filePath.startsWith(`${n.filePath}/`) && !x.filePath.slice(n.filePath.length + 1).includes("/"))?.filePath : n?.filePath;
+    if (file && n?.kind !== "external" && !out.includes(file)) out.push(file);
+  }
+  return out;
+}
+
+/**
+ * The file the whole app's render tree starts from (the old All tab): an entry module's file, or for
+ * routes the root layout (a component with the layout role in the routes' top folder), else the
+ * first route's page.
+ */
+export function appRootFile(s: Snapshot, entries: readonly string[]): string | undefined {
+  const first = entries.map((id) => s.nodes[id]).find((n) => !!n);
+  if (!first) return undefined;
+  if (first.kind !== "route") return first.filePath || undefined;
+  const top = first.filePath;
+  const layout = Object.values(s.nodes).find((n) => n.kind === "component" && n.role === "layout" && n.filePath.startsWith(`${top}/`) && !n.filePath.slice(top.length + 1).includes("/"));
+  return layout?.filePath ?? pinsToTabs(s, [first.id], [])[0];
+}

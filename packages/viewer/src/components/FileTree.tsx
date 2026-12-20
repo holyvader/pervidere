@@ -1,3 +1,4 @@
+import { isFileView } from "../lib/viewModel.ts";
 import { TestsSidePanel } from "./tests/TestsSidePanel.tsx";
 import { ErrorBoundary } from "./errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./errors/recovery.ts";
@@ -143,7 +144,8 @@ export function FileTree() {
       const st = useExplorer.getState();
       // the Code view (main, or beside another view): its file opens in a tab, at the element, so both
       // views show the same place
-      if (st.viewMode === "code") openNodeInCode(id);
+      // (the editor as the main view: the file opens in the focused group, in that group's view)
+      if (isFileView(st.viewMode)) openNodeInCode(id);
       else openInCodeBeside(id);
       // (selected and centred on the diagram only while it's the main view)
       if (diagramShown(st) && onDiagram.has(id)) {

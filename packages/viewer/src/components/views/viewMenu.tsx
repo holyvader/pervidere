@@ -2,6 +2,8 @@ import type { MenuEntry } from "@rae/design-system";
 import { IconNewTab } from "@rae/design-system/icons";
 import { nodeIcon } from "../../lib/kinds.tsx";
 import { useExplorer } from "../../store.ts";
+import { isFileView } from "../../lib/viewModel.ts";
+import { openNodeInCode, useCodeEditor } from "../../lib/codeEditor.ts";
 import { elementMenu, reveal } from "../menus/elementMenu.tsx";
 
 const I = 14;
@@ -16,22 +18,15 @@ export function viewMenuEntries(id: string, own: MenuEntry[] = []): MenuEntry[] 
 }
 
 /**
- * "Open in new tab" / "Close its tab" (the render tree's tabs) — only while the render tree is the
- * main view, for a component, route or file; from the tree's rows and the file tree alike.
+ * "Open its file": a tree row's element in its own file's tab, in the same view (design: per-file
+ * views: the tabs are files). Only for an element of another file than the one shown.
  */
 export function pinEntry(id: string): MenuEntry | undefined {
   const st = useExplorer.getState();
-  const dir = st.snapshot?.rootDir;
-  const kind = st.snapshot?.nodes[id]?.kind;
-  if ((st.viewMode !== "tree" && st.viewMode !== "calls") || !dir || (kind !== "component" && kind !== "route" && kind !== "module")) return undefined;
-  const isPinned = (st.treePins[dir] ?? []).includes(id);
-  return {
-    type: "item",
-    value: "pin",
-    label: isPinned ? "Close its tab" : "Open in new tab",
-    icon: <IconNewTab size={I} />,
-    onSelect: () => (isPinned ? st.unpinTreeStart(dir, id) : st.pinTreeStart(dir, id)),
-  };
+  const n = st.snapshot?.nodes[id];
+  if (!isFileView(st.viewMode) || !n || n.kind === "external" || n.kind === "route" || !n.filePath) return undefined;
+  if (useCodeEditor.getState().active === n.filePath) return undefined;
+  return { type: "item", value: "open-file", label: "Open its file", icon: <IconNewTab size={I} />, hint: n.filePath.split("/").pop(), onSelect: () => openNodeInCode(id) };
 }
 
 /** What a ƒ / {} / ⚓ count stands for, as a menu: a click shows one's details. */

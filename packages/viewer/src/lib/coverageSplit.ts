@@ -1,7 +1,7 @@
 import type { CoverageFileData, CoverageState } from "@rae/schema/coverage";
 import { holds } from "@rae/schema/coverage";
 import { useExplorer } from "../store.ts";
-import { codeBeside, elementAtLine, openCode, openInCodeBeside, withoutFollow } from "./codeEditor.ts";
+import { closeGroup, codeBeside, codeGroupBeside, elementAtLine, focusGroup, inCodeBeside, nodePos, openCode, openInCodeBeside, splitEditor, useCodeEditor, withoutFollow } from "./codeEditor.ts";
 import { type CovFocus, fileCoverageOf, setCoverageMode, useCoverage } from "./coverage.ts";
 
 /*
@@ -95,26 +95,49 @@ export function armAround(d: CoverageFileData | undefined, line: number, col: nu
 // ── the split ────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Side by side with a view (F16): the lens on (its last mode), that view as the main one and Code
- * beside it, at the element shown. From Code (A34) the open file stays in the pane beside, and the
- * view goes to the element at the caret (carried over by the view switch).
+ * Side by side with a view (F16): the lens on (its last mode), that view and Code side by side, at
+ * the element shown. A tree is the editor split (design: per-file views): the file in two groups, one
+ * in the tree (focused), the other in Code. The Diagram keeps Code beside it. From Code (A34) the
+ * open file stays where it is.
  */
 export function openCoverageSplit(view: SplitView) {
   const c = useCoverage.getState();
   if (c.mode === "off") setCoverageMode(c.last);
   const st = useExplorer.getState();
-  const fromCode = st.viewMode === "code";
-  if (st.viewMode !== view) st.setViewMode(view);
-  if (useExplorer.getState().beside !== "code") useExplorer.getState().setBeside("code");
-  if (fromCode) return;
-  const now = useExplorer.getState();
-  const shown = now.inspectedId ?? now.selectedId;
-  if (shown) openInCodeBeside(shown, { quiet: true });
+  if (view === "diagram") {
+    const fromCode = st.viewMode === "code";
+    if (st.viewMode !== view) st.setViewMode(view);
+    if (useExplorer.getState().beside !== "code") useExplorer.getState().setBeside("code");
+    if (fromCode) return;
+    const now = useExplorer.getState();
+    const shown = now.inspectedId ?? now.selectedId;
+    if (shown) openInCodeBeside(shown, { quiet: true });
+    return;
+  }
+  // the file: the one open, else the element shown's
+  const shownId = st.inspectedId ?? st.selectedId;
+  const shownPos = shownId && st.snapshot ? nodePos(st.snapshot.nodes[shownId]!) : undefined;
+  if (!useCodeEditor.getState().active && shownPos) openCode(shownPos);
+  if (st.beside) st.setBeside(undefined);
+  if (!useCodeEditor.getState().active) return void st.setFileView(view);
+  if (!useCodeEditor.getState().other) splitEditor();
+  const codeSide = useCodeEditor.getState().side;
+  const treeSide = codeSide === "left" ? "right" : "left";
+  useExplorer.getState().setFileView("code", codeSide);
+  useExplorer.getState().setFileView(view, treeSide);
+  focusGroup(treeSide);
+  useExplorer.getState().setViewMode(view);
 }
 
 /** Close the split (F16 AC 9): one pane again; the lens stays on. */
 export function closeCoverageSplit() {
-  if (useExplorer.getState().beside) useExplorer.getState().setBeside(undefined);
+  const st = useExplorer.getState();
+  const g = codeGroupBeside();
+  if (st.beside) st.setBeside(undefined);
+  else if (g) {
+    focusGroup(g);
+    closeGroup();
+  }
   useCoverage.setState({ focus: undefined, away: undefined });
 }
 
@@ -145,7 +168,7 @@ function selectQuietly(id: string) {
 
 /** Opens a site in the Code beside and flashes it there (1.2 s, in its state's colour). */
 function openSite(file: string, line: number, col: number, state: CoverageState, kind: "jsx" | "call" | "range", end?: { line: number; col: number | null }) {
-  openCode({ file, line, col });
+  inCodeBeside(() => openCode({ file, line, col }));
   useCoverage.setState({ flash: { file, line, col, kind, ...(end ? { endLine: end.line, endCol: end.col } : {}), state, seq: ++seq, at: Date.now() } });
 }
 

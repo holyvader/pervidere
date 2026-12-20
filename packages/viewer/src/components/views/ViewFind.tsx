@@ -4,7 +4,7 @@ import { folderPath } from "../../graph/folder.ts";
 import { pinnedTree, renderForest, type StackNode, treeFileChanges } from "../../graph/renderStack.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { findRanges, isFindKey, paintRanges, OPEN_FIND } from "../../lib/findText.ts";
-import { relationFilterOf, useExplorer } from "../../store.ts";
+import { relationFilterOf, useExplorer, diagramShown } from "../../store.ts";
 import { FindBar } from "../FindBar.tsx";
 import { followInView } from "./follow.ts";
 import { showDetails } from "./showDetails.ts";
@@ -100,7 +100,7 @@ export function ViewFind() {
 
   const go = (id: string) => {
     const st = useExplorer.getState();
-    if (st.viewMode === "diagram") {
+    if (diagramShown(st)) {
       st.inspect(undefined);
       st.select(id);
       st.addNodes([], { focus: id });

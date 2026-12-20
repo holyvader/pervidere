@@ -7,7 +7,7 @@ import { changeOf } from "../lib/diff.ts";
 import { displayName } from "../lib/displayName.ts";
 import { hasCode } from "../lib/nodeDiff.ts";
 import { usePersistentState } from "../lib/settings.ts";
-import { useExplorer } from "../store.ts";
+import { useExplorer, showCode } from "../store.ts";
 import { CodeFind } from "./CodeFind.tsx";
 import { NodeCodeView } from "./NodeCodeView.tsx";
 import { NodeDiffView } from "./NodeDiffView.tsx";
@@ -128,8 +128,7 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
               const text = row?.querySelector(".rae-code, .rae-cdiff__code")?.textContent ?? "";
               const goCode = (l: number) => {
                 useExplorer.getState().showCode(undefined);
-                const st = useExplorer.getState();
-                if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+                showCode();
                 openCode({ file: node.filePath, line: l });
               };
               openMenu(

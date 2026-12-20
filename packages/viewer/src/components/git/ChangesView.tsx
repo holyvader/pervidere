@@ -6,7 +6,7 @@ import { revertFile, revertFiles } from "../../lib/api.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, fileNodeOf, loadFileLines } from "../../lib/changedElements.ts";
 import { openCode, setTabDiff, useCodeEditor } from "../../lib/codeEditor.ts";
 import { type Against, openDiff, refreshGitStatus, setAgainst, useGitStatus } from "../../lib/gitStatus.ts";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, showCode } from "../../store.ts";
 import { ExplorerSection } from "../explorer/ExplorerSection.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
 import { openAllChanges } from "../../lib/compareDialog.ts";
@@ -336,8 +336,7 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, picked, onPick }: { sn
                   icon={<IconOpen />}
                   size="2xs"
                   onClick={() => {
-                    const st = useExplorer.getState();
-                    if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+                    showCode();
                     setTabDiff(f.path, false);
                     openCode({ file: f.path, line: first ?? 1 });
                   }}
@@ -402,8 +401,7 @@ function fileRowMenu(
   const gone = f.status === "deleted";
   const node = fileNodeOf(snapshot, f.path);
   const openFile = () => {
-    const st = useExplorer.getState();
-    if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+    showCode();
     setTabDiff(f.path, false);
     openCode({ file: f.path, line: o.first ?? 1 });
   };

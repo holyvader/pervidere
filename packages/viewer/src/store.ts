@@ -14,6 +14,7 @@ import { ALL_GROUPS, buildIndex, type EdgeGroup, type EdgeKinds, type EnabledGro
 import { changesToShow, isComparison, withFiles, withFilesOfChanges } from "./lib/diff.ts";
 import { hasCode } from "./lib/nodeDiff.ts";
 import { readSetting, writeSetting } from "./lib/settings.ts";
+import { clampPanelWidth, type FileView, type GroupSide, type GroupViews, isFileView, migrateViews, PANEL_WIDTH, type PanelId, type Panels, readGroupViews, readPanels } from "./lib/viewModel.ts";
 
 /** Expansions adding more than this ask for confirmation first (Settings: `confirmAbove`). */
 export const LARGE_EXPANSION = 150;
@@ -183,6 +184,17 @@ interface ExplorerState {
   viewMode: ViewMode;
   /** A second view shown beside the main one (VS Code's editor groups across views): Code or the live preview. */
   beside?: BesideView;
+  /** Each editor group's remembered view of its file (lib/viewModel.ts; remembered). */
+  groupViews: GroupViews;
+  /** The panels docked on the right: the Diagram and the Live preview (remembered). */
+  panels: Panels;
+  /** The right dock's width (px, remembered). */
+  panelWidth: number;
+  /** A group's view of its file (the focused group's when `side` is left out). */
+  setFileView: (view: FileView, side?: GroupSide) => void;
+  /** Opens or closes a right panel (toggles when `open` is left out). */
+  setPanel: (id: PanelId, open?: boolean) => void;
+  setPanelWidth: (width: number) => void;
   /** Where the render stack is (kept per session), and the places Back / Forward lead to while it's shown. */
   stackPlace: StackPlace;
   /** Comparing: the render tree lists only the entry points whose tree holds a changed file (remembered; on by default). */
@@ -345,7 +357,7 @@ interface ExplorerState {
   consumeFocus: () => void;
 }
 
-const KEYS = { layoutMode: "rae.layoutMode", excluded: "rae.excludedLibraries", hideAll: "rae.hideAllLibraries", folders: "rae.folders", routes: "rae.routes", assets: "rae.showAssets", animateEdges: "rae.animateEdges", confirmAbove: "rae.confirmAbove", addWithFile: "rae.addWithFile", bigFile: "rae.bigFile", diffOverlay: "rae.diffOverlay", diffCode: "rae.diffCode", sidebar: "rae.sidebarWidth", treeOpen: "rae.treeOpen", viewMode: "rae.viewMode", beside: "rae.beside", treeWidth: "rae.treeWidth", detailsOpen: "rae.detailsOpen", enabled: "rae.relationGroups", treeChangedOnly: "rae.treeChangedOnly", watchFiles: "rae.watchFiles", treePins: "rae.treePins" };
+const KEYS = { layoutMode: "rae.layoutMode", excluded: "rae.excludedLibraries", hideAll: "rae.hideAllLibraries", folders: "rae.folders", routes: "rae.routes", assets: "rae.showAssets", animateEdges: "rae.animateEdges", confirmAbove: "rae.confirmAbove", addWithFile: "rae.addWithFile", bigFile: "rae.bigFile", diffOverlay: "rae.diffOverlay", diffCode: "rae.diffCode", sidebar: "rae.sidebarWidth", treeOpen: "rae.treeOpen", viewMode: "rae.viewMode", beside: "rae.beside", groupViews: "rae.groupViews", panels: "rae.panels", panelWidth: "rae.panelWidth", treeWidth: "rae.treeWidth", detailsOpen: "rae.detailsOpen", enabled: "rae.relationGroups", treeChangedOnly: "rae.treeChangedOnly", watchFiles: "rae.watchFiles", treePins: "rae.treePins" };
 
 export const relationFilterOf = (s: Pick<ExplorerState, "enabled" | "excluded" | "hideAllLibraries" | "showAssets"> & Partial<Pick<ExplorerState, "diffOverlay">>): RelationFilter => ({
   enabled: s.enabled,
@@ -376,6 +388,19 @@ const isKnown = (s: Snapshot | undefined, id: string) => {
 };
 
 export const useExplorer = create<ExplorerState>((set, get) => {
+  /**
+   * Keeps the editor area's model in step with the one main view and the view beside, which still
+   * decide what is drawn: the panels shown, and the left group's view when a file view is main.
+   */
+  const syncModel = () => {
+    const st = get();
+    const panels: Panels = { diagram: st.viewMode === "diagram", preview: st.viewMode === "preview" || st.beside === "preview" };
+    const groupViews = isFileView(st.viewMode) && st.groupViews.left !== st.viewMode ? { ...st.groupViews, left: st.viewMode } : st.groupViews;
+    if (panels.diagram === st.panels.diagram && panels.preview === st.panels.preview && groupViews === st.groupViews) return;
+    writeSetting(KEYS.panels, panels);
+    writeSetting(KEYS.groupViews, groupViews);
+    set({ panels, groupViews });
+  };
   /**
    * Applies a state change that may alter what is drawn: derives the new drawn graph
    * and places it locally beside `anchor`; falls back to a full layout when it can't.
@@ -448,6 +473,35 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     // the render stack (until 0.1.41) became the call tree; a view no longer offered reads as the diagram
     beside: ((b) => (b === "code" || b === "preview" ? b : undefined))(readSetting<string | null>(KEYS.beside, null)),
     viewMode: ((m) => (m === "calls" || m === "stack" ? "calls" : m === "tree" ? "tree" : m === "code" ? "code" : m === "preview" ? "preview" : "diagram"))(readSetting<string>(KEYS.viewMode, "diagram")),
+    // the editor area's model: stored, or read once from the old main view / view beside
+    ...((legacy) => ({
+      groupViews: readGroupViews(readSetting<unknown>(KEYS.groupViews, null), legacy.groupViews),
+      panels: readPanels(readSetting<unknown>(KEYS.panels, null), legacy.panels),
+    }))(migrateViews({ viewMode: readSetting<unknown>(KEYS.viewMode, null) ?? undefined, beside: readSetting<unknown>(KEYS.beside, null) ?? undefined })),
+    panelWidth: clampPanelWidth(readSetting(KEYS.panelWidth, PANEL_WIDTH)),
+    setFileView: (view, side = "left") => {
+      const groupViews = { ...get().groupViews, [side]: view };
+      writeSetting(KEYS.groupViews, groupViews);
+      set({ groupViews });
+      // (the views drawn today still follow the one main view)
+      if (get().viewMode !== view) get().setViewMode(view);
+    },
+    setPanel: (id, open) => {
+      const st = get();
+      const on = open ?? !st.panels[id];
+      if (on === st.panels[id]) return;
+      // (drawn today as the main view, or the live preview beside Code)
+      if (on) {
+        if (id === "preview" && st.viewMode === "code") st.setBeside("preview");
+        else st.setViewMode(id);
+      } else if (st.beside === id) st.setBeside(undefined);
+      else if (st.viewMode === id) st.setViewMode(get().groupViews.left);
+    },
+    setPanelWidth: (width) => {
+      const panelWidth = clampPanelWidth(width);
+      writeSetting(KEYS.panelWidth, panelWidth);
+      set({ panelWidth });
+    },
     stackPlace: { path: [] },
     treeChangedOnly: readSetting(KEYS.treeChangedOnly, true),
     setTreeChangedOnly: (treeChangedOnly) => {
@@ -827,6 +881,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       }
       // the stack's place now has the details open when it was opened
       if (isStackView(mode)) set((s) => ({ stackPlace: { ...s.stackPlace, shown: s.inspectedId ?? s.selectedId } }));
+      syncModel();
     },
     setBeside: (view) => {
       get().leavePluginSpace();
@@ -835,6 +890,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       set({ beside: view });
       // the main view can't be the one beside: it becomes the other one (Code ⇄ live preview)
       if (view && viewMode === view) get().setViewMode(view === "code" ? "preview" : "code");
+      syncModel();
     },
     stackGo: (place) => {
       const { stackPlace: at, stackPast } = get();
@@ -1076,3 +1132,22 @@ useExplorer.subscribe((s, prev) => {
   };
   saveTimer = setTimeout(pendingSave, 300);
 });
+
+/*
+ * What the editor area shows, asked by intent (lib/viewModel.ts): readers use these, never `viewMode`
+ * or `beside` directly, so the model behind them can change in one place.
+ */
+type ShownState = Pick<ExplorerState, "viewMode" | "beside" | "panels" | "groupViews">;
+/** The Code view is on screen (the main view, or beside another). */
+export const codeShown = (s: ShownState) => s.viewMode === "code" || s.beside === "code";
+/** The diagram is on screen. */
+export const diagramShown = (s: ShownState) => s.viewMode === "diagram";
+/** The live preview is on screen (the main view, or beside Code). */
+export const previewShown = (s: ShownState) => s.viewMode === "preview" || s.beside === "preview";
+/** The focused editor's view of its file, when the editor is what's in front. */
+export const focusedFileView = (s: ShownState): FileView | undefined => (isFileView(s.viewMode) ? s.viewMode : undefined);
+/** Puts the Code view on screen, unless it already is. */
+export function showCode() {
+  const st = useExplorer.getState();
+  if (!codeShown(st)) st.setViewMode("code");
+}

@@ -12,7 +12,7 @@ import { keyHint } from "../../lib/keymap.ts";
 import "./scripts.css";
 import { openMenu } from "../menus/menuHost.ts";
 import { openCode } from "../../lib/codeEditor.ts";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, showCode } from "../../store.ts";
 
 /*
  * The Scripts console: the bottom panel's Scripts tab (components/panel/BottomPanel.tsx). The folder's
@@ -222,8 +222,7 @@ export function ScriptsConsole() {
 
 /** A project file in Code, at a line (the folder's package.json, a link in the output). */
 function openInCode(file: string, line: number, col?: number) {
-  const st = useExplorer.getState();
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+  showCode();
   openCode({ file, line, ...(col ? { col } : {}) });
 }
 

@@ -19,7 +19,7 @@ import { folderContents, folderPath, parentFolders } from "../graph/folder.ts";
 import { KIND_META } from "../lib/kinds.tsx";
 import { NodeActionBar } from "./details/NodeActionBar.tsx";
 import { DetailsStrip } from "./DetailsStrip.tsx";
-import { useExplorer, SIDEBAR_WIDTH } from "../store.ts";
+import { useExplorer, SIDEBAR_WIDTH, diagramShown } from "../store.ts";
 import { SidebarTabs } from "./SidebarTabs.tsx";
 import { openLinked } from "./views/follow.ts";
 import { Section } from "./Section.tsx";
@@ -41,7 +41,7 @@ export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?
   const snapshot = useExplorer((s) => s.snapshot);
   const graph = useExplorer((s) => s.graph);
   // the add / center / expand actions are the diagram's: the render stack and tree have none of them
-  const diagram = useExplorer((s) => s.viewMode === "diagram");
+  const diagram = useExplorer((s) => diagramShown(s));
   const { select, addNodes, showParentFolders } = useExplorer.getState();
   const path = folderPath(id);
   const c = useMemo(() => (snapshot ? folderContents(snapshot, path) : undefined), [snapshot, path]);

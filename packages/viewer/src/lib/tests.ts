@@ -1,7 +1,7 @@
 import { type ChangedRunAnswer, isE2eRunner, type TestFileResult, type TestPackage, type TestResult, type TestRunEvent, type TestRunMode, type TestRunSummary, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
-import { useExplorer } from "../store.ts";
+import { useExplorer, codeShown } from "../store.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { debugCommand, followDebugger, sendBreakpoints, setBreakpoint, shortSite, useDebugger } from "./debugger.ts";
 import { saveWatchers, useCodeEditor } from "./codeEditor.ts";
@@ -505,7 +505,7 @@ export function runInContext(mode: "run" | "debug") {
   // in Tests with nothing picked: not the Code file hidden under the workspace (N9)
   if (ex.pluginSpace?.view === "tests") return void ex.notify("Pick a test, a file or a package in Tests first");
   const { active: file, caret } = useCodeEditor.getState();
-  const inCode = !!file && (ex.viewMode === "code" || ex.beside === "code");
+  const inCode = !!file && (codeShown(ex));
   // a test file: the test around the caret (M1), else the file; a source file: its tests.
   // Elsewhere (diagram, render tree, call tree…): the shown element's file (F10, impl review R1)
   const shown = ex.inspectedId ?? ex.selectedId;

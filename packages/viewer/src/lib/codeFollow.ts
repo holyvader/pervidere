@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useExplorer } from "../store.ts";
+import { codeShown as codeOnScreen, useExplorer } from "../store.ts";
 import { useAgent } from "./agent.ts";
 import { closeTab, openCode, useCodeEditor } from "./codeEditor.ts";
 import { isJsonFile, isScriptFile, isStyleFile } from "./codeFiles.ts";
@@ -19,10 +19,7 @@ export const useCodeFollow = create<{ scrollTo?: string }>(() => ({}));
 let followTab: string | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-const codeShown = () => {
-  const st = useExplorer.getState();
-  return st.viewMode === "code" || st.beside === "code";
-};
+const codeShown = () => codeOnScreen(useExplorer.getState());
 
 function go(file: string) {
   timer = undefined;

@@ -24,7 +24,7 @@ import {
   useTests,
 } from "../../lib/tests.ts";
 import { debugRunLine, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
-import { useExplorer } from "../../store.ts";
+import { codeShown, showCode, useExplorer } from "../../store.ts";
 import { rowFor, useCoverage } from "../../lib/coverage.ts";
 import { lensToggleItem } from "../coverage/coverageMenus.tsx";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
@@ -43,8 +43,8 @@ const item = (value: string, label: string, onSelect: () => void, extra: Partial
 /** Opens a project file in Code (the app is the IDE), leaving the Tests workspace. */
 export function openInCode(file: string, line?: number) {
   const st = useExplorer.getState();
-  if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
-  else st.leavePluginSpace();
+  if (codeShown(st)) st.leavePluginSpace();
+  else showCode();
   openCode({ file, line: line ?? 1 });
 }
 

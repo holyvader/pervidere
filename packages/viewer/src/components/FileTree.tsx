@@ -9,7 +9,7 @@ import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState }
 /** The project's root folder, for the menu off the rows. */
 const ROOT: FileTarget = { path: "", folder: true };
 import { plainFileKey, type TreeNode } from "../graph/tree.ts";
-import { isPluginTreeView, relationFilterOf, TREE_WIDTH, useExplorer } from "../store.ts";
+import { isPluginTreeView, relationFilterOf, TREE_WIDTH, useExplorer, diagramShown } from "../store.ts";
 import { sideViewItem } from "../lib/pluginBridge.ts";
 import { usePlugins } from "../lib/plugins.ts";
 import { PluginSidePanel } from "./plugins/PluginView.tsx";
@@ -113,7 +113,7 @@ export function FileTree() {
   }, [filtering]);
 
   // adding (picking rows, dragging them, the panel's routes) is the diagram's: not in the stack or tree
-  const diagramView = useExplorer((s) => s.viewMode === "diagram");
+  const diagramView = useExplorer((s) => diagramShown(s));
   // the call tree as the main view: what has no call tree to show is greyed out (still clickable: it says why)
   const callsView = useExplorer((s) => s.viewMode === "calls");
   const index = useExplorer((s) => s.index);
@@ -146,7 +146,7 @@ export function FileTree() {
       if (st.viewMode === "code") openNodeInCode(id);
       else openInCodeBeside(id);
       // (selected and centred on the diagram only while it's the main view)
-      if (st.viewMode === "diagram" && onDiagram.has(id)) {
+      if (diagramShown(st) && onDiagram.has(id)) {
         st.inspect(undefined);
         st.addNodes([id], { select: id, focus: id });
       } else {

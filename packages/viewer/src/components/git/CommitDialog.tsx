@@ -22,7 +22,7 @@ import {
   useCommitDialog,
 } from "../../lib/commitDialog.ts";
 import { keyHint } from "../../lib/keymap.ts";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, showCode } from "../../store.ts";
 import { diffRowMenu } from "../gitlog/gitLogMenus.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { ChangesCode } from "./ChangesCode.tsx";
@@ -212,8 +212,7 @@ function fileMenuFor(f: GitStatusFile, unticked: ReadonlySet<string>, rootDir: s
     openInCode: rootDir
       ? () => {
           closeCommitDialog();
-          const st = useExplorer.getState();
-          if (st.viewMode !== "code" && st.beside !== "code") st.setViewMode("code");
+          showCode();
           setTabDiff(f.path, true);
           openCode({ file: f.path, line: 1 });
         }

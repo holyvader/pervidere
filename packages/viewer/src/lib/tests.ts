@@ -196,6 +196,11 @@ export function applyEvents(events: readonly TestRunEvent[]) {
     else if (e.type === "coverage") onCoverageSnapshot(e.snapshot);
     else if (e.type === "exit") {
       run = e.run;
+      // results this run made stale (a file it ran whole no longer reports them)
+      if (e.run.pruned?.length) {
+        if (results === s.results) results = { ...results };
+        for (const id of e.run.pruned) delete results[id];
+      }
       runs = [e.run, ...runs.filter((r) => r.id !== e.run.id)];
       calloutFromRun(e.run, s.info?.packages.find((p) => p.dir === e.run.package && !isE2eRunner(p.runner)));
       // Playwright said a browser is missing (F2, AC2.7): the exact command, copied on request, never run

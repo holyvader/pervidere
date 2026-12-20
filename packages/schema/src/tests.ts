@@ -183,6 +183,8 @@ export interface TestRunSummary {
   coverage?: string;
   /** Started by watch mode (a save), not by the user (spec test-watch F4). */
   trigger?: "watch";
+  /** Older results this run made stale (a file it ran whole no longer reports them): dropped from the results. */
+  pruned?: string[];
 }
 /** GET /api/tests/watch's NDJSON lines (watch mode, spec test-watch F1). */
 export type TestsWatchEvent = { type: "watching"; path: string } | { type: "changed"; files: string[] } | { type: "ping" } | { type: "error"; message: string };

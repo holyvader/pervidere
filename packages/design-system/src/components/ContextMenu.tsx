@@ -12,6 +12,8 @@ export type MenuEntry =
       /** Right-aligned hint: a shortcut, a count, "on canvas"… */
       hint?: ReactNode;
       disabled?: boolean;
+      /** A second, smaller line under the label (and its tooltip): e.g. why the item is disabled. */
+      note?: string;
     }
   | { type: "separator" }
   | { type: "label"; label: ReactNode }
@@ -122,11 +124,20 @@ function Entries({ entries }: { entries: MenuEntry[] }) {
             );
           case "item":
             return (
-              <Menu.Item key={e.value} value={e.value} onClick={e.onSelect} disabled={e.disabled}>
+              <Menu.Item key={e.value} value={e.value} onClick={e.onSelect} disabled={e.disabled} title={e.note}>
                 {e.icon}
-                <Box flex="1" minW="0" truncate>
-                  {e.label}
-                </Box>
+                {e.note ? (
+                  <Box flex="1" minW="0">
+                    <Box truncate>{e.label}</Box>
+                    <Text data-menu-note="" fontSize="2xs" color="fg.subtle" whiteSpace="normal" lineHeight="short">
+                      {e.note}
+                    </Text>
+                  </Box>
+                ) : (
+                  <Box flex="1" minW="0" truncate>
+                    {e.label}
+                  </Box>
+                )}
                 {e.hint && <Menu.ItemCommand>{e.hint}</Menu.ItemCommand>}
               </Menu.Item>
             );

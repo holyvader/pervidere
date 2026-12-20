@@ -717,6 +717,8 @@ try {
     const labels = await menu.locator("[role=menuitem]").allInnerTexts();
     const debugOff = (await menu.locator("[role=menuitem]", { hasText: /^Debug/ }).getAttribute("aria-disabled").catch(() => null)) === "true" || (await menu.locator("[role=menuitem][data-disabled]", { hasText: /^Debug/ }).count()) > 0;
     check(has(labels.map((l) => l.split("\n")[0]!.trim()), "Run", "Show setup", "Browsers") && debugOff, `playwright: right-click: Run · Show setup · Browsers ▸, Debug disabled (${labels.join(", ").replace(/\n/g, " ")})`);
+    const debugNote = (await menu.locator("[role=menuitem]", { hasText: /^Debug/ }).locator("[data-menu-note]").innerText().catch(() => "")).trim();
+    check(debugNote.length > 0, `playwright: the disabled Debug says why in the menu (${debugNote})`);
     // Browsers ▸ firefox off (chromium stays): the next run passes --project=chromium only (AC2.6)
     const browsersItem = menu.locator("[role=menuitem]", { hasText: /^Browsers/ }).first();
     await browsersItem.hover();
@@ -735,6 +737,8 @@ try {
     check(cmd.includes("--project=chromium") && !cmd.includes("--project=firefox"), `playwright: Browsers picker limits --project (${cmd.match(/--project=\S+/g)?.join(" ")})`);
     const hint = await T<{ command: string } | undefined>("T.store.getState().run.installHint");
     check(hint?.command === "bunx playwright install chromium", `playwright: [nobrowser] → the install command, nothing installed (${hint?.command})`);
+    const nbStatus = await T<string>("T.store.getState().run.status");
+    check(nbStatus === "failed" && !(await page.getByText(/Run crashed|╔|╚/).count()), `playwright: [nobrowser] ends as the browser-missing state, no crash panel (${nbStatus})`);
     const pwLabels = await shiftF10(pwRow);
     check(has(pwLabels, "Run", "Browsers", "Copy"), `playwright: ⇧F10 on the entry row opens its menu (${pwLabels.join(", ")})`);
     // run one file (cart.spec.ts) from its row

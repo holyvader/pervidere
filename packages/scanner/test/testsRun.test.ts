@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testId } from "@rae/schema/tests";
-import { buildArgv, childEnv, debugEnv, endingOf, type EndingInput, inScope, missingBrowsers, MISSING_PROVIDER, namePattern, nodeNamePattern, nodeScriptArgs, PATTERN_MAX, playwrightGrep, sweepOld, tailer, titlePattern } from "../src/testsRun.ts";
+import { buildArgv, childEnv, debugEnv, endingOf, type EndingInput, inScope, missingBrowsers, MISSING_PROVIDER, namePattern, nodeNamePattern, nodeScriptArgs, PATTERN_MAX, playwrightGrep, staleResults, stderrLine, sweepOld, tailer, titlePattern } from "../src/testsRun.ts";
 import { parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases } from "../src/testsReporters.ts";
 import { inspectorScan, INSPECTOR_ENDING } from "../src/scripts.ts";
 
@@ -109,6 +109,21 @@ describe("how a run ends (A11, AC13)", () => {
     expect(endingOf(e({ exitCode: 1, runner: "jest", resultFileMissing: true }))).toEqual({ status: "crashed" });
     expect(endingOf(e({ exitCode: 1, anyFailed: true }))).toEqual({ status: "failed" });
     expect(endingOf(e({}))).toEqual({ status: "passed" });
+  });
+  test("a missing browser ends as failed with the install hint only, never crashed (tester issue 1)", () => {
+    expect(endingOf(e({ runner: "playwright", exitCode: 1, results: 0, filesWithoutResult: 2, browserMissing: true, lastStderr: "╚═════╝" }))).toEqual({ status: "failed" });
+    expect(endingOf(e({ runner: "playwright", exitCode: 1, anyFailed: true, browserMissing: true }))).toEqual({ status: "failed" });
+  });
+  test("a crash note never holds box-drawing banner text", () => {
+    expect(stderrLine("║     npx playwright install chromium     ║\n╚══════════╝\n")).toBe("npx playwright install chromium");
+    expect(stderrLine("out of memory\n")).toBe("out of memory");
+    expect(stderrLine("╔══╗\n")).toBeUndefined();
+  });
+  test("stale results: older ones of a file this run ran whole and reported on (tester issue 5)", () => {
+    const r = (file: string, t: string, run: string) => ({ id: `${file}::${t}`, file, titles: [t], status: "passed" as const, run, at: 0 });
+    const old = [r("a.test.mjs", "test", "old"), r("a.test.mjs", "ok", "new"), r("b.test.mjs", "x", "old"), r("c.test.mjs", "y", "old")];
+    // a ran whole and reported; b ran whole but reported nothing (file-level failure); c only by one test
+    expect(staleResults(old, "new", { files: new Set(["a.test.mjs", "b.test.mjs", "c.test.mjs"]), nodes: [{ id: "c.test.mjs::z", kind: "test", path: [{ title: "z" }] }] }, new Set(["a.test.mjs", "c.test.mjs"]))).toEqual(["a.test.mjs::test"]);
   });
   test("vitest's missing-provider line", () => {
     expect(MISSING_PROVIDER.exec(" MISSING DEPENDENCY  Cannot find dependency '@vitest/coverage-v8'")?.[1]).toBe("@vitest/coverage-v8");

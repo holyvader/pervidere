@@ -68,11 +68,22 @@ const askFix = (r: Pick<TestResult, "file" | "titles" | "line" | "errors">): Men
 /** The package can run with coverage (vitest without its provider still offers it: the callout says what to install). */
 export const canCoverPackage = (dir: string) => !!useTests.getState().info?.packages.some((p) => p.dir === dir && p.state === "ready" && p.can.coverage);
 
-function runGroup(run: () => void, debug: (() => void) | undefined, failedHere?: () => void, coverage?: () => void): MenuEntry[] {
+/** Why a package can't be debugged (spec F2.9 / F3.4), shown on its disabled Debug; undefined when it can. */
+export function debugWhy(p: Pick<TestPackage, "runner" | "can" | "state" | "debugNote"> | undefined): string | undefined {
+  if (!p || (p.state === "ready" && p.can.debug)) return undefined;
+  return p.debugNote?.why ?? `${p.runner} can't be debugged from here`;
+}
+const debugWhyOf = (file: TestFile) => debugWhy(packageOfFile(useTests.getState().info, file));
+const whyNote = (file: TestFile | undefined): { note?: string } => {
+  const why = file && debugWhyOf(file);
+  return why ? { note: why } : {};
+};
+
+function runGroup(run: () => void, debug: (() => void) | undefined, failedHere?: () => void, coverage?: () => void, why?: string): MenuEntry[] {
   const busy = running();
   return [
     item("run", "Run", run, { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy }),
-    item("debug", "Debug", debug ?? (() => {}), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || !debug }),
+    item("debug", "Debug", debug ?? (() => {}), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || !debug, ...(!debug && why ? { note: why } : {}) }),
     ...(coverage ? [item("coverage", "Run with coverage", coverage, { icon: <IconCoverage size={I} />, disabled: busy })] : []),
     ...(failedHere ? [item("run-failed", "Run failed here", failedHere, { disabled: busy })] : []),
   ];
@@ -148,7 +159,7 @@ export function nodeMenu(file: TestFile, node: TestNode, result?: TestResult): M
       item("open", "Open test", () => openInCode(file.file, node.line), { icon: <IconOpen size={I} /> }),
       ...(sources.length ? [{ type: "submenu" as const, value: "open-source", label: "Open source file", icon: <IconFile size={I} />, entries: sources.map((s) => item(`src:${s}`, s, () => openInCode(s))) }] : []),
     ],
-    runGroup(() => void runNodes([node.id]), canDebugPackage(file.package) ? () => void runNodes([node.id], "debug") : undefined, undefined, canCoverPackage(file.package) ? () => void runNodes([node.id], "coverage") : undefined),
+    runGroup(() => void runNodes([node.id]), canDebugPackage(file.package) ? () => void runNodes([node.id], "debug") : undefined, undefined, canCoverPackage(file.package) ? () => void runNodes([node.id], "coverage") : undefined, debugWhyOf(file)),
     [
       {
         type: "submenu",
@@ -179,7 +190,7 @@ export function fileMenu(file: TestFile): MenuEntry[] {
       item("open", "Open test", () => openInCode(file.file), { icon: <IconOpen size={I} /> }),
       ...(sources.length ? [{ type: "submenu" as const, value: "open-source", label: "Open source file", icon: <IconFile size={I} />, entries: sources.map((s) => item(`src:${s}`, s, () => openInCode(s))) }] : []),
     ],
-    runGroup(() => void runFiles([file.file]), canDebugPackage(file.package) ? () => void runFiles([file.file], "debug") : undefined, failed.length ? () => void runNodes(failed.map((r) => r.id)) : undefined, canCoverPackage(file.package) ? () => void runFiles([file.file], "coverage") : undefined),
+    runGroup(() => void runFiles([file.file]), canDebugPackage(file.package) ? () => void runFiles([file.file], "debug") : undefined, failed.length ? () => void runNodes(failed.map((r) => r.id)) : undefined, canCoverPackage(file.package) ? () => void runFiles([file.file], "coverage") : undefined, debugWhyOf(file)),
     [pathCopySubmenu(file.file), { type: "submenu", value: "show-in", label: "Show in", entries: [item("show-in:code", "Code", () => openInCode(file.file))] }, ...revealEntries(file.file)],
     failed[0] ? [askFix(failed[0])] : [],
   );
@@ -198,7 +209,7 @@ export function packageMenu(p: TestPackage): MenuEntry[] {
   const browsers = p.can.browsers ?? [];
   const on = e2e ? (projectsFor(p) ?? []) : [];
   return groups(
-    runGroup(() => void runAll("run", p.dir, e2e), p.can.debug ? () => void runAll("debug", p.dir) : undefined, e2e ? undefined : () => void runFailed(p.dir), p.can.coverage ? () => void runAll("coverage", p.dir) : undefined),
+    runGroup(() => void runAll("run", p.dir, e2e), p.can.debug ? () => void runAll("debug", p.dir) : undefined, e2e ? undefined : () => void runFailed(p.dir), p.can.coverage ? () => void runAll("coverage", p.dir) : undefined, debugWhy(p)),
     [
       item("setup", "Show setup", () => showSetup(p)),
       // the Browsers picker (F2, AC2.6): Playwright's projects, the choice kept per package
@@ -336,7 +347,7 @@ export function detailMenu(target: { file: TestFile; node?: TestNode; result?: T
   const debug = canDebugPackage(file.package) ? () => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug")) : undefined;
   return groups(
     [item("open", "Open test", () => openInCode(file.file, node?.line), { icon: <IconOpen size={I} /> })],
-    runGroup(run, debug).slice(0, 2),
+    runGroup(run, debug, undefined, undefined, debugWhyOf(file)).slice(0, 2),
     command ? [item("copy-command", "Copy command line", () => copyText(command, "the command line"), { icon: <IconCopy size={I} /> })] : [],
     result?.status === "failed" ? [askFix(result)] : [],
   );
@@ -391,7 +402,7 @@ export function barMenu(file: string, tests: readonly TestFile[], sources: reado
     ],
     [
       item("run", "Run", () => void runFiles(files), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy || pkg === undefined || !canRunPackage(pkg) }),
-      item("debug", "Debug", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || pkg === undefined || !canDebugPackage(pkg) }),
+      item("debug", "Debug", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || pkg === undefined || !canDebugPackage(pkg), ...whyNote(tests[0]) }),
       item("coverage", "Run with coverage", () => void runFiles(files, "coverage"), { icon: <IconCoverage size={I} />, disabled: busy || pkg === undefined || !canCoverPackage(pkg) }),
       item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
       ...watchItems(),
@@ -417,7 +428,7 @@ export function popoverRowMenu(f: TestFile): MenuEntry[] {
   const busy = running();
   return groups(
     [item("open", "Open test", () => openInCode(f.file), { icon: <IconOpen size={I} /> })],
-    [item("run", "Run", () => void runFiles([f.file]), { disabled: busy || !canRunPackage(f.package) }), item("debug", "Debug", () => void runFiles([f.file], "debug"), { disabled: busy || !canDebugPackage(f.package) }), item("show-in-tests", "Show in Tests", () => showTests(fileKey(f.file)))],
+    [item("run", "Run", () => void runFiles([f.file]), { disabled: busy || !canRunPackage(f.package) }), item("debug", "Debug", () => void runFiles([f.file], "debug"), { disabled: busy || !canDebugPackage(f.package), ...whyNote(f) }), item("show-in-tests", "Show in Tests", () => showTests(fileKey(f.file)))],
     [pathCopySubmenu(f.file)],
   );
 }
@@ -428,7 +439,7 @@ export function gutterMenu(file: TestFile, node: TestNode): MenuEntry[] {
   return groups(
     [
       item("run", `Run ${node.title}`, () => void runNodes([node.id]), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy }),
-      item("debug", `Debug ${node.title}`, () => void runNodes([node.id], "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || !canDebugPackage(file.package) }),
+      item("debug", `Debug ${node.title}`, () => void runNodes([node.id], "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || !canDebugPackage(file.package), ...whyNote(file) }),
       item("coverage", "Run with coverage", () => void runNodes([node.id], "coverage"), { icon: <IconCoverage size={I} />, disabled: busy || !canCoverPackage(file.package) }),
     ],
     [item("show-in-tests", "Show in Tests", () => showTests(node.id), { icon: <IconTests size={I} /> })],
@@ -439,7 +450,7 @@ export function gutterMenu(file: TestFile, node: TestNode): MenuEntry[] {
 /** The failure widget under a failing line. */
 export function failureMenu(file: TestFile, r: TestResult): MenuEntry[] {
   return groups(
-    [item("show-in-tests", "Show in Tests", () => showTests(r.id), { icon: <IconTests size={I} /> }), item("debug", "Debug", () => void runNodes([r.id], "debug"), { icon: <IconDebug size={I} />, disabled: running() || !canDebugPackage(file.package) })],
+    [item("show-in-tests", "Show in Tests", () => showTests(r.id), { icon: <IconTests size={I} /> }), item("debug", "Debug", () => void runNodes([r.id], "debug"), { icon: <IconDebug size={I} />, disabled: running() || !canDebugPackage(file.package), ...whyNote(file) })],
     [item("copy-message", "Copy message", () => copyText(r.errors?.[0]?.message ?? "", "the message"), { icon: <IconCopy size={I} /> })],
     [askFix(r)],
   );
@@ -456,7 +467,7 @@ export function elementTestsGroup(filePath: string | undefined): MenuEntry[] {
   const files = tests.map((t) => t.file);
   return [
     item("tests-run", "Run tests", () => void runFiles(files), { icon: <IconPlay size={I} />, hint: keyHint("testRun"), disabled: busy || !canRunPackage(tests[0]!.package) }),
-    item("tests-debug", "Debug tests", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, disabled: busy || !canDebugPackage(tests[0]!.package) }),
+    item("tests-debug", "Debug tests", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, disabled: busy || !canDebugPackage(tests[0]!.package), ...whyNote(tests[0]) }),
     item("tests-show", "Show in Tests", () => showTests(fileKey(files[0]!)), { icon: <IconTests size={I} /> }),
   ];
 }

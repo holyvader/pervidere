@@ -231,12 +231,19 @@ export interface EndingInput {
   bunMatchedNone: boolean;
   anyFailed: boolean;
   lastStderr?: string;
+  /** Playwright said a browser is missing: the run ends with the install hint, never as a crash. */
+  browserMissing?: boolean;
+}
+/** The last stderr line worth showing: box-drawing banner characters dropped, blank lines skipped. */
+export function stderrLine(text: string): string | undefined {
+  return text.split("\n").map((l) => l.replace(/[\u2500-\u257F]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean).at(-1);
 }
 /** How a run ended, by the rules of A11, in order. */
 export function endingOf(i: EndingInput): { status: TestRunSummary["status"]; note?: string } {
   if (i.stopped) return { status: "stopped" };
   if (i.provider) return { status: "failed", note: `${i.provider} isn't installed` };
   if (i.results === 0 && !i.anyFailed && ((i.exitCode === 0 && i.runner !== "bun") || (i.runner === "bun" && i.bunMatchedNone))) return { status: "passed", note: "No test matched: refresh the tests" };
+  if (i.browserMissing) return { status: "failed" };
   if (i.exitCode !== 0 && (i.filesWithoutResult > 0 || i.resultFileMissing)) return { status: "crashed", ...(i.lastStderr ? { note: i.lastStderr.slice(0, 500) } : {}) };
   if (i.anyFailed) return { status: "failed" };
   return { status: "passed" };
@@ -320,6 +327,15 @@ export function inScope(g: ScopeGuard, file: string, titles: readonly string[]):
   // a file with no selected node runs whole (Run failed: a file that failed as a whole)
   if (!mine.length) return true;
   return mine.some((n) => n.id === id || pathMatches(n.path, titles, n.kind === "suite"));
+}
+
+/**
+ * Results an ended run made stale (tester issue 5): older results of a file the run ran whole (no
+ * selected test in it) and stored results for, which this run didn't report again.
+ */
+export function staleResults(results: Iterable<Pick<TestResult, "id" | "file" | "run">>, runId: string, guard: ScopeGuard, reported: ReadonlySet<string>): string[] {
+  const whole = (f: string) => guard.files.has(f) && reported.has(f) && !guard.nodes?.some((n) => n.id.startsWith(`${f}::`));
+  return [...results].filter((r) => r.run !== runId && whole(r.file)).map((r) => r.id);
 }
 
 export interface StartInput {
@@ -616,7 +632,7 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     // bun's own line only (N17), not a test's printout mentioning it
     if (i.pkg.runner === "bun" && /^\s*(?:error: .*matched 0 tests\b|No tests found!?\s*$)/im.test(text)) bunNone = true;
     if (stream === "stderr") {
-      const last = text.split("\n").map((l) => l.trim()).filter(Boolean).at(-1);
+      const last = stderrLine(text);
       if (last) lastStderr = last;
     }
     emit(run, { type: "out", seq: next(), text, stream });
@@ -673,9 +689,14 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     }
     for (const ws of summary.inspectors ?? []) inspectorHooks()?.remove(ws);
     const filesWithoutResult = i.files.filter((f) => !run.seenFiles.has(f) && !fileCases.has(f)).length;
-    const ending = spawnError ? { status: "crashed" as const, note: spawnError } : run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, lastStderr });
+    const ending = spawnError ? { status: "crashed" as const, note: spawnError } : run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, lastStderr, browserMissing: !!summary.installHint });
     const finish = (extraNote?: string) => {
       summary.status = ending.status;
+      if (ending.status === "passed" || ending.status === "failed") {
+        const stale = staleResults(results.values(), summary.id, run.guard, run.seenFiles);
+        for (const id of stale) results.delete(id);
+        if (stale.length) summary.pruned = stale;
+      }
       const notes = [ending.note, extraNote].filter(Boolean).join(" · ");
       if (notes) summary.note = summary.note ? `${summary.note} · ${notes}` : notes;
       summary.exitCode = code;

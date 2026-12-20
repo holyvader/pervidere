@@ -231,7 +231,9 @@ describe("node --test and Playwright through their fakes (F0, F1, F2)", () => {
     const n = await run({ package: "packages/pw", e2e: true, files: ["packages/pw/e2e/setup.spec.ts"] });
     const ns = await until((n.body as { id: string }).id);
     expect(ns.installHint).toEqual({ command: "bunx playwright install chromium", why: "Browsers aren't installed for chromium" });
-    expect(ns.status).toBe("crashed");
+    // tester issue 1: the browser-missing state only, never a crash panel with the banner
+    expect(ns.status).toBe("failed");
+    expect(ns.note ?? "").not.toMatch(/[\u2500-\u257F]|crash/i);
   });
 });
 

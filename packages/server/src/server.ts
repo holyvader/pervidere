@@ -36,6 +36,7 @@ import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-hist
 import { libraryRequest } from "@rae/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@rae/scanner/tests";
+import { testsWatchStream } from "@rae/scanner/tests-watch";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
 import { webUrl } from "@rae/schema/plugins";
 
@@ -716,6 +717,35 @@ async function api(req: Request, url: URL): Promise<Response> {
   // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the Vite plugin
   if (path === "/api/tests" || path.startsWith("/api/tests/")) {
     const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d), dataDir: dirname(snapshotsDir) };
+    if (path === "/api/tests/watch") {
+      // watch mode's change stream (spec test-watch F1): the same gates and lines as the Vite plugin
+      const enc = new TextEncoder();
+      const early: Uint8Array[] = [];
+      let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+      let w: ReturnType<typeof testsWatchStream> | undefined;
+      const send = (e: object) => {
+        const bytes = enc.encode(JSON.stringify(e) + "\n");
+        if (!controller) return void early.push(bytes);
+        try {
+          controller.enqueue(bytes);
+        } catch {
+          if (w && !("status" in w)) w.stop();
+        }
+      };
+      w = testsWatchStream(req.method, url.searchParams, ctx.knownRoot, send);
+      if ("status" in w) return json(w.body, w.status);
+      const started = w;
+      const stream = new ReadableStream<Uint8Array>({
+        start(c) {
+          controller = c;
+          for (const b of early.splice(0)) c.enqueue(b);
+          if (started.ended) c.close();
+        },
+        cancel: started.stop,
+      });
+      req.signal.addEventListener("abort", started.stop);
+      return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+    }
     if (path === "/api/tests/events") {
       if (req.method !== "GET") return json({ error: "GET only" }, 405);
       const at = testsEvents(url.searchParams, ctx);

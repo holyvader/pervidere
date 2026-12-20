@@ -6,9 +6,10 @@ import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, 
 import { rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
-import { alsoChangedMenu, unlinkedMenu, bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
+import { watchChipMenu, alsoChangedMenu, unlinkedMenu, bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
 import "./tests.css";
 import { StatusIcon } from "./StatusIcon.tsx";
+import { WatchLine, WatchToggle } from "./WatchToggle.tsx";
 
 /** Text that changes at most once a second while `busy` (the live region's calm budget, D9). */
 function useCalm(text: string, busy: boolean): string {
@@ -136,6 +137,11 @@ export function TestsSidePanel() {
         <ActionIconButton label="Stop" icon={<IconStop />} size="2xs" color={busy ? "tests.failed.fg" : "fg.subtle"} disabled={c.run?.status !== "running"} onClick={() => void stopTests()} />
         <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="2xs" color="fg.subtle" onClick={collapseAll} />
+      </div>
+      {/* watch mode (spec test-watch F3): the toggle, its ▾ and the state line next to it; the row's menu is the chip's */}
+      <div className="rae-tests__watchrow" onContextMenu={(e) => openMenu(e, watchChipMenu, "Watch")}>
+        <WatchToggle />
+        <WatchLine />
       </div>
       <div className="rae-tests__filter" onContextMenu={(e) => !(e.target as HTMLElement).closest("input, button") && openMenu(e, treeAreaMenu)}>
         <SearchInput size="xs" placeholder="Filter tests and files" value={filter.text} onValueChange={(text) => setTestsFilter({ ...filter, text })} aria-label="Filter tests and files" />

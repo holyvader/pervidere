@@ -7,7 +7,7 @@
  * It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -31,7 +31,7 @@ git("commit", "-qm", "init");
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_TESTS: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_TESTS: "1", RAE_TESTS_WATCH_QUIET_MS: "50", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 server.stdout!.on("data", (d) => (serverLog += d));
 server.stderr!.on("data", (d) => (serverLog += d));
@@ -560,6 +560,135 @@ try {
       await page.keyboard.press("Escape");
     }
     await page.evaluate((info) => (window as any).__raeTests.store.setState({ info }), savedInfo);
+  }
+
+  // ── Watch mode (spec test-watch F0–F4): real clicks, keys and saves on disk ─────────────────────
+  {
+    const W = "packages/watch/src";
+    const save = (f: string) => appendFileSync(join(proj, f), `\n// ${Date.now()}\n`);
+    const runId = () => T<string | undefined>("T.store.getState().run?.id");
+    /** A new watch run after `prev` (its id), or null when none started in `ms`. */
+    const nextWatchRun = (prev: string | undefined, ms = 10000) => waitT(`T.store.getState().run && T.store.getState().run.id !== ${JSON.stringify(prev)} && T.store.getState().run.trigger === "watch"`, ms).then(() => T<any>("T.store.getState().run"), () => null);
+    const settle = () => waitT('T.store.getState().run?.status !== "running" && !T.store.getState().starting && ["idle", "paused"].includes(T.store.getState().watch.state)', 20000);
+    const enterTests = async () => {
+      if (!(await T<boolean>('E.getState().pluginSpace?.view === "tests"'))) {
+        await rail.click();
+        await waitT('E.getState().pluginSpace?.view === "tests"');
+      }
+    };
+    await enterTests();
+    // 3.1 the toolbar's toggle; aria-pressed follows
+    const watchBtn = page.locator("[data-act=watch]");
+    check((await watchBtn.getAttribute("aria-pressed")) === "false" && (await watchBtn.isEnabled()), "Watch: off at first, enabled (a package can run)");
+    await watchBtn.click();
+    await waitT("T.store.getState().watch.on");
+    check((await watchBtn.getAttribute("aria-pressed")) === "true", "Watch: the toggle is pressed");
+    check((await page.locator(".rae-tests__watchline").innerText()).startsWith("Watching"), "Watch: the state line says Watching");
+    check(await watchBtn.evaluate((e) => { const r = e.getBoundingClientRect(); const p = e.closest(".rae-tests__watchrow")!.getBoundingClientRect(); return r.right <= p.right + 0.5 && r.width > 0; }), "Watch: the chip fits in its row (not cut off)");
+    await shot("06-watch-on");
+    await page.waitForTimeout(600); // the stream's per-folder watchers in place
+    // 2.2 a save of the source: one run of its linked test, labelled Watch
+    let prev = await runId();
+    save(`${W}/watch-me.ts`);
+    const first = await nextWatchRun(prev);
+    check(!!first && JSON.stringify(first.files) === JSON.stringify([`${W}/watch-me.test.ts`]) && first.label.startsWith("Watch · "), `Watch: saving watch-me.ts runs watch-me.test.ts, labelled Watch (${first?.label}, ${first?.files})`);
+    // 2.3 two saves during that [slow:1500] run: it ends stopped, a new watch run follows
+    await page.waitForTimeout(150);
+    save(`${W}/watch-me.ts`);
+    await page.waitForTimeout(250);
+    save(`${W}/watch-me.test.ts`);
+    const second = await nextWatchRun(first?.id);
+    check(!!second, "Watch: a save during a watch run starts a new run");
+    check((await T<string | undefined>(`T.store.getState().runs.find((r) => r.id === ${JSON.stringify(first?.id)})?.status`)) === "stopped", "Watch: the first watch run ended stopped (cancel-and-restart)");
+    await settle();
+    // 2.6 a source with no linked test: no run (no 4xx either), a note
+    prev = await runId();
+    save(`${W}/unwatched.ts`);
+    await page.waitForTimeout(900);
+    check((await runId()) === prev, "Watch: unwatched.ts (no linked test) runs nothing");
+    check((await page.locator(".rae-tests__watchline").innerText()).includes("No linked tests for unwatched.ts"), "Watch: the line says no linked tests");
+    // 2.7 With coverage (the chevron's menu): a coverage run, its snapshot stored
+    await page.locator("[data-act=watch-more]").click();
+    await menu.waitFor({ timeout: 4000 });
+    await menu.getByRole("menuitem", { name: /^With coverage/ }).click();
+    await waitT("T.store.getState().watch.coverage");
+    prev = await runId();
+    save(`${W}/watch-me.ts`);
+    const cov = await nextWatchRun(prev);
+    check(cov?.mode === "coverage", `Watch with coverage: the run's mode is coverage (${cov?.mode})`);
+    await settle();
+    check(!!(await T<string | undefined>("T.store.getState().run?.coverage")), "Watch with coverage: a coverage snapshot is stored");
+    check((await watchBtn.innerText()).includes("coverage"), "Watch with coverage: the chip says so");
+    await page.locator("[data-act=watch-more]").click();
+    await menu.waitFor({ timeout: 4000 });
+    await menu.getByRole("menuitem", { name: /^With coverage/ }).click();
+    await waitT("!T.store.getState().watch.coverage");
+    // 3.4 right-click / ⇧F10: the chip, the status item, the test bar
+    await watchBtn.click({ button: "right" });
+    const chipLabels = await menuLabels();
+    check(has(chipLabels, "Show in Tests", "Turn watch off", "With coverage", "Stop watching", "Copy"), `Watch chip menu (${chipLabels.join(" · ")})`);
+    check(has(await shiftF10(watchBtn), "Turn watch off", "Stop watching"), "Watch chip: ⇧F10 opens its menu");
+    const statusItem = page.locator(".rae-status__tests:not(.rae-covstatus)").first();
+    check((await statusItem.innerText()).includes("Watching"), "status item: eye + Watching");
+    await statusItem.click({ button: "right" });
+    const stLabels = await menuLabels();
+    check(has(stLabels, "Show in Tests", "Run all", "Stop", "Watch", "Watch with coverage", "Copy status"), `status item menu (${stLabels.join(" · ")})`);
+    check(has(await shiftF10(statusItem), "Watch", "Watch with coverage"), "status item: ⇧F10 opens its menu");
+    await page.locator(".rae-tests__summary").click({ button: "right" });
+    check(has(await menuLabels(), "Run all", "Stop", "Watch", "Watch with coverage"), "the tree area's menu lists the Watch entries");
+    await rail.click();
+    await waitT("!E.getState().pluginSpace");
+    await page.keyboard.press("Control+1");
+    await waitT('E.getState().viewMode === "code"');
+    await openFromTree(`${W}/watch-me.ts`);
+    const wbar = page.getByRole("toolbar", { name: "Tests for watch-me.ts" });
+    const wbarOk = await wbar.waitFor({ timeout: 8000 }).then(() => true, () => false);
+    check(wbarOk && (await wbar.locator("[data-act=bar-watch]").getAttribute("aria-pressed")) === "true", "3.2 the test bar's eye shows the same state (pressed)");
+    if (wbarOk) {
+      await wbar.click({ button: "right", position: { x: 5, y: 10 } });
+      const barLabels = await menuLabels();
+      const at = (l: string) => barLabels.indexOf(l);
+      check(has(barLabels, "Run", "Debug", "Run with coverage", "Watch", "Watch with coverage") && at("Run") < at("Watch") && at("Watch") < at("Watch with coverage") && at("Watch with coverage") < at("Copy"), `test bar menu: Watch entries after Run · Debug · Coverage, before Copy (${barLabels.join(" · ")})`);
+      check(has(await shiftF10(wbar), "Watch", "Watch with coverage"), "test bar: ⇧F10 opens its menu with the Watch entries");
+    }
+    // 2.5 a debug run holds watch: saves are dropped and counted, nothing runs after it
+    await enterTests();
+    await row(`file:${cartFile}`).click({ button: "right" });
+    await menu.waitFor({ timeout: 4000 });
+    await menu.getByRole("menuitem", { name: /^Debug/ }).click();
+    await waitT('T.store.getState().run?.mode === "debug" && T.store.getState().run?.status === "running"', 10000);
+    const dbg = await runId();
+    save(`${W}/watch-me.ts`);
+    await waitT("T.store.getState().watch.skipped > 0", 5000).catch(() => {});
+    check((await T<string>("T.store.getState().watch.paused")) === "debug" && (await T<number>("T.store.getState().watch.skipped")) > 0, "Watch during a debug run: paused, the change counted as skipped");
+    check((await statusItem.innerText()).includes("Watch paused (debug)"), "status item: Watch paused (debug)");
+    check((await page.locator(".rae-tests__watchline").innerText()).includes("skipped"), "the state line counts the skipped changes");
+    await page.getByRole("button", { name: "Stop", exact: true }).first().click();
+    await waitT(`T.store.getState().run?.id === ${JSON.stringify(dbg)} && T.store.getState().run.status !== "running"`, 15000);
+    await page.waitForTimeout(800);
+    check((await runId()) === dbg, "after the debug run: no watch run for the dropped change");
+    save(`${W}/watch-me.ts`);
+    check(!!(await nextWatchRun(dbg)), "after the debug run: the next save runs again");
+    await settle();
+    // 3.3 + 2.8 the palette toggles; a reload keeps watch on for this project
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeTests, null, { timeout: 30000 });
+    check(await waitT("T.store.getState().watch.on && T.store.getState().watch.ready", 10000).then(() => true, () => false), "a reload: watch is still on for this project");
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+p" : "Control+Shift+p");
+    const qo = page.locator(".rae-quickopen input");
+    await qo.waitFor({ timeout: 5000 });
+    await qo.fill(">Toggle watch");
+    await page.waitForTimeout(250);
+    const items = await page.locator(".rae-quickopen .rae-codev__palette-item").allInnerTexts();
+    check(items.some((t) => t.includes("Tests: Toggle watch")) && items.some((t) => t.includes("Tests: Toggle watch with coverage")), `palette: Tests: Toggle watch / with coverage (${items.length} items)`);
+    await page.locator(".rae-quickopen .rae-codev__palette-item", { hasText: /Tests: Toggle watch(?! with)/ }).first().click();
+    check(await waitT("!T.store.getState().watch.on", 4000).then(() => true, () => false), "palette: Tests: Toggle watch turns it off");
+    // 8 off: a save runs nothing
+    prev = await runId();
+    save(`${W}/watch-me.ts`);
+    await page.waitForTimeout(900);
+    check((await runId()) === prev, "watch off: a save runs nothing");
+    await shot("06-watch");
   }
 
   // the element menu's Tests group (a source element whose file has tests)

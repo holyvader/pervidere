@@ -250,6 +250,8 @@ export interface StartInput {
   /** Fake only. */
   plan?: Omit<FakePlan, "files">;
   note?: string;
+  /** Started by watch mode (spec test-watch F4). */
+  trigger?: "watch";
   /** A coverage run: keeps the run folder's report as a snapshot (F11) once the run ended with results. */
   keepCoverage?: (coverageDir: string, summary: TestRunSummary) => Promise<{ snapshot?: CoverageSnapshotInfo; note?: string }>;
 }
@@ -420,6 +422,7 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     exitCode: null,
     command: [argv.exe, ...argv.args].map(quote).join(" "),
     ...(i.note || debug?.note ? { note: [i.note, debug?.note].filter(Boolean).join(" · ") } : {}),
+    ...(i.trigger ? { trigger: i.trigger } : {}),
   };
   const run: Run = { summary, dir: runDir, guard: i.guard, events: [], outSize: 0, seq: 0, listeners: new Set(), seenFiles: new Set(), stored: 0, anyFailed: false };
   shared.runs.set(summary.id, run);

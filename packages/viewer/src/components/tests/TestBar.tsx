@@ -1,8 +1,9 @@
 import { Popover } from "@rae/design-system";
-import { IconCoverage, IconDebug, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
+import { IconCoverage, IconDebug, IconPlay, IconStop, IconTests, IconWatch } from "@rae/design-system/icons";
 import type { TestFile } from "@rae/schema/tests";
 import { useRef, useState } from "react";
-import { canDebugPackage, canRunPackage, fileKey, installRunner, runFiles, showTests, stopTests, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
+import { canDebugPackage, canRunPackage, fileKey, installRunner, runFiles, showTests, stopTests, toggleWatch, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
+import { watchLine, watchWhy } from "../../lib/testsWatch.ts";
 import { barMatch, barStatus, packageOfFile, testCount } from "../../lib/testsView.ts";
 import { pctText } from "@rae/schema/coverage";
 import { rowFor, setCoverageMode, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
@@ -23,6 +24,7 @@ export function TestBar({ file }: { file: string }) {
   const c = useRunCtx();
   const now = useNow();
   const paused = usePausedSite();
+  const watch = useTests((s) => s.watch);
   const [listOpen, setListOpen] = useState(false);
   const listRef = useRef<HTMLButtonElement>(null);
   const m = barMatch(info, file);
@@ -133,6 +135,19 @@ export function TestBar({ file }: { file: string }) {
           </button>
         </>
       )}
+      {/* watch mode (spec test-watch F3): project-wide, the same state as the Tests toolbar; no default key */}
+      <button
+        type="button"
+        className="rae-testbar__btn"
+        data-act="bar-watch"
+        aria-pressed={watch.on}
+        aria-label="Watch"
+        disabled={!watch.on && !!watchWhy(watch.ready, !!info)}
+        title={watchWhy(watch.ready, !!info) ?? (watch.on ? `${watchLine(watch)}. Click to stop watching` : "Watch: run the tests of each file you save")}
+        onClick={() => toggleWatch()}
+      >
+        <IconWatch size={12} />
+      </button>
       <button type="button" className="rae-testbar__link rae-testbar__show" onClick={() => showTests(fileKey(files[0]!))} title="Show in Tests">
         Show in Tests
       </button>

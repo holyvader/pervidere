@@ -196,3 +196,22 @@
 .rae-tests__changed { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 6px; font-size: 12px; color: var(--chakra-colors-fg-muted); }
 .rae-tests__changed-row:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
 .rae-tests__changed code { font-family: var(--chakra-fonts-mono); }
+/* Watch mode (spec test-watch F3): the toolbar chip, its state line, the test bar's eye, the status prefix.
+   Tints reuse the run-status tokens (running = on, skipped = paused, failed = disconnected): no new colour. */
+.rae-tests__watch { display: inline-flex; align-items: center; }
+.rae-tests__watch .rae-tests__watch-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.rae-tests__watch .rae-tests__watch-more { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 0 4px; }
+.rae-tests__watch-btn[aria-pressed="true"] { color: var(--chakra-colors-tests-running-fg); background: var(--chakra-colors-tests-running-subtle); border-color: var(--chakra-colors-tests-running-solid); }
+.rae-tests__watch[data-state="paused"] .rae-tests__watch-btn,
+.rae-tests__watch[data-state="debug"] .rae-tests__watch-btn,
+.rae-tests__watch[data-state="loop"] .rae-tests__watch-btn { color: var(--chakra-colors-tests-skipped-fg); background: var(--chakra-colors-tests-skipped-subtle); border-color: var(--chakra-colors-tests-skipped-solid); }
+.rae-tests__watch[data-state="error"] .rae-tests__watch-btn { color: var(--chakra-colors-tests-failed-fg); border-color: var(--chakra-colors-tests-failed-solid); }
+.rae-tests__watchrow { display: flex; align-items: center; gap: 8px; padding: 0 8px 4px; min-width: 0; }
+.rae-tests__watchline { font-size: 11.5px; color: var(--chakra-colors-tests-running-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rae-tests__watchline[data-state="debug"], .rae-tests__watchline[data-state="loop"] { color: var(--chakra-colors-tests-skipped-fg); }
+.rae-tests__watchline[data-state="error"] { color: var(--chakra-colors-tests-failed-fg); }
+.rae-tests__watchline:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.rae-testbar__btn[data-act="bar-watch"][aria-pressed="true"] { color: var(--chakra-colors-tests-running-fg); background: var(--chakra-colors-tests-running-subtle); }
+.rae-status__tests [data-watch] { color: var(--chakra-colors-tests-running-fg); display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; }
+.rae-status__tests [data-watch="paused"] { color: var(--chakra-colors-tests-skipped-fg); }
+.rae-status__tests [data-watch="error"] { color: var(--chakra-colors-tests-failed-fg); }

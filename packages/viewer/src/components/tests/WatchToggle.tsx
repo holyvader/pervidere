@@ -1,0 +1,39 @@
+import { IconChevronDown, IconWatch } from "@rae/design-system/icons";
+import { toggleWatch, useTests } from "../../lib/tests.ts";
+import { watchLine, watchWhy } from "../../lib/testsWatch.ts";
+import { openMenu, openMenuBelow } from "../menus/menuHost.ts";
+import { watchChipMenu } from "./testsMenu.tsx";
+import "./tests.css";
+
+/**
+ * The Tests toolbar's Watch chip (spec test-watch F3): the toggle (`aria-pressed`), its ▾ (With
+ * coverage, Retry, Stop watching, Copy) and the state line ("Watching · 3 files changed · queued").
+ * Right-click / ⇧F10 on either: the chip's menu.
+ */
+export function WatchToggle() {
+  const w = useTests((s) => s.watch);
+  const loaded = useTests((s) => !!s.info);
+  const why = watchWhy(w.ready, loaded);
+  const menu = (e: React.MouseEvent) => openMenu(e, watchChipMenu, "Watch");
+  return (
+    <span className="rae-tests__watch" data-on={w.on || undefined} data-state={w.on ? (w.paused ?? w.state) : undefined}>
+      <button type="button" className="rae-tests__btn rae-tests__watch-btn" data-act="watch" data-menu="" aria-pressed={w.on} disabled={!!why && !w.on} title={why ?? (w.on ? "Watch is on: saved tests and the tests of saved files run again. Click to stop" : "Watch: run the tests of each file you save")} onClick={() => toggleWatch()} onContextMenu={menu}>
+        <IconWatch size={13} /> Watch{w.on && w.coverage ? " + coverage" : ""}
+      </button>
+      <button type="button" className="rae-tests__btn rae-tests__watch-more" data-act="watch-more" data-menu="" aria-label="Watch options" aria-haspopup="menu" title="Watch options" onClick={(e) => openMenuBelow(e.currentTarget, watchChipMenu(), "Watch")} onContextMenu={menu}>
+        <IconChevronDown size={12} />
+      </button>
+    </span>
+  );
+}
+
+/** The state line next to the chip (polite live region; empty when watch is off). */
+export function WatchLine() {
+  const w = useTests((s) => s.watch);
+  const line = watchLine(w);
+  return (
+    <span className="rae-tests__watchline" aria-live="polite" data-state={w.on ? (w.paused ?? w.state) : undefined} data-menu={line ? "" : undefined} tabIndex={line ? -1 : undefined} onContextMenu={(e) => openMenu(e, watchChipMenu, "Watch")} title={line || undefined}>
+      {line}
+    </span>
+  );
+}

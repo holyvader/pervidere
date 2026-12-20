@@ -2,7 +2,7 @@ import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
 import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
 import { runChangedTests } from "./testsChanged.ts";
-import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, useTests } from "./tests.ts";
+import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggleWatch, toggleWatchCoverage, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
@@ -58,6 +58,13 @@ export function testsCommands(): Command[] {
     { id: "tests.runFile", label: "Tests: Run tests for this file", keys: keyHint("testRun"), run: () => runInContext("run") },
     { id: "tests.debugFile", label: "Tests: Debug tests for this file", keys: keyHint("testDebug"), run: () => runInContext("debug") },
     { id: "tests.refresh", label: "Tests: Refresh tests", run: () => void loadTests(true) },
+    // watch mode (spec test-watch F3): no default key (keys are scarce), so no keyHint
+    ...(st.watch.ready || st.watch.on
+      ? [
+          { id: "tests.toggleWatch", label: "Tests: Toggle watch", detail: st.watch.on ? "on" : "off", run: () => toggleWatch() },
+          { id: "tests.toggleWatchCoverage", label: "Tests: Toggle watch with coverage", detail: st.watch.on && st.watch.coverage ? "on" : "off", run: () => (st.watch.on && st.watch.coverage ? toggleWatchCoverage(false) : (toggleWatchCoverage(true), st.watch.on || toggleWatch(true))) },
+        ]
+      : []),
   ];
 }
 

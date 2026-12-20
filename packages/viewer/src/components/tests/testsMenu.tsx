@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCopy, IconCoverage, IconDebug, IconFile, IconOpen, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
+import { IconAgent, IconCheck, IconCopy, IconCoverage, IconDebug, IconFile, IconOpen, IconPlay, IconRescan, IconStop, IconTests, IconWatch } from "@rae/design-system/icons";
 import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult, TestRunSummary } from "@rae/schema/tests";
 import { codeGroupBeside, inCodeBeside, openCode } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -10,6 +10,8 @@ import {
   fileKey,
   installRunner,
   loadTests,
+  resumeWatch,
+  retryWatch,
   pkgRowKey,
   runAll,
   runFailed,
@@ -21,8 +23,11 @@ import {
   showTests,
   stopTests,
   type TestsTab,
+  toggleWatch,
+  toggleWatchCoverage,
   useTests,
 } from "../../lib/tests.ts";
+import { watchLine } from "../../lib/testsWatch.ts";
 import { debugRunLine, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
 import { showCode, showEditor, useExplorer } from "../../store.ts";
 import { rowFor, useCoverage } from "../../lib/coverage.ts";
@@ -69,6 +74,67 @@ function runGroup(run: () => void, debug: (() => void) | undefined, failedHere?:
     ...(coverage ? [item("coverage", "Run with coverage", coverage, { icon: <IconCoverage size={I} />, disabled: busy })] : []),
     ...(failedHere ? [item("run-failed", "Run failed here", failedHere, { disabled: busy })] : []),
   ];
+}
+
+/**
+ * Watch mode's two entries (spec test-watch F3), in a place's own-actions group after Run · Debug ·
+ * Coverage: "Watch" and "Watch with coverage", ✓ when on; off with the reason when nothing can run.
+ */
+export function watchItems(): MenuEntry[] {
+  const w = useTests.getState().watch;
+  const disabled = !w.ready;
+  const check = (on: boolean) => (on ? <IconCheck size={I} /> : <IconWatch size={I} />);
+  return [
+    item("watch", "Watch", () => toggleWatch(), { icon: check(w.on), hint: w.on ? "On" : disabled ? "Install the runner first" : undefined, disabled }),
+    item("watch-coverage", "Watch with coverage", () => (w.on && w.coverage ? toggleWatchCoverage(false) : (toggleWatchCoverage(true), w.on || toggleWatch(true))), { icon: check(w.on && w.coverage), hint: w.on && w.coverage ? "On" : undefined, disabled }),
+  ];
+}
+
+/** The toolbar's Watch chip and its ▾ (F3): Toggle watch · With coverage · Retry / Resume · Stop watching │ Copy ▸ last changed files. */
+export function watchChipMenu(): MenuEntry[] {
+  const w = useTests.getState().watch;
+  const last = w.last ?? [];
+  return groups(
+    [item("show-tests", "Show in Tests", () => showTests(), { icon: <IconTests size={I} /> })],
+    [
+      item("toggle-watch", w.on ? "Turn watch off" : "Turn watch on", () => toggleWatch(), { icon: <IconWatch size={I} />, disabled: !w.ready && !w.on }),
+      item("watch-coverage", "With coverage", () => toggleWatchCoverage(), { icon: w.coverage ? <IconCheck size={I} /> : <IconCoverage size={I} />, hint: w.coverage ? "On" : undefined, disabled: !w.ready }),
+      ...(w.on && w.state === "error" ? [item("retry-watch", "Retry", () => retryWatch(), { icon: <IconRescan size={I} /> })] : []),
+      ...(w.on && w.paused === "loop" ? [item("resume-watch", "Resume watching", () => resumeWatch())] : []),
+      item("stop-watch", "Stop watching", () => toggleWatch(false), { icon: <IconStop size={I} />, disabled: !w.on }),
+    ],
+    [
+      {
+        type: "submenu",
+        value: "copy",
+        label: "Copy",
+        icon: <IconCopy size={I} />,
+        disabled: !last.length && !w.on,
+        entries: [
+          item("copy-last", "Last changed files", () => copyText(last.join("\n"), "the changed files"), { disabled: !last.length }),
+          item("copy-state", "Watch state", () => copyText(watchLine(w), "the watch state"), { disabled: !w.on }),
+        ],
+      },
+    ],
+  );
+}
+
+/** The status bar's Tests item (F3): Show in Tests │ Run all · Stop · Watch · Watch with coverage │ Copy. */
+export function statusItemMenu(): MenuEntry[] {
+  const st = useTests.getState();
+  const busy = running();
+  const run = st.run;
+  const line = [run ? (run.status === "running" ? `Tests running: ${run.label}` : `${run.counts.passed} passed, ${run.counts.failed} failed`) : "", watchLine(st.watch)].filter(Boolean).join(" · ");
+  return groups(
+    [item("show-tests", "Show in Tests", () => showTests(), { icon: <IconTests size={I} /> })],
+    [
+      item("run-all", "Run all", () => void runAll(), { icon: <IconPlay size={I} />, disabled: busy || !st.info?.packages.some((p) => p.state === "ready" && p.can.run) }),
+      item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
+      ...watchItems(),
+      ...(st.watch.on && st.watch.state === "error" ? [item("retry-watch", "Retry watch", () => retryWatch(), { icon: <IconRescan size={I} /> })] : []),
+    ],
+    [item("copy", "Copy status", () => copyText(line, "the status"), { icon: <IconCopy size={I} />, disabled: !line })],
+  );
 }
 
 /** A test / suite row (or a gutter marker's node). */
@@ -150,6 +216,7 @@ export function treeAreaMenu(place: MenuEntry[] = []): MenuEntry[] {
       item("run-failed", "Run failed", () => void runFailed(), { disabled: busy || !anyFailed }),
       item("run-coverage", "Run all with coverage", () => void runAll("coverage"), { icon: <IconCoverage size={I} />, disabled: busy || !coverDefault() }),
       item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
+      ...watchItems(),
     ],
     [item("refresh", "Refresh", () => void loadTests(true)), item("collapse", "Collapse all", collapseAll)],
     firstPkg ? [item("setup", "Show setup", () => showSetup(firstPkg))] : [],
@@ -316,6 +383,7 @@ export function barMenu(file: string, tests: readonly TestFile[], sources: reado
       item("debug", "Debug", () => void runFiles(files, "debug"), { icon: <IconDebug size={I} />, hint: keyHint("testDebug"), disabled: busy || pkg === undefined || !canDebugPackage(pkg) }),
       item("coverage", "Run with coverage", () => void runFiles(files, "coverage"), { icon: <IconCoverage size={I} />, disabled: busy || pkg === undefined || !canCoverPackage(pkg) }),
       item("stop", "Stop", () => void stopTests(), { icon: <IconStop size={I} />, disabled: !busy }),
+      ...watchItems(),
       ...(tests[0] && packageOfFile(useTests.getState().info, tests[0])?.state === "notInstalled" ? [item("install", "Install", () => installRunner(), { disabled: busy })] : []),
     ],
     [

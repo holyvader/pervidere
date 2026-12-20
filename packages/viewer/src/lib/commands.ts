@@ -7,7 +7,7 @@ import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts"
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
 import { toggleClaude, useAgent } from "./agent.ts";
-import { reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
+import { openCodeToSide, reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
 import { isMac, keyHint } from "./keymap.ts";
 import { hidePanel, showPanel, toggleGitPanel, togglePanel, usePanel } from "./panel.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
@@ -111,8 +111,10 @@ export function listCommands(): Command[] {
     label: isFileView(v.value) ? `View: ${v.label}` : `View: ${st.panels[v.value as PanelId] ? "Hide" : "Show"} ${v.label}`,
     keys: `${MOD}${i + 1}`,
     run: () => {
-      if (isFileView(v.value)) useExplorer.getState().setFileView(v.value);
-      else useExplorer.getState().setPanel(v.value as PanelId);
+      if (isFileView(v.value)) {
+        useExplorer.getState().setArea("editor");
+        useExplorer.getState().setFileView(v.value);
+      } else useExplorer.getState().setPanel(v.value as PanelId);
     },
   }));
   out.push(
@@ -137,7 +139,7 @@ export function listCommands(): Command[] {
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: () => toggleGitPanel(true) },
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },
-    { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: () => useExplorer.getState().setBeside("code") },
+    { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: openCodeToSide },
     { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: toggleClaude },
     {
       id: "claude.thread",

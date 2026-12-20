@@ -102,7 +102,7 @@ describe("Open in Code with the lens (N4)", () => {
     try {
       useExplorer.getState().setSnapshot(snap, "s.json");
       useCodeEditor.setState({ root: "/p", tabs: [], active: undefined });
-      useExplorer.setState({ viewMode: "diagram", beside: undefined, pluginSpace: null, codeView: undefined });
+      useExplorer.setState({ viewMode: "tree", panels: { diagram: true, preview: false }, area: "diagram", pluginSpace: null, codeView: undefined });
       setCoverageMode("off");
       openWithLens("src/price.ts#price");
       expect(useCoverage.getState().mode).toBe("all");
@@ -118,7 +118,7 @@ describe("Open in Code with the lens (N4)", () => {
       expect(useExplorer.getState().panels.diagram).toBe(true);
       expect(useCodeEditor.getState().active).toBe("src/price.ts");
     } finally {
-      useExplorer.setState({ snapshot: was, viewMode: "diagram", beside: undefined, codeView: undefined });
+      useExplorer.setState({ snapshot: was, viewMode: "code", area: "editor", codeView: undefined });
       useCodeEditor.setState({ root: undefined, tabs: [], active: undefined });
     }
   });

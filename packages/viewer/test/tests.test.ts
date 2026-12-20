@@ -526,24 +526,25 @@ describe("fix round 2 (implementation review R1, R2, R4, R5, N1, N2, N9, N12)", 
   });
 
   test("R1: ⌃⇧R / ⌃⇧D on the diagram, render tree and call tree run the selected element's tests (F10)", async () => {
-    for (const viewMode of ["diagram", "tree", "calls"] as const) {
-      useExplorer.setState({ viewMode, pluginSpace: null, beside: undefined, selectedId: "src/price.ts#price", inspectedId: undefined });
+    for (const view of ["diagram", "tree", "calls"] as const) {
+      // (the diagram: its panel worked in; a tree: the editor's view)
+      useExplorer.setState({ ...(view === "diagram" ? { panels: { diagram: true, preview: false }, area: "diagram" as const } : { viewMode: view, area: "editor" as const }), pluginSpace: null, selectedId: "src/price.ts#price", inspectedId: undefined });
       expect(await posted(() => runInContext("run"))).toEqual([{ path: "/p", scope: { package: "", files: [F] }, mode: "run" }]);
       expect(await posted(() => runInContext("debug"))).toEqual([{ path: "/p", scope: { package: "", files: [F] }, mode: "debug" }]);
     }
     // an element whose file has no tests: nothing runs
-    useExplorer.setState({ viewMode: "diagram", selectedId: "src/lonely.ts#x" });
+    useExplorer.setState({ panels: { diagram: true, preview: false }, area: "diagram", selectedId: "src/lonely.ts#x" });
     expect(await posted(() => runInContext("run"))).toEqual([]);
     useExplorer.setState({ selectedId: undefined });
   });
   test("N9: in Tests with nothing picked the Code file under the workspace doesn't run", async () => {
     useCodeEditor.setState({ active: F, caret: {} });
-    useExplorer.setState({ viewMode: "code", pluginSpace: { view: "tests" } as never, selectedId: undefined });
+    useExplorer.setState({ viewMode: "code", area: "editor", pluginSpace: { view: "tests" } as never, selectedId: undefined });
     expect(await posted(() => runInContext("run"))).toEqual([]);
     useExplorer.setState({ pluginSpace: null });
     expect(await posted(() => runInContext("run"))).toEqual([{ path: "/p", scope: { package: "", files: [F] }, mode: "run" }]);
     useCodeEditor.setState({ active: undefined });
-    useExplorer.setState({ viewMode: "diagram" });
+    useExplorer.setState({ viewMode: "code", area: "editor" });
   });
   test("R2: no run markers on a file that can't run here (not installed, e2e); its failures still show", () => {
     const vt: TestFile = { ...file, file: "vt/a.test.ts", package: "vt" };

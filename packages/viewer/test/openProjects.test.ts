@@ -30,9 +30,9 @@ const quietLoad = (s: Snapshot, name: string) => {
 };
 
 describe("project slots (F1.1)", () => {
-  // global store state other test files leave behind (Code beside, the view) must not leak in
+  // global store state other test files leave behind (the panels, the view) must not leak in
   beforeEach(() => {
-    useExplorer.setState({ beside: undefined, viewMode: "diagram" });
+    useExplorer.setState({ viewMode: "code", panels: { diagram: true, preview: false }, area: "editor" });
   });
 
   test("F1.1.c / F1.1.g / A27: opening B through the load path keeps A's text, dirty flags and undo; back to A restores them", async () => {
@@ -83,15 +83,14 @@ describe("project slots (F1.1)", () => {
     expect(followReturnRead(snap("/a", ["src/A.tsx"]), "a3.json")).toBe(false);
   });
 
-  test("F1.1.a / A27: with Code beside on, coming back to a project opens no file (a restore is not a pick)", async () => {
+  test("F1.1.a / A27: with the editor beside the Diagram worked in, coming back to a project opens no file (a restore is not a pick)", async () => {
     await switchTo("/a");
-    useExplorer.setState({ beside: "code", viewMode: "diagram" });
+    useExplorer.setState({ panels: { diagram: true, preview: false }, area: "diagram" });
     useExplorer.getState().select("src/A.tsx");
     // the user closes the file the pick opened
     useCodeEditor.setState({ tabs: [], active: undefined });
     await switchTo("/b");
     await switchTo("/a");
-    expect(useExplorer.getState().beside).toBe("code");
     expect(useExplorer.getState().selectedId).toBe("src/A.tsx");
     expect(useCodeEditor.getState().tabs).toEqual([]);
     expect(useCodeEditor.getState().active).toBeUndefined();

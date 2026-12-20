@@ -8,6 +8,7 @@ import { FILE_VIEW_ORDER, fileViewMenuEntries, keyOf, viewOf } from "../../lib/f
 import { useExplorer } from "../../store.ts";
 import { openAppRoot } from "../../lib/commands.ts";
 import { ToolIcon } from "../StatusBar.tsx";
+import "./fileViewSwitch.css";
 
 /**
  * A group's view of its file (design: per-file views): Code, Render tree or Call tree, at the start

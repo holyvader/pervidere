@@ -65,6 +65,7 @@ describe("element menu", () => {
   });
 
   test("Show in leaves out the view on screen and Live preview", () => {
+    useExplorer.setState({ panels: { diagram: true, preview: false }, area: "diagram" });
     const m = showInSubmenu("src/Button.tsx#Button");
     expect(m?.type).toBe("submenu");
     const l = labels(m!.type === "submenu" ? m!.entries : []);

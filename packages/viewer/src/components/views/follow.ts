@@ -36,7 +36,7 @@ export function openLinked(id: string, opts: Parameters<ReturnType<typeof useExp
   showDetails(id);
   followInView(id);
   // the editor: the element's file in the focused group, in its view (design: per-file views)
-  if (isFileView(st.viewMode)) openNodeInCode(id);
+  openNodeInCode(id);
 }
 
 /** "Open in Render tree" (the details' bar, Live preview's menu): that view, at the element; Show in ▸ Code with Code beside opens it there. */

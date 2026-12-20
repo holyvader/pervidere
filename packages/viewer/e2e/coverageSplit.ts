@@ -160,6 +160,12 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeTests && (window as any).__raeCoverage, null, { timeout: 30000 });
   await waitFor("T.store.getState().info?.packages.length > 0");
+  // (the right panels are kept between runs: start with them closed, the editor at full width)
+  await page.evaluate(() => {
+    const e = (window as any).__rae.getState();
+    e.setPanel("diagram", false);
+    e.setPanel("preview", false);
+  });
 
   // ── run A: all of shop with coverage (the Tests workspace) ──────────────────────────────────────
   await page.getByRole("tab", { name: /^Tests/ }).click();
@@ -180,11 +186,12 @@ try {
   const splitL = await labelsOr(false);
   check(JSON.stringify(splitL) === JSON.stringify(["Render tree", "Call tree", "Diagram", "Close the split"]), `Side by side ▾: ${splitL.join(" · ")}`);
   await pickMenu("Render tree");
-  await waitFor('E.getState().viewMode === "tree" && E.getState().beside === "code"');
+  // (per-file views: the editor split, the Render tree in the focused group, Code in the other)
+  await waitFor('E.getState().viewMode === "tree" && !!window.__raeCodeStore.getState().other');
   await page.locator(".rae-rtree__list [role=treeitem][data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
   check((await page.locator(".rae-rtree__list [role=treeitem][data-cov]").count()) > 0 && (await page.locator(".cm-raeCov").count()) > 0, "AC 1: the Render tree with marks, Code beside with marks");
-  check((await page.evaluate(() => localStorage.getItem("rae.beside"))) === '"code"' || (await ev<string>("E.getState().beside")) === "code", "AC 1: beside is code");
-  check((await page.evaluate(() => document.querySelector(".cm-editor")?.closest("[data-pane]")?.textContent?.includes("Row") ?? true)) && (await ev<string>("E.getState().selectedId ?? E.getState().inspectedId"))?.endsWith("Badge.tsx#Badge"), "A34: entering from Code kept Badge.tsx (Badge shown in the tree)");
+  check((await ev<string>("Object.values(E.getState().groupViews).sort().join()")) === "code,tree", "AC 1: one group in the Render tree, the other in Code");
+  check((await page.evaluate(() => document.querySelector(".cm-editor")?.closest(".rae-codev__group-pane")?.textContent?.includes("Row") ?? true)) && (await ev<string>("E.getState().selectedId ?? E.getState().inspectedId"))?.endsWith("Badge.tsx#Badge"), "A34: entering from Code kept Badge.tsx (Badge shown in the tree)");
   await shot("01-split-tree");
 
   // ── AC 2: a never-rendered row → its JSX site in Code, flashed ──────────────────────────────────
@@ -227,7 +234,9 @@ try {
   await shot("03-focus");
 
   // ── AC 5: F7 steps, the tree's mark follows ─────────────────────────────────────────────────────
-  await page.locator(".cm-content .cm-line").nth(0).click();
+  // (the caret to line 1 by key: the line itself may sit under the sticky header or scrolled sideways in the narrow group)
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Control+Home");
   const steps: string[] = [];
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press("F7");
@@ -261,6 +270,8 @@ try {
   }
 
   // ── AC 4: Call tree beside Code, on checkout: audit → the arm flashed; the underline → audit ───
+  // (per-file views: the trees show the open file, so checkout.ts is opened first)
+  await page.evaluate((f) => (window as any).__raeCode.openCode({ file: f, line: 1 }), `${P}/checkout.ts`);
   await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.select(id); }, `${P}/checkout.ts#checkout`);
   await covBar.locator("[data-act=cov-split]").click();
   await pickMenu("Call tree");
@@ -279,10 +290,10 @@ try {
   check(f4.some((r) => r.includes("audit(")) && !f4.some((r) => r.includes("fee(")), `AC 4: the underline marks audit, not fee (${f4.join(", ")})`);
   await shot("04-calls");
   check((await covBar.locator("[data-act=cov-away]").count()) === 0, "no chip while the focus is in the tree shown (the hidden diagram doesn't answer)");
-  // the Diagram as the main view: a strip click outlines the card (or names it in the chip)
+  // the Diagram's panel beside the editor: a strip click outlines the card (or names it in the chip)
   await covBar.locator("[data-act=cov-split]").click();
   await pickMenu("Diagram");
-  await waitFor('E.getState().viewMode === "diagram" && E.getState().beside === "code"');
+  await waitFor('E.getState().panels.diagram');
   await page.waitForTimeout(1200);
   await clickStrip(3);
   await page.waitForTimeout(300);
@@ -303,7 +314,7 @@ try {
   // ── AC 9: Close the split: one pane, the lens on ────────────────────────────────────────────────
   await covBar.locator("[data-act=cov-split]").click();
   await pickMenu("Close the split");
-  check(!(await ev<string>("E.getState().beside")) && (await ev<string>("C.getState().mode")) === "all", "AC 9: one pane again, the lens stays on");
+  check(!(await ev<unknown>("window.__raeCodeStore.getState().other")) && (await ev<string>("C.getState().mode")) === "all", "AC 9: one group again, the lens stays on");
 
   // ── F17 AC 3: All code with the file's diff shown: the merge view's background wins on line 5 ───
   await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));

@@ -256,7 +256,10 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   // a jump (or the tab shown again) in this group: the caret there, its line in view (in the middle when out of sight)
   useEffect(() => {
     const view = viewRef.current;
-    if (!view || !shown() || !focused) return;
+    // (the other group's jump too: a tree pick opens the site in the Code beside it, the focus staying on the tree)
+    const r = useCodeEditor.getState().revealIn;
+    const theirs = !focused && r?.side === side && r.n === reveal;
+    if (!view || !shown() || (!focused && !theirs)) return;
     const caret = useCodeEditor.getState().caret[file];
     if (caret) {
       const pos = offsetOf(view.state.doc, caret.line, caret.col ?? 0);
@@ -269,6 +272,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
         effects: visible ? [] : EditorView.scrollIntoView(pos, { y: "center" }),
       });
     }
+    if (theirs) return;
     // the keys act on the code: focus it (not the tree) — unless typing elsewhere
     const active = document.activeElement as HTMLElement | null;
     if (!active?.closest("input, textarea, [role=dialog]") || active.closest(".cm-editor")) view.focus();

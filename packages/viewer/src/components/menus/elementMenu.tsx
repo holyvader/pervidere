@@ -239,9 +239,11 @@ export function showInSubmenu(id: string): MenuEntry | undefined {
   const folder = isFolder(id);
   if (!folder && (!node || node.kind === "external")) return undefined;
   const entries: MenuEntry[] = [];
+  // (the view worked in is left out: the Diagram's panel, else the editor's view of its file)
+  const inFront = diagramShown(st) ? "diagram" : st.viewMode;
   if (!folder)
     for (const v of VIEWS) {
-      if (v.value === st.viewMode || v.value === "preview" || (v.value === "code" && !node!.filePath)) continue;
+      if (v.value === inFront || v.value === "preview" || (v.value === "code" && !node!.filePath)) continue;
       entries.push({ type: "item", value: `view:${v.value}`, label: v.label, icon: v.icon, onSelect: later(() => openInView(id, v.value)) });
     }
   if (folder && !diagramShown(st))

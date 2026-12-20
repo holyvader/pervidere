@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { codeShown as codeOnScreen, useExplorer } from "../store.ts";
 import { useAgent } from "./agent.ts";
 import { closeTab, openCode, useCodeEditor } from "./codeEditor.ts";
 import { isJsonFile, isScriptFile, isStyleFile } from "./codeFiles.ts";
@@ -19,12 +18,12 @@ export const useCodeFollow = create<{ scrollTo?: string }>(() => ({}));
 let followTab: string | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-const codeShown = () => codeOnScreen(useExplorer.getState());
 
 function go(file: string) {
   timer = undefined;
   const a = useAgent.getState();
-  if (!a.follow || !codeShown()) return;
+  // (the editor is always on screen, beside the panels: Claude's edits open in it)
+  if (!a.follow) return;
   // the user has the wheel: try again once their pause is over (unless Claude moved on)
   if (userBusy()) {
     timer = setTimeout(() => go(file), Math.max(50, lastUserInput() + INPUT_PAUSE_MS - Date.now()));

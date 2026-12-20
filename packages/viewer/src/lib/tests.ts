@@ -505,7 +505,7 @@ export function runInContext(mode: "run" | "debug") {
   // in Tests with nothing picked: not the Code file hidden under the workspace (N9)
   if (ex.pluginSpace?.view === "tests") return void ex.notify("Pick a test, a file or a package in Tests first");
   const { active: file, caret } = useCodeEditor.getState();
-  const inCode = !!file && (codeShown(ex));
+  const inCode = !!file && codeShown(ex);
   // a test file: the test around the caret (M1), else the file; a source file: its tests.
   // Elsewhere (diagram, render tree, call tree…): the shown element's file (F10, impl review R1)
   const shown = ex.inspectedId ?? ex.selectedId;

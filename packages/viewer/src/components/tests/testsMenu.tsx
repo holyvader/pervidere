@@ -26,6 +26,8 @@ import {
   toggleWatch,
   toggleWatchCoverage,
   useTests,
+  projectsFor,
+  toggleProject,
 } from "../../lib/tests.ts";
 import { watchLine } from "../../lib/testsWatch.ts";
 import { debugRunLine, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
@@ -192,9 +194,18 @@ export function packageMenu(p: TestPackage): MenuEntry[] {
       p.state === "notInstalled" ? [item("install", "Install", () => installRunner())] : [],
       [item("copy-why", "Copy why", () => copyText(p.why ?? "", "why")), item("open-pkg", "Open package.json", () => openInCode(json))],
     );
+  const e2e = p.runner === "playwright";
+  const browsers = p.can.browsers ?? [];
+  const on = e2e ? (projectsFor(p) ?? []) : [];
   return groups(
-    runGroup(() => void runAll("run", p.dir), p.can.debug ? () => void runAll("debug", p.dir) : undefined, () => void runFailed(p.dir), p.can.coverage ? () => void runAll("coverage", p.dir) : undefined),
-    [item("setup", "Show setup", () => showSetup(p))],
+    runGroup(() => void runAll("run", p.dir, e2e), p.can.debug ? () => void runAll("debug", p.dir) : undefined, e2e ? undefined : () => void runFailed(p.dir), p.can.coverage ? () => void runAll("coverage", p.dir) : undefined),
+    [
+      item("setup", "Show setup", () => showSetup(p)),
+      // the Browsers picker (F2, AC2.6): Playwright's projects, the choice kept per package
+      ...(e2e && browsers.length ? [{ type: "submenu" as const, value: "browsers", label: "Browsers", entries: browsers.map((b) => item(`browser:${b.name}`, `${on.includes(b.name) ? "✓ " : ""}${b.name}${b.installed ? "" : " (not installed)"}`, () => toggleProject(p, b.name))) }] : []),
+      ...(p.installHint ? [item("copy-install", "Copy install command", () => copyText(p.installHint!.command, "the command"))] : []),
+      ...(p.debugNote?.command ? [item("copy-debug", "Copy debug command", () => copyText(p.debugNote!.command!, "the command"))] : []),
+    ],
     [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy:name", "Name", () => copyText(p.name ?? (p.dir || "project"), "name")), item("copy:rel", "Relative path", () => copyText(p.dir || ".", "relative path"))] }],
   );
 }

@@ -82,6 +82,8 @@ describe("argv (no shell, --name=value)", () => {
     expect(missingBrowsers("Error: browserType.launch: Executable doesn't exist at /h/.cache/ms-playwright/firefox-1490/firefox\n║     npx playwright install firefox     ║")).toEqual(["firefox"]);
     expect(missingBrowsers("Looks like Playwright Test or Playwright was just installed or updated.")).toEqual([]);
     expect(missingBrowsers("1 passed")).toBeUndefined();
+    // Playwright 1.66.1's real words (a test's error through our reporter, recorded here)
+    expect(missingBrowsers("Error: browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell\n╔════╗\n║ Looks like Playwright Test or Playwright was just installed or updated. ║\n║     npx playwright install     ║")).toEqual(["chromium"]);
   });
 });
 

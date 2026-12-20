@@ -55,7 +55,7 @@ export const MISSING_BROWSER = /Executable doesn't exist at|Looks like Playwrigh
 export function missingBrowsers(text: string): string[] | undefined {
   if (!MISSING_BROWSER.test(text)) return undefined;
   const named = /playwright install(?: --with-deps)?((?: [a-z-]+)*)/.exec(text)?.[1]?.trim();
-  const fromPath = [...text.matchAll(/ms-playwright[\\/](chromium|firefox|webkit)/g)].map((m) => m[1]!);
+  const fromPath = [...text.matchAll(/[\\/](chromium|firefox|webkit)(?:_headless_shell)?-\d+[\\/]/g)].map((m) => m[1]!);
   return [...new Set([...(named ? named.split(" ").filter((w) => /^(chromium|firefox|webkit|msedge|chrome)$/.test(w)) : []), ...fromPath])];
 }
 /** Several nodes' filters joined by `|`; undefined over PATTERN_MAX (the run falls back to whole files). */
@@ -540,6 +540,7 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     summary.counts[c.status]++;
     summary.counts.total++;
     if (c.status === "failed") run.anyFailed = true;
+    for (const e of c.errors) noteMissingBrowsers(e.message);
     emit(run, { type: "test", seq: next(), result: r });
   };
   const fileCases = new Map<string, boolean>();
@@ -595,11 +596,8 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
           { bun: i.pkg.runner === "bun" && !i.pkg.fakeAs },
         )
       : undefined;
-  const out = (stream: "stdout" | "stderr") => (data: Buffer) => {
-    let text = data.toString("utf8").replace(ANSI, "");
-    if (scan) text = scan(text);
-    if (!text) return;
-    provider ??= MISSING_PROVIDER.exec(text)?.[1];
+  // Playwright's missing-browser words come in a test's error (our reporter) or on stderr (F2, AC2.7)
+  function noteMissingBrowsers(text: string) {
     if (i.pkg.runner === "playwright" && !summary.installHint) {
       const missing = missingBrowsers(text);
       if (missing) {
@@ -608,6 +606,13 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
         summary.installHint = { command: `${pm === "npm" ? "npx" : pm === "bun" ? "bunx" : `${pm} exec`} playwright install ${list.join(" ")}`, why: `Browsers aren't installed for ${list.join(", ")}` };
       }
     }
+  }
+  const out = (stream: "stdout" | "stderr") => (data: Buffer) => {
+    let text = data.toString("utf8").replace(ANSI, "");
+    if (scan) text = scan(text);
+    if (!text) return;
+    provider ??= MISSING_PROVIDER.exec(text)?.[1];
+    noteMissingBrowsers(text);
     // bun's own line only (N17), not a test's printout mentioning it
     if (i.pkg.runner === "bun" && /^\s*(?:error: .*matched 0 tests\b|No tests found!?\s*$)/im.test(text)) bunNone = true;
     if (stream === "stderr") {

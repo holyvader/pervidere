@@ -51,8 +51,7 @@ export const PLAYWRIGHT_REPORTER_SOURCE = String.raw`
 "use strict";
 const { appendFileSync } = require("node:fs");
 const out = process.env.RAE_TESTS_PROGRESS;
-const w = (o) => { if (out) try { appendFileSync(out, JSON.stringify(o) + "
-"); } catch {} };
+const w = (o) => { if (out) try { appendFileSync(out, JSON.stringify(o) + "\n"); } catch {} };
 const ansi = (s) => (typeof s === "string" ? s.replace(/\u001b\[[0-9;]*m/g, "") : undefined);
 const titlesOf = (t) => { const p = t.titlePath(); return p.slice(3); };
 const kind = (a) => (/^image\//.test(a.contentType || "") ? "image" : /trace/.test(a.name || "") ? "trace" : /^video\//.test(a.contentType || "") ? "video" : "file");
@@ -71,8 +70,7 @@ class RaeReporter {
   }
   onStdOut(chunk) { process.stdout.write(chunk); }
   onStdErr(chunk) { process.stderr.write(chunk); }
-  onError(error) { process.stderr.write((ansi(error.message) || "Error") + "
-"); }
+  onError(error) { process.stderr.write((ansi(error.message) || "Error") + "\n"); }
   onEnd(result) { w({ t: "end", file: "", status: result.status }); }
 }
 module.exports = RaeReporter;

@@ -212,7 +212,7 @@ describe("node --test and Playwright through their fakes (F0, F1, F2)", () => {
   });
   test("playwright: run all live; flaky passes with a badge; skip; projects passed; the failure's code frame (AC2.2, AC2.5, AC2.6)", async () => {
     await idle();
-    const r = await run({ package: "packages/pw", e2e: true, files: ["packages/pw/e2e/cart.spec.ts"], projects: ["firefox"] });
+    const r = await run({ package: "packages/pw", e2e: true, files: ["packages/pw/e2e/basket.spec.ts"], projects: ["firefox"] });
     expect(r.status).toBe(200);
     const s = await until((r.body as { id: string }).id);
     expect(s.runner).toBe("playwright");
@@ -223,9 +223,9 @@ describe("node --test and Playwright through their fakes (F0, F1, F2)", () => {
   });
   test("playwright: one test → an escaped --grep and one worker (AC2.3); no browser → the install hint, nothing installed (AC2.7)", async () => {
     await idle();
-    const r = await run({ package: "packages/pw", e2e: true, tests: ["packages/pw/e2e/cart.spec.ts::cart\u0000shows the total (EUR) [fail]"] });
+    const r = await run({ package: "packages/pw", e2e: true, tests: ["packages/pw/e2e/basket.spec.ts::basket\u0000shows the total (EUR) [fail]"] });
     const s = await until((r.body as { id: string }).id);
-    expect(s.command).toContain("'--grep=(?:^| )cart shows the total \\(EUR\\) \\[fail\\]$'");
+    expect(s.command).toContain("'--grep=(?:^| )basket shows the total \\(EUR\\) \\[fail\\]$'");
     expect(s.command).toContain("--workers=1");
     await idle();
     const n = await run({ package: "packages/pw", e2e: true, files: ["packages/pw/e2e/setup.spec.ts"] });

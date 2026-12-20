@@ -39,7 +39,7 @@ beforeAll(async () => {
     mkdirSync(snaps);
     writeFileSync(join(snaps, "index.json"), JSON.stringify([{ kind: "full", rootDir: dir, file: "x.json", project: "tests-app" }, { kind: "full", rootDir: gone, file: "y.json", project: "gone" }]));
   }
-  const env = { ...process.env, RAE_FAKE_TESTS: "1", RAE_THREADS_DIR: join(tmp, "threads") };
+  const env = { ...process.env, RAE_FAKE_TESTS: "1", RAE_THREADS_DIR: join(tmp, "threads"), RAE_TESTS_WATCH_QUIET_MS: "50" };
   const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const port = 5500 + Math.floor(Math.random() * 90);
   const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, "snap-vite") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
@@ -109,6 +109,12 @@ describe("both servers answer /api/tests alike (A15)", () => {
       ["/api/tests/coverage/pin", json({ path: "$P", snapshot: "cov-nope-12345", name: "x" }), 400],
       ["/api/tests/coverage/delete", { method: "GET" }, 405],
       ["/api/tests/coverage/snapshots", json({ path: "$P" }), 405],
+      // watch mode's stream (spec test-watch F1 AC 1.5, 1.7): the same gates on both servers
+      ["/api/tests/watch", undefined, 400],
+      [`/api/tests/watch?path=${encodeURIComponent(join(tmp, "nope"))}`, undefined, 400],
+      [`/api/tests/watch?path=${encodeURIComponent(tmp)}`, undefined, 403],
+      ["/api/tests/watch?path=$P", json({ path: "$P" }), 405],
+      ["/api/tests/run-changed", json({ path: "$P", files: ["packages/watch/src/watch-me.ts"], trigger: "manual" }), 400],
     ];
     for (const [path, init, status] of cases) {
       const d = await call("desktop", path, init);
@@ -177,5 +183,41 @@ describe("both servers answer /api/tests alike (A15)", () => {
     }
     expect(got.vite).toEqual(got.desktop);
     expect(got.desktop).toMatchObject({ files: 1, stale: false, total: { statements: { total: 10, covered: 6 } } });
+  }, 30000);
+
+  test("watch mode: a saved test file comes as one `changed` line, the same in both (spec test-watch F1 AC 1.3, 1.7)", async () => {
+    const got: Record<string, unknown[]> = {};
+    for (const name of ["desktop", "vite"] as const) {
+      const ctl = new AbortController();
+      const res = await fetch(`${urls[name].replace(/\/$/, "")}/api/tests/watch?path=${encodeURIComponent(projects[name])}`, { signal: ctl.signal });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("application/x-ndjson");
+      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+      let buf = "";
+      const lines: { type: string; files?: string[]; path?: string }[] = [];
+      const until = async (pred: () => boolean) => {
+        const end = Date.now() + 8000;
+        while (!pred() && Date.now() < end) {
+          const r = await Promise.race([reader.read(), new Promise<{ done: true; value?: undefined }>((ok) => setTimeout(() => ok({ done: true }), end - Date.now()))]);
+          if (r.value) buf += r.value;
+          let nl: number;
+          while ((nl = buf.indexOf("\n")) >= 0) {
+            lines.push(JSON.parse(buf.slice(0, nl)));
+            buf = buf.slice(nl + 1);
+          }
+          if (r.done) break;
+        }
+      };
+      await until(() => lines.some((l) => l.type === "watching"));
+      // (the per-folder watchers take a moment to be in place)
+      await new Promise((ok) => setTimeout(ok, 300));
+      const f = join(projects[name], "packages/watch/src/watch-me.test.ts");
+      for (let i = 0; i < 5; i++) writeFileSync(f, `// ${i}\n` + `import { it } from "vitest";\nit("watch slow [slow:1500]", () => {});\n`);
+      await until(() => lines.some((l) => l.type === "changed"));
+      ctl.abort();
+      got[name] = lines.filter((l) => l.type !== "ping").map((l) => (l.type === "watching" ? { type: "watching" } : l));
+    }
+    expect(got.desktop).toEqual([{ type: "watching" }, { type: "changed", files: ["packages/watch/src/watch-me.test.ts"] }]);
+    expect(got.vite).toEqual(got.desktop);
   }, 30000);
 });

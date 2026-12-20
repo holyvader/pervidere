@@ -27,7 +27,9 @@ export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
  *   GET  /api/tests?path=[&refresh=1]         → TestsInfo (packages, test files and trees, links)
  *   GET  /api/tests/state?path=                → TestsState (runs, stored results)
  *   POST /api/tests/run {path, scope, mode}    → TestRunSummary (409 {error, running} when one runs)
- *   POST /api/tests/run-changed {path, files, mode} → ChangedRunAnswer: the linked tests of changed files, one run (F17)
+ *   POST /api/tests/run-changed {path, files, mode, trigger?: "watch"} → ChangedRunAnswer: the linked tests of changed files, one run (F17;
+ *        trigger: started by watch mode, labelled "Watch · …")
+ *   GET  /api/tests/watch?path=                → TestsWatchEvent NDJSON: changed test / source files (watch mode, testsWatch.ts)
  *   POST /api/tests/stop {path, id?} · dismiss {path, id} · clear {path}
  *   GET  /api/tests/events?id=&from=           → TestRunEvent NDJSON (each server streams it; see testsEvents)
  *   GET  /api/tests/coverage?path=&file=[&snapshot=] → FileCoverage (404: that run has no such file)
@@ -348,6 +350,9 @@ export async function testsRequest(sub: string, method: string | undefined, para
   if (sub === "/run" || sub === "/run-changed") {
     const mode = body.mode ?? "run";
     if (mode !== "run" && mode !== "debug" && mode !== "coverage") return fail(400, "mode: run, debug or coverage");
+    // watch mode (spec test-watch F4): only "watch", only on run-changed, never a debug run
+    const trigger = body.trigger;
+    if (trigger !== undefined && (trigger !== "watch" || sub !== "/run-changed" || mode === "debug")) return fail(400, 'trigger: "watch" on run-changed (run or coverage) only');
     const busy = runningIn(root);
     if (busy) return fail(409, "A run is in progress: stop it first", { running: busy });
     // S1: the root is taken now, before the first await, so a second start meanwhile gets 409
@@ -362,7 +367,7 @@ export async function testsRequest(sub: string, method: string | undefined, para
       const plan = planRun(root, k, scope, mode, env);
       if ("status" in plan) return plan;
       const keepCoverage = mode === "coverage" ? coverageKeeper(root, plan, ctx, scope) : undefined;
-      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: changed ? `Tests for my changes (${plan.label})` : plan.label, files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}), ...(keepCoverage ? { keepCoverage } : {}) }, true);
+      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: trigger ? `Watch · ${plan.label}` : changed ? `Tests for my changes (${plan.label})` : plan.label, ...(trigger ? { trigger: "watch" as const } : {}), files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}), ...(keepCoverage ? { keepCoverage } : {}) }, true);
       if ("error" in r) return fail(runningIn(root) ? 409 : 400, r.error);
       return { status: 200, body: changed ? ({ ...r, more: changed.more, unlinked: changed.unlinked } satisfies ChangedRunAnswer) : r };
     } finally {

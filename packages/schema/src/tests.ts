@@ -147,7 +147,11 @@ export interface TestRunSummary {
   note?: string;
   /** The coverage snapshot this run produced (stage 2). */
   coverage?: string;
+  /** Started by watch mode (a save), not by the user (spec test-watch F4). */
+  trigger?: "watch";
 }
+/** GET /api/tests/watch's NDJSON lines (watch mode, spec test-watch F1). */
+export type TestsWatchEvent = { type: "watching"; path: string } | { type: "changed"; files: string[] } | { type: "ping" } | { type: "error"; message: string };
 export type TestRunEvent =
   | { type: "out"; seq: number; text: string; stream: "stdout" | "stderr" }
   | { type: "file"; seq: number; file: string; state: "running" | "done"; result?: TestFileResult }

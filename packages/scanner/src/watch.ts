@@ -16,6 +16,16 @@ export function affectsScan(rel: string): boolean {
 }
 
 /**
+ * Whether a changed path (relative to the project) is one a test run could read differently (watch
+ * mode, scanner/src/testsWatch.ts): sources and tests both, never declarations, stories, configs or
+ * the folders a scan skips (a run's own folder, coverage, `.explorer`: no loop).
+ */
+export function affectsTests(rel: string): boolean {
+  if (SKIP_DIR.test(rel)) return false;
+  return SOURCE.test(rel) && !/\.d\.[mc]?ts$|\.stories\.|\.config\./.test(rel);
+}
+
+/**
  * Node's recursive `fs.watch` on Linux watches each file by itself: a file replaced rather than
  * written in place (git checkout, Discard, an editor's atomic save) is never reported again. Bun's and
  * the other platforms' recursive watchers don't have that problem.
@@ -91,6 +101,8 @@ export interface WatchOptions {
   onError?: (e: Error) => void;
   /** One watcher per folder (default: where the recursive one loses replaced files, Node on Linux). */
   perFolder?: boolean;
+  /** Which changed paths count (default `affectsScan`; watch mode's `affectsTests`). */
+  accept?: (rel: string) => boolean;
 }
 
 /**
@@ -103,6 +115,7 @@ export interface WatchOptions {
 export function watchProject(root: string, onChange: (files: string[]) => void, opts: WatchOptions = {}): () => void {
   const quietMs = opts.quietMs ?? 400;
   const maxWaitMs = opts.maxWaitMs ?? 3000;
+  const accept = opts.accept ?? affectsScan;
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`Not a folder: ${root}`);
   const pending = new Set<string>();
   let quiet: ReturnType<typeof setTimeout> | undefined;
@@ -123,7 +136,7 @@ export function watchProject(root: string, onChange: (files: string[]) => void, 
       root,
       (name) => {
         const rel = name ?? "*";
-        if (rel !== "*" && !affectsScan(rel)) return;
+        if (rel !== "*" && !accept(rel)) return;
         pending.add(rel);
         if (!since) since = Date.now();
         clearTimeout(quiet);

@@ -40,6 +40,7 @@
     "./threads": "./src/threads.ts",
     "./forks": "./src/forks.ts",
     "./tests": "./src/tests.ts",
+    "./tests-watch": "./src/testsWatch.ts",
     "./plugins": "./src/plugins.ts",
     "./review-write": "./src/reviewWrite.ts"
   }

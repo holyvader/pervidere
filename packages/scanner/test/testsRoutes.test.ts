@@ -131,6 +131,28 @@ describe("Run tests for my changes (F17 AC 6, 7)", () => {
   });
 });
 
+describe("watch mode's trigger (spec test-watch F4 AC 4.1, 4.3)", () => {
+  const wait = async () => {
+    for (let i = 0; i < 80 && runningIn(root); i++) await new Promise((ok) => setTimeout(ok, 100));
+  };
+  test('only "watch", only on run-changed, never a debug run: else 400', async () => {
+    const files = ["packages/watch/src/watch-me.ts"];
+    for (const body of [{ files, trigger: "manual" }, { files, trigger: true }, { files, trigger: "watch", mode: "debug" }]) expect((await post("/run-changed", { path: root, ...body })).status).toBe(400);
+    expect((await post("/run", { path: root, scope: { package: "packages/watch" }, trigger: "watch" })).status).toBe(400);
+  });
+  test("a watch run is labelled Watch and carries trigger; without it nothing changes", async () => {
+    await wait();
+    const r = await post("/run-changed", { path: root, files: ["packages/watch/src/watch-me.ts"], trigger: "watch" });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ label: "Watch · watch-me.test.ts", trigger: "watch", files: ["packages/watch/src/watch-me.test.ts"], package: "packages/watch" });
+    await wait();
+    const plain = await post("/run-changed", { path: root, files: ["packages/watch/src/watch-me.ts"] });
+    expect((plain.body as { label: string }).label).toBe("Tests for my changes (watch-me.test.ts)");
+    expect("trigger" in (plain.body as object)).toBe(false);
+    await wait();
+  });
+});
+
 describe("a package with Playwright beside its unit runner (code review B1)", () => {
   const info = async () => (await testsRequest("", "GET", new URLSearchParams({ path: root, refresh: "1" }), "", undefined, ctx)).body as { packages: { dir: string; runner: string }[]; files: { file: string; package: string; e2e?: true }[] };
   test("both entries are listed; test files say which one they belong to", async () => {

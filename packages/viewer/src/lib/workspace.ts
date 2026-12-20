@@ -38,7 +38,6 @@ const EXPLORER_KEYS = [
   "inspectedId",
   "treeView",
   "viewMode",
-  "beside",
   "stackPlace",
   "stackPast",
   "stackFuture",

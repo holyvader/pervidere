@@ -1,0 +1,5 @@
+/* The file's view switch (FileViewSwitch.tsx) at the start of each editor group's tab strip: the
+   design system's SegmentedControl (the app's one switch), set in from the strip's edge; the files'
+   tabs start after a hairline. */
+.rae-viewswitch { margin: 0 10px 0 7px; }
+.rae-viewswitch + .rae-rtree__tablist { border-left: 1px solid var(--chakra-colors-border); }

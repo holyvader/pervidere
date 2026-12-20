@@ -7,7 +7,7 @@ import { listCommands } from "../../lib/commands.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
 import { insideProject, opensInCode, quickOpenFiles, quickOpenMarks } from "../../lib/codeFiles.ts";
-import { useExplorer, codeShown, showEditor } from "../../store.ts";
+import { useExplorer, editorShown, showEditor } from "../../store.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { paletteAreaEntries, paletteRowEntries } from "../menus/paletteMenu.tsx";
@@ -20,7 +20,7 @@ const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
 function reach(id: string | undefined, pos: CodePos) {
   // the editor (any of the file's views) opens the file at `pos` and keeps its view; the Diagram or
   // the Live preview shows the element (a file the scan didn't model opens in the editor)
-  if (codeShown(useExplorer.getState()) || !id) {
+  if (editorShown(useExplorer.getState()) || !id) {
     showEditor();
     openCode(pos);
   } else openLinked(id);

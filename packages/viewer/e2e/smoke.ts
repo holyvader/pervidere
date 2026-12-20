@@ -512,7 +512,7 @@ if ((await page.locator(".rae-codev__group-pane").count()) !== 1) fail("closing 
   const openFile = (file: string) => page.evaluate((f) => (window as any).__raeCode.openCode({ file: f, line: 1 }), file);
   await openFile("src/App.tsx");
   await pickView("Call tree");
-  await page.evaluate(() => (window as any).__rae.getState().setBeside("code"));
+  await page.evaluate(() => (window as any).__raeCode.openCodeToSide());
   const panes = page.locator(".rae-codev__group-pane");
   await page.waitForFunction(() => document.querySelectorAll(".rae-codev__group-pane").length === 2, null, { timeout: 5000 }).catch(() => fail("Code to the side should split the editor"));
   const callsPane = panes.filter({ has: page.locator(".rae-calls") });

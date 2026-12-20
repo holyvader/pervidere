@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@rae/design-system";
 import { IconAgent, IconCopy, IconCoverage, IconDebug, IconFile, IconOpen, IconPlay, IconStop, IconTests } from "@rae/design-system/icons";
 import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult, TestRunSummary } from "@rae/schema/tests";
-import { openCode } from "../../lib/codeEditor.ts";
+import { codeGroupBeside, inCodeBeside, openCode } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import {
   canDebugPackage,
@@ -24,7 +24,7 @@ import {
   useTests,
 } from "../../lib/tests.ts";
 import { debugRunLine, fileView, findNode, packageOfFile, type StatusFilter } from "../../lib/testsView.ts";
-import { codeShown, showCode, useExplorer } from "../../store.ts";
+import { showCode, showEditor, useExplorer } from "../../store.ts";
 import { rowFor, useCoverage } from "../../lib/coverage.ts";
 import { lensToggleItem } from "../coverage/coverageMenus.tsx";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
@@ -42,9 +42,12 @@ const item = (value: string, label: string, onSelect: () => void, extra: Partial
 
 /** Opens a project file in Code (the app is the IDE), leaving the Tests workspace. */
 export function openInCode(file: string, line?: number) {
-  const st = useExplorer.getState();
-  if (codeShown(st)) st.leavePluginSpace();
-  else showCode();
+  // the Code group beside a tree (the editor split) when there's one, else the focused group in Code
+  if (codeGroupBeside()) {
+    showEditor();
+    return void inCodeBeside(() => openCode({ file, line: line ?? 1 }));
+  }
+  showCode();
   openCode({ file, line: line ?? 1 });
 }
 

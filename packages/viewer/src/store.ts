@@ -101,9 +101,6 @@ export const isPluginTreeView = (v: TreeView): v is `plugin:${string}` => v.star
 export const isSpaceView = (v: TreeView): v is SpaceView => v === "tests" || isPluginTreeView(v);
 /** What fills the middle: the diagram, or one entry point's render tree — as a stack (an icicle) or as a tree. */
 export type ViewMode = "diagram" | "calls" | "tree" | "code" | "preview";
-/** The views that can sit beside the main one. */
-export type BesideView = "code" | "preview";
-export const isBesideView = (v: ViewMode): v is BesideView => v === "code" || v === "preview";
 /** The views of an entry point's render tree: they share its places (Back / Forward, the details kept with each). */
 /** The render tree: it keeps places (`stackPlace`: Back / Forward, tree-following), once shared with the render stack. */
 export const isStackView = (mode: ViewMode) => mode === "tree";
@@ -180,10 +177,8 @@ interface ExplorerState {
   treeView: TreeView;
   /** The plugin workspace, while a `tabs` plugin view replaces the main area (never named "workspace": lib/workspace.ts is the comparisons'). */
   pluginSpace: PluginSpace | null;
-  /** The main view (the toolbar's View menu): the diagram or the render stack. */
-  viewMode: ViewMode;
-  /** A second view shown beside the main one (VS Code's editor groups across views): Code or the live preview. */
-  beside?: BesideView;
+  /** The main view: the focused editor group's view of its file (lib/viewModel.ts; the Diagram and the Live preview are `panels`). */
+  viewMode: FileView;
   /** Each editor group's remembered view of its file (lib/viewModel.ts; remembered). */
   groupViews: GroupViews;
   /** The panels docked on the right: the Diagram and the Live preview (remembered). */
@@ -335,8 +330,6 @@ interface ExplorerState {
   enterPluginSpace: (view: SpaceView) => void;
   /** Leaves it: the side panel goes back to what it was (unless the caller shows another view next). */
   leavePluginSpace: (restore?: boolean) => void;
-  /** Shows a view beside the main one (`undefined` closes it); the main view moves off it when it's the same. */
-  setBeside: (view: BesideView | undefined) => void;
   /** Goes to a place in the render stack (an entry point, a block zoomed into): a step Back returns from. */
   stackGo: (place: StackPlace) => void;
   /** Back (-1) / Forward (1) in the render stack's places; `details: false` leaves the details for `showPlaceDetails`. */
@@ -394,15 +387,12 @@ const isKnown = (s: Snapshot | undefined, id: string) => {
   return Object.values(s.nodes).some((n) => (n.kind === "module" || n.file) && n.filePath.startsWith(prefix));
 };
 
-/** Code to the side of the editor: its second group showing Code (set by lib/codeEditor.ts, which imports the store). */
-export const codeToSide: { run?: () => void } = {};
-
 export const useExplorer = create<ExplorerState>((set, get) => {
   /** Keeps the focused group's remembered view in step with the main view (`viewMode` is that view). */
   const syncModel = () => {
     const st = get();
     const side = st.focusedSide;
-    if (!isFileView(st.viewMode) || st.groupViews[side] === st.viewMode) return;
+    if (st.groupViews[side] === st.viewMode) return;
     const groupViews = { ...st.groupViews, [side]: st.viewMode };
     writeSetting(KEYS.groupViews, groupViews);
     set({ groupViews });
@@ -478,7 +468,6 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     // a view no longer offered (the ledger, 0.1.38) reads as the diagram
     // the render stack (until 0.1.41) became the call tree; a view no longer offered reads as the diagram
     // (the Diagram and the Live preview are panels: the main view is the focused group's view of its file)
-    beside: undefined,
     viewMode: ((m) => (m === "calls" || m === "stack" ? "calls" : m === "tree" ? "tree" : "code"))(readSetting<string>(KEYS.viewMode, "code")),
     // the editor area's model: stored, or read once from the old main view / view beside
     ...((legacy) => ({
@@ -880,19 +869,15 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       // anything that asks for a built-in view leaves the plugin workspace (design §18), even the same mode
       get().leavePluginSpace();
       // the Diagram and the Live preview are panels on the right: asked for as a view, the panel opens
-      if (!isFileView(mode)) return void get().setPanel(mode, true);
+      if (!isFileView(mode)) {
+        get().setPanel(mode, true);
+        return void get().setArea(mode);
+      }
       writeSetting(KEYS.viewMode, mode);
       set({ viewMode: mode });
       // the stack's place now has the details open when it was opened
       if (isStackView(mode)) set((s) => ({ stackPlace: { ...s.stackPlace, shown: s.inspectedId ?? s.selectedId } }));
       syncModel();
-    },
-    setBeside: (view) => {
-      get().leavePluginSpace();
-      // Code to the side: the editor's second group, in Code (lib/codeEditor.ts); the Live preview to
-      // the side: its panel. (Nothing sits beside the editor any more: closing it closes nothing.)
-      if (view === "code") codeToSide.run?.();
-      else if (view === "preview") get().setPanel("preview", true);
     },
     stackGo: (place) => {
       const { stackPlace: at, stackPast } = get();
@@ -1136,12 +1121,15 @@ useExplorer.subscribe((s, prev) => {
 });
 
 /*
- * What the editor area shows, asked by intent (lib/viewModel.ts): readers use these, never `viewMode`
- * or `beside` directly, so the model behind them can change in one place.
+ * Where the work is, asked by intent (lib/viewModel.ts): readers use these rather than `area`,
+ * `panels` and `viewMode` themselves, so the model behind them can change in one place. The editor
+ * is always on screen; the Diagram and the Live preview are panels beside it.
  */
-type ShownState = Pick<ExplorerState, "viewMode" | "beside" | "panels" | "groupViews" | "area">;
-/** The editor (file tabs, each in Code, Render tree or Call tree) is on screen: always, beside the panels. */
-export const codeShown = (s: ShownState) => isFileView(s.viewMode);
+type ShownState = Pick<ExplorerState, "viewMode" | "panels" | "groupViews" | "area">;
+/** The editor is worked in (not a right panel): a pick or a key acts on its focused group. */
+export const editorShown = (s: ShownState) => s.area === "editor";
+/** Code itself is worked in: the editor's focused group shows its file in Code. */
+export const codeShown = (s: ShownState) => s.area === "editor" && s.viewMode === "code";
 /**
  * The diagram is the view worked in: its panel open and used last (a pick, a link, a key acts on it
  * rather than on the editor). `diagramOpen`: its panel is on screen at all.
@@ -1150,16 +1138,18 @@ export const diagramShown = (s: ShownState) => s.panels.diagram && s.area === "d
 export const diagramOpen = (s: ShownState) => s.panels.diagram;
 /** The live preview is on screen (its panel on the right). */
 export const previewShown = (s: ShownState) => s.panels.preview;
-/** The focused editor's view of its file, when the editor is what's in front. */
-export const focusedFileView = (s: ShownState): FileView | undefined => (isFileView(s.viewMode) ? s.viewMode : undefined);
-/** Puts the code itself on screen: the focused group shows Code ("Open in Code", a file's link). */
+/** The focused editor group's view of its file. */
+export const focusedFileView = (s: ShownState): FileView => s.viewMode;
+/** Puts the code itself in front: the editor worked in, its focused group in Code ("Open in Code", a file's link). */
 export function showCode() {
   const st = useExplorer.getState();
+  st.leavePluginSpace();
+  st.setArea("editor");
   st.setFileView("code");
-  if (!codeShown(useExplorer.getState())) st.setViewMode("code");
 }
-/** Puts the editor on screen for a file opened (a tab, the project tree, ⌘P): the group keeps its view. */
+/** Puts the editor in front for a file opened (a tab, the project tree, ⌘P): the group keeps its view. */
 export function showEditor() {
   const st = useExplorer.getState();
-  if (!codeShown(st)) st.setViewMode(st.groupViews[st.focusedSide]);
+  st.leavePluginSpace();
+  st.setArea("editor");
 }

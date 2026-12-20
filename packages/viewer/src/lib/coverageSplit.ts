@@ -1,7 +1,7 @@
 import type { CoverageFileData, CoverageState } from "@rae/schema/coverage";
 import { holds } from "@rae/schema/coverage";
 import { diagramShown, showCode, useExplorer } from "../store.ts";
-import { closeGroup, codeBeside, codeGroupBeside, elementAtLine, focusGroup, inCodeBeside, nodePos, openCode, openInCodeBeside, splitEditor, useCodeEditor, withoutFollow } from "./codeEditor.ts";
+import { closeGroup, codeBeside, codeGroupBeside, elementAtLine, focusGroup, here, inCodeBeside, nodePos, openCode, openInCodeBeside, splitEditor, useCodeEditor, withoutFollow } from "./codeEditor.ts";
 import { type CovFocus, fileCoverageOf, setCoverageMode, useCoverage } from "./coverage.ts";
 
 /*
@@ -119,12 +119,27 @@ export function openCoverageSplit(view: SplitView) {
   const shownPos = shownId && st.snapshot ? nodePos(st.snapshot.nodes[shownId]!) : undefined;
   if (!useCodeEditor.getState().active && shownPos) openCode(shownPos);
   if (!useCodeEditor.getState().active) return void st.setFileView(view);
-  if (!useCodeEditor.getState().other) splitEditor();
-  const codeSide = useCodeEditor.getState().side;
+  // from Code (A34): the declaration at the caret is the one shown, so the tree marks where you were
+  const at = st.viewMode === "code" ? here() : undefined;
+  const atId = at && st.snapshot ? elementAtLine(st.snapshot, at.file, at.line) : undefined;
+  if (atId && st.snapshot?.nodes[atId]?.kind !== "module" && atId !== shownId) selectQuietly(atId);
+  // the file both sides show: the one open where you are
+  const file = useCodeEditor.getState().active!;
+  const caretAt = useCodeEditor.getState().caret[file];
+  const split = !!useCodeEditor.getState().other;
+  if (!split) splitEditor();
+  // already split: Code stays where it was (the group in Code, else this one), the tree takes the other
+  const g = split ? codeGroupBeside() : undefined;
+  const codeSide = g ?? useCodeEditor.getState().side;
   const treeSide = codeSide === "left" ? "right" : "left";
   useExplorer.getState().setFileView("code", codeSide);
   useExplorer.getState().setFileView(view, treeSide);
+  if (split) {
+    focusGroup(codeSide);
+    if (useCodeEditor.getState().active !== file) openCode(caretAt ?? { file, line: 1 }, false);
+  }
   focusGroup(treeSide);
+  if (useCodeEditor.getState().active !== file) openCode(caretAt ?? { file, line: 1 }, false);
   useExplorer.getState().setViewMode(view);
 }
 

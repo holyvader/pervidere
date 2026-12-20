@@ -18,7 +18,6 @@ import { SettingsModal } from "./components/settings/SettingsModal.tsx";
 import { isFileView } from "./lib/viewModel.ts";
 import { CodeView } from "./components/views/CodeView.tsx";
 import { PreviewView } from "./components/views/PreviewView.tsx";
-import { ViewPane } from "./components/views/ViewPane.tsx";
 import { RightDock } from "./components/views/RightDock.tsx";
 import { keyboardFocus } from "./lib/pane.ts";
 import { BottomPanel } from "./components/panel/BottomPanel.tsx";
@@ -282,8 +281,11 @@ export function App() {
       const view = viewByKey(e);
       if (view) {
         e.preventDefault();
-        if (isFileView(view)) useExplorer.getState().setFileView(view);
-        else useExplorer.getState().setPanel(view);
+        // (a file's view brings the work back to the editor)
+        if (isFileView(view)) {
+          useExplorer.getState().setArea("editor");
+          useExplorer.getState().setFileView(view);
+        } else useExplorer.getState().setPanel(view);
         return;
       }
       // the side panels and views (VS Code's keys): ⌘B the side panel, ⌘⌥B the details, ⌘⇧E / ⌘⇧F / ⌃⇧G Explorer, Search, Changes
@@ -392,11 +394,11 @@ export function App() {
                 <div className="rae-workbench">
                   <div className="rae-workbench__editor" onPointerDownCapture={() => useExplorer.getState().setArea("editor")} onFocusCapture={(e) => keyboardFocus(e.target) && useExplorer.getState().setArea("editor")}>
                     {/* the editor: file tabs, each file in Code, Render tree or Call tree */}
-                    <ViewPane pane="main" split={false} ratio={1}>
+                    <div className="rae-pane">
                       <ErrorBoundary area="Editor" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.code}>
                         <CodeView />
                       </ErrorBoundary>
-                    </ViewPane>
+                    </div>
                     {/* ⌘F: find an element in the editor's tree */}
                     <ViewFind scope="editor" />
                   </div>

@@ -27,10 +27,9 @@ describe("the right panels", () => {
     expect(state()).toEqual(["code", false, true]);
   });
 
-  test("the Live preview to the side is its panel", () => {
-    useExplorer.getState().setBeside("preview");
+  test("the Live preview asked for as a view is its panel", () => {
+    useExplorer.getState().setViewMode("preview");
     expect(state()).toEqual(["code", false, true]);
-    expect(useExplorer.getState().beside).toBeUndefined();
   });
 
   test("the area worked in: a panel opened, then the editor again when it closes", () => {
@@ -45,9 +44,4 @@ describe("the right panels", () => {
     expect(useExplorer.getState().area).toBe("editor");
   });
 
-  test("Code to the side of the editor is its second group, not a view beside", () => {
-    useExplorer.getState().setBeside("code");
-    expect(useExplorer.getState().viewMode).toBe("code");
-    expect(useExplorer.getState().beside).toBeUndefined();
-  });
 });

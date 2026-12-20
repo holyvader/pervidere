@@ -525,8 +525,9 @@ try {
     // R1: ⌃⇧R on the diagram with an element of price.ts selected runs price.test.ts
     await rail.click();
     await waitT("!E.getState().pluginSpace");
-    await page.keyboard.press("Control+1");
-    await waitT('E.getState().viewMode === "diagram"');
+    // (the Diagram's panel, worked in)
+    await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
+    await waitT('E.getState().panels.diagram && E.getState().area === "diagram"');
     await T(`(E.getState().select(Object.values(E.getState().snapshot.nodes).find((n) => n.filePath === "${P}/price.ts" && n.kind !== "file").id), 1)`);
     await page.locator(".react-flow__pane").first().hover().catch(() => {});
     await page.keyboard.press(process.platform === "darwin" ? "Control+Shift+KeyR" : "Control+Shift+F10");
@@ -535,7 +536,7 @@ try {
     if (r1) await waitRunEnd();
 
     // R2: no run markers on a test file whose package can't run (vitest not installed)
-    await page.keyboard.press("Control+4");
+    await page.keyboard.press("Control+1");
     await waitT('E.getState().viewMode === "code"');
     await openFromTree("packages/vt/src/v.test.ts");
     const vbar = await page.getByRole("toolbar", { name: "Tests for v.test.ts" }).waitFor({ timeout: 8000 }).then(() => true, () => false);

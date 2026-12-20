@@ -359,7 +359,8 @@ await until(() => title().isVisible());
 await page.keyboard.press("Control+1");
 check(await until(async () => !(await space().isVisible())), "F7.18 Ctrl+1 leaves the workspace");
 const after = await store<{ viewMode: string; treeView: string }>("({ viewMode: s.viewMode, treeView: s.treeView })");
-check(after.viewMode === "diagram" && after.treeView === before.treeView, `F7.18 leaving restores the side panel (${after.treeView}) and the key's view`);
+// (⌘1 is the file's Code view: per-file views)
+check(after.viewMode === "code" && after.treeView === before.treeView, `F7.18 leaving restores the side panel (${after.treeView}) and the key's view`);
 await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
 await linearItem().click();
 check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "F7.18 coming back shows the last tab");

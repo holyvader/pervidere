@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { clampPanelWidth, effectiveView, migrateViews, PANEL_MAX, PANEL_MIN, readGroupViews, readPanels } from "../src/lib/viewModel.ts";
-import { codeShown, diagramShown, previewShown, showCode, useExplorer } from "../src/store.ts";
+import { diagramShown, previewShown, showCode, useExplorer } from "../src/store.ts";
 
 // the editor area's model: file views per group, the Diagram and Live preview as right panels
 describe("old view settings read as the new model", () => {
@@ -75,7 +75,8 @@ describe("the store keeps the model", () => {
   test("the live preview opened from Code sits beside it (its panel)", () => {
     useExplorer.getState().setFileView("code");
     useExplorer.getState().setPanel("preview");
-    expect(codeShown(useExplorer.getState()) && previewShown(useExplorer.getState())).toBe(true);
+    expect(useExplorer.getState().viewMode).toBe("code");
+    expect(previewShown(useExplorer.getState())).toBe(true);
     expect(useExplorer.getState().panels).toEqual({ diagram: false, preview: true });
   });
   test("showCode puts Code on screen once", () => {

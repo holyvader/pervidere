@@ -12,7 +12,7 @@
 .rae-ttab { all: unset; box-sizing: border-box; position: relative; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 0 10px; border-right: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--rae-text-scale, 1)); line-height: 1; color: var(--chakra-colors-fg-subtle); cursor: pointer; white-space: nowrap; transition: color var(--rae-dur-hover) ease, background-color var(--rae-dur-hover) ease; }
 /* the shape's hover and selected look, shared by every strip: these tabs, the bottom panel's and the secondary
    sidebar's (D25: never an underline). The view modes in the editor strip are a segmented switch, not
-   tabs, and keep their own look (viewTabs.css). */
+   tabs, and keep their own look (views/fileViewSwitch.css). */
 .rae-ttab:hover, .rae-bpanel__tab:hover, .rae-sidetabs__tab:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
 .rae-ttab[aria-selected="true"], .rae-bpanel__tab[aria-selected="true"], .rae-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); box-shadow: inset 0 1px 0 var(--chakra-colors-selection-solid), inset 1px 0 0 var(--chakra-colors-border); }
 .rae-ttab[aria-selected="true"] { font-weight: 500; }

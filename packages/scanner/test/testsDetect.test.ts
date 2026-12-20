@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { candidatePackages, commandOf, type DetectFs, detectPackages, packageOf } from "../src/testsDetect.ts";
+import { BUN_DEBUG_OFF, browserInstallCommand, browserOfProject, candidatePackages, commandOf, type DetectFs, detectPackages, packageOf, playwrightProjects, publicPackage, versionAtLeast } from "../src/testsDetect.ts";
 
 /* F1: runner detection "based on project setup", over an in-memory filesystem. */
 const R = "/p";
@@ -21,7 +21,7 @@ function memFs(files: Record<string, string>): DetectFs {
   };
 }
 const pj = (o: object) => JSON.stringify(o);
-const detect = (files: Record<string, string>, env: Record<string, string> = {}, hasImport?: (d: string, s: string) => boolean) => detectPackages(R, { fs: memFs(files), env, ...(hasImport ? { hasImport } : {}) }).packages;
+const detect = (files: Record<string, string>, env: Record<string, string> = {}, hasImport?: (d: string, s: string) => boolean, versions: { node?: string; bun?: string } = { node: "22.23.5", bun: "1.4.4" }) => detectPackages(R, { fs: memFs(files), env, versions, ...(hasImport ? { hasImport } : {}) }).packages;
 const vitestInstalled = (v = "3.2.4", at = "") => ({ [`${at}node_modules/vitest/package.json`]: pj({ version: v, bin: { vitest: "vitest.mjs" } }) });
 
 describe("F1 detection", () => {
@@ -67,24 +67,54 @@ describe("F1 detection", () => {
     const [p] = detect({ "package.json": pj({ scripts: { test: "react-scripts test" } }) });
     expect(p).toMatchObject({ runner: "jest", state: "unsupported" });
   });
-  test("bun: by script, by bunfig [test], by a bun:test import beside a bun.lock; debug is off", () => {
-    expect(detect({ "package.json": pj({ scripts: { test: "bun test" } }) })[0]).toMatchObject({ runner: "bun", state: "ready", can: { debug: false, branches: false } });
+  test("bun: by script, by bunfig [test], by a bun:test import beside a bun.lock; debug off with the reason and the command (F3.4)", () => {
+    expect(detect({ "package.json": pj({ scripts: { test: "bun test" } }) })[0]).toMatchObject({ runner: "bun", state: "ready", can: { debug: false, branches: false }, debugNote: { why: BUN_DEBUG_OFF, command: "bun test --inspect-wait" } });
     expect(detect({ "package.json": pj({}), "bunfig.toml": "[test]\npreload = []" })[0]!.evidence).toEqual(["bunfig.toml [test]"]);
     expect(detect({ "package.json": pj({}), "bun.lock": "" }, {}, (_d, s) => s === "bun:test")[0]!.evidence).toEqual(["bun.lock + a test file imports bun:test"]);
     expect(detect({ "package.json": pj({}) }, {}, (_d, s) => s === "bun:test")).toEqual([]);
   });
-  test("node --test: listed, unsupported", () => {
-    expect(detect({ "package.json": pj({ scripts: { test: "node --test" } }) })[0]).toMatchObject({ runner: "node", state: "unsupported" });
+  test("node --test: ready on Node 20+, with the script's args; Node 18 unsupported with its version (AC1.1, AC1.8)", () => {
+    const [p] = detect({ "package.json": pj({ scripts: { test: "node --import tsx --test test/" } }) });
+    expect(p).toMatchObject({ runner: "node", state: "ready", version: "22.23.5", can: { run: true, debug: true, coverage: true, branches: true, live: false }, scriptArgs: ["--import", "tsx", "test/"] });
+    expect(detect({ "package.json": pj({ scripts: { test: "node --test" } }) }, {}, undefined, { node: "18.19.0" })[0]).toMatchObject({ state: "unsupported", why: "Node 20 or newer needed (found 18.19.0)", can: { run: false } });
+    expect(detect({ "package.json": pj({}) }, {}, (_d, s) => s === "node:test")[0]).toMatchObject({ runner: "node", state: "ready", evidence: ["a test file imports node:test"] });
+  });
+  test("fake playing node / playwright (F0): the real runner's entry, played by the fake", () => {
+    const env = { RAE_FAKE_TESTS: "1" };
+    const node = detect({ "package.json": pj({ scripts: { test: "node --test" } }), "rae-fake.json": '{"runner":"node"}' }, env)[0]!;
+    expect(node).toMatchObject({ runner: "node", state: "ready", fakeAs: "node" });
+    const pw = detect({ "package.json": pj({}), "playwright.config.ts": "export default { projects: [{ name: 'chromium' }, { name: 'webkit' }] }", "rae-fake.json": '{"runner":"playwright"}' }, env);
+    expect(pw.map((p) => `${p.runner}:${p.state}:${p.fakeAs}`)).toEqual(["playwright:ready:playwright"]);
+    expect(pw[0]!.can.browsers).toEqual([{ name: "chromium", installed: true }, { name: "webkit", installed: true }]);
+    expect(publicPackage(pw[0]!)).not.toHaveProperty("fakeAs");
   });
   test("vitest wins over jest when both have evidence", () => {
     const [p] = detect({ "package.json": pj({ devDependencies: { vitest: "^3", jest: "^29" } }), ...vitestInstalled() });
     expect(p!.runner).toBe("vitest");
     expect(p!.evidence).toEqual(["devDependencies.vitest"]);
   });
-  test("playwright and cypress: separate unsupported entries next to a unit runner", () => {
+  test("playwright and cypress: separate entries next to a unit runner; playwright notInstalled until installed (AC2.1)", () => {
     const ps = detect({ "package.json": pj({ devDependencies: { "@playwright/test": "1", cypress: "13", vitest: "^3" } }), "playwright.config.ts": "export default { testDir: './specs' }", ...vitestInstalled() });
-    expect(ps.map((p) => `${p.runner}:${p.state}`)).toEqual(["playwright:unsupported", "cypress:unsupported", "vitest:ready"]);
+    expect(ps.map((p) => `${p.runner}:${p.state}`)).toEqual(["playwright:notInstalled", "cypress:unsupported", "vitest:ready"]);
     expect(ps[0]!.e2eDirs).toEqual(["specs"]);
+  });
+  test("playwright installed: ready, cli.js entry, projects as browsers, no debug / coverage; old versions unsupported; missing browsers → install hint (AC2.1, AC2.7, AC2.9)", () => {
+    const cfg = "export default defineConfig({ testDir: 'e2e', projects: [{ name: 'chromium', use: {} }, { name: 'Mobile Safari' }] })";
+    const files = { "package.json": pj({ devDependencies: { "@playwright/test": "^1.66" } }), "playwright.config.ts": cfg, "node_modules/@playwright/test/package.json": pj({ version: "1.66.1" }), "node_modules/playwright/package.json": pj({ version: "1.66.1" }) };
+    const [p] = detect(files, { HOME: "/p/home/u" });
+    expect(p).toMatchObject({ runner: "playwright", state: "ready", version: "1.66.1", entry: "/p/node_modules/playwright/cli.js", can: { run: true, debug: false, coverage: false, browsers: [{ name: "chromium", installed: false }, { name: "Mobile Safari", installed: false }] }, debugNote: { why: "Not available for end-to-end tests" } });
+    expect(p!.installHint).toEqual({ command: "npx playwright install chromium webkit", why: "Browsers aren't installed for chromium, webkit" });
+    const [q] = detect({ ...files, "home/u/.cache/ms-playwright/chromium-1243/x": "" }, { HOME: "/p/home/u" });
+    expect(q!.can.browsers).toEqual([{ name: "chromium", installed: true }, { name: "Mobile Safari", installed: false }]);
+    expect(q!.installHint).toBeUndefined();
+    const [old] = detect({ ...files, "node_modules/@playwright/test/package.json": pj({ version: "1.39.0" }) });
+    expect(old).toMatchObject({ state: "unsupported", why: "Playwright 1.39.0: 1.40 or newer is needed" });
+  });
+  test("helpers: versionAtLeast, playwrightProjects, browserOfProject, browserInstallCommand", () => {
+    expect([versionAtLeast("1.4.4", "1.4.4"), versionAtLeast("1.10.0", "1.4.4"), versionAtLeast("1.3.99", "1.4.4"), versionAtLeast("v22.18.0", "20"), versionAtLeast(undefined, "1")]).toEqual([true, true, false, true, false]);
+    expect(playwrightProjects("projects: [ { name: \"a b\" }, { name: `c` } ]")).toEqual(["a b", "c"]);
+    expect(["firefox", "Mobile Safari", "webkit", "chromium", "Mobile Chrome"].map(browserOfProject)).toEqual(["firefox", "webkit", "webkit", "chromium", "chromium"]);
+    expect([browserInstallCommand("bun", ["chromium"]), browserInstallCommand("pnpm", ["firefox"])]).toEqual(["bunx playwright install chromium", "pnpm exec playwright install firefox"]);
   });
   test("the fake runner only with the flag, ahead of everything", () => {
     const files = { "package.json": pj({ scripts: { test: "rae-fake" }, devDependencies: { vitest: "^3" } }), "rae-fake.json": "{}", ...vitestInstalled() };

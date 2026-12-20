@@ -59,7 +59,8 @@ describe("gates", () => {
   test("package and mode checks: unknown, not installed, unsupported, coverage later, bad mode", async () => {
     expect((await run({ package: "nope" })).status).toBe(400);
     expect((await run({ package: "packages/vt" })).body).toEqual({ error: "vitest isn't installed here. Run install." });
-    expect((await run({ package: "packages/pw" })).status).toBe(400);
+    expect((await run({ package: "packages/mixed", e2e: true })).body).toEqual({ error: "@playwright/test isn't installed here. Run install." });
+    expect((await run({ package: "packages/pw", e2e: true, projects: ["webkit"] })).body).toEqual({ error: "projects: names of this entry's projects" });
     expect((await run({ package: "packages/vt" }, "coverage")).body).toEqual({ error: "vitest isn't installed here. Run install." });
     expect((await run({ package: "packages/shop" }, "nope")).status).toBe(400);
     expect((await run({ package: "packages/shop", failed: true })).body).toEqual({ error: "No failed tests to run" });
@@ -170,12 +171,67 @@ describe("a package with Playwright beside its unit runner (code review B1)", ()
     await new Promise((ok) => setTimeout(ok, 800));
     await stopAllTestRuns(0);
     const e2e = await run({ package: "packages/mixed", files: ["packages/mixed/e2e/home.spec.ts"] });
-    expect(e2e).toEqual({ status: 400, body: { error: "End-to-end tests (Playwright) are listed, not run from here yet" } });
+    expect(e2e).toEqual({ status: 400, body: { error: "@playwright/test isn't installed here. Run install." } });
   });
   test("a test of an e2e file, by id, says why too (impl review R2), not \"refresh the tests\"", async () => {
     await info();
     const r = await run({ package: "packages/mixed", tests: ["packages/mixed/e2e/home.spec.ts::opens the home page"] });
-    expect(r).toEqual({ status: 400, body: { error: "End-to-end tests (Playwright) are listed, not run from here yet" } });
+    expect(r).toEqual({ status: 400, body: { error: "@playwright/test isn't installed here. Run install." } });
+  });
+});
+
+describe("node --test and Playwright through their fakes (F0, F1, F2)", () => {
+  const until = async (id: string) => {
+    for (let i = 0; i < 200 && getRun(id)?.status === "running"; i++) await new Promise((ok) => setTimeout(ok, 25));
+    return getRun(id)!;
+  };
+  const results = () => stateOf(root).results;
+  test("node: run all → passed 3 · failed 1 · skipped 1, placed on their files, failure frame (AC1.2, AC1.4, AC1.7)", async () => {
+    await idle();
+    const r = await run({ package: "packages/node" });
+    expect(r.status).toBe(200);
+    const s = await until((r.body as { id: string }).id);
+    expect(s.counts).toMatchObject({ passed: 3, failed: 1, skipped: 1 });
+    expect(s.command).toContain("--test-reporter=junit");
+    const bad = results().find((x) => x.titles.at(-1) === "bad two [fail]")!;
+    expect(bad.file).toBe("packages/node/test/suite.test.mjs");
+    expect(bad.errors![0]!.frames[0]).toMatchObject({ file: "packages/node/test/suite.test.mjs", line: 10, col: 5 });
+    expect(results().some((x) => x.file === "packages/node/test/typed.test.mts" && x.status === "passed")).toBe(true);
+  });
+  test("node: one test → exactly --test-name-pattern=^suite A bad two \\[fail\\]$ (AC1.3); coverage from lcov (AC1.5)", async () => {
+    await idle();
+    const id = "packages/node/test/suite.test.mjs::suite A\u0000bad two [fail]";
+    const r = await run({ package: "packages/node", tests: [id] });
+    const s = await until((r.body as { id: string }).id);
+    expect(s.command).toContain("'--test-name-pattern=^suite A bad two \\[fail\\]$'");
+    expect(s.counts).toMatchObject({ failed: 1, total: 1 });
+    await idle();
+    const c = await run({ package: "packages/node" }, "coverage");
+    const cs = await until((c.body as { id: string }).id);
+    expect(cs.coverage).toBeTruthy();
+  });
+  test("playwright: run all live; flaky passes with a badge; skip; projects passed; the failure's code frame (AC2.2, AC2.5, AC2.6)", async () => {
+    await idle();
+    const r = await run({ package: "packages/pw", e2e: true, files: ["packages/pw/e2e/cart.spec.ts"], projects: ["firefox"] });
+    expect(r.status).toBe(200);
+    const s = await until((r.body as { id: string }).id);
+    expect(s.runner).toBe("playwright");
+    expect(s.command).toContain("--project=firefox");
+    expect(s.counts).toMatchObject({ passed: 2, failed: 1, skipped: 1 });
+    expect(results().find((x) => x.titles.at(-1) === "checkout [flaky]")).toMatchObject({ status: "passed", flaky: true });
+    expect(results().find((x) => x.titles.at(-1) === "shows the total (EUR) [fail]")!.errors![0]!.message).toContain("toHaveText('Shop')");
+  });
+  test("playwright: one test → an escaped --grep and one worker (AC2.3); no browser → the install hint, nothing installed (AC2.7)", async () => {
+    await idle();
+    const r = await run({ package: "packages/pw", e2e: true, tests: ["packages/pw/e2e/cart.spec.ts::cart\u0000shows the total (EUR) [fail]"] });
+    const s = await until((r.body as { id: string }).id);
+    expect(s.command).toContain("'--grep=(?:^| )cart shows the total \\(EUR\\) \\[fail\\]$'");
+    expect(s.command).toContain("--workers=1");
+    await idle();
+    const n = await run({ package: "packages/pw", e2e: true, files: ["packages/pw/e2e/setup.spec.ts"] });
+    const ns = await until((n.body as { id: string }).id);
+    expect(ns.installHint).toEqual({ command: "bunx playwright install chromium", why: "Browsers aren't installed for chromium" });
+    expect(ns.status).toBe("crashed");
   });
 });
 

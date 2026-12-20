@@ -24,6 +24,8 @@ export const fakeTestsOn = (env: Record<string, string | undefined> = process.en
 export interface FakeConfig {
   coverage?: string;
   debugEntry?: string;
+  /** F0: play that runner's shape (Node's junit, Playwright's reporter events, bun's inspector banner + WebKit dialect). */
+  runner?: "node" | "playwright" | "bun";
 }
 export function fakeConfig(pkgDir: string, env: Record<string, string | undefined> = process.env): FakeConfig | undefined {
   if (!fakeTestsOn(env)) return undefined;
@@ -31,7 +33,8 @@ export function fakeConfig(pkgDir: string, env: Record<string, string | undefine
   if (!existsSync(file)) return undefined;
   try {
     const v = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-    return { ...(typeof v.coverage === "string" ? { coverage: v.coverage } : {}), ...(typeof v.debugEntry === "string" ? { debugEntry: v.debugEntry } : {}) };
+    const runner = v.runner === "node" || v.runner === "playwright" || v.runner === "bun" ? v.runner : undefined;
+    return { ...(typeof v.coverage === "string" ? { coverage: v.coverage } : {}), ...(typeof v.debugEntry === "string" ? { debugEntry: v.debugEntry } : {}), ...(runner ? { runner } : {}) };
   } catch {
     return {};
   }
@@ -64,7 +67,71 @@ import { relative } from "node:path";
 const planArg = process.argv.find((a) => a.startsWith("--plan="));
 const plan = JSON.parse(readFileSync(planArg.slice(7), "utf8"));
 const out = process.env.RAE_TESTS_PROGRESS;
-const w = (o) => out && appendFileSync(out, JSON.stringify(o) + "\n");
+// F0: playing a runner (--as=node | playwright | bun), with that runner's real argv after "--"
+const as = (process.argv.find((a) => a.startsWith("--as=")) ?? "").slice(5);
+const real = process.argv.includes("--") ? process.argv.slice(process.argv.indexOf("--") + 1) : [];
+const realOpt = (name) => real.filter((a) => a.startsWith(name + "=")).map((a) => a.slice(name.length + 1));
+if (as) console.log("fake " + as + ": " + real.filter((a) => /^--(test-name-pattern|grep|project|workers|inspect-wait|test-isolation|experimental-test-isolation)/.test(a)).join(" "));
+const junit = [];
+const w = (o) => {
+  if (as === "node" || as === "bun") { if (o.t === "case") junit.push(o); return; }
+  if (as === "playwright" && o.t === "case") {
+    const name = o.titles[o.titles.length - 1];
+    if (name.includes("[flaky]")) { o.state = "passed"; o.flaky = true; o.retry = 1; }
+    if (name.includes("[skip]")) { o.state = "skipped"; o.errors = []; }
+    if (o.state === "failed") o.errors = o.errors.map((e) => ({ ...e, message: "Error: expect(locator).toHaveText(expected) failed", snippet: "> 12 |   await expect(page.getByRole('heading')).toHaveText('Shop');\n     |                                           ^" }));
+  }
+  if (out) appendFileSync(out, JSON.stringify(o) + "\n");
+};
+const xml = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;").replace(/\n/g, "&#10;");
+// Node's junit, its exact shape (spec F0.1): no file / line, classname="test", a testsuite per describe
+function writeJunit(dest) {
+  const root = { suites: new Map(), cases: [] };
+  for (const c of junit) {
+    let at = root;
+    for (const t of c.titles.slice(0, -1)) { if (!at.suites.has(t)) at.suites.set(t, { suites: new Map(), cases: [] }); at = at.suites.get(t); }
+    at.cases.push(c);
+  }
+  const lines = ['<?xml version="1.0" encoding="utf-8"?>', "<testsuites>"];
+  const emit = (node, depth) => {
+    const pad = "\t".repeat(depth);
+    for (const c of node.cases) {
+      const name = xml(c.titles[c.titles.length - 1]);
+      if (c.state === "failed") {
+        const msg = xml(c.errors[0]?.message ?? "failed");
+        lines.push(pad + '<testcase name="' + name + '" time="0.002" classname="test" failure="' + msg + '">');
+        lines.push(pad + '\t<failure type="testCodeFailure" message="' + msg + '">');
+        lines.push("Error [ERR_TEST_FAILURE]: " + xml(c.errors[0]?.message ?? "failed"));
+        lines.push("    at TestContext.&lt;anonymous> (file://" + xml(c.file) + ":" + ((c.line ?? 1) + 1) + ":5)");
+        lines.push("    at Test.runInAsyncScope (node:async_hooks:214:14)");
+        lines.push(pad + "\t</failure>");
+        lines.push(pad + "</testcase>");
+      } else if (c.state === "skipped" || c.state === "todo") {
+        lines.push(pad + '<testcase name="' + name + '" time="0.000" classname="test">');
+        lines.push(pad + '\t<skipped type="' + (c.state === "todo" ? "todo" : "skipped") + '" message="true"/>');
+        lines.push(pad + "</testcase>");
+      } else lines.push(pad + '<testcase name="' + name + '" time="0.002" classname="test"/>');
+    }
+    for (const [title, child] of node.suites) {
+      lines.push(pad + '<testsuite name="' + xml(title) + '" time="0.004" disabled="0" errors="0" tests="' + child.cases.length + '" failures="0" skipped="0" hostname="fake">');
+      emit(child, depth + 1);
+      lines.push(pad + "</testsuite>");
+    }
+  };
+  emit(root, 1);
+  lines.push("\t<!-- tests " + junit.length + " -->", "</testsuites>");
+  writeFileSync(dest, lines.join("\n") + "\n");
+}
+if (as === "playwright" && plan.tests.some((t) => t.titles.some((x) => x.includes("[nobrowser]")))) {
+  process.stderr.write("Error: browserType.launch: Executable doesn't exist at /home/u/.cache/ms-playwright/chromium_headless_shell-1243/chrome-linux/headless_shell\n" +
+    "╔═════════════════════════════════════════════════════════════════════════╗\n" +
+    "║ Looks like Playwright Test or Playwright was just installed or updated. ║\n" +
+    "║ Please run the following command to download new browsers:              ║\n" +
+    "║                                                                         ║\n" +
+    "║     npx playwright install chromium                                     ║\n" +
+    "╚═════════════════════════════════════════════════════════════════════════╝\n");
+  process.exit(1);
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (plan.printEnv) console.log("ENV " + Object.keys(process.env).sort().join(","));
 const touch = plan.debugEntry ? (await import(pathToFileURL(plan.debugEntry).href)).default : undefined;
@@ -169,7 +236,11 @@ for (const file of plan.files) {
   }
   w({ t: "module-end", file, state: fileFailed ? "failed" : "passed", cases: 1, failedCases: fileFailed ? 1 : 0, errors: [] });
 }
-writeCoverage();
+if (as === "node") {
+  writeJunit(realOpt("--test-reporter-destination")[0]);
+  const lcov = realOpt("--test-reporter-destination")[1];
+  if (lcov && plan.coverage?.kind === "lcov") { mkdirSync(lcov.replace(/\/[^/]*$/, ""), { recursive: true }); writeFileSync(lcov, readFileSync(plan.coverage.source, "utf8")); }
+} else writeCoverage();
 console.log("Tests " + passed + " passed | " + failed + " failed" + (skipped ? " | " + skipped + " skipped" : "") + (todo ? " | " + todo + " todo" : ""));
 process.exitCode = failed ? 1 : 0;
 `;

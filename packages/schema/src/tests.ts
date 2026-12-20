@@ -27,7 +27,21 @@ export interface TestPackage {
   state: "ready" | "notInstalled" | "unsupported";
   /** One sentence for notInstalled / unsupported. */
   why?: string;
-  can: { run: boolean; debug: boolean; coverage: boolean; branches: boolean; live: boolean };
+  can: {
+    run: boolean;
+    debug: boolean;
+    coverage: boolean;
+    branches: boolean;
+    live: boolean;
+    /** Playwright: its projects (the Browsers picker) and whether each one's browser is installed. */
+    browsers?: { name: string; installed: boolean }[];
+    /** Which inspector protocol Debug speaks: Node's CDP (default) or bun's WebKit dialect (experimental). */
+    debugKind?: "cdp" | "webkit";
+  };
+  /** Why Debug is off / experimental, and the command to debug it elsewhere (Copy command). */
+  debugNote?: { why: string; command?: string };
+  /** Playwright: browsers to install before it can run (never installed by the app). */
+  installHint?: InstallHint;
   /** vitest only: the coverage provider package (stage 2 uses it); `install` = the exact command to copy. */
   coverageProvider?: { name: string; installed: boolean; install?: string };
   manager: PackageManager;
@@ -93,8 +107,22 @@ export interface TestResult {
   durationMs?: number;
   line?: number;
   errors?: TestError[];
+  /** Playwright: failed, then passed on a retry. */
+  flaky?: true;
+  attachments?: TestAttachment[];
   run: string;
   at: number;
+}
+/** A command the user may run themselves (copied, or prefilled in the terminal; never run by the app). */
+export interface InstallHint {
+  command: string;
+  why: string;
+}
+/** A file a test left behind (Playwright: screenshot, trace, video), absolute or project-relative. */
+export interface TestAttachment {
+  kind: "image" | "trace" | "video" | "file";
+  path: string;
+  name: string;
 }
 export interface TestFileResult {
   file: string;
@@ -110,6 +138,10 @@ export interface TestScope {
   files?: string[];
   tests?: string[];
   failed?: true;
+  /** The folder's end-to-end entry (Playwright) instead of its unit runner. */
+  e2e?: true;
+  /** Playwright: the projects (browsers) to run; none = the entry's default. */
+  projects?: string[];
 }
 export type TestRunMode = "run" | "debug" | "coverage";
 /** POST /api/tests/run-changed's answer (F17): the run, the other packages the changes touch, the changed source files no test is linked to. */
@@ -143,6 +175,8 @@ export interface TestRunSummary {
   /** The argv as one display line, read-only. */
   command: string;
   inspectors?: string[];
+  /** Playwright said its browser is missing: the command to install it (shown, never run). */
+  installHint?: InstallHint;
   /** "No test matched: refresh the tests", "fake runner: out of memory", "Breakpoints may be missed on this Node version". */
   note?: string;
   /** The coverage snapshot this run produced (stage 2). */

@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative } from "node:path";
 import type { PackageManager } from "@rae/schema";
 import type { TestPackage, TestRunnerId } from "@rae/schema/tests";
@@ -51,7 +53,67 @@ export interface DetectedPackage extends TestPackage {
   entry?: string;
   /** Playwright / Cypress: their test folders (relative to the package), kept out of the unit trees. */
   e2eDirs?: string[];
+  /** node --test: the script's own arguments (files / globs, --import / --require flags). */
+  scriptArgs?: string[];
+  /** RAE_FAKE_TESTS=1 with `{"runner": …}` in rae-fake.json: that runner's shape, played by the fake. */
+  fakeAs?: "node" | "playwright" | "bun";
 }
+
+/** rae-fake.json's `runner` (F0), read through the detection's filesystem. */
+function fakeRunnerOf(fs: DetectFs, dir: string): "node" | "playwright" | "bun" | undefined {
+  try {
+    const r = (JSON.parse(fs.read(join(dir, "rae-fake.json")) ?? "{}") as { runner?: unknown }).runner;
+    return r === "node" || r === "playwright" || r === "bun" ? r : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Bun's Debug fallback (F3.4): the reason shown when it's off. */
+export const BUN_DEBUG_OFF = "Bun's inspector uses a different protocol (WebKit) than this debugger; use `bun test --inspect-wait` and attach an external debugger";
+/** `a` ≥ `b`, dotted numbers. */
+export function versionAtLeast(a: string | undefined, b: string): boolean {
+  if (!a) return false;
+  const x = a.replace(/^v/, "").split(/[.-]/).map(Number);
+  const y = b.split(".").map(Number);
+  for (let i = 0; i < y.length; i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (Number.isNaN(d)) return false;
+    if (d) return d > 0;
+  }
+  return true;
+}
+const toolCache = new Map<string, string | undefined>();
+/** `node --version` / `bun --version` once per process (undefined: not found). */
+export function toolVersion(tool: "node" | "bun"): string | undefined {
+  if (!toolCache.has(tool)) {
+    let v: string | undefined;
+    try {
+      v = execFileSync(tool, ["--version"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }).trim().replace(/^v/, "");
+    } catch {
+      v = undefined;
+    }
+    toolCache.set(tool, v);
+  }
+  return toolCache.get(tool);
+}
+
+/** The browser a Playwright project runs (by its name, the way the default config names them). */
+export const browserOfProject = (name: string) => (/firefox/i.test(name) ? "firefox" : /webkit|safari/i.test(name) ? "webkit" : "chromium");
+/** Project names written in a Playwright config (`projects: [{ name: 'chromium', … }]`). */
+export function playwrightProjects(config: string): string[] {
+  const block = /projects\s*:\s*\[([\s\S]*)\]/.exec(config)?.[1] ?? "";
+  return [...new Set([...block.matchAll(/\bname\s*:\s*['"`]([^'"`]+)['"`]/g)].map((m) => m[1]!))];
+}
+/** Installed Playwright browsers: the folder names under PLAYWRIGHT_BROWSERS_PATH or ~/.cache/ms-playwright. */
+export function installedBrowsers(fs: DetectFs, env: Record<string, string | undefined>): Set<string> {
+  const dir = env.PLAYWRIGHT_BROWSERS_PATH && env.PLAYWRIGHT_BROWSERS_PATH !== "0" ? env.PLAYWRIGHT_BROWSERS_PATH : join(env.HOME ?? homedir(), process.platform === "darwin" ? "Library/Caches/ms-playwright" : ".cache/ms-playwright");
+  const out = new Set<string>();
+  for (const e of fs.list(dir)) if (e.dir) out.add(e.name.replace(/[-_]\d+$/, "").replace(/_headless_shell$/, ""));
+  return out;
+}
+/** The install line for the missing browsers (shown with Copy command; the app never runs it). */
+export const browserInstallCommand = (pm: PackageManager, browsers: string[]) => `${pm === "npm" ? "npx" : pm === "bun" ? "bunx" : `${pm} exec`} playwright install ${browsers.join(" ")}`.trim();
 
 const SKIP = new Set(["node_modules", "dist", "build", ".next", "out", "coverage", ".git", ".explorer", ".turbo"]);
 const MAX_PACKAGES = 200;
@@ -185,7 +247,7 @@ function configOf(fs: DetectFs, pkgDir: string, words: string[]): { config?: str
 }
 
 /** Detects the test packages of `root`. `hasImport(pkgDir, spec)`: a test file of that package imports `spec` (bun:test, node:test). */
-export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record<string, string | undefined>; hasImport?: (pkgDir: string, spec: string) => boolean } = {}): { packages: DetectedPackage[]; truncated: boolean } {
+export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record<string, string | undefined>; hasImport?: (pkgDir: string, spec: string) => boolean; versions?: { node?: string; bun?: string } } = {}): { packages: DetectedPackage[]; truncated: boolean } {
   const fs = opts.fs ?? nodeFs;
   const fake = fakeTestsOn(opts.env ?? process.env);
   const { dirs, truncated } = candidatePackages(fs, root);
@@ -210,7 +272,26 @@ export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record
     if (pw.length) {
       const cfg = configs("playwright.config")[0];
       const testDir = cfg ? /testDir\s*:\s*['"]([^'"]+)['"]/.exec(fs.read(join(abs, cfg)) ?? "")?.[1] : undefined;
-      out.push({ ...base, runner: "playwright", evidence: pw, state: "unsupported", why: "End-to-end tests (Playwright) are listed, not run from here yet", can: { run: false, debug: false, coverage: false, branches: false, live: false }, e2eDirs: testDir ? [testDir.replace(/^\.\//, "").replace(/\/$/, "")] : ["e2e", "tests/e2e"] });
+      const e2eDirs = testDir ? [testDir.replace(/^\.\//, "").replace(/\/$/, "")] : ["e2e", "tests/e2e"];
+      const projects = cfg ? playwrightProjects(fs.read(join(abs, cfg)) ?? "") : [];
+      const have = installedBrowsers(fs, opts.env ?? process.env);
+      const browsers = (projects.length ? projects : ["chromium"]).map((name) => ({ name, installed: fake ? true : have.has(browserOfProject(name)) }));
+      const off = { debug: false, coverage: false, branches: false, live: true, browsers };
+      const why = "Not available for end-to-end tests";
+      const missing = [...new Set(browsers.filter((b) => !b.installed).map((b) => browserOfProject(b.name)))];
+      const hint = !fake && missing.length && missing.length === new Set(browsers.map((b) => browserOfProject(b.name))).size ? { installHint: { command: browserInstallCommand(manager, missing), why: `Browsers aren't installed for ${missing.join(", ")}` } } : {};
+      if (fake && fakeRunnerOf(fs, abs) === "playwright") out.push({ ...base, runner: "playwright", evidence: [...pw, "rae-fake.json (runner: playwright)"], state: "ready", can: { run: true, ...off }, debugNote: { why }, e2eDirs, fakeAs: "playwright" });
+      else {
+        const inst = installed(fs, abs, root, "@playwright/test");
+        const version = typeof inst?.pkg.version === "string" ? inst.pkg.version : undefined;
+        if (!inst) out.push({ ...base, runner: "playwright", evidence: pw, state: "notInstalled", why: "@playwright/test isn't installed here. Run install.", can: { run: false, ...off }, e2eDirs });
+        else if (version && !versionAtLeast(version, "1.40")) out.push({ ...base, runner: "playwright", version, evidence: pw, state: "unsupported", why: `Playwright ${version}: 1.40 or newer is needed`, can: { run: false, ...off }, e2eDirs });
+        else {
+          const pwCli = installed(fs, abs, root, "playwright");
+          const entryFile = pwCli ? join(pwCli.dir, "cli.js") : join(inst.dir, "cli.js");
+          out.push({ ...base, runner: "playwright", ...(version ? { version } : {}), evidence: pw, state: "ready", can: { run: true, ...off }, debugNote: { why }, ...hint, e2eDirs, entry: entryFile });
+        }
+      }
     }
     const cy = [...configs("cypress.config"), ...("cypress" in deps ? [`${depKind("cypress")}.cypress`] : [])];
     if (cy.length) out.push({ ...base, runner: "cypress", evidence: cy, state: "unsupported", why: "End-to-end tests (Cypress) are listed, not run from here yet", can: { run: false, debug: false, coverage: false, branches: false, live: false }, e2eDirs: ["cypress"] });
@@ -218,7 +299,10 @@ export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record
     // unit runners, strongest evidence first; the first runner with any evidence wins
     const ev: Partial<Record<TestRunnerId, string[]>> = {};
     let script: string[] | undefined;
-    if (fake && names.has("rae-fake.json")) ev.fake = ["rae-fake.json", ...scripts.filter(([, c]) => c.trim() === "rae-fake").map(([n, c]) => `scripts.${n}: ${c}`)];
+    const fakeRunner = fake && names.has("rae-fake.json") ? fakeRunnerOf(fs, abs) : undefined;
+    // (bun is played by the plain fake: its debug shim is checked against real bun, spec F3)
+    const fakeAs = fakeRunner === "bun" ? undefined : fakeRunner;
+    if (fake && names.has("rae-fake.json") && !fakeAs) ev.fake = ["rae-fake.json", ...scripts.filter(([, c]) => c.trim() === "rae-fake").map(([n, c]) => `scripts.${n}: ${c}`)];
     const vite = configs("vite.config").find((f) => /\btest\s*:/.test(fs.read(join(abs, f)) ?? ""));
     const vs = scriptWith("vitest");
     const vitest = [...configs("vitest.config"), ...configs("vitest.workspace", [...CONFIG_EXT, "json"]), ...(vite ? [`${vite} (test block)`] : []), ...("vitest" in deps ? [`${depKind("vitest")}.vitest`] : []), ...(vs ? [`scripts.${vs[0]}: ${vs[1]}`] : [])];
@@ -241,9 +325,10 @@ export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record
     const ns = scripts.find(([, c]) => /\bnode\s+(?:[^\s]+\s+)*--test\b/.test(c));
     const node = [...(ns ? [`scripts.${ns[0]}: ${ns[1]}`] : []), ...(opts.hasImport?.(abs, "node:test") ? ["a test file imports node:test"] : [])];
     if (node.length) ev.node = node;
-    const runner = (["fake", "vitest", "jest", "bun", "node"] as const).find((r) => ev[r]);
+    if (fakeAs === "node") ev.node = ["rae-fake.json (runner: node)", ...(ev.node ?? [])];
+    const runner = fakeAs === "node" ? "node" : (["fake", "vitest", "jest", "bun", "node"] as const).find((r) => ev[r]);
     if (!runner) continue;
-    const evidence = (["fake", "vitest", "jest", "bun", "node"] as const).flatMap((r) => (r === runner ? ev[r]! : []));
+    const evidence = ev[runner] ?? [];
     const firstScript = runner === "vitest" ? vs : runner === "jest" ? js : runner === "bun" ? bs : undefined;
     if (firstScript) script = commandOf(firstScript[1]).slice(runner === "bun" ? 1 : 0);
     const { config, notCarried } = script ? configOf(fs, abs, script) : { notCarried: [] as string[] };
@@ -254,7 +339,13 @@ export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record
       continue;
     }
     if (runner === "node") {
-      out.push({ ...entry, state: "unsupported", why: "node --test is detected; running it comes later", can: { ...can, run: false, debug: false, coverage: false } });
+      // F1: Node's own runner; its junit / lcov reporters need Node 20
+      const nodeV = fakeAs ? "22.23.5" : (opts.versions?.node ?? toolVersion("node"));
+      const args = ns ? commandOf(ns[1]).slice(1).filter((w) => w !== "--test") : [];
+      const nodeEntry: DetectedPackage = { ...entry, ...(nodeV ? { version: nodeV } : {}), can: { run: true, debug: true, coverage: true, branches: true, live: false }, ...(args.length ? { scriptArgs: args } : {}), ...(fakeAs ? { fakeAs } : {}) };
+      if (!nodeV) out.push({ ...nodeEntry, state: "notInstalled", why: "node isn't installed (or not on your PATH)", can: { ...nodeEntry.can, run: false, debug: false, coverage: false } });
+      else if (!versionAtLeast(nodeV, "20")) out.push({ ...nodeEntry, state: "unsupported", why: `Node 20 or newer needed (found ${nodeV})`, can: { ...nodeEntry.can, run: false, debug: false, coverage: false } });
+      else out.push(nodeEntry);
       continue;
     }
     if (runner === "jest" && cra && !js && !("jest" in deps)) {
@@ -262,7 +353,10 @@ export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record
       continue;
     }
     if (runner === "bun") {
-      out.push(entry);
+      // F3.4: the spike (F3.0) paused and stepped, but bun's breakpoints land on transpiled lines and
+      // WebKit can't hold a script before it runs; Debug stays off, with the honest reason and the command
+      const bunV = opts.versions?.bun;
+      out.push({ ...entry, ...(bunV ? { version: bunV } : {}), debugNote: { why: BUN_DEBUG_OFF, command: "bun test --inspect-wait" } });
       continue;
     }
     const inst = installed(fs, abs, root, runner);
@@ -310,6 +404,6 @@ export function packageOf(packages: readonly DetectedPackage[], file: string, te
 
 /** What the API shows of a package (no absolute paths, no entry file). */
 export function publicPackage(p: DetectedPackage): TestPackage {
-  const { abs: _a, entry: _e, e2eDirs: _d, ...rest } = p;
+  const { abs: _a, entry: _e, e2eDirs: _d, scriptArgs: _s, fakeAs: _f, ...rest } = p;
   return rest;
 }

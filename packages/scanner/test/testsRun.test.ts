@@ -3,8 +3,8 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testId } from "@rae/schema/tests";
-import { buildArgv, childEnv, debugEnv, endingOf, type EndingInput, inScope, MISSING_PROVIDER, namePattern, PATTERN_MAX, sweepOld, tailer, titlePattern } from "../src/testsRun.ts";
-import { parseJest, parseJunit, parseReporterLine } from "../src/testsReporters.ts";
+import { buildArgv, childEnv, debugEnv, endingOf, type EndingInput, inScope, missingBrowsers, MISSING_PROVIDER, namePattern, nodeNamePattern, nodeScriptArgs, PATTERN_MAX, playwrightGrep, staleResults, stderrLine, sweepOld, tailer, titlePattern } from "../src/testsRun.ts";
+import { parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases } from "../src/testsReporters.ts";
 import { inspectorScan, INSPECTOR_ENDING } from "../src/scripts.ts";
 
 /* F3 / F7: the run engine's pure parts and the result parsers (recorded real runner output). */
@@ -49,8 +49,41 @@ describe("argv (no shell, --name=value)", () => {
   test("fake: the runner and its plan", () => {
     expect(buildArgv({ ...base, runner: "fake" }).args).toEqual(["/r/rae-fake-runner.mjs", "--plan=/r/plan.json"]);
   });
-  test("playwright can't be run", () => {
-    expect(() => buildArgv({ ...base, runner: "playwright" })).toThrow();
+  test("cypress can't be run", () => {
+    expect(() => buildArgv({ ...base, runner: "cypress" })).toThrow();
+  });
+  test("node --test: junit to the run folder, name pattern, the script's --import, lcov as a second reporter, debug in one process (F1)", () => {
+    expect(buildArgv({ ...base, runner: "node", pattern: "^suite A bad two$", scriptArgs: ["--import", "tsx", "test/"] })).toEqual({ exe: "node", args: ["--import=tsx", "--test", "--test-reporter=junit", "--test-reporter-destination=/r/result.xml", "--test-name-pattern=^suite A bad two$", "/p/a.test.ts"] });
+    expect(buildArgv({ ...base, runner: "node", all: true, scriptArgs: ["test/"] }).args.at(-1)).toBe("test/");
+    expect(buildArgv({ ...base, runner: "node", mode: "coverage" }).args).toContain("--test-reporter-destination=/r/coverage/lcov.info");
+    expect(buildArgv({ ...base, runner: "node", mode: "debug", nodeVersion: "22.23.5" }).args.slice(0, 3)).toEqual(["--inspect-wait=127.0.0.1:0", "--experimental-test-isolation=none", "--test"]);
+    expect(buildArgv({ ...base, runner: "node", mode: "debug", nodeVersion: "24.1.0" }).args[1]).toBe("--test-isolation=none");
+  });
+  test("playwright: our reporter, projects, grep, one worker for one test (F2)", () => {
+    expect(buildArgv({ ...base, runner: "playwright", entry: "/p/node_modules/playwright/cli.js", projects: ["chromium", "firefox"], pattern: "(?:^| )cart adds$", one: true })).toEqual({ exe: "node", args: ["/p/node_modules/playwright/cli.js", "test", "--reporter=/r/rae-playwright-reporter.cjs", "--project=chromium", "--project=firefox", "--grep=(?:^| )cart adds$", "--workers=1", "/p/a.test.ts"] });
+  });
+  test("bun debug (F3, experimental): its inspector waits, no orphans, no timeout", () => {
+    expect(buildArgv({ ...base, runner: "bun", mode: "debug" }).args.slice(0, 4)).toEqual(["--inspect-wait=127.0.0.1:0", "--no-orphans", "test", "--timeout=0"]);
+  });
+  test("a fake playing a runner gets that runner's real argv after -- (F0, AC0.1)", () => {
+    const a = buildArgv({ ...base, runner: "node", fakeAs: "node", pattern: "^x$" });
+    expect(a.args.slice(0, 4)).toEqual(["/r/rae-fake-runner.mjs", "--plan=/r/plan.json", "--as=node", "--"]);
+    expect(a.args).toContain("--test-name-pattern=^x$");
+  });
+  test("name patterns: node joins with a space, playwright greps the tail; specials escaped (AC1.3, AC2.3)", () => {
+    expect(nodeNamePattern([{ path: [{ title: "suite A" }, { title: "bad two" }] }])).toBe("^suite A bad two$");
+    expect(nodeNamePattern([{ path: [{ title: "suite A" }] , suite: true }])).toBe("^suite A ");
+    const g = playwrightGrep([{ path: [{ title: "cart" }, { title: "total (EUR) [x] a.b*c+d?e|f$g^h" }] }])!;
+    expect(g).toBe("(?:^| )cart total \\(EUR\\) \\[x\\] a\\.b\\*c\\+d\\?e\\|f\\$g\\^h$");
+    expect(new RegExp(g).test("chromium e2e/cart.spec.ts cart total (EUR) [x] a.b*c+d?e|f$g^h")).toBe(true);
+    expect(new RegExp(g).test("chromium e2e/cart.spec.ts cart total (EUR) [x] a.b*c+d?e|f$g^h more")).toBe(false);
+  });
+  test("missing browsers: Playwright's words, the browsers named (AC2.7)", () => {
+    expect(missingBrowsers("Error: browserType.launch: Executable doesn't exist at /h/.cache/ms-playwright/firefox-1490/firefox\n║     npx playwright install firefox     ║")).toEqual(["firefox"]);
+    expect(missingBrowsers("Looks like Playwright Test or Playwright was just installed or updated.")).toEqual([]);
+    expect(missingBrowsers("1 passed")).toBeUndefined();
+    // Playwright 1.66.1's real words (a test's error through our reporter, recorded here)
+    expect(missingBrowsers("Error: browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell\n╔════╗\n║ Looks like Playwright Test or Playwright was just installed or updated. ║\n║     npx playwright install     ║")).toEqual(["chromium"]);
   });
 });
 
@@ -76,6 +109,21 @@ describe("how a run ends (A11, AC13)", () => {
     expect(endingOf(e({ exitCode: 1, runner: "jest", resultFileMissing: true }))).toEqual({ status: "crashed" });
     expect(endingOf(e({ exitCode: 1, anyFailed: true }))).toEqual({ status: "failed" });
     expect(endingOf(e({}))).toEqual({ status: "passed" });
+  });
+  test("a missing browser ends as failed with the install hint only, never crashed (tester issue 1)", () => {
+    expect(endingOf(e({ runner: "playwright", exitCode: 1, results: 0, filesWithoutResult: 2, browserMissing: true, lastStderr: "╚═════╝" }))).toEqual({ status: "failed" });
+    expect(endingOf(e({ runner: "playwright", exitCode: 1, anyFailed: true, browserMissing: true }))).toEqual({ status: "failed" });
+  });
+  test("a crash note never holds box-drawing banner text", () => {
+    expect(stderrLine("║     npx playwright install chromium     ║\n╚══════════╝\n")).toBe("npx playwright install chromium");
+    expect(stderrLine("out of memory\n")).toBe("out of memory");
+    expect(stderrLine("╔══╗\n")).toBeUndefined();
+  });
+  test("stale results: older ones of a file this run ran whole and reported on (tester issue 5)", () => {
+    const r = (file: string, t: string, run: string) => ({ id: `${file}::${t}`, file, titles: [t], status: "passed" as const, run, at: 0 });
+    const old = [r("a.test.mjs", "test", "old"), r("a.test.mjs", "ok", "new"), r("b.test.mjs", "x", "old"), r("c.test.mjs", "y", "old")];
+    // a ran whole and reported; b ran whole but reported nothing (file-level failure); c only by one test
+    expect(staleResults(old, "new", { files: new Set(["a.test.mjs", "b.test.mjs", "c.test.mjs"]), nodes: [{ id: "c.test.mjs::z", kind: "test", path: [{ title: "z" }] }] }, new Set(["a.test.mjs", "c.test.mjs"]))).toEqual(["a.test.mjs::test"]);
   });
   test("vitest's missing-provider line", () => {
     expect(MISSING_PROVIDER.exec(" MISSING DEPENDENCY  Cannot find dependency '@vitest/coverage-v8'")?.[1]).toBe("@vitest/coverage-v8");
@@ -184,5 +232,56 @@ describe("inspector lines (A1)", () => {
     scan("Debugger attached.\nWaiting for the debugger to disconnect...\n");
     expect(ended).toBe(1);
     expect(INSPECTOR_ENDING.test("Waiting for the debugger to disconnect...")).toBe(true);
+  });
+});
+
+describe("node --test results (F1): Node's real junit (recorded with Node 22.23.5)", () => {
+  const all = readFileSync(join(import.meta.dir, "fixtures/node-junit/all.xml"), "utf8");
+  test("describe path as titles, failure message + stack frames, skipped; no file (AC1.2, AC1.4)", () => {
+    const cases = parseNodeJunit(all, "/tmp/nodet", "/tmp/nodet");
+    expect(cases.map((c) => `${c.titles.join(" > ")}:${c.status}`)).toEqual(["suite A > ok one:passed", "suite A > bad two:failed", "suite A > skipped three:skipped", "suite A > inner > deep:passed", "top level:passed"]);
+    const bad = cases[1]!;
+    expect(bad.errors[0]!.message).toBe("Expected values to be strictly equal:2 !== 3");
+    expect(bad.errors[0]!.frames[0]).toEqual({ file: "test/a.test.mjs", line: 5, col: 32, fn: "TestContext.<anonymous>", own: true });
+    expect(bad.file).toBe("");
+  });
+  test("a filtered run reports only that case (AC1.3)", () => {
+    const one = parseNodeJunit(readFileSync(join(import.meta.dir, "fixtures/node-junit/one.xml"), "utf8"), "/tmp/nodet", "/tmp/nodet");
+    expect(one.map((c) => c.titles)).toEqual([["suite A", "bad two"]]);
+  });
+  test("placing cases: the stack's file first, then discovered titles, one file takes the rest, else unmatched", () => {
+    const cases = parseNodeJunit(all, "/tmp/nodet", "/tmp/nodet");
+    const titles = new Map([["test/a.test.mjs", [["suite A", "ok one"]]], ["test/b.test.mjs", [["top level"]]]]);
+    const placed = placeNodeCases(cases, ["test/a.test.mjs", "test/b.test.mjs"], titles);
+    expect(placed.byFile.get("test/a.test.mjs")!.map((c) => c.titles.at(-1))).toEqual(["ok one", "bad two"]);
+    expect(placed.byFile.get("test/b.test.mjs")!.map((c) => c.titles.at(-1))).toEqual(["top level"]);
+    expect(placed.unmatched).toBe(2);
+    expect(placeNodeCases(cases, ["test/a.test.mjs"], new Map()).byFile.get("test/a.test.mjs")!.length).toBe(5);
+  });
+  test("the script's flags carried, its files kept", () => {
+    expect(nodeScriptArgs(["--import", "tsx", "-r", "x.cjs", "--require=y", "--watch", "test/", "src/**/*.test.mjs"])).toEqual({ flags: ["--import=tsx", "--require=x.cjs", "--require=y"], files: ["test/", "src/**/*.test.mjs"] });
+  });
+});
+
+describe("Playwright reporter lines (F2)", () => {
+  test("flaky, attachments (project-relative when inside), the code frame kept (AC2.4, AC2.5, AC2.10)", () => {
+    const line = JSON.stringify({ t: "case", file: "/p/e2e/cart.spec.ts", titles: ["cart", "checkout"], line: 9, state: "passed", flaky: true, errors: [], attachments: [{ kind: "image", path: "/p/test-results/x/shot.png", name: "screenshot" }, { kind: "trace", path: "/elsewhere/trace.zip", name: "trace" }, { name: "no path" }] });
+    const e = parseReporterLine(line, "/p");
+    expect(e).toMatchObject({ kind: "case", c: { titles: ["cart", "checkout"], status: "passed", flaky: true, attachments: [{ kind: "image", path: "test-results/x/shot.png", name: "screenshot" }, { kind: "trace", path: "/elsewhere/trace.zip", name: "trace" }] } });
+    const failed = parseReporterLine(JSON.stringify({ t: "case", file: "/p/e2e/cart.spec.ts", titles: ["t"], state: "failed", errors: [{ message: "Error: expect failed", snippet: "> 12 | await x;", stacks: [{ file: "/p/e2e/cart.spec.ts", line: 12, column: 5 }] }] }), "/p");
+    expect(failed).toMatchObject({ c: { errors: [{ message: "Error: expect failed\n\n> 12 | await x;", frames: [{ file: "e2e/cart.spec.ts", line: 12, col: 5 }] }] } });
+  });
+});
+
+describe("bun's inspector banner (F3.1)", () => {
+  test("the ws:// line under Listening: goes to onUrl; the banner leaves the output", () => {
+    const urls: string[] = [];
+    const scan = inspectorScan((u) => urls.push(u), () => {}, { bun: true });
+    const out = scan("--------------------- Bun Inspector ---------------------\nListening:\n  ws://127.0.0.1:39855/bea37c29-a496-495c-9034-f807d4bfa27b\nInspect in browser:\n  https://debug.bun.sh/#127.0.0.1:39855/bea37c29\n--------------------- Bun Inspector ---------------------\nbun test v1.4.4\n");
+    expect(urls).toEqual(["ws://127.0.0.1:39855/bea37c29-a496-495c-9034-f807d4bfa27b"]);
+    expect(out).toBe("bun test v1.4.4\n");
+    const plain: string[] = [];
+    inspectorScan((u) => plain.push(u), () => {})("  ws://127.0.0.1:1/abc\n");
+    expect(plain).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { isAbsolute, join, relative } from "node:path";
-import type { TestError, TestFrame, TestStatus } from "@rae/schema/tests";
+import type { TestAttachment, TestError, TestFrame, TestStatus } from "@rae/schema/tests";
 
 /*
  * Where results come from (F3): a reporter module of ours for vitest ≥ 3 (live, one JSON line per
@@ -41,6 +41,41 @@ export default class RaeReporter {
 }
 `;
 
+/**
+ * The Playwright reporter (F2; written to the run folder as rae-playwright-reporter.cjs, CommonJS so
+ * any project loads it). Public Reporter API only: one line per test into RAE_TESTS_PROGRESS in the
+ * vitest reporter's shape, plus `flaky`, `project`, `retry` and `attachments`. Titles: the describe
+ * path and the title (project and file left out). Errors: ANSI stripped, the code frame kept in `snippet`.
+ */
+export const PLAYWRIGHT_REPORTER_SOURCE = String.raw`
+"use strict";
+const { appendFileSync } = require("node:fs");
+const out = process.env.RAE_TESTS_PROGRESS;
+const w = (o) => { if (out) try { appendFileSync(out, JSON.stringify(o) + "\n"); } catch {} };
+const ansi = (s) => (typeof s === "string" ? s.replace(/\u001b\[[0-9;]*m/g, "") : undefined);
+const titlesOf = (t) => { const p = t.titlePath(); return p.slice(3); };
+const kind = (a) => (/^image\//.test(a.contentType || "") ? "image" : /trace/.test(a.name || "") ? "trace" : /^video\//.test(a.contentType || "") ? "video" : "file");
+class RaeReporter {
+  printsToStdio() { return false; }
+  onBegin(config, suite) { w({ t: "begin", file: config.rootDir || "", total: suite.allTests().length, projects: config.projects.map((p) => p.name) }); }
+  onTestBegin(test) { w({ t: "test-start", file: test.location.file, titles: titlesOf(test), line: test.location.line }); }
+  onTestEnd(test, result) {
+    const outcome = test.outcome();
+    const last = result.retry >= test.retries || result.status === "passed" || result.status === "skipped";
+    if (!last && outcome !== "flaky") return;
+    const state = result.status === "passed" ? "passed" : result.status === "skipped" ? "skipped" : "failed";
+    const errors = (result.errors || []).slice(0, 20).map((e) => ({ message: ansi(e.message) || "Error", stack: ansi(e.stack), snippet: ansi(e.snippet), stacks: e.location ? [{ file: e.location.file, line: e.location.line, column: e.location.column }] : [] }));
+    const attachments = (result.attachments || []).filter((a) => a.path).slice(0, 20).map((a) => ({ kind: kind(a), path: a.path, name: a.name }));
+    w({ t: "case", file: test.location.file, titles: titlesOf(test), fullName: titlesOf(test).join(" "), line: test.location.line, col: test.location.column, state, ms: result.duration, errors, flaky: outcome === "flaky", project: test.parent.project() ? test.parent.project().name : undefined, retry: result.retry, attachments });
+  }
+  onStdOut(chunk) { process.stdout.write(chunk); }
+  onStdErr(chunk) { process.stderr.write(chunk); }
+  onError(error) { process.stderr.write((ansi(error.message) || "Error") + "\n"); }
+  onEnd(result) { w({ t: "end", file: "", status: result.status }); }
+}
+module.exports = RaeReporter;
+`;
+
 /** A test as a runner reported it (absolute file). */
 export interface RawCase {
   file: string;
@@ -49,6 +84,9 @@ export interface RawCase {
   durationMs?: number;
   line?: number;
   errors: TestError[];
+  /** Playwright: passed on a retry. */
+  flaky?: boolean;
+  attachments?: TestAttachment[];
 }
 /** A file-level outcome (a file that failed to load). */
 export interface RawFile {
@@ -89,8 +127,9 @@ function errorsOf(list: unknown, root: string, cwd = root): TestError[] {
     const stacks = Array.isArray(o.stacks) ? (o.stacks as Record<string, unknown>[]) : [];
     const frames = stacks.filter((s) => typeof s.file === "string" && typeof s.line === "number").map((s) => frameOf(s.file as string, s.line as number, typeof s.column === "number" ? s.column : undefined, stringOr(s.method) || undefined, root, cwd));
     const stack = stringOr(o.stack);
+    const snippet = stringOr(o.snippet);
     return {
-      message: stringOr(o.message) ?? "Error",
+      message: (stringOr(o.message) ?? "Error") + (snippet && !(stringOr(o.message) ?? "").includes(snippet) ? `\n\n${snippet}` : ""),
       ...(stringOr(o.expected) !== undefined ? { expected: o.expected as string } : {}),
       ...(stringOr(o.actual) !== undefined ? { actual: o.actual as string } : {}),
       ...(stringOr(o.diff) ? { diff: o.diff as string } : {}),
@@ -98,6 +137,20 @@ function errorsOf(list: unknown, root: string, cwd = root): TestError[] {
       ...(stack ? { stack } : {}),
     };
   });
+}
+
+const KINDS = new Set(["image", "trace", "video", "file"]);
+/** A Playwright test's attachments (files only), paths project-relative when inside. */
+function attachmentsOf(list: unknown, root: string, cwd: string): { attachments?: TestAttachment[] } {
+  if (!Array.isArray(list)) return {};
+  const out: TestAttachment[] = [];
+  for (const a of list.slice(0, 20) as Record<string, unknown>[]) {
+    if (typeof a?.path !== "string" || typeof a.name !== "string") continue;
+    const abs = fileOf(a.path, cwd);
+    const rel = relative(root, abs).split("\\").join("/");
+    out.push({ kind: KINDS.has(String(a.kind)) ? (a.kind as TestAttachment["kind"]) : "file", path: rel.startsWith("..") || isAbsolute(rel) ? abs : rel, name: a.name });
+  }
+  return out.length ? { attachments: out } : {};
 }
 
 const STATES = new Set(["passed", "failed", "skipped", "todo"]);
@@ -114,7 +167,7 @@ export function parseReporterLine(line: string, root: string, cwd = root): RawEv
   if (o.t === "module-start") return { kind: "start", file };
   if (o.t === "case") {
     if (!Array.isArray(o.titles) || !o.titles.every((t) => typeof t === "string") || !STATES.has(String(o.state))) return null;
-    return { kind: "case", c: { file, titles: o.titles as string[], status: o.state as TestStatus, ...(typeof o.ms === "number" ? { durationMs: Math.round(o.ms * 10) / 10 } : {}), ...(typeof o.line === "number" ? { line: o.line } : {}), errors: errorsOf(o.errors, root, cwd) } };
+    return { kind: "case", c: { file, titles: o.titles as string[], status: o.state as TestStatus, ...(typeof o.ms === "number" ? { durationMs: Math.round(o.ms * 10) / 10 } : {}), ...(typeof o.line === "number" ? { line: o.line } : {}), errors: errorsOf(o.errors, root, cwd), ...(o.flaky === true ? { flaky: true } : {}), ...attachmentsOf(o.attachments, root, cwd) } };
   }
   if (o.t === "module-end") {
     const errors = errorsOf(o.errors, root, cwd);
@@ -201,7 +254,8 @@ export function parseJunit(xml: string, cwd: string, root: string): { cases: Raw
     }
     if (!open) continue;
     if (tag === "skipped") {
-      open.status = attrs(rest!).message === "TODO" ? "todo" : "skipped";
+      const sk = attrs(rest!);
+      open.status = sk.message === "TODO" || sk.type === "todo" ? "todo" : "skipped";
       continue;
     }
     if (tag === "failure") {
@@ -218,4 +272,37 @@ export function parseJunit(xml: string, cwd: string, root: string): { cases: Raw
     }
   }
   return { cases, files };
+}
+
+/**
+ * node --test's junit (F1): no file, no line; `<testsuite>` per describe, nested; cases at the top are
+ * top-level tests. Read as bun's with an outer suite added, so the describe path becomes the titles.
+ */
+export function parseNodeJunit(xml: string, root: string, cwd: string): RawCase[] {
+  const wrapped = xml.replace(/<testsuites\b([^>]*)>/, "<testsuites$1><testsuite name=\"\">").replace(/<\/testsuites>/, "</testsuite></testsuites>");
+  return parseJunit(wrapped, cwd, root).cases;
+}
+
+/**
+ * Places Node's cases on the run's files (Node's junit names none): by the discovered titles of each
+ * file; a failure's stack naming a file of the run wins; one file in scope takes what's left; a name
+ * found in several files goes to the first (spec §9: "ambiguous"). `unmatched`: cases placed nowhere.
+ */
+export function placeNodeCases(cases: readonly RawCase[], files: readonly string[], titlesByFile: ReadonlyMap<string, string[][]>): { byFile: Map<string, RawCase[]>; unmatched: number } {
+  const byFile = new Map<string, RawCase[]>();
+  let unmatched = 0;
+  const key = (t: readonly string[]) => t.join("\u0000");
+  const index = new Map<string, string[]>();
+  for (const f of files) for (const t of titlesByFile.get(f) ?? []) index.set(key(t), [...(index.get(key(t)) ?? []), f]);
+  for (const c of cases) {
+    const fromStack = c.errors.flatMap((e) => e.frames).map((fr) => fr.file).find((f) => files.includes(f));
+    const known = index.get(key(c.titles));
+    const file = fromStack ?? known?.[0] ?? (files.length === 1 ? files[0] : undefined);
+    if (!file) {
+      unmatched++;
+      continue;
+    }
+    byFile.set(file, [...(byFile.get(file) ?? []), c]);
+  }
+  return { byFile, unmatched };
 }

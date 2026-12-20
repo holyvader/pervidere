@@ -12,7 +12,7 @@ import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
 import { git } from "./git.ts";
 import { readCoverageDir } from "./testsCoverage.ts";
 import { clearAllCoverage, coverageSummary, deleteCoverage, fileCoverage, listCoverage, newestPerPackage, pinCoverage, saveCoverage, SNAPSHOT_ID } from "./testsCoverageStore.ts";
-import { type StartInput, clearResults, dismissTestRun, failedOf, getRun, namePattern, reserveRoot, runningIn, type ScopeGuard, startTestRun, stateOf, stopTestRun } from "./testsRun.ts";
+import { type StartInput, clearResults, dismissTestRun, failedOf, getRun, namePattern, nodeNamePattern, playwrightGrep, reserveRoot, runningIn, type ScopeGuard, startTestRun, stateOf, stopTestRun } from "./testsRun.ts";
 
 export { followTestRun, stopAllTestRuns } from "./testsRun.ts";
 
@@ -82,7 +82,7 @@ export async function testsInfo(root: string, env: Record<string, string | undef
     });
   };
   const { packages, truncated: pTrunc } = detectPackages(root, { env, hasImport });
-  const runnable = packages.filter((p) => p.runner !== "node");
+  const runnable = packages.filter((p) => p.runner !== "node" || p.state === "ready");
   const { files: testFiles, truncated: fTrunc } = discoverTests(root, files, (file, text) => {
     const p = packageOf(runnable, file, text);
     return p && { dir: p.dir, e2e: isE2eRunner(p.runner) };
@@ -133,6 +133,11 @@ export interface PlannedRun {
   label: string;
   note?: string;
   plan?: { tests: FakePlanTest[]; debugEntry?: string; coverage?: FakePlan["coverage"] };
+  /** Playwright: chosen projects; one test → one worker. */
+  projects?: string[];
+  one?: boolean;
+  /** node --test: each file's discovered test titles (Node's junit names no file). */
+  titlesByFile?: Map<string, string[][]>;
 }
 
 /** run-changed's answer when nothing is linked (F17 AC 7). */
@@ -177,11 +182,13 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
   if (!isObj(scope) || typeof scope.package !== "string") return fail(400, "scope.package is required");
   const s = scope as Partial<TestScope> & { package: string };
   // a folder may hold a unit runner and an e2e one (B1): the unit runner is the one that runs
-  const pkg = k.packages.find((p) => p.dir === s.package && !isE2eRunner(p.runner)) ?? k.packages.find((p) => p.dir === s.package);
+  const pkg = s.e2e ? k.packages.find((p) => p.dir === s.package && p.runner === "playwright") : (k.packages.find((p) => p.dir === s.package && !isE2eRunner(p.runner)) ?? k.packages.find((p) => p.dir === s.package));
   if (!pkg) return fail(400, "No such test package in this project");
-  const e2eWhy = k.packages.find((p) => p.dir === s.package && isE2eRunner(p.runner))?.why;
+  const e2eEntry = k.packages.find((p) => p.dir === s.package && isE2eRunner(p.runner));
+  const e2eWhy = e2eEntry ? (e2eEntry.why ?? "An end-to-end test: run it from its Playwright entry") : undefined;
   if (pkg.state !== "ready" || !pkg.can.run) return fail(400, pkg.why ?? `${pkg.runner} can't be run from here`);
-  if (mode === "debug" && !pkg.can.debug) return fail(400, pkg.runner === "bun" ? "Debugging bun tests isn't supported yet" : `${pkg.runner} can't be debugged from here`);
+  if (mode === "debug" && !pkg.can.debug) return fail(400, pkg.debugNote?.why ?? `${pkg.runner} can't be debugged from here`);
+  if (s.projects !== undefined && (!Array.isArray(s.projects) || s.projects.length > 20 || !s.projects.every((x) => typeof x === "string" && (pkg.can.browsers ?? []).some((b) => b.name === x)))) return fail(400, "projects: names of this entry's projects");
   if (mode === "coverage") {
     if (!pkg.can.coverage) return fail(400, `${pkg.runner} can't measure coverage from here`);
     // F8: vitest without its coverage provider: nothing is spawned, the page shows the install command
@@ -241,13 +248,23 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
   let pattern: string | undefined;
   let note: string | undefined;
   if (selected && pkg.runner !== "fake") {
+    // (a fake playing node / playwright gets the real pattern too, and runs the plan below)
     // A whole-file failure among them: no name filter (its file runs whole; the guard keeps the rest out)
     const wholeFile = files.some((f) => !selected!.some((n) => n.file.file === f));
-    pattern = wholeFile ? undefined : namePattern(selected.map((n) => ({ path: n.path, suite: n.node.kind === "suite" })));
+    const sel = selected.map((n) => ({ path: n.path, suite: n.node.kind === "suite" }));
+    pattern = wholeFile ? undefined : pkg.runner === "node" ? nodeNamePattern(sel) : pkg.runner === "playwright" ? playwrightGrep(sel) : namePattern(sel);
     if (!pattern && !wholeFile) note = "Too many tests selected: their whole files run";
   }
   const run: PlannedRun = { pkg, files, guard, label, ...(pattern ? { pattern } : {}), ...(note ? { note } : {}), ...(all ? { all: true } : {}) };
-  if (pkg.runner === "fake") {
+  if (pkg.runner === "playwright") {
+    if (s.projects?.length) run.projects = s.projects;
+    if (selected?.length === 1 && selected[0]!.node.kind === "test") run.one = true;
+  }
+  if (pkg.runner === "node") {
+    run.titlesByFile = new Map(files.map((f) => [f, [...walk(mine.get(f)!.nodes).values()].filter((w) => w.node.kind === "test").map((w) => w.node.titles)]));
+    if (mode === "debug") run.note = [run.note, "Debug runs the tests in one process (--test-isolation=none)"].filter(Boolean).join(" · ");
+  }
+  if (pkg.runner === "fake" || pkg.fakeAs) {
     const tests: FakePlanTest[] = [];
     for (const file of files) {
       for (const w of walk(mine.get(file)!.nodes).values()) {
@@ -367,7 +384,7 @@ export async function testsRequest(sub: string, method: string | undefined, para
       const plan = planRun(root, k, scope, mode, env);
       if ("status" in plan) return plan;
       const keepCoverage = mode === "coverage" ? coverageKeeper(root, plan, ctx, scope) : undefined;
-      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}) }, mode, label: trigger ? `Watch · ${plan.label}` : changed ? `Tests for my changes (${plan.label})` : plan.label, ...(trigger ? { trigger: "watch" as const } : {}), files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}), ...(keepCoverage ? { keepCoverage } : {}) }, true);
+      const r = await startTestRun({ root, pkg: { dir: plan.pkg.dir, abs: plan.pkg.abs, runner: plan.pkg.runner, manager: plan.pkg.manager, ...(plan.pkg.entry ? { entry: plan.pkg.entry } : {}), ...(plan.pkg.config ? { config: plan.pkg.config } : {}), ...(plan.pkg.scriptArgs ? { scriptArgs: plan.pkg.scriptArgs } : {}), ...(plan.pkg.fakeAs ? { fakeAs: plan.pkg.fakeAs } : {}) }, ...(plan.projects ? { projects: plan.projects } : {}), ...(plan.one ? { one: true } : {}), ...(plan.titlesByFile ? { titlesByFile: plan.titlesByFile } : {}), mode, label: trigger ? `Watch · ${plan.label}` : changed ? `Tests for my changes (${plan.label})` : plan.label, ...(trigger ? { trigger: "watch" as const } : {}), files: plan.files, guard: plan.guard, ...(plan.pattern ? { pattern: plan.pattern } : {}), ...(plan.all ? { all: true } : {}), ...(plan.plan ? { plan: plan.plan } : {}), ...(plan.note ? { note: plan.note } : {}), ...(keepCoverage ? { keepCoverage } : {}) }, true);
       if ("error" in r) return fail(runningIn(root) ? 409 : 400, r.error);
       return { status: 200, body: changed ? ({ ...r, more: changed.more, unlinked: changed.unlinked } satisfies ChangedRunAnswer) : r };
     } finally {

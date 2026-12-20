@@ -169,3 +169,14 @@ describe("discovery stays inside the project (code review N10)", () => {
     }
   });
 });
+
+describe("Playwright's test.describe (F2)", () => {
+  test("test.describe / .serial / .skip are suites; their tests nest", () => {
+    const src = "import { test } from '@playwright/test';\ntest.describe('cart', () => {\n  test('adds', async () => {});\n  test.describe.serial('pay', () => { test('card', async () => {}); });\n  test.describe.skip('old', () => {});\n});\n";
+    const { nodes } = parseTestFile("e2e/cart.spec.ts", src);
+    const cart = nodes[0]!;
+    expect([cart.kind, cart.title]).toEqual(["suite", "cart"]);
+    expect(cart.children!.map((c) => `${c.kind}:${c.title}${c.mode ? `:${c.mode}` : ""}`)).toEqual(["test:adds", "suite:pay", "suite:old:skip"]);
+    expect(cart.children![1]!.children![0]!.titles).toEqual(["cart", "pay", "card"]);
+  });
+});

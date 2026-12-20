@@ -47,6 +47,8 @@ interface TestsStore extends RunCtx {
   tab: TestsTab;
   /** The run being started (the button's "Starting…" until the server answers). */
   starting?: TestRunMode;
+  /** Bumped when the Playwright Browsers choice changes (menus re-read it). */
+  projectsTick?: number;
   /** The package whose setup popover is open (its row key, `pkgRowKey`). */
   setupFor?: string;
   /** The last "Run tests for my changes" (F17): the other packages it touched, the changed files no test is linked to. */
@@ -194,8 +196,16 @@ export function applyEvents(events: readonly TestRunEvent[]) {
     else if (e.type === "coverage") onCoverageSnapshot(e.snapshot);
     else if (e.type === "exit") {
       run = e.run;
+      // results this run made stale (a file it ran whole no longer reports them)
+      if (e.run.pruned?.length) {
+        if (results === s.results) results = { ...results };
+        for (const id of e.run.pruned) delete results[id];
+      }
       runs = [e.run, ...runs.filter((r) => r.id !== e.run.id)];
       calloutFromRun(e.run, s.info?.packages.find((p) => p.dir === e.run.package && !isE2eRunner(p.runner)));
+      // Playwright said a browser is missing (F2, AC2.7): the exact command, copied on request, never run
+      const hint = e.run.installHint;
+      if (hint) useExplorer.getState().notify(`${hint.why}. Run: ${hint.command}`, { label: "Copy command", run: () => void navigator.clipboard?.writeText(hint.command).catch(() => {}) });
     }
   }
   useTests.setState({ results, fileResults, done, output, run, runs });
@@ -550,8 +560,33 @@ export function defaultPackage(): string | undefined {
 export const canRunPackage = (dir: string) => !!useTests.getState().info?.packages.some((p) => p.dir === dir && p.state === "ready" && p.can.run);
 export const canDebugPackage = (dir: string) => !!useTests.getState().info?.packages.some((p) => p.dir === dir && p.state === "ready" && p.can.debug);
 
-export function runAll(mode: TestRunMode = "run", pkg = defaultPackage()) {
-  if (pkg !== undefined) return runTests({ package: pkg }, mode);
+/** Playwright's chosen projects for a package (the Browsers picker, F2 AC2.6), kept per project and package. */
+const projectsKey = (dir: string) => `rae.pwProjects:${rootNow() ?? ""}:${dir}`;
+export const chosenProjects = (dir: string): string[] | undefined => readSetting<string[] | undefined>(projectsKey(dir), undefined);
+/** The projects a run sends: the choice, else every one whose browser is installed, else the first (spec F2). */
+export function projectsFor(p: Pick<TestPackage, "dir" | "can">): string[] | undefined {
+  const all = p.can.browsers ?? [];
+  const chosen = chosenProjects(p.dir)?.filter((n) => all.some((b) => b.name === n));
+  if (chosen?.length) return chosen;
+  const installed = all.filter((b) => b.installed).map((b) => b.name);
+  return installed.length ? installed : all[0] ? [all[0].name] : undefined;
+}
+/** Turns a project on or off in the Browsers picker (never all off). */
+export function toggleProject(p: Pick<TestPackage, "dir" | "can">, name: string) {
+  const now = projectsFor(p) ?? [];
+  const next = now.includes(name) ? now.filter((n) => n !== name) : [...now, name];
+  if (next.length) writeSetting(projectsKey(p.dir), next);
+  useTests.setState({ projectsTick: (useTests.getState().projectsTick ?? 0) + 1 });
+}
+/** The e2e part of a scope: `e2e` and the chosen projects, for a Playwright entry's dir. */
+function e2eScope(dir: string): Pick<TestScope, "e2e" | "projects"> {
+  const p = useTests.getState().info?.packages.find((x) => x.dir === dir && x.runner === "playwright");
+  const projects = p ? projectsFor(p) : undefined;
+  return { e2e: true, ...(projects?.length ? { projects } : {}) };
+}
+
+export function runAll(mode: TestRunMode = "run", pkg = defaultPackage(), e2e = false) {
+  if (pkg !== undefined) return runTests({ package: pkg, ...(e2e ? e2eScope(pkg) : {}) }, mode);
   useExplorer.getState().notify("No tests here can be run");
   return Promise.resolve(undefined);
 }
@@ -564,13 +599,14 @@ export function runFiles(files: readonly string[], mode: TestRunMode = "run") {
   const pkg = info?.files.find((f) => f.file === files[0])?.package;
   if (pkg === undefined) return Promise.resolve(undefined);
   const mine = files.filter((f) => info!.files.some((x) => x.file === f && x.package === pkg));
-  return runTests({ package: pkg, files: mine }, mode);
+  const e2e = !!info?.files.find((f) => f.file === files[0])?.e2e;
+  return runTests({ package: pkg, files: mine, ...(e2e ? e2eScope(pkg) : {}) }, mode);
 }
 /** Runs tests / suites by id (one file's package). */
 export function runNodes(ids: readonly string[], mode: TestRunMode = "run") {
   const file = ids[0]?.slice(0, ids[0].indexOf("::"));
-  const pkg = useTests.getState().info?.files.find((f) => f.file === file)?.package;
-  return pkg !== undefined ? runTests({ package: pkg, tests: [...ids] }, mode) : Promise.resolve(undefined);
+  const f = useTests.getState().info?.files.find((x) => x.file === file);
+  return f ? runTests({ package: f.package, tests: [...ids], ...(f.e2e ? e2eScope(f.package) : {}) }, mode) : Promise.resolve(undefined);
 }
 
 /**
@@ -586,8 +622,9 @@ export function runInContext(mode: "run" | "debug") {
     const p = st.picked;
     if (p.startsWith("pkg:")) {
       const { dir, e2e } = parsePkgKey(p);
-      if (e2e) return void ex.notify(st.info?.packages.find((x) => pkgRowKey(x) === p)?.why ?? "End-to-end tests are listed, not run from here yet");
-      return void runAll(mode, dir);
+      const entry = st.info?.packages.find((x) => pkgRowKey(x) === p);
+      if (e2e && (entry?.state !== "ready" || mode === "debug")) return void ex.notify((mode === "debug" ? entry?.debugNote?.why : entry?.why) ?? "End-to-end tests can't run from here");
+      return void runAll(mode, dir, e2e);
     }
     if (p.startsWith("file:")) return void runFiles([p.slice(5)], mode);
     return void runNodes([p], mode);

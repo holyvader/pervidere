@@ -39,7 +39,7 @@ export function TestBar({ file }: { file: string }) {
   const failed = Object.values(c.results).filter((r) => files.includes(r.file) && r.status === "failed");
   const busyOther = (running && !mine) || !!starting;
   const notReady = pkg && pkg.state !== "ready" ? pkg.why : undefined;
-  const debugWhy = pkg?.runner === "bun" ? "bun test can't be debugged from here yet" : pkg && !canDebugPackage(pkg.dir) ? `${pkg.runner} can't be debugged from here` : undefined;
+  const debugWhy = pkg?.runner === "bun" ? (pkg.debugNote?.why ?? "bun test can't be debugged from here") : pkg && !canDebugPackage(pkg.dir) ? `${pkg.runner} can't be debugged from here` : undefined;
   const disabledWhy = busyOther ? "A run is in progress: Stop it in Tests" : notReady;
   const label = `Tests for ${base(file)}`;
   const count = m.kind === "test" ? testCount(m.file, c) : 0;

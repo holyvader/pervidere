@@ -133,9 +133,9 @@ try {
   check(await row("pkg:packages/shop").isVisible(), "the shop package row");
   check(await row(`file:${P}/__tests__/Cart.spec.tsx`).isVisible(), "Cart.spec.tsx under __tests__ is listed");
   check(await row("pkg:packages/vt").innerText().then((t) => t.includes("isn't installed here")), "vitest not installed: its sentence");
-  check(await row("pkg:packages/pw#playwright").innerText().then((t) => t.includes("End-to-end")), "playwright: listed, not run");
+  check(await row("pkg:packages/pw#playwright").isVisible(), "playwright (fake): its own entry row");
   // B1: Playwright beside a unit runner in one package: two rows of their own, the unit one runs
-  check((await row("pkg:packages/mixed").count()) === 1 && (await row("pkg:packages/mixed#playwright").innerText()).includes("End-to-end"), "mixed package: a unit row and a Playwright row (unique keys)");
+  check((await row("pkg:packages/mixed").count()) === 1 && (await row("pkg:packages/mixed#playwright").innerText()).includes("isn't installed"), "mixed package: a unit row and a Playwright row (unique keys), @playwright/test not installed");
   check(await row("file:packages/mixed/src/sum.test.ts").isVisible(), "mixed package: its unit test file is listed under the unit row");
   await shot("01-workspace");
 
@@ -689,6 +689,69 @@ try {
     await page.waitForTimeout(900);
     check((await runId()) === prev, "watch off: a save runs nothing");
     await shot("06-watch");
+  }
+
+  // ── test-more F1: node --test through the fake (rae-fake.json runner: node) ─────────────────────
+  {
+    await waitT("T.store.getState().run?.status !== 'running'", 20000);
+    endedRun = (await T<string | undefined>("T.store.getState().run?.id")) ?? "";
+    const nodeRow = row("pkg:packages/node");
+    await nodeRow.scrollIntoViewIfNeeded();
+    await nodeRow.click({ button: "right" });
+    await menu.waitFor({ timeout: 4000 });
+    await menu.locator("[role=menuitem]", { hasText: /^Run/ }).first().click();
+    await waitRunEnd();
+    const counts = await T<{ passed: number; failed: number; skipped: number }>("T.store.getState().run.counts");
+    check(counts.passed === 3 && counts.failed === 1 && counts.skipped === 1, `node: Run from the package menu → passed 3 · failed 1 · skipped 1 (${JSON.stringify(counts)})`);
+    check((await T<string>("T.store.getState().run.runner")) === "node" && (await T<string>("T.store.getState().run.command")).includes("--test-reporter=junit"), "node: the run is node --test with the junit reporter");
+    const nodeLabels = await shiftF10(nodeRow);
+    check(has(nodeLabels, "Run", "Debug", "Run with coverage"), `node: ⇧F10 on the package row: the runner menu (${nodeLabels.join(", ")})`);
+  }
+
+  // ── test-more F2: Playwright through the fake (rae-fake.json runner: playwright) ───────────────
+  {
+    const pwRow = row("pkg:packages/pw#playwright");
+    await pwRow.scrollIntoViewIfNeeded();
+    await pwRow.click({ button: "right" });
+    await menu.waitFor({ timeout: 4000 });
+    const labels = await menu.locator("[role=menuitem]").allInnerTexts();
+    const debugOff = (await menu.locator("[role=menuitem]", { hasText: /^Debug/ }).getAttribute("aria-disabled").catch(() => null)) === "true" || (await menu.locator("[role=menuitem][data-disabled]", { hasText: /^Debug/ }).count()) > 0;
+    check(has(labels.map((l) => l.split("\n")[0]!.trim()), "Run", "Show setup", "Browsers") && debugOff, `playwright: right-click: Run · Show setup · Browsers ▸, Debug disabled (${labels.join(", ").replace(/\n/g, " ")})`);
+    const debugNote = (await menu.locator("[role=menuitem]", { hasText: /^Debug/ }).locator("[data-menu-note]").innerText().catch(() => "")).trim();
+    check(debugNote.length > 0, `playwright: the disabled Debug says why in the menu (${debugNote})`);
+    // Browsers ▸ firefox off (chromium stays): the next run passes --project=chromium only (AC2.6)
+    const browsersItem = menu.locator("[role=menuitem]", { hasText: /^Browsers/ }).first();
+    await browsersItem.hover();
+    await browsersItem.click().catch(() => {});
+    const ff = page.getByRole("menuitem", { name: /firefox/ }).first();
+    await ff.waitFor({ timeout: 5000 });
+    check((await page.getByRole("menuitem", { name: /chromium/ }).first().innerText()).startsWith("✓"), "playwright: Browsers ▸ lists the projects, the installed ones ticked");
+    await ff.click({ timeout: 5000 });
+    await page.keyboard.press("Escape").catch(() => {});
+    await page.waitForTimeout(200);
+    await pwRow.click({ button: "right" });
+    await menu.waitFor({ timeout: 4000 });
+    await menu.locator("[role=menuitem]", { hasText: /^Run/ }).first().click();
+    await waitRunEnd();
+    const cmd = await T<string>("T.store.getState().run.command");
+    check(cmd.includes("--project=chromium") && !cmd.includes("--project=firefox"), `playwright: Browsers picker limits --project (${cmd.match(/--project=\S+/g)?.join(" ")})`);
+    const hint = await T<{ command: string } | undefined>("T.store.getState().run.installHint");
+    check(hint?.command === "bunx playwright install chromium", `playwright: [nobrowser] → the install command, nothing installed (${hint?.command})`);
+    const nbStatus = await T<string>("T.store.getState().run.status");
+    check(nbStatus === "failed" && !(await page.getByText(/Run crashed|╔|╚/).count()), `playwright: [nobrowser] ends as the browser-missing state, no crash panel (${nbStatus})`);
+    const pwLabels = await shiftF10(pwRow);
+    check(has(pwLabels, "Run", "Browsers", "Copy"), `playwright: ⇧F10 on the entry row opens its menu (${pwLabels.join(", ")})`);
+    // run one file (cart.spec.ts) from its row
+    await row("file:packages/pw/e2e/basket.spec.ts").click({ button: "right" });
+    await menu.waitFor({ timeout: 4000 });
+    await menu.locator("[role=menuitem]", { hasText: /^Run/ }).first().click();
+    await waitRunEnd();
+    const c2 = await T<{ passed: number; failed: number; skipped: number }>("T.store.getState().run.counts");
+    check(c2.passed === 2 && c2.failed === 1 && c2.skipped === 1, `playwright: basket.spec.ts → passed 2 · failed 1 · skipped 1 (${JSON.stringify(c2)})`);
+    const flaky = await T<boolean>("Object.values(T.store.getState().results).some((r) => r.flaky && r.status === 'passed')");
+    check(flaky, "playwright: the [flaky] test passed with flaky set");
+
+    await shot("07-playwright");
   }
 
   // the element menu's Tests group (a source element whose file has tests)

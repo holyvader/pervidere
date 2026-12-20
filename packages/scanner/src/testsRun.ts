@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
@@ -7,7 +7,7 @@ import type { TestCounts, TestFileResult, TestResult, TestRunEvent, TestRunMode,
 import { type PathTitle, pathMatches, testId } from "@rae/schema/tests";
 import { FAKE_RUNNER_SOURCE, type FakePlan } from "./fakeTests.ts";
 import { ANSI, inspectorHooks, inspectorScan, kill, onStopAll, stopAllOnExit, userPath, which } from "./scripts.ts";
-import { parseJest, parseJunit, parseReporterLine, type RawCase, type RawFile, VITEST_REPORTER_SOURCE } from "./testsReporters.ts";
+import { parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases, PLAYWRIGHT_REPORTER_SOURCE, type RawCase, type RawFile, VITEST_REPORTER_SOURCE } from "./testsReporters.ts";
 import { templateRe } from "./testsDiscover.ts";
 
 /*
@@ -33,6 +33,31 @@ export function titlePattern(path: readonly { title: string; template?: boolean 
   return `^${path.map(titleRe).join("(?: > | )")}${suite ? "(?: > | )" : "$"}`;
 }
 export const PATTERN_MAX = 8000;
+/**
+ * node --test's name filter (F1): Node matches a test's names joined with a space (`suite A bad two`),
+ * so one anchored pattern per node, joined by `|`; a suite matches what starts with it.
+ */
+export function nodeNamePattern(nodes: readonly { path: readonly { title: string; template?: boolean }[]; suite?: boolean }[]): string | undefined {
+  const p = nodes.map((n) => `^${n.path.map(titleRe).join(" ")}${n.suite ? " " : "$"}`).join("|");
+  return p.length > PATTERN_MAX ? undefined : p;
+}
+/**
+ * Playwright's `--grep` (F2): it greps `project file describe title` joined with spaces, so the
+ * titles are matched at the end (a suite: followed by a space), escaped, never anchored at the start.
+ */
+export function playwrightGrep(nodes: readonly { path: readonly { title: string; template?: boolean }[]; suite?: boolean }[]): string | undefined {
+  const p = nodes.map((n) => `(?:^| )${n.path.map(titleRe).join(" ")}${n.suite ? " " : "$"}`).join("|");
+  return p.length > PATTERN_MAX ? undefined : p;
+}
+/** Playwright's words for a browser that isn't installed (F2: the install callout). */
+export const MISSING_BROWSER = /Executable doesn't exist at|Looks like Playwright Test or Playwright was just installed or updated|npx playwright install/;
+/** The browsers a missing-browser message names (`npx playwright install chromium`), else what was asked. */
+export function missingBrowsers(text: string): string[] | undefined {
+  if (!MISSING_BROWSER.test(text)) return undefined;
+  const named = /playwright install(?: --with-deps)?((?: [a-z-]+)*)/.exec(text)?.[1]?.trim();
+  const fromPath = [...text.matchAll(/[\\/](chromium|firefox|webkit)(?:_headless_shell)?-\d+[\\/]/g)].map((m) => m[1]!);
+  return [...new Set([...(named ? named.split(" ").filter((w) => /^(chromium|firefox|webkit|msedge|chrome)$/.test(w)) : []), ...fromPath])];
+}
 /** Several nodes' filters joined by `|`; undefined over PATTERN_MAX (the run falls back to whole files). */
 export function namePattern(nodes: readonly { path: readonly { title: string; template?: boolean }[]; suite?: boolean }[]): string | undefined {
   const p = nodes.map((n) => titlePattern(n.path, n.suite)).join("|");
@@ -62,9 +87,38 @@ export interface ArgvInput {
   config?: string;
   /** All tests of the package (jest: no --runTestsByPath, no files). */
   all?: boolean;
+  /** node --test: the script's own arguments (files / globs, --import / --require). */
+  scriptArgs?: string[];
+  /** Playwright: chosen projects. */
+  projects?: string[];
+  /** Playwright "Run one": one worker. */
+  one?: boolean;
+  /** Node's version (debug flag names). */
+  nodeVersion?: string;
+  /** F0: the fake plays this runner (gets the real argv after `--`). */
+  fakeAs?: "node" | "playwright" | "bun";
 }
-/** The executable and its arguments, per runner and mode (spec §3.3). */
+/** node --test's flags carried from the script (`--import x`, `--require=x`, `-r x`), and its file / glob arguments. */
+export function nodeScriptArgs(args: readonly string[] = []): { flags: string[]; files: string[] } {
+  const flags: string[] = [];
+  const files: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const w = args[i]!;
+    if (/^--(?:import|require|loader|experimental-loader)=/.test(w)) flags.push(w);
+    else if ((w === "--import" || w === "--require" || w === "-r" || w === "--loader") && args[i + 1]) flags.push(`${w === "-r" ? "--require" : w}=${args[++i]}`);
+    else if (!w.startsWith("-")) files.push(w);
+  }
+  return { flags, files };
+}
+/** The executable and its arguments, per runner and mode (spec §3.3); a fake playing a runner (F0) gets that runner's argv after `--`. */
 export function buildArgv(i: ArgvInput): { exe: "node" | "bun"; args: string[] } {
+  if (i.fakeAs) {
+    const real = realArgv({ ...i, entry: i.entry ?? "playwright/cli.js" });
+    return { exe: "node", args: [join(i.runDir, "rae-fake-runner.mjs"), `--plan=${join(i.runDir, "plan.json")}`, `--as=${i.fakeAs}`, "--", ...real.args] };
+  }
+  return realArgv(i);
+}
+function realArgv(i: ArgvInput): { exe: "node" | "bun"; args: string[] } {
   const cov = join(i.runDir, "coverage");
   switch (i.runner) {
     case "vitest":
@@ -102,12 +156,46 @@ export function buildArgv(i: ArgvInput): { exe: "node" | "bun"; args: string[] }
       return {
         exe: "bun",
         args: [
+          // F3 (experimental): bun's inspector waits for us; one process, no timeout while paused
+          ...(i.mode === "debug" ? ["--inspect-wait=127.0.0.1:0", "--no-orphans"] : []),
           "test",
+          ...(i.mode === "debug" ? ["--timeout=0"] : []),
           "--reporter=junit",
           `--reporter-outfile=${join(i.runDir, "result.xml")}`,
           ...(i.pattern ? [`--test-name-pattern=${i.pattern}`] : []),
           ...(i.mode === "coverage" ? ["--coverage", "--coverage-reporter=lcov", `--coverage-dir=${cov}`] : []),
           ...(i.all ? [] : i.files.map((f) => `./${relative(i.cwd, f).split("\\").join("/")}`)),
+        ],
+      };
+    case "node": {
+      const { flags, files } = nodeScriptArgs(i.scriptArgs);
+      const major = Number((i.nodeVersion ?? process.versions.node).split(".")[0]);
+      return {
+        exe: "node",
+        args: [
+          ...flags,
+          ...(i.mode === "debug" ? ["--inspect-wait=127.0.0.1:0", major >= 23 ? "--test-isolation=none" : "--experimental-test-isolation=none"] : []),
+          "--test",
+          "--test-reporter=junit",
+          `--test-reporter-destination=${join(i.runDir, "result.xml")}`,
+          ...(i.mode === "coverage" ? ["--experimental-test-coverage", "--test-reporter=lcov", `--test-reporter-destination=${join(cov, "lcov.info")}`] : []),
+          ...(i.pattern ? [`--test-name-pattern=${i.pattern}`] : []),
+          ...(i.all ? files : i.files),
+        ],
+      };
+    }
+    case "playwright":
+      return {
+        exe: "node",
+        args: [
+          i.entry!,
+          "test",
+          `--reporter=${join(i.runDir, "rae-playwright-reporter.cjs")}`,
+          ...(i.config ? [`--config=${i.config}`] : []),
+          ...(i.projects ?? []).map((p) => `--project=${p}`),
+          ...(i.pattern ? [`--grep=${i.pattern}`] : []),
+          ...(i.one ? ["--workers=1"] : []),
+          ...(i.all ? [] : i.files),
         ],
       };
     case "fake":
@@ -143,12 +231,19 @@ export interface EndingInput {
   bunMatchedNone: boolean;
   anyFailed: boolean;
   lastStderr?: string;
+  /** Playwright said a browser is missing: the run ends with the install hint, never as a crash. */
+  browserMissing?: boolean;
+}
+/** The last stderr line worth showing: box-drawing banner characters dropped, blank lines skipped. */
+export function stderrLine(text: string): string | undefined {
+  return text.split("\n").map((l) => l.replace(/[\u2500-\u257F]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean).at(-1);
 }
 /** How a run ended, by the rules of A11, in order. */
 export function endingOf(i: EndingInput): { status: TestRunSummary["status"]; note?: string } {
   if (i.stopped) return { status: "stopped" };
   if (i.provider) return { status: "failed", note: `${i.provider} isn't installed` };
   if (i.results === 0 && !i.anyFailed && ((i.exitCode === 0 && i.runner !== "bun") || (i.runner === "bun" && i.bunMatchedNone))) return { status: "passed", note: "No test matched: refresh the tests" };
+  if (i.browserMissing) return { status: "failed" };
   if (i.exitCode !== 0 && (i.filesWithoutResult > 0 || i.resultFileMissing)) return { status: "crashed", ...(i.lastStderr ? { note: i.lastStderr.slice(0, 500) } : {}) };
   if (i.anyFailed) return { status: "failed" };
   return { status: "passed" };
@@ -234,10 +329,25 @@ export function inScope(g: ScopeGuard, file: string, titles: readonly string[]):
   return mine.some((n) => n.id === id || pathMatches(n.path, titles, n.kind === "suite"));
 }
 
+/**
+ * Results an ended run made stale (tester issue 5): older results of a file the run ran whole (no
+ * selected test in it) and stored results for, which this run didn't report again.
+ */
+export function staleResults(results: Iterable<Pick<TestResult, "id" | "file" | "run">>, runId: string, guard: ScopeGuard, reported: ReadonlySet<string>): string[] {
+  const whole = (f: string) => guard.files.has(f) && reported.has(f) && !guard.nodes?.some((n) => n.id.startsWith(`${f}::`));
+  return [...results].filter((r) => r.run !== runId && whole(r.file)).map((r) => r.id);
+}
+
 export interface StartInput {
   root: string;
   /** Package dir (relative) and folder (absolute). */
-  pkg: { dir: string; abs: string; runner: TestRunnerId; entry?: string; config?: string };
+  pkg: { dir: string; abs: string; runner: TestRunnerId; entry?: string; config?: string; scriptArgs?: string[]; fakeAs?: "node" | "playwright" | "bun"; manager?: string };
+  /** Playwright: chosen projects. */
+  projects?: string[];
+  /** Playwright "Run one" (one test): one worker. */
+  one?: boolean;
+  /** node --test: discovered titles by file (relative), to place Node's junit cases, which name no file. */
+  titlesByFile?: Map<string, string[][]>;
   mode: TestRunMode;
   label: string;
   /** In-scope test files (relative), in order. */
@@ -391,12 +501,14 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
   let exe: string | null;
   let argv: { exe: "node" | "bun"; args: string[] };
   try {
-    argv = buildArgv({ runner: i.pkg.runner, mode: i.mode, ...(i.pkg.entry ? { entry: i.pkg.entry } : {}), runDir, files: absFiles, cwd: i.pkg.abs, ...(i.pattern ? { pattern: i.pattern } : {}), ...(i.pkg.config ? { config: join(i.pkg.abs, i.pkg.config) } : {}), ...(i.all ? { all: true } : {}) });
+    argv = buildArgv({ runner: i.pkg.runner, mode: i.mode, ...(i.pkg.entry ? { entry: i.pkg.entry } : {}), runDir, files: absFiles, cwd: i.pkg.abs, ...(i.pattern ? { pattern: i.pattern } : {}), ...(i.pkg.config ? { config: join(i.pkg.abs, i.pkg.config) } : {}), ...(i.all ? { all: true } : {}), ...(i.pkg.scriptArgs ? { scriptArgs: i.pkg.scriptArgs } : {}), ...(i.projects?.length ? { projects: i.projects } : {}), ...(i.one ? { one: true } : {}), ...(i.pkg.fakeAs ? { fakeAs: i.pkg.fakeAs } : {}) });
     if (argv.exe === "node") exe = /(?:^|[\\/])node(?:\.exe)?$/.test(process.execPath) ? process.execPath : which("node", path);
     else exe = which("bun", path) ?? (process.versions.bun ? process.execPath : null);
     if (!exe) throw new Error(`${argv.exe} isn't installed (or not on your PATH)`);
     if (i.pkg.runner === "vitest") writeFileSync(join(runDir, "rae-vitest-reporter.mjs"), VITEST_REPORTER_SOURCE);
-    if (i.pkg.runner === "fake") {
+    if (i.pkg.runner === "playwright") writeFileSync(join(runDir, "rae-playwright-reporter.cjs"), PLAYWRIGHT_REPORTER_SOURCE);
+    if (i.pkg.runner === "node" && i.mode === "coverage" && !i.pkg.fakeAs) mkdirSync(join(runDir, "coverage"), { recursive: true });
+    if (i.pkg.runner === "fake" || i.pkg.fakeAs) {
       writeFileSync(join(runDir, "rae-fake-runner.mjs"), FAKE_RUNNER_SOURCE);
       writeFileSync(join(runDir, "plan.json"), JSON.stringify({ ...(i.plan ?? { tests: [] }), files: absFiles }));
     }
@@ -404,8 +516,10 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     rmSync(runDir, { recursive: true, force: true });
     return { error: (e as Error).message };
   }
-  const debug = i.mode === "debug" ? debugEnv(process.env.NODE_OPTIONS) : undefined;
-  const env = childEnv(process.env, path, { RAE_TESTS_PROGRESS: progress, ...(debug ? { NODE_OPTIONS: debug.value } : {}) });
+  // node --test and bun take their inspector flags on the command line (F1, F3); the fake playing them uses Node's
+  const debug = i.mode === "debug" && ((i.pkg.runner !== "node" && i.pkg.runner !== "bun") || i.pkg.fakeAs) ? debugEnv(process.env.NODE_OPTIONS) : undefined;
+  const pwEnv: Record<string, string> = i.pkg.runner === "playwright" ? { PW_TEST_HTML_REPORT_OPEN: "never" } : {};
+  const env = childEnv(process.env, path, { RAE_TESTS_PROGRESS: progress, ...pwEnv, ...(debug ? { NODE_OPTIONS: debug.value } : {}) });
   const quote = (a: string) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replaceAll("'", `'\\''`)}'`);
   const summary: TestRunSummary = {
     id: `trun-${++shared.nextId}-${Date.now().toString(36)}`,
@@ -435,13 +549,14 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
   const storeCase = (c: RawCase) => {
     const file = rel(i.root, c.file);
     if (!inScope(run.guard, file, c.titles)) return;
-    const r: TestResult = { id: testId(file, c.titles), file, titles: c.titles, status: c.status, ...(c.durationMs !== undefined ? { durationMs: c.durationMs } : {}), ...(c.line ? { line: c.line } : {}), ...(c.errors.length ? { errors: c.errors } : {}), run: summary.id, at: Date.now() };
+    const r: TestResult = { id: testId(file, c.titles), file, titles: c.titles, status: c.status, ...(c.durationMs !== undefined ? { durationMs: c.durationMs } : {}), ...(c.line ? { line: c.line } : {}), ...(c.errors.length ? { errors: c.errors } : {}), ...(c.flaky ? { flaky: true as const } : {}), ...(c.attachments?.length ? { attachments: c.attachments } : {}), run: summary.id, at: Date.now() };
     results.set(r.id, r);
     run.seenFiles.add(file);
     run.stored++;
     summary.counts[c.status]++;
     summary.counts.total++;
     if (c.status === "failed") run.anyFailed = true;
+    for (const e of c.errors) noteMissingBrowsers(e.message);
     emit(run, { type: "test", seq: next(), result: r });
   };
   const fileCases = new Map<string, boolean>();
@@ -483,7 +598,7 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
       ? inspectorScan(
           (ws) => {
             (summary.inspectors ??= []).push(ws);
-            inspectorHooks()?.add(ws, i.pkg.abs, { holdOnLoad: true });
+            inspectorHooks()?.add(ws, i.pkg.abs, { holdOnLoad: true, ...(i.pkg.runner === "bun" && !i.pkg.fakeAs ? { webkit: true } : {}) });
           },
           () => {
             // A1: the program is done; it holds until we let go: let go of every inspector of this run,
@@ -494,17 +609,30 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
               if (summary.status === "running" && run.child) kill(run.child, 500);
             }, 2000).unref?.();
           },
+          { bun: i.pkg.runner === "bun" && !i.pkg.fakeAs },
         )
       : undefined;
+  // Playwright's missing-browser words come in a test's error (our reporter) or on stderr (F2, AC2.7)
+  function noteMissingBrowsers(text: string) {
+    if (i.pkg.runner === "playwright" && !summary.installHint) {
+      const missing = missingBrowsers(text);
+      if (missing) {
+        const list = missing.length ? missing : (i.projects?.length ? i.projects : ["chromium"]);
+        const pm = i.pkg.manager ?? "npm";
+        summary.installHint = { command: `${pm === "npm" ? "npx" : pm === "bun" ? "bunx" : `${pm} exec`} playwright install ${list.join(" ")}`, why: `Browsers aren't installed for ${list.join(", ")}` };
+      }
+    }
+  }
   const out = (stream: "stdout" | "stderr") => (data: Buffer) => {
     let text = data.toString("utf8").replace(ANSI, "");
     if (scan) text = scan(text);
     if (!text) return;
     provider ??= MISSING_PROVIDER.exec(text)?.[1];
+    noteMissingBrowsers(text);
     // bun's own line only (N17), not a test's printout mentioning it
     if (i.pkg.runner === "bun" && /^\s*(?:error: .*matched 0 tests\b|No tests found!?\s*$)/im.test(text)) bunNone = true;
     if (stream === "stderr") {
-      const last = text.split("\n").map((l) => l.trim()).filter(Boolean).at(-1);
+      const last = stderrLine(text);
       if (last) lastStderr = last;
     }
     emit(run, { type: "out", seq: next(), text, stream });
@@ -520,6 +648,25 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     if (error) out("stderr")(Buffer.from(`${error}\n`));
     tail.read();
     let resultFileMissing = false;
+    if (i.pkg.runner === "node") {
+      const file = join(runDir, "result.xml");
+      if (!existsSync(file)) resultFileMissing = true;
+      else {
+        try {
+          const parsed = parseNodeJunit(readFileSync(file, "utf8"), i.root, i.pkg.abs);
+          const placed = placeNodeCases(parsed, i.files, i.titlesByFile ?? new Map());
+          for (const [f, list] of placed.byFile) {
+            const abs = join(i.root, f);
+            startFile(abs);
+            for (const c of list) storeCase({ ...c, file: abs });
+            endFile(abs);
+          }
+          if (placed.unmatched) summary.note = [summary.note, `${placed.unmatched} result${placed.unmatched === 1 ? "" : "s"} not in the list: refresh`].filter(Boolean).join(" · ");
+        } catch {
+          resultFileMissing = true;
+        }
+      }
+    }
     if (i.pkg.runner === "jest" || i.pkg.runner === "bun") {
       const file = join(runDir, i.pkg.runner === "jest" ? "result.json" : "result.xml");
       if (!existsSync(file)) resultFileMissing = true;
@@ -542,9 +689,14 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     }
     for (const ws of summary.inspectors ?? []) inspectorHooks()?.remove(ws);
     const filesWithoutResult = i.files.filter((f) => !run.seenFiles.has(f) && !fileCases.has(f)).length;
-    const ending = spawnError ? { status: "crashed" as const, note: spawnError } : run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, lastStderr });
+    const ending = spawnError ? { status: "crashed" as const, note: spawnError } : run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, lastStderr, browserMissing: !!summary.installHint });
     const finish = (extraNote?: string) => {
       summary.status = ending.status;
+      if (ending.status === "passed" || ending.status === "failed") {
+        const stale = staleResults(results.values(), summary.id, run.guard, run.seenFiles);
+        for (const id of stale) results.delete(id);
+        if (stale.length) summary.pruned = stale;
+      }
       const notes = [ending.note, extraNote].filter(Boolean).join(" · ");
       if (notes) summary.note = summary.note ? `${summary.note} · ${notes}` : notes;
       summary.exitCode = code;

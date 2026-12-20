@@ -197,6 +197,14 @@ describe("batching (D9)", () => {
     expect(s.output).toBe("a\n");
     expect(s.run?.status).toBe("passed");
   });
+  test("a run's pruned ids leave the results (tester issue 5: a stale file-level ✗ row)", () => {
+    useTests.setState({ results: { [testId(F, ["test"])]: res(["test"], "failed"), [testId(F, ["price", "a"])]: res(["price", "a"], "failed") } });
+    applyEvents([
+      { type: "test", seq: 1, result: res(["price", "a"], "passed") },
+      { type: "exit", seq: 2, run: run({ status: "passed", pruned: [testId(F, ["test"])] }) },
+    ]);
+    expect(Object.keys(useTests.getState().results)).toEqual([testId(F, ["price", "a"])]);
+  });
 });
 
 describe("the Tests workspace in the shell (A5)", () => {
@@ -235,6 +243,19 @@ describe("menus (CLAUDE.md: every surface)", () => {
     expect(labels(fileMenu(file))).toEqual(["Open test", "Open source file", "|", "Run", "Debug", "Run with coverage", "Run failed here", "|", "Copy", "Show in", "|", "Ask Claude to fix"]);
     expect(labels(packageMenu(pkg))).toEqual(["Run", "Debug", "Run with coverage", "Run failed here", "|", "Show setup", "|", "Copy"]);
     expect(labels(packageMenu(info.packages[1]!))).toEqual(["Show setup", "|", "Install", "|", "Copy why", "Open package.json"]);
+    // test-more F2: a Playwright entry: Run (no Run failed), Debug off, Browsers ▸, the install command; F3.4 bun: Copy debug command
+    const pw = { ...pkg, dir: "e2e", runner: "playwright" as const, can: { ...pkg.can, debug: false, coverage: false, browsers: [{ name: "chromium", installed: true }, { name: "firefox", installed: false }] }, installHint: { command: "bunx playwright install firefox", why: "x" } };
+    const pwMenu = packageMenu(pw);
+    expect(labels(pwMenu)).toEqual(["Run", "Debug", "|", "Show setup", "Browsers", "Copy install command", "|", "Copy"]);
+    const browsers = pwMenu.find((e) => e.type === "submenu" && e.value === "browsers") as { entries: MenuEntry[] };
+    expect(labels(browsers.entries)).toEqual(["✓ chromium", "firefox (not installed)"]);
+    expect(labels(packageMenu({ ...pkg, runner: "bun", can: { ...pkg.can, debug: false }, debugNote: { why: "w", command: "bun test --inspect-wait" } }))).toContain("Copy debug command");
+    // tester issue 2: a disabled Debug says why in the menu item itself
+    const dbg = (es: MenuEntry[]) => es.find((e) => e.type === "item" && e.value === "debug") as Extract<MenuEntry, { type: "item" }>;
+    expect(dbg(packageMenu({ ...pw, debugNote: { why: "Not available for end-to-end tests" } }))).toMatchObject({ disabled: true, note: "Not available for end-to-end tests" });
+    expect(dbg(packageMenu({ ...pkg, runner: "bun", can: { ...pkg.can, debug: false }, debugNote: { why: "Bun's inspector differs", command: "bun test --inspect-wait" } }))).toMatchObject({ disabled: true, note: "Bun's inspector differs" });
+    expect(dbg(packageMenu({ ...pkg, runner: "jest", can: { ...pkg.can, debug: false } })).note).toBe("jest can't be debugged from here");
+    expect(dbg(packageMenu(pkg)).note).toBeUndefined();
     // destructive last (code review S6)
     expect(labels(treeAreaMenu())).toEqual(["Run all", "Run failed", "Run all with coverage", "Stop", "Watch", "Watch with coverage", "|", "Refresh", "Collapse all", "|", "Show setup", "|", "Clear results"]);
     expect(labels(chipMenu("failed"))).toEqual(["Only this", "Clear filter"]);

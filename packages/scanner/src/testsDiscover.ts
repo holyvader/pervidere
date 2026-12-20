@@ -36,7 +36,8 @@ function calleeOf(callee: Ast): { kind: "suite" | "test"; mode?: "skip" | "todo"
   }
   while (at?.type === "MemberExpression") {
     const p = (at.property as Ast & { name?: string }).name;
-    if (!p || !MODS.has(p)) return undefined;
+    // Playwright's `test.describe(…)` / `test.describe.serial(…)` / `.parallel` / `.configure`-free forms: a suite
+    if (!p || (!MODS.has(p) && p !== "describe" && p !== "serial" && p !== "parallel")) return undefined;
     mods.push(p);
     at = at.object as Ast;
   }
@@ -44,7 +45,7 @@ function calleeOf(callee: Ast): { kind: "suite" | "test"; mode?: "skip" | "todo"
   // `test.each(table)` alone is not the test: the call made with its result is
   if (callee.type !== "CallExpression" && mods.some((m) => m === "each" || m === "for" || m === "skipIf" || m === "runIf")) return undefined;
   const name = (at as Ast & { name: string }).name;
-  const kind = SUITES.has(name) ? "suite" : TESTS.has(name) ? "test" : undefined;
+  const kind = SUITES.has(name) || (TESTS.has(name) && mods.includes("describe")) ? "suite" : TESTS.has(name) && !mods.includes("serial") && !mods.includes("parallel") ? "test" : undefined;
   if (!kind) return undefined;
   const mode = mods.includes("todo") ? "todo" : mods.includes("skip") || name.startsWith("x") ? "skip" : mods.includes("only") || name.startsWith("f") ? "only" : undefined;
   return { kind, ...(mode ? { mode } : {}), ...(mods.includes("each") || mods.includes("for") ? { template: true as const } : {}) };

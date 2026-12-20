@@ -130,6 +130,8 @@ const INSPECTOR_NOISE = /^(?:Debugger listening on ws:\/\/\S+|Debugger attached\
 export interface InspectorOptions {
   /** Test debug runs (A2): breakpoints bound before the process's code runs. */
   holdOnLoad?: boolean;
+  /** bun's inspector (F3, experimental): WebKit's dialect, through debugger/webkitAdapter.ts. */
+  webkit?: boolean;
 }
 type InspectorHooks = { add: (url: string, dir: string, opts?: InspectorOptions) => void; remove: (url: string) => void };
 export function onInspector(add: InspectorHooks["add"], remove: InspectorHooks["remove"]) {
@@ -147,7 +149,10 @@ export const INSPECTOR_ENDING = /^Waiting for the debugger to disconnect\.\.\.\r
  * Returns a filter for each chunk: the text with Node's inspector notes taken out (a line can come in
  * two chunks: the partial one is kept for the next).
  */
-export function inspectorScan(onUrl: (url: string) => void, onEnding: () => void): (text: string) => string {
+/** bun's inspector banner (F3): its `ws://` line under `Listening:`, and the banner's other lines. */
+export const BUN_INSPECTOR = /^\s+(ws:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\/[\w-]+)\s*$/;
+const BUN_NOISE = /^(?:-{5,} Bun Inspector -{5,}|Listening:|\s+ws:\/\/\S+|Inspect in browser:|\s+https:\/\/debug\.bun\.sh\/\S*)\r?\n/gm;
+export function inspectorScan(onUrl: (url: string) => void, onEnding: () => void, opts: { bun?: boolean } = {}): (text: string) => string {
   let partial = "";
   const seen = new Set<string>();
   let ended = false;
@@ -160,12 +165,13 @@ export function inspectorScan(onUrl: (url: string) => void, onEnding: () => void
         onEnding();
         continue;
       }
-      const ws = INSPECTOR.exec(line)?.[1];
+      const ws = INSPECTOR.exec(line)?.[1] ?? (opts.bun ? BUN_INSPECTOR.exec(line)?.[1] : undefined);
       if (!ws || seen.has(ws) || seen.size >= 64) continue;
       seen.add(ws);
       onUrl(ws);
     }
-    return text.replace(INSPECTOR_NOISE, "");
+    const t = text.replace(INSPECTOR_NOISE, "");
+    return opts.bun ? t.replace(BUN_NOISE, "") : t;
   };
 }
 

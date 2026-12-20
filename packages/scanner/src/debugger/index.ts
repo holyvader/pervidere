@@ -6,6 +6,7 @@ import { createResolver, type Resolver } from "../preview/frames.ts";
 import { previews } from "../preview/proxy.ts";
 import { type InspectorOptions, onInspector } from "../scripts.ts";
 import { browserSocketUrl, Cdp, type CdpEvent, socketTransport, type Transport } from "./cdp.ts";
+import { webkitTransport } from "./webkitAdapter.ts";
 import { type Send, ScriptSession, type SessionHost } from "./session.ts";
 
 export { BLACKBOX, conditionOf, toValue } from "./session.ts";
@@ -431,7 +432,9 @@ class Debugger {
     server.session = session;
     this.servers.set(url, server);
     try {
-      const cdp = new Cdp(await serverTransport(url));
+      const raw = await serverTransport(url);
+      // bun's inspector (F3, experimental): WebKit's dialect behind a CDP face
+      const cdp = new Cdp(opts.webkit ? webkitTransport(raw) : raw);
       server.cdp = cdp;
       cdp.on((e) => {
         if (e.method === "rae.closed") return this.removeServer(url);

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchSource } from "../../lib/api.ts";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { canDebugPackage, pickRow, pkgRowKey, runAll, runFiles, runNodes, setTestsTab, type TestsTab, useRunCtx, useTests } from "../../lib/tests.ts";
-import { crumbs, dur, emptyCopy, fileView, filesOf, findNode, nodeStatus, type RunCtx, sideBySide, snippet, STATUS_WORD } from "../../lib/testsView.ts";
+import { crumbs, dur, emptyCopy, fileView, filesOf, findNode, nodeStatus, packageOfFile, type RunCtx, sideBySide, snippet, STATUS_WORD } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { menuOn, openMenu } from "../menus/menuHost.ts";
@@ -154,7 +154,7 @@ function Actions({ file, node, result }: { file: TestFile; node?: TestNode; resu
       <button type="button" className="rae-tests__btn" data-act="detail-run" disabled={busy} title={why ?? "Run"} onClick={() => void (node ? runNodes([node.id]) : runFiles([file.file]))}>
         <IconPlay size={13} /> Run
       </button>
-      <button type="button" className="rae-tests__btn" data-act="detail-debug" disabled={busy || !canDebugPackage(file.package)} title={why ?? (canDebugPackage(file.package) ? "Debug: stops at your breakpoints" : "This runner can't be debugged from here yet")} onClick={() => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug"))}>
+      <button type="button" className="rae-tests__btn" data-act="detail-debug" disabled={busy || !canDebugPackage(file.package)} title={why ?? (canDebugPackage(file.package) ? "Debug: stops at your breakpoints" : (packageOfFile(useTests.getState().info, file)?.debugNote?.why ?? "This runner can't be debugged from here yet"))} onClick={() => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug"))}>
         <IconDebug size={13} /> Debug
       </button>
       <button type="button" className="rae-tests__btn" data-act="open-test" onClick={() => openInCode(file.file, node?.line)}>

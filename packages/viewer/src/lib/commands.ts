@@ -14,7 +14,11 @@ import { scriptLabel, useScripts } from "./scripts.ts";
 import { showSideView } from "./sideViews.ts";
 import { MOD, VIEWS } from "./views.tsx";
 import { canFlip, flipWorkspace, isAway } from "./workspace.ts";
-import { useExplorer } from "../store.ts";
+import { relationFilterOf, useExplorer } from "../store.ts";
+import { isFileView } from "./viewModel.ts";
+import { appRootFile } from "./fileViews.ts";
+import { renderForest } from "../graph/renderStack.ts";
+import { openCode as openFile } from "./codeEditor.ts";
 import { closeProject, nextProject, switchTo, useOpenProjects } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
 import { useThreads } from "./threads.ts";
@@ -88,10 +92,31 @@ export function coverageCommands(): Command[] {
   ];
 }
 
+/** The app's entry file (its root layout, main.tsx) opened in the Render tree: the whole app's tree. */
+export function openAppRoot() {
+  const st = useExplorer.getState();
+  if (!st.snapshot || !st.index) return;
+  const file = appRootFile(st.snapshot, renderForest(st.snapshot, st.index, relationFilterOf(st).libraries).entries.map((e) => e.id));
+  if (!file) return void st.notify("Nothing renders anything here: no entry file to start the Render tree from");
+  st.setFileView("tree");
+  st.setViewMode("tree");
+  openFile({ file, line: 1 });
+}
+
 export function listCommands(): Command[] {
   const st = useExplorer.getState();
-  const out: Command[] = VIEWS.map((v, i) => ({ id: `view.${v.value}`, label: `View: ${v.label}`, keys: `${MOD}${i + 1}`, run: () => useExplorer.getState().setViewMode(v.value) }));
+  const out: Command[] = VIEWS.map((v, i) => ({
+    id: `view.${v.value}`,
+    label: `View: ${v.label}`,
+    keys: `${MOD}${i + 1}`,
+    run: () => {
+      if (isFileView(v.value)) useExplorer.getState().setFileView(v.value);
+      useExplorer.getState().setViewMode(v.value);
+    },
+  }));
   out.push(
+    // the whole app's render tree (the old All tab): its entry file in the Render tree
+    { id: "view.appRoot", label: "View: Open App Root in the Render Tree", run: openAppRoot },
     { id: "side.explorer", label: "View: Explorer", keys: `${SHIFT_MOD}E`, run: () => showSideView("project") },
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
     ...testsCommands(),

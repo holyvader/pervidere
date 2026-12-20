@@ -15,8 +15,7 @@ import { FileActionDialog } from "./components/FileActionDialog.tsx";
 import { RenameRunDialog } from "./components/coverage/RenameRunDialog.tsx";
 import { DetailsPanel } from "./components/DetailsPanel.tsx";
 import { SettingsModal } from "./components/settings/SettingsModal.tsx";
-import { CallTreeView } from "./components/views/CallTreeView.tsx";
-import { RenderTreeView } from "./components/views/RenderTreeView.tsx";
+import { isFileView } from "./lib/viewModel.ts";
 import { CodeView } from "./components/views/CodeView.tsx";
 import { PreviewView } from "./components/views/PreviewView.tsx";
 import { PaneSash, ViewPane } from "./components/views/ViewPane.tsx";
@@ -102,6 +101,7 @@ export function App() {
   const [besideRatio, setBesideRatio] = useState(readBesideRatio);
   const split = !!beside;
   const paneOf = (v: "code" | "preview") => (beside === v ? "beside" : "main");
+  // (the editor is the main pane while a file view is the main view)
   const previewRoot = useExplorer((s) => s.snapshot?.rootDir);
   const previewShown = viewMode === "preview" || beside === "preview";
   const [previewOpenedIn, setPreviewOpenedIn] = useState<string>();
@@ -287,6 +287,8 @@ export function App() {
       const view = viewByKey(e);
       if (view) {
         e.preventDefault();
+        // ⌘1 – ⌘3: the focused group's view of its file; ⌘4 / ⌘5: the Diagram, the Live preview
+        if (isFileView(view)) useExplorer.getState().setFileView(view);
         useExplorer.getState().setViewMode(view);
         return;
       }
@@ -295,9 +297,9 @@ export function App() {
         const mod = e.metaKey || e.ctrlKey;
         const st = useExplorer.getState();
         const side = mod && !e.shiftKey && e.code === "KeyB" ? (e.altKey ? "details" : "tree") : undefined;
-        const view = mod && e.shiftKey && !e.altKey && (isMac ? e.metaKey : true) && e.code === "KeyE" ? "project" : mod && e.shiftKey && !e.altKey && e.code === "KeyF" && st.viewMode !== "code" ? "search" : e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === "KeyG" ? "diff" : undefined;
+        const view = mod && e.shiftKey && !e.altKey && (isMac ? e.metaKey : true) && e.code === "KeyE" ? "project" : mod && e.shiftKey && !e.altKey && e.code === "KeyF" && !isFileView(st.viewMode) ? "search" : e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === "KeyG" ? "diff" : undefined;
         // ⌘\ outside Code (whose own splits its editor): Code beside the view, or closes it
-        if (mod && !e.shiftKey && !e.altKey && e.key === "\\" && st.viewMode !== "code" && !(document.activeElement as HTMLElement | null)?.closest?.(".rae-codev")) {
+        if (mod && !e.shiftKey && !e.altKey && e.key === "\\" && !isFileView(st.viewMode) && !(document.activeElement as HTMLElement | null)?.closest?.(".rae-codev")) {
           e.preventDefault();
           st.setBeside(st.beside === "code" ? undefined : "code");
           return;
@@ -412,24 +414,10 @@ export function App() {
                     </div>
                   </div>
                 </ViewPane>
-                {/* the toolbar's View menu: the render stack over the diagram (which stays as it is) */}
-                {viewMode === "calls" && (
-                  <ViewPane pane="main" split={split} ratio={besideRatio}>
-                    <ErrorBoundary area="Call tree" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.calls}>
-                      <CallTreeView />
-                    </ErrorBoundary>
-                  </ViewPane>
-                )}
-                {viewMode === "tree" && (
-                  <ViewPane pane="main" split={split} ratio={besideRatio}>
-                    <ErrorBoundary area="Render tree" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.tree}>
-                      <RenderTreeView />
-                    </ErrorBoundary>
-                  </ViewPane>
-                )}
-                {(viewMode === "code" || beside === "code") && (
+                {/* the editor: file tabs, each file in Code, Render tree or Call tree (design: per-file views) */}
+                {(isFileView(viewMode) || beside === "code") && (
                   <ViewPane pane={paneOf("code")} split={split} ratio={besideRatio}>
-                    <ErrorBoundary area="Code view" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.code}>
+                    <ErrorBoundary area="Editor" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.code}>
                       <CodeView />
                     </ErrorBoundary>
                   </ViewPane>

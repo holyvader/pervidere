@@ -14,7 +14,7 @@ import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInView } from "../views/follow.ts";
 import { askRunName } from "./runName.ts";
 import { useChangedLines } from "../../lib/coverageChanged.ts";
-import { closeCoverageSplit, openCoverageSplit, SPLIT_LABEL, type SplitView } from "../../lib/coverageSplit.ts";
+import { closeCoverageSplit, openCoverageSplit, SPLIT_LABEL, splitOpen, type SplitView } from "../../lib/coverageSplit.ts";
 import { setCoverageSync } from "../../lib/coverage.ts";
 import { runChangedTests } from "../../lib/testsChanged.ts";
 import { compareWithSubmenu } from "./compareWith.tsx";
@@ -63,7 +63,7 @@ export function lensSubmenu(label = "Coverage lens"): MenuEntry {
 /** Side by side with ▸ Render tree / Call tree / Diagram · Close the split (F16). */
 export function sideBySideEntries(): MenuEntry[] {
   const st = useExplorer.getState();
-  const open = st.beside === "code" && st.viewMode !== "code";
+  const open = splitOpen();
   return [
     ...(["tree", "calls", "diagram"] as SplitView[]).map((v) => item(`split:${v}`, SPLIT_LABEL[v], later(() => openCoverageSplit(v)), { hint: open && st.viewMode === v ? "✓" : undefined })),
     { type: "separator" as const },

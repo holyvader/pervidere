@@ -1,3 +1,4 @@
+import { fileStarts } from "../../lib/fileViews.ts";
 import { ContextMenu, type MenuEntry, SegmentedControl } from "@rae/design-system";
 import { IconCollapseAll, IconExpandAll, IconFocus } from "@rae/design-system/icons";
 import type { GraphNode, Snapshot } from "@rae/schema";
@@ -76,12 +77,22 @@ interface Flat {
  * another language). Every call is shown. An invalidation lists the queries it refreshes and who reads them. Below: who
  * calls it. Selecting something outside the tree starts it there; a double-click on a row too.
  */
-export function CallTreeView() {
+export function CallTreeView({ file }: { file?: string } = {}) {
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const diffOverlay = useExplorer((s) => s.diffOverlay);
-  const [root, setRoot] = useState<string>();
+  const [picked, setRoot] = useState<string>();
+  // a file's view (design: per-file views): the tree starts at the file (each declaration that calls),
+  // or at its one declaration when the file has nothing else that calls (so Callers works there too);
+  // a pick elsewhere only shows its details
+  const fileRoot = useMemo(() => {
+    if (!file) return undefined;
+    const f = fileStarts(snapshot ?? undefined, file);
+    if (f.callers.length !== 1 || !f.module || f.module === f.callers[0] || !snapshot || !index) return f.module;
+    return callTree(snapshot, index, f.module).rows.length ? f.module : f.callers[0];
+  }, [file, snapshot, index]);
+  const root = file ? fileRoot : picked;
   // compare with master (lib/baseCompare.ts): its strip over the lines, the base's calls struck through
   const baseOpen = useBaseCompare((s) => (s.open?.where === "calls" ? s.open.id : undefined));
   useBaseCompare((s) => s.changes);
@@ -199,8 +210,8 @@ export function CallTreeView() {
     }
   }
   useEffect(() => {
-    if (leave) useExplorer.getState().setTreeTab(undefined);
-  }, [leave]);
+    if (leave && !file) useExplorer.getState().setTreeTab(undefined);
+  }, [leave, file]);
 
   const toggle = (key: string) => {
     const next = new Set(openKeys);
@@ -420,15 +431,8 @@ export function CallTreeView() {
   };
   const branchable = (f: Flat) => f.branch;
 
-  return (
-    <div className="rae-view rae-calls" aria-label="Call tree">
-      <StartTabs
-        snapshot={snapshot}
-        pins={pins}
-        active={activeTab}
-        allLabel="Selection"
-        tools={
-          <>
+  const callTools = (
+    <>
             {!isFile && (
               <SegmentedControl
                 label="Call hierarchy"
@@ -442,9 +446,11 @@ export function CallTreeView() {
             )}
             {dir === "callees" && <ToolIcon label="Expand all" icon={<IconExpandAll />} onClick={() => setKeys(new Set(all.filter(branchable).map((f) => f.key)))} />}
             {dir === "callees" && <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={() => setKeys(new Set())} />}
-          </>
-        }
-      />
+    </>
+  );
+  return (
+    <div className="rae-view rae-calls" aria-label="Call tree">
+      {!file && <StartTabs snapshot={snapshot} pins={pins} active={activeTab} allLabel="Selection" tools={callTools} />}
       {/* the breadcrumb row: what the tree starts from */}
       <div className="rae-crumbs">
         <span className="rae-calls__title">
@@ -453,6 +459,11 @@ export function CallTreeView() {
           <span className="rae-calls__what">{isFile ? `· ${tree?.rows.filter((r) => r.kind === "el" && r.id !== rootNode.id).length ?? 0} of ${tree?.decls ?? 0} declarations call something` : dir === "callers" ? (byRender ? "is rendered by" : "is called by") : "calls"}</span>
         </span>
           <BaseLetter id={rootNode.id} where="calls" />
+        {file && (
+          <span className="rae-fileview__tools" role="toolbar" aria-label="Call tree tools">
+            {callTools}
+          </span>
+        )}
       </div>
 
       {baseOpen === rootNode.id && <BaseCallsStrip id={rootNode.id} />}

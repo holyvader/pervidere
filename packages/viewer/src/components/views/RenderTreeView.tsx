@@ -5,6 +5,7 @@ import { isMac } from "../../lib/keymap.ts";
 import { IconBack, IconChevronDown, IconChevronRight, IconCollapseAll, IconExpandAll, IconExternal, IconFile, IconForward, IconRenderTree, IconWarning } from "@rae/design-system/icons";
 import type { ChangeKind, GraphNode } from "@rae/schema";
 import { Fragment, type KeyboardEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fileStarts } from "../../lib/fileViews.ts";
 import { badgesOf, type FileChanges, pinnedTree, renderForest, STACK_LIMIT, type StackBadge, type StackNode, treeFileChanges } from "../../graph/renderStack.ts";
 import { boundaryOf } from "../../lib/boundary.ts";
 import { formatCondition } from "../../lib/conditions.ts";
@@ -134,7 +135,7 @@ const handedTo = (k: StackNode, uid: number) => !!k.handedAs?.some((h) => h.uid 
  * shows them as chips and doesn't open. A click
  * shows the element's details; the chevron (or → / ←) opens and closes a branch.
  */
-export function RenderTreeView() {
+export function RenderTreeView({ file }: { file?: string } = {}) {
   const snapshot = useExplorer((s) => s.snapshot);
   const liveRenders = usePreviewDebug((s) => s.rendersByNode);
   const index = useExplorer((s) => s.index);
@@ -177,10 +178,21 @@ export function RenderTreeView() {
   const allPins = useExplorer((s) => s.treePins);
   const tab = useExplorer((s) => s.treeTab);
   const pins = useMemo(() => pinsOf(snapshot ?? undefined, allPins), [allPins, snapshot]);
-  const pinned = useMemo(() => (snapshot && index && tab && pins.includes(tab) ? pinnedTree(snapshot, index, filter, tab) : undefined), [snapshot, index, filter, tab, pins]);
+  const pinnedTab = useMemo(() => (!file && snapshot && index && tab && pins.includes(tab) ? pinnedTree(snapshot, index, filter, tab) : undefined), [file, snapshot, index, filter, tab, pins]);
+  // a file's view (design: per-file views): its render tree starts at what it declares (its routes,
+  // then its components; the default export first)
+  const fileTrees = useMemo(() => {
+    if (!file || !snapshot || !index) return undefined;
+    return fileStarts(snapshot, file)
+      .roots.map((id) => pinnedTree(snapshot, index, filter, id))
+      .filter((t): t is StackNode => !!t);
+  }, [file, snapshot, index, filter]);
+  const pinnedList = fileTrees ?? (pinnedTab ? [pinnedTab] : undefined);
+  const pinned = pinnedList && pinnedList.length > 0 ? pinnedList : undefined;
+  const rootKeys = pinned ? (pinned.length === 1 ? ["p"] : pinned.map((_, i) => `p.${i}`)) : [];
   // the components whose own render is shown around what they were handed ("renders itself"), per tab
   const [ownShown, setOwnShown] = useState<ReadonlySet<string>>(new Set());
-  const tabKey = pinned ? `pin:${tab}` : "all";
+  const tabKey = file ? `file:${file}` : pinned ? `pin:${tab}` : "all";
   // one menu for the view: a row's right-click, or what a ƒ / {} / ⚓ count stands for
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; entries: MenuEntry[]; title?: ReactNode }>();
 
@@ -259,9 +271,12 @@ export function RenderTreeView() {
       }
     };
     if (pinned) {
-      walk(pinned, ["p"], 0, []);
+      if (pinned.length === 1) walk(pinned[0]!, ["p"], 0, []);
+      else pinned.forEach((t, i) => walk(t, ["p", i], 0, []));
       return out;
     }
+    // (a file with nothing to start from: no rows)
+    if (file) return out;
     // (keys keep each entry point's index, whichever are left out)
     forest.entries.forEach((e, i) => shows(e.id) && walk(e, [i], 0, []));
     const rest = forest.rest.filter((e) => shows(e.id));
@@ -270,7 +285,7 @@ export function RenderTreeView() {
       forest.rest.forEach((e, i) => shows(e.id) && walk(e, ["r", i], 1, ["r"]));
     }
     return out;
-  }, [forest, snapshot, pinned, shows, ownShown, tabKey]);
+  }, [forest, snapshot, pinned, file, shows, ownShown, tabKey]);
   const elements = useMemo(() => all.filter((r): r is ElRow => r.kind === "el"), [all]);
   // the coverage lens (F13): each row's site against its parent's file, its own numbers, the pills' chips
   const covNodes = useMemo(() => elements.map((r) => r.node), [elements]);
@@ -289,7 +304,7 @@ export function RenderTreeView() {
   // what's open, per tree (a new snapshot or filter starts over); the "not reached" branch starts closed
   // (each tab keeps its own: back on a tab, it's as you left it)
   // (what the open rows belong to: the tab's tree and how it's drawn — not the row list, rebuilt on every switch)
-  const source: object | undefined = pinned ?? forest;
+  const source: object | undefined = fileTrees ?? pinnedTab ?? forest;
   const variant = `${changedOnly}`;
   const [openByTab, setOpen] = useState<Record<string, { of?: object; variant: string; keys: ReadonlySet<string> }>>({});
   const open = openByTab[tabKey];
@@ -327,7 +342,8 @@ export function RenderTreeView() {
   const [mountFocus] = useState(() => (focus && focus.id === selectedId ? undefined : focus?.n));
   const [seenFocus, setSeenFocus] = useState(mountFocus);
   // (not in the open tab's tree: back to All, then it's looked for again)
-  const elsewhere = !!focus && focus.n !== seenFocus && !!pinned && !elements.some(marks);
+  // (a file's view stays on its file: what's elsewhere is only shown in the details)
+  const elsewhere = !file && !!focus && focus.n !== seenFocus && !!pinned && !elements.some(marks);
   useEffect(() => {
     if (elsewhere) useExplorer.getState().setTreeTab(undefined);
   }, [elsewhere]);
@@ -410,7 +426,7 @@ export function RenderTreeView() {
   }, [covFocus?.seq]);
 
   if (!snapshot) return null;
-  if (!forest?.entries.length)
+  if (!file && !forest?.entries.length)
     return (
       <div className="rae-view">
         <ViewStrip label="Render tree" />
@@ -420,8 +436,8 @@ export function RenderTreeView() {
       </div>
     );
 
-  const missing = focus && focus.id === selectedId && !focus.id.startsWith("dir:") && !elements.some(marks) ? snapshot.nodes[focus.id] : undefined;
-  const isRoutes = snapshot.nodes[forest.entries[0]!.id]?.kind === "route";
+  const missing = !file && focus && focus.id === selectedId && !focus.id.startsWith("dir:") && !elements.some(marks) ? snapshot.nodes[focus.id] : undefined;
+  const isRoutes = !!forest?.entries[0] && snapshot.nodes[forest.entries[0].id]?.kind === "route";
   // an entry file by its path (`routes/_shell/wiki.tsx`): they're told apart by where they are
   const nameOf = (el: GraphNode | undefined, id: string, entry: boolean) => (el ? (el.kind === "external" ? el.name.replace(/^next\//, "") : entry && el.kind === "module" ? el.filePath.replace(/^src\//, "") : displayName(el)) : id);
   // the lens with Code beside (F16): Code goes to the row's site (the JSX that renders it), once (A33)
@@ -489,6 +505,21 @@ export function RenderTreeView() {
   const baseRow = baseOpen ? ((baseOpen.row && rows.some((r) => r.key === baseOpen.row) ? baseOpen.row : undefined) ?? rows.find((r) => r.kind === "el" && r.node.id === baseOpen.id)?.key) : undefined;
   const guides = (depth: number) => Array.from({ length: depth }, (_, i) => <span key={i} className="rae-rtree__guide" style={{ left: 16 + i * 18 }} aria-hidden />);
 
+  const treeTools = (
+    <>
+          {/* comparing: only what changed, or everything */}
+          {snapshot.diff && !file && (
+            <Switch size="xs" checked={changedOnlySetting} onCheckedChange={(on) => useExplorer.getState().setTreeChangedOnly(on)} label="Only entry points with changes">
+              <span className="rae-rtree__switch">Changed only</span>
+            </Switch>
+          )}
+          {/* everything open is a lot across every entry point: only within a tab */}
+          <ToolIcon label="Locate the element shown" icon={<IconLocate />} disabled={!selectedId} onClick={locate} />
+          <ToolIcon label={`Filter (${isMac ? "⌥⌘F" : "Ctrl+Alt+F"})`} icon={<IconFilter />} onClick={() => window.dispatchEvent(new Event(OPEN_FIND))} />
+          <ToolIcon label={pinned ? "Expand all" : "Expand all: open a start in a tab first"} icon={<IconExpandAll />} disabled={!pinned} onClick={() => (setKeys(new Set(branches)), setFolded(NONE))} />
+          <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={() => setKeys(new Set(rootKeys))} />
+          </>
+  );
   return (
     <div className="rae-view rae-rtree" aria-label="Render tree">
       {missing && (
@@ -499,27 +530,9 @@ export function RenderTreeView() {
         </div>
       )}
 
-      {/* tabs: All, then each start opened in a tab (shared with the Call tree) */}
-      <StartTabs
-        snapshot={snapshot}
-        pins={pins}
-        active={pinned ? tab : undefined}
-        tools={
-          <>
-          {/* comparing: only what changed, or everything */}
-          {snapshot.diff && (
-            <Switch size="xs" checked={changedOnlySetting} onCheckedChange={(on) => useExplorer.getState().setTreeChangedOnly(on)} label="Only entry points with changes">
-              <span className="rae-rtree__switch">Changed only</span>
-            </Switch>
-          )}
-          {/* everything open is a lot across every entry point: only within a tab */}
-          <ToolIcon label="Locate the element shown" icon={<IconLocate />} disabled={!selectedId} onClick={locate} />
-          <ToolIcon label={`Filter (${isMac ? "⌥⌘F" : "Ctrl+Alt+F"})`} icon={<IconFilter />} onClick={() => window.dispatchEvent(new Event(OPEN_FIND))} />
-          <ToolIcon label={pinned ? "Expand all" : "Expand all: open a start in a tab first"} icon={<IconExpandAll />} disabled={!pinned} onClick={() => (setKeys(new Set(branches)), setFolded(NONE))} />
-          <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={() => setKeys(new Set(pinned ? ["p"] : []))} />
-          </>
-        }
-      />
+      {/* a file's view: its tools on the path row of the tree (the group's strip has the tabs); else
+          the tabs: All, then each start opened in a tab (shared with the Call tree) */}
+      {!file && <StartTabs snapshot={snapshot} pins={pins} active={pinned ? tab : undefined} tools={treeTools} />}
 
       {/* where the element shown sits, from its entry point (VS Code's sticky scroll, as a breadcrumb row) */}
       <nav className="rae-crumbs" aria-label="Path to the element shown">
@@ -533,7 +546,12 @@ export function RenderTreeView() {
             </Fragment>
           ))
         ) : (
-          <span className="rae-crumbs__note">{selectedId ? "Not in this tree" : "Nothing selected"}</span>
+          <span className="rae-crumbs__note">{file ? (pinned ? `${pinned.length === 1 ? "1 start" : `${pinned.length} starts`} in this file` : "This file renders nothing") : selectedId ? "Not in this tree" : "Nothing selected"}</span>
+        )}
+        {file && (
+          <span className="rae-fileview__tools" role="toolbar" aria-label="Render tree tools">
+            {treeTools}
+          </span>
         )}
       </nav>
 

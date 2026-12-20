@@ -293,18 +293,30 @@ const root = await store<string>("s.snapshot.rootDir");
 if (!root.endsWith("react-app")) fail(`expected scanned react-app snapshot to be loaded, got "${root}"`);
 // The toolbar's View menu: the call tree (kept), then the render tree, then back.
 const pickView = async (name: string) => {
-  await page.getByRole("radiogroup", { name: "View", exact: true }).first().getByRole("radio", { name }).click();
+  // the main view switch, or in the editor the open file's (Code · Render tree · Call tree)
+  await page.getByRole("radiogroup", { name: /^View( of this file)?$/ }).filter({ visible: true }).first().getByRole("radio", { name }).click();
 };
-await pickView("Call tree");
-if ((await page.evaluate(() => localStorage.getItem("rae.viewMode"))) !== '"calls"') fail("the view should be kept in localStorage");
-// a component selected (here: from the store, as a tree click would) starts the call tree there; the
-// Callers toggle shows who calls it instead
+// the call tree is a view of the open file: App's file opened (as a Project tree click would) starts it
+// there; the Callers toggle shows who calls it instead
 await page.evaluate(() => {
   const st = (window as any).__rae.getState();
-  const app = Object.values(st.snapshot.nodes).find((n: any) => n.kind === "component" && n.name === "App") as { id: string };
-  st.select(undefined);
-  st.inspect(app.id);
+  const app = Object.values(st.snapshot.nodes).find((n: any) => n.kind === "component" && n.name === "App") as { filePath: string };
+  st.setViewMode("code");
+  (window as any).__raeCode.openCode({ file: app.filePath, line: 1 });
 });
+// (the project's saved tabs and workspace can come back a moment after it opens: App.tsx stays the one shown)
+const activeName = () => page.evaluate(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent);
+for (let t = 0, steady = 0; t < 20 && steady < 3; t++) {
+  if ((await activeName()) === "App.tsx") steady++;
+  else {
+    steady = 0;
+    await page.evaluate(() => (window as any).__raeCode.openCode({ file: "src/App.tsx", line: 1 }));
+  }
+  await page.waitForTimeout(400);
+}
+if ((await activeName()) !== "App.tsx") fail("App.tsx should be the file shown");
+await pickView("Call tree");
+if ((await page.evaluate(() => localStorage.getItem("rae.viewMode"))) !== '"calls"') fail("the view should be kept in localStorage");
 await page.getByRole("tree", { name: "What App calls" }).waitFor();
 if ((await page.locator(".rae-calls__title .rae-calls__name").textContent()) !== "<App />") fail("the call tree should start from the selected component");
 await page.getByText("Callers", { exact: true }).click();
@@ -489,56 +501,33 @@ await page.keyboard.press("ControlOrMeta+Backslash");
 await page.waitForFunction(() => document.querySelectorAll(".rae-codev__group-pane .cm-editor").length === 2, null, { timeout: 5000 }).catch(() => fail("⌘\\ should split the editor"));
 await page.locator(".rae-codev__group-pane").nth(1).getByRole("button", { name: "Close this group" }).click();
 if ((await page.locator(".rae-codev__group-pane").count()) !== 1) fail("closing a group should leave one");
-// Code beside the call tree: a Project tree click opens the row's file there too (both views show it)
-await pickView("Call tree");
-await page.evaluate(() => (window as any).__rae.getState().setBeside("code"));
-await page.locator(".rae-codev").waitFor({ timeout: 5000 }).catch(() => fail("Code should open beside the call tree"));
+// Code to the side of the call tree (per-file views: the editor splits, one group in the Call tree, the
+// other in Code): a pick elsewhere opens its file in the Code group, the call tree stays
 {
-  const buttonId = await page.evaluate(() => (Object.values((window as any).__rae.getState().snapshot.nodes) as any[]).find((n) => n.kind === "module" && n.filePath.endsWith("components/Button.tsx"))?.id as string | undefined);
-  if (!buttonId) fail("the react-app fixture should hold components/Button.tsx");
-  else {
-    const row = page.locator(`[role=treeitem][data-id="${buttonId}"]`);
-    if (!(await row.count())) {
-      // its folder folded: open components/ first
-      await page.locator('[role=treeitem]', { hasText: /^components$/ }).first().click().catch(() => {});
-    }
-    await row.click({ timeout: 5000 });
-    await page.waitForFunction(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === "Button.tsx", null, { timeout: 5000 }).catch(() => fail("a Project tree click should open its file in the Code beside"));
-    if ((await store<string>("s.viewMode")) !== "calls") fail("the call tree should stay the main view");
-    // …and so does any element picked elsewhere: the one shown (App), Show in · Code,
-    // a render tree row, a row's Show the code (no dialog: it opens in the Code beside)
-    const besideTab = (name: string, why: string) =>
-      page.waitForFunction((n) => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === n, name, { timeout: 5000 }).catch(async () => fail(`${why} (shown: ${await page.locator(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name").textContent()})`));
-    const openFile = (file: string) => page.evaluate((f) => (window as any).__raeCode.openCode({ file: f, line: 1 }), file);
-    await page.evaluate(() => {
-      const st = (window as any).__rae.getState();
-      const app = Object.values(st.snapshot.nodes).find((n: any) => n.kind === "component" && n.name === "App") as { id: string };
-      st.select(undefined);
-      st.inspect(app.id);
-    });
-    await besideTab("App.tsx", "the element shown should open in the Code beside");
-    // (the fixture's App calls nothing of the project's: a call tree row picks through showDetails, as a render tree row does)
-    await openFile("src/main.tsx");
-    await page.getByRole("group", { name: "Show in" }).getByRole("button", { name: "Code", exact: true }).click();
-    await besideTab("App.tsx", "Show in · Code should open the file in the Code beside");
-    if ((await store<string>("s.viewMode")) !== "calls") fail("Show in · Code with Code beside should keep the call tree in front");
-    await pickView("Render tree");
-    if ((await store<string>("s.beside")) !== "code") fail("Code should stay beside the render tree");
-    await openFile("src/App.tsx");
-    await page.getByRole("tree", { name: "Render tree" }).getByRole("treeitem").filter({ hasText: "Button" }).first().click();
-    await besideTab("Button.tsx", "a render tree row should open its file in the Code beside");
-    await openFile("src/App.tsx");
-    // Show the code (a row's code button, an element menu's Show code): as a tree row's would
-    await page.evaluate(() => {
-      const st = (window as any).__rae.getState();
-      st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.name === "Button").id);
-    });
-    if (await store<unknown>("s.codeView")) fail("Show code with Code beside shouldn't open the code dialog");
-    await besideTab("Button.tsx", "Show code should open in the Code beside");
-  }
+  const openFile = (file: string) => page.evaluate((f) => (window as any).__raeCode.openCode({ file: f, line: 1 }), file);
+  await openFile("src/App.tsx");
+  await pickView("Call tree");
+  await page.evaluate(() => (window as any).__rae.getState().setBeside("code"));
+  const panes = page.locator(".rae-codev__group-pane");
+  await page.waitForFunction(() => document.querySelectorAll(".rae-codev__group-pane").length === 2, null, { timeout: 5000 }).catch(() => fail("Code to the side should split the editor"));
+  const callsPane = panes.filter({ has: page.locator(".rae-calls") });
+  const codePane = panes.filter({ has: page.locator(".cm-editor") });
+  if ((await callsPane.count()) !== 1 || (await codePane.count()) !== 1) fail("one group should show the call tree, the other Code");
+  const codeTab = (name: string, why: string) =>
+    page
+      .waitForFunction((n) => [...document.querySelectorAll(".rae-codev__group-pane")].some((p) => p.querySelector(".cm-editor") && p.querySelector(".rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === n), name, { timeout: 5000 })
+      .catch(() => fail(why));
+  await page.evaluate(() => {
+    const st = (window as any).__rae.getState();
+    st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.name === "Button").id);
+  });
+  if (await store<unknown>("s.codeView")) fail("Show code with a Code group shouldn't open the code dialog");
+  await codeTab("Button.tsx", "Show code should open in the Code group");
+  if ((await callsPane.locator(".rae-rtree__tab[aria-selected=true] .rae-codev__tab-name").textContent()) !== "App.tsx") fail("the call tree group should keep its file");
+  await panes.nth(1).getByRole("button", { name: "Close this group" }).click();
 }
-await page.evaluate(() => (window as any).__rae.getState().setBeside(undefined));
-await pickView("Diagram");
+// the Diagram from the editor: its toggle at the strip's end
+await page.getByRole("button", { name: /^Show the Diagram/ }).first().click();
 if ((await page.locator(".rae-view").count()) !== 0) fail("the diagram view should hide the other views");
 if (errors.length) fail(`console errors:\n${errors.join("\n")}`);
 if (!process.exitCode) console.log(`✔ viewer smoke test passed (${onCanvas} nodes on canvas)`);

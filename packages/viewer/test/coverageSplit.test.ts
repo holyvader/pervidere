@@ -108,8 +108,9 @@ describe("the site pick opens Code once (A33)", () => {
   beforeAll(() => {
     const s = useExplorer.getState();
     before = { snapshot: s.snapshot, viewMode: s.viewMode, beside: s.beside, graph: s.graph, selectedId: s.selectedId };
-    useExplorer.setState({ snapshot: snap, viewMode: "tree", beside: "code", selectedId: "Badge", graph: { ...s.graph, elements: [{ id: "Badge" }, { id: "Row" }] } as never });
-    useCodeEditor.setState({ root: ROOT });
+    // the editor split (design: per-file views): the Render tree in the left group, Code in the right
+    useExplorer.setState({ snapshot: snap, viewMode: "tree", beside: undefined, focusedSide: "left", groupViews: { left: "tree", right: "code" }, selectedId: "Badge", graph: { ...s.graph, elements: [{ id: "Badge" }, { id: "Row" }] } as never });
+    useCodeEditor.setState({ root: ROOT, tabs: ["src/Badge.tsx"], active: "src/Badge.tsx", other: { tabs: ["src/Badge.tsx"], active: "src/Badge.tsx" }, side: "left" });
   });
   afterAll(() => {
     setCoverageMode("off");
@@ -144,15 +145,21 @@ describe("the site pick opens Code once (A33)", () => {
   });
   test("openCoverageSplit from Code keeps the view's file (A34); Close the split keeps the lens", () => {
     setCoverageMode("off");
-    useExplorer.setState({ viewMode: "code", beside: undefined });
-    const r0 = useCodeEditor.getState().reveal;
+    useCodeEditor.setState({ tabs: ["src/Badge.tsx"], active: "src/Badge.tsx", other: undefined, side: "left" });
+    useExplorer.setState({ viewMode: "code", beside: undefined, focusedSide: "left", groupViews: { left: "code", right: "code" } });
     openCoverageSplit("calls");
     const st = useExplorer.getState();
-    expect([st.viewMode, st.beside]).toEqual(["calls", "code"]);
+    const ce = useCodeEditor.getState();
+    // the file in two groups: the Call tree focused, Code in the other
+    expect([st.viewMode, st.beside]).toEqual(["calls", undefined]);
+    expect(ce.other?.active).toBe("src/Badge.tsx");
+    expect(ce.active).toBe("src/Badge.tsx");
+    expect(st.groupViews[ce.side]).toBe("calls");
+    expect(st.groupViews[ce.side === "left" ? "right" : "left"]).toBe("code");
     expect(useCoverage.getState().mode).not.toBe("off");
-    expect(useCodeEditor.getState().reveal).toBe(r0);
     closeCoverageSplit();
-    expect(useExplorer.getState().beside).toBeUndefined();
+    expect(useCodeEditor.getState().other).toBeUndefined();
+    expect(useExplorer.getState().groupViews.left).toBe("calls");
     expect(useCoverage.getState().mode).not.toBe("off");
   });
 });
@@ -261,10 +268,12 @@ describe("menus (CLAUDE.md: a unit test for each new menu's entries)", () => {
     expect(labels(coverageBarMenu())).toEqual(["Coverage", "|", "Side by side with", "Follow between the panes", "|", "Run again with coverage", "Keep this run as a baseline…", "Compare with", "Run tests for my changes", "|", "Copy summary", "Show in Tests", "|", "Clear coverage"]);
   });
   test("Side by side ▾: the three views (✓ on the open one) and Close the split", () => {
-    useExplorer.setState({ viewMode: "calls", beside: "code" });
+    useCodeEditor.setState({ tabs: ["a.ts"], active: "a.ts", other: { tabs: ["a.ts"], active: "a.ts" }, side: "left" });
+    useExplorer.setState({ viewMode: "calls", beside: undefined, focusedSide: "left", groupViews: { left: "calls", right: "code" } });
     const es = sideBySideEntries();
     expect(labels(es)).toEqual(["Render tree", "Call tree", "Diagram", "|", "Close the split"]);
     expect(es.map((e) => (e.type === "item" ? e.hint : undefined))).toEqual([undefined, "✓", undefined, undefined, undefined]);
+    useCodeEditor.setState({ other: undefined });
     useExplorer.setState({ viewMode: "code", beside: undefined });
     const closed = sideBySideEntries().find((e) => e.type === "item" && e.value === "split:close");
     expect(closed?.type === "item" && closed.disabled).toBe(true);

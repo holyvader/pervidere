@@ -2,7 +2,9 @@ import { opensInCode, projectFile } from "./codeFiles.ts";
 import type { GraphNode, NodeId, Snapshot } from "@rae/schema";
 import { create } from "zustand";
 import type { GraphIndex } from "../graph/relations.ts";
-import { useExplorer } from "../store.ts";
+import { isFileView } from "./viewModel.ts";
+import { pinsToTabs } from "./fileViews.ts";
+import { codeToSide, showEditor, useExplorer } from "../store.ts";
 import { type CodeLocation, type CodeProblem, fetchCodeNav as askCodeNav, fetchRename, type RenamePlan, saveCode, type SearchOptions, searchInFiles, sendBuffer } from "./api.ts";
 import { codeLinks } from "./codeLinks.ts";
 import { isComparison, sourceOf } from "./diff.ts";
@@ -210,7 +212,14 @@ function loadProject(root: string | undefined) {
   const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map((t) => projectFile(root, t)).filter((t): t is string => !!t))] : []);
   if (saved.active) saved.active = projectFile(root, saved.active);
   if (saved.other?.active) saved.other.active = projectFile(root, saved.other.active);
-  const tabs = strings(saved.tabs);
+  let tabs = strings(saved.tabs);
+  // the render tree's pinned starts (before per-file views) become file tabs, once
+  const ex = useExplorer.getState();
+  const pins = root ? ex.treePins[root] : undefined;
+  if (root && pins?.length && ex.snapshot?.rootDir === root) {
+    tabs = pinsToTabs(ex.snapshot, pins, tabs);
+    for (const id of pins) ex.unpinTreeStart(root, id);
+  }
   const otherTabs = strings(saved.other?.tabs);
   const other = tabs.length && otherTabs.length ? { tabs: otherTabs, active: otherTabs.includes(saved.other?.active ?? "") ? saved.other!.active : otherTabs[0] } : undefined;
   useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", caret: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: {}, conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {} });
@@ -302,6 +311,9 @@ export function splitEditor(file = useCodeEditor.getState().active) {
     openCode(caret ?? { file, line: 1 }, false);
     return;
   }
+  // the new group starts in the view of the group it split from (each remembers its own from then on)
+  const ex = useExplorer.getState();
+  ex.setFileView(ex.groupViews[s.side], "right");
   useCodeEditor.setState({ other: { tabs: s.tabs, active: s.active }, tabs: [file], active: file, side: "right", reveal: s.reveal + 1 });
   persist();
 }
@@ -346,6 +358,9 @@ export function closeGroup() {
   const moved = s.tabs.filter((t) => !s.other!.tabs.includes(t) && s.dirty[t]);
   const gone = s.tabs.filter((t) => !s.other!.tabs.includes(t) && !s.dirty[t]);
   const caret = Object.fromEntries(Object.entries(s.caret).filter(([f]) => !gone.includes(f)));
+  // the group left takes its view to the left, where the one group sits
+  const ex = useExplorer.getState();
+  ex.setFileView(ex.groupViews[s.side === "left" ? "right" : "left"], "left");
   useCodeEditor.setState({ tabs: [...s.other.tabs, ...moved], active: s.other.active ?? moved[0], other: undefined, side: "left", caret, reveal: s.reveal + 1 });
   persist();
 }
@@ -503,16 +518,40 @@ export function openNodeInCode(id: NodeId, line?: number) {
  * YAML config): opened in the Code beside, else in the Code view (switched to: no other view shows it).
  */
 export function openPlainFile(file: string) {
-  const st = useExplorer.getState();
-  if (st.viewMode !== "code" && !codeBeside()) st.setViewMode("code");
+  showEditor();
   openCode({ file, line: 1 });
 }
 
-/** Code sits beside another view (store `beside`): what's picked elsewhere opens there too. */
+/**
+ * The editor split with one group in a tree (Render tree, Call tree) and the other in Code: the Code
+ * group, where picks in the tree open (as Code beside another view did).
+ */
+export function codeGroupBeside(): GroupSide | undefined {
+  const ce = useCodeEditor.getState();
+  const ex = useExplorer.getState();
+  if (!ce.other || !isFileView(ex.viewMode)) return undefined;
+  const { left, right } = ex.groupViews;
+  return left !== "code" && right === "code" ? "right" : left === "code" && right !== "code" ? "left" : undefined;
+}
+
+/** Code sits beside what's in front (store `beside`, or the editor's other group): what's picked elsewhere opens there too. */
 export const codeBeside = () => {
   const st = useExplorer.getState();
-  return st.beside === "code" && st.viewMode !== "code";
+  return (st.beside === "code" && !isFileView(st.viewMode)) || !!codeGroupBeside();
 };
+
+/** Runs `open` (an openCode) in the Code group beside the tree when there's one, the focus left where it was. */
+export function inCodeBeside<T>(open: () => T): T {
+  const g = codeGroupBeside();
+  if (!g) return open();
+  const back = useCodeEditor.getState().side;
+  focusGroup(g);
+  try {
+    return open();
+  } finally {
+    focusGroup(back);
+  }
+}
 
 /**
  * An element picked in the view beside Code (the inspector, a call tree or render tree row, a node,
@@ -528,9 +567,9 @@ export function openInCodeBeside(id: NodeId, opts: { line?: number; quiet?: bool
   if (opts.quiet && !opts.line) {
     const at = here();
     const end = n.kind === "module" ? Infinity : (n.endLine ?? pos.line);
-    if (at && at.file === pos.file && at.line >= pos.line && at.line <= end) return true;
+    if (at && at.file === pos.file && at.line >= pos.line && at.line <= end && !codeGroupBeside()) return true;
   }
-  openNodeInCode(id, opts.line);
+  inCodeBeside(() => openNodeInCode(id, opts.line));
   return true;
 }
 
@@ -775,14 +814,16 @@ export async function findUsages(pos: CodePos, name: string) {
  */
 function carryFileAcrossViews(s: ReturnType<typeof useExplorer.getState>, prev: ReturnType<typeof useExplorer.getState>) {
   if (!s.snapshot || s.viewMode === prev.viewMode) return;
-  if (s.viewMode === "code") {
+  // between the file's own views (Code, Render tree, Call tree) the tab is the same: nothing moves
+  if (isFileView(s.viewMode) && isFileView(prev.viewMode)) return;
+  if (isFileView(s.viewMode)) {
     const id = s.inspectedId ?? s.selectedId;
     const n = id ? s.snapshot.nodes[id] : undefined;
     const pos = n && nodePos(n);
     if (pos && useCodeEditor.getState().active !== pos.file) openCode(pos);
     return;
   }
-  if (prev.viewMode !== "code") return;
+  if (!isFileView(prev.viewMode)) return;
   const at = here();
   const id = at && elementAtLine(s.snapshot, at.file, at.line);
   const shown = s.inspectedId ?? s.selectedId;
@@ -822,7 +863,7 @@ export function withoutFollow(pick: () => void) {
  * (the code dialog) opens in it instead of over the view.
  */
 function followIntoCodeBeside(s: ReturnType<typeof useExplorer.getState>, prev: ReturnType<typeof useExplorer.getState>) {
-  if (!s.snapshot || s.beside !== "code" || s.viewMode === "code" || s.viewMode !== prev.viewMode) return;
+  if (!s.snapshot || !codeBeside() || s.viewMode !== prev.viewMode) return;
   // another snapshot came on screen with its own selection (a project brought back from its tab, a
   // workspace restored, a re-read): not a pick, and its Code tabs come back as they were left
   if (s.snapshot !== prev.snapshot) return;
@@ -833,3 +874,17 @@ function followIntoCodeBeside(s: ReturnType<typeof useExplorer.getState>, prev: 
   if (entry && !entry.diff && openInCodeBeside(entry.id, { line: entry.line })) s.showCode(undefined);
 }
 loadProject(useExplorer.getState().snapshot?.rootDir);
+
+// "Code to the side" with the editor as the main view: the file in the second group, in Code
+codeToSide.run = () => {
+  const { active, side } = useCodeEditor.getState();
+  if (!active) return;
+  splitEditor();
+  useExplorer.getState().setFileView("code", useCodeEditor.getState().side);
+  // the view in front stays in front (as Code beside it did)
+  focusGroup(side);
+};
+
+// the focused group's view is the main view (store `focusedSide`)
+useCodeEditor.subscribe((s, prev) => s.side !== prev.side && useExplorer.getState().focusSide(s.side));
+useExplorer.getState().focusSide(useCodeEditor.getState().side);

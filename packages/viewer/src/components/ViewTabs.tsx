@@ -2,6 +2,7 @@ import { ContextMenu, type MenuEntry, SegmentedControl } from "@rae/design-syste
 import { useState } from "react";
 import { MOD, VIEWS } from "../lib/views.tsx";
 import { isBesideView, useExplorer, type ViewMode } from "../store.ts";
+import { isFileView } from "../lib/viewModel.ts";
 import "./viewTabs.css";
 
 /*
@@ -33,7 +34,11 @@ export function ViewTabs() {
         compact
         labelClassName="rae-narrow-hide"
         value={mode}
-        onValueChange={(v) => useExplorer.getState().setViewMode(v as ViewMode)}
+        onValueChange={(v) => {
+          // a file view: the focused group's view too, and the main view
+          if (isFileView(v)) useExplorer.getState().setFileView(v);
+          useExplorer.getState().setViewMode(v as ViewMode);
+        }}
         onSegmentContextMenu={(v, e) => {
           if (!isBesideView(v as ViewMode)) return;
           e.preventDefault();

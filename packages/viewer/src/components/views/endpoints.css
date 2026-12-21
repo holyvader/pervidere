@@ -33,3 +33,11 @@
 .rae-endpoints__step:hover { background: var(--chakra-colors-bg-emphasized); }
 .rae-endpoints__step[aria-current="true"] { color: var(--chakra-colors-fg-muted); cursor: default; }
 .rae-endpoints__line { color: var(--chakra-colors-fg-subtle); }
+/* narrow (the Call tree beside the diagram): the URL keeps a line of its own, the badges go under it */
+.rae-endpoints { container-type: inline-size; }
+.rae-endpoints__summary { white-space: normal; padding: 4px 0; }
+@container (max-width: 560px) {
+  .rae-endpoints__row { flex-wrap: wrap; row-gap: 2px; padding-top: 3px; padding-bottom: 3px; }
+  .rae-endpoints__url { flex-basis: calc(100% - 90px); white-space: normal; overflow-wrap: anywhere; }
+  .rae-endpoints__count { margin-left: 70px; }
+}

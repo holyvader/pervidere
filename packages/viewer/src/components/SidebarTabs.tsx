@@ -36,8 +36,31 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
       return st ? viewTabMenu(st) : [];
     }, viewInfo(id)?.title);
   };
+  const dragProps = (id: ViewId, movable: boolean) => ({
+    draggable: movable,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.setData(VIEW_DRAG_TYPE, id);
+      e.dataTransfer.effectAllowed = "move";
+      startDrag(id);
+    },
+    onDragEnd: endDrag,
+  });
+  // one view's title (a split half, the left sidebar, the bottom panel): a label, not a tab (their bars switch views)
+  if (host.container !== "right" || split) {
+    const v = tabs[0]!;
+    return (
+      <span className="rae-sidetabs" data-view-title={v.id} onContextMenu={(e) => menu(e, v.id)}>
+        <span className="rae-sidetabs__tab rae-sidetabs__title" aria-current={host.container === "right" ? "true" : undefined} title={v.movable ? `${v.title} (drag to move; right-click: Move to)` : v.title} {...dragProps(v.id, v.movable)}>
+          {/* (the bottom panel's tab already names it) */}
+          {host.container === "bottom" ? null : viewInfo(v.id) ? v.title : (title ?? v.title)}
+          {v.id === "claude" && running && <span className="rae-sidetabs__dot" aria-label="working" />}
+        </span>
+        {host.container === "right" && host.half === 0 && <SplitButton split menu={(e) => menu(e, v.id)} />}
+      </span>
+    );
+  }
   return (
-    <span role="tablist" aria-label={host.container === "right" ? "Sidebar" : `${title ?? viewInfo(host.view)?.title ?? "View"} view`} className="rae-sidetabs" onContextMenu={(e) => menu(e, host.view)}>
+    <span role="tablist" aria-label="Sidebar" className="rae-sidetabs" onContextMenu={(e) => menu(e, host.view)}>
       {tabs.map((v) => (
         <button
           key={v.id}
@@ -47,38 +70,38 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
           className="rae-sidetabs__tab"
           data-menu=""
           data-view={v.id}
-          draggable={v.movable}
           title={v.id === "claude" ? `Claude (${keyHint("claude")})` : v.movable ? `${v.title} (drag to move)` : v.title}
-          onClick={() => !split && host.container === "right" && revealView(v.id)}
+          onClick={() => revealView(v.id)}
           onContextMenu={(e) => menu(e, v.id)}
-          onDragStart={(e) => {
-            e.dataTransfer.setData(VIEW_DRAG_TYPE, v.id);
-            e.dataTransfer.effectAllowed = "move";
-            startDrag(v.id);
-          }}
-          onDragEnd={endDrag}
+          {...dragProps(v.id, v.movable)}
         >
-          {title && v.id === host.view && !viewInfo(v.id) ? title : v.title}
+          {v.title}
           {v.id === "claude" && running && <span className="rae-sidetabs__dot" aria-label="working" />}
         </button>
       ))}
-      {host.container === "right" && (host.half ?? 0) === 0 && (canSplit() || split) && (
-        <button
-          type="button"
-          className="rae-sidetabs__split"
-          aria-pressed={split}
-          aria-label={split ? "Unsplit the sidebar" : "Split the sidebar: two views stacked"}
-          title={split ? "Unsplit the sidebar" : "Split the sidebar: two views stacked"}
-          data-menu=""
-          onClick={(e) => {
-            e.stopPropagation();
-            setSplit(!split);
-          }}
-          onContextMenu={(e) => menu(e, host.view)}
-        >
-          <IconSplitStack size={13} />
-        </button>
-      )}
+      {canSplit() && <SplitButton split={false} menu={(e) => menu(e, host.view)} />}
     </span>
+  );
+}
+
+/** Split / Unsplit the right sidebar (two views stacked). */
+function SplitButton({ split, menu }: { split: boolean; menu: (e: React.MouseEvent) => void }) {
+  const label = split ? "Unsplit the sidebar" : "Split the sidebar: two views stacked";
+  return (
+    <button
+      type="button"
+      className="rae-sidetabs__split"
+      aria-pressed={split}
+      aria-label={label}
+      title={label}
+      data-menu=""
+      onClick={(e) => {
+        e.stopPropagation();
+        setSplit(!split);
+      }}
+      onContextMenu={menu}
+    >
+      <IconSplitStack size={13} />
+    </button>
   );
 }

@@ -11,7 +11,7 @@
   pointer-events: auto;
   border: 1.5px dashed var(--chakra-colors-selection-solid);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--chakra-colors-panel-bg) 82%, transparent);
+  background: color-mix(in srgb, var(--chakra-colors-panel-bg) 94%, transparent);
   color: var(--chakra-colors-fg-muted);
   font-size: calc(12px * var(--rae-text-scale, 1));
   transition: background var(--rae-dur-hover) var(--rae-ease);

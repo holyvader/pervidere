@@ -120,6 +120,8 @@ export function resetAllLocations() {
     const v = viewInfo(id);
     if (v) leaveAll(id, v.home);
   }
+  // the Explorer back home: the left sidebar shows it again
+  if (moved.includes("project") && useExplorer.getState().treeOpen) useExplorer.getState().setTreeView("project");
 }
 
 export const resetViewLocation = (id: ViewId) => {

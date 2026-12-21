@@ -91,7 +91,7 @@ export function ChangesView() {
               value={against}
               onValueChange={(v) => v !== against && setAgainst(v as Against)}
               options={[
-                { value: "head", label: <span className="rae-scm__ref">HEAD</span>, title: "The last commit: your uncommitted changes" },
+                { value: "head", label: <span className="rae-scm__ref">HEAD</span>, title: status?.compared?.unborn ? "No commit yet: every file is new (commit them to start the history)" : "The last commit: your uncommitted changes" },
                 { value: "base", label: <span className="rae-scm__ref">{status?.repo?.defaultBranch ?? "base branch"}</span>, title: "The base branch from where yours started (as a pull request shows it): your branch's commits and uncommitted changes" },
               ]}
             />
@@ -107,7 +107,7 @@ export function ChangesView() {
           ) : error ? (
             <div className="rae-scm__note">{error}</div>
           ) : !files.length ? (
-            <div className="rae-scm__note">No changes against {ref === "HEAD" ? "the last commit" : ref}.</div>
+            <div className="rae-scm__note">{status?.compared?.unborn ? "No commit yet, and no files to commit." : `No changes against ${ref === "HEAD" ? "the last commit" : ref}.`}</div>
           ) : (
             <>
             <CommitButtons />

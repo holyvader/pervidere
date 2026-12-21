@@ -344,8 +344,9 @@ try {
   check(spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: appDir, encoding: "utf8" }).stdout.trim() === appDir, "OF2 the folder is a git repository on disk");
   await click(app, ["Git", "Show Git Log"]);
   await page.locator('.rae-gitlog__state[data-state="No commits yet"]').waitFor({ timeout: 10000 }).then(() => ok("OF2 Git → Show Git Log opens the panel on the new repository (no commits yet)"), () => fail("the Git panel should show the new repository"));
-  // (a repository without a commit: the Changes view can't commit yet, and neither can the menu)
-  check((await item(app, ["Git", "Commit…"]))?.enabled === false, "OF2 Git → Commit… follows the Changes view (no first commit: greyed)");
+  // (no commit yet: every file is new, so the first commit can be made — review #3; New Branch… waits for it)
+  if (await until("Git → Commit… is enabled for the first commit", async () => (await item(app, ["Git", "Commit…"]))?.enabled, 10000)) ok("review #3 Git → Commit… is enabled in the new repository (the files are new)");
+  check((await item(app, ["Git", "New Branch…"]))?.enabled === false, "review #3 Git → New Branch… waits for the first commit (greyed)");
   await click(app, ["View", "Panel"]);
 
   // ── F3: the Code view's commands ─────────────────────────────────────────────────────────────

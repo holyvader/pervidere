@@ -255,7 +255,7 @@ export function ChangesModal() {
         return el?.isConnected ? el : null;
       }}
       title={runs ? "Coverage runs" : comparing ? <CompareTitle comparison={comparison} /> : "All changes"}
-      description={runs ? "Two coverage runs compared: the older on the left, the newer on the right · ▲ gained · ▼ lost · read only" : comparing ? compareDescription(comparison) : status?.compared ? `Working tree against ${status.compared.ref === "HEAD" ? "the last commit (HEAD)" : status.compared.ref} · read only` : "Read only"}
+      description={runs ? "Two coverage runs compared: the older on the left, the newer on the right · ▲ gained · ▼ lost · read only" : comparing ? compareDescription(comparison) : status?.compared?.unborn ? "Working tree: no commit yet, every file is new · read only" : status?.compared ? `Working tree against ${status.compared.ref === "HEAD" ? "the last commit (HEAD)" : status.compared.ref} · read only` : "Read only"}
       size="cover"
       height="calc(100dvh - 80px)"
       flush

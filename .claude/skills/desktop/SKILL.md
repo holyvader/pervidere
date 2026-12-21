@@ -237,6 +237,10 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   has read, not a thread's / lane's copy, no `.git` entry, not inside a repository; busy guards as the other
   writes; under `withRepoLock`; git's own `init.defaultBranch`. Offered by the Git menu, the palette and the
   Changes view's / Git panel's no-repository states (viewer lib/gitInit.ts). Tests: scanner test/gitInit.test.ts.
+  **No commit yet** (an unborn HEAD) is a normal state: `gitStatus` compares with git's empty tree (`EMPTY_TREE`,
+  SHA-1 or SHA-256; `compared.unborn: true`), so every file is listed as new and the Commit dialog makes the first
+  commit (`commit --only` works without a parent); against the base branch it says there's no commit yet. Commit-only
+  items (New Branch…, Go to Commit…) wait for `repo.head`. Tests: scanner test/gitUnborn.test.ts, gitLogParity.
 - **git fetch / update** (`POST /api/git/fetch`, `POST /api/git/pull` with `{path}`; `gitFetch` / `gitPull` in scanner/src/gitApi.ts) and `POST /api/scan` with `latest: "<branch>"` (a branch's newest commit, `latestTree({ branch })`; the CLI's `--branch`): in both servers.
 - Scripts: a run ended by Stop (or quitting) is `stopped`, not `failed`; two run requests at once share one start (`starting`); on Windows a `.cmd` package manager starts through `cmd.exe /d /s /c` (script names with cmd.exe syntax refused); on quit the sidecar gives the scripts 150 ms, then kills their process groups. Branch names are checked with `isBranchName` (git's rules) and refused with a 400, never read as the working tree; `fetchBranch` fetches into a private ref, not FETCH_HEAD.
 

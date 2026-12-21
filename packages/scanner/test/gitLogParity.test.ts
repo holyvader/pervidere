@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeGitFixture } from "./gitFixture.ts";
@@ -203,6 +203,21 @@ describe("both servers answer the Git panel's routes alike", () => {
     }
     const [d] = await both("/api/git/provider", json(JSON.stringify(ok)));
     expect(String(d.body.error)).toContain("Not a project the app has read");
+  }, TEST_MS);
+  test("review #3 no commit yet (a fresh git init): /status lists every file as new, alike on both servers", async () => {
+    const fresh = join(tmp, "unborn");
+    mkdirSync(join(fresh, "src"), { recursive: true });
+    writeFileSync(join(fresh, "src", "App.tsx"), "export const App = 1;\n");
+    execFileSync("git", ["-c", "init.defaultBranch=main", "init", "-q"], { cwd: fresh });
+    const q = `path=${encodeURIComponent(fresh)}`;
+    const [d, v] = await both(`/api/git/status?${q}`);
+    expect([d.status, v.status]).toEqual([200, 200]);
+    expect(d.body).toEqual(v.body);
+    expect(d.body.compared).toEqual({ ref: "HEAD", sha: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", unborn: true });
+    expect(d.body.files).toEqual([{ path: "src/App.tsx", status: "untracked", additions: 1, deletions: 0 }]);
+    const [db, vb] = await both(`/api/git/status?${q}&against=base`);
+    expect(db.body).toEqual(vb.body);
+    expect(String(db.body.error)).toContain("no commit yet");
   }, TEST_MS);
   test("A15 a pair started with RAE_FAKE_NO_GIT=1 says git is missing", async () => {
     const [d, v] = await both(`/api/git/refs?${P}`, undefined, ["desktopNoGit", "viteNoGit"]);

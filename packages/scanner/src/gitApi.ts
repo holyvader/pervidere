@@ -48,8 +48,10 @@ export async function gitStatus(path: string, against: GitStatus["against"] = "h
     if (!info) return { repo: null, against, files: [] };
     const repo = { ...info, dirty: false };
     const head = (await git(info.root, ["rev-parse", "--verify", "--quiet", "HEAD"]).catch(() => "")).trim();
-    if (!head) return { repo, against, files: [], error: "This repository has no commit yet" };
-    let compared = { ref: "HEAD", sha: head };
+    // no commit yet (a fresh `git init`): every file is new, against git's empty tree, so the first
+    // commit can be made from the Changes view (review #3)
+    if (!head && against === "base") return { repo, against, files: [], error: "This repository has no commit yet: there's no base to compare with" };
+    let compared: NonNullable<GitStatus["compared"]> = head ? { ref: "HEAD", sha: head } : { ref: "HEAD", sha: await emptyTree(info.root), unborn: true };
     if (against === "base") {
       const ref = info.defaultBranch;
       if (!ref) return { repo, against, files: [], error: "No base branch (no origin/HEAD, main or master)" };
@@ -74,6 +76,10 @@ export async function gitStatus(path: string, against: GitStatus["against"] = "h
     return { repo: null, against, files: [], error: why(e) };
   }
 }
+
+/** git's empty tree in this repository's hash (SHA-1 or SHA-256): what an unborn HEAD is compared with. */
+export const EMPTY_TREE = { sha1: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", sha256: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321" } as const;
+export const emptyTree = async (root: string) => ((await git(root, ["rev-parse", "--show-object-format"]).catch(() => "")).trim() === "sha256" ? EMPTY_TREE.sha256 : EMPTY_TREE.sha1);
 
 /** A git command's failure in one line (its last line of output usually says why). */
 const why = (e: unknown) => ((e as Error).message ?? String(e)).trim().split("\n").filter(Boolean).pop() ?? "git failed";

@@ -291,13 +291,7 @@ function applyMenu() {
   const diff = menu && menuBarState.template ? menuBar.diffTemplates(menuBarState.template, next) : { rebuild: true };
   menuBarState.template = next;
   if (diff.rebuild) return Menu.setApplicationMenu(Menu.buildFromTemplate(withClicks(next)));
-  for (const p of diff.patches) {
-    const item = menu.getMenuItemById(p.id);
-    if (!item) continue;
-    if (p.enabled !== undefined) item.enabled = p.enabled;
-    if (p.checked !== undefined) item.checked = p.checked;
-    if (p.label !== undefined) item.label = p.label;
-  }
+  menuBar.applyPatches(diff.patches, (id) => menu.getMenuItemById(id));
 }
 
 /** Forgets the page's state (another page committed, or not the sidecar's): every app command disabled, the loop ended. */

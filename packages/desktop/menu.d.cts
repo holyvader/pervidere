@@ -59,6 +59,7 @@ export function roleKeys(platform: string): Set<string | undefined>;
 export function isAppKey(input: KeyInput, template: TemplateItem[] | null, platform?: string): boolean;
 export function diffTemplates(a: TemplateItem[] | null, b: TemplateItem[]): { rebuild: true } | { rebuild: false; patches: MenuPatch[] };
 export function restoreChecked(template: TemplateItem[], getItem: (id: string) => { checked: boolean } | null | undefined): void;
+export function applyPatches(patches: { id: string; enabled?: boolean; checked?: boolean; label?: string }[], getItem: (id: string) => { type?: string; enabled: boolean; checked: boolean; label: string } | null | undefined): void;
 export function shouldTalkTo(url: unknown, ownOrigin: unknown): boolean;
 export function sidecarUrlFrom(value: unknown, isPackaged: boolean): string | null;
 export function walk(items: TemplateItem[]): Generator<TemplateItem>;

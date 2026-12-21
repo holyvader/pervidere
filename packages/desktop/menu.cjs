@@ -515,7 +515,23 @@ function restoreChecked(template, getItem) {
   for (const it of walk(template)) {
     if (!it.id || (it.type !== "checkbox" && it.type !== "radio")) continue;
     const item = getItem(it.id);
+    // a radio is only ever set on: Electron moves the group's mark itself, and setting one off can move it back
+    if (it.type === "radio" && !it.checked) continue;
     if (item && item.checked !== !!it.checked) item.checked = !!it.checked;
+  }
+}
+
+/**
+ * diffTemplates' patches applied to the live menu's items. A radio is only set on (see restoreChecked):
+ * Electron unchecks the rest of its group then, and turning the marked one off would move the mark back.
+ */
+function applyPatches(patches, getItem) {
+  for (const p of patches) {
+    const item = getItem(p.id);
+    if (!item) continue;
+    if (p.enabled !== undefined) item.enabled = p.enabled;
+    if (p.checked !== undefined && (p.checked || item.type !== "radio")) item.checked = p.checked;
+    if (p.label !== undefined) item.label = p.label;
   }
 }
 
@@ -610,4 +626,4 @@ async function followMenu({ ask, alive, apply, sleep }) {
   }
 }
 
-module.exports = { MAX_STATE, LABEL_MAX, LISTS, ISSUES_URL, COMMAND_IDS, buildTemplate, sanitizeState, acceleratorOf, parseAccelerator, canonical, roleKeys, isAppKey, diffTemplates, restoreChecked, shouldTalkTo, sidecarUrlFrom, walk, menuLoopAction, retryDelay, followMenu };
+module.exports = { MAX_STATE, LABEL_MAX, LISTS, ISSUES_URL, COMMAND_IDS, buildTemplate, sanitizeState, acceleratorOf, parseAccelerator, canonical, roleKeys, isAppKey, diffTemplates, restoreChecked, applyPatches, shouldTalkTo, sidecarUrlFrom, walk, menuLoopAction, retryDelay, followMenu };

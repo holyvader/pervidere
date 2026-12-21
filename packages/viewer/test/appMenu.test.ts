@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { getThemeState } from "@rae/design-system";
 import type { GitStatus, GraphNode, Snapshot } from "@rae/schema";
 import type { EditorView } from "@codemirror/view";
@@ -35,6 +35,12 @@ beforeAll(() => {
   } catch {
     /* the state is kept before it's painted */
   }
+});
+
+// the project other test files left open comes back after these (stores react to a project switch)
+const before = { snapshot: useExplorer.getState().snapshot, name: useExplorer.getState().snapshotName };
+afterAll(() => {
+  if (before.snapshot) useExplorer.getState().setSnapshot(before.snapshot, before.name ?? "");
 });
 
 beforeEach(() => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@rae/design-system";
 import type { GraphNode, Snapshot } from "@rae/schema";
 import { noRepoMenu } from "../src/components/git/gitInitMenus.tsx";
@@ -13,6 +13,12 @@ const ROOT = "/work/plain";
 const snap = (extra: Partial<Snapshot> = {}): Snapshot =>
   ({ schemaVersion: 3, createdAt: "2026-12-10T00:00:00.000Z", rootDir: ROOT, framework: "react", stats: { files: 1, durationMs: 1, phases: {}, cacheHits: 0, types: false }, nodes: { "src/App.tsx": { id: "src/App.tsx", kind: "component", name: "App", filePath: "src/App.tsx", file: true, loc: { line: 1, col: 1 } } as unknown as GraphNode }, edges: [], ...extra }) as unknown as Snapshot;
 const labels = (es: MenuEntry[]): unknown[] => es.map((e) => (e.type === "separator" ? "|" : e.type === "submenu" ? `${String(e.label)} ▸ ${labels(e.entries).join(", ")}` : `${String(e.label)}${e.type === "item" && e.disabled ? " (off)" : ""}`));
+
+// the project other test files left open comes back after these (stores react to a project switch)
+const before = { snapshot: useExplorer.getState().snapshot, name: useExplorer.getState().snapshotName };
+afterAll(() => {
+  if (before.snapshot) useExplorer.getState().setSnapshot(before.snapshot, before.name ?? "");
+});
 
 beforeEach(() => {
   useExplorer.getState().setSnapshot(snap(), "plain.json");
@@ -58,14 +64,19 @@ describe("Initialize Git Repository", () => {
       globalThis.fetch = (async (url: string, init?: RequestInit) => {
         sent.push({ url: String(url), body: String(init?.body ?? "") });
         if (String(url) === "/api/git/init") return new Response(JSON.stringify({ root: ROOT, branch: "main" }), { status: 200 });
-        return new Response(JSON.stringify({ repo: null, against: "head", files: [] }), { status: 200 });
+        if (String(url).startsWith("/api/git/status")) return new Response(JSON.stringify({ repo: null, against: "head", files: [] }), { status: 200 });
+        // (anything else the stores ask meanwhile: offline, never another route's shape)
+        throw new TypeError("offline");
       }) as typeof fetch;
       expect(await initRepository()).toBe(true);
       expect(sent[0]).toEqual({ url: "/api/git/init", body: JSON.stringify({ path: ROOT }) });
       expect(notes.at(-1)).toBe("Initialized a git repository in plain (branch main)");
       expect(usePluginUi.getState().gitTick).toBe(tick + 1);
       useGitStatus.setState({ dir: ROOT, status: { repo: null, against: "head", files: [] } });
-      globalThis.fetch = (async () => new Response(JSON.stringify({ error: "This folder is already in a git repository (/work).", code: "exists" }), { status: 409 })) as unknown as typeof fetch;
+      globalThis.fetch = (async (url: string) => {
+        if (String(url) === "/api/git/init") return new Response(JSON.stringify({ error: "This folder is already in a git repository (/work).", code: "exists" }), { status: 409 });
+        throw new TypeError("offline");
+      }) as unknown as typeof fetch;
       expect(await initRepository()).toBe(false);
       expect(notes.at(-1)).toBe("Couldn't initialize a git repository: This folder is already in a git repository (/work).");
       expect(useGitInit.getState().busy).toBe(false);

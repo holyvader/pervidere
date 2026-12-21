@@ -42,6 +42,7 @@
     "./tests": "./src/tests.ts",
     "./tests-watch": "./src/testsWatch.ts",
     "./plugins": "./src/plugins.ts",
-    "./review-write": "./src/reviewWrite.ts"
+    "./review-write": "./src/reviewWrite.ts",
+    "./clone": "./src/clone.ts"
   }
 }

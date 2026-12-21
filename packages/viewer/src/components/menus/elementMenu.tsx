@@ -1,5 +1,6 @@
 import { elementTestsGroup } from "../tests/testsMenu.tsx";
 import { elementCoverageGroup } from "../coverage/coverageMenus.tsx";
+import { editPropsEntries } from "../debug/editProps.tsx";
 import type { MenuEntry } from "@rae/design-system";
 import {
   IconAgent,
@@ -75,6 +76,8 @@ export interface ElementMenuParts {
   destructive?: MenuEntry[];
   /** The selection the element is part of (Ask Claude about all of it). */
   selection?: string[];
+  /** The instance on the live preview's page that was right-clicked (Edit props… edits that one). */
+  instance?: number;
 }
 
 /** The element menu: `parts` slot into the shared groups. */
@@ -88,6 +91,8 @@ export function elementMenu(id: string, parts: ElementMenuParts = {}): MenuEntry
   return groups(
     navigateGroup(id),
     parts.own,
+    // Debug (L1): a component on the live preview's page: Edit props… (a server one: Show live props)
+    editPropsEntries(id, parts.instance),
     parts.relations,
     parts.arrange,
     parts.extra,

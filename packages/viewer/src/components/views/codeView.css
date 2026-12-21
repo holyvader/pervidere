@@ -172,6 +172,10 @@
 .rae-fileview__notice-btn:focus-visible { outline: 1.5px solid var(--sel); outline-offset: 2px; border-radius: 3px; }
 /* a file view's own tools, at the right of its breadcrumb row */
 .rae-fileview__tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+/* a paused frame's value above the type (D1, components/debug/valueTreeDom.ts) */
+.rae-codev__hover-value { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--chakra-colors-border-subtle); }
+.rae-codev__hover-value:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.rae-codev__hover-value .rae-live__row { white-space: pre; }
 
 /* the Code dialog's Code tab: the read-only editor (DialogCodeEditor.tsx) */
 .rae-codedlg__code { --rae-codev-text: calc(12.5px * var(--rae-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; }

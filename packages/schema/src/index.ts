@@ -1519,6 +1519,8 @@ export interface LiveInstance {
   overridden?: string[];
   /** Why it can't be edited (a server component, a production build). */
   readOnly?: string;
+  /** A server component: rendered on the server (no render count, hooks or state here), its props read only. */
+  server?: boolean;
 }
 
 /** A path into an instance's values: its section, then keys and indexes (a Map's entry: its index). */

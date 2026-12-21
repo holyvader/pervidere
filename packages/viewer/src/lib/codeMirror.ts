@@ -722,6 +722,8 @@ export interface CodeHooks {
   completionDetail: (file: string, line: number, col: number, name: string, from?: string) => Promise<(CodeHover & { source?: string }) | undefined>;
   /** Problems and hints, and the checker's colours (parameters, module-level variables). */
   problems: (file: string, doc: Text) => Promise<{ items: (CodeProblem | CodeHint)[]; semantic: CodeSemantic[] } | undefined>;
+  /** Paused in this file: the hovered name's value (its card, once evaluated), else nothing asked. */
+  debugHover?: (file: string, state: EditorState, pos: number) => { from: number; to: number; dom: Promise<HTMLElement | undefined> } | undefined;
   /** The custom properties (`--name:`) the project's stylesheets declare, for completion. */
   cssVariables?: () => Promise<CssVariable[]>;
   /** The IDE's keys and the ⌘-click, on the name at an offset. */
@@ -1027,13 +1029,23 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     ) : [],
     !script ? [] : hoverTooltip(
       async (view, pos) => {
-        if (!hooks.checker() || overOld) return null;
+        // over removed lines (a diff's widget) the position is the next line's: no hover there
+        if (overOld) return null;
+        // paused in this file: the name's value too, above its type (D1, lib/debugHover.ts)
+        const paused = hooks.debugHover?.(file, view.state, pos);
+        const checker = hooks.checker();
+        if (!checker && !paused) return null;
         const at = nameAt(view.state, pos);
-        if (!at) return null;
-        const { line, col } = lineCol(view.state.doc, at.from);
-        const info = await hooks.hover(file, line, col);
-        if (!info?.type) return null;
-        return { pos: at.from, end: at.to, above: false, create: () => ({ dom: hoverDom(info) }) };
+        const ask = checker && at ? hooks.hover(file, lineCol(view.state.doc, at.from).line, lineCol(view.state.doc, at.from).col) : undefined;
+        const [info, value] = await Promise.all([ask, paused?.dom]);
+        if (!info?.type && !value) return null;
+        const range = at ?? paused!;
+        const create = () => {
+          const dom = info?.type ? hoverDom(info) : Object.assign(document.createElement("div"), { className: "rae-codev__hover" });
+          if (value) dom.prepend(value);
+          return { dom };
+        };
+        return { pos: range.from, end: range.to, above: false, create };
       },
       { hoverTime: 350 },
     ),

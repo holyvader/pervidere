@@ -35,6 +35,7 @@ import { openAllChanges } from "./compareDialog.ts";
 import { openGitLog } from "./gitLog.ts";
 import { askNewBranch } from "./gitWrite.ts";
 import { menuHooks } from "./menuHooks.ts";
+import { debugCommands } from "../components/debug/editProps.tsx";
 
 /**
  * The command palette's commands (⌘⇧P, or `>` in quick open; VS Code's): what the window can do,
@@ -213,6 +214,7 @@ export function listCommands(): Command[] {
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
     ...testsCommands(),
     ...coverageCommands(),
+    ...debugCommands(),
     // ⌃⇧G flips between the project and a comparison when there's one (lib/workspace.ts)
     ...(canFlip()
       ? [

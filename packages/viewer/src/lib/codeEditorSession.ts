@@ -1,4 +1,5 @@
 import { currentKeymap } from "./keymap.ts";
+import { debugHover } from "../components/debug/valueTreeDom.ts";
 import { completionStatus } from "@codemirror/autocomplete";
 import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
 import { type EditorState, type Text, Transaction } from "@codemirror/state";
@@ -286,6 +287,7 @@ export const editorHooks: CodeHooks = {
     // (hints are drawn, not listed as problems; the checker's colours are drawn too)
     return { items: [...r.problems, ...(r.hints ?? [])], semantic: r.semantic ?? [] };
   },
+  debugHover,
   cssVariables: () => {
     const root = useExplorer.getState().snapshot?.rootDir;
     if (!root) return Promise.resolve([]);

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.64
+- Better: Edit props is easy to find: right-click a component in the Live preview, or anywhere else while it's on the page
+  Details shows an Edit props… button for a component on screen, and a row to turn on Debug when it's off.
+  Server components say their props are read only instead of showing nothing.
+- New: While the debugger is paused, hovering a name in Code shows its value above its type
+
 ## 0.1.63
 - Better: Claude's chat counts every file it changed, links open in the app, and the coverage lens stands out more
   The changed-files list and "Kept Claude's changes to N files" now come from git since the conversation started, so files a command changed (formatters, codegen, mv, sed) count too.

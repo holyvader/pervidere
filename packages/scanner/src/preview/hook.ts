@@ -314,7 +314,8 @@ export function raePreviewHook(viewers: string[]): void {
     if (inst.server) {
       const props = infoOf(inst)?.props;
       if (props) out.props = enc(props, DEPTH, []);
-      out.readOnly = "A server component: its props come from the server and can't be set here";
+      out.server = true;
+      out.readOnly = "A server component: it renders on the server, so its props can't be set here. Change what its parent passes, or the data it reads.";
       return out;
     }
     const f = liveFiber(inst);

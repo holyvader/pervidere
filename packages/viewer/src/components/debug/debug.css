@@ -126,3 +126,6 @@
 .rae-dbg__btn:hover { background: var(--chakra-colors-bg-muted); }
 .rae-dbg__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .rae-dbg__srvbadge { flex-shrink: 0; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, #3e63dd 16%, transparent); color: #3451b2; font: 600 calc(10px * var(--rae-text-scale, 1))/16px var(--chakra-fonts-body); align-self: center; }
+.rae-live__meta-top { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.rae-live__readonly { margin-top: 4px; padding: 3px 6px; border-left: 2px solid var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg); }
+.rae-live__off { padding: 0 4px 6px; }

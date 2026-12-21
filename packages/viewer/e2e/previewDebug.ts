@@ -89,7 +89,7 @@ await waitFor(`${url}api/snapshots`);
 // the preview's page in a process of its own (as in Chrome and Electron; Playwright turns it off), and
 // a debugging port for the server's debugger
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH, args: ["--site-per-process", `--remote-debugging-port=${cdpPort}`] });
-const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 } });
+const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 2 });
 await ctx.addInitScript(([key, target]) => localStorage.setItem(key!, JSON.stringify(target)), [`rae.previewTarget:${app}`, `http://localhost:${appPort}`]);
 const page = await ctx.newPage();
 const errors: string[] = [];
@@ -119,14 +119,16 @@ const badge = await page.locator(".rae-live").innerText();
 if (!/tone[\s\S]*"info"/.test(badge) || !/label[\s\S]*"len 0"/.test(badge)) await fail(`Badge's props not shown: ${badge}`);
 step("pick a component: its live props");
 
-// a render with a reason: typing in the app re-renders Badge with a new label
-await frame.locator("input").click();
+// a render with a reason: typing in the app re-renders Badge with a new label (focused, not clicked:
+// with the page in its own process, Playwright places a click in the frame from a stale box once the
+// layout around the preview has moved)
+await frame.locator("input").focus();
 await page.keyboard.type("abc", { delay: 40 });
 await page.waitForFunction(() => /Last render: prop label changed/.test(document.querySelector(".rae-live")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => fail("no 'prop label changed' reason"));
 step("the last render's reason");
 
 // Edit: a typed field, then save; the page shows it
-await page.getByRole("button", { name: /^Edit…/ }).click();
+await page.getByRole("button", { name: /^Edit props…/ }).click();
 const dlg = page.getByRole("dialog");
 await dlg.getByText("Edit Badge").waitFor();
 await dlg.getByRole("combobox", { name: "tone" }).waitFor({ timeout: 10_000 }).catch(() => fail("tone isn't a dropdown of its values"));
@@ -173,7 +175,7 @@ await page.evaluate(() => (window as unknown as Dev).__rae.getState().setViewMod
 const frame2 = (await (await page.waitForSelector("iframe.rae-preview__frame", { timeout: 20_000 })).contentFrame())!;
 await frame2.waitForSelector("input", { timeout: 20_000 });
 await page.waitForFunction(() => fetch("/api/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"op":"status"}' }).then((r) => r.json()).then((s: { attached: boolean; bindings: { bound: boolean }[] }) => s.attached && s.bindings.some((b) => b.bound)), null, { timeout: 15_000, polling: 500 }).catch(() => fail("the debugger didn't attach to the preview"));
-await frame2.locator("input").click();
+await frame2.locator("input").focus();
 // a key the page pauses on: its press isn't answered until it goes on, so it isn't awaited
 void page.keyboard.press("x").catch(() => {});
 await page.waitForFunction(() => /Paused in .*App\.tsx:7/.test(document.querySelector(".rae-pausedbar")?.textContent ?? ""), null, { timeout: 8000, polling: 200 }).catch(() => fail("no paused bar at App.tsx:7"));
@@ -185,6 +187,29 @@ await page.keyboard.type("filter + '!'");
 await page.keyboard.press("Enter");
 await page.waitForFunction(() => /abcx!/.test(document.querySelector(".rae-dbg__log")?.textContent ?? ""), null, { timeout: 5000, polling: 200 }).catch(async () => fail(`the console didn't evaluate in the paused frame: ${await page.evaluate(() => document.querySelector(".rae-dbg")?.textContent?.slice(0, 600))}`));
 step("the console evaluates in the paused frame");
+
+// D1: hovering a name in the paused file shows its value (in the frame), above its type
+const filterAt = await page.evaluate(() => {
+  const line = [...document.querySelectorAll(".rae-code-view .cm-line, .cm-content .cm-line")][6];
+  const span = [...(line?.querySelectorAll("span") ?? [])].find((x) => x.textContent === "filter" && x.children.length === 0);
+  span?.scrollIntoView({ block: "nearest", inline: "center" });
+  const r = span?.getBoundingClientRect();
+  return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined;
+});
+if (!filterAt) await fail("no `filter` on line 7 in the Code view");
+await page.mouse.move(filterAt!.x, filterAt!.y);
+await page.waitForFunction(() => /abcx/.test(document.querySelector(".rae-codev__hover-value")?.textContent ?? ""), null, { timeout: 8000, polling: 200 }).catch(async () => fail(`no value on hover: ${await page.evaluate(() => document.querySelector(".cm-tooltip-hover")?.textContent ?? "(no hover)")}`));
+if (outDir) {
+  // (page.screenshot waits for the paused frame: the window's own capture instead, with a timeout)
+  const cdp = await ctx.newCDPSession(page);
+  const shot = (await Promise.race([cdp.send("Page.captureScreenshot", { format: "png" }), Bun.sleep(10_000).then(() => undefined)])) as { data: string } | undefined;
+  if (shot) writeFileSync(join(outDir, "hover-value-paused.png"), Buffer.from(shot.data, "base64"));
+}
+// its row has a right-click menu
+await page.locator(".rae-codev__hover-value .rae-live__row").first().click({ button: "right" });
+await page.getByRole("menuitem", { name: "Add to Watch" }).waitFor({ timeout: 3000 }).catch(() => fail("no Add to Watch in the hover value's menu"));
+await page.keyboard.press("Escape");
+step("hover while paused: the name's value above its type, with its menu");
 await page.keyboard.press("F8");
 await page.waitForFunction(() => !document.querySelector(".rae-pausedbar"), null, { timeout: 5000, polling: 200 }).catch(() => fail("F8 didn't resume"));
 await page.waitForFunction(() => [...document.querySelectorAll(".rae-dbg__entry--lp")].some((e) => /typed/.test(e.textContent ?? "") && /logpoint/.test(e.textContent ?? "")), null, { timeout: 5000, polling: 200 }).catch(() => fail("no logpoint entry with its badge"));
@@ -196,6 +221,39 @@ await page.getByRole("button", { name: "Remove all" }).click();
 await page.getByRole("button", { name: /^Debug:/ }).click();
 if (await page.locator(".rae-live").count()) await fail("Live values still shown with Debug off");
 step("Debug off");
+
+// L1: Debug off, Badge (still shown in the details) on the page: a row offers Debug, with its menu
+const offRow = page.locator(".rae-live__off");
+await offRow.waitFor({ timeout: 5000 }).catch(() => fail("no 'Turn on Debug' row in the details with Debug off"));
+if (!/Turn on Debug in Live preview to see and edit live props/.test(await offRow.innerText())) await fail("the Debug-off row's text");
+await offRow.click({ button: "right" });
+await page.getByRole("menuitem", { name: "Turn on Debug in the Live preview" }).waitFor({ timeout: 3000 }).catch(() => fail("no menu on the Debug-off row"));
+await page.keyboard.press("Escape");
+step("Debug off: the details' row to turn it on, with its menu");
+
+// L1: a right-click on Badge in the page: Edit props… (it turns Debug on), the modal opens
+const frame3 = (await (await page.waitForSelector("iframe.rae-preview__frame", { timeout: 20_000 })).contentFrame())!;
+await frame3.evaluate(() => {
+  const el = document.querySelector("span[data-tone]")!;
+  const r = el.getBoundingClientRect();
+  el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4 }));
+});
+const editEntry = page.getByRole("menuitem", { name: /Edit props…/ });
+await editEntry.waitFor({ timeout: 5000 }).catch(() => fail("no Edit props… in the page's component menu"));
+if (!/Turns on Debug/.test(await editEntry.innerText())) await fail("Edit props… doesn't say it turns Debug on");
+await editEntry.click();
+await page.getByRole("dialog").getByText("Edit Badge").waitFor({ timeout: 8000 }).catch(() => fail("Edit props… didn't open the Edit modal"));
+await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+await page.getByRole("dialog").waitFor({ state: "detached", timeout: 3000 }).catch(() => fail("the Edit modal didn't close"));
+if ((await page.getByRole("button", { name: /^Debug:/ }).getAttribute("aria-pressed")) !== "true") await fail("Edit props… didn't turn Debug on");
+step("the page's component menu: Edit props… turns Debug on and opens the modal");
+
+// L1: the element menu (Project tree) has it too while Badge is on the page
+await page.getByRole("treeitem", { name: "Badge", exact: true }).first().click({ button: "right" });
+await page.getByRole("menuitem", { name: /Edit props…/ }).waitFor({ timeout: 3000 }).catch(() => fail("no Edit props… in the element menu"));
+await page.keyboard.press("Escape");
+step("the element menu: Edit props…");
+await page.getByRole("button", { name: /^Debug:/ }).click();
 
 if (errors.length) await fail(`console errors:\n${errors.join("\n")}`);
 await browser.close();

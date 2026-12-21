@@ -254,8 +254,8 @@ function nativeContextMenu(win, params) {
 // own keys, shown in the menu: `before-input-event` leaves them to the page (`isAppKey`).
 
 const menuEnv = { platform: process.platform, isPackaged: app.isPackaged, appName: "React App Explorer" };
-/** What the page said last (sanitised), the template on screen, the loop's generation, the version seen. */
-const menuBarState = { state: null, template: null, gen: 0, version: -1 };
+/** What the page said last (sanitised), the template on screen, the loop's generation, the generation of the loop running (-1: none). */
+const menuBarState = { state: null, template: null, gen: 0, live: -1 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function menuTalks(win) {
@@ -300,55 +300,64 @@ function applyMenu() {
   }
 }
 
-/** Forgets the page's state (another page, a reload starting): every app command disabled. */
+/** Forgets the page's state (another page committed, or not the sidecar's): every app command disabled, the loop ended. */
 function dropMenuState() {
   menuBarState.gen++;
-  menuBarState.version = -1;
   if (menuBarState.state !== null) {
     menuBarState.state = null;
     applyMenu();
   }
 }
 
-/** Follows the page's state until it navigates (a newer generation) or stops being the sidecar's page. */
+/** Follows the page's state until a newer generation or it stops being the sidecar's page. */
 async function pumpMenu(win) {
   const gen = ++menuBarState.gen;
-  menuBarState.version = -1;
-  // the page defines __raeMenu once its settings are synced (main.tsx): asked again meanwhile
-  for (let tries = 0; gen === menuBarState.gen && menuTalks(win); ) {
-    let raw;
-    try {
-      raw = await win.webContents.executeJavaScript(`window.__raeMenu?window.__raeMenu.next(${menuBarState.version}):null`);
-    } catch {
-      raw = null;
+  menuBarState.live = gen;
+  let version = -1;
+  try {
+    // the page defines __raeMenu once its settings are synced (main.tsx): asked again meanwhile
+    for (let tries = 0; gen === menuBarState.gen && menuTalks(win); ) {
+      let raw;
+      try {
+        raw = await win.webContents.executeJavaScript(`window.__raeMenu?window.__raeMenu.next(${version}):null`);
+      } catch {
+        raw = null;
+      }
+      if (gen !== menuBarState.gen || !menuTalks(win)) return;
+      if (raw == null) {
+        if (++tries > 240) return; // a minute: a slow first start still gets its menu
+        await sleep(250);
+        continue;
+      }
+      tries = 0;
+      const state = menuBar.sanitizeState(raw);
+      if (state) {
+        version = state.version;
+        menuBarState.state = state;
+        applyMenu();
+      }
+      // a page that changes all the time can't flood the menu
+      await sleep(100);
     }
-    if (gen !== menuBarState.gen || !menuTalks(win)) return;
-    if (raw == null) {
-      if (++tries > 240) return; // a minute: a slow first start still gets its menu
-      await sleep(250);
-      continue;
-    }
-    tries = 0;
-    const state = menuBar.sanitizeState(raw);
-    if (state) {
-      menuBarState.version = state.version;
-      menuBarState.state = state;
-      applyMenu();
-    }
-    // a page that changes all the time can't flood the menu
-    await sleep(100);
+  } finally {
+    if (menuBarState.live === gen) menuBarState.live = -1;
   }
 }
 
 function watchMenu(win) {
   const wc = win.webContents;
-  wc.on("did-start-navigation", (details) => {
-    if (details.isMainFrame && !details.isSameDocument) dropMenuState();
-  });
-  wc.on("did-finish-load", () => {
-    if (menuTalks(win)) void pumpMenu(win);
-    else dropMenuState();
-  });
+  /** One webContents event through menu.cjs `menuLoopAction`. */
+  const on = (event, isMainFrame = true) => {
+    const action = menuBar.menuLoopAction(event, { isMainFrame, talks: menuTalks(win), live: menuBarState.live === menuBarState.gen });
+    if (action === "drop") dropMenuState();
+    else if (action === "pump") void pumpMenu(win);
+  };
+  // dropped only once another document commits: a navigation that starts and never commits
+  // ("Stay" in the beforeunload prompt, a refused link, a 204) leaves the page and its menu as they were
+  wc.on("did-navigate", () => on("did-navigate"));
+  wc.on("did-finish-load", () => on("did-finish-load"));
+  wc.on("did-fail-load", (_e, _code, _desc, _url, isMainFrame) => on("did-fail-load", isMainFrame));
+  wc.on("did-stop-loading", () => on("did-stop-loading"));
   // an app command's key goes to the page alone (it handles it as in a browser); every other key
   // (the roles': Copy, Quit…, and ⌘W's Close Tab) reaches the menu as before
   wc.on("before-input-event", (_e, input) => {

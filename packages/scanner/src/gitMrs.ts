@@ -310,7 +310,11 @@ async function detailGlab(t: Target, number: number): Promise<HostRequestDetail>
 
 // ── the routes' functions ───────────────────────────────────────────────────────────────────────
 
-const failure = (tool: HostTool, e: unknown) => (e instanceof SyntaxError ? `${tool} answered something unexpected` : `${tool}: ${(e as Error).message}`);
+const failure = (tool: HostTool, e: unknown) => {
+  if (e instanceof SyntaxError) return `${tool} answered something unexpected`;
+  const msg = (e as Error).message;
+  return msg.startsWith(`${tool}`) ? msg : `${tool}: ${msg}`;
+};
 
 /** GET /api/git/mrs: the open requests, newest first as the host lists them, and who's logged in. */
 export async function gitHostRequests(path: string): Promise<HostRequestRows> {

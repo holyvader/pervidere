@@ -301,3 +301,22 @@ describe("a snapshot of the darwin bar per moment", () => {
     }
   });
 });
+
+describe("the menu loop (review #1)", () => {
+  const { menuLoopAction } = menu;
+  test("only a committed main-frame navigation drops the state; one that merely starts changes nothing", () => {
+    expect(menuLoopAction("did-start-navigation", { talks: true, live: true })).toBe("none");
+    expect(menuLoopAction("did-navigate", { talks: true, live: true })).toBe("drop");
+    expect(menuLoopAction("did-finish-load", { talks: true, live: false })).toBe("pump");
+    expect(menuLoopAction("did-finish-load", { talks: false })).toBe("drop");
+  });
+  test("a navigation that never commits (beforeunload \"Stay\", ERR_ABORTED, 204) restarts a loop that isn't running", () => {
+    expect(menuLoopAction("did-stop-loading", { talks: true, live: false })).toBe("pump");
+    expect(menuLoopAction("did-fail-load", { isMainFrame: true, talks: true, live: false })).toBe("pump");
+    // a loop already running, a frame's failure (the live preview) or another page: left alone
+    expect(menuLoopAction("did-stop-loading", { talks: true, live: true })).toBe("none");
+    expect(menuLoopAction("did-fail-load", { isMainFrame: false, talks: true, live: false })).toBe("none");
+    expect(menuLoopAction("did-stop-loading", { talks: false, live: false })).toBe("none");
+  });
+
+});

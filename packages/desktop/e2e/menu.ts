@@ -203,6 +203,39 @@ try {
     apps.pop();
   }
 
+  // ── review #1: a navigation that starts and is then refused (another site in the window:
+  // will-navigate) never commits, so the page and its menu carry on. Its own window: Playwright keeps
+  // its waits pending on a page it saw start navigating, so the checks here use evaluate only ──────
+  {
+    const app = await launch(sidecar);
+    const page = await app.firstWindow();
+    await until("the window reaches the sidecar", async () => page.url().startsWith(sidecar), 20000);
+    await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
+    await until("the project opens", async () => page.evaluate(() => !!document.querySelector(".rae-codev, .react-flow, .rae-rtree")), 20000);
+    await page.evaluate(() => ((window as unknown as { __e2eAlive: number }).__e2eAlive = 1));
+    const refused = await app.evaluate(({ BrowserWindow }) => new Promise<boolean>((done) => {
+      const wc = BrowserWindow.getAllWindows()[0]!.webContents;
+      const t = setTimeout(() => done(false), 5000);
+      wc.once("will-navigate", () => {
+        clearTimeout(t);
+        setTimeout(() => done(true), 300);
+      });
+      void wc.executeJavaScript(`location.href = "http://example.com/"`);
+    }));
+    check(refused, "review #1 the page started a navigation to another site (refused by will-navigate)");
+    await Bun.sleep(1500);
+    check(await page.evaluate(() => (window as unknown as { __e2eAlive?: number }).__e2eAlive === 1), "review #1 a refused navigation leaves the page where it was");
+    check((await item(app, ["View", "Panel"]))?.enabled === true, "review #1 after a refused navigation the app's items stay enabled");
+    const open = () => page.evaluate(() => !!document.querySelector('section.rae-bpanel[aria-label="Panel"]'));
+    const kept = await open();
+    await click(app, ["View", "Panel"]);
+    if (await until("View → Panel works after a refused navigation", async () => (await open()) !== kept)) ok("review #1 after a refused navigation View → Panel still works");
+    await click(app, ["View", "Panel"]);
+    await until("the panel goes back", async () => (await open()) === kept);
+    await app.close();
+    apps.pop();
+  }
+
   // ── the app on the sidecar ───────────────────────────────────────────────────────────────────
   const app = await launch(sidecar);
   const page = await app.firstWindow();
@@ -235,6 +268,37 @@ try {
   if (await until("View → Panel works after the reload", async () => (await panelOpen()) !== before)) ok("F1.10 after a reload View → Panel still works");
   await click(app, ["View", "Panel"]);
   await until("the panel goes back", async () => (await panelOpen()) === before);
+
+  // ── review #1: a reload the user cancels ("Stay" in the beforeunload prompt) keeps the menu alive ──
+  // (the prompt answered "Stay" by the test; the page asks because something is running)
+  await app.evaluate(({ dialog }) => {
+    (dialog as unknown as { showMessageBoxSync: () => number }).showMessageBoxSync = () => 1;
+  });
+  await page.locator("body").click({ position: { x: 5, y: 300 } }).catch(() => {}); // a user gesture: Chromium asks only then
+  await page.evaluate(() => {
+    (window as unknown as { __e2eStay: (e: BeforeUnloadEvent) => void }).__e2eStay = (e) => e.preventDefault();
+    window.addEventListener("beforeunload", (window as unknown as { __e2eStay: (e: BeforeUnloadEvent) => void }).__e2eStay);
+    (window as unknown as { __e2eAlive: number }).__e2eAlive = 1;
+  });
+  const prompted = await app.evaluate(({ BrowserWindow }) => new Promise<boolean>((done) => {
+    const wc = BrowserWindow.getAllWindows()[0]!.webContents;
+    const t = setTimeout(() => done(false), 5000);
+    wc.once("will-prevent-unload", () => {
+      clearTimeout(t);
+      setTimeout(() => done(true), 300);
+    });
+    wc.reload();
+  }));
+  check(prompted, "review #1 the page asked before the reload (beforeunload)");
+  await Bun.sleep(1500);
+  check(await page.evaluate(() => (window as unknown as { __e2eAlive?: number }).__e2eAlive === 1), "review #1 \"Stay\": the page wasn't reloaded");
+  check((await item(app, ["View", "Panel"]))?.enabled === true, "review #1 after a cancelled reload the app's items stay enabled");
+  const stayed = await panelOpen();
+  await click(app, ["View", "Panel"]);
+  if (await until("View → Panel works after a cancelled reload", async () => (await panelOpen()) !== stayed)) ok("review #1 after a cancelled reload View → Panel still works");
+  await click(app, ["View", "Panel"]);
+  await until("the panel goes back", async () => (await panelOpen()) === stayed);
+  await page.evaluate(() => window.removeEventListener("beforeunload", (window as unknown as { __e2eStay: (e: BeforeUnloadEvent) => void }).__e2eStay));
 
   // ── F2.3: Go to File's key opens quick open once, never through the menu ─────────────────────
   check((await item(app, ["Go", "Go to File…"]))?.accelerator === "Ctrl+P", "F2 Go to File… shows the page's key (Ctrl+P)");

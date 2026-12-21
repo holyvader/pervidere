@@ -545,4 +545,34 @@ function sidecarUrlFrom(value, isPackaged) {
   }
 }
 
-module.exports = { MAX_STATE, LABEL_MAX, LISTS, ISSUES_URL, COMMAND_IDS, buildTemplate, sanitizeState, acceleratorOf, parseAccelerator, canonical, roleKeys, isAppKey, diffTemplates, restoreChecked, shouldTalkTo, sidecarUrlFrom, walk };
+/**
+ * What main does with the menu loop on a webContents event (main.cjs `watchMenu`):
+ * - "drop": forget the page's state (every app command disabled) and end the loop — only once a
+ *   main-frame navigation commits (`did-navigate`: cross-document, main frame), or a load finishes on a
+ *   page main doesn't talk to;
+ * - "pump": (re)start following the page — a load finished on the sidecar's page, or loading stopped or
+ *   failed with no loop running (a navigation that started but never committed: "Stay" in the
+ *   beforeunload prompt, a refused link, ERR_ABORTED, a 204 or a download leaves the old page alive);
+ * - "none".
+ * A navigation that merely starts changes nothing: the page it may replace is still the one on screen.
+ * @param {string} event
+ * @param {{ isMainFrame?: boolean, talks?: boolean, live?: boolean }} [info]
+ * @returns {"drop" | "pump" | "none"}
+ */
+function menuLoopAction(event, { isMainFrame = true, talks = false, live = false } = {}) {
+  switch (event) {
+    case "did-navigate":
+      return "drop";
+    case "did-finish-load":
+      return talks ? "pump" : "drop";
+    case "did-fail-load":
+      if (!isMainFrame) return "none";
+    // falls through
+    case "did-stop-loading":
+      return talks && !live ? "pump" : "none";
+    default:
+      return "none";
+  }
+}
+
+module.exports = { MAX_STATE, LABEL_MAX, LISTS, ISSUES_URL, COMMAND_IDS, buildTemplate, sanitizeState, acceleratorOf, parseAccelerator, canonical, roleKeys, isAppKey, diffTemplates, restoreChecked, shouldTalkTo, sidecarUrlFrom, walk, menuLoopAction };

@@ -16,7 +16,8 @@
     "e2e:loops": "bun e2e/loops.ts",
     "e2e:git": "bun e2e/gitLog.ts",
     "e2e:commit": "bun e2e/commit.ts",
-    "e2e:git-init": "bun e2e/gitInit.ts"
+    "e2e:git-init": "bun e2e/gitInit.ts",
+    "e2e:blame": "bun e2e/blame.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

@@ -14,6 +14,12 @@ import { sideViewItems, treeViewOf } from "../lib/pluginBridge.ts";
 import { usePluginViews } from "../lib/pluginViews.ts";
 import { PluginIcon } from "./plugins/pluginIcon.tsx";
 import { useTests } from "../lib/tests.ts";
+import { endDrag, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../lib/viewContainers.ts";
+import { viewDropProps } from "./containers/viewDrop.ts";
+import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
+import { ViewIcon } from "./containers/viewIcon.tsx";
+import { openMenu } from "./menus/menuHost.ts";
+import { useAgent } from "../lib/agent.ts";
 
 const MOD = isMac ? "⌘" : "Ctrl+";
 const SHIFT_MOD = isMac ? "⌘⇧" : "Ctrl+Shift+";
@@ -50,22 +56,34 @@ export function ActivityBar() {
   const testsRunning = useTests((s) => s.run?.status === "running");
   // threads waiting for an answer anywhere (the Projects item's badge; the top bar says it too)
   const needsYou = useClaudeTabStates((s) => new Set(Object.entries(s).filter(([, v]) => v === "needs-input").map(([k]) => k)).size);
+  // view containers (R5): the movable views living here now (moved-out ones leave, moved-in ones join)
+  useViewLayout((s) => s.layout);
+  const claudeRunning = useAgent((s) => s.running);
+  const leftViews = snapshot ? viewsInContainer("left") : [];
+  const here = new Set(leftViews.map((v) => v.id));
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;
   return (
-    <Flex data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
+    <Flex {...viewDropProps("left")} data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
       {/* Projects (design board 1): every folder and worktree; the only side view with no project open */}
       <Item label="Projects" active={!snapshot || (!space && open && view === "projects")} icon={<IconProjects />} badge={needsYou || undefined} badgeTone="fail" onClick={() => (snapshot ? pickSideView("projects") : undefined)} />
       {snapshot && (
         <>
-          <Item label={`Explorer (${SHIFT_MOD}E)`} active={!space && open && view === "project"} icon={<IconFiles />} onClick={() => pickSideView("project")} />
-          <Item label={`Search (${SHIFT_MOD}F)`} active={!space && open && view === "search"} icon={<IconSearch />} onClick={() => pickSideView("search")} />
-          <Item
+          {here.has("project") && <Item view="project" label={`Explorer (${SHIFT_MOD}E)`} active={!space && open && view === "project"} icon={<IconFiles />} onClick={() => pickSideView("project")} />}
+          {here.has("search") && <Item view="search" label={`Search (${SHIFT_MOD}F)`} active={!space && open && view === "search"} icon={<IconSearch />} onClick={() => pickSideView("search")} />}
+          {here.has("diff") && <Item
+            view="diff"
             label={comparing ? `Changes (${CTRL_SHIFT}G)` : `Changes: what you changed${local ? ` (${local} ${local === 1 ? "file" : "files"})` : ""}, or compare a branch (${CTRL_SHIFT}G)`}
             active={!space && open && view === "diff"}
             icon={<IconDiff />}
             badge={changes || undefined}
             onClick={() => pickSideView("diff")}
-          />
+          />}
+          {/* Details / Claude moved to the left sidebar (R5) */}
+          {leftViews
+            .filter((v) => v.id === "details" || v.id === "claude")
+            .map((v) => (
+              <Item key={v.id} view={v.id} label={v.title} active={!space && open && view === v.id} icon={<ViewIcon id={v.id} />} badge={v.id === "claude" && claudeRunning ? true : undefined} badgeTone="run" onClick={() => (open && view === v.id ? useExplorer.getState().setTreeOpen(false) : revealView(v.id))} />
+            ))}
           {/* the Git panel (its log, branches, a commit's changes): the same toggle as Scripts; no badge (D11) */}
           <Item label={`Git (${keyHint("gitLog")})`} active={!space && gitShown} icon={<IconGitGraph />} onClick={() => toggleGitPanel()} />
           {hasTests && (
@@ -78,12 +96,13 @@ export function ActivityBar() {
               onClick={() => pickSideView("tests", true)}
             />
           )}
-          {pluginItems.length > 0 && <Box w="16px" h="1px" bg="border" my="2" />}
-          {pluginItems.map((it) => {
+          {pluginItems.some((it) => it.decl.tabs || here.has(treeViewOf(it.key))) && <Box w="16px" h="1px" bg="border" my="2" />}
+          {pluginItems.filter((it) => it.decl.tabs || here.has(treeViewOf(it.key))).map((it) => {
             const tv = treeViewOf(it.key);
             return (
               <Item
                 key={it.key}
+                view={it.decl.tabs ? undefined : tv}
                 label={`${it.decl.title} · ${it.plugin.manifest!.name}`}
                 active={it.decl.tabs ? space === tv : !space && open && view === tv}
                 icon={<PluginIcon name={it.decl.icon} tone={null} size={16} />}
@@ -102,9 +121,28 @@ export function ActivityBar() {
   );
 }
 
-function Item({ label, active, icon, badge, badgeTone, onClick }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail"; onClick: () => void }) {
+function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail"; onClick: () => void; view?: string }) {
+  // a movable view's item (R5): drags to another container; its menu has Move to ▸
+  const movable = view
+    ? {
+        draggable: true,
+        "data-view": view,
+        onDragStart: (e: React.DragEvent) => {
+          e.dataTransfer.setData(VIEW_DRAG_TYPE, view);
+          e.dataTransfer.effectAllowed = "move";
+          startDrag(view);
+        },
+        onDragEnd: endDrag,
+        onContextMenu: (e: React.MouseEvent) =>
+          openMenu(e, () => {
+            const ex = useExplorer.getState();
+            const st = tabMenuState("left", view, ex.treeOpen && !ex.pluginSpace ? [ex.treeView] : []);
+            return st ? viewTabMenu(st) : [];
+          }, label),
+      }
+    : {};
   return (
-    <Box position="relative" w="full" display="flex" justifyContent="center">
+    <Box position="relative" w="full" display="flex" justifyContent="center" {...movable}>
       {/* the active view's marker on the edge */}
       <Box position="absolute" left="0" top="1" bottom="1" w="2px" borderRadius="full" bg={active ? "fg" : "transparent"} />
       <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" color={active ? "fg" : "fg.subtle"} onClick={onClick} />

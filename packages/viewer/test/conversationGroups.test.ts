@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@rae/design-system";
 import type { Snapshot, SnapshotDiff } from "@rae/schema";
-import { activityMenu, claudeStripMenu, fileBadgeMenu, queuedMenu } from "../src/components/agent/conversationMenu.tsx";
+import { activityMenu, fileBadgeMenu, queuedMenu } from "../src/components/agent/conversationMenu.tsx";
 import { type AgentItem, drainQueue, threadHooks, useAgent } from "../src/lib/agent.ts";
 import { activitySummary, conversationEntries, turnFiles } from "../src/lib/conversationGroups.ts";
 import { useExplorer } from "../src/store.ts";
@@ -111,9 +111,6 @@ describe("menus", () => {
   });
   test("a queued message: Send now · Edit · Copy · Remove (last)", () => {
     expect(labels(queuedMenu({ id: "q", text: "hi" }))).toEqual(["Send now", "Edit (back to the message box)", "|", "Copy message", "|", "Remove from the queue"]);
-  });
-  test("the folded panel's strip", () => {
-    expect(labels(claudeStripMenu())).toEqual(["Show Claude", "|", "Show Details", "|", "Close Claude"]);
   });
 });
 

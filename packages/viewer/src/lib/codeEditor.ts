@@ -27,6 +27,8 @@ export interface CodePos {
   endCol?: number;
   /** The name there, when the caret is on one. */
   name?: string;
+  /** Back / Forward steps only (R2): the element the details showed at that step, shown again on the way back. */
+  shown?: string;
 }
 
 export interface CodeResults {
@@ -231,6 +233,51 @@ export const here = (): CodePos | undefined => {
   return active ? (caret[active] ?? { file: active, line: 1 }) : undefined;
 };
 
+/*
+ * The details at each Back / Forward step (R2, Bart 2026-12-21: "Back to the previous file doesn't show
+ * its details"). A jump records the element the details showed before it: the one shown before the
+ * current task (a click that shows another element's details and opens its file in one go records the
+ * old one, whichever it does first). Back / Forward show that element again.
+ */
+const detailsId = () => {
+  const s = useExplorer.getState();
+  return s.inspectedId ?? s.selectedId;
+};
+let shownNow = detailsId();
+let shownBefore = shownNow;
+useExplorer.subscribe(() => {
+  const id = detailsId();
+  if (id === shownNow) return;
+  shownNow = id;
+  queueMicrotask(() => {
+    shownBefore = shownNow;
+  });
+});
+
+/** The place left by a jump, with the details it showed (`now`: as on screen, for Back / Forward themselves). */
+function stepFrom(now = false): CodePos | undefined {
+  const at = here();
+  if (!at) return undefined;
+  const { shown: _, ...pos } = at;
+  const shown = now ? shownNow : shownBefore;
+  return shown ? { ...pos, shown } : pos;
+}
+
+/** A step's element in the details again (selected when it's drawn, else inspected); gone elements are left. */
+export function restoreShown(id: string | undefined) {
+  if (!id) return;
+  const st = useExplorer.getState();
+  if ((st.inspectedId ?? st.selectedId) === id) return;
+  if (!st.snapshot?.nodes[id] && !id.startsWith("dir:")) return;
+  if (st.graph.elements.some((e) => e.id === id)) {
+    st.inspect(undefined);
+    st.select(id);
+  } else {
+    st.select(undefined);
+    st.inspect(id);
+  }
+}
+
 /** Opens a file in a tab (a new one after the one shown) and puts the caret there; a step Back returns from. */
 export function openCode(at: CodePos, record = true) {
   // opening a file from anywhere leaves the plugin workspace (design §18)
@@ -239,8 +286,9 @@ export function openCode(at: CodePos, record = true) {
   // a tab is a file inside the project, relative to its root (what every /api/code call takes)
   const file = projectFile(s.root ?? useExplorer.getState().snapshot?.rootDir, at.file);
   if (!file) return void useExplorer.getState().notify(`${at.file} is outside the project: the Code view opens the project's own files`);
-  const pos = file === at.file ? at : { ...at, file };
-  const from = here();
+  const { shown: _shown, ...plain } = at;
+  const pos = file === at.file ? plain : { ...plain, file };
+  const from = stepFrom();
   const tabs = s.tabs.includes(pos.file) ? s.tabs : [...s.tabs.slice(0, s.active ? s.tabs.indexOf(s.active) + 1 : s.tabs.length), pos.file, ...s.tabs.slice(s.active ? s.tabs.indexOf(s.active) + 1 : s.tabs.length)];
   const same = from && from.file === pos.file && from.line === pos.line && from.col === pos.col;
   useCodeEditor.setState({
@@ -264,7 +312,7 @@ export function setTabDiff(file: string, on: boolean) {
 export function showTab(file: string) {
   const s = useCodeEditor.getState();
   if (s.active === file) return;
-  const from = here();
+  const from = stepFrom();
   useCodeEditor.setState({ active: file, reveal: s.reveal + 1, ...(from ? { past: [...s.past, from].slice(-HISTORY_MAX), future: [] } : {}) });
   persist();
 }
@@ -422,18 +470,20 @@ export function codeBack() {
   const s = useCodeEditor.getState();
   const to = s.past.at(-1);
   if (!to) return;
-  const from = here();
+  const from = stepFrom(true);
   useCodeEditor.setState({ past: s.past.slice(0, -1), future: from ? [from, ...s.future] : s.future });
   openCode(to, false);
+  restoreShown(to.shown);
 }
 
 export function codeForward() {
   const s = useCodeEditor.getState();
   const to = s.future[0];
   if (!to) return;
-  const from = here();
+  const from = stepFrom(true);
   useCodeEditor.setState({ future: s.future.slice(1), past: from ? [...s.past, from] : s.past });
   openCode(to, false);
+  restoreShown(to.shown);
 }
 
 export const closeResults = () => useCodeEditor.setState({ results: undefined });

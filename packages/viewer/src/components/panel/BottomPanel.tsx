@@ -3,7 +3,7 @@ import { IconClose, IconMaximize, IconMinimize } from "@rae/design-system/icons"
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { openSearch, showProblems, useCodeEditor } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
-import { hidePanel, isMaximized, type PanelTab, setMaximized, setPanelHeight, PANEL_HEIGHT, showPanel, tabOf, usePanel } from "../../lib/panel.ts";
+import { hidePanel, isMaximized, isViewTab, type PanelTab, setMaximized, setPanelHeight, PANEL_HEIGHT, showPanel, tabOf, usePanel } from "../../lib/panel.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { ScriptsConsole } from "../scripts/ScriptsConsole.tsx";
 import { DebugPanel } from "../debug/DebugPanel.tsx";
@@ -15,6 +15,12 @@ import { GitPanel } from "../gitlog/GitPanel.tsx";
 import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
 import { RECOVERY } from "../errors/recovery.ts";
 import { panelTabMenu } from "../gitlog/gitLogMenus.tsx";
+import { endDrag, panelTabOf, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../../lib/viewContainers.ts";
+import { FIXED_NOTE } from "../../lib/viewLayout.ts";
+import { HostedView } from "../containers/HostedView.tsx";
+import { viewDropProps } from "../containers/viewDrop.ts";
+import { tabMenuState, viewTabMenu } from "../containers/viewMenus.tsx";
+import { usePlugins } from "../../lib/plugins.ts";
 
 const TABS: { tab: PanelTab; label: string }[] = [
   { tab: "problems", label: "Problems" },
@@ -39,9 +45,13 @@ export function BottomPanel() {
   const running = useScripts((s) => Object.values(s.runs).filter((r) => r.summary.status === "running").length);
   const paused = useDebugger((s) => !!s.status?.paused);
   const drag = useRef<{ y: number; h: number }>(undefined);
+  // views moved into the panel (R5): a tab each after the panel's own
+  useViewLayout((s) => s.layout);
+  usePlugins((s) => s.list);
   if (!open) return null;
+  const moved = viewsInContainer("bottom");
 
-  const count = (t: PanelTab) => (t === "scripts" ? running : t === "debug" || t === "git" ? undefined : last[t]?.locations?.length) || undefined;
+  const count = (t: PanelTab) => (t === "scripts" ? running : t === "debug" || t === "git" || isViewTab(t) ? undefined : last[t]?.locations?.length) || undefined;
   const pick = (t: PanelTab) => {
     // Problems: the open file's, fresh; Search with nothing searched yet: its field
     if (t === "problems" && active) showProblems(active);
@@ -56,6 +66,8 @@ export function BottomPanel() {
       className="rae-bpanel"
       data-maximized={maximized || undefined}
       aria-label="Panel"
+      data-container="bottom"
+      {...viewDropProps("bottom")}
       // maximized (D1): over the whole workbench, the 70 % clamp and the saved height untouched (F3.6)
       style={maximized && box ? { position: "fixed", left: box.left, top: box.top, width: box.width, height: box.height, zIndex: 20 } : { height }}
     >
@@ -93,6 +105,8 @@ export function BottomPanel() {
                     : [
                         { type: "item", value: "show", label: "Show", disabled: t === tab, onSelect: () => pick(t) },
                         { type: "item", value: "close", label: "Close the panel", hint: keyHint("panel"), onSelect: hidePanel },
+                        { type: "separator" },
+                        { type: "item", value: "move", label: "Move to", disabled: true, note: FIXED_NOTE.panel, onSelect: () => {} },
                       ],
                 )
               }
@@ -100,6 +114,34 @@ export function BottomPanel() {
               {label}
               {count(t) !== undefined && <span className="rae-bpanel__count">{count(t)}</span>}
               {t === "debug" && paused && <span className="rae-bpanel__count rae-bpanel__count--paused">paused</span>}
+            </button>
+          ))}
+          {moved.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === panelTabOf(v.id)}
+              className="rae-bpanel__tab"
+              data-menu=""
+              data-view={v.id}
+              draggable
+              title={`${v.title} (drag to move)`}
+              onClick={() => showPanel(panelTabOf(v.id))}
+              onContextMenu={(e) =>
+                openMenu(e, () => {
+                  const st = tabMenuState("bottom", v.id, isViewTab(tab) ? [tab.slice(5)] : []);
+                  return st ? viewTabMenu(st) : [];
+                }, v.title)
+              }
+              onDragStart={(e) => {
+                e.dataTransfer.setData(VIEW_DRAG_TYPE, v.id);
+                e.dataTransfer.effectAllowed = "move";
+                startDrag(v.id);
+              }}
+              onDragEnd={endDrag}
+            >
+              {v.title}
             </button>
           ))}
         </div>
@@ -115,7 +157,9 @@ export function BottomPanel() {
         <ActionIconButton label={`Close the panel (${keyHint("panel")})`} icon={<IconClose />} size="2xs" color="fg.subtle" onClick={hidePanel} />
       </header>
       <div className="rae-bpanel__body">
-        {tab === "scripts" ? (
+        {isViewTab(tab) ? (
+          moved.some((v) => panelTabOf(v.id) === tab) ? <HostedView key={tab} id={tab.slice(5)} container="bottom" /> : <p className="rae-bpanel__empty">This view moved to another place.</p>
+        ) : tab === "scripts" ? (
           <ScriptsConsole />
         ) : tab === "debug" ? (
           <DebugPanel />

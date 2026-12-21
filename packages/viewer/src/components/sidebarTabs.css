@@ -19,3 +19,15 @@
 .rae-sidetabs__tab[aria-selected="true"] { color: var(--chakra-colors-fg); }
 .rae-sidetabs__tab:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 .rae-sidetabs__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); }
+/* R1: the Split button after the tabs (stack two views), and a tab being dragged to another container */
+.rae-sidetabs__split {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  cursor: pointer;
+  color: var(--chakra-colors-fg-subtle);
+  transition: color var(--rae-dur-hover) var(--rae-ease);
+}
+.rae-sidetabs__split:hover, .rae-sidetabs__split[aria-pressed="true"] { color: var(--chakra-colors-fg); }
+.rae-sidetabs__split:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }

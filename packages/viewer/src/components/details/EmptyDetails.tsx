@@ -1,9 +1,10 @@
-import { ActionIconButton, Box, Flex, KindTile, Panel, PanelBar, Text, textPx } from "@rae/design-system";
+import { ActionIconButton, Box, Flex, KindTile, PanelBar, Text, textPx } from "@rae/design-system";
 import { IconDetailsClose, IconSelect } from "@rae/design-system/icons";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { displayName } from "../../lib/displayName.ts";
-import { SIDEBAR_WIDTH, useExplorer } from "../../store.ts";
-import { DetailsStrip } from "../DetailsStrip.tsx";
+import { useExplorer } from "../../store.ts";
+import { ViewBody } from "../containers/viewHost.tsx";
+import { useFold } from "../containers/viewHostContext.ts";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
@@ -19,24 +20,21 @@ import { groups } from "../menus/elementMenu.tsx";
  * diagram's selection stays).
  */
 export function EmptyDetails({ ids }: { ids: string[] }) {
-  const sidebarWidth = useExplorer((s) => s.sidebarWidth);
-  const detailsOpen = useExplorer((s) => s.detailsOpen);
+  const fold = useFold();
   const snapshot = useExplorer((s) => s.snapshot);
-  const { setSidebarWidth, setDetailsOpen, inspect } = useExplorer.getState();
+  const { inspect } = useExplorer.getState();
   const nodes = ids.map((id) => snapshot?.nodes[id]).filter((n) => !!n);
   // Debug on in a live preview: how to get a component's live values
   const debugging = usePreviewDebug((s) => s.on && !!s.bridge);
   return (
-    <Panel
+    <ViewBody
       onContextMenu={(e) =>
         !isEditable(e.target) &&
-        openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), [{ type: "item", value: "min", label: "Minimize details", onSelect: () => setDetailsOpen(false) }]))
+        openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), [{ type: "item", value: "min", label: "Minimize details", onSelect: fold }]))
       }
-      resize={{ width: sidebarWidth, onWidthChange: setSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
-      collapse={{ collapsed: !detailsOpen, strip: <DetailsStrip name={nodes.length ? `${nodes.length} selected` : "Details"} tile={null} /> }}
     >
       <PanelBar label={<SidebarTabs />} sticky>
-        <ActionIconButton label={`Minimize the details (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={() => setDetailsOpen(false)} />
+        <ActionIconButton label={`Minimize the details (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={fold} />
       </PanelBar>
       {nodes.length ? (
         <Box px="3.5" py="3">
@@ -88,6 +86,6 @@ export function EmptyDetails({ ids }: { ids: string[] }) {
           </Text>
         </Flex>
       )}
-    </Panel>
+    </ViewBody>
   );
 }

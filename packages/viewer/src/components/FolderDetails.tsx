@@ -5,7 +5,6 @@ import {
   Button,
   Flex,
   KindTile,
-  Panel,
   PanelBar,
   PanelHeader,
   Stack,
@@ -18,8 +17,9 @@ import { FOLDER_PREFIX } from "../graph/drawn.ts";
 import { folderContents, folderPath, parentFolders } from "../graph/folder.ts";
 import { KIND_META } from "../lib/kinds.tsx";
 import { NodeActionBar } from "./details/NodeActionBar.tsx";
-import { DetailsStrip } from "./DetailsStrip.tsx";
-import { useExplorer, SIDEBAR_WIDTH, diagramOpen } from "../store.ts";
+import { ViewBody } from "./containers/viewHost.tsx";
+import { useFold } from "./containers/viewHostContext.ts";
+import { useExplorer, diagramOpen } from "../store.ts";
 import { SidebarTabs } from "./SidebarTabs.tsx";
 import { openLinked } from "./views/follow.ts";
 import { Section } from "./Section.tsx";
@@ -35,9 +35,7 @@ const KIND_ORDER: NodeKind[] = ["module", "component", "hook", "function", "serv
 
 /** Details of a selected folder: what it contains, in the same visual language as other nodes. */
 export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?: boolean }) {
-  const sidebarWidth = useExplorer((s) => s.sidebarWidth);
-  const detailsOpen = useExplorer((s) => s.detailsOpen);
-  const setSidebarWidth = useExplorer((s) => s.setSidebarWidth);
+  const fold = useFold();
   const snapshot = useExplorer((s) => s.snapshot);
   const graph = useExplorer((s) => s.graph);
   // the add / center / expand actions are the diagram's: the render stack and tree have none of them
@@ -54,23 +52,7 @@ export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?
   const canParent = parentFolders(id, false).some((x) => !drawn.has(x));
 
   return (
-    <Panel
-      onContextMenu={(e) => !isEditable(e.target) && openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), elementMenu(id)), path || "/")}
-      resize={{ width: sidebarWidth, onWidthChange: setSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
-      collapse={{
-        collapsed: !detailsOpen,
-        strip: (
-          <DetailsStrip
-            name={name}
-            tile={
-              <KindTile kind="module" size={20} color="fg.subtle">
-                <IconFolder size={17} />
-              </KindTile>
-            }
-          />
-        ),
-      }}
-    >
+    <ViewBody onContextMenu={(e) => !isEditable(e.target) && openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), elementMenu(id)), path || "/")}>
       <PanelBar label={<SidebarTabs />} sticky />
       <PanelHeader>
         <Flex gap="3" align="start">
@@ -85,7 +67,7 @@ export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?
               Folder · {c.files.length} {c.files.length === 1 ? "file" : "files"} · {total} {total === 1 ? "element" : "elements"}
             </Text>
           </Box>
-          <ActionIconButton label="Minimize the details" icon={<IconDetailsClose />} size="sm" onClick={() => useExplorer.getState().setDetailsOpen(false)} />
+          <ActionIconButton label="Minimize the details" icon={<IconDetailsClose />} size="sm" onClick={fold} />
           <ActionIconButton
             label="Close"
             icon={<IconClose />}
@@ -200,6 +182,6 @@ export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?
           )}
         </Stack>
       </Section>
-    </Panel>
+    </ViewBody>
   );
 }

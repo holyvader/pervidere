@@ -57,7 +57,7 @@ self.onmessage = function (e) {
   queue.forEach(function (m) { port.postMessage(m); }); queue = [];
 };
 var rae = Object.freeze({
-  apiVersion: 2,
+  apiVersion: 3,
   plugin: Object.freeze(${JSON.stringify({ id: plugin.id, version: plugin.version })}),
   commands: Object.freeze({ register: function (id, handler) { handlers.set(String(id), handler); return call("commands.register", [id]); } }),
   statusBar: Object.freeze({ set: function (id, text) { return call("statusBar.set", [id, text]); } }),

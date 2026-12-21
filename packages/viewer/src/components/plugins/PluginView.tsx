@@ -1,4 +1,6 @@
 import { ActionIconButton, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, PanelBar, Popover, ProgressBar } from "@rae/design-system";
+import { SidebarTabs } from "../SidebarTabs.tsx";
+import { useFold } from "../containers/viewHostContext.ts";
 import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconPanelClose, IconSearch } from "@rae/design-system/icons";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage } from "../../lib/plugins.ts";
@@ -21,6 +23,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 export function PluginSidePanel({ item }: { item: SideViewItem }) {
   const { key, decl, plugin } = item;
+  const foldView = useFold();
   const m = plugin.manifest!;
   const state = usePluginViews((s) => s.states[key]);
   const chosen = usePluginViews((s) => s.chosen[key]);
@@ -33,11 +36,11 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
   const firstLoad = busy && (!state || (!state.rows.length && !state.message));
   return (
     <>
-      <PanelBar label={decl.title}>
+      <PanelBar label={<SidebarTabs title={decl.title} />}>
         {(decl.toolbar ?? []).map((c) => (
           <ActionIconButton key={c} label={title(c)} icon={<CommandIcon name={commands.find((x) => x.id === c)?.icon} fallback={<span>{title(c).slice(0, 1)}</span>} />} size="2xs" color="fg.subtle" disabled={!item.running || !!state?.busy} onClick={() => runViewAction(key, c)} />
         ))}
-        <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
+        <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={foldView} />
       </PanelBar>
       <div className="rae-pview" aria-busy={busy || undefined}>
         {item.running && state?.filters && <FilterStrip viewKey={key} title={decl.title} filters={state.filters} chosen={chosen} />}

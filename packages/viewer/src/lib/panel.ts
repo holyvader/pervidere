@@ -11,8 +11,11 @@ import { useExplorer } from "../store.ts";
  * going back to it shows that again; Scripts is the scripts console (lib/scripts.ts `open`). Both
  * stores open it on their own: a Find usages, ⌘⇧F, the status bar's Scripts.
  */
-export type PanelTab = "problems" | "usages" | "search" | "scripts" | "git" | "debug";
-export type ResultsTab = Exclude<PanelTab, "scripts" | "debug" | "git">;
+export type PanelTab = "problems" | "usages" | "search" | "scripts" | "git" | "debug" | `view:${string}`;
+export type ResultsTab = Exclude<PanelTab, "scripts" | "debug" | "git" | `view:${string}`>;
+
+/** A tab showing a view moved into the panel (R5, lib/viewContainers.ts). */
+export const isViewTab = (t: PanelTab): t is `view:${string}` => t.startsWith("view:");
 
 export const PANEL_HEIGHT = 260;
 const HEIGHT_KEY = "rae.panelHeight";
@@ -53,7 +56,7 @@ export function showPanel(tab: PanelTab = usePanel.getState().tab) {
     return;
   }
   if (useScripts.getState().open) useScripts.getState().close();
-  if (tab === "debug" || tab === "git") return;
+  if (tab === "debug" || tab === "git" || isViewTab(tab)) return;
   const last = usePanel.getState().last[tab];
   const now = useCodeEditor.getState().results;
   if (last && now !== last) useCodeEditor.setState({ results: last });
@@ -79,13 +82,14 @@ useCodeEditor.subscribe((s, prev) => {
   if (s.results) {
     const tab = tabOf(s.results.kind);
     // the Search side view open: a search shows there, the panel stays as it is
-    const ex = useExplorer.getState();
-    if (tab === "search" && ex.treeOpen && ex.treeView === "search") return usePanel.setState((p) => ({ last: { ...p.last, search: s.results } }));
+    // (the Search view on screen, in whichever container holds it: R5)
+    const searchView = typeof document !== "undefined" ? document.querySelector(".rae-sidesearch") : null;
+    if (tab === "search" && searchView && !searchView.closest("[inert]")) return usePanel.setState((p) => ({ last: { ...p.last, search: s.results } }));
     usePanel.setState((p) => ({ open: true, tab, maximized: false, last: { ...p.last, [tab]: s.results } }));
     if (useScripts.getState().open) useScripts.getState().close();
   } else {
     const p = usePanel.getState();
-    if (p.tab !== "scripts" && p.tab !== "debug" && p.tab !== "git" && !(prev.results?.kind === "search" && p.tab !== "search")) usePanel.setState({ open: false });
+    if (p.tab !== "scripts" && p.tab !== "debug" && p.tab !== "git" && !isViewTab(p.tab) && !(prev.results?.kind === "search" && p.tab !== "search")) usePanel.setState({ open: false });
   }
 });
 

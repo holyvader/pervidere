@@ -1,12 +1,12 @@
 import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx } from "@rae/design-system";
-import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, IconDetailsOpen, IconQueued } from "@rae/design-system/icons";
+import { IconAttachment, IconCheck, IconChevronRight, IconClose, IconQueued } from "@rae/design-system/icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { activitySummary, type ConversationEntry, turnFiles, type TurnFile } from "../../lib/conversationGroups.ts";
 import { shortCount, tokensTitle, totalTokens } from "../../lib/planLimits.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
-import { activityMenu, claudeStripMenu, fileBadgeMenu, openTurnFile, queuedMenu } from "./conversationMenu.tsx";
+import { activityMenu, fileBadgeMenu, openTurnFile, queuedMenu } from "./conversationMenu.tsx";
 
 /*
  * The compact conversation's parts (Bart, 2026-12-18): what Claude ran folds into one row, the files
@@ -206,33 +206,3 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
   );
 }
 
-/** The Claude panel folded to a strip (the secondary sidebar's, as Details folds): a click opens it. */
-export function ClaudeStrip() {
-  const running = useAgent((s) => s.running);
-  const queued = useAgent((s) => s.queue?.length ?? 0);
-  const open = () => useExplorer.getState().setDetailsOpen(true);
-  const label = running ? "Claude · working" : "Claude";
-  return (
-    <Flex direction="column" align="center" gap="3" py="2" h="full" cursor="pointer" onClick={open} onContextMenu={(e) => openMenu(e, claudeStripMenu, "Claude")} _hover={{ bg: "bg.subtle" }} transition={`background ${dur("hover")} ease`}>
-      <ActionIconButton
-        label="Show Claude"
-        icon={<IconDetailsOpen />}
-        size="xs"
-        data-menu=""
-        onClick={(e) => {
-          e.stopPropagation();
-          open();
-        }}
-      />
-      <Box color="kind.module.fg" display="inline-flex">
-        {running ? <Spinner size="xs" /> : <IconAgent size={15} />}
-      </Box>
-      <Box minH="0" flex="1" overflow="hidden">
-        <Text fontSize="xs" fontWeight="semibold" color="fg.muted" whiteSpace="nowrap" style={{ writingMode: "vertical-rl" }} title={label}>
-          {label}
-          {queued ? ` · ${queued} queued` : ""}
-        </Text>
-      </Box>
-    </Flex>
-  );
-}

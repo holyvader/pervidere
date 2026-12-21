@@ -5,7 +5,7 @@ import { readAi } from "./aiSettings.ts";
 import { useCodeEditor } from "./codeEditor.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
 import { goToCommit, openGitLog, refresh as refreshGitLog, requestRefresh } from "./gitLog.ts";
-import { toggleGitPanel } from "./panel.ts";
+import { showGitLog } from "./gitSpace.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { useExplorer } from "../store.ts";
 
@@ -252,7 +252,7 @@ function finish(dir: string, text: string, sha: string) {
 }
 
 export async function showCommitInLog(dir: string, sha: string) {
-  toggleGitPanel(true);
+  showGitLog();
   openGitLog(dir);
   await refreshGitLog("write");
   await goToCommit(sha);

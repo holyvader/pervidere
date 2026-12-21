@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
 import { useExplorer } from "../store.ts";
 import { isMac, keyHint } from "../lib/keymap.ts";
-import { hidePanel, showPanel, toggleGitPanel, usePanel } from "../lib/panel.ts";
+import { hidePanel, showPanel, usePanel } from "../lib/panel.ts";
+import { toggleGitSpace } from "../lib/gitSpace.ts";
 import { useScripts } from "../lib/scripts.ts";
 import { pickSideView } from "../lib/sideViews.ts";
 import { useGitStatus } from "../lib/gitStatus.ts";
@@ -32,7 +33,6 @@ export function ActivityBar() {
   const open = useExplorer((s) => s.treeOpen);
   const settingsOpen = useExplorer((s) => s.settingsOpen);
   const scriptsShown = usePanel((s) => s.open && s.tab === "scripts");
-  const gitShown = usePanel((s) => s.open && s.tab === "git");
   const running = useScripts((s) => Object.values(s.runs).filter((r) => r.summary.status === "running").length);
   const comparing = !!snapshot && isComparison(snapshot);
   // a comparison's changed elements; else the files changed against HEAD (or the base branch)
@@ -66,8 +66,8 @@ export function ActivityBar() {
             badge={changes || undefined}
             onClick={() => pickSideView("diff")}
           />
-          {/* the Git panel (its log, branches, a commit's changes): the same toggle as Scripts; no badge (D11) */}
-          <Item label={`Git (${keyHint("gitLog")})`} active={!space && gitShown} icon={<IconGitGraph />} onClick={() => toggleGitPanel()} />
+          {/* the Git workspace (GT1: its log, branches, merge requests): in and out again, like Tests; no badge (D11) */}
+          <Item label={`Git (${keyHint("gitLog")})`} active={space === "git"} icon={<IconGitGraph />} onClick={toggleGitSpace} />
           {hasTests && (
             <Item
               label={testsFailed ? `Tests, ${testsFailed} failed` : testsRunning ? "Tests, running" : "Tests"}

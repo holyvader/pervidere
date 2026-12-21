@@ -6,7 +6,7 @@
 .rae-gitlog:focus { outline: none; }
 
 /* header strip */
-.rae-gitlog__head { display: flex; align-items: center; gap: 8px; height: calc(32px * var(--rae-text-scale, 1)); padding: 0 6px 0 10px; flex-shrink: 0; border-top: 1px solid var(--chakra-colors-border-muted); border-bottom: 1px solid var(--chakra-colors-border-muted); min-width: 0; }
+.rae-gitlog__head { display: flex; align-items: center; gap: 8px; height: calc(38px * var(--rae-text-scale, 1)); padding: 0 6px 0 10px; flex-shrink: 0; background: var(--chakra-colors-panel-bg); border-bottom: 1px solid var(--chakra-colors-border-muted); min-width: 0; }
 .rae-gitlog__head:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
 .rae-gitlog__repo { display: inline-flex; align-items: center; gap: 6px; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rae-gitlog__note { color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -217,3 +217,66 @@
 .rae-gitlog-cm__diff { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; outline: none; }
 .rae-gitlog-cm__title { display: inline-block; max-width: 60vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .rae-gitlog-cm__sha { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); font-weight: 500; }
+
+/* the Git workspace (GT1): the view over the main area, and its tabs in the header strip */
+.rae-gitws { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--chakra-colors-bg); }
+.rae-gitlog__tabs { display: inline-flex; flex-shrink: 0; }
+
+/* the Merge requests tab (GT3): list │ preview */
+.rae-mrs { flex: 1; min-height: 0; display: flex; }
+.rae-mrs__side { display: flex; flex-direction: column; min-width: 0; flex-shrink: 0; border-right: 1px solid var(--chakra-colors-border-muted); }
+.rae-mrs__bar { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); min-width: 0; }
+.rae-mrs__bar:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.rae-mrs__when { color: var(--chakra-colors-fg-subtle); white-space: nowrap; font-size: calc(11.5px * var(--rae-text-scale, 1)); }
+.rae-mrs__note { padding: 4px 10px; color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--rae-text-scale, 1)); border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.rae-mrs__list { flex: 1; min-height: 0; overflow-y: auto; outline: none; }
+.rae-mrs__list:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.rae-mrs__row { padding: 7px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); cursor: default; display: flex; flex-direction: column; gap: 3px; }
+.rae-mrs__row:hover { background: var(--chakra-colors-bg-subtle); }
+.rae-mrs__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.rae-mrs__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rae-mrs__num { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
+.rae-mrs__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.rae-mrs__draft { flex-shrink: 0; font-size: calc(10.5px * var(--rae-text-scale, 1)); padding: 0 5px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg-muted); }
+.rae-mrs__meta { color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--rae-text-scale, 1)); }
+.rae-mrs__author { flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.rae-mrs__branches { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.rae-mrs__comments { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.rae-mrs__updated { flex-shrink: 0; white-space: nowrap; }
+/* CI: the test-run tones (a host's checks are test runs; Tests & coverage theme group) */
+.rae-mrs__ci { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; background: var(--chakra-colors-fg-subtle); }
+.rae-mrs__ci[data-ci="passed"] { background: var(--chakra-colors-tests-passed-solid); }
+.rae-mrs__ci[data-ci="failed"] { background: var(--chakra-colors-tests-failed-solid); }
+.rae-mrs__ci[data-ci="running"], .rae-mrs__ci[data-ci="pending"] { background: var(--chakra-colors-tests-running-solid); }
+.rae-mrs__ci[data-ci="skipped"], .rae-mrs__ci[data-ci="canceled"] { background: var(--chakra-colors-tests-skipped-solid); }
+.rae-mrs__sash { width: 5px; margin-left: -3px; cursor: col-resize; flex-shrink: 0; position: relative; z-index: 1; }
+.rae-mrs__sash:hover { background: var(--chakra-colors-selection-solid); }
+.rae-mrs__main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.rae-mrs__state { padding: 16px; color: var(--chakra-colors-fg-subtle); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.rae-mrs__state--main { flex: 1; align-items: center; justify-content: center; }
+.rae-mrs__preview { flex: 1; min-height: 0; overflow-y: auto; outline: none; }
+.rae-mrs__phead { padding: 14px 18px 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); display: flex; flex-direction: column; gap: 8px; }
+.rae-mrs__ptitle { font-size: calc(16px * var(--rae-text-scale, 1)); font-weight: 600; line-height: 1.3; margin: 0; }
+.rae-mrs__pmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--chakra-colors-fg-muted); }
+.rae-mrs__pmeta code { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); background: var(--chakra-colors-bg-muted); padding: 0 4px; border-radius: 4px; }
+.rae-mrs__state-chip { font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg); }
+.rae-mrs__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rae-mrs__body { padding: 4px 18px 24px; display: flex; flex-direction: column; }
+.rae-mrs__sec { padding: 12px 0; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.rae-mrs__sec:last-child { border-bottom: 0; }
+.rae-mrs__sec h3 { font-size: calc(12.5px * var(--rae-text-scale, 1)); font-weight: 600; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.rae-mrs__muted { color: var(--chakra-colors-fg-subtle); font-weight: 400; }
+.rae-mrs__check, .rae-mrs__file { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; min-width: 0; outline: none; }
+.rae-mrs__check:hover, .rae-mrs__file:hover { background: var(--chakra-colors-bg-subtle); }
+.rae-mrs__check:focus-visible, .rae-mrs__file:focus-visible, .rae-mrs__comment:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.rae-mrs__fst { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); width: 1.2em; flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.rae-mrs__fst[data-st="added"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-mrs__fst[data-st="deleted"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-mrs__fst[data-st="modified"], .rae-mrs__fst[data-st="renamed"] { color: var(--chakra-colors-diff-changed-fg); }
+.rae-mrs__fname { flex-shrink: 0; white-space: nowrap; }
+.rae-mrs__fdir { color: var(--chakra-colors-fg-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; font-size: calc(11.5px * var(--rae-text-scale, 1)); }
+.rae-mrs__delta { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); white-space: nowrap; flex-shrink: 0; }
+.rae-mrs__delta [data-d="add"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-mrs__delta [data-d="del"] { color: var(--chakra-colors-diff-removed-fg); }
+.rae-mrs__comment { padding: 8px 10px; border: 1px solid var(--chakra-colors-border-muted); border-radius: 6px; margin-bottom: 8px; outline: none; }
+.rae-mrs__cmeta { margin-bottom: 4px; display: flex; gap: 6px; align-items: baseline; }

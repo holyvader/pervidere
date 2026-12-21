@@ -167,6 +167,8 @@ export function FileTree() {
     );
   // a plugin's side view (design §1): its own bar, filters and rows
   const pluginItem = isPluginTreeView(view) ? sideViewItem(view.slice("plugin:".length)) : undefined;
+  // the Git workspace (GT1) takes the side panel's room too: its Branches pane is its own side
+  if (view === "git") return null;
   if (view === "tests")
     return (
       <Panel resize={{ width, onWidthChange: setTreeWidth, min: 200, max: 560, defaultWidth: TREE_WIDTH, side: "left" }} collapse={{ collapsed: !open, strip: null, width: 0 }} display="flex" flexDirection="column" overflowY="hidden">

@@ -2,53 +2,42 @@ import { describe, expect, test } from "bun:test";
 import { RECOVERY } from "../src/components/errors/recovery.ts";
 import { hostChip, paneLayout, providerOptions, providerValue, unknownHostText } from "../src/components/gitlog/gitLogView.ts";
 import { hostAsks, panelProvider } from "../src/lib/gitLog.ts";
-import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { keyHint } from "../src/lib/keymap.ts";
-import { hidePanel, isMaximized, showPanel, toggleGitPanel, usePanel } from "../src/lib/panel.ts";
+import { hidePanel, showPanel, usePanel } from "../src/lib/panel.ts";
+import { gitShown, leaveGitSpace, showGitLog, showGitSpace, toggleGitSpace, useGitTab } from "../src/lib/gitSpace.ts";
 import { useExplorer } from "../src/store.ts";
 import type { GitRefs, GitTools } from "@rae/schema";
 
-describe("the panel store with the Git tab (A13, D4)", () => {
-  test("the first Git open of a session is maximized; later opens keep the choice; another tab restores", () => {
-    usePanel.setState({ open: false, tab: "problems", maximized: false, gitOpened: false });
-    showPanel("git");
-    expect(usePanel.getState()).toMatchObject({ open: true, tab: "git", maximized: true, gitOpened: true });
-    expect(isMaximized()).toBe(true);
-    usePanel.setState({ maximized: false });
-    hidePanel();
-    showPanel("git");
-    expect(isMaximized()).toBe(false);
-    usePanel.setState({ maximized: true });
-    showPanel("scripts");
-    expect(usePanel.getState().maximized).toBe(false);
-    hidePanel();
-  });
-  test("clearing results doesn't close the Git tab; new results may still take the panel to theirs", () => {
-    showPanel("git");
-    useCodeEditor.setState({ results: { kind: "usages", title: "x", locations: [] } as never });
-    expect(usePanel.getState().tab).toBe("usages");
-    showPanel("git");
-    useCodeEditor.setState({ results: undefined });
-    expect(usePanel.getState()).toMatchObject({ open: true, tab: "git" });
-    hidePanel();
-  });
-  test("⌘9 / the activity item toggle; the palette's entry always shows it", () => {
-    toggleGitPanel();
-    expect(usePanel.getState()).toMatchObject({ open: true, tab: "git" });
-    toggleGitPanel();
-    expect(usePanel.getState().open).toBe(false);
-    // the palette's entry forces it open (never hides): toggleGitPanel(true)
-    toggleGitPanel(true);
-    toggleGitPanel(true);
-    expect(usePanel.getState()).toMatchObject({ open: true, tab: "git" });
+describe("the Git workspace (GT1: its own view, not the bottom panel)", () => {
+  const snap = { rootDir: "/p", nodes: {}, edges: [] } as never;
+  test("the activity item / ⌘9 enter it over the main area and leave it, back to the side view as it was", () => {
+    useExplorer.setState({ snapshot: snap, pluginSpace: null, treeView: "project", treeOpen: true });
+    toggleGitSpace();
+    expect(gitShown()).toBe(true);
+    expect(useExplorer.getState()).toMatchObject({ treeView: "git", pluginSpace: { view: "git" } });
+    toggleGitSpace();
+    expect(gitShown()).toBe(false);
+    expect(useExplorer.getState()).toMatchObject({ treeView: "project", treeOpen: true, pluginSpace: null });
     expect(keyHint("gitLog")).toMatch(/^(⌘9|Alt\+9)$/);
-    hidePanel();
   });
-  test("maximized, picking another view restores (D1)", () => {
-    usePanel.setState({ open: true, tab: "git", maximized: true });
-    useExplorer.getState().setViewMode(useExplorer.getState().viewMode === "code" ? "diagram" : "code");
-    expect(usePanel.getState().maximized).toBe(false);
+  test("the bottom panel has no Git tab any more; showing a panel tab or another view leaves the workspace", () => {
+    useExplorer.setState({ snapshot: snap, pluginSpace: null, treeView: "project" });
+    showGitLog();
+    expect(useGitTab.getState().tab).toBe("log");
+    showPanel("problems");
+    expect(gitShown()).toBe(false);
     hidePanel();
+    showGitSpace();
+    useExplorer.getState().setViewMode(useExplorer.getState().viewMode === "code" ? "diagram" : "code");
+    expect(gitShown()).toBe(false);
+    expect(Object.keys(usePanel.getState())).not.toContain("maximized");
+  });
+  test("leaving it does nothing when it isn't shown; without a project it doesn't open", () => {
+    useExplorer.setState({ snapshot: undefined, pluginSpace: null, treeView: "project" });
+    showGitSpace();
+    expect(gitShown()).toBe(false);
+    leaveGitSpace();
+    expect(useExplorer.getState().pluginSpace).toBeNull();
   });
 });
 

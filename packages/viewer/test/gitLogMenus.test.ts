@@ -18,7 +18,7 @@ import {
   largeRepoMenu,
   newCommitsMenu,
   noticeMenu,
-  panelTabMenu,
+  workspaceTabMenu,
   refPillMenu,
   requestChipMenu,
   sashMenu,
@@ -60,11 +60,10 @@ beforeEach(() => {
 });
 
 describe("panel, header and chips", () => {
-  test("the Git tab: Show · Maximize / Restore · Close", () => {
+  test("a Git workspace tab: Show │ Leave Git", () => {
     const f = () => {};
-    expect(labels(panelTabMenu({ shown: false, maximized: false, show: f, toggleMax: f, close: f }))).toEqual(["Show", "Maximize the panel", "Close the panel"]);
-    const m = panelTabMenu({ shown: true, maximized: true, show: f, toggleMax: f, close: f });
-    expect(labels(m)).toEqual(["Show", "Restore the panel", "Close the panel"]);
+    expect(labels(workspaceTabMenu({ label: "Merge requests", shown: false, show: f, leave: f }))).toEqual(["Show Merge requests", "|", "Leave Git"]);
+    const m = workspaceTabMenu({ label: "Log", shown: true, show: f, leave: f });
     expect(off(find(m, "show"))).toBe(true);
   });
   test("header: Refresh · Fetch │ Copy │ Ask Claude", () => {

@@ -9,7 +9,8 @@ import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
 import { toggleClaude, useAgent } from "./agent.ts";
 import { openCodeToSide, reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
 import { isMac, keyHint } from "./keymap.ts";
-import { hidePanel, showPanel, toggleGitPanel, togglePanel, usePanel } from "./panel.ts";
+import { hidePanel, showPanel, togglePanel, usePanel } from "./panel.ts";
+import { setGitTab, showGitLog, showGitSpace } from "./gitSpace.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
 import { showSideView } from "./sideViews.ts";
 import { MOD, VIEWS } from "./views.tsx";
@@ -158,6 +159,7 @@ export function gitCommands(): Command[] {
     ...(chip && repo.remote ? [{ id: "git.fetch", label: "Git: Fetch", run: chip.fetch }] : []),
     ...(chip && repo.remote && repo.branch && !repo.dirty ? [{ id: "git.pull", label: "Git: Update Project", run: chip.pull }] : []),
     ...(chip ? [{ id: "git.switch", label: "Git: Switch Branch…", run: chip.openBranches }] : []),
+    ...(repo.remote ? [{ id: "git.requests", label: "Git: Show Merge Requests", detail: "the open pull / merge requests of origin", run: () => (showGitSpace(), setGitTab("requests")) }] : []),
     ...(repo.head
       ? [
           {
@@ -172,7 +174,7 @@ export function gitCommands(): Command[] {
             id: "git.goTo",
             label: "Git: Go to Commit…",
             run: () => {
-              showPanel("git");
+              showGitLog();
               focusGoTo();
             },
           },
@@ -229,7 +231,7 @@ export function listCommands(): Command[] {
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },
     { id: "panel.problems", label: "View: Problems", run: () => showPanel("problems") },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
-    { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: () => toggleGitPanel(true) },
+    { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
     { id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() },
     ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },

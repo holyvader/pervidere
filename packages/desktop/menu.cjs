@@ -190,6 +190,7 @@ const SKELETON = [
       c("git.newBranch", "New Branch…"),
       SEP,
       c("git.log", "Show Git Log"),
+      c("git.requests", "Show Merge Requests"),
       c("git.changes", "Show Changes"),
       c("git.allChanges", "Show All Changes"),
       c("git.compare", "Compare with Branch or Pull Request…"),

@@ -11,8 +11,8 @@ import { useExplorer } from "../store.ts";
  * going back to it shows that again; Scripts is the scripts console (lib/scripts.ts `open`). Both
  * stores open it on their own: a Find usages, ⌘⇧F, the status bar's Scripts.
  */
-export type PanelTab = "problems" | "usages" | "search" | "scripts" | "git" | "debug";
-export type ResultsTab = Exclude<PanelTab, "scripts" | "debug" | "git">;
+export type PanelTab = "problems" | "usages" | "search" | "scripts" | "debug";
+export type ResultsTab = Exclude<PanelTab, "scripts" | "debug">;
 
 export const PANEL_HEIGHT = 260;
 const HEIGHT_KEY = "rae.panelHeight";
@@ -23,20 +23,10 @@ interface PanelState {
   height: number;
   /** The last results each result tab showed (this project's). */
   last: Partial<Record<ResultsTab, CodeResults>>;
-  /**
-   * The Git tab covers the workbench (design D1). Not persisted: the session remembers it (D4), the
-   * first Git open of a session is maximized; another tab restores.
-   */
-  maximized: boolean;
-  /** The Git tab was opened this session (D4: only the first open maximizes on its own). */
-  gitOpened: boolean;
 }
 
-export const usePanel = create<PanelState>(() => ({ open: false, tab: "problems", height: readSetting(HEIGHT_KEY, PANEL_HEIGHT), last: {}, maximized: false, gitOpened: false }));
-
-/** The panel covers the workbench now: open, on Git, maximized. */
-export const isMaximized = (p: Pick<PanelState, "open" | "tab" | "maximized"> = usePanel.getState()) => p.open && p.tab === "git" && p.maximized;
-export const setMaximized = (on: boolean) => usePanel.setState({ maximized: on });
+// (Git is no longer a tab here: it is its own workspace, lib/gitSpace.ts, GT1; the tab and its Maximize were never saved)
+export const usePanel = create<PanelState>(() => ({ open: false, tab: "problems", height: readSetting(HEIGHT_KEY, PANEL_HEIGHT), last: {} }));
 
 export function tabOf(kind: CodeResults["kind"]): ResultsTab {
   return kind === "search" ? "search" : kind === "problems" ? "problems" : "usages";
@@ -45,15 +35,13 @@ export function tabOf(kind: CodeResults["kind"]): ResultsTab {
 /** Shows the panel on a tab: a result tab shows its last results again; Scripts opens the console. */
 export function showPanel(tab: PanelTab = usePanel.getState().tab) {
   useExplorer.getState().leavePluginSpace();
-  const p = usePanel.getState();
-  // the first Git open of a session is maximized (D4); any other tab restores
-  usePanel.setState({ open: true, tab, ...(tab === "git" ? (p.gitOpened ? {} : { maximized: true, gitOpened: true }) : { maximized: false }) });
+  usePanel.setState({ open: true, tab });
   if (tab === "scripts") {
     if (!useScripts.getState().open) useScripts.getState().show();
     return;
   }
   if (useScripts.getState().open) useScripts.getState().close();
-  if (tab === "debug" || tab === "git") return;
+  if (tab === "debug") return;
   const last = usePanel.getState().last[tab];
   const now = useCodeEditor.getState().results;
   if (last && now !== last) useCodeEditor.setState({ results: last });
@@ -81,11 +69,11 @@ useCodeEditor.subscribe((s, prev) => {
     // the Search side view open: a search shows there, the panel stays as it is
     const ex = useExplorer.getState();
     if (tab === "search" && ex.treeOpen && ex.treeView === "search") return usePanel.setState((p) => ({ last: { ...p.last, search: s.results } }));
-    usePanel.setState((p) => ({ open: true, tab, maximized: false, last: { ...p.last, [tab]: s.results } }));
+    usePanel.setState((p) => ({ open: true, tab, last: { ...p.last, [tab]: s.results } }));
     if (useScripts.getState().open) useScripts.getState().close();
   } else {
     const p = usePanel.getState();
-    if (p.tab !== "scripts" && p.tab !== "debug" && p.tab !== "git" && !(prev.results?.kind === "search" && p.tab !== "search")) usePanel.setState({ open: false });
+    if (p.tab !== "scripts" && p.tab !== "debug" && !(prev.results?.kind === "search" && p.tab !== "search")) usePanel.setState({ open: false });
   }
 });
 
@@ -93,19 +81,6 @@ useCodeEditor.subscribe((s, prev) => {
 useScripts.subscribe((s, prev) => {
   if (s.open === prev.open) return;
   const p = usePanel.getState();
-  if (s.open) usePanel.setState({ open: true, tab: "scripts", maximized: false });
+  if (s.open) usePanel.setState({ open: true, tab: "scripts" });
   else if (p.tab === "scripts" && p.open) usePanel.setState({ open: false });
-});
-
-/** ⌘9 / Alt+9, the activity item, "View: Git Log": shows the Git tab; again (shown) hides the panel. */
-export function toggleGitPanel(force?: boolean) {
-  const p = usePanel.getState();
-  if (!force && p.open && p.tab === "git" && !useExplorer.getState().pluginSpace) return hidePanel();
-  showPanel("git");
-}
-
-// Maximized, picking a side view, another view or Settings restores the panel first (D1).
-useExplorer.subscribe((s, prev) => {
-  if (!isMaximized()) return;
-  if (s.treeView !== prev.treeView || s.treeOpen !== prev.treeOpen || s.viewMode !== prev.viewMode || s.panels !== prev.panels || s.settingsOpen !== prev.settingsOpen || s.pluginSpace !== prev.pluginSpace) usePanel.setState({ maximized: false });
 });

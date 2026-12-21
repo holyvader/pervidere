@@ -193,6 +193,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "git.switch": inRepo("git.switch"),
   "git.newBranch": inRepo("git.newBranch"),
   "git.log": inRepo("panel.git"),
+  "git.requests": inRepo("git.requests"),
   "git.changes": inRepo("side.changes", { keys: () => undefined }),
   "git.allChanges": inRepo("git.allChanges"),
   "git.compare": inRepo("compare.open"),

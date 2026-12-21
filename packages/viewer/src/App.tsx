@@ -23,7 +23,9 @@ import { RightDock } from "./components/views/RightDock.tsx";
 import { keyboardFocus } from "./lib/pane.ts";
 import { BottomPanel } from "./components/panel/BottomPanel.tsx";
 import { BreakpointMenu } from "./components/debug/BreakpointMenu.tsx";
-import { hidePanel, showPanel, togglePanel, usePanel } from "./lib/panel.ts";
+import { togglePanel } from "./lib/panel.ts";
+import { gitShown, leaveGitSpace, showGitSpace } from "./lib/gitSpace.ts";
+import { GitPanel } from "./components/gitlog/GitPanel.tsx";
 import { focusGitLog } from "./lib/gitLog.ts";
 import { rememberMainFocus, showSideView } from "./lib/sideViews.ts";
 import { isMac, keyHint } from "./lib/keymap.ts";
@@ -95,8 +97,12 @@ export function App() {
   const pluginSpace = useExplorer((s) => s.pluginSpace);
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
-  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests";
+  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "git";
   const inTests = pluginSpace?.view === "tests";
+  // the Git workspace (GT1): like Tests, mounted once shown and kept (hidden + inert) after
+  const inGit = pluginSpace?.view === "git";
+  const [gitMounted, setGitMounted] = useState(false);
+  if (inGit && !gitMounted) setGitMounted(true);
   if (inPlugin && !pluginSpaceMounted) setPluginSpaceMounted(true);
   const [testsMounted, setTestsMounted] = useState(false);
   if (inTests && !testsMounted) setTestsMounted(true);
@@ -343,14 +349,13 @@ export function App() {
         if (useExplorer.getState().snapshot) togglePanel();
         return;
       }
-      // ⌘9 (Alt+9 off the Mac): the Git panel, focus in its log; again with focus there hides it (JetBrains')
+      // ⌘9 (Alt+9 off the Mac): the Git workspace, focus in its log; again with focus there leaves it (JetBrains')
       if (e.code === "Digit9" && !e.shiftKey && !e.ctrlKey && (isMac ? e.metaKey && !e.altKey : e.altKey && !e.metaKey)) {
         e.preventDefault();
         if (!useExplorer.getState().snapshot) return;
-        const p = usePanel.getState();
-        if (p.open && p.tab === "git" && document.activeElement?.closest(".rae-gitlog")) hidePanel();
+        if (gitShown() && document.activeElement?.closest(".rae-gitlog")) leaveGitSpace();
         else {
-          showPanel("git");
+          showGitSpace();
           focusGitLog();
         }
         return;
@@ -513,6 +518,16 @@ export function App() {
               </ErrorBoundary>
               {inTests && <ScanProgress />}
               {inTests && <Notice />}
+            </Box>
+          )}
+          {snapshot && !loading && gitMounted && (
+            // the Git workspace (GT1): over the main column like Tests, kept once shown (its scroll, panes, selection)
+            <Box className="rae-gitws" style={inGit ? undefined : { visibility: "hidden" }} inert={!inGit || undefined} aria-hidden={inGit ? undefined : true} data-testid="git-workspace">
+              <ErrorBoundary area="Git" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.gitlog}>
+                <GitPanel active={inGit} />
+              </ErrorBoundary>
+              {inGit && <ScanProgress />}
+              {inGit && <Notice />}
             </Box>
           )}
           </Box>

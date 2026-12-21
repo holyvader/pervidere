@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Button, EmptyState, Flex, type MenuEntry, PANEL_STRIP, Select, TagChip, Tooltip } from "@rae/design-system";
+import { ActionIconButton, Alert, Button, EmptyState, Flex, type MenuEntry, PANEL_STRIP, SegmentedControl, Select, TagChip, Tooltip } from "@rae/design-system";
 import { InitRepoButton, NoRepoState } from "../git/NoRepoState.tsx";
 import type { ProviderSetting } from "@rae/schema";
 import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
@@ -7,11 +7,13 @@ import { checkoutMoved, remoteLabel } from "../../lib/branches.ts";
 import { cancelRefresh, clearFilters, fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, setProvider, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
 import { filterChips, shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
-import { isMaximized, setMaximized, usePanel } from "../../lib/panel.ts";
+import { type GitTab, leaveGitSpace, setGitTab, useGitTab } from "../../lib/gitSpace.ts";
+import { useMergeRequests } from "../../lib/mergeRequests.ts";
+import { MergeRequestsPane } from "./MergeRequestsPane.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { BranchesPane } from "./BranchesPane.tsx";
 import { CommitPane } from "./CommitPane.tsx";
-import { clearAndGo, errorStateMenu, headerMenu, hostChipMenu, providerEntries, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu } from "./gitLogMenus.tsx";
+import { clearAndGo, errorStateMenu, headerMenu, hostChipMenu, providerEntries, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu, workspaceTabMenu } from "./gitLogMenus.tsx";
 import { LogTable } from "./LogTable.tsx";
 import { LogFilters } from "./LogFilters.tsx";
 import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
@@ -21,26 +23,29 @@ import { StatusKeys, StatusSlot } from "../StatusBar.tsx";
 import "./gitlog.css";
 
 /*
- * The Git panel (spec F3): the bottom panel's Git tab — a header strip (the repository, the host's
- * CLI, the quiet status, Refresh, Fetch), then Branches · Log · Commit. It shows the home project's
+ * The Git workspace's content (spec F3, GT1: its own view over the main area, lib/gitSpace.ts): a
+ * header strip (the repository, Log · Merge requests, the host's CLI, the quiet status, Refresh,
+ * Fetch), then Branches · Log · Commit, or the Merge requests tab (GT3). It shows the home project's
  * repository even while a comparison is open (F3.8). Refreshes follow the calm budget
- * (lib/gitLog.ts): the tab becoming visible, window focus, a checkout moved under the status poll,
- * Fetch, the Refresh button; nothing while the tab is hidden (the panel isn't mounted then).
+ * (lib/gitLog.ts): the workspace becoming visible, window focus, a checkout moved under the status
+ * poll, Fetch, the Refresh button; nothing while it's hidden (`active` false: it stays mounted then).
  */
 
-export function GitPanel() {
+export function GitPanel({ active = true }: { active?: boolean }) {
   const { dir, away } = usePanelDir();
   const phase = useGitLog((s) => s.phase);
   const error = useGitLog((s) => s.error);
   const root = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);
 
-  // the panel shown (mounted) for a folder: its repository, or a refresh of the one already read
+  const tab = useGitTab((s) => s.tab);
+  // the workspace shown for a folder: its repository, or a refresh of the one already read
   useEffect(() => {
-    openGitLog(dir);
-  }, [dir]);
+    if (active) openGitLog(dir);
+  }, [dir, active]);
   // window focus (debounced), the tab coming back, a checkout made elsewhere (the status poll)
   useEffect(() => {
+    if (!active) return;
     const onFocus = () => requestRefresh("focus");
     const onVisible = () => document.visibilityState === "visible" && requestRefresh("visible");
     window.addEventListener("focus", onFocus);
@@ -55,10 +60,10 @@ export function GitPanel() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
       off();
-      // the tab hidden: a throttled refresh still waiting doesn't run (F3.11, code review N10)
+      // the workspace hidden: a throttled refresh still waiting doesn't run (F3.11, code review N10)
       cancelRefresh();
     };
-  }, []);
+  }, [active]);
 
   // the safe writes (F11): offered only for the home project, never while a comparison is shown (F11.12)
   useEffect(() => {
@@ -94,10 +99,8 @@ export function GitPanel() {
       if (t.closest("[role=menu], [role=dialog], [role=listbox]")) return;
       e.stopPropagation();
       if (inField) return void root.current?.querySelector<HTMLElement>(".rae-gitlog__grid")?.focus();
-      // Esc restores Maximize; docked, focus goes back to the view (it never closes the panel, D12)
-      if (isMaximized()) return setMaximized(false);
-      t.blur();
-      document.querySelector<HTMLElement>(".rae-codev .cm-content, .react-flow")?.focus();
+      // Esc leaves the Git workspace (GT1), back to the view as it was
+      leaveGitSpace();
     }
   };
 
@@ -115,8 +118,10 @@ export function GitPanel() {
       // whatever no place inside took: the panel's own menu (never the browser's)
       onContextMenu={(e) => openMenu(e, headerMenu())}
     >
-      <Header away={away} />
-      {phase === "idle" || phase === "loading" ? (
+      <Header away={away} tab={tab} />
+      {tab === "requests" && phase !== "norepo" && phase !== "nogit" && phase !== "unreachable" ? (
+        <MergeRequestsPane dir={dir} active={active} />
+      ) : phase === "idle" || phase === "loading" ? (
         <Skeleton />
       ) : phase === "norepo" ? (
         <NoRepoState className="rae-gitlog__state" place="gitlog" state="No git repository" refresh={() => void refresh("button")}>
@@ -214,7 +219,12 @@ function openBelow(el: HTMLElement, entries: MenuEntry[]) {
   openMenu({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 2, target: el } as unknown as MouseEvent, entries);
 }
 
-function Header({ away }: { away: boolean }) {
+const TABS: { value: GitTab; label: string }[] = [
+  { value: "log", label: "Log" },
+  { value: "requests", label: "Merge requests" },
+];
+
+function Header({ away, tab }: { away: boolean; tab: GitTab }) {
   const refs = useGitLog((s) => s.refs);
   const tools = useGitLog((s) => s.tools);
   const requests = useGitLog((s) => s.requests);
@@ -224,11 +234,26 @@ function Header({ away }: { away: boolean }) {
   const label = repo?.remote ? remoteLabel(repo.remote.url) : (repo?.root ?? dir ?? "").split("/").filter(Boolean).pop();
   const chip = hostChip(refs, tools, requests);
   const fetching = status?.text === "Fetching…";
+  const mrCount = useMergeRequests((s) => (s.dir === dir ? s.list?.requests.length : undefined));
   return (
     <div className="rae-gitlog__head" tabIndex={0} data-menu="" aria-label="Git panel header" onContextMenu={(e) => openMenu(e, headerMenu())}>
       <span className="rae-gitlog__repo" title={repo?.root ?? dir}>
         <IconGitGraph size={13} />
         {label}
+      </span>
+      {/* Log · Merge requests (GT3), the count of open requests on the second */}
+      <span className="rae-gitlog__tabs" data-menu="">
+        <SegmentedControl
+          label="Git view"
+          value={tab}
+          onValueChange={(v) => setGitTab(v as GitTab)}
+          options={TABS.map((t) => ({ value: t.value, label: t.value === "requests" && mrCount ? `${t.label} ${mrCount}` : t.label }))}
+          onSegmentContextMenu={(v, e) => {
+            e.stopPropagation();
+            const t = TABS.find((x) => x.value === v)!;
+            openMenu(e, workspaceTabMenu({ label: t.label, shown: v === tab, show: () => setGitTab(t.value), leave: leaveGitSpace }));
+          }}
+        />
       </span>
       {away && <span className="rae-gitlog__note">· your project's history (a comparison is open)</span>}
       {chip && chip.state !== "unknown" && (
@@ -314,7 +339,6 @@ function Panes() {
     panelHooks.focusDetails = () => body.current?.querySelector<HTMLElement>(".rae-gitlog__details")?.focus();
     return () => void (panelHooks.focusDetails = undefined);
   }, []);
-  usePanel((s) => s.maximized);
   return (
     <div ref={body} className="rae-gitlog__body" data-stacked={stacked || undefined} data-layout={layout} data-short={short || undefined}>
       <BranchesPane width={fit.branches} max={fit.branchesMax} setW={setBranchesW} open={branchesOpen} forced={forced} setOpenSetting={setBranchesOpen} />

@@ -2,7 +2,7 @@ import type { GitSyncedCommit } from "@rae/schema";
 import { openCompare } from "../../lib/compareDialog.ts";
 import { commitLabel, commitRequest } from "../../lib/gitCompare.ts";
 import { goToCommit, openGitLog } from "../../lib/gitLog.ts";
-import { toggleGitPanel } from "../../lib/panel.ts";
+import { showGitLog } from "../../lib/gitSpace.ts";
 import { chipLabel, closeSyncNews, type SyncRecord } from "../../lib/syncNews.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -27,7 +27,7 @@ export function showSyncOnDiagram(r: SyncRecord) {
 
 export function showInGitLog(dir: string, sha?: string) {
   closeSyncNews();
-  toggleGitPanel(true);
+  showGitLog();
   openGitLog(dir);
   if (sha) void goToCommit(sha);
 }

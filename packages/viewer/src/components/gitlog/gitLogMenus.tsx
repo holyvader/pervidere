@@ -9,8 +9,6 @@ import {
   IconFilter,
   IconHistory,
   IconLink,
-  IconMaximize,
-  IconMinimize,
   IconPullRequest,
   IconRescan,
   IconTag,
@@ -56,13 +54,9 @@ export const panelHooks: { focusDetails?: () => void; revealBranch?: (ref: strin
 
 // ── the panel's tab and header ──────────────────────────────────────────────────────────────────
 
-/** The "Git" tab: Show · Maximize / Restore · Close the panel. */
-export function panelTabMenu(t: { shown: boolean; maximized: boolean; show: () => void; toggleMax: () => void; close: () => void }): MenuEntry[] {
-  return [
-    item("show", "Show", t.show, { disabled: t.shown }),
-    t.maximized ? item("restore", "Restore the panel", t.toggleMax, { icon: <IconMinimize size={I} />, hint: "Esc" }) : item("maximize", "Maximize the panel", t.toggleMax, { icon: <IconMaximize size={I} /> }),
-    item("close", "Close the panel", t.close, { hint: keyHint("panel") }),
-  ];
+/** A tab of the Git workspace (Log · Merge requests): Show │ Leave Git (Esc, the activity item). */
+export function workspaceTabMenu(t: { label: string; shown: boolean; show: () => void; leave: () => void }): MenuEntry[] {
+  return groups([item("show", `Show ${t.label}`, t.show, { disabled: t.shown })], [item("leave", "Leave Git", t.leave, { hint: "Esc" })]);
 }
 
 /** The header strip and the panel's empty places: Refresh · Fetch │ Copy ▸ · Reveal │ Ask Claude. */

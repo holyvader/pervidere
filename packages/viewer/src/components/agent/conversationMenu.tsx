@@ -6,7 +6,6 @@ import { limitsText } from "../../lib/planLimits.ts";
 import { fileNodeOf } from "../../lib/changedElements.ts";
 import { stepText, type TurnFile } from "../../lib/conversationGroups.ts";
 import { openDiff } from "../../lib/gitStatus.ts";
-import { keyHint } from "../../lib/keymap.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer, showCode } from "../../store.ts";
@@ -144,16 +143,6 @@ export function queuedMenu(q: QueuedMessage): MenuEntry[] {
     ],
     [{ type: "item", value: "copy", label: "Copy message", icon: <IconCopy size={I} />, onSelect: () => copyText(q.text, "the message") }],
     [{ type: "item", value: "remove", label: "Remove from the queue", icon: <IconClose size={I} />, onSelect: () => void a.unqueue(q.id) }],
-  );
-}
-
-/** The Claude panel folded to its strip: open it · switch to Details · close it. */
-export function claudeStripMenu(): MenuEntry[] {
-  const open = () => useExplorer.getState().setDetailsOpen(true);
-  return groups(
-    [{ type: "item", value: "open", label: "Show Claude", hint: keyHint("claude"), icon: <IconAgent size={I} />, onSelect: open }],
-    [{ type: "item", value: "details", label: "Show Details", onSelect: () => (useAgent.getState().setOpen(false), open()) }],
-    [{ type: "item", value: "close", label: "Close Claude", icon: <IconClose size={I} />, onSelect: () => useAgent.getState().setOpen(false) }],
   );
 }
 

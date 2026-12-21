@@ -1,4 +1,5 @@
 import type { GitOverview } from "@rae/schema";
+import { viewSources } from "./viewLayout.ts";
 import { allowedUrl, type BranchIssue, linkHostsOf, type PluginHostSlot, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend, slotOf } from "@rae/schema/plugins";
 import { create } from "zustand";
 import { isPluginTreeView, useExplorer } from "../store.ts";
@@ -676,6 +677,12 @@ export function sideViewItems(): SideViewItem[] {
   return out.slice(0, LIMITS.barViews);
 }
 export const sideViewItem = (key: string) => sideViewItems().find((i) => i.key === key);
+
+// the view containers (R1 / R5): the plugins' views (not their workspaces), each in its manifest's container
+viewSources.plugins = () =>
+  sideViewItems()
+    .filter((it) => !it.decl.tabs)
+    .map((it) => ({ id: treeViewOf(it.key), title: it.decl.title, home: it.decl.container ?? "left", movable: true }));
 
 // ── Wiring: project switches, plugins turned off, the workspace saved per project ────────────────
 

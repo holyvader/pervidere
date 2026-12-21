@@ -9,8 +9,6 @@ import {
   IconFilter,
   IconHistory,
   IconLink,
-  IconMaximize,
-  IconMinimize,
   IconPullRequest,
   IconRescan,
   IconTag,
@@ -31,6 +29,7 @@ import { commitOf, compareTwo, compareWithCurrent, compareWithWorktree, rangeAct
 import { commitLink, filterChips, pillRef, type RefPill, shortSha } from "../../lib/gitLogModel.ts";
 import { ROOT_REASON } from "../../lib/gitCompare.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
+import { openGitWorkspace } from "../../lib/gitWorkspace.ts";
 import { openRequestPage } from "../../lib/openPage.ts";
 import { showSideView } from "../../lib/sideViews.ts";
 import { useExplorer } from "../../store.ts";
@@ -56,13 +55,9 @@ export const panelHooks: { focusDetails?: () => void; revealBranch?: (ref: strin
 
 // ── the panel's tab and header ──────────────────────────────────────────────────────────────────
 
-/** The "Git" tab: Show · Maximize / Restore · Close the panel. */
-export function panelTabMenu(t: { shown: boolean; maximized: boolean; show: () => void; toggleMax: () => void; close: () => void }): MenuEntry[] {
-  return [
-    item("show", "Show", t.show, { disabled: t.shown }),
-    t.maximized ? item("restore", "Restore the panel", t.toggleMax, { icon: <IconMinimize size={I} />, hint: "Esc" }) : item("maximize", "Maximize the panel", t.toggleMax, { icon: <IconMaximize size={I} /> }),
-    item("close", "Close the panel", t.close, { hint: keyHint("panel") }),
-  ];
+/** A tab of the Git workspace (Log · Merge requests): Show │ Leave Git (Esc, the activity item). */
+export function workspaceTabMenu(t: { label: string; shown: boolean; show: () => void; leave: () => void }): MenuEntry[] {
+  return groups([item("show", `Show ${t.label}`, t.show, { disabled: t.shown })], [item("leave", "Leave Git", t.leave, { hint: "Esc" })]);
 }
 
 /** The header strip and the panel's empty places: Refresh · Fetch │ Copy ▸ · Reveal │ Ask Claude. */
@@ -328,6 +323,8 @@ export function requestChipMenu(r: GitRequest): MenuEntry[] {
   return groups(
     [
       item("pr-changes", r.provider === "gitlab" ? "Show the merge request's changes" : "Show the pull request's changes", later(() => showRequestChanges(r)), { icon: <IconPullRequest size={I} /> }),
+      // its preview in the Merge requests tab (GT3), open ones only (the tab lists those)
+      ...(r.state !== "merged" && r.state !== "closed" ? [item("mr-preview", `Show ${n} in Merge requests`, later(() => void openGitWorkspace({ request: r.number })))] : []),
       ...(r.url ? [item("open-host", `Open ${n} on ${hostName(r)}`, () => void openRequestPage(r.url!).catch((e: Error) => useExplorer.getState().notify(e.message)))] : []),
     ],
     [

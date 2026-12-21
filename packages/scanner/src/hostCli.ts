@@ -95,6 +95,29 @@ export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_
   });
 }
 
+/**
+ * Runs `gh` / `glab` and resolves with what it printed (stderr, then stdout) and whether it exited 0,
+ * never rejecting for a non-zero exit: `auth status` (no host) exits 1 when any host fails, and
+ * still names every host it knows. Rejects only when the tool is missing.
+ */
+export function runOutput(tool: HostTool, args: string[], cwd: string, timeoutMs = 15_000): Promise<{ ok: boolean; output: string }> {
+  const bin = toolPath(tool);
+  if (!bin) return Promise.reject(new ToolError(`${tool} isn't installed`));
+  if (fakeHostOn())
+    return fakeHostRun(tool, args, timeoutMs).then(
+      (out) => ({ ok: true, output: out }),
+      (e: Error) => ({ ok: false, output: e.message }),
+    );
+  return new Promise((ok) => {
+    execFile(
+      bin,
+      args,
+      { cwd, timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, windowsHide: true, env: { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", GH_PAGER: "", NO_COLOR: "1", NO_PROMPT: "1", GLAB_CHECK_UPDATE: "false", GLAB_NO_PROMPT: "1", PAGER: "cat" } },
+      (err, stdout, stderr) => ok({ ok: !err, output: err?.killed ? `${tool} timed out` : `${String(stderr)}\n${String(stdout)}` }),
+    );
+  });
+}
+
 /** The host and project path of a remote URL: `https://github.com/a/b.git`, `git@gitlab.com:g/s/p.git`, `ssh://git@host:22/a/b`. */
 export function remoteRepo(url: string): { host: string; path: string } | undefined {
   const scp = url.match(/^[\w.-]+@([^:/]+):(.+?)(?:\.git)?\/?$/);

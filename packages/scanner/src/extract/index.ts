@@ -12,7 +12,7 @@ import type {
   RawRef,
   Resolved,
 } from "./types.ts";
-import { codeHash, isFunction, memberName, type N, SourceText, unwrap, walk } from "./util.ts";
+import { codeHash, isFunction, memberName, type N, runsOnEvent, SourceText, unwrap, walk } from "./util.ts";
 
 export type ResolveFn = (fromFile: string, specifier: string) => Resolved;
 
@@ -520,6 +520,22 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
   function collectBody(body: N, decl: DeclExtract, params?: N[]) {
     if (!body) return;
     const seenCalls = new Set<string>();
+    // components and hooks: whether each call runs on an event (a handler, useCallback…) rather than
+    // on load; a callee called both ways counts as on load (RawRef.event)
+    const timed = decl.kind === "component" || decl.kind === "hook";
+    const byKey = new Map<string, RawRef>();
+    const record = (key: string, ref: RawRef, anc: N[], self?: N) => {
+      const event = timed && runsOnEvent(anc, body, self);
+      const known = byKey.get(key);
+      if (known) {
+        if (!event) delete known.event;
+        return;
+      }
+      seenCalls.add(key);
+      if (event) ref.event = true;
+      byKey.set(key, ref);
+      decl.calls.push(ref);
+    };
     // Inner functions: top-level statements of the body.
     if (body.type === "BlockStatement") {
       for (const s of body.body) {
@@ -558,10 +574,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         const callee = unwrap(n.callee);
         const at = methodOf(anc);
         const key = `${callee?.name}.@${at ?? ""}`;
-        if (callee?.type === "Identifier" && !seenCalls.has(key)) {
-          seenCalls.add(key);
+        if (callee?.type === "Identifier") {
           const l = src.loc(n.start);
-          decl.calls.push({ local: callee.name, line: l.line, col: l.col, in: at });
+          record(key, { local: callee.name, line: l.line, col: l.col, in: at }, anc);
         }
       } else if (n.type === "CallExpression") {
         const callee = unwrap(n.callee);
@@ -591,25 +606,16 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         } else {
           const at = methodOf(anc);
           const key = `${local}.${member ?? ""}@${at ?? ""}`;
-          if (!seenCalls.has(key)) {
-            seenCalls.add(key);
-            const l = src.loc(n.start);
-            decl.calls.push({ local, member, line: l.line, col: l.col, in: at, via });
-          }
+          const l = src.loc(n.start);
+          record(key, { local, member, line: l.line, col: l.col, in: at, via }, anc);
         }
-      } else if (n.type === "Identifier" && !seenCalls.has(`${n.name}.`)) {
+      } else if (n.type === "Identifier") {
         // a function passed or stored as a value: items.map(format), useReducer(reducer), [a, b], { onDone: done }
-        if (isValueUse(n, anc.at(-1))) {
-          seenCalls.add(`${n.name}.`);
-          decl.calls.push({ local: n.name, line: src.loc(n.start).line });
-        }
+        if (isValueUse(n, anc.at(-1))) record(`${n.name}.`, { local: n.name, line: src.loc(n.start).line }, anc, n);
       } else if (n.type === "JSXAttribute" && n.value?.type === "JSXExpressionContainer") {
         // <form action={addTodo}> / onClick={handler} — direct references count as calls.
         const e = unwrap(n.value.expression);
-        if (e?.type === "Identifier" && !seenCalls.has(`${e.name}.`)) {
-          seenCalls.add(`${e.name}.`);
-          decl.calls.push({ local: e.name, line: src.loc(e.start).line });
-        }
+        if (e?.type === "Identifier") record(`${e.name}.`, { local: e.name, line: src.loc(e.start).line }, [...anc, n, n.value], e);
       }
     });
   }

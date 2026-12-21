@@ -4,7 +4,7 @@ import { fetchBranchFlow, fetchGitCommit, fetchGitCommitRequests, fetchGitLocate
 import { EMPTY_GRAPH, extendGraph, dotRows, type GraphRow, type GraphState } from "./gitGraph.ts";
 import { CALM, filtersToParams, type GitLogFilters, hidesGraph, LOADED_MAX, NO_FILTERS, PAGE_SIZE, rangeBetween, throttleWait } from "./gitLogModel.ts";
 import { readSetting, writeSetting } from "./settings.ts";
-import { showPanel } from "./panel.ts";
+import { showGitLog } from "./gitSpace.ts";
 
 /*
  * The Git panel's state (components/gitlog/): the project's repository — refs, the log's loaded
@@ -478,7 +478,7 @@ export function showHistory(path: string, opts: { folder?: boolean; dir?: string
   const before = get().before ?? (f.file ? undefined : f);
   set({ before, branchRow: undefined });
   setFilters({ refs: [], author: undefined, grep: undefined, datePreset: undefined, since: undefined, until: undefined, file: path.replace(/\/$/, ""), follow: !opts.folder });
-  showPanel("git");
+  showGitLog();
 }
 
 /** A branch's history in the Git panel (the Compare list's branch rows, review Q5). */
@@ -486,7 +486,7 @@ export function showRefHistory(ref: string, dir?: string) {
   if (dir && get().dir !== dir) openGitLog(dir);
   set({ before: undefined, branchRow: undefined });
   setFilters({ refs: [ref], file: undefined, follow: false });
-  showPanel("git");
+  showGitLog();
 }
 
 export const graphHidden = () => hidesGraph(get().filters) || get().filtered;

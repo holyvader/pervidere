@@ -300,7 +300,7 @@ describe("F6 / OF1 ⌘W closes the tab", () => {
 describe("OF2 the Git menu", () => {
   test("Git sits between Run and Window, Initialize first after the branch", () => {
     const t = buildTemplate(state({ "git.init": { enabled: true } }), DARWIN);
-    expect(labels(sub(t, "Git"))).toEqual(["No Repository", "|", "Initialize Git Repository", "|", "Commit…", "Commit and Push…", "|", "Fetch", "Update Project", "|", "Switch Branch…", "New Branch…", "|", "Show Git Log", "Show Changes", "Show All Changes", "Compare with Branch or Pull Request…", "Go to Commit…"]);
+    expect(labels(sub(t, "Git"))).toEqual(["No Repository", "|", "Initialize Git Repository", "|", "Commit…", "Commit and Push…", "|", "Fetch", "Update Project", "|", "Switch Branch…", "New Branch…", "|", "Show Git Log", "Show Merge Requests", "Show Changes", "Show All Changes", "Compare with Branch or Pull Request…", "Go to Commit…", "|", "Annotate with Git Blame"]);
     expect(byId(t, "git.init")!.enabled).toBe(true);
     expect(byId(t, "git.commit")!.enabled).toBe(false);
   });

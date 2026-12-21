@@ -679,18 +679,18 @@ try {
     check(/sent now/.test(await log().innerText()) && /Stopped/.test(await log().innerText()), "C1.9 Send now stops the turn and sends the message");
     await idle();
 
-    // the whole panel folds to a strip with Claude's tab picked
+    // the whole sidebar folds to its icon rail with Claude's tab picked (R6)
     await panel().getByRole("button", { name: /^Minimize the panel/ }).click();
-    const strip = page.getByRole("button", { name: "Show Claude" });
+    const strip = page.locator("[data-rail]").getByRole("tab", { name: "Show Claude" });
     await strip.waitFor({ timeout: 3000 }).catch(() => {});
-    check(await strip.isVisible().catch(() => false), "C1.10 Minimize folds the Claude panel to a strip");
+    check(await strip.isVisible().catch(() => false), "C1.10 Minimize folds the Claude panel to the icon rail");
     await shot("c1-folded");
     await strip.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Show Details" }).waitFor({ timeout: 3000 }).catch(() => {});
-    check(await page.getByRole("menuitem", { name: "Show Details" }).isVisible().catch(() => false), "C1.11 right-click on the strip: its menu");
+    check(await page.getByRole("menuitem", { name: "Show Details" }).isVisible().catch(() => false), "C1.11 right-click on the rail's Claude icon: its menu");
     await page.keyboard.press("Escape");
     await strip.click();
-    check(await panel().getByRole("textbox", { name: "Message to Claude" }).isVisible().catch(() => false), "C1.10 …and the strip opens it again");
+    check(await panel().getByRole("textbox", { name: "Message to Claude" }).isVisible().catch(() => false), "C1.10 …and the rail's icon opens it again");
     await panel().getByRole("button", { name: /^Claude changed/ }).click();
   }
 

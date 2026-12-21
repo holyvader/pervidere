@@ -7,14 +7,14 @@ import { Box, Button, EmptyState, Flex, Spinner, Text } from "@rae/design-system
 import { IconPlus, IconSelect } from "@rae/design-system/icons";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AgentPanel } from "./components/agent/AgentPanel.tsx";
+import { RightSidebar } from "./components/containers/RightSidebar.tsx";
+import { DropZones } from "./components/containers/dropZones.tsx";
 import { Canvas } from "./components/Canvas.tsx";
 import { ConfirmExpansion } from "./components/ConfirmExpansion.tsx";
 import { DeleteFileDialog } from "./components/DeleteFileDialog.tsx";
 import { GitWriteDialogs } from "./components/gitlog/GitWriteDialogs.tsx";
 import { FileActionDialog } from "./components/FileActionDialog.tsx";
 import { RenameRunDialog } from "./components/coverage/RenameRunDialog.tsx";
-import { DetailsPanel } from "./components/DetailsPanel.tsx";
 import { SettingsModal } from "./components/settings/SettingsModal.tsx";
 import { isFileView } from "./lib/viewModel.ts";
 import { CodeView } from "./components/views/CodeView.tsx";
@@ -23,7 +23,9 @@ import { RightDock } from "./components/views/RightDock.tsx";
 import { keyboardFocus } from "./lib/pane.ts";
 import { BottomPanel } from "./components/panel/BottomPanel.tsx";
 import { BreakpointMenu } from "./components/debug/BreakpointMenu.tsx";
-import { hidePanel, showPanel, togglePanel, usePanel } from "./lib/panel.ts";
+import { togglePanel } from "./lib/panel.ts";
+import { gitShown, leaveGitSpace, showGitSpace } from "./lib/gitSpace.ts";
+import { GitPanel } from "./components/gitlog/GitPanel.tsx";
 import { focusGitLog } from "./lib/gitLog.ts";
 import { rememberMainFocus, showSideView } from "./lib/sideViews.ts";
 import { isMac, keyHint } from "./lib/keymap.ts";
@@ -61,6 +63,7 @@ import { toggleCoverageLens } from "./lib/coverage.ts";
 import { PluginDialogs } from "./components/plugins/PluginDialogs.tsx";
 import { LibrariesModal } from "./components/LibrariesModal.tsx";
 import { ScanModal } from "./components/ScanModal.tsx";
+import { CloneDialog } from "./components/clone/CloneDialog.tsx";
 import { read, registerProjectHost } from "./lib/projects.ts";
 import { Notice } from "./components/Notice.tsx";
 import { ScanProgress } from "./components/ScanProgress.tsx";
@@ -75,7 +78,7 @@ import { fetchSnapshot, fetchSnapshotList, type SnapshotList } from "./lib/api.t
 import { useExplorer } from "./store.ts";
 import { ImpactModal } from "./components/ImpactModal.tsx";
 import { readSetting, writeSetting } from "./lib/settings.ts";
-import { toggleClaude, useAgent } from "./lib/agent.ts";
+import { toggleClaude } from "./lib/agent.ts";
 import "./lib/codeFollow.ts";
 import "./lib/threads.ts";
 import "./lib/aiSettings.ts";
@@ -83,6 +86,8 @@ import { onMenuKey } from "./lib/menuKey.ts";
 import { ElementMenuHost } from "./components/menus/ElementMenuHost.tsx";
 import { EditPropsHost } from "./components/debug/EditPropsHost.tsx";
 import { MenuHost } from "./components/menus/MenuHost.tsx";
+// Git blame's commit popover and its Commit changes dialog (GT2)
+import { BlameHost } from "./components/blame/BlamePopover.tsx";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./components/errors/recovery.ts";
 
@@ -95,12 +100,15 @@ export function App() {
   const pluginSpace = useExplorer((s) => s.pluginSpace);
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
-  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests";
+  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "git";
   const inTests = pluginSpace?.view === "tests";
+  // the Git workspace (GT1): like Tests, mounted once shown and kept (hidden + inert) after
+  const inGit = pluginSpace?.view === "git";
+  const [gitMounted, setGitMounted] = useState(false);
+  if (inGit && !gitMounted) setGitMounted(true);
   if (inPlugin && !pluginSpaceMounted) setPluginSpaceMounted(true);
   const [testsMounted, setTestsMounted] = useState(false);
   if (inTests && !testsMounted) setTestsMounted(true);
-  const agentOpen = useAgent((s) => s.open);
   // the live preview, once shown, is kept (hidden, its panel closed) while the same project is open
   const previewRoot = useExplorer((s) => s.snapshot?.rootDir);
   const previewShown = useExplorer((s) => s.panels.preview);
@@ -343,14 +351,13 @@ export function App() {
         if (useExplorer.getState().snapshot) togglePanel();
         return;
       }
-      // ⌘9 (Alt+9 off the Mac): the Git panel, focus in its log; again with focus there hides it (JetBrains')
+      // ⌘9 (Alt+9 off the Mac): the Git workspace, focus in its log; again with focus there leaves it (JetBrains')
       if (e.code === "Digit9" && !e.shiftKey && !e.ctrlKey && (isMac ? e.metaKey && !e.altKey : e.altKey && !e.metaKey)) {
         e.preventDefault();
         if (!useExplorer.getState().snapshot) return;
-        const p = usePanel.getState();
-        if (p.open && p.tab === "git" && document.activeElement?.closest(".rae-gitlog")) hidePanel();
+        if (gitShown() && document.activeElement?.closest(".rae-gitlog")) leaveGitSpace();
         else {
-          showPanel("git");
+          showGitSpace();
           focusGitLog();
         }
         return;
@@ -515,17 +522,19 @@ export function App() {
               {inTests && <Notice />}
             </Box>
           )}
-          </Box>
-          {/* the secondary sidebar: Details, or Claude in its place (its tabs, SidebarTabs) */}
-          {agentOpen ? (
-            <ErrorBoundary area="Claude panel" kind="panel" recovery={RECOVERY.agent}>
-              <AgentPanel />
-            </ErrorBoundary>
-          ) : pluginSpace ? null : (
-            <ErrorBoundary area="Details" kind="panel" resetKeys={[snapshot]} recovery={RECOVERY.details}>
-              <DetailsPanel />
-            </ErrorBoundary>
+          {snapshot && !loading && gitMounted && (
+            // the Git workspace (GT1): over the main column like Tests, kept once shown (its scroll, panes, selection)
+            <Box className="rae-gitws" style={inGit ? undefined : { visibility: "hidden" }} inert={!inGit || undefined} aria-hidden={inGit ? undefined : true} data-testid="git-workspace">
+              <ErrorBoundary area="Git" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.gitlog}>
+                <GitPanel active={inGit} />
+              </ErrorBoundary>
+              {inGit && <ScanProgress />}
+              {inGit && <Notice />}
+            </Box>
           )}
+          </Box>
+          {/* the right sidebar, a view container: Details · Claude · plugin views, tabbed or split; folded, its icon rail (R1 / R6) */}
+          <RightSidebar />
         </Flex>
         {/* the window's foot, whatever the view: scripts, then the view's information and tools */}
         <StatusBar />
@@ -544,6 +553,9 @@ export function App() {
       <EditPropsHost />
       <BaseCompareHost />
       <MenuHost />
+      <DropZones />
+      <BlameHost />
+      <CloneDialog />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />
       {/* ⌘P / ⌘T / ⌘⇧O / ⌃G in every view, and the title bar's command center */}

@@ -125,6 +125,8 @@ export interface ApiCall {
   /** The client it goes through (`api`, `axios`, `trpc`); none for fetch. */
   client?: string;
   line: number;
+  /** Made in a component's or hook's event handler (`onClick`, a local `handleSubmit`, `useMutation`'s function), not on load. */
+  event?: true;
 }
 
 /** A React Query query or mutation it defines (`queryOptions`, `useQuery`, `useMutation`…), by its key: literal parts as written, the rest `{expr}`. */
@@ -410,6 +412,8 @@ export interface Edge {
    * the caller is a class.
    */
   calls?: EdgeCall[];
+  /** `invokes` / `invokesAction` from a component or hook: every call of it is made in an event handler (`onClick`, `useCallback`…), not on load. */
+  event?: true;
 }
 
 export interface EdgeCall {
@@ -420,6 +424,8 @@ export interface EdgeCall {
   col?: number;
   /** The arguments that are URLs, constants filled in (`""` for the others): the call tree fills the callee's URL parameters in with them. */
   args?: string[];
+  /** Made in an event handler (see Edge.event). */
+  event?: true;
 }
 
 export interface ScanStats {
@@ -1028,6 +1034,70 @@ export interface GitRequestList {
   fallback?: string;
 }
 
+// ---- the Git workspace's Merge requests pane (GT3: GET /api/git/mrs, /api/git/mr) ----------------
+
+/** A check's (or the whole CI's) state, as both hosts' words map onto it. */
+export type HostCiState = "passed" | "failed" | "running" | "pending" | "canceled" | "skipped";
+
+/** An open pull / merge request as the pane lists it: the list's fields plus who reviews, CI, comments. */
+export interface HostRequestRow extends GitRequest {
+  /** Who is asked to review (logins / usernames; teams as `team:<slug>`). */
+  reviewers?: string[];
+  /** The head commit's CI, when the list carries it (gh: statusCheckRollup; GitLab's list doesn't). */
+  ci?: HostCiState;
+  /** Comments (gh: the conversation's; GitLab: user notes). */
+  comments?: number;
+  createdAt?: string;
+}
+
+/** GET /api/git/mrs?path=…: the open requests of the repository's origin, through gh / glab. */
+export interface HostRequestRows {
+  requests: HostRequestRow[];
+  provider?: "github" | "gitlab";
+  source?: "gh" | "glab";
+  host?: string;
+  /** The logged-in user (Mine / Review requested are filtered against it). */
+  me?: string;
+  /** The list couldn't be read (the CLI failed): why. */
+  error?: string;
+  /** No CLI can be asked (missing, not logged in, no remote, provider None): why, and what to run. */
+  unavailable?: string;
+  /** The fake CLIs answered (RAE_FAKE_HOST=1). */
+  fake?: true;
+}
+
+export interface HostRequestFile {
+  path: string;
+  /** A rename's old path. */
+  from?: string;
+  status: "added" | "modified" | "deleted" | "renamed";
+  additions?: number;
+  deletions?: number;
+}
+export interface HostRequestCheck {
+  name: string;
+  state: HostCiState;
+  url?: string;
+}
+export interface HostRequestComment {
+  author?: string;
+  body: string;
+  createdAt?: string;
+  url?: string;
+}
+
+/** GET /api/git/mr?path=…&number=N: one request's description, changed files, CI and comments. */
+export interface HostRequestDetail {
+  request?: HostRequestRow & { body?: string; additions?: number; deletions?: number; mergedAt?: string };
+  files: HostRequestFile[];
+  /** More files than were read (the host's page). */
+  filesMore?: boolean;
+  checks: HostRequestCheck[];
+  comments: HostRequestComment[];
+  error?: string;
+  source?: "gh" | "glab";
+}
+
 // ---- the Git panel: history, refs, commits (/api/git/log, /refs, /commit, /resolve, /locate…) -----
 
 /** A ref label on a commit. `head`: the checked-out branch (name), or a detached HEAD (name "HEAD"). */
@@ -1125,6 +1195,47 @@ export interface GitCommitDetails {
   /** Local and remote branches containing it (first 20). */
   branches: string[];
   branchesMore?: boolean;
+  error?: string;
+}
+
+/** One commit named by a blame (GET /api/git/blame). The all-zero sha is "Not committed yet". */
+export interface GitBlameCommit {
+  sha: string;
+  author: string;
+  email: string;
+  /** Author date, ISO 8601. */
+  date: string;
+  summary: string;
+  /** Lines not in any commit yet (the working tree's own). */
+  uncommitted?: true;
+  /** The commit before it and the file's name there ("Annotate previous revision"). */
+  previous?: { sha: string; path: string };
+}
+
+/** GET /api/git/blame: who last changed each line of a file in the working tree. */
+export interface GitBlame {
+  /** The file as asked (project-relative). */
+  file: string;
+  /** HEAD when it was read (the cache's key, with the file's size and time). */
+  head?: string;
+  commits: GitBlameCommit[];
+  /** Per line (1-based line n → lines[n - 1]): an index into `commits`. */
+  lines: number[];
+  error?: string;
+}
+
+/**
+ * GET /api/git/blame-origin: the pull / merge request a commit came in with. `via`: `host` (gh / glab
+ * asked), `merge` (the merge commit's message, "Merge pull request #N" / "See merge request !N"),
+ * `subject` (a squash's "… (#N)"), or none found.
+ */
+export interface GitBlameOrigin {
+  requests: GitRequest[];
+  via?: "host" | "merge" | "subject";
+  /** The merge commit that brought it in (via `merge`). */
+  merge?: string;
+  /** Why the host wasn't asked or failed (shown quietly). */
+  note?: string;
   error?: string;
 }
 
@@ -1598,3 +1709,68 @@ export interface ThreadRecord {
   tip?: string;
   archived?: "applied" | "kept" | "discarded" | "lost";
 }
+
+// ── Clone a repository from the user's GitHub / GitLab logins (G2) ──────────────────────────────
+
+export type CloneProvider = "github" | "gitlab";
+export type CloneProtocol = "https" | "ssh";
+
+/** One host a CLI knows (`gh auth status` / `glab auth status`), and whether its repositories could be listed. */
+export interface CloneHost {
+  host: string;
+  provider: CloneProvider;
+  tool: "gh" | "glab";
+  /** ok: listed; signed-out: in the CLI's config but not logged in; error: the listing failed. */
+  state: "ok" | "signed-out" | "error";
+  /** The account logged in, when the CLI says. */
+  account?: string;
+  /** The protocol the CLI is set up to clone with (gh / glab `git_protocol`). */
+  protocol: CloneProtocol;
+  /** What went wrong, with what to run (`gh auth login`, `glab auth login --hostname H`). */
+  error?: string;
+  /** How many repositories were listed (before the search). */
+  count?: number;
+  /** The list stopped at the page limit: a search asks the host. */
+  truncated?: boolean;
+}
+
+/** A repository the user can clone. */
+export interface CloneRepo {
+  host: string;
+  provider: CloneProvider;
+  /** The repository's own name. */
+  name: string;
+  /** owner/name (GitHub), group/…/project (GitLab). */
+  fullPath: string;
+  description?: string;
+  visibility: "public" | "private" | "internal";
+  defaultBranch?: string;
+  /** ISO time of the last push / activity. */
+  updatedAt?: string;
+  httpsUrl: string;
+  sshUrl?: string;
+  /** The page on the host. */
+  webUrl?: string;
+  archived?: boolean;
+  fork?: boolean;
+}
+
+/** GET /api/clone/repos[?q=&refresh=1]: every host a CLI knows and what it lists. */
+export interface CloneListing {
+  hosts: CloneHost[];
+  repos: CloneRepo[];
+  /** The tools that aren't installed (so the dialog can say how to get them). */
+  missing: ("gh" | "glab")[];
+  /** Where clones go unless the user picked a folder: ~/Projects when it exists, else home. */
+  defaultParent: string;
+  /** The fake CLIs answered (RAE_FAKE_HOST=1). */
+  fake?: true;
+}
+
+/** POST /api/clone {url, parentDir, folderName}: NDJSON, one of these per line. */
+export type CloneEvent =
+  | { type: "started"; dest: string }
+  | { type: "progress"; phase: string; percent?: number; detail?: string; overall: number }
+  | { type: "done"; path: string }
+  | { type: "error"; message: string }
+  | { type: "cancelled" };

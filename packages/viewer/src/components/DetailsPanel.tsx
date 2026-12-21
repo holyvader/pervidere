@@ -1,15 +1,16 @@
 import type { GraphNode } from "@rae/schema";
-import { ActionIconButton, BoundaryChip, ContextMenu, Box, Button, Code, CodeChip, CodeToken, Flex, HStack, KindChip, KindTile, Panel, PanelBar, PanelHeader, Stack, TagChip, Text, textPx, Wrap } from "@rae/design-system";
+import { ActionIconButton, BoundaryChip, ContextMenu, Box, Button, Code, CodeChip, CodeToken, Flex, HStack, KindChip, KindTile, PanelBar, PanelHeader, Stack, TagChip, Text, textPx, Wrap } from "@rae/design-system";
 import { IconArrowDown, IconArrowUp, IconClose, IconCopy, IconDetailsClose, IconFocus, IconInvokes, IconPlus, IconRenderedBy, IconRenders, IconRouteChain } from "@rae/design-system/icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { childEdges, downKinds, INVOKES, parentEdges } from "../graph/relations.ts";
 import { CHANGE_WORD } from "../lib/diff.ts";
 import { KIND_META, fileNote, routeCaption } from "../lib/kinds.tsx";
-import { SIDEBAR_WIDTH, useExplorer, useRelationFilter, diagramOpen } from "../store.ts";
+import { useExplorer, useRelationFilter, diagramOpen } from "../store.ts";
 import { isFolder } from "../graph/drawn.ts";
 import { SidebarTabs } from "./SidebarTabs.tsx";
 import "./details/details.css";
-import { DetailsStrip } from "./DetailsStrip.tsx";
+import { ViewBody } from "./containers/viewHost.tsx";
+import { useFold } from "./containers/viewHostContext.ts";
 import { FolderDetails } from "./FolderDetails.tsx";
 import { EmptyDetails } from "./details/EmptyDetails.tsx";
 import { routeOf } from "../graph/drawn.ts";
@@ -45,9 +46,7 @@ import { keyHint } from "../lib/keymap.ts";
  * tooltip: the kind's icon tile, code-coloured props/signatures, tinted chips, relation colours.
  */
 export function DetailsPanel() {
-  const sidebarWidth = useExplorer((s) => s.sidebarWidth);
-  const detailsOpen = useExplorer((s) => s.detailsOpen);
-  const setSidebarWidth = useExplorer((s) => s.setSidebarWidth);
+  const fold = useFold();
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   // what the file tree points at, else the diagram's selection
@@ -132,26 +131,12 @@ export function DetailsPanel() {
   const declared = node.kind === "module" ? (index.out.get(node.id) ?? []).filter((e) => e.kind === "declares").map((e) => snapshot.nodes[e.to]).filter((d): d is GraphNode => !!d) : [];
 
   return (
-    <Panel
+    <ViewBody
       // anywhere else in the details (props, hooks, signature…): the element's own menu
       onContextMenu={(e) => !isEditable(e.target) && openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), elementMenu(node.id)), displayName(node))}
-      resize={{ width: sidebarWidth, onWidthChange: setSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
-      collapse={{
-        collapsed: !detailsOpen,
-        strip: (
-          <DetailsStrip
-            name={displayName(node)}
-            tile={
-              <KindTile kind={node.kind} size={20}>
-                <Icon size={17} />
-              </KindTile>
-            }
-          />
-        ),
-      }}
     >
       <PanelBar label={<SidebarTabs />} sticky>
-        <ActionIconButton label={`Minimize the details (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setDetailsOpen(false)} />
+        <ActionIconButton label={`Minimize the details (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={fold} />
         <ActionIconButton label="Close" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={closeDetails} />
       </PanelBar>
       <PanelHeader>
@@ -443,7 +428,7 @@ export function DetailsPanel() {
         </Stack>
       )}
 
-    </Panel>
+    </ViewBody>
   );
 }
 

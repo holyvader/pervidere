@@ -508,7 +508,7 @@ export async function deleteCodeFile(dir: string, file: string): Promise<{ delet
 // ── the Git panel (GET /api/git/refs, /log, /commit, /resolve, /locate, /branch-flow) ──────────────
 
 /** A GET of the Git panel's: the answer when it has the expected shape, else an Error with the server's reason. */
-async function gitGet<T>(route: string, params: Record<string, string | string[] | undefined>, ok: (d: unknown) => boolean, signal?: AbortSignal): Promise<T> {
+export async function gitGet<T>(route: string, params: Record<string, string | string[] | undefined>, ok: (d: unknown) => boolean, signal?: AbortSignal): Promise<T> {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) for (const x of v === undefined ? [] : [v].flat()) sp.append(k, x);
   let res: Response;

@@ -11,6 +11,20 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.65
+- New: Git is its own view, with your open merge requests beside the log
+  The activity bar's Git (⌘9) fills the window with Branches · Log · Commit; Esc or the icon again goes back. No more Git tab in the bottom panel.
+  Merge requests: Mine / Review requested / All with CI, comments and branches, and a preview with the description, checks, files and comments. Open one in Compare, check out its branch, or ask Claude to review it (GitHub and GitLab, self-hosted too).
+- New: Git blame in the Code view: right-click the line numbers (or Git › Annotate with Git Blame) to see who last changed each line and when, coloured by age
+  Click a block for its commit: the message, files, the pull / merge request it came in with (opens in Compare), Show commit, Show diff. Works offline from merge and squash messages too.
+- New: The right sidebar can show Claude and Details together, and views can move
+  Split stacks two views with a sash; right-click a view → Move to ▸ Left, Right or Bottom, or drag its tab. Folded, the right sidebar is a row of icons. Plugins can pick where their views start (plugin API 3).
+- New: Clone repository… lists your repositories from every GitHub and GitLab host gh / glab are signed in to, and opens the clone as a project
+  Search, filter by host or paste a URL; pick the folder, watch git's progress, Cancel leaves nothing behind. In the Projects panel, the palette (Git: Clone…) and File › Clone Repository….
+- New: Every route shows the backend requests it makes: each endpoint once, where and when it runs, and how the route reaches it
+  The Call tree and Render tree of a route open with an Endpoints section ("6 backend requests (4 on load, 2 on actions) · 3 server, 4 client"); the Routes list shows "N req" per route and a sortable Requests per route table.
+- Fixed: Back to the previous file shows that file's details again
+
 ## 0.1.64
 - Better: Edit props is easy to find: right-click a component in the Live preview, or anywhere else while it's on the page
   Details shows an Edit props… button for a component on screen, and a row to turn on Debug when it's off.

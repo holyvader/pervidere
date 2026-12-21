@@ -1,3 +1,4 @@
+import "../views/endpoints.css";
 import {
   type AppTheme,
   Box,
@@ -239,11 +240,39 @@ function PreviewSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent)
   );
 }
 
+/** The Endpoints section's method chips and badges drawn small with their real classes (endpoints.css). */
+function ApiCallsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  const rows: [string, "read" | "write" | "delete", string, "server" | "client" | "both", "load" | "event"][] = [
+    ["GET", "read", "/trips/{id}", "both", "load"],
+    ["POST", "write", "/trips/{id}/bookings", "client", "event"],
+    ["DELETE", "delete", "/trips/{id}", "server", "event"],
+  ];
+  return (
+    <div className="rae-theme-preview rae-endpoints" aria-label="API calls sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu} style={{ margin: "8px 0 0" }}>
+      {rows.map(([m, tone, url, side, when]) => (
+        <div key={m} className="rae-endpoints__row" style={{ pointerEvents: "none" }}>
+          <span className="rae-endpoints__method" data-tone={tone}>
+            {m}
+          </span>
+          <span className="rae-endpoints__url">{url}</span>
+          <span className="rae-endpoints__badge" data-side={side}>
+            {side === "both" ? "server + client" : side}
+          </span>
+          <span className="rae-endpoints__when" data-when={when}>
+            {when === "load" ? "on load" : "on action"}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** What each optional group is for, under its title in the editor. */
 const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
-  "Git log": "The Git panel's commit-graph lanes. Unset colours keep the default look; any colour is kept readable on the background.",
+  "Git log": "The Git panel's commit-graph lanes, and git blame's annotations in the Code view by age (newest, middle, oldest). Unset colours keep the default look; any colour is kept readable on the background.",
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
+  "API calls": "The method chips of a route's endpoints (Call tree and Render tree of a route): reads (GET), writes (POST, PUT, PATCH) and DELETE. Unset colours keep the default look.",
   Projects: "The Projects panel's badges: where a worktree came from (a Jira or Linear ticket, a Claude thread, a parallel step). Unset colours keep the default look.",
   "Live preview": "The Live preview address bar: the connection dot (connected, starting, can't connect) and the named addresses' tags. Unset colours keep the default look.",
   "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item, the coverage lens (covered, not covered, partly covered, not measured) and comparing two runs (gained, lost). Unset colours keep the default look.",
@@ -569,6 +598,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           <TestsSample onContextMenu={sampleMenu("Tests & coverage")} />
           <CoverageSample onContextMenu={sampleMenu("Tests & coverage")} />
           <PreviewSample onContextMenu={sampleMenu("Live preview")} />
+          <ApiCallsSample onContextMenu={sampleMenu("API calls")} />
           {warnings.length > 0 ? (
             <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize={textPx(11.5)} role="status">
               <Text fontWeight="600" mb="0.5">

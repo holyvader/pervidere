@@ -1287,7 +1287,8 @@
    "to": "lib/actions.ts#order",
    "kind": "invokesAction",
    "line": 4,
-   "col": 101
+   "col": 101,
+   "event": true
   },
   {
    "from": "components/Greeting.tsx",

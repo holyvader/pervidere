@@ -14,7 +14,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
-import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
+import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
 import { inTokenScopes } from "./tokens.ts";
 
 const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
@@ -96,6 +96,10 @@ export interface ThemeColors {
   graphLane6?: string;
   graphLane7?: string;
   graphLane8?: string;
+  /** Optional too: git blame's annotations in the Code view (GT2), by age: the newest commits of a file, the middle, the oldest (between them, mixed). */
+  blameAgeNew?: string;
+  blameAgeMid?: string;
+  blameAgeOld?: string;
   /**
    * Tests & coverage (the Tests workspace, the test bar, the gutter's run markers, the status item):
    * optional too; unset, tests keep the diff and quiet-text colours they always had (`testDefaults`).
@@ -141,6 +145,12 @@ export interface ThemeColors {
   projectClaude?: string;
   /** Projects panel: a parallel step's copy. */
   projectParallel?: string;
+  /** API calls (endpoints per route): the method chip of reads (GET, HEAD, tRPC queries). */
+  httpRead?: string;
+  /** API calls: the method chip of writes (POST, PUT, PATCH, tRPC mutations). */
+  httpWrite?: string;
+  /** API calls: the method chip of DELETE. */
+  httpDelete?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
@@ -159,6 +169,16 @@ export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
 
 /** The optional seeds for the Git panel's graph lanes, in lane order. */
 export const GRAPH_LANE_KEYS = ["graphLane1", "graphLane2", "graphLane3", "graphLane4", "graphLane5", "graphLane6", "graphLane7", "graphLane8"] as const satisfies readonly (keyof ThemeColors)[];
+
+/** The optional seeds of git blame's annotation colours by age (Git log group). */
+export const BLAME_AGE_KEYS = ["blameAgeNew", "blameAgeMid", "blameAgeOld"] as const satisfies readonly (keyof ThemeColors)[];
+export type BlameAgeKey = (typeof BLAME_AGE_KEYS)[number];
+
+/** Git blame's default age colours (theme.ts `blame.*`): amber for the newest, fading to the background's grey. */
+export const BLAME_AGES: Record<ThemeMode, Record<BlameAgeKey, string>> = {
+  light: { blameAgeNew: "#b86e00", blameAgeMid: "#9c916c", blameAgeOld: "#c4c0b6" },
+  dark: { blameAgeNew: "#f0b341", blameAgeMid: "#a39672", blameAgeOld: "#55575d" },
+};
 
 /** The optional seeds for tests (stage 2 adds coverage's here). */
 export const TEST_COLOR_KEYS = ["testPassed", "testFailed", "testSkipped", "testRunning"] as const satisfies readonly (keyof ThemeColors)[];
@@ -180,15 +200,19 @@ export type PreviewColorKey = (typeof PREVIEW_COLOR_KEYS)[number];
 export const PROJECT_COLOR_KEYS = ["projectJira", "projectLinear", "projectClaude", "projectParallel"] as const satisfies readonly (keyof ThemeColors)[];
 export type ProjectColorKey = (typeof PROJECT_COLOR_KEYS)[number];
 
+/** The optional seeds of API calls' method chips (endpoints per route). */
+export const HTTP_COLOR_KEYS = ["httpRead", "httpWrite", "httpDelete"] as const satisfies readonly (keyof ThemeColors)[];
+export type HttpColorKey = (typeof HTTP_COLOR_KEYS)[number];
+
 /** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS, ...HTTP_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
-export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage" | "Live preview" | "Projects";
+export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage" | "Live preview" | "Projects" | "API calls";
 
 /** The editor's groups, in order. */
-export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects"];
+export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls"];
 
 /** What each seed is called in the theme editor, by group (THEME_COLOR_GROUPS). */
 export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
@@ -215,6 +239,9 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "editorSelectionInactive", label: "Selection (editor not focused)", group: "Code" },
   { key: "diffBase", label: "Base branch (master)", group: "Changes" },
   ...GRAPH_LANE_KEYS.map((key, i) => ({ key, label: `Lane ${i + 1}`, group: "Git log" as const })),
+  { key: "blameAgeNew", label: "Blame: newest", group: "Git log" },
+  { key: "blameAgeMid", label: "Blame: middle", group: "Git log" },
+  { key: "blameAgeOld", label: "Blame: oldest", group: "Git log" },
   { key: "issueLink", label: "Link badges", group: "Issue trackers" },
   { key: "issueHeader", label: "Ticket header", group: "Issue trackers" },
   { key: "issueStatus", label: "Status badge", group: "Issue trackers" },
@@ -242,6 +269,9 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "projectLinear", label: "Linear ticket", group: "Projects" },
   { key: "projectClaude", label: "Claude thread", group: "Projects" },
   { key: "projectParallel", label: "Parallel step", group: "Projects" },
+  { key: "httpRead", label: "GET (reads)", group: "API calls" },
+  { key: "httpWrite", label: "POST / PUT / PATCH", group: "API calls" },
+  { key: "httpDelete", label: "DELETE", group: "API calls" },
 ];
 
 /**
@@ -379,6 +409,10 @@ export function issueTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     const seed = c[k];
     if (seed) out[`graph.${i + 1}`] = ensureContrast(seed, c.background, 3, c.text);
   });
+  // git blame's ages: the newest is a mark (3 : 1 on the background), the older ones fade on purpose
+  if (c.blameAgeNew) out["blame.new"] = ensureContrast(c.blameAgeNew, c.background, 3, c.text);
+  if (c.blameAgeMid) out["blame.mid"] = c.blameAgeMid;
+  if (c.blameAgeOld) out["blame.old"] = c.blameAgeOld;
   return out;
 }
 
@@ -571,10 +605,35 @@ export function projectTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<
   return out;
 }
 
+const HTTP_TOKEN: Record<HttpColorKey, HttpTone> = { httpRead: "read", httpWrite: "write", httpDelete: "delete" };
+
+/** What an API calls seed looks like when a theme doesn't set it (theme.ts `http.*`, HTTP_TONES). */
+export function httpDefaults(theme: Pick<AppTheme, "mode">): Record<HttpColorKey, string> {
+  const t = HTTP_TONES[theme.mode];
+  return Object.fromEntries(HTTP_COLOR_KEYS.map((k) => [k, hexOf(t[HTTP_TOKEN[k]].solid)])) as Record<HttpColorKey, string>;
+}
+
+/** The API calls tokens a theme sets (only for the seeds it has): `solid` the seed, `subtle` the chip's tint, `fg` its text (≥ 4.5 : 1). */
+export function httpTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<string, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const out: Record<string, string> = {};
+  for (const k of HTTP_COLOR_KEYS) {
+    const seed = c[k];
+    if (!seed) continue;
+    const name = HTTP_TOKEN[k];
+    const subtle = mix(c.background, seed, dark ? 0.22 : 0.14);
+    out[`http.${name}.solid`] = seed;
+    out[`http.${name}.subtle`] = subtle;
+    out[`http.${name}.fg`] = ensureContrast(ensureContrast(seed, subtle, 4.5, c.text), c.background, 4.5, c.text);
+  }
+  return out;
+}
+
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme) };
+  return { ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -738,7 +797,7 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */

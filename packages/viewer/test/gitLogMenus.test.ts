@@ -18,7 +18,7 @@ import {
   largeRepoMenu,
   newCommitsMenu,
   noticeMenu,
-  panelTabMenu,
+  workspaceTabMenu,
   refPillMenu,
   requestChipMenu,
   sashMenu,
@@ -60,11 +60,10 @@ beforeEach(() => {
 });
 
 describe("panel, header and chips", () => {
-  test("the Git tab: Show · Maximize / Restore · Close", () => {
+  test("a Git workspace tab: Show │ Leave Git", () => {
     const f = () => {};
-    expect(labels(panelTabMenu({ shown: false, maximized: false, show: f, toggleMax: f, close: f }))).toEqual(["Show", "Maximize the panel", "Close the panel"]);
-    const m = panelTabMenu({ shown: true, maximized: true, show: f, toggleMax: f, close: f });
-    expect(labels(m)).toEqual(["Show", "Restore the panel", "Close the panel"]);
+    expect(labels(workspaceTabMenu({ label: "Merge requests", shown: false, show: f, leave: f }))).toEqual(["Show Merge requests", "|", "Leave Git"]);
+    const m = workspaceTabMenu({ label: "Log", shown: true, show: f, leave: f });
     expect(off(find(m, "show"))).toBe(true);
   });
   test("header: Refresh · Fetch │ Copy │ Ask Claude", () => {
@@ -194,7 +193,7 @@ describe("ref pills and request chips", () => {
   test("a request chip", () => {
     const r: GitRequest = { number: 12, provider: "github", ref: "refs/pull/12/head", sha: S("b"), title: "Search", headBranch: "feat", url: "https://github.com/acme/demo/pull/12" };
     const m = requestChipMenu(r);
-    expect(labels(m)).toEqual(["Show the pull request's changes", "Open #12 on GitHub", "|", "Copy", "|", "Ask Claude about this pull request"]);
+    expect(labels(m)).toEqual(["Show the pull request's changes", "Show #12 in Merge requests", "Open #12 on GitHub", "|", "Copy", "|", "Ask Claude about this pull request"]);
     const copy = find(m, "copy");
     expect(copy?.type === "submenu" && labels(copy.entries)).toEqual(["Link", "Number", "Title", "Branch name"]);
     expect(labels(requestChipMenu({ ...r, provider: "gitlab", url: undefined }))[0]).toBe("Show the merge request's changes");

@@ -32,6 +32,13 @@ interface FakeRequest {
   state: "open" | "merged" | "closed";
   mergedAt?: string;
   draft?: boolean;
+  /** The Merge requests pane's fields (GT3), all optional. */
+  reviewers?: string[];
+  body?: string;
+  updatedAt?: string;
+  checks?: { name: string; state: "passed" | "failed" | "running" | "pending" | "canceled" | "skipped" }[];
+  comments?: { author: string; body: string; createdAt?: string }[];
+  files?: { path: string; status: "added" | "modified" | "deleted" | "renamed"; from?: string; additions?: number; deletions?: number }[];
 }
 interface World {
   gh?: FakeMode;
@@ -42,7 +49,25 @@ interface World {
   log?: string;
   hostLog?: string;
   hosts?: Partial<Record<HostTool, string[]>>;
+  /** Who each fake CLI is logged in as (`api user`); default "me". */
+  me?: Partial<Record<HostTool, string>>;
   configured?: Partial<Record<HostTool, string[]>>;
+  /** Clone dialog (G2): each host's repositories, and the git protocol its CLI is set up for. */
+  repos?: Record<string, FakeRepo[]>;
+  protocols?: Record<string, "https" | "ssh">;
+  /** The account name shown per host (default "bart"). */
+  accounts?: Record<string, string>;
+}
+interface FakeRepo {
+  /** owner/name or group/…/project */
+  path: string;
+  description?: string;
+  visibility?: "public" | "private" | "internal";
+  defaultBranch?: string;
+  updatedAt?: string;
+  archived?: boolean;
+  /** The https clone URL given out (a file:// URL in the clone e2e), default https://host/path.git. */
+  cloneUrl?: string;
 }
 
 export const fakeHostOn = (env: NodeJS.ProcessEnv = process.env) => env.RAE_FAKE_HOST === "1";
@@ -139,6 +164,58 @@ const glabMr = (r: FakeRequest, host: string, repo: string) => ({
   draft: !!r.draft,
 });
 
+const GH_CHECK: Record<string, { status: string; conclusion: string | null }> = { passed: { status: "COMPLETED", conclusion: "SUCCESS" }, failed: { status: "COMPLETED", conclusion: "FAILURE" }, running: { status: "IN_PROGRESS", conclusion: null }, pending: { status: "QUEUED", conclusion: null }, canceled: { status: "COMPLETED", conclusion: "CANCELLED" }, skipped: { status: "COMPLETED", conclusion: "SKIPPED" } };
+const GL_STATUS: Record<string, string> = { passed: "success", failed: "failed", running: "running", pending: "pending", canceled: "canceled", skipped: "skipped" };
+const GH_CHANGE: Record<string, string> = { added: "ADDED", modified: "MODIFIED", deleted: "DELETED", renamed: "RENAMED" };
+/** The pipeline's status from its jobs (the fake's CI), as GitLab rolls it up. */
+const glPipeline = (r: FakeRequest) => {
+  const st = (r.checks ?? []).map((c) => c.state);
+  if (!st.length) return null;
+  const s = st.includes("failed") ? "failed" : st.includes("running") ? "running" : st.includes("pending") ? "pending" : "success";
+  return { id: 9000 + r.number, status: s, web_url: `https://ci.example.test/pipelines/${9000 + r.number}` };
+};
+/** gh's PR fields for `pr list` / `pr view` (what the app asks for in --json). */
+const ghPr = (r: FakeRequest, host: string, repo: string) => ({
+  number: r.number,
+  title: r.title,
+  body: r.body ?? "",
+  author: { login: r.author },
+  headRefOid: r.sha,
+  headRefName: r.headBranch,
+  baseRefName: r.baseBranch,
+  isDraft: !!r.draft,
+  state: r.state === "open" ? "OPEN" : r.state === "merged" ? "MERGED" : "CLOSED",
+  mergedAt: r.state === "merged" ? (r.mergedAt ?? "2026-01-05T10:00:00Z") : null,
+  url: `https://${host}/${repo}/pull/${r.number}`,
+  updatedAt: r.updatedAt ?? "2026-01-10T10:00:00Z",
+  createdAt: "2026-01-02T10:00:00Z",
+  reviewRequests: (r.reviewers ?? []).map((login) => ({ __typename: "User", login })),
+  comments: (r.comments ?? []).map((c) => ({ author: { login: c.author }, body: c.body, createdAt: c.createdAt ?? "2026-01-09T10:00:00Z", url: `https://${host}/${repo}/pull/${r.number}#issuecomment-1` })),
+  statusCheckRollup: (r.checks ?? []).map((c) => ({ __typename: "CheckRun", name: c.name, ...GH_CHECK[c.state], detailsUrl: `https://ci.example.test/${encodeURIComponent(c.name)}` })),
+  files: (r.files ?? []).map((f) => ({ path: f.path, additions: f.additions ?? 0, deletions: f.deletions ?? 0, changeType: GH_CHANGE[f.status] })),
+  additions: (r.files ?? []).reduce((a, f) => a + (f.additions ?? 0), 0),
+  deletions: (r.files ?? []).reduce((a, f) => a + (f.deletions ?? 0), 0),
+});
+/** GitLab's MR (list row and single get). */
+const glMrFull = (r: FakeRequest, host: string, repo: string) => ({
+  iid: r.number,
+  title: r.title,
+  description: r.body ?? "",
+  author: { username: r.author },
+  sha: r.sha,
+  source_branch: r.headBranch,
+  target_branch: r.baseBranch,
+  draft: !!r.draft,
+  state: r.state === "open" ? "opened" : r.state,
+  web_url: `https://${host}/${repo}/-/merge_requests/${r.number}`,
+  updated_at: r.updatedAt ?? "2026-01-10T10:00:00Z",
+  created_at: "2026-01-02T10:00:00Z",
+  reviewers: (r.reviewers ?? []).map((username) => ({ username })),
+  user_notes_count: (r.comments ?? []).length,
+});
+/** A unified diff with `a` added and `d` removed lines (GitLab's diffs carry the text, not counts). */
+const fakeDiff = (a = 0, d = 0) => ["@@ -1 +1 @@", ...Array.from({ length: d }, (_, i) => `-old ${i}`), ...Array.from({ length: a }, (_, i) => `+new ${i}`)].join("\n");
+
 /** `run(tool, args, …)` of the fake: the answer the real CLI would print, or its failure. */
 export async function fakeHostRun(tool: HostTool, args: readonly string[], timeoutMs: number, env: Record<string, string> = {}): Promise<string> {
   const w = readWorld();
@@ -157,6 +234,7 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
   if (mode === "missing") return fail(`${tool} isn't installed`);
   if (args[0] === "--version") return `${tool} version 9.9.9 (fake)\n`;
   const loggedIn = fakeLoggedIn(tool, w).includes(host);
+  if (args[0] === "auth" && args[1] === "status" && !args.includes("--hostname")) return fakeAuthStatusAll(tool, w, mode);
   if (args[0] === "auth" && args[1] === "status") {
     if (mode === "unauthed") return fail(`You are not logged into any hosts. Run ${tool} auth login to authenticate.`);
     // a configured host that can't log in: named alone on a line, as the real CLIs print it
@@ -177,19 +255,19 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
   const requests = w?.requests ?? [];
   // gh pr list -R host/owner/repo --state open --limit N --json …
   if (tool === "gh" && args[0] === "pr" && args[1] === "list") {
-    return JSON.stringify(
-      requests
-        .filter((r) => r.state === "open")
-        .map((r) => ({ number: r.number, title: r.title, author: { login: r.author }, headRefOid: r.sha, headRefName: r.headBranch, baseRefName: r.baseBranch, isDraft: !!r.draft, url: `https://${host}/${repoOfCall(tool, args) ?? "acme/demo"}/pull/${r.number}`, updatedAt: "2026-01-10T10:00:00Z" })),
-    );
+    const repo = repoOfCall(tool, args) ?? "acme/demo";
+    return JSON.stringify(requests.filter((r) => r.state === "open").map((r) => ghPr(r, host, repo)));
+  }
+  // gh pr view N -R host/owner/repo --json …
+  if (tool === "gh" && args[0] === "pr" && args[1] === "view") {
+    const r = requests.find((x) => x.number === Number(args[2]));
+    if (!r) return fail(`GraphQL: Could not resolve to a PullRequest with the number of ${args[2]}. (repository.pullRequest)`);
+    return JSON.stringify(ghPr(r, host, repoOfCall(tool, args) ?? "acme/demo"));
   }
   // glab mr list -R https://host/path --per-page N --output json
   if (tool === "glab" && args[0] === "mr" && args[1] === "list") {
-    return JSON.stringify(
-      requests
-        .filter((r) => r.state === "open")
-        .map((r) => ({ iid: r.number, title: r.title, author: { username: r.author }, sha: r.sha, source_branch: r.headBranch, target_branch: r.baseBranch, draft: !!r.draft, web_url: `https://${host}/${repoOfCall(tool, args) ?? "acme/demo"}/-/merge_requests/${r.number}`, updated_at: "2026-01-10T10:00:00Z" })),
-    );
+    const repo = repoOfCall(tool, args) ?? "acme/demo";
+    return JSON.stringify(requests.filter((r) => r.state === "open").map((r) => glMrFull(r, host, repo)));
   }
   // gh api --method GET --hostname H repos/<owner>/<repo>/commits/<sha>/pulls
   // glab api --method GET --hostname H projects/<encoded>/repository/commits/<sha>/merge_requests
@@ -197,6 +275,23 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
     const endpoint = args[args.length - 1] ?? "";
     if (args.includes("graphql")) return JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false, endCursor: "" }, nodes: [] } } } } });
     if (args.includes("-f") || args.includes("-F") || args.includes("--input")) return fail("unknown command (a field would make it a POST)");
+    if (endpoint === "user") return JSON.stringify(tool === "gh" ? { login: w?.me?.gh ?? "me" } : { username: w?.me?.glab ?? "me" });
+    const mr = tool === "glab" && /^projects\/([^/]+)\/merge_requests\/(\d+)(\/diffs|\/notes|\/changes)?(\?.*)?$/.exec(endpoint);
+    if (mr) {
+      const r = requests.find((x) => x.number === Number(mr[2]));
+      if (!r) return fail("404 Not found");
+      const repo = decodeURIComponent(mr[1]!);
+      const diffs = (r.files ?? []).map((f) => ({ old_path: f.from ?? f.path, new_path: f.path, new_file: f.status === "added", renamed_file: f.status === "renamed", deleted_file: f.status === "deleted", diff: fakeDiff(f.additions, f.deletions) }));
+      if (mr[3] === "/diffs") return JSON.stringify(diffs);
+      if (mr[3] === "/changes") return JSON.stringify({ changes: diffs });
+      if (mr[3] === "/notes") return JSON.stringify([{ id: 1, body: "assigned to @me", system: true, author: { username: r.author } }, ...(r.comments ?? []).map((c, i) => ({ id: 100 + i, body: c.body, system: false, author: { username: c.author }, created_at: c.createdAt ?? "2026-01-09T10:00:00Z" }))]);
+      return JSON.stringify({ ...glMrFull(r, host, repo), head_pipeline: glPipeline(r) });
+    }
+    const jobs = tool === "glab" && /^projects\/[^/]+\/pipelines\/(\d+)\/jobs(\?.*)?$/.exec(endpoint);
+    if (jobs) {
+      const r = requests.find((x) => 9000 + x.number === Number(jobs[1]));
+      return JSON.stringify((r?.checks ?? []).map((c) => ({ name: c.name, status: GL_STATUS[c.state], web_url: `https://ci.example.test/jobs/${encodeURIComponent(c.name)}` })));
+    }
     const gh = tool === "gh" && /^repos\/([\w.-]+\/[\w.-]+)\/commits\/([0-9a-f]{40,64})\/pulls$/.exec(endpoint);
     if (gh) {
       const nums = w?.commitRequests?.[gh[2]!] ?? [];
@@ -208,6 +303,50 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
       return JSON.stringify(requests.filter((r) => nums.includes(r.number)).map((r) => glabMr(r, host, decodeURIComponent(gl[1]!))));
     }
     if (/\/discussions\?/.test(endpoint)) return "[]";
+    const listed = fakeRepoPage(tool, host, endpoint, w);
+    if (listed !== undefined) return listed;
   }
   return fail(`unknown command: ${tool} ${args.join(" ")}`);
+}
+
+/** `gh auth status` / `glab auth status` with no host: every host it knows, in the real CLIs' layout (exit 1 when one fails). */
+function fakeAuthStatusAll(tool: HostTool, w: World | undefined, mode: FakeMode): Promise<string> {
+  if (mode === "unauthed") return fail(`You are not logged into any ${tool === "gh" ? "GitHub" : "GitLab"} hosts. To log in, run: ${tool} auth login`);
+  const proto = (h: string) => w?.protocols?.[h] ?? "https";
+  const account = (h: string) => w?.accounts?.[h] ?? "bart";
+  const ok = fakeLoggedIn(tool, w).map((h) =>
+    tool === "gh"
+      ? `${h}\n  ✓ Logged in to ${h} account ${account(h)} (keyring)\n  - Active account: true\n  - Git operations protocol: ${proto(h)}\n  - Token: gho_****`
+      : `${h}\n  ✓ Logged in to ${h} as ${account(h)} (/fake/glab-cli/config.yml)\n  ✓ Git operations for ${h} configured to use ${proto(h)} protocol.\n  ✓ API calls for ${h} are made over https protocol.`,
+  );
+  const bad = (w?.configured?.[tool] ?? []).map((h) =>
+    tool === "gh" ? `${h}\n  X Failed to log in to ${h} account ${account(h)} (default)\n  - The token in default is invalid.` : `${h}\n  x ${h}: API call failed: GET https://${h}/api/v4/user: 401 {message: 401 Unauthorized}\n  ✓ Git operations for ${h} configured to use ${proto(h)} protocol.`,
+  );
+  const text = [...ok, ...bad].join("\n\n") + "\n";
+  return bad.length ? fail(text) : Promise.resolve(text);
+}
+
+/** One page of `gh api user/repos?…&page=N` / `glab api projects?membership=true&…&page=N[&search=q]` from the world's repos. */
+function fakeRepoPage(tool: HostTool, host: string, endpoint: string, w: World | undefined): string | undefined {
+  const isGh = tool === "gh" && endpoint.startsWith("user/repos?");
+  const isGl = tool === "glab" && endpoint.startsWith("projects?") && endpoint.includes("membership=true");
+  if (!isGh && !isGl) return undefined;
+  const q = new URLSearchParams(endpoint.slice(endpoint.indexOf("?") + 1));
+  const per = Number(q.get("per_page") ?? 30);
+  const page = Number(q.get("page") ?? 1);
+  const search = (q.get("search") ?? "").toLowerCase();
+  const web = (p: string) => `https://${host}/${p}`;
+  const all = (w?.repos?.[host] ?? []).filter((r) => !search || r.path.toLowerCase().includes(search));
+  const slice = all.slice((page - 1) * per, page * per);
+  return JSON.stringify(
+    slice.map((r) => {
+      const name = r.path.split("/").pop()!;
+      const vis = r.visibility ?? "private";
+      const https = r.cloneUrl ?? `${web(r.path)}.git`;
+      const ssh = `git@${host}:${r.path}.git`;
+      return isGh
+        ? { name, full_name: r.path, description: r.description ?? null, private: vis !== "public", visibility: vis, default_branch: r.defaultBranch ?? "main", pushed_at: r.updatedAt ?? "2026-12-01T10:00:00Z", clone_url: https, ssh_url: ssh, html_url: web(r.path), archived: !!r.archived, fork: false }
+        : { name, path_with_namespace: r.path, description: r.description ?? null, visibility: vis, default_branch: r.defaultBranch ?? "main", last_activity_at: r.updatedAt ?? "2026-12-01T10:00:00Z", http_url_to_repo: https, ssh_url_to_repo: ssh, web_url: web(r.path), archived: !!r.archived };
+    }),
+  );
 }

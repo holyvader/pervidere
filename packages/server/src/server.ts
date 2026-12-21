@@ -39,6 +39,8 @@ import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate,
 import { testsWatchStream } from "@rae/scanner/tests-watch";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
 import { webUrl } from "@rae/schema/plugins";
+import { CLONE_BODY_MAX, cloneCheck, cloneReposRequest, startClone } from "@rae/scanner/clone";
+import type { CloneEvent } from "@rae/schema";
 
 const { values } = parseArgs({
   options: {
@@ -1019,6 +1021,57 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (path === "/api/agent/stop") return json({ stopped: stopAgent(typeof body.path === "string" ? { path: body.path, thread: typeof body.thread === "string" ? body.thread : undefined } : undefined, threadsCtx) });
     if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json({ error: "id and allow are required" }, 400);
     return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined) ? json({ ok: true }) : json({ error: "No such question is waiting" }, 404);
+  }
+
+  // Clone a repository from the user's GitHub / GitLab logins (G2, scanner/src/clone.ts; same routes in the Vite plugin)
+  if (path === "/api/clone/repos" || path === "/api/clone/check") {
+    const r = path === "/api/clone/repos" ? await cloneReposRequest(req.method, url.searchParams) : cloneCheck(url.searchParams);
+    return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
+  }
+  if (path === "/api/clone") {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, CLONE_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        return json({ error: "Invalid JSON body" }, 400);
+      }
+    }
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const enc = new TextEncoder();
+    const queued: CloneEvent[] = [];
+    const send = (e: CloneEvent) => {
+      if (e.type !== "progress") log(`clone: ${JSON.stringify(e).slice(0, 300)}`);
+      if (!controller) return void queued.push(e);
+      try {
+        controller.enqueue(enc.encode(JSON.stringify(e) + "\n"));
+      } catch {
+        controller = undefined; // the page went away
+      }
+    };
+    const started = startClone(req.method, req.headers.get("content-type") ?? "", body, send);
+    if ("status" in started) return Response.json(started.body, { status: started.status, headers: { "Cache-Control": "no-store" } });
+    req.signal.addEventListener("abort", () => started.job.cancel());
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+        for (const e of queued.splice(0)) c.enqueue(enc.encode(JSON.stringify(e) + "\n"));
+        void started.job.done.finally(() => {
+          try {
+            controller?.close();
+          } catch {
+            /* already closed */
+          }
+        });
+      },
+      cancel() {
+        controller = undefined;
+        started.job.cancel();
+      },
+    });
+    return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
   }
 
   if (path === "/api/fs") {

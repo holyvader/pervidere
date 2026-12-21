@@ -1,9 +1,9 @@
 import { createSystem, defaultConfig, defineConfig } from "@chakra-ui/react";
 import { textPx } from "./textSize.ts";
 import { KIND_HUES, paperTokens } from "./diagramPalettes.ts";
-import { GRAPH_LANES } from "./appThemes.ts";
+import { BLAME_AGES, GRAPH_LANES } from "./appThemes.ts";
 import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
-import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone, type TonePair } from "./statusTones.ts";
+import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone, type TonePair } from "./statusTones.ts";
 
 /**
  * Design tokens for Explorer ("Explorer Final" in Claude Design: Graphite shell, Paper light mode).
@@ -22,6 +22,7 @@ const cov = (state: "covered" | "missed", part: "solid" | "subtle" | "fg") => v(
 const delta = (state: "gained" | "lost", part: "solid" | "subtle" | "fg") => v(ok(...COVERAGE_DELTA_TONES.light[state][part]), ok(...COVERAGE_DELTA_TONES.dark[state][part]));
 const pv = (t: PreviewTone) => ({ solid: v(ok(...PREVIEW_TONES.light[t].solid), ok(...PREVIEW_TONES.dark[t].solid)), subtle: v(ok(...PREVIEW_TONES.light[t].subtle), ok(...PREVIEW_TONES.dark[t].subtle)), fg: v(ok(...PREVIEW_TONES.light[t].fg), ok(...PREVIEW_TONES.dark[t].fg)) });
 
+const hp = (t: HttpTone) => ({ solid: v(ok(...HTTP_TONES.light[t].solid), ok(...HTTP_TONES.dark[t].solid)), subtle: v(ok(...HTTP_TONES.light[t].subtle), ok(...HTTP_TONES.dark[t].subtle)), fg: v(ok(...HTTP_TONES.light[t].fg), ok(...HTTP_TONES.dark[t].fg)) });
 const pj = (t: ProjectTone) => ({ solid: v(ok(...PROJECT_TONES.light[t].solid), ok(...PROJECT_TONES.dark[t].solid)), subtle: v(ok(...PROJECT_TONES.light[t].subtle), ok(...PROJECT_TONES.dark[t].subtle)), fg: v(ok(...PROJECT_TONES.light[t].fg), ok(...PROJECT_TONES.dark[t].fg)) });
 
 const HUE = KIND_HUES;
@@ -138,6 +139,8 @@ const config = defineConfig({
         },
         // The Git panel's commit-graph lanes (appThemes.ts GRAPH_LANES; derived per theme there too).
         graph: Object.fromEntries(GRAPH_LANES.light.map((light, i) => [String(i + 1), v(light, GRAPH_LANES.dark[i]!)])),
+        // git blame's annotations by age (appThemes.ts BLAME_AGES; a theme's Blame seeds override them)
+        blame: { new: v(BLAME_AGES.light.blameAgeNew, BLAME_AGES.dark.blameAgeNew), mid: v(BLAME_AGES.light.blameAgeMid, BLAME_AGES.dark.blameAgeMid), old: v(BLAME_AGES.light.blameAgeOld, BLAME_AGES.dark.blameAgeOld) },
         // `colorPalette="accent"`: the primary action (Add, Scan a project…), in the selection blue.
         accent: palette(262, [ok(0.56, 0.2, 262), ok(0.7, 0.15, 262)], ["#FFFFFF", "#0E1015"]),
         // Kept for `colorPalette="component"` (progress bars).
@@ -184,6 +187,8 @@ const config = defineConfig({
         // preview seeds override them, appThemes.ts previewTokens).
         // the Projects panel's origin badges (a theme's Projects seeds override them, appThemes.ts projectTokens)
         project: { jira: pj("jira"), linear: pj("linear"), claude: pj("claude"), parallel: pj("parallel") },
+        // API calls' method chips (endpoints per route; a theme's API calls seeds override them, appThemes.ts httpTokens)
+        http: { read: hp("read"), write: hp("write"), delete: hp("delete") },
         preview: { connected: pv("connected"), starting: pv("starting"), failed: pv("failed"), tag1: pv("tag1"), tag2: pv("tag2"), tag3: pv("tag3"), tag4: pv("tag4") },
         // Edge stroke, edge label, filter dot and details badge all use these.
         relation: {

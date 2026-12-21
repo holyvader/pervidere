@@ -4,7 +4,7 @@ import { dirname, join, sep } from "node:path";
 import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
 import { MEDIA, type MediaResult, NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, pluginMedia, realResolve, realTransport } from "./pluginNet.ts";
-import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@rae/schema/plugins";
+import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, PLUGIN_VIEW_CONTAINERS, type PluginViewContainer, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@rae/schema/plugins";
 
 /*
  * Plugins on disk: `<plugins>/<id>/plugin.json` and the files it names. Both servers route
@@ -154,6 +154,17 @@ export function validateManifest(v: unknown, folder: string): { manifest?: Plugi
         if (!PLUGIN_ICONS.includes(v.icon as PluginIcon)) errors.push(`View ${String(v.id)}: the icon ${JSON.stringify(v.icon ?? null).slice(0, 30)} isn't one of the app's icons`);
         if (v.toolbar !== undefined && (!Array.isArray(v.toolbar) || v.toolbar.length > 3 || !v.toolbar.every(declared))) errors.push(`View ${String(v.id)}: toolbar must list at most 3 declared commands`);
         if (v.tabs !== undefined && typeof v.tabs !== "boolean") errors.push(`View ${String(v.id)}: tabs must be true or false`);
+        // API v3: the container it starts in; older plugins (and a workspace view) stay in the left sidebar
+        if (v.container !== undefined) {
+          if (!PLUGIN_VIEW_CONTAINERS.includes(v.container as PluginViewContainer)) errors.push(`View ${String(v.id)}: container must be "left", "right" or "bottom"`);
+          else if (typeof o.apiVersion === "number" && o.apiVersion < 3) {
+            warnings.push(`View ${String(v.id)}: container needs apiVersion 3, so it starts in the left sidebar`);
+            delete v.container;
+          } else if (v.tabs === true) {
+            warnings.push(`View ${String(v.id)}: a view with tabs is a workspace and stays in the activity bar, so container is ignored`);
+            delete v.container;
+          }
+        }
         if (v.tabs === true) {
           if (tabsView) {
             warnings.push(`View ${String(v.id)}: only one view per plugin can use tabs (${tabsView} does), so tabs is ignored`);

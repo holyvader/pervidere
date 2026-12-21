@@ -87,6 +87,11 @@ export interface RawRef {
   via?: string;
   /** Calls: the arguments that are URLs (data/extract.ts; `""` for the others), so the call tree can fill in a wrapper's URL parameter. */
   args?: string[];
+  /**
+   * Calls in a component or hook: every call of it runs on an event (a handler, `useCallback`,
+   * `useMutation`'s function) rather than on load (render, effects, queries). See `runsOnEvent`.
+   */
+  event?: true;
 }
 
 export type DeclKind = "component" | "hook" | "serverAction" | "function" | "type";

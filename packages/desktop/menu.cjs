@@ -44,6 +44,7 @@ const SKELETON = [
     label: "File",
     items: [
       c("file.openFolder", "Open Folder…"),
+      c("git.clone", "Clone Repository…"),
       c("file.switchProject", "Switch Project…"),
       sub("Open Recent", "recent", undefined, "sub:recent"),
       SEP,
@@ -190,10 +191,13 @@ const SKELETON = [
       c("git.newBranch", "New Branch…"),
       SEP,
       c("git.log", "Show Git Log"),
+      c("git.requests", "Show Merge Requests"),
       c("git.changes", "Show Changes"),
       c("git.allChanges", "Show All Changes"),
       c("git.compare", "Compare with Branch or Pull Request…"),
       c("git.goTo", "Go to Commit…"),
+      SEP,
+      c("git.blame", "Annotate with Git Blame"),
     ],
   },
   {

@@ -10,6 +10,7 @@ import {
   IconCopy,
   IconFile,
   IconFolderTree,
+  IconList,
   IconRevealFile,
   IconSelect,
   IconTrash,
@@ -32,6 +33,8 @@ import { historyEntries } from "./historyMenu.tsx";
 import { toggleBaseCompare, useBaseCompare, whereOf } from "../../lib/baseCompare.ts";
 import { openCompareList } from "../../lib/compareDialog.ts";
 import { keyHint } from "../../lib/keymap.ts";
+import { routeEndpoints } from "../../graph/routeEndpoints.ts";
+import { showEndpoints } from "../../lib/showEndpoints.ts";
 
 /*
  * Every element's right-click menu, whatever the view, has the same groups in the same order
@@ -91,6 +94,8 @@ export function elementMenu(id: string, parts: ElementMenuParts = {}): MenuEntry
   return groups(
     navigateGroup(id),
     parts.own,
+    // a page or API route: its backend requests (CT1)
+    routeEndpointsGroup(id),
     // Debug (L1): a component on the live preview's page: Edit props… (a server one: Show live props)
     editPropsEntries(id, parts.instance),
     parts.relations,
@@ -104,6 +109,16 @@ export function elementMenu(id: string, parts: ElementMenuParts = {}): MenuEntry
     node.kind !== "external" ? [askClaude(id, parts.selection ?? [])] : [],
     [...(parts.destructive ?? []), ...deleteEntry(id)],
   );
+}
+
+/** A page or API route: "Show endpoints (N)", its Call tree's Endpoints section. */
+export function routeEndpointsGroup(id: string): MenuEntry[] {
+  const st = useExplorer.getState();
+  const s = st.snapshot;
+  const r = s?.nodes[id]?.route;
+  if (!s || !st.index || !r || (r.kind !== "page" && r.kind !== "api") || !(r.files.page ?? r.files.route)) return [];
+  const n = routeEndpoints(s, st.index, id).endpoints.length;
+  return [{ type: "item", value: "endpoints", label: `Show endpoints (${n})`, icon: <IconList size={I} />, onSelect: later(() => showEndpoints(id)) }];
 }
 
 /** Show details · Show code · Show file code · Show diff · Show file diff. */

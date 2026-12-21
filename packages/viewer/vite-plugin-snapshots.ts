@@ -28,6 +28,7 @@ import { parseHistory, readHistory, writeHistory } from "../scanner/src/agentHis
 import { upgradeIndex } from "../scanner/src/snapshotIndex.ts";
 import { followProject } from "../scanner/src/watch.ts";
 import { readBody, TOO_LARGE } from "./readBody.ts";
+import { CLONE_BODY_MAX, cloneCheck, cloneReposRequest, startClone } from "../scanner/src/clone.ts";
 import { SCAN_VERSION } from "../scanner/src/version.ts";
 
 const SOURCE_FILE = /\.(tsx?|jsx?|mjs|cjs|mts|cts)$/;
@@ -847,6 +848,45 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           }
           res.setHeader("Cache-Control", "no-store");
           return json(res, r.status, r.body);
+        }),
+      );
+
+      // Clone a repository from the user's GitHub / GitLab logins (G2, scanner/src/clone.ts; same routes in server.ts)
+      server.middlewares.use(
+        "/api/clone",
+        guarded(async (req, res) => {
+          const url = new URL(req.url ?? "/", "http://x");
+          res.setHeader("Cache-Control", "no-store");
+          if (url.pathname === "/repos") {
+            const r = await cloneReposRequest(req.method ?? "GET", url.searchParams);
+            return json(res, r.status, r.body);
+          }
+          if (url.pathname === "/check") {
+            const r = cloneCheck(url.searchParams);
+            return json(res, r.status, r.body);
+          }
+          if (url.pathname !== "/" && url.pathname !== "") return json(res, 404, { error: "Not found" });
+          let body: unknown;
+          if (req.method === "POST") {
+            try {
+              body = JSON.parse(await readBody(req, CLONE_BODY_MAX));
+            } catch (e) {
+              return json(res, (e as Error).message === TOO_LARGE ? 413 : 400, { error: (e as Error).message === TOO_LARGE ? "Request body too large" : "Invalid JSON body" });
+            }
+          }
+          const started = startClone(req.method ?? "GET", String(req.headers["content-type"] ?? ""), body, (e) => {
+            if (res.writableEnded) return;
+            if (!res.headersSent) {
+              res.statusCode = 200;
+              res.setHeader("Content-Type", "application/x-ndjson");
+            }
+            res.write(JSON.stringify(e) + "\n");
+          });
+          if ("status" in started) return json(res, started.status, started.body);
+          // the page's Cancel (or the page going away) aborts the request: git is stopped, its folder removed
+          res.on("close", () => !res.writableFinished && started.job.cancel());
+          await started.job.done;
+          res.end();
         }),
       );
 

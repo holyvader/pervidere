@@ -93,6 +93,15 @@ const has = (items: string[], re: RegExp) => items.some((t) => re.test(t));
 const row = (sha: string) => page.locator(`.rae-gitlog__row[data-sha="${sha}"]`);
 const count = (re: RegExp) => requests.filter((r) => re.test(r)).length;
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+/** The Git workspace (GT1) is on screen; enter / leave it as a user would (the activity item). */
+const gitShownNow = () => store<boolean>('s.pluginSpace?.view === "git"');
+const enterGit = async () => {
+  if (!(await gitShownNow())) await page.getByRole("tab", { name: /^Git \(/ }).click();
+  await page.locator(".rae-gitlog__head").waitFor({ timeout: 10000 });
+};
+const leaveGit = async () => {
+  if (await gitShownNow()) await page.getByRole("tab", { name: /^Git \(/ }).click();
+};
 await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
 await page.addInitScript(() => {
   if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
@@ -107,11 +116,11 @@ try {
   const gitItem = page.getByRole("tab", { name: /^Git \(/ });
   await gitItem.click();
   await page.locator(".rae-gitlog__row").first().waitFor({ timeout: 20000 });
-  check((await gitItem.getAttribute("aria-selected")) === "true", "F3.1 the activity item opens the Git tab (aria-selected)");
-  check((await page.locator(".rae-bpanel[data-maximized]").count()) === 1, "D4 the first open of a session is maximized");
+  check((await gitItem.getAttribute("aria-selected")) === "true", "F3.1 the activity item opens the Git workspace (aria-selected)");
+  check(await gitShownNow(), "GT1 Git is its own workspace over the main area (no bottom-panel tab)");
   const head = (await page.locator(".rae-gitlog__head").innerText()).replace(/\s+/g, " ");
   check(head.includes("github.com/acme/demo") && head.includes("GitHub · gh") && head.includes("Test data"), `F3.3 header shows the repo, "GitHub · gh" and "Test data" (${head})`);
-  await shot("git-maximized");
+  await shot("git-workspace");
 
   // ── F4 the log ──
   const all = gitIn("rev-list", "--all").split("\n");
@@ -134,13 +143,13 @@ try {
   const o1 = row(fx.shas.O1!);
   await row(fx.shas.I!).click();
   await page.keyboard.press("Escape");
-  check(!(await page.locator(".rae-bpanel[data-maximized]").count()), "F3.6 Esc restores the maximized panel");
-  check((await page.evaluate(() => localStorage.getItem("rae.panelHeight"))) === null, "F3.6 the docked height wasn't written");
-  // D3 / test report M2: the docked panel at its default size in a 1440×900 window shows rows, and
-  // the Commit pane never sits over the filters (narrow and short: it folds to its strip)
+  check(!(await gitShownNow()), "GT1 Esc in the workspace leaves it");
+  check((await page.evaluate(() => localStorage.getItem("rae.panelHeight"))) === null, "GT1 the bottom panel's height wasn't touched");
+  await enterGit();
+  // the workspace at 1440×900: Branches · Log · Commit side by side, rows visible, the Commit pane off the filters
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(400);
-  const docked = await page.evaluate(() => {
+  const roomy = await page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)?.getBoundingClientRect();
     const f = r('[aria-label="Log filters"]')!;
     const g = r(".rae-gitlog__grid")!;
@@ -149,18 +158,8 @@ try {
     const overlaps = !!p && p.width > 0 && p.top < f.bottom - 1 && p.left < f.right - 1 && p.right > f.left + 1;
     return { grid: g.height, rows: [...document.querySelectorAll(".rae-gitlog__row[data-sha]")].filter((e) => { const b = e.getBoundingClientRect(); return b.top >= g.top && b.bottom <= g.bottom + 1; }).length, overlaps, layout: document.querySelector(".rae-gitlog__body")?.getAttribute("data-layout") };
   });
-  check(docked.rows >= 3 && !docked.overlaps, `M2 docked at 1440×900: ${docked.rows} rows visible (grid ${Math.round(docked.grid)} px), the Commit pane off the filters (layout ${docked.layout})`);
-  // folded: the Commit pane is its strip at the right; a click on the strip's empty part opens it beside the log (m7)
-  const commitStrip = page.locator("[data-commit-strip]");
-  const folded = await commitStrip.isVisible();
-  if (folded) {
-    const sb = (await commitStrip.boundingBox())!;
-    await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height - 12);
-    await page.waitForTimeout(300);
-  }
-  const paneOpen = await page.locator(".rae-gitlog__details").evaluate((el) => el.getBoundingClientRect().width > 200 && !!(el as HTMLElement).offsetParent && el.getBoundingClientRect().right <= document.querySelector(".rae-gitlog__body")!.getBoundingClientRect().right + 1);
-  check(folded && paneOpen, "M2 / m7 docked: the folded Commit pane's strip opens the pane beside the log on a click on its empty part");
-  // re-check N1: with the pane open the log is narrow; main's "main ⇄ origin" chip stays inside its
+  check(roomy.layout === "side" && roomy.rows >= 20 && !roomy.overlaps, `GT1 at 1440×900: ${roomy.rows} rows visible (grid ${Math.round(roomy.grid)} px), layout ${roomy.layout}, the Commit pane off the filters`);
+  // re-check N1: with the pane open the log is narrower; main's "main ⇄ origin" chip stays inside its
   // subject cell and never draws over the next column (the chip truncates instead)
   const headChip = await row(fx.shas.I!).evaluate((el) => {
     const r = (e: Element | null | undefined) => e?.getBoundingClientRect();
@@ -171,19 +170,16 @@ try {
     const n = r(next) ?? date;
     return { pill: Math.round(pill.right), subject: Math.round(subject.right), next: Math.round(n.left), date: Math.round(date.left), log: Math.round(r(el)!.width) };
   });
-  check(headChip.pill <= headChip.subject + 0.5 && headChip.pill <= headChip.next + 0.5 && headChip.pill <= headChip.date + 0.5, `re-check N1 docked, pane open (log ${headChip.log} px): main's chip ends at ${headChip.pill}, inside its subject cell (${headChip.subject}) and before the next column (${headChip.next}) and the date (${headChip.date})`);
-  // ── R2 (Bart, 2026-12-16: "ui is broken when docked at the bottom") ──
-  // docked in a 1512×982 window, the panel dragged tall, both side bars closed, both panes widened
-  // as far as their sashes go: the log's header lines up with its cells, the subject keeps its room,
-  // nothing of the Commit pane leaves the panel, the details' values sit beside their labels
+  check(headChip.pill <= headChip.subject + 0.5 && headChip.pill <= headChip.next + 0.5 && headChip.pill <= headChip.date + 0.5, `re-check N1 pane open (log ${headChip.log} px): main's chip ends at ${headChip.pill}, inside its subject cell (${headChip.subject}) and before the next column (${headChip.next}) and the date (${headChip.date})`);
+  // a narrow window: the Commit pane goes below the log (D3 stacked)
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.waitForTimeout(400);
+  const narrow = await page.locator(".rae-gitlog__body").getAttribute("data-layout");
+  check(narrow === "stacked", `D3 a narrow workspace stacks the Commit pane under the log (${narrow})`);
+  // ── R2 (Bart, 2026-12-16): in a 1512×982 window, both panes widened as far as their sashes go: the
+  // log's header lines up with its cells, the subject keeps its room, nothing of the Commit pane
+  // leaves the workspace, the details' values sit beside their labels
   await page.setViewportSize({ width: 1512, height: 982 });
-  const sideWas = await store<{ tree: boolean; details: boolean }>("({ tree: s.treeOpen, details: s.detailsOpen })");
-  await page.evaluate(() => {
-    const s = (window as any).__rae.getState();
-    s.setTreeOpen(false);
-    s.setDetailsOpen(false);
-  });
-  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/panel.ts" as string)).setPanelHeight(640));
   await page.waitForTimeout(500);
   const sash = (label: RegExp) => page.locator(".rae-gitlog__body").getByRole("separator", { name: label }).first();
   const dragX = async (label: RegExp, dx: number) => {
@@ -206,7 +202,7 @@ try {
   const r2 = await page.evaluate((sha) => {
     const R = (e: Element | null | undefined) => (e ? e.getBoundingClientRect() : undefined);
     const body = R(document.querySelector(".rae-gitlog__body"))!;
-    const panel = R(document.querySelector(".rae-bpanel"))!;
+    const panel = R(document.querySelector('[data-testid="git-workspace"]'))!;
     const heads = [...document.querySelectorAll(".rae-gitlog__cols [role=columnheader]")].filter((h) => (h as HTMLElement).offsetParent).map((h) => R(h)!);
     const rowEl = document.querySelector(`.rae-gitlog__row[data-sha="${sha}"]`)!;
     const cells = [...rowEl.querySelectorAll("[role=gridcell]")].filter((c) => (c as HTMLElement).offsetParent).map((c) => R(c)!);
@@ -232,24 +228,16 @@ try {
     });
     return { heads: heads.length, cells: cells.length, overlap, subjectW: Math.round(R(subject)!.width - (graph?.width ?? 0)), subjectText, past: Math.round(past), panelRight: Math.round(panel.right), win: window.innerWidth, scrollX: document.scrollingElement!.scrollLeft, bodyW: Math.round(body.width), layout: document.querySelector(".rae-gitlog__body")!.getAttribute("data-layout"), pairs, meta };
   }, plain);
-  await shot("r2-docked-1512");
-  check(r2.layout === "side" && r2.heads === r2.cells && r2.overlap.every((o) => o >= 0.9), `R2 docked 1512×982, tall (${r2.bodyW} px, ${r2.layout}): each header cell lines up with its column's cells (${r2.heads} headers, ${r2.cells} cells, overlap ${r2.overlap.map((o) => o.toFixed(2)).join(" ")})`);
+  await shot("r2-workspace-1512");
+  check(r2.layout === "side" && r2.heads === r2.cells && r2.overlap.every((o) => o >= 0.9), `R2 1512×982 (${r2.bodyW} px, ${r2.layout}): each header cell lines up with its column's cells (${r2.heads} headers, ${r2.cells} cells, overlap ${r2.overlap.map((o) => o.toFixed(2)).join(" ")})`);
   check(r2.subjectText.length > 0 && r2.subjectW > 100, `R2 the subject cell is filled ("${r2.subjectText}") and has ${r2.subjectW} px after the graph (> 100)`);
-  check(r2.past <= 1 && r2.panelRight <= r2.win && r2.scrollX === 0, `R2 nothing of the Commit pane passes the panel's right edge (${r2.past} px past), the panel inside the window (${r2.panelRight} ≤ ${r2.win}), the window not scrolled (${r2.scrollX})`);
+  check(r2.past <= 1 && r2.panelRight <= r2.win && r2.scrollX === 0, `R2 nothing of the Commit pane passes the workspace's right edge (${r2.past} px past), the workspace inside the window (${r2.panelRight} ≤ ${r2.win}), the window not scrolled (${r2.scrollX})`);
   check(r2.meta.length >= 4 && r2.meta.every((m) => m.dd === "DD" && m.same) && r2.pairs.every((t, i) => t === (i % 2 ? "DD" : "DT")), `R2 the details' values sit on their labels' rows (${r2.meta.map((m) => `${m.label}:${m.same ? "ok" : "off"}`).join(", ")})`);
-  // back: the panes' default widths (double-click the sashes), side bars and height as they were
+  // back: the panes' default widths (double-click the sashes)
   await sash(/^Resize the sidebar/).dblclick();
   await sash(/^Resize the left panel/).dblclick();
-  await page.evaluate((was) => {
-    const s = (window as any).__rae.getState();
-    s.setTreeOpen(was.tree);
-    s.setDetailsOpen(was.details);
-  }, sideWas);
-  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/panel.ts" as string)).setPanelHeight(260));
   await page.setViewportSize({ width: 1600, height: 950 });
   await page.waitForTimeout(300);
-  await page.getByRole("button", { name: /^Maximize the panel/ }).click();
-  check((await page.locator(".rae-bpanel[data-maximized]").count()) === 1, "F3.6 the Maximize button maximizes again");
   // m7: the Branches pane's strip opens on a click anywhere on it, not only on its chevron
   await page.getByRole("button", { name: "Collapse the Branches pane" }).click();
   const bStrip = page.locator("[data-branches-strip]");
@@ -325,7 +313,7 @@ try {
   check(has(items, /^Show this branch's history/) && has(items, /^Reveal in the Branches pane/) && has(items, /^Copy name/), "F4.9 the ref pill's menu");
   await page.locator(".rae-gitlog__cols").click({ button: "right" });
   check(has(await menuItems(), /^Reset column widths/), "F4.9 the column header's menu");
-  await page.locator(".rae-gitlog__head").click({ button: "right", position: { x: 400, y: 10 } });
+  await page.locator(".rae-gitlog__head").click({ button: "right", position: { x: 900, y: 10 } });
   items = await menuItems();
   check(has(items, /^Refresh/) && has(items, /^Fetch/) && has(items, /^Ask Claude about this repository/), "F3.9 the header strip's menu");
   await page.locator("[data-host-chip]").click({ button: "right" });
@@ -345,7 +333,7 @@ try {
   await page.keyboard.press("ArrowDown");
   check((await gl<string>("s.cursor")) === belowD, "m4 Esc on the ⇧F10 menu: ↓ moves the cursor at once");
   await page.locator(".rae-gitlog__grid").focus();
-  check(await page.getByRole("button", { name: "Git log keys" }).waitFor({ timeout: 3000 }).then(() => true, () => false), "D10 focus in the panel: the status bar's keys popover shows the log's keys");
+  check(await page.getByRole("button", { name: "Git log keys" }).waitFor({ timeout: 3000 }).then(() => true, () => false), "D10 the workspace's header strip has the log's keys popover");
 
   // ── F7 the Commit pane ──
   const pane = page.locator(".rae-gitlog__details");
@@ -547,15 +535,14 @@ try {
     await page.waitForTimeout(250);
   };
   // A14: with the Code view shown, ⌘F in the panel focuses Go to, not CodeMirror's search
-  await page.keyboard.press("Escape");
-  if (await page.locator(".rae-bpanel[data-maximized]").count()) await page.getByRole("button", { name: /^Restore the panel/ }).click();
   await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
   await page.waitForTimeout(300);
+  await enterGit();
   await page.locator(".rae-gitlog__grid").focus();
   await page.keyboard.press("Control+f");
   check((await page.evaluate(() => !!document.activeElement?.closest("[data-goto]"))) && (await page.locator(".cm-search").count()) === 0, "A14 ⌘F in the panel focuses Go to, not the Code view's search");
   await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
-  await page.getByRole("button", { name: /^Maximize the panel/ }).click();
+  await enterGit();
   for (const [t, label] of [[fx.shas.D!, "full sha"], [fx.shas.D!.slice(0, 7), "7 characters"], [` ${fx.shas.D!.slice(0, 7).toUpperCase()} `, "upper case and spaces (F5.2)"]] as const) {
     await goTo(t);
     check((await gl<string[]>("s.selected")).join() === fx.shas.D && (await gl<string>("s.shown")) === fx.shas.D, `F5.1 Go to by ${label} selects D`);
@@ -869,8 +856,7 @@ try {
   // ── F10 file and folder history ──
   await setF({ refs: ["refs/heads/feat/login"] });
   await page.waitForFunction(() => !(window as any).__raeGitLog.getState().pageLoading);
-  await page.keyboard.press("Escape");
-  if (await page.locator(".rae-bpanel[data-maximized]").count()) await page.getByRole("button", { name: /^Restore the panel/ }).click();
+  await leaveGit();
   const srcDir = page.locator('[role=treeitem][data-id="dir:src"]').first();
   await srcDir.waitFor({ timeout: 10000 });
   const appRow = page.locator('[role=treeitem][data-id$="src/App.tsx"]').first();
@@ -881,7 +867,7 @@ try {
   await page.waitForFunction(() => (window as any).__raeGitLog.getState().filters.file === "src/App.tsx" && !(window as any).__raeGitLog.getState().pageLoading, null, { timeout: 10000 });
   const appLog = gitIn("log", "--follow", "--topo-order", "--format=%H", "--branches", "--remotes", "--tags", "HEAD", "--", "src/App.tsx").split("\n");
   const appRows = await gl<string[]>("s.commits.map((c) => c.sha)");
-  check((await page.locator(".rae-gitlog__chips [data-chip]").allInnerTexts()).some((t) => t.includes("History of src/App.tsx")), "F10.1 Show history in the Project tree opens the Git tab with the chip");
+  check((await page.locator(".rae-gitlog__chips [data-chip]").allInnerTexts()).some((t) => t.includes("History of src/App.tsx")), "F10.1 Show history in the Project tree opens the Git workspace with the chip");
   check(appRows.join() === appLog.join(), `F10.1 the rows equal git log --follow (${appRows.length} / ${appLog.length})`);
   // F10.6 clearing the chip brings back the filters from before
   await page.locator(".rae-gitlog__chips [data-chip]", { hasText: "History of" }).getByRole("button").first().click();
@@ -889,7 +875,8 @@ try {
   check((await gl<string[]>("s.filters.refs")).join() === "refs/heads/feat/login", "F10.6 clearing the chip returns to the previous filters");
   await setF({ refs: [] });
 
-  // F10.3 a folder (no --follow)
+  // F10.3 a folder (no --follow): from the Project tree, out of the workspace
+  await leaveGit();
   const compDir = page.locator('[role=treeitem][data-id="dir:src/components"]').first();
   await compDir.waitFor({ timeout: 5000 });
   await compDir.click({ button: "right" });
@@ -909,7 +896,7 @@ try {
   await page.locator(".cm-content").first().click({ button: "right", position: { x: 40, y: 8 } });
   check(has(await menuItems(), /^Show history$/), "F10.5 the editor's menu has Show history");
   await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
-  await page.getByRole("button", { name: /^Maximize the panel/ }).click();
+  await enterGit();
 
   // F10.2 the renamed file: before the rename the old path's diff opens first
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/gitLog.ts" as string)).showHistory("src/new-name.ts"));
@@ -936,8 +923,7 @@ try {
   await page.waitForFunction(() => !(window as any).__raeGitLog.getState().filters.file && !(window as any).__raeGitLog.getState().pageLoading);
 
   // Q5 the Compare list's branch rows: Show history in the Git log
-  await page.keyboard.press("Escape");
-  if (await page.locator(".rae-bpanel[data-maximized]").count()) await page.getByRole("button", { name: /^Restore the panel/ }).click();
+  await leaveGit();
   await page.getByRole("button", { name: /^Compare$/ }).first().click();
   const cmpRow = page.locator('.rae-git-branch[title^="feat/login"]').first();
   await cmpRow.waitFor({ timeout: 10000 });
@@ -947,7 +933,7 @@ try {
   ok("Q5 a Compare branch row's menu shows its history in the Git log");
   await page.keyboard.press("Escape");
   await setF({ refs: [] });
-  if (!(await page.locator(".rae-bpanel[data-maximized]").count())) await page.getByRole("button", { name: /^Maximize the panel/ }).click();
+  await enterGit();
 
   // F4.8 the uncommitted row (after an edit; the Changes poll sees it on focus)
   const readme = join(fx.root, "README.md");

@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot, Tooltip } from "@rae/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconFolder, IconParallel, IconPlus, IconRescan, IconTicket, IconWorktree } from "@rae/design-system/icons";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconTicket, IconWorktree } from "@rae/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { useOpenProjects } from "../../lib/openProjects.ts";
 import { activityWord, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
@@ -8,6 +8,7 @@ import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { doPrune, openRow, refreshNow, viaOf } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
 import { ProjectDialogs } from "./ProjectDialogs.tsx";
+import { openCloneDialog } from "../../lib/cloneRepo.ts";
 import { forget, newWorktree, rowActions, rowTip, tilde, usePanelContext } from "./panelRows.ts";
 import "./projects.css";
 
@@ -68,6 +69,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
         areaMenuEntries(
           {
             openFolder: onOpenFolder,
+            cloneRepo: () => openCloneDialog(),
             newWorktree: ctx.onScreen ? () => newWorktree(ctx.onScreen!) : undefined,
             refresh: refreshNow,
             collapseAll: () => allKeys.forEach((k) => toggleGroup(k, true)),
@@ -97,6 +99,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
       <PanelBar label="Projects">
         {loading && <Spinner size="xs" color="fg.subtle" mr="1" />}
         <ActionIconButton label="Open folder…" icon={<IconPlus />} size="xs" onClick={onOpenFolder} />
+        <ActionIconButton label="Clone repository…" icon={<IconDownload />} size="xs" onClick={() => openCloneDialog()} />
         {ctx.onScreen && <ActionIconButton label="New worktree…" icon={<IconWorktree />} size="xs" onClick={() => newWorktree(ctx.onScreen!)} />}
         <ActionIconButton label="Read again" icon={<IconRescan />} size="xs" onClick={refreshNow} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="xs" onClick={() => allKeys.forEach((k) => toggleGroup(k, true))} />
@@ -123,7 +126,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
         {error && !list && <div className="rae-proj__note">Couldn't read the projects: {error}</div>}
         {empty && (
           <div className="rae-proj__note">
-            No projects yet. <button type="button" className="rae-proj__link" onClick={onOpenFolder}>Open a folder</button> to start.
+            No projects yet. <button type="button" className="rae-proj__link" onClick={onOpenFolder}>Open a folder</button> or <button type="button" className="rae-proj__link" onClick={() => openCloneDialog()}>clone a repository</button> to start.
           </div>
         )}
         {list && !empty && !shown.groups.length && !shown.folders.length && <div className="rae-proj__note">Nothing matches.</div>}

@@ -9,7 +9,8 @@ import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
 import { toggleClaude, useAgent } from "./agent.ts";
 import { openCodeToSide, reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
 import { isMac, keyHint } from "./keymap.ts";
-import { hidePanel, showPanel, toggleGitPanel, togglePanel, usePanel } from "./panel.ts";
+import { hidePanel, showPanel, togglePanel, usePanel } from "./panel.ts";
+import { setGitTab, showGitLog, showGitSpace } from "./gitSpace.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
 import { showSideView } from "./sideViews.ts";
 import { MOD, VIEWS } from "./views.tsx";
@@ -27,6 +28,7 @@ import { openPluginsPage, pluginCommands } from "./plugins.ts";
 import { openWhatsNew } from "./whatsNew.ts";
 import { openSyncNews, useSyncNews } from "./syncNews.ts";
 import type { GitRepo } from "@rae/schema";
+import { openCloneDialog } from "./cloneRepo.ts";
 import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
 import { useGitStatus } from "./gitStatus.ts";
 import { usePluginUi } from "./pluginBridge.ts";
@@ -36,6 +38,7 @@ import { openGitLog } from "./gitLog.ts";
 import { askNewBranch } from "./gitWrite.ts";
 import { menuHooks } from "./menuHooks.ts";
 import { debugCommands } from "../components/debug/editProps.tsx";
+import { blameApplies, blameOn, toggleBlame } from "./blame.ts";
 
 /**
  * The command palette's commands (⌘⇧P, or `>` in quick open; VS Code's): what the window can do,
@@ -158,6 +161,7 @@ export function gitCommands(): Command[] {
     ...(chip && repo.remote ? [{ id: "git.fetch", label: "Git: Fetch", run: chip.fetch }] : []),
     ...(chip && repo.remote && repo.branch && !repo.dirty ? [{ id: "git.pull", label: "Git: Update Project", run: chip.pull }] : []),
     ...(chip ? [{ id: "git.switch", label: "Git: Switch Branch…", run: chip.openBranches }] : []),
+    ...(repo.remote ? [{ id: "git.requests", label: "Git: Show Merge Requests", detail: "the open pull / merge requests of origin", run: () => (showGitSpace(), setGitTab("requests")) }] : []),
     ...(repo.head
       ? [
           {
@@ -172,14 +176,23 @@ export function gitCommands(): Command[] {
             id: "git.goTo",
             label: "Git: Go to Commit…",
             run: () => {
-              showPanel("git");
+              showGitLog();
               focusGoTo();
             },
           },
         ]
       : []),
     ...(files > 0 ? [{ id: "git.allChanges", label: "Git: Show All Changes", run: openAllChanges }] : []),
+    ...blameCommands(),
   ];
+}
+
+/** Git blame (GT2): the Code view's file annotated, or its annotations closed (working tree only). */
+function blameCommands(): Command[] {
+  const st = useExplorer.getState();
+  const file = useCodeEditor.getState().active;
+  if (!file || st.viewMode !== "code" || !blameApplies()) return [];
+  return [blameOn(file) ? { id: "git.blame", label: "Git: Close Annotations", run: () => toggleBlame(file, false) } : { id: "git.blame", label: "Git: Annotate with Blame", run: () => toggleBlame(file, true) }];
 }
 
 /** The app's entry file (its root layout, main.tsx) opened in the Render tree: the whole app's tree. */
@@ -224,12 +237,13 @@ export function listCommands(): Command[] {
       : [{ id: "side.changes", label: "View: Changes", keys: isMac ? "⌃⇧G" : "Ctrl+Shift+G", run: () => showSideView("diff") }]),
     { id: "compare.open", label: "Compare: Branch or Pull Request…", run: openCompareList },
     ...gitCommands(),
+    { id: "git.clone", label: "Git: Clone…", run: () => openCloneDialog() },
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: `${MOD}B`, run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
     { id: "details.toggle", label: "View: Toggle the Right Sidebar (Details · Claude)", keys: isMac ? "⌘⌥B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!useExplorer.getState().detailsOpen) },
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },
     { id: "panel.problems", label: "View: Problems", run: () => showPanel("problems") },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
-    { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: () => toggleGitPanel(true) },
+    { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
     { id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() },
     ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },

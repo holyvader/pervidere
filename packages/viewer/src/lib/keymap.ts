@@ -50,6 +50,8 @@ const KEYS = {
   claude: isMac ? "⌃⌘I" : "Ctrl+Alt+I",
   /** The secondary sidebar (Details or Claude) folded to its strip and back (App.tsx). */
   detailsToggle: isMac ? "⌘⌥B" : "Ctrl+Alt+B",
+  /** The left side panel folded away and back (App.tsx). */
+  sidebarToggle: `${MOD}B`,
   /** The Claude composer: Ask → Plan → Edit (VS Code chat's key). */
   modeCycle: `${MOD}.`,
   /** The open projects, most recently used first (App.tsx; the desktop app: a browser keeps Ctrl+Tab). */

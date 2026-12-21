@@ -49,6 +49,8 @@ import { DEFAULT_LIMIT, openWhatsNew } from "../../lib/whatsNew.ts";
 import { openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
 import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
 import { openMenu } from "../menus/menuHost.ts";
+import { CLONE_PARENT_KEY, openCloneDialog } from "../../lib/cloneRepo.ts";
+import { copyText } from "../menus/elementMenu.tsx";
 
 const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
@@ -110,6 +112,18 @@ function NumberSetting({ label, value, min, onChange }: { label: string; value: 
 }
 
 /** A branch name, taken on blur or Enter (empty: the default branch). */
+/** Settings › Project › Clone into (G2): the folder the Clone dialog starts in; empty = ~/Projects (or home). */
+function CloneParentSetting({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [last, setLast] = useState(value);
+  if (value !== last) {
+    setLast(value);
+    setDraft(value);
+  }
+  const commit = () => onChange(draft.trim());
+  return <Input size="xs" width="220px" fontFamily="mono" placeholder="~/Projects" aria-label="Clone into" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
+}
+
 function TargetSetting({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [draft, setDraft] = useState(value);
   const [last, setLast] = useState(value);
@@ -190,6 +204,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const bigFile = useExplorer((s) => s.bigFile);
   const layoutMode = useExplorer((s) => s.layoutMode);
   const watchFiles = useExplorer((s) => s.watchFiles);
+  const [cloneParent, setCloneParent] = usePersistentState(CLONE_PARENT_KEY, "");
   const allowBypass = useAgent((s) => s.allowBypass);
   // Claude's settings, for me or for the project on screen (a thread's workspace: its project's)
   useAiVersion((v) => v.n);
@@ -289,6 +304,18 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       hint: "Saved changes re-read the project in the background: only the files that changed (the working tree, or a comparison with uncommitted changes)",
       keywords: "watch watcher rescan refresh reload live auto files changes",
       switch: { checked: watchFiles, onChange: (on: boolean) => useExplorer.getState().setWatchFiles(on) },
+    },
+    {
+      id: "clone-parent",
+      section: "Project",
+      label: "Clone into",
+      hint: "Where Clone repository… puts new clones (an absolute path). Empty: ~/Projects, or your home folder",
+      keywords: "clone git github gitlab repository folder destination projects",
+      control: <CloneParentSetting value={cloneParent} onChange={setCloneParent} />,
+      menu: () => [
+        { type: "item", value: "clone", label: "Clone repository…", onSelect: () => openCloneDialog() },
+        ...(cloneParent ? [{ type: "separator" as const }, { type: "item" as const, value: "copy", label: "Copy path", onSelect: () => copyText(cloneParent, "the path") }, { type: "item" as const, value: "reset", label: "Reset to ~/Projects", onSelect: () => setCloneParent("") }] : []),
+      ],
     },
     ...(aiRoot
       ? [

@@ -51,6 +51,13 @@ export interface FakeRequest {
   state: "open" | "merged" | "closed";
   mergedAt?: string;
   draft?: boolean;
+  /** The Merge requests pane's fields (GT3). */
+  reviewers?: string[];
+  body?: string;
+  updatedAt?: string;
+  checks?: { name: string; state: "passed" | "failed" | "running" | "pending" | "canceled" | "skipped" }[];
+  comments?: { author: string; body: string; createdAt?: string }[];
+  files?: { path: string; status: "added" | "modified" | "deleted" | "renamed"; from?: string; additions?: number; deletions?: number }[];
 }
 
 export interface FakeWorld {
@@ -68,6 +75,8 @@ export interface FakeWorld {
   hosts?: { gh?: string[]; glab?: string[] };
   /** Hosts in a fake tool's config that can't log in. */
   configured?: { gh?: string[]; glab?: string[] };
+  /** Who each fake CLI is logged in as (default "me"). */
+  me?: { gh?: string; glab?: string };
 }
 
 export interface GitFixture {
@@ -301,10 +310,30 @@ export function makeGitFixture(dir: string, opts: GitFixtureOptions = {}): GitFi
     glab: provider === "gitlab" || provider === "selfhosted" ? "ok" : "missing",
     ...(provider === "selfhosted" ? { hosts: { glab: [SELF_HOST] } } : {}),
     requests: [
-      { number: 12, title: "Search the list", author: "bob", sha: shas.G!, headBranch: "feat/search", baseBranch: "main", state: "open" },
+      {
+        number: 12,
+        title: "Search the list",
+        author: "bob",
+        sha: shas.G!,
+        headBranch: "feat/search",
+        baseBranch: "main",
+        state: "open",
+        reviewers: ["eve"],
+        body: "Adds a **search field** to the list.\n\n- filters as you type\n- `Esc` clears it\n\nSee https://example.test/spec for the design.",
+        checks: [
+          { name: "build", state: "passed" },
+          { name: "test", state: "failed" },
+        ],
+        comments: [{ author: "alice", body: "Looks good, one nit on the empty state." }],
+        files: [
+          { path: "src/Search.tsx", status: "added", additions: 24, deletions: 0 },
+          { path: "src/App.tsx", status: "modified", additions: 3, deletions: 1 },
+        ],
+      },
       { number: 7, title: "Add login", author: "bob", sha: shas.D!, headBranch: "feat/login", baseBranch: "main", state: "merged", mergedAt: DAY(5) },
     ],
     commitRequests: { [shas.C!]: [7], [shas.D!]: [7], [shas.M1!]: [7] },
+    me: { gh: "eve", glab: "eve" },
   };
   const worldFile = join(base, "fake-host.json");
   writeFileSync(worldFile, JSON.stringify(world, null, 2));

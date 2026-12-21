@@ -1,0 +1,63 @@
+/* View containers (R1 / R5 / R6): the drop zones, the split right sidebar and its sash, the icon rail.
+   Colours are the existing layout-interaction ones (the panel sash's selection blue, the activity bar's
+   fg / fg.subtle, Claude's working dot): no new colour meaning. */
+
+.rae-dropzones { position: fixed; z-index: 30; pointer-events: none; }
+.rae-dropzone {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  border: 1.5px dashed var(--chakra-colors-selection-solid);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--chakra-colors-panel-bg) 94%, transparent);
+  color: var(--chakra-colors-fg-muted);
+  font-size: calc(12px * var(--rae-text-scale, 1));
+  transition: background var(--rae-dur-hover) var(--rae-ease);
+}
+.rae-dropzone span { padding: 4px 8px; text-align: center; }
+.rae-dropzone--left { left: 44px; top: 8px; bottom: 8px; width: 132px; }
+.rae-dropzone--right { right: 8px; top: 8px; bottom: 8px; width: 132px; }
+.rae-dropzone--bottom { left: 184px; right: 148px; bottom: 8px; height: 64px; }
+.rae-dropzone[data-over] { background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); border-style: solid; }
+.rae-dropzone[data-here] { opacity: 0.55; }
+
+/* the split right sidebar: two views stacked, the sash between them */
+.rae-split { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.rae-split__half { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.rae-split__half > * { flex: 1; min-height: 0; }
+.rae-split__sash {
+  flex: 0 0 5px;
+  position: relative;
+  cursor: row-resize;
+  outline: none;
+  background: var(--chakra-colors-border);
+  background-clip: content-box;
+  padding: 2px 0;
+}
+.rae-split__sash::after { content: ""; position: absolute; left: 0; right: 0; top: 1px; height: 3px; background: transparent; transition: background var(--rae-dur-hover) ease; }
+.rae-split__sash:hover::after, .rae-split__sash[data-dragging]::after, .rae-split__sash:focus-visible::after { background: var(--chakra-colors-selection-solid); }
+
+/* the folded right sidebar's icon rail (as the activity bar on the left) */
+.rae-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; height: 100%; }
+.rae-rail__item { position: relative; width: 100%; display: flex; justify-content: center; }
+.rae-rail__item::before { content: ""; position: absolute; right: 0; top: 4px; bottom: 4px; width: 2px; border-radius: 999px; background: transparent; }
+.rae-rail__item[data-active]::before { background: var(--chakra-colors-fg); }
+.rae-rail__btn {
+  all: unset;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--chakra-colors-fg-subtle);
+  transition: color var(--rae-dur-hover) var(--rae-ease), background var(--rae-dur-hover) var(--rae-ease);
+}
+.rae-rail__btn:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
+.rae-rail__item[data-active] .rae-rail__btn { color: var(--chakra-colors-fg); }
+.rae-rail__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; }
+.rae-rail__dot { position: absolute; right: 7px; bottom: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); pointer-events: none; }
+.rae-rail__fill { flex: 1; width: 100%; }

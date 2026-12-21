@@ -421,7 +421,7 @@ export function placeHolds(s: Snapshot, index: GraphIndex, rootId: string, path:
 // tree click reuses what's been worked out (the index comes with the snapshot)
 const caches = new WeakMap<Snapshot, Map<string, unknown>>();
 const filterKey = (f: LibraryFilter) => `${[...f.excluded].sort().join(",")}|${f.hideAll ? 1 : 0}|${f.showAssets ? 1 : 0}|${f.hideRemoved ? 1 : 0}`;
-function cached<T>(s: Snapshot, key: string, filter: LibraryFilter, make: () => T): T {
+export function cached<T>(s: Snapshot, key: string, filter: LibraryFilter, make: () => T): T {
   let m = caches.get(s);
   if (!m) caches.set(s, (m = new Map()));
   const k = `${key}|${filterKey(filter)}`;

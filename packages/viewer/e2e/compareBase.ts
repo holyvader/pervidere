@@ -88,9 +88,9 @@ const ID = "components/TodoItem.tsx#TodoItem";
 const act = (code: string) => page.evaluate((c) => new Function("s", "id", c)((window as any).__rae.getState(), "components/TodoItem.tsx#TodoItem"), code);
 const menu = page.locator("[role=menu]").last();
 /** Right-clicks `target` and checks the menu that opens holds `items`. */
-async function expectMenu(what: string, target: Locator, items: string[]) {
+async function expectMenu(what: string, target: Locator, items: string[], opts: { position?: { x: number; y: number } } = {}) {
   try {
-    await target.first().click({ button: "right", timeout: 5000 });
+    await target.first().click({ button: "right", timeout: 5000, ...(opts.position ? { position: opts.position } : {}) });
     await menu.waitFor({ state: "visible", timeout: 3000 });
   } catch {
     return fail(`${what}: no menu opened`);
@@ -172,7 +172,9 @@ try {
   const side = page.locator(".rae-base-preview__pane--base");
   check(await until(() => side.isVisible(), 3000), "live preview: ⌥⇧D puts master beside");
   await shot("preview");
-  await expectMenu("master beside", side.locator(".rae-rtree__tabs"), ["Run master", "Close master"]);
+  // (no strip of its own since L2: its address bar row, its empty space, and its close at the row's end)
+  await expectMenu("master beside", side.locator(".rae-preview__bar"), ["Run master", "Close master"], { position: { x: 4, y: 4 } });
+  check(await side.locator(".rae-preview__bar").getByRole("button", { name: /^Close master/ }).isVisible(), "master beside: its close is on its address bar row");
 } catch (e) {
   fail(`stopped: ${(e as Error).stack ?? e}`);
   await shot("failure");

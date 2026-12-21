@@ -1,6 +1,6 @@
 import { currentKeymap } from "./keymap.ts";
 import { completionStatus } from "@codemirror/autocomplete";
-import { openSearchPanel } from "@codemirror/search";
+import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
 import { type EditorState, type Text, Transaction } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import { type CodeHover, fetchCompletionDetail, fetchCompletions, fetchHover, fetchProblems, fetchSignature, searchInFiles } from "./api.ts";
@@ -26,6 +26,7 @@ import {
   saveBuffer,
   setCaret,
   setProblems,
+  setTabDiff,
   showCallHierarchy,
   startRename,
   useCodeEditor,
@@ -69,7 +70,7 @@ export const session: {
   files: Map<string, FileState>;
   bases: Map<string, FileBase>;
   /** Each group's editor: the state on screen (`stateKey`), its context menu. */
-  views: Map<EditorView, { side: GroupSide; skey?: string; menu: (at: { x: number; y: number }, pos: CodePos) => void }>;
+  views: Map<EditorView, { side: GroupSide; skey?: string; menu: (at: { x: number; y: number }, pos: CodePos) => void; /** A change bar pressed (the quick diff): true when it's handled. */ changeBar?: (line: number, at: { x: number; y: number }, menu: boolean) => boolean }>;
   current?: { view: EditorView; key: string };
 } = { files: new Map(), bases: new Map(), views: new Map() };
 const files = session.files;
@@ -218,8 +219,11 @@ const KEYS: KeyBinding[] = [
     run: (view) => {
       if (completionStatus(view.state)) return false;
       const s = useCodeEditor.getState();
+      const file = currentFile(view);
       if (s.peek) closePeek();
       else if (s.results) closeResults();
+      // a diff tab (from Changes): Esc leaves the diff for the file's current code (AC3), unless ⌘F's bar is open
+      else if (file && s.diff[file] && !searchPanelOpen(view.state)) setTabDiff(file, false);
       else return false;
       return true;
     },
@@ -295,6 +299,7 @@ export const editorHooks: CodeHooks = {
     return list;
   },
   keys: KEYS,
+  changeBar: (view, line, e, menu) => session.views.get(view)?.changeBar?.(line, { x: e.clientX, y: e.clientY }, menu) ?? false,
   dom: {
     mousedown(e, view) {
       if (!mod(e) || e.button !== 0) return false;

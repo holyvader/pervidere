@@ -1,4 +1,4 @@
-import { EmptyState, ProgressBar, SearchInput } from "@rae/design-system";
+import { EmptyState, ProgressBar, SearchInput, Tooltip } from "@rae/design-system";
 import { IconCode, IconCoverage, IconPlay } from "@rae/design-system/icons";
 import { addTotals, type CoverageCounts, type CoverageSummaryRow, missingOf, missingWords, pct, pctText } from "@rae/schema/coverage";
 import { isTestFile } from "@rae/schema/tests";
@@ -13,11 +13,11 @@ import { openMenu } from "../menus/menuHost.ts";
 import { openInCode } from "../tests/testsMenu.tsx";
 import { CovGlyph } from "./CovGlyph.tsx";
 import { ProviderCallout, RunPicker } from "./CoverageBar.tsx";
-import { coverageAreaMenu, coverageHeaderMenu, coverageRowMenu, metersMenu, openWithLens, SORT_LABEL, type SortKey } from "./coverageMenus.tsx";
+import { coverageAreaMenu, coverageHeaderMenu, coverageRowMenu, metersMenu, notMeasuredMenu, openWithLens, SORT_LABEL, type SortKey } from "./coverageMenus.tsx";
 import { MissingList } from "./MissingList.tsx";
 import { compareWithEntries } from "./compareWith.tsx";
 import { openMenuBelow } from "../menus/menuHost.ts";
-import { DEFAULT_SORT, type Sort, SORT_KEY, sortRows } from "../../lib/coverageView.ts";
+import { DEFAULT_SORT, type Sort, SORT_KEY, sortRows, topAndRest } from "../../lib/coverageView.ts";
 import "./coverage.css";
 
 /*
@@ -97,15 +97,15 @@ export function CoverageTab() {
   const rows = useMemo(() => list.flatMap((x) => x.files), [list]);
   const total = list.length ? addTotals(list.map((x) => x.snapshot.total)) : undefined;
   const shownRows = useMemo(() => sortRows(rows.filter((r) => (!filter || r.file.toLowerCase().includes(filter.toLowerCase())) && (!changedOnly || notRun.has(r.file))), sort), [rows, sort, filter, changedOnly, notRun]);
-  // the package's source files no test loaded
+  // the package's source files no test loaded (their paths, sorted by name)
   const notMeasured = useMemo(() => {
     if (!snapshot || !list.length) return [];
     const have = new Set(rows.map((r) => r.file));
     const dirs = list.map((x) => x.snapshot.package);
     return Object.values(snapshot.nodes)
       .filter((n) => n.kind === "module" && !n.asset && !n.missing && /\.[cm]?[jt]sx?$/.test(n.filePath) && !isTestFile(n.filePath) && !/\.d\.ts$/.test(n.filePath) && dirs.some((d) => !d || n.filePath.startsWith(`${d}/`)) && !have.has(n.filePath))
-      .map((n) => n.filePath.split("/").pop()!)
-      .sort();
+      .map((n) => n.filePath)
+      .sort((a, b) => baseName(a).localeCompare(baseName(b)) || a.localeCompare(b));
   }, [snapshot, rows, list]);
   const runButton = (
     <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-tab-run" disabled={running || !canCover} onClick={() => void runAll("coverage")}>
@@ -224,7 +224,39 @@ export function CoverageTab() {
           })}
         </tbody>
       </table>
-      {notMeasured.length > 0 && <div className="rae-covtab__foot">Not measured in this run: {notMeasured.join(", ")} (no test loaded them).</div>}
+      {notMeasured.length > 0 && <NotMeasured paths={notMeasured} />}
+    </div>
+  );
+}
+
+const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+/** At most this many names in the tooltip of "+N more" (the rest: right-click → Copy list). */
+const TIP_MAX = 60;
+
+/**
+ * The package's files no test loaded (T3): the first five names, then "+N more" with the rest in its
+ * tooltip; right-click: Copy list / Copy paths.
+ */
+function NotMeasured({ paths }: { paths: string[] }) {
+  const { top, rest } = topAndRest(paths, 5);
+  const tip = rest.length ? (
+    <span className="rae-covtab__tiplist">
+      {rest.slice(0, TIP_MAX).map((p) => (
+        <span key={p}>{baseName(p)}</span>
+      ))}
+      {rest.length > TIP_MAX && <span className="rae-covtab__tipmore">…and {rest.length - TIP_MAX} more (right-click: Copy list)</span>}
+    </span>
+  ) : null;
+  return (
+    <div className="rae-covtab__foot" data-act="cov-notmeasured" data-menu="" tabIndex={-1} title={rest.length ? undefined : paths.join("\n")} onContextMenu={(e) => openMenu(e, () => notMeasuredMenu(paths), `Not measured · ${paths.length}`)}>
+      Not measured in this run ({paths.length}, no test loaded them): {top.map(baseName).join(", ")}
+      {rest.length > 0 && (
+        <Tooltip content={tip} placement="top">
+          <span className="rae-covtab__more" tabIndex={0}>
+            {" "}+{rest.length} more
+          </span>
+        </Tooltip>
+      )}
     </div>
   );
 }

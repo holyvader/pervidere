@@ -153,8 +153,10 @@ const theme = EditorView.theme({
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 6px 0 14px", fontVariantNumeric: "tabular-nums" },
   ".cm-activeLine": { backgroundColor: ed("active", "color-mix(in srgb, var(--chakra-colors-bg-muted) 70%, transparent)") },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: ed("fg", "var(--chakra-colors-fg)") },
-  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
-    backgroundColor: "color-mix(in srgb, var(--chakra-colors-selection-solid, #3b82f6) 28%, transparent) !important",
+  // the selection: the theme's Code › Selection seeds (a language's editor theme may set its own)
+  ".cm-selectionBackground": { backgroundColor: `${ed("selection-inactive", "var(--chakra-colors-editor-selection-inactive)")} !important` },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-content ::selection": {
+    backgroundColor: `${ed("selection", "var(--chakra-colors-editor-selection)")} !important`,
   },
   ".cm-selectionMatch": { backgroundColor: ed("match", "var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized))") },
   "&.cm-focused .cm-matchingBracket": { backgroundColor: "transparent", outline: `1px solid ${ed("bracket", "var(--chakra-colors-border-emphasized)")}` },
@@ -226,9 +228,12 @@ const theme = EditorView.theme({
   ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-changed-fg, #f5a524) 30%, transparent)" },
   ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-changed-fg, #f5a524) 55%, transparent)" },
   ".cm-raeLink": { textDecoration: "underline", textUnderlineOffset: "3px", color: "var(--sel)", cursor: "pointer" },
-  ".cm-raeDiffGutter": { width: "3px" },
+  // the bars: 3px, as wide as the strip under the pointer when they open the quick diff (easier to hit)
+  ".cm-raeDiffGutter": { width: "7px" },
   ".cm-raeDiffGutter .cm-gutterElement": { padding: "0" },
-  ".cm-raeDiff": { width: "3px", height: "100%" },
+  ".cm-raeDiff": { width: "3px", height: "100%", transition: "width var(--rae-dur-hover) var(--rae-ease)" },
+  ".cm-raeDiff[data-live]": { cursor: "pointer" },
+  ".cm-raeDiffGutter .cm-gutterElement:hover .cm-raeDiff[data-live]": { width: "7px" },
   ".cm-raeDiff[data-diff=added]": { backgroundColor: "var(--chakra-colors-diff-added-solid, var(--chakra-colors-diff-added-fg))" },
   ".cm-raeDiff[data-diff=changed]": { backgroundColor: "var(--chakra-colors-diff-changed-solid, var(--chakra-colors-diff-changed-fg))" },
   ".cm-raeDiff[data-diff=removed]": { height: "2px", backgroundColor: "var(--chakra-colors-diff-removed-solid, var(--chakra-colors-diff-removed-fg))" },
@@ -294,6 +299,34 @@ const wholeNewLines = ViewPlugin.fromClass(
   { decorations: (p) => p.decorations },
 );
 
+/*
+ * The pointer over a removed chunk (the old lines a diff shows above a change). CodeMirror's hover
+ * there answers for the widget's position, the start of the line *after* the removed ones, so the
+ * type hover and the problems' hover described that line (AC5: `const` on a removed line showed
+ * the next line's type or error). Those old lines aren't in the file the checker reads: no hover.
+ */
+let overOld = false;
+/** Whether a pointer at this element is over a diff's removed lines. */
+export const isOldText = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.(".cm-deletedChunk");
+// (a plain listener: CodeMirror's own handlers skip events inside widgets, which the removed lines are)
+const oldTextPointer = ViewPlugin.fromClass(
+  class {
+    move = (e: MouseEvent) => void (overOld = isOldText(e.target));
+    leave = () => void (overOld = false);
+    constructor(readonly view: EditorView) {
+      view.dom.addEventListener("mousemove", this.move, true);
+      view.dom.addEventListener("mouseleave", this.leave);
+    }
+    destroy() {
+      this.view.dom.removeEventListener("mousemove", this.move, true);
+      this.view.dom.removeEventListener("mouseleave", this.leave);
+      overOld = false;
+    }
+  },
+);
+/** The pointer is over removed lines now (hovers stay closed there). */
+export const pointerOverOldText = () => overOld;
+
 /** The diff, on or off, per editor state (reconfigured when it's turned on or the original changes). */
 export const mergeConf = new Compartment();
 
@@ -306,6 +339,7 @@ export function diffAgainst(original: string, onMove?: (view: EditorView) => voi
   return [
     ...(onMove ? [EditorView.updateListener.of((u) => (u.selectionSet || u.docChanged || u.focusChanged) && onMove(u.view))] : []),
     wholeNewLines,
+    oldTextPointer,
     unifiedMergeView({
       original,
       gutter: true,
@@ -370,20 +404,26 @@ export const linkField = StateField.define<DecorationSet>({
 export type DiffMark = "added" | "changed" | "removed";
 export const setDiffMarks = StateEffect.define<Map<number, DiffMark> | null>();
 class DiffMarker extends GutterMarker {
-  constructor(readonly mark: DiffMark) {
+  /** `live`: a change against HEAD, which a click opens in the quick diff (lib/quickDiff.ts). */
+  constructor(readonly mark: DiffMark, readonly live = false) {
     super();
   }
   eq(other: DiffMarker) {
-    return other.mark === this.mark;
+    return other.mark === this.mark && other.live === this.live;
   }
   toDOM() {
     const el = document.createElement("div");
     el.className = "cm-raeDiff";
     el.dataset.diff = this.mark;
+    if (this.live) {
+      el.dataset.live = "";
+      el.title = "Show this change (right-click for more)";
+    }
     return el;
   }
 }
 const MARKERS = { added: new DiffMarker("added"), changed: new DiffMarker("changed"), removed: new DiffMarker("removed") };
+const LIVE_MARKERS = { added: new DiffMarker("added", true), changed: new DiffMarker("changed", true), removed: new DiffMarker("removed", true) };
 const diffField = StateField.define<RangeSet<GutterMarker>>({
   create: () => RangeSet.empty,
   update(value, tr) {
@@ -430,7 +470,7 @@ const liveMarks = (doc: Text, chunks: readonly Chunk[]): RangeSet<GutterMarker> 
     out
       .filter((o) => !seen.has(o.line) && (seen.add(o.line), true))
       .sort((x, y) => x.line - y.line)
-      .map((o) => MARKERS[o.m].range(doc.line(o.line).from)),
+      .map((o) => LIVE_MARKERS[o.m].range(doc.line(o.line).from)),
   );
 };
 const liveField = StateField.define<LiveDiff>({
@@ -450,7 +490,40 @@ const liveField = StateField.define<LiveDiff>({
 });
 /** The text the live bars are against (null: none). */
 export const liveOriginal = (state: EditorState) => state.field(liveField, false)?.original ?? null;
-const diffGutter = [diffField, liveField, gutter({ class: "cm-raeDiffGutter", markers: (view) => [view.state.field(diffField), view.state.field(liveField).marks] })];
+/** The live changes against HEAD and the text they're against (undefined: no live bars). */
+export function liveChanges(state: EditorState): { a: Text; chunks: readonly Chunk[] } | undefined {
+  const f = state.field(liveField, false);
+  return f?.a && f.original !== null ? { a: f.a, chunks: f.chunks } : undefined;
+}
+/** A press on a live change bar (a click, or a right-click: `menu`), with the line it's on (1-based). */
+export type ChangeBarPress = (view: EditorView, line: number, event: MouseEvent, menu: boolean) => boolean;
+const diffGutter = (onBar?: ChangeBarPress) => [
+  diffField,
+  liveField,
+  gutter({
+    class: "cm-raeDiffGutter",
+    markers: (view) => [view.state.field(diffField), view.state.field(liveField).marks],
+    domEventHandlers: onBar
+      ? {
+          mousedown: (view, block, event) => {
+            const e = event as MouseEvent;
+            if (e.button !== 0 || !(e.target as HTMLElement).closest?.(".cm-raeDiff[data-live]")) return false;
+            e.preventDefault();
+            return onBar(view, view.state.doc.lineAt(block.from).number, e, false);
+          },
+          contextmenu: (view, block, event) => {
+            const e = event as MouseEvent;
+            if (!(e.target as HTMLElement).closest?.(".cm-raeDiffGutter")) return false;
+            const line = view.state.doc.lineAt(block.from).number;
+            if (!onBar(view, line, e, true)) return false;
+            e.preventDefault();
+            e.stopPropagation();
+            return true;
+          },
+        }
+      : {},
+  }),
+];
 
 /* ——— peek declaration: a block under a line, its content rendered by React (a portal) ——— */
 
@@ -655,6 +728,8 @@ export interface CodeHooks {
   keys: KeyBinding[];
   dom: Parameters<typeof EditorView.domEventHandlers>[0];
   changed: Parameters<typeof EditorView.updateListener.of>[0];
+  /** A press on a change bar against HEAD: the quick diff (true: handled). */
+  changeBar?: ChangeBarPress;
 }
 
 /** Every extension of a file's state. */
@@ -900,7 +975,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     readOnly ? [] : coverageLens(file),
     lineNumbers(),
     readOnly ? [] : testGutter(file),
-    diffGutter,
+    diffGutter(hooks.changeBar),
     foldGutter({
       markerDOM: (open) => {
         const el = document.createElement("span");
@@ -947,11 +1022,12 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
         if (problems && view.state.doc === doc) view.dispatch({ effects: setSemantic.of(semanticDecorations(doc, problems.semantic)) });
         return problems ? toDiagnostics(doc, problems.items, readOnly ? undefined : openImportFix) : [];
       },
-      { delay: 250 },
+      // (not over a diff's removed lines: they'd show the next line's problems)
+      { delay: 250, tooltipFilter: (d) => (overOld ? [] : [...d]) },
     ) : [],
     !script ? [] : hoverTooltip(
       async (view, pos) => {
-        if (!hooks.checker()) return null;
+        if (!hooks.checker() || overOld) return null;
         const at = nameAt(view.state, pos);
         if (!at) return null;
         const { line, col } = lineCol(view.state.doc, at.from);

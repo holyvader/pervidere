@@ -591,8 +591,8 @@ export interface AgentState extends Conversation {
   detach: (id: string) => void;
   /** Keep Claude's changes: they stay, and the next turn compares with the project as it is then. */
   keep: () => void;
-  /** Discard Claude's changes: the files put back as they were when the conversation started (`files`: only those). */
-  discard: (files?: string[]) => Promise<string | undefined>;
+  /** Discard Claude's changes: every file put back as it was when the conversation started (no per-file discard: Bart, 2026-12-21). */
+  discard: () => Promise<string | undefined>;
   /** A discard is in progress. */
   discarding: boolean;
   /** The selection the user left out of the next message (its key): a new selection comes back in. */
@@ -972,32 +972,26 @@ export const useAgent = create<AgentState>((set, get) => ({
     void clearChanges();
   },
 
-  discard: async (files) => {
+  discard: async () => {
     const { baseline, running } = get();
     const dir = useExplorer.getState().snapshot?.rootDir;
     if (!baseline || running || !dir || get().discarding) return "Not now";
     set({ discarding: true });
     try {
-      // a per-file discard: the open working tree read again with Claude's remaining changes on it
-      const { snapshot: open, snapshotName } = useExplorer.getState();
-      const again = files && snapshotName && open && !open.commit && (!open.diff || open.diff.session) ? snapshotName : undefined;
-      const res = await fetch("/api/agent/discard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: dir, baseline: baseline.id, ...(files ? { files } : {}), ...(again ? { snapshot: again } : {}) }) });
-      const data = (await res.json().catch(() => ({}))) as { restored?: string[]; error?: string; refresh?: { file: string; diff: NonNullable<Extract<AgentEvent, { type: "refresh" }>["diff"]> } };
+      const res = await fetch("/api/agent/discard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: dir, baseline: baseline.id }) });
+      const data = (await res.json().catch(() => ({}))) as { restored?: string[]; error?: string };
       if (!res.ok || !data.restored) throw new Error(data.error ?? `Discard failed (${res.status})`);
       const n = data.restored.length;
       const time = new Date(baseline.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      const back = new Set(data.restored);
       set((s) => ({
-        changed: files ? s.changed.filter((f) => !back.has(f) && !files.includes(f)) : [],
-        reviewed: files ? s.reviewed.filter((f) => !files.includes(f)) : [],
+        changed: [],
+        reviewed: [],
         items: [...s.items, { kind: "note", text: n ? `Discarded Claude's changes: ${n} ${n === 1 ? "file put back as it was" : "files put back as they were"} at ${time}.` : "Nothing to discard: the files are as they were." }],
       }));
-      // the files changed on disk: the project read again. After a per-file discard the server did it,
-      // with the other files still Claude's changes; after discarding everything, quietly, with none
-      if (data.refresh) await followRefresh({ type: "refresh", file: data.refresh.file, files: [], typed: true, ms: 0, nodeCount: 0, diff: data.refresh.diff });
-      else void read(dir, {}, true);
+      // the files changed on disk: the project read again, quietly, with none of Claude's changes left
+      void read(dir, {}, true);
     } catch (e) {
-      if (!files) set((s) => reduceAgent(s, { type: "error", message: (e as Error).message }));
+      set((s) => reduceAgent(s, { type: "error", message: (e as Error).message }));
       return (e as Error).message;
     } finally {
       set({ discarding: false });

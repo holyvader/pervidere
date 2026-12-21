@@ -94,3 +94,8 @@ export function lensModes(reason: string | undefined) {
     { value: "changed", label: "Changed lines", ...(reason ? { disabled: true, title: reason } : { title: "Only the lines your changes touch" }) },
   ];
 }
+
+/** The first `n` of a list and the rest (T3: "Not measured: a, b, c, d, e +N more", the rest in a tooltip). */
+export function topAndRest<T>(list: readonly T[], n = 5): { top: T[]; rest: T[] } {
+  return { top: list.slice(0, n), rest: list.slice(n) };
+}

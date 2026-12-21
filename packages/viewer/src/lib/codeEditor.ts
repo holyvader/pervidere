@@ -597,7 +597,7 @@ export function elementAtLine(s: Snapshot, file: string, line: number): string |
 export const checkerAnswers = (s: Snapshot) => sourceOf(s).sha === "worktree";
 
 /** Without the checker: the name as the snapshot resolved it in that file (imports, what it uses, its own declarations). */
-function linkedNode(s: Snapshot, index: GraphIndex, file: string, name: string): GraphNode | undefined {
+export function linkedNode(s: Snapshot, index: GraphIndex, file: string, name: string): GraphNode | undefined {
   const fileNode = fileNodeOf(s, file);
   if (!fileNode) return undefined;
   const id = codeLinks(s, index, fileNode).get(name);

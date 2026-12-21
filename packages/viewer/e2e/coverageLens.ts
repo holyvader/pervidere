@@ -287,7 +287,16 @@ try {
   await tab.waitFor({ timeout: 5000 });
   const tabText = await tab.innerText();
   check(tabText.includes("Badge.tsx") && tabText.includes("price.ts") && tabText.includes("fees.ts"), "Coverage tab: the measured files are listed");
-  check(/Not measured in this run: .*main\.tsx/.test(tabText), "Coverage tab: main.tsx is not measured (no test loaded it)");
+  check(/Not measured in this run \(\d+, no test loaded them\): .*main\.tsx/.test(tabText), "Coverage tab: main.tsx is not measured (no test loaded it)");
+  // T3: the not-measured line names five files at most (the rest behind "+N more"), right-click: Copy list
+  const notMeasured = tab.locator("[data-act=cov-notmeasured]");
+  const named = ((await notMeasured.innerText()).split("): ")[1] ?? "").replace(/\s*\+\d+ more$/, "").split(", ").filter(Boolean);
+  check(named.length >= 1 && named.length <= 5, `T3 the not-measured line names at most 5 files (${named.join(", ")})`);
+  await notMeasured.locator(".rae-covtab__more").hover().catch(() => {});
+  await page.waitForTimeout(700);
+  await shot("t3-not-measured");
+  await notMeasured.click({ button: "right", position: { x: 8, y: 6 } });
+  check(has(await labelsOr(), "Copy list", "Copy paths"), "T3 the not-measured line's menu: Copy list, Copy paths");
   const firstRow = tab.locator("tbody tr").first();
   await firstRow.click({ button: "right" });
   check(has(await menuLabels(), "Copy"), "a Coverage table row's menu");

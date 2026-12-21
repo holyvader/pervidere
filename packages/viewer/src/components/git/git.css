@@ -104,7 +104,11 @@
 .rae-scm__row-wrap { position: relative; }
 .rae-scm__row { padding-left: 28px; padding-right: 8px; }
 .rae-scm__row[data-gone] { cursor: default; }
-.rae-scm__dir { color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+/* the file's name stays whole (AC2): its folder gives way first, cut in the middle (FolderLabel), down to nothing;
+   only a name wider than the whole row is cut then (the tooltip has the full path). The counts and letter always show. */
+.rae-scm__row > .rae-tree__name { flex: 0 1 auto; }
+.rae-scm__dir { display: flex; color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); white-space: nowrap; overflow: hidden; min-width: 0; flex: 1 100000 auto; }
+.rae-scm__row > .rae-scm__counts, .rae-scm__row > .rae-scm__letter { flex: none; }
 .rae-scm__counts { margin-left: auto; display: inline-flex; gap: 4px; font: calc(10px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); white-space: nowrap; flex-shrink: 0; }
 .rae-scm__add { color: var(--chakra-colors-diff-added-fg); }
 .rae-scm__del { color: var(--chakra-colors-diff-removed-fg); }

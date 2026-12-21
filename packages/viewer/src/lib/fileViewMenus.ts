@@ -58,3 +58,16 @@ export function panelMenuEntries(o: { id: PanelId; panels: Record<PanelId, boole
     { type: "item", value: "reset-width", label: "Reset the Panel Width", onSelect: o.onResetWidth },
   ];
 }
+
+/**
+ * The Live preview's address bar row, right-clicked on its empty space (L2: the panel's own strip is
+ * gone, so its menu lives here): the page's moves, then the panel's menu (`panel`, panelMenuEntries).
+ */
+export function previewBarEntries(o: { connected: boolean; go: (by: -1 | 1) => void; reload: () => void; panel: MenuEntry[] }): MenuEntry[] {
+  return [
+    { type: "item", value: "back", label: "Back", disabled: !o.connected, onSelect: () => o.go(-1) },
+    { type: "item", value: "forward", label: "Forward", disabled: !o.connected, onSelect: () => o.go(1) },
+    { type: "item", value: "reload", label: "Reload", disabled: !o.connected, onSelect: o.reload },
+    ...(o.panel.length ? [{ type: "separator" as const }, ...o.panel] : []),
+  ];
+}

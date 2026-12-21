@@ -44,6 +44,7 @@ import {
   useCodeEditor,
 } from "../../lib/codeEditor.ts";
 import { changeOf, isComparison, sourceOf } from "../../lib/diff.ts";
+import { currentFileGroup } from "../menus/diffTabMenu.tsx";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
 import { isMarkdownFile, isRasterImage, isSvgFile, opensInCode } from "../../lib/codeFiles.ts";
@@ -380,10 +381,12 @@ function caretName(): string {
 /** A tab's right-click menu (VS Code's): close tabs, pin, split, then Copy ▸ / Show in ▸ / Reveal in Finder. */
 function tabMenuEntries(snapshot: Snapshot, file: string, tabs: string[], split: boolean): MenuEntry[] {
   const at = tabs.indexOf(file);
-  const { closed, pinned, dirty } = useCodeEditor.getState();
+  const { closed, pinned, dirty, diff } = useCodeEditor.getState();
   const isPinned = pinned.includes(file);
   // VS Code's tab menu: closing, then pinning and groups, then copy and reveal
   return menuGroups(
+    // a diff tab (from Changes): back to the file's current code (AC3)
+    currentFileGroup(file, !!diff[file] && !isComparison(snapshot)),
     [
       { type: "item", value: "close", label: "Close", onSelect: () => closeTab(file) },
       { type: "item", value: "others", label: "Close others", disabled: tabs.length < 2, onSelect: () => closeOtherTabs(file) },
@@ -533,8 +536,10 @@ function DiffTools({ snapshot, file }: { snapshot: Snapshot; file: string }) {
   };
   return (
     <span className="rae-codev__diff">
-      <button type="button" className="rae-codev__diff-toggle" data-on={on || undefined} aria-pressed={on} title={on ? "Show the file without the diff" : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => setTabDiff(file, !on)}>
-        <IconCodeDiff size={12} aria-hidden /> {on ? `Diff vs ${ref ?? "HEAD"}` : "Show diff"}
+      {/* while the diff is on, the button leads back to the file's current code (AC3; Esc in the code too) */}
+      {on && <span className="rae-codev__diff-count">Diff vs {ref ?? "HEAD"}</span>}
+      <button type="button" className="rae-codev__diff-toggle" data-on={on || undefined} title={on ? "Leave the diff: the file's current code (Esc)" : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => setTabDiff(file, !on)}>
+        <IconCodeDiff size={12} aria-hidden /> {on ? "Show file" : "Show diff"}
       </button>
       {on && changes && (
         <>

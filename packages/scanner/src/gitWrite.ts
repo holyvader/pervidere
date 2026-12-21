@@ -1,11 +1,11 @@
 import { lstatSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import type { GitSwitchCheck } from "@rae/schema";
 import { branchNameProblem } from "@rae/schema/plugins";
 import { git, isBranchName, readOnlyGit, repoOf } from "./git.ts";
 import { type Answer, err, isAnswer, operationIn, repoFor } from "./gitBranch.ts";
 import { withRepoLock } from "./repoLock.ts";
-import { finishingIn, isThreadBranch, NOHOOKS, type ThreadsCtx } from "./threads.ts";
+import { finishingIn, isThreadBranch, NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";
 
 /*
  * The Git panel's only writes (spec F11, review A21–A23, design §3): a new branch at a commit
@@ -22,6 +22,10 @@ import { finishingIn, isThreadBranch, NOHOOKS, type ThreadsCtx } from "./threads
  * uncommitted changes it is refused unless the person chose "Stash and check out" (`stash: true`):
  * then `git stash push` (tracked files, nothing is ever discarded) runs right before the switch, and is
  * popped back if the switch fails.
+ *
+ * `POST /init` (owner feedback OF2, the menu bar's Git → Initialize Git Repository and the "no
+ * repository" empty states): `git init` in a project folder the app has read that isn't in any
+ * repository yet; the default branch is git's own (`init.defaultBranch`).
  */
 
 export interface GitWriteCtx extends ThreadsCtx {
@@ -29,7 +33,7 @@ export interface GitWriteCtx extends ThreadsCtx {
   scanning?: () => boolean;
 }
 
-export const GIT_WRITE_ROUTES = new Set(["/switch-check", "/branch-at", "/switch"]);
+export const GIT_WRITE_ROUTES = new Set(["/switch-check", "/branch-at", "/switch", "/init"]);
 export const GIT_WRITE_BODY_MAX = 4 * 1024;
 const SHA = /^[0-9a-f]{40,64}$/;
 const SHOWN = 200;
@@ -275,7 +279,46 @@ async function switchTo(ctx: GitWriteCtx, path: unknown, branch: string, stash: 
 }
 
 /**
- * /api/git/switch-check (GET), /branch-at and /switch (POST JSON, the server caps the body at
+ * POST /api/git/init {path}: a new repository in the project folder (`git init`, git's default
+ * branch). Only an absolute path to a folder (not a symbolic link) that is a project the app has
+ * read, never a thread's or parallel step's copy, never while Claude works there, a scan runs or a
+ * thread is being finished, and never where a `.git` entry exists or the folder is already inside
+ * a repository. Checked and run under the folder's repository lock.
+ */
+export async function gitInit(ctx: GitWriteCtx, path: unknown): Promise<Answer> {
+  if (typeof path !== "string" || !path || !isAbsolute(path) || path.includes("\0")) return err(400, "invalid", "An absolute path is required");
+  const given = resolve(path);
+  let kind: "dir" | "link" | "other";
+  try {
+    const st = lstatSync(given);
+    kind = st.isSymbolicLink() ? "link" : st.isDirectory() ? "dir" : "other";
+  } catch {
+    return err(400, "invalid", `Not a folder: ${path}`);
+  }
+  if (kind === "link") return err(400, "invalid", "The project folder is a symbolic link: open the folder it points to instead.");
+  if (kind !== "dir") return err(400, "invalid", `Not a folder: ${path}`);
+  const root = real(given);
+  if (resolveThread(ctx, root) || resolveLaneTree(ctx, root)) return err(400, "thread", "A Claude thread's copy is always in git.");
+  if (ctx.knownRoot && !ctx.knownRoot(root)) return err(400, "invalid", `Not a project the app has read: ${path}`);
+  return withRepoLock(root, async () => {
+    if (ctx.workingIn?.(root)) return err(409, "busy", "Claude is working in this project: try again when it's done.");
+    if (ctx.scanning?.()) return err(409, "busy", "A read is running: try again in a moment.");
+    if (finishingIn(root)) return err(409, "busy", "A Claude thread is being finished here: try again in a moment.");
+    if (onDisk(join(root, ".git"))) return err(409, "exists", "This folder already has a .git entry.");
+    const top = (await git(root, ["rev-parse", "--show-toplevel"]).catch(() => "")).trim();
+    if (top) return err(409, "exists", `This folder is already in a git repository (${top}).`);
+    try {
+      await git(root, [...NOHOOKS, "init", "--quiet"]);
+    } catch (e) {
+      return err(400, "invalid", `Couldn't initialize the repository: ${String((e as Error).message ?? e).trim().slice(0, 200)}`);
+    }
+    const branch = await current(root);
+    return { status: 200, body: { root, branch } };
+  });
+}
+
+/**
+ * /api/git/switch-check (GET), /branch-at, /switch and /init (POST JSON, the server caps the body at
  * GIT_WRITE_BODY_MAX): what both servers answer; null for another route.
  */
 export async function gitWriteRequest(sub: string, method: string | undefined, contentType: string, body: unknown, sp: URLSearchParams, ctx: GitWriteCtx): Promise<Answer | null> {
@@ -294,5 +337,6 @@ export async function gitWriteRequest(sub: string, method: string | undefined, c
   if (!contentType.startsWith("application/json")) return err(415, "invalid", "Content-Type must be application/json");
   const b = body as Record<string, unknown> | undefined;
   if (!b || typeof b !== "object" || Array.isArray(b)) return err(400, "invalid", "Invalid JSON body");
+  if (sub === "/init") return gitInit(ctx, b.path);
   return sub === "/branch-at" ? gitBranchAt(ctx, b.path, b.name, b.sha, b.switch) : gitSwitch(ctx, b.path, b.branch, b.stash);
 }

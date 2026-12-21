@@ -40,7 +40,7 @@ export function askAboutCommit(c: GitBlameCommit, file: string, line: number, re
 export function lineNumberMenu(p: { file: string; line: number; writable: boolean; at: { x: number; y: number } }): MenuEntry[] {
   const git = p.writable && blameApplies();
   return groups(
-    git ? [item("blame-line", `Show commit for line ${p.line}`, () => void showCommitForLine(p.file, p.line, p.at), { icon: <IconCommit size={I} /> })] : [],
+    git ? [item("blame-line", `Show commit for line ${p.line}`, later(() => void showCommitForLine(p.file, p.line, p.at)), { icon: <IconCommit size={I} /> })] : [],
     git ? [annotateEntry(p.file)] : [],
     [
       copyMenu([

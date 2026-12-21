@@ -490,7 +490,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
         { type: "item", value: "calls", label: "Show call hierarchy", icon: <IconCallHierarchy size={14} />, hint: keyHint("callHierarchy"), disabled: !el || el.kind === "type", onSelect: () => void showCallHierarchy(pos.file, pos.line) },
         ...historyEntries(file),
         // git blame (GT2): also here, so the keyboard (⇧F10) reaches it
-        ...(writable && blameApplies() ? [{ type: "item" as const, value: "blame-line", label: `Show commit for line ${pos.line}`, onSelect: () => void showCommitForLine(file, pos.line, menu?.at ?? { x: 200, y: 200 }) }, annotateEntry(file)] : []),
+        ...(writable && blameApplies() ? [{ type: "item" as const, value: "blame-line", label: `Show commit for line ${pos.line}`, onSelect: ((at) => () => void setTimeout(() => void showCommitForLine(file, pos.line, at), 0))(menu?.at ?? { x: 200, y: 200 }) }, annotateEntry(file)] : []),
       ],
       [
         { type: "item", value: "rename", label: "Rename…", hint: keyHint("rename"), disabled: !pos.name || !editable, onSelect: () => startRename(pos, pos.name!) },

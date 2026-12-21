@@ -76,7 +76,7 @@ export async function commitAtLine(file: string, line: number): Promise<GitBlame
 export function openCommitPopover(file: string, line: number, sha: string, at: { x: number; y: number }) {
   const root = rootNow();
   if (!root) return;
-  set({ popover: { root, file, line, sha, at } });
+  set({ popover: { root, file, line, sha, at, openedAt: Date.now() } });
   if (!/^0+$/.test(sha)) {
     void loadCommitDetails(root, sha);
     void loadOrigin(root, sha);

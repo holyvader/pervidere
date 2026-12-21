@@ -1,4 +1,5 @@
-import { type ChangeDesc, Compartment, type Extension, Facet, MapMode, StateEffect, StateField, type Text } from "@codemirror/state";
+import { Compartment, type Extension, Facet, StateEffect, StateField, type Text } from "@codemirror/state";
+import { Chunk } from "@codemirror/merge";
 import { EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
 import type { GitBlame, GitBlameCommit } from "@rae/schema";
 import { ageSteps, blameLabel, blameOn, blameOf, blameTooltip, useBlame } from "./blameCore.ts";
@@ -20,14 +21,14 @@ function lazyMenu(e: MouseEvent, build: (m: typeof import("../components/blame/b
  * commit the short author and the relative date on its first line, every line a strip in its age's
  * colour (theme keys blameAgeNew / Mid / Old, Git log group), hover = sha, author, date and message.
  * A click opens the commit popover, a right-click its menu. Lines move with the edits (typed lines
- * read as not committed yet) until the blame is read again after a save. Shown only while the file
+ * and changed lines read as not committed yet: a diff against the blame's text) until the blame is read again after a save. Shown only while the file
  * is annotated (a compartment: no width otherwise). Also here: the line numbers' right-click menu.
  */
 
 interface Shown {
   commits: GitBlameCommit[];
   steps: number[];
-  /** A commit index per line (0-based by line); -1 = typed since the blame (not committed yet). */
+  /** A commit index per line (0-based by line); -1 = typed since the blame (not committed yet); -2 = no line in the blame (the empty one after the last newline). */
   lines: number[];
   now: number;
 }
@@ -35,33 +36,48 @@ interface Shown {
 const fileOf = Facet.define<string, string>({ combine: (v) => v[0] ?? "" });
 export const setBlame = StateEffect.define<Shown | null>();
 
+/** The lines a chunk covers in one document (none when it covers no text there). */
+const chunkLines = (doc: Text, from: number, to: number): [number, number] | undefined => (to <= from ? undefined : [doc.lineAt(from).number, doc.lineAt(Math.min(to - 1, doc.length)).number]);
+
 /**
- * The lines' commits after an edit: each old line goes where its start went (an insertion at a line's
- * start keeps it below the new text); lines the edit made are -1, deleted ones go.
+ * The lines' commits now, from the blame's text (`base`, its commit per line) and the changes since
+ * (merge chunks of base → doc): lines outside every chunk keep their commit, lines in one (typed,
+ * changed, split) are -1, not committed yet.
  */
-export function mapBlameLines(lines: readonly number[], changes: ChangeDesc, oldDoc: Text, newDoc: Text): number[] {
-  const out = new Array<number>(newDoc.lines).fill(-1);
-  const n = Math.min(lines.length, oldDoc.lines);
-  for (let i = 0; i < n; i++) {
-    const from = oldDoc.line(i + 1).from;
-    const to = changes.mapPos(from, 1, MapMode.TrackDel);
-    if (to === null) continue;
-    const nl = newDoc.lineAt(to);
-    const at = nl.number - 1;
-    // two old lines on one new line: a line deleted from its start leaves the next one's text there
-    // (both land on the line's start: the later wins); a joined line keeps the first's
-    if (out[at] === -1 || to === nl.from) out[at] = lines[i]!;
+export function linesFromChunks(baseLines: readonly number[], base: Text, doc: Text, chunks: readonly Chunk[]): number[] {
+  const out = new Array<number>(doc.lines).fill(-1);
+  let a = 1;
+  let b = 1;
+  const copyUntil = (bEnd: number) => {
+    for (; b < bEnd; a++, b++) out[b - 1] = baseLines[a - 1] ?? -1;
+  };
+  for (const c of chunks) {
+    const lb = chunkLines(doc, c.fromB, c.toB);
+    const la = chunkLines(base, c.fromA, c.toA);
+    copyUntil(lb ? lb[0] : doc.lineAt(c.fromB).number);
+    if (lb) b = lb[1] + 1;
+    if (la) a = la[1] + 1;
   }
-  // a line whose text changed in place keeps its commit until the next blame (as IntelliJ's)
+  copyUntil(doc.lines + 1);
   return out;
 }
 
-export const blameField = StateField.define<Shown | null>({
+interface Field extends Shown {
+  /** The text the blame's lines are of, and its commit per line. */
+  base: Text;
+  baseLines: number[];
+  chunks: readonly Chunk[];
+}
+
+export const blameField = StateField.define<Field | null>({
   create: () => null,
   update(v, tr) {
     let next = v;
-    if (next && tr.docChanged) next = { ...next, lines: mapBlameLines(next.lines, tr.changes, tr.startState.doc, tr.state.doc) };
-    for (const e of tr.effects) if (e.is(setBlame)) next = e.value;
+    if (next && tr.docChanged) {
+      const chunks = Chunk.updateB(next.chunks, next.base, tr.state.doc, tr.changes);
+      next = { ...next, chunks, lines: linesFromChunks(next.baseLines, next.base, tr.state.doc, chunks) };
+    }
+    for (const e of tr.effects) if (e.is(setBlame)) next = e.value ? { ...e.value, base: tr.state.doc, baseLines: e.value.lines, chunks: [] } : null;
     return next;
   },
 });
@@ -122,6 +138,7 @@ const blameGutterExt = gutter({
     if (!s) return null;
     const n = view.state.doc.lineAt(line.from).number;
     const idx = lineCommit(s, n);
+    if (idx === -2) return null;
     return markerFor(s, idx, n === 1 || lineCommit(s, n - 1) !== idx);
   },
   lineMarkerChange: (u) => u.docChanged || u.transactions.some((t) => t.effects.some((e) => e.is(setBlame))),
@@ -166,6 +183,7 @@ function blockAt(view: EditorView, from: number): { line: number; sha: string; c
   if (!s) return undefined;
   const line = view.state.doc.lineAt(from).number;
   const idx = lineCommit(s, line);
+  if (idx === -2) return undefined;
   const commit = idx < 0 ? undefined : s.commits[idx];
   return { line, sha: commit?.sha ?? "0".repeat(40), commit };
 }
@@ -202,7 +220,7 @@ const sync = ViewPlugin.fromClass(
         const effects: StateEffect<unknown>[] = [];
         if (blame) {
           const doc = this.view.state.doc;
-          const lines = Array.from({ length: doc.lines }, (_, i) => blame.lines[i] ?? -1);
+          const lines = Array.from({ length: doc.lines }, (_, i) => blame.lines[i] ?? (i === doc.lines - 1 && !doc.line(i + 1).length ? -2 : -1));
           effects.push(setBlame.of({ commits: blame.commits, steps: ageSteps(blame.commits), lines, now: Date.now() }));
           if (!wasShown) effects.push(shownConf.reconfigure(blameGutterExt));
         } else {
@@ -243,7 +261,7 @@ const blameTheme = EditorView.baseTheme({
   ".cm-raeBlame": {
     "--age": "transparent",
     boxSizing: "border-box",
-    width: "calc(190px * var(--rae-text-scale, 1))",
+    width: "calc(160px * var(--rae-text-scale, 1))",
     height: "100%",
     display: "flex",
     alignItems: "center",

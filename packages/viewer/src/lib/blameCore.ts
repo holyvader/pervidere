@@ -99,6 +99,8 @@ export interface BlamePopoverState {
   line: number;
   sha: string;
   at: { x: number; y: number };
+  /** When it opened: a focus moved back by the menu that opened it doesn't close it at once. */
+  openedAt: number;
 }
 
 interface BlameState {

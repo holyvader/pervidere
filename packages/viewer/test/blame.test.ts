@@ -3,7 +3,8 @@ import { ChangeSet, Text } from "@codemirror/state";
 import type { MenuEntry } from "@rae/design-system";
 import type { GitBlameCommit, GitRequest, Snapshot } from "@rae/schema";
 import { AGE_STEPS, ageSteps, blameApplies, blameBlocks, blameLabel, blameTooltip, relativeDate, shortAuthor, toggleBlame, useBlame } from "../src/lib/blame.ts";
-import { mapBlameLines } from "../src/lib/blameGutter.ts";
+import { linesFromChunks } from "../src/lib/blameGutter.ts";
+import { Chunk } from "@codemirror/merge";
 import { annotateEntry, blockMenu, lineNumberMenu, popoverMenu } from "../src/components/blame/blameMenus.tsx";
 import { MENU_ACTIONS } from "../src/lib/appMenu.ts";
 import { useExplorer } from "../src/store.ts";
@@ -57,24 +58,30 @@ describe("pure parts", () => {
     expect(blameTooltip(undefined)).toMatch(/Not committed yet/);
   });
 
-  test("lines follow the edits: inserted lines are not committed, deleted ones go, an insert at a line's start keeps it below", () => {
-    const doc = Text.of(["one", "two", "three", "four"]);
+  test("lines follow the edits (a diff against the blame's text): typed, changed and split lines are not committed, the rest keep theirs", () => {
+    const base = Text.of(["one", "two", "three", "four"]);
     const lines = [0, 1, 2, 3];
+    const after = (edit: { from: number; to?: number; insert?: string }) => {
+      const cs = ChangeSet.of(edit, base.length);
+      const doc = cs.apply(base);
+      return linesFromChunks(lines, base, doc, Chunk.updateB([], base, doc, cs));
+    };
     // a new line between two and three
-    const ins = ChangeSet.of({ from: doc.line(3).from, insert: "new\n" }, doc.length);
-    expect(mapBlameLines(lines, ins, doc, ins.apply(doc))).toEqual([0, 1, -1, 2, 3]);
+    expect(after({ from: base.line(3).from, insert: "new\n" })).toEqual([0, 1, -1, 2, 3]);
     // line two deleted
-    const del = ChangeSet.of({ from: doc.line(2).from, to: doc.line(3).from }, doc.length);
-    expect(mapBlameLines(lines, del, doc, del.apply(doc))).toEqual([0, 2, 3]);
-    // typing inside a line keeps its commit
-    const typed = ChangeSet.of({ from: doc.line(4).from + 2, insert: "x" }, doc.length);
-    expect(mapBlameLines(lines, typed, doc, typed.apply(doc))).toEqual([0, 1, 2, 3]);
-    // two lines joined (the newline between them deleted): the first's commit
-    const join = ChangeSet.of({ from: doc.line(2).to, to: doc.line(3).from }, doc.length);
-    expect(mapBlameLines(lines, join, doc, join.apply(doc))).toEqual([0, 1, 3]);
-    // Enter at the end of the last line: a new uncommitted line
-    const enter = ChangeSet.of({ from: doc.length, insert: "\n" }, doc.length);
-    expect(mapBlameLines(lines, enter, doc, enter.apply(doc))).toEqual([0, 1, 2, 3, -1]);
+    expect(after({ from: base.line(2).from, to: base.line(3).from })).toEqual([0, 2, 3]);
+    // a changed line
+    expect(after({ from: base.line(4).from + 2, insert: "x" })).toEqual([0, 1, 2, -1]);
+    // "// draft" + Enter typed at the start of line one: the new line is the draft, "one" keeps its commit
+    expect(after({ from: 0, insert: "// draft\n" })).toEqual([-1, 0, 1, 2, 3]);
+    // two lines joined
+    expect(after({ from: base.line(2).to, to: base.line(3).from })).toEqual([0, -1, 3]);
+    // a new line at the end of a file ending in a newline (its empty last line has no blame: -2)
+    const nl = Text.of(["one", "two", "", ""]);
+    const cs = ChangeSet.of({ from: nl.line(4).from, insert: "five\n" }, nl.length);
+    expect(linesFromChunks([0, 1, 2, -2], nl, cs.apply(nl), Chunk.updateB([], nl, cs.apply(nl), cs))).toEqual([0, 1, 2, -1, -2]);
+    // no change
+    expect(linesFromChunks(lines, base, base, [])).toEqual(lines);
   });
 });
 

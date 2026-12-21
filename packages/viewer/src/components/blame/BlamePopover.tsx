@@ -47,7 +47,7 @@ function BlamePopover() {
   }, [origin, pop.root, pop.sha, uncommitted]);
 
   return (
-    <Popover open onOpenChange={(o) => !o && closeCommitPopover()} at={pop.at} placement="bottom-start" label={uncommitted ? "Not committed yet" : `Commit ${pop.sha.slice(0, 8)}`} width="440px">
+    <Popover open onOpenChange={(o) => !o && Date.now() - pop.openedAt > 400 && closeCommitPopover()} at={pop.at} placement="bottom-start" label={uncommitted ? "Not committed yet" : `Commit ${pop.sha.slice(0, 8)}`} width="440px">
       <div className="rae-blame-pop" data-blame-popover={pop.sha} data-menu="" tabIndex={-1} onContextMenu={menu}>
         {uncommitted ? (
           <>

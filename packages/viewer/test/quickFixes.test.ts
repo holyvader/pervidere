@@ -8,7 +8,6 @@ import { topAndRest } from "../src/lib/coverageView.ts";
 import { notMeasuredMenu } from "../src/components/coverage/coverageMenus.tsx";
 import { panelMenuEntries, previewBarEntries } from "../src/lib/fileViewMenus.ts";
 import { clampWidth, sashKeyWidth, treeSashMenu } from "../src/lib/sash.ts";
-import { sidebarTabsMenu } from "../src/components/menus/sidebarTabsMenu.tsx";
 import { currentFileGroup } from "../src/components/menus/diffTabMenu.tsx";
 
 /* Bart's feedback of 2026-12-21, PR 1 (quick fixes): the rules behind each fix, and the new menus. */
@@ -126,18 +125,3 @@ describe("CM2: the Code dialog's tree sash", () => {
   });
 });
 
-describe("R4: the sidebar's tabs fold it whichever is shown", () => {
-  test("Details shown", () => {
-    expect(labels(sidebarTabsMenu(false, { pick: () => {}, minimize: () => {} }))).toEqual(["Details ✓", "Claude", "|", "Minimize the sidebar"]);
-  });
-  test("Claude shown: the same fold, and Close Claude", () => {
-    const picked: boolean[] = [];
-    let folded = 0;
-    const es = sidebarTabsMenu(true, { pick: (c) => picked.push(c), minimize: () => folded++ });
-    expect(labels(es)).toEqual(["Details", "Claude ✓", "|", "Minimize the sidebar", "Close Claude"]);
-    item(es, "minimize")?.onSelect?.();
-    item(es, "close")?.onSelect?.();
-    expect(folded).toBe(1);
-    expect(picked).toEqual([false]);
-  });
-});

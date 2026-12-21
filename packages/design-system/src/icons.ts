@@ -93,6 +93,8 @@ export {
   Code as IconCode,
   Lock as IconLock,
   Columns2 as IconSplit,
+  Rows2 as IconSplitStack,
+  Info as IconDetails,
   Rows3 as IconInline,
   Rows3 as IconParallel,
   GitBranch as IconBranch,

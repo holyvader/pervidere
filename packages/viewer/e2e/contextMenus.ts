@@ -281,7 +281,7 @@ await page.evaluate(() => {
 await expectMenu("code dialog: the tree's sash", page.getByRole("separator", { name: "Resize the project tree" }), ["Reset width", "Hide the project tree"], { inDialog: true });
 await page.evaluate(() => (window as any).__rae.getState().showCode(undefined));
 await page.evaluate(() => (window as any).__rae.getState().setDetailsOpen(true));
-await expectMenu("sidebar: Details · Claude tabs", page.locator(".rae-sidetabs").first(), ["Details", "Claude", "Minimize the sidebar"]);
+await expectMenu("sidebar: Details · Claude tabs", page.locator('.rae-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first(), ["Details", "Claude", "Minimize the sidebar"]);
 
 // the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown
 await page.keyboard.press("Escape");

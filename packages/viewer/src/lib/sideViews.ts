@@ -1,5 +1,12 @@
 import { openSearch } from "./codeEditor.ts";
 import { isSpaceView, type TreeView, useExplorer } from "../store.ts";
+import { revealView, whereIs } from "./viewContainers.ts";
+
+/** A side view moved to the right sidebar or the bottom panel (R5): shown there instead. */
+const movedAway = (v: TreeView) => {
+  const c = whereIs(v);
+  return !!c && c !== "left";
+};
 
 /* The side panel's views (the activity bar, ⌘⇧E / ⌘⇧F / ⌃⇧G): picking one, and the Search view's field. */
 
@@ -13,6 +20,11 @@ export function pickSideView(v: TreeView, workspace = false) {
     return restoreMainFocus();
   }
   if (s.pluginSpace) s.leavePluginSpace(false);
+  if (movedAway(v)) {
+    revealView(v);
+    if (v === "search") focusSideSearch();
+    return;
+  }
   if (v === s.treeView && s.treeOpen) return s.setTreeOpen(false);
   s.setTreeView(v);
   if (v === "search") focusSideSearch();
@@ -20,7 +32,8 @@ export function pickSideView(v: TreeView, workspace = false) {
 
 /** Shows a side view without folding (the keys: VS Code's ⌘⇧E / ⌘⇧F / ⌃⇧G focus theirs); Search with `query`. */
 export function showSideView(v: TreeView, query?: string) {
-  useExplorer.getState().setTreeView(v);
+  if (movedAway(v)) revealView(v);
+  else useExplorer.getState().setTreeView(v);
   if (v === "search") focusSideSearch(query);
 }
 

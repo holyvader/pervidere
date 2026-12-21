@@ -1,9 +1,9 @@
-import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, Panel, PanelBar, Select, Spinner, TagChip, Text, Textarea, textPx } from "@rae/design-system";
+import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, Textarea, textPx } from "@rae/design-system";
 import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@rae/design-system/icons";
 import type { AgentMode } from "@rae/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
-import { type AgentItem, fromRecord, type Lane, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, useAgent } from "../../lib/agent.ts";
+import { type AgentItem, fromRecord, type Lane, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, agentHooks, useAgent } from "../../lib/agent.ts";
 import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
 import { CheckpointCard } from "./CheckpointCard.tsx";
@@ -11,7 +11,9 @@ import { followEnd, totalCost } from "../../lib/followClaude.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { isComparison } from "../../lib/diff.ts";
 import { reveal } from "../../lib/reveal.ts";
-import { SIDEBAR_WIDTH, useExplorer } from "../../store.ts";
+import { useExplorer } from "../../store.ts";
+import { ViewBody } from "../containers/viewHost.tsx";
+import { useFold } from "../containers/viewHostContext.ts";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { ChangesReview } from "./ChangesReview.tsx";
 import { AgentPicker, Announcer, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
@@ -34,7 +36,7 @@ import { LimitsRing } from "./LimitsRing.tsx";
 import { SlashSkills } from "./SlashSkills.tsx";
 import { applySkill, matchSkills, slashQuery } from "../../lib/slashSkills.ts";
 import { useLibrary } from "../../lib/agentLibrary.ts";
-import { ActivityRow, ClaudeStrip, QueueList, TurnEnd } from "./ConversationParts.tsx";
+import { ActivityRow, QueueList, TurnEnd } from "./ConversationParts.tsx";
 import { AttachButton, ComposerFiles, FileDropZone, FilePreviewHost, SentFiles } from "./Attachments.tsx";
 import { filesOf } from "../../lib/agentFiles.ts";
 
@@ -59,14 +61,8 @@ function PathText({ path, linkOf }: { path: string; linkOf?: LinkOf }) {
 
 /** Rendered in the secondary sidebar's place while Claude's tab is picked (App.tsx), at its width. */
 export function AgentPanel() {
-  const width = useExplorer((s) => s.sidebarWidth);
-  const setWidth = useExplorer((s) => s.setSidebarWidth);
-  // folds to a strip as Details does (one state for the secondary sidebar: ⌘⌥B, the bar's Minimize)
-  const unfolded = useExplorer((s) => s.detailsOpen);
   return (
-    <Panel
-      resize={{ width, onWidthChange: setWidth, defaultWidth: SIDEBAR_WIDTH }}
-      collapse={{ collapsed: !unfolded, strip: <ClaudeStrip /> }}
+    <ViewBody
       as="aside"
       aria-label="Claude"
       fontSize={textPx(12.5)}
@@ -77,12 +73,12 @@ export function AgentPanel() {
         // (a popover opened from the panel is portalled outside it: its Esc closes it, not the panel)
         if (e.key === "Escape" && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) {
           e.stopPropagation();
-          useAgent.getState().setOpen(false);
+          agentHooks.hide();
         }
       }}
     >
       <AgentBody />
-    </Panel>
+    </ViewBody>
   );
 }
 
@@ -98,7 +94,8 @@ function AgentBody() {
   const libraryOpen = useAgent((s) => s.libraryOpen);
   const pastCount = useAgent((s) => s.past.length);
   const cost = useAgent((s) => totalCost(s.items));
-  const { setOpen, reset, checkStatus, showHistory, showLibrary } = useAgent.getState();
+  const { reset, checkStatus, showHistory, showLibrary } = useAgent.getState();
+  const fold = useFold();
 
   let body: ReactNode;
   if (statusError) body = <Unavailable title="Couldn't reach Claude Code" text={statusError} onRetry={() => void checkStatus(true)} />;
@@ -161,8 +158,8 @@ function AgentBody() {
             showLibrary(false);
           }}
         />
-        <ActionIconButton label={`Minimize the panel (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setDetailsOpen(false)} />
-        <ActionIconButton label="Close (Esc)" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => setOpen(false)} />
+        <ActionIconButton label={`Minimize the panel (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={fold} />
+        <ActionIconButton label="Close (Esc)" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => agentHooks.hide()} />
       </PanelBar>
       {status?.claude && snapshot && <ThreadStrip />}
       {body}

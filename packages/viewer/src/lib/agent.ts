@@ -445,9 +445,21 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
 }
 
 /** ⌃⌘I and the toolbar's Claude: opens the panel (unfolding the sidebar), or closes it when it's open and unfolded. */
+/**
+ * Claude is a view that may live in any container (lib/viewContainers.ts sets these): whether it's on
+ * screen, how to put it away, and how to bring its container out when it opens.
+ */
+export const agentHooks = {
+  shown: () => useAgent.getState().open && useExplorer.getState().detailsOpen,
+  hide: () => useAgent.getState().setOpen(false),
+  unfold: () => {
+    if (!useExplorer.getState().detailsOpen) useExplorer.getState().setDetailsOpen(true);
+  },
+};
+
 export function toggleClaude() {
-  const a = useAgent.getState();
-  a.setOpen(!(a.open && useExplorer.getState().detailsOpen));
+  if (agentHooks.shown()) agentHooks.hide();
+  else useAgent.getState().setOpen(true);
 }
 
 const LIMITS_KEY = "rae.claudeLimits";
@@ -755,8 +767,8 @@ export const useAgent = create<AgentState>((set, get) => ({
 
   setOpen: (open) => {
     writeSetting(OPEN_KEY, open || undefined);
-    // the secondary sidebar folded to its strip: opening Claude unfolds it
-    if (open && !useExplorer.getState().detailsOpen) useExplorer.getState().setDetailsOpen(true);
+    // its container folded (the right sidebar's rail, the left sidebar, the panel): opening Claude brings it out
+    if (open) agentHooks.unfold();
     set({ open });
     if (open && !get().status) void get().checkStatus();
   },

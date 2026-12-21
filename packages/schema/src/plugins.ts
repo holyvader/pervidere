@@ -2,10 +2,13 @@
  * Plugins (user-level folders with a `plugin.json`): the manifest, what the servers list, and the
  * shared id rules. Read by @rae/scanner/plugins (both servers) and the viewer (lib/plugins*.ts).
  * Host API v2 adds network, secrets, side views, git and Claude threads (each behind a permission
- * or a declaration); the host-pattern and branch-name rules here are the one implementation the
+ * or a declaration); v3 lets a view name its container (`views[].container`). The host-pattern and branch-name rules here are the one implementation the
  * validator, the page and the server share.
  */
-export const PLUGIN_API_VERSION = 2;
+export const PLUGIN_API_VERSION = 3;
+/** Where a plugin view lives (v3): the left sidebar (default), the right sidebar or the bottom panel; the user can move it. */
+export type PluginViewContainer = "left" | "right" | "bottom";
+export const PLUGIN_VIEW_CONTAINERS: readonly PluginViewContainer[] = ["left", "right", "bottom"];
 export type PluginPermission = "editor:read" | "editor:write" | "network" | "secrets" | "git:read" | "git:branch" | "threads:create";
 export const PLUGIN_PERMISSIONS: readonly PluginPermission[] = ["editor:read", "editor:write", "network", "secrets", "git:read", "git:branch", "threads:create"];
 
@@ -82,6 +85,8 @@ export interface PluginViewDecl {
   toolbar?: string[];
   /** A workspace view: its rows open documents in ticket tabs that replace the main area. */
   tabs?: boolean;
+  /** API v3: the container it starts in (default "left"); not with `tabs` (a workspace stays in the activity bar). */
+  container?: PluginViewContainer;
 }
 
 export interface PluginManifest {

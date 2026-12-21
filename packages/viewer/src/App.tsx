@@ -7,14 +7,14 @@ import { Box, Button, EmptyState, Flex, Spinner, Text } from "@rae/design-system
 import { IconPlus, IconSelect } from "@rae/design-system/icons";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AgentPanel } from "./components/agent/AgentPanel.tsx";
+import { RightSidebar } from "./components/containers/RightSidebar.tsx";
+import { DropZones } from "./components/containers/dropZones.tsx";
 import { Canvas } from "./components/Canvas.tsx";
 import { ConfirmExpansion } from "./components/ConfirmExpansion.tsx";
 import { DeleteFileDialog } from "./components/DeleteFileDialog.tsx";
 import { GitWriteDialogs } from "./components/gitlog/GitWriteDialogs.tsx";
 import { FileActionDialog } from "./components/FileActionDialog.tsx";
 import { RenameRunDialog } from "./components/coverage/RenameRunDialog.tsx";
-import { DetailsPanel } from "./components/DetailsPanel.tsx";
 import { SettingsModal } from "./components/settings/SettingsModal.tsx";
 import { isFileView } from "./lib/viewModel.ts";
 import { CodeView } from "./components/views/CodeView.tsx";
@@ -77,7 +77,7 @@ import { fetchSnapshot, fetchSnapshotList, type SnapshotList } from "./lib/api.t
 import { useExplorer } from "./store.ts";
 import { ImpactModal } from "./components/ImpactModal.tsx";
 import { readSetting, writeSetting } from "./lib/settings.ts";
-import { toggleClaude, useAgent } from "./lib/agent.ts";
+import { toggleClaude } from "./lib/agent.ts";
 import "./lib/codeFollow.ts";
 import "./lib/threads.ts";
 import "./lib/aiSettings.ts";
@@ -106,7 +106,6 @@ export function App() {
   if (inPlugin && !pluginSpaceMounted) setPluginSpaceMounted(true);
   const [testsMounted, setTestsMounted] = useState(false);
   if (inTests && !testsMounted) setTestsMounted(true);
-  const agentOpen = useAgent((s) => s.open);
   // the live preview, once shown, is kept (hidden, its panel closed) while the same project is open
   const previewRoot = useExplorer((s) => s.snapshot?.rootDir);
   const previewShown = useExplorer((s) => s.panels.preview);
@@ -531,16 +530,8 @@ export function App() {
             </Box>
           )}
           </Box>
-          {/* the secondary sidebar: Details, or Claude in its place (its tabs, SidebarTabs) */}
-          {agentOpen ? (
-            <ErrorBoundary area="Claude panel" kind="panel" recovery={RECOVERY.agent}>
-              <AgentPanel />
-            </ErrorBoundary>
-          ) : pluginSpace ? null : (
-            <ErrorBoundary area="Details" kind="panel" resetKeys={[snapshot]} recovery={RECOVERY.details}>
-              <DetailsPanel />
-            </ErrorBoundary>
-          )}
+          {/* the right sidebar, a view container: Details · Claude · plugin views, tabbed or split; folded, its icon rail (R1 / R6) */}
+          <RightSidebar />
         </Flex>
         {/* the window's foot, whatever the view: scripts, then the view's information and tools */}
         <StatusBar />
@@ -559,6 +550,7 @@ export function App() {
       <EditPropsHost />
       <BaseCompareHost />
       <MenuHost />
+      <DropZones />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />
       {/* ⌘P / ⌘T / ⌘⇧O / ⌃G in every view, and the title bar's command center */}

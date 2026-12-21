@@ -6,6 +6,7 @@ const { app, BrowserWindow, clipboard, dialog, Menu, shell } = require("electron
 const { spawn } = require("node:child_process");
 const { mkdirSync } = require("node:fs");
 const path = require("node:path");
+const menuBar = require("./menu.cjs");
 
 const URL_PREFIX = "RAE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
@@ -107,6 +108,15 @@ function bridgeDebugger(win, fromSidecar, toSidecar) {
 }
 
 function start(win) {
+  // from source only (tests, a sidecar started by hand): a loopback sidecar that's already running
+  if (!app.isPackaged && process.env.RAE_SIDECAR_URL) {
+    const url = menuBar.sidecarUrlFrom(process.env.RAE_SIDECAR_URL, app.isPackaged);
+    if (!url) return showFailure(win, "RAE_SIDECAR_URL must be a loopback http address (http://127.0.0.1:<port>).", String(process.env.RAE_SIDECAR_URL).slice(0, 200));
+    sidecarOrigin = new URL(url).origin;
+    console.log(`[rae] opening ${url}`);
+    void win.loadURL(url);
+    return;
+  }
   mkdirSync(path.join(dataDir, "snapshots"), { recursive: true });
   mkdirSync(logDir, { recursive: true });
   sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins], {
@@ -168,6 +178,7 @@ function createWindow() {
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged },
   });
   win.once("ready-to-show", () => win.show());
+  watchMenu(win);
   win.webContents.on("context-menu", (_e, params) => nativeContextMenu(win, params));
   // the page asks before going away while Claude threads are working (beforeunload): Electron
   // doesn't show the browser's prompt, so the app asks
@@ -235,29 +246,114 @@ function nativeContextMenu(win, params) {
   if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
 }
 
-/**
- * The menu bar: the app, Edit (copy and paste in the page's fields need its roles) and Window. Not
- * Electron's default menu: it has View → Reload and Toggle Developer Tools, and its zoom shortcuts
- * would take ⌘+ / ⌘- from the diagram. Builds from source add Develop (Web Inspector ⌥⌘I, Reload).
- */
-function buildMenu() {
-  const template = [
-    { role: "appMenu" },
-    { role: "editMenu" },
-    ...(app.isPackaged
-      ? []
-      : [
-          {
-            label: "Develop",
-            submenu: [
-              { label: "Web Inspector", accelerator: "Alt+CommandOrControl+I", click: (_item, win) => win?.webContents.toggleDevTools() },
-              { role: "reload" },
-            ],
-          },
-        ]),
-    { role: "windowMenu" },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+// ── the menu bar (menu.cjs: the skeleton, the page's state sanitised, the template) ──────────────
+// The page publishes what applies (viewer lib/appMenu.ts, `window.__raeMenu`): main long-polls it
+// with `next(version)`, applies it as a patch or a rebuild, and sends a click back as `run(id)`.
+// Both calls are one fixed expression with JSON data, on the sidecar's own http page only
+// (`shouldTalkTo`); the page gets nothing from Electron. The app commands' shortcuts are the page's
+// own keys, shown in the menu: `before-input-event` leaves them to the page (`isAppKey`).
+
+const menuEnv = { platform: process.platform, isPackaged: app.isPackaged, appName: "React App Explorer" };
+/** What the page said last (sanitised), the template on screen, the loop's generation, the version seen. */
+const menuBarState = { state: null, template: null, gen: 0, version: -1 };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function menuTalks(win) {
+  return !!win && !win.isDestroyed() && menuBar.shouldTalkTo(win.webContents.getURL(), sidecarOrigin);
+}
+
+/** A click on an app command: the page runs it (an unknown id does nothing there). */
+function runMenuCommand(command) {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (menuTalks(win)) void win.webContents.executeJavaScript(`window.__raeMenu&&window.__raeMenu.run(${JSON.stringify(command)})`, true).catch(() => {});
+  // the marks show only what the page reports (Electron flips a checkbox / radio on click)
+  const menu = Menu.getApplicationMenu();
+  if (menu && menuBarState.template) menuBar.restoreChecked(menuBarState.template, (id) => menu.getMenuItemById(id));
+}
+
+/** The template's plain items with their clicks. */
+function withClicks(items) {
+  return items.map((it) => {
+    const { command, action, menuFired: _f, submenu, ...rest } = it;
+    const out = { ...rest };
+    if (submenu) out.submenu = withClicks(submenu);
+    if (command) out.click = () => runMenuCommand(command);
+    else if (action === "report") out.click = () => void shell.openExternal(menuBar.ISSUES_URL);
+    else if (action === "devtools") out.click = (_item, win) => win?.webContents.toggleDevTools();
+    return out;
+  });
+}
+
+/** The menu for the state now: changed in place when only marks, enabled or labels moved. */
+function applyMenu() {
+  const next = menuBar.buildTemplate(menuBarState.state, menuEnv);
+  const menu = Menu.getApplicationMenu();
+  const diff = menu && menuBarState.template ? menuBar.diffTemplates(menuBarState.template, next) : { rebuild: true };
+  menuBarState.template = next;
+  if (diff.rebuild) return Menu.setApplicationMenu(Menu.buildFromTemplate(withClicks(next)));
+  for (const p of diff.patches) {
+    const item = menu.getMenuItemById(p.id);
+    if (!item) continue;
+    if (p.enabled !== undefined) item.enabled = p.enabled;
+    if (p.checked !== undefined) item.checked = p.checked;
+    if (p.label !== undefined) item.label = p.label;
+  }
+}
+
+/** Forgets the page's state (another page, a reload starting): every app command disabled. */
+function dropMenuState() {
+  menuBarState.gen++;
+  menuBarState.version = -1;
+  if (menuBarState.state !== null) {
+    menuBarState.state = null;
+    applyMenu();
+  }
+}
+
+/** Follows the page's state until it navigates (a newer generation) or stops being the sidecar's page. */
+async function pumpMenu(win) {
+  const gen = ++menuBarState.gen;
+  menuBarState.version = -1;
+  // the page defines __raeMenu once its settings are synced (main.tsx): asked again meanwhile
+  for (let tries = 0; gen === menuBarState.gen && menuTalks(win); ) {
+    let raw;
+    try {
+      raw = await win.webContents.executeJavaScript(`window.__raeMenu?window.__raeMenu.next(${menuBarState.version}):null`);
+    } catch {
+      raw = null;
+    }
+    if (gen !== menuBarState.gen || !menuTalks(win)) return;
+    if (raw == null) {
+      if (++tries > 40) return;
+      await sleep(250);
+      continue;
+    }
+    tries = 0;
+    const state = menuBar.sanitizeState(raw);
+    if (state) {
+      menuBarState.version = state.version;
+      menuBarState.state = state;
+      applyMenu();
+    }
+    // a page that changes all the time can't flood the menu
+    await sleep(100);
+  }
+}
+
+function watchMenu(win) {
+  const wc = win.webContents;
+  wc.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) dropMenuState();
+  });
+  wc.on("did-finish-load", () => {
+    if (menuTalks(win)) void pumpMenu(win);
+    else dropMenuState();
+  });
+  // an app command's key goes to the page alone (it handles it as in a browser); every other key
+  // (the roles': Copy, Quit…, and ⌘W's Close Tab) reaches the menu as before
+  wc.on("before-input-event", (_e, input) => {
+    if (input.type === "keyDown") wc.setIgnoreMenuShortcuts(menuBar.isAppKey(input, menuBarState.template, process.platform));
+  });
 }
 
 app.setName("React App Explorer");
@@ -281,7 +377,8 @@ app.whenReady().then(() => {
     if (frame && !frame.parent && isOwnPage(frame.url) && !request.audioRequested) callback({ video: frame });
     else callback({});
   });
-  buildMenu();
+  app.setAboutPanelOptions({ applicationName: "React App Explorer", applicationVersion: app.getVersion() });
+  applyMenu();
   createWindow();
 });
 app.on("window-all-closed", () => app.quit());

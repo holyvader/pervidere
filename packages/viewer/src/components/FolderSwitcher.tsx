@@ -1,4 +1,5 @@
 import { Box, Button, chakra, Flex, Kbd, type MenuEntry, Popover, Text, textPx } from "@rae/design-system";
+import { menuHooks } from "../lib/menuHooks.ts";
 import { IconChevronDown, IconBranch, IconFolder, IconFolderOpen, IconRescan, IconSearch, IconSettings } from "@rae/design-system/icons";
 import { diffRequestOf, read } from "../lib/projects.ts";
 import { switchTo, workspaceLabels } from "../lib/openProjects.ts";
@@ -52,7 +53,12 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // the menu bar's File → Switch Project… (lib/appMenu.ts)
+    menuHooks.folderSwitcher = () => setOpen(true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      menuHooks.folderSwitcher = undefined;
+    };
   }, []);
 
   const setOpenAndReset = (next: boolean) => {

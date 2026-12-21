@@ -2,7 +2,8 @@ import { CANVAS_ADD } from "../../lib/features.ts";
 import { Box, Flex, motionMs, Popover, SegmentedToggles, type Shortcut, Text, textPx, tokenVar, type ToggleItem } from "@rae/design-system";
 import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@rae/design-system/icons";
 import { type FitViewOptions, useReactFlow, useStore } from "@xyflow/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { menuHooks } from "../../lib/menuHooks.ts";
 import { EDGE_GROUPS, type EdgeGroup } from "../../graph/relations.ts";
 import { goBack, goForward, useSelectionHistory } from "../../lib/selectionHistory.ts";
 import { useExplorer } from "../../store.ts";
@@ -74,6 +75,19 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
   const { undo, redo } = useExplorer.getState();
   const flow = useReactFlow();
   const glide = () => motionMs("relayout");
+  // the menu bar's View → Zoom In / Zoom Out / Fit Everything: these buttons' calls, while drawn
+  useEffect(() => {
+    menuHooks.zoom = {
+      zoomIn: () => void flow.zoomIn({ duration: motionMs("relayout") }),
+      zoomOut: () => void flow.zoomOut({ duration: motionMs("relayout") }),
+      fit: () => void flow.fitView({ padding: fitPadding, maxZoom: 1, duration: motionMs("relayout") }),
+    };
+    menuHooks.changed();
+    return () => {
+      menuHooks.zoom = undefined;
+      menuHooks.changed();
+    };
+  }, [flow, fitPadding]);
   // the diagram's parts of the window's status bar: what's drawn on the left; undo / redo (they
   // undo the diagram's changes only), Back / Forward, zoom, fit, re-layout, the minimap, the keys
   // (how to add is there too), then the relation filters on the right

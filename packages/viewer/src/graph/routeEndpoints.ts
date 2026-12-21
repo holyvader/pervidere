@@ -269,8 +269,8 @@ export function summaryLine(r: RouteEndpoints): string {
   return `${plural(n, "backend request")} (${parts}) · ${sides}`;
 }
 
-/** Short words for a route list: "6 requests". */
-export const countLabel = (r: RouteEndpoints | undefined) => (r ? plural(r.endpoints.length, "request") : "");
+/** Short words for the route tree (the headline in its tooltip): "6 req". */
+export const countLabel = (r: RouteEndpoints | undefined) => (r ? `${r.endpoints.length} req` : "");
 
 export const sideWord = (side: Endpoint["side"]) => (side === "both" ? "server + client" : side);
 export const whenWord = (when: When) => (when === "load" ? "on load" : "on action");

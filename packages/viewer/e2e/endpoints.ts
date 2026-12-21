@@ -98,7 +98,7 @@ try {
     await routes.locator('[role=treeitem][data-id="route:/"]').locator(".rae-tree__chev").click();
   }
   await tripRow.waitFor({ timeout: 5000 });
-  check((await tripRow.locator(".rae-tree__req").innerText()).trim() === "6 requests", "the Routes section says 6 requests for /trips/[id]", await tripRow.locator(".rae-tree__req").innerText());
+  check((await tripRow.locator(".rae-tree__req").innerText()).trim() === "6 req", "the Routes section says 6 req for /trips/[id]", await tripRow.locator(".rae-tree__req").innerText());
   // 2. right-click → Show endpoints
   const routeMenu = await menuOf(tripRow);
   check(has(routeMenu, ["Show details", "Show endpoints (6)"]), "a route's menu has Show endpoints (6)", routeMenu);

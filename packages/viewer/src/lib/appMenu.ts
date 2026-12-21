@@ -9,6 +9,7 @@ import { OPEN_FIND, runFindHandler } from "./findText.ts";
 import { scannedFolders } from "./folders.ts";
 import { projectRepoState, useGitInit } from "./gitInit.ts";
 import { useGitLog } from "./gitLog.ts";
+import { useBlame } from "./blame.ts";
 import { useGitStatus } from "./gitStatus.ts";
 import { keyHint, keymapWatchers } from "./keymap.ts";
 import { menuHooks } from "./menuHooks.ts";
@@ -197,6 +198,8 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "git.allChanges": inRepo("git.allChanges"),
   "git.compare": inRepo("compare.open"),
   "git.goTo": inRepo("git.goTo"),
+  // Git blame (GT2): the Code view's file, its label following the toggle
+  "git.blame": inRepo("git.blame", { label: (c) => (c.palette.get("git.blame")?.label === "Git: Close Annotations" ? "Close Annotations" : "Annotate with Git Blame") }),
   // Help
   "help.whatsNew": { run: () => openWhatsNew(), enabled: () => true },
   "help.keys": { run: () => st().setSettingsOpen(true, "Editor"), enabled: () => true },
@@ -366,7 +369,7 @@ export function startAppMenu() {
   started = true;
   const bump = () => scheduleMenuUpdate();
   menuHooks.changed = bump;
-  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
+  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
   editorWatchers.add(bump);
   keymapWatchers.add(bump);
   if (typeof window !== "undefined") (window as unknown as { __raeMenu?: unknown }).__raeMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });

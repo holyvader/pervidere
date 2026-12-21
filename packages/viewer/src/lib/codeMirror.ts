@@ -1,4 +1,5 @@
 import { testGutter } from "./testGutter.ts";
+import { blameGutter, lineNumberContextMenu } from "./blameGutter.ts";
 import { coverageLens } from "./coverageGutter.ts";
 import { cssCompletionSource } from "@codemirror/lang-css";
 import { pluginSnippetSource } from "./pluginSnippets.ts";
@@ -975,7 +976,9 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     breakpointTheme,
     // the coverage lens's strip sits left of the numbers; the diff strip stays right of them (F9)
     readOnly ? [] : coverageLens(file),
-    lineNumbers(),
+    // git blame's annotations (GT2): left of the numbers, working-tree files only; the numbers' right-click menu
+    readOnly ? [] : blameGutter(file),
+    lineNumbers({ domEventHandlers: { contextmenu: (view, line, event) => lineNumberContextMenu(view, line.from, event, file, readOnly) } }),
     readOnly ? [] : testGutter(file),
     diffGutter(hooks.changeBar),
     foldGutter({

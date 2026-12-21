@@ -36,6 +36,7 @@ import { openGitLog } from "./gitLog.ts";
 import { askNewBranch } from "./gitWrite.ts";
 import { menuHooks } from "./menuHooks.ts";
 import { debugCommands } from "../components/debug/editProps.tsx";
+import { blameApplies, blameOn, toggleBlame } from "./blame.ts";
 
 /**
  * The command palette's commands (⌘⇧P, or `>` in quick open; VS Code's): what the window can do,
@@ -179,7 +180,16 @@ export function gitCommands(): Command[] {
         ]
       : []),
     ...(files > 0 ? [{ id: "git.allChanges", label: "Git: Show All Changes", run: openAllChanges }] : []),
+    ...blameCommands(),
   ];
+}
+
+/** Git blame (GT2): the Code view's file annotated, or its annotations closed (working tree only). */
+function blameCommands(): Command[] {
+  const st = useExplorer.getState();
+  const file = useCodeEditor.getState().active;
+  if (!file || st.viewMode !== "code" || !blameApplies()) return [];
+  return [blameOn(file) ? { id: "git.blame", label: "Git: Close Annotations", run: () => toggleBlame(file, false) } : { id: "git.blame", label: "Git: Annotate with Blame", run: () => toggleBlame(file, true) }];
 }
 
 /** The app's entry file (its root layout, main.tsx) opened in the Render tree: the whole app's tree. */

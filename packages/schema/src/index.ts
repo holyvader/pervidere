@@ -1128,6 +1128,47 @@ export interface GitCommitDetails {
   error?: string;
 }
 
+/** One commit named by a blame (GET /api/git/blame). The all-zero sha is "Not committed yet". */
+export interface GitBlameCommit {
+  sha: string;
+  author: string;
+  email: string;
+  /** Author date, ISO 8601. */
+  date: string;
+  summary: string;
+  /** Lines not in any commit yet (the working tree's own). */
+  uncommitted?: true;
+  /** The commit before it and the file's name there ("Annotate previous revision"). */
+  previous?: { sha: string; path: string };
+}
+
+/** GET /api/git/blame: who last changed each line of a file in the working tree. */
+export interface GitBlame {
+  /** The file as asked (project-relative). */
+  file: string;
+  /** HEAD when it was read (the cache's key, with the file's size and time). */
+  head?: string;
+  commits: GitBlameCommit[];
+  /** Per line (1-based line n → lines[n - 1]): an index into `commits`. */
+  lines: number[];
+  error?: string;
+}
+
+/**
+ * GET /api/git/blame-origin: the pull / merge request a commit came in with. `via`: `host` (gh / glab
+ * asked), `merge` (the merge commit's message, "Merge pull request #N" / "See merge request !N"),
+ * `subject` (a squash's "… (#N)"), or none found.
+ */
+export interface GitBlameOrigin {
+  requests: GitRequest[];
+  via?: "host" | "merge" | "subject";
+  /** The merge commit that brought it in (via `merge`). */
+  merge?: string;
+  /** Why the host wasn't asked or failed (shown quietly). */
+  note?: string;
+  error?: string;
+}
+
 /** GET /api/git/resolve */
 export interface GitResolve {
   matches: { kind: "commit" | "branch" | "remote" | "tag"; name?: string; commit: GitCommit }[];

@@ -77,7 +77,7 @@ export const resetGitPath = () => void (found = undefined);
  * deleting that ref again. Optional locks (git status refreshing the index) are off too.
  */
 const readOnly = new AsyncLocalStorage<string>();
-const READS = new Set(["rev-parse", "merge-base", "diff", "diff-tree", "show", "ls-tree", "cat-file", "ls-files", "ls-remote", "log", "for-each-ref", "rev-list", "show-ref", "status", "describe", "--version"]);
+const READS = new Set(["rev-parse", "blame", "merge-base", "diff", "diff-tree", "show", "ls-tree", "cat-file", "ls-files", "ls-remote", "log", "for-each-ref", "rev-list", "show-ref", "status", "describe", "--version"]);
 const OUR_REF = /^refs\/rae\/fetch\/[\w.-]+$/;
 
 /** Folders of the app's own (throwaway clones): git run inside them can't reach the user's repository. */

@@ -12,6 +12,7 @@ import { CoverageStatusItem } from "./coverage/CoverageStatusItem.tsx";
 import { ClaudeActivity } from "./agent/ClaudeActivity.tsx";
 import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
+import { SyncChip } from "./updates/SyncChip.tsx";
 import { useExplorer } from "../store.ts";
 import "./statusBar.css";
 
@@ -68,6 +69,7 @@ export function StatusBar() {
       <CoverageStatusItem />
       <ProblemsChip />
       <WarningsChip />
+      <SyncChip />
       <ClaudeActivity />
       <ParkedChip />
       {!inSpace && <Box className="rae-status__divider" />}

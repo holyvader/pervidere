@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { GitAncestor, GitBranchFlow, GitCommit, GitCommitDetails, GitCommitFile, GitLocate, GitLogPage, GitRefBranch, GitRefLabel, GitRefs, GitResolve, GitTag } from "@rae/schema";
+import type { GitAncestor, GitBranchFlow, GitCommit, GitCommitDetails, GitCommitFile, GitLocate, GitLogPage, GitRefBranch, GitRefLabel, GitRefs, GitResolve, GitSynced, GitSyncedCommit, GitTag } from "@rae/schema";
 import { hasControlChar } from "@rae/schema/plugins";
 import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, repoOf, repoRootOf, changedFiles, type FileChange } from "./git.ts";
 
@@ -12,7 +12,7 @@ import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, rep
  * `readOnlyGit`, as arrays (no shell), with user values only (a) inside one `--key=value` argument,
  * (b) after `--end-of-options` as validated revisions, (c) after `--` as a contained, literal path
  * (GIT_LITERAL_PATHSPECS=1). Everything a request sends is validated before any process starts.
- * Both servers route GET /api/git/{refs,log,commit,resolve,locate,branch-flow,commit-requests} through `gitLogRequest`.
+ * Both servers route GET /api/git/{refs,log,commit,resolve,locate,branch-flow,commit-requests,ancestor,synced} through `gitLogRequest`.
  */
 
 type Answer = { status: number; body: unknown };
@@ -637,13 +637,85 @@ export async function gitAncestor(path: string, older: string, newer: string): P
   });
 }
 
+/** At most this many commits of a sync are described (What changed); `more` says there were others. */
+export const SYNC_MAX = 50;
+/** Files listed per commit (all are counted). */
+export const SYNC_FILES_MAX = 100;
+
+/** The target a sync is measured against: `origin/<name>` first (a pull updates it), else the local branch. */
+async function syncTarget(root: string, name: string): Promise<{ name: string; sha: string } | undefined> {
+  for (const [label, ref] of [
+    [`origin/${name}`, `refs/remotes/origin/${name}`],
+    [name, `refs/heads/${name}`],
+  ] as const) {
+    const sha = (await git(root, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]).catch(() => "")).trim();
+    if (SHA.test(sha)) return { name: label, sha };
+  }
+  return undefined;
+}
+
+/** `git log` records for the synced commits: fields NUL-separated, the body ends with NUL, numstat lines follow. */
+export function parseSynced(out: string): GitSyncedCommit[] {
+  const list: GitSyncedCommit[] = [];
+  for (const rec of out.split("\x1e")) {
+    if (!rec.trim()) continue;
+    const parts = rec.split("\0");
+    if (parts.length < 9) continue;
+    const [sha = "", parents = "", author = "", email = "", authorDate = "", commitDate = "", subject = "", body = "", rest = ""] = parts;
+    const files: GitSyncedCommit["files"] = [];
+    let additions = 0;
+    let deletions = 0;
+    let fileCount = 0;
+    for (const line of rest.split("\n")) {
+      const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
+      if (!m) continue;
+      const a = m[1] === "-" ? 0 : Number(m[1]);
+      const d = m[2] === "-" ? 0 : Number(m[2]);
+      additions += a;
+      deletions += d;
+      fileCount++;
+      if (files.length < SYNC_FILES_MAX) files.push({ path: m[3]!, additions: a, deletions: d });
+    }
+    list.push({ sha: sha.trim(), parents: parents.split(" ").filter(Boolean), author, email, authorDate, commitDate, subject, body: body.trim(), files, fileCount, additions, deletions });
+  }
+  return list;
+}
+
+/**
+ * GET /api/git/synced: what a sync brought in from the target branch (What changed): the commits
+ * reachable from `to` (the new HEAD) and from the target, but not from `from` (the HEAD before).
+ * A rebase works too: the rewritten commits of the branch itself are not on the target. `target`:
+ * a branch name, else the repository's default branch.
+ */
+export async function gitSynced(path: string, from: string, to: string, target?: string): Promise<GitSynced> {
+  const none = (error: string): GitSynced => ({ commits: [], more: false, error });
+  if (!gitPath()) return none(GIT_MISSING);
+  const at = await repoAt(path);
+  if (!at) return none("Not in a git repository");
+  return ro(async () => {
+    try {
+      const name = target ?? (await repoOf(at.dir))?.defaultBranch;
+      const t = name ? await syncTarget(at.root, name) : undefined;
+      if (!t) return none(name ? `No branch ${name}` : "No target branch (origin's default branch is unknown)");
+      const fromTarget = new Set((await git(at.root, ["rev-list", "--max-count=5000", "--end-of-options", t.sha, `^${from}`])).split("\n").map((x) => x.trim()).filter(Boolean));
+      const brought = (await git(at.root, ["rev-list", "--max-count=1000", "--end-of-options", to, `^${from}`])).split("\n").map((x) => x.trim()).filter((x) => x && fromTarget.has(x));
+      const shown = brought.slice(0, SYNC_MAX);
+      if (!shown.length) return { target: t.name, commits: [], more: false };
+      const out = await git(at.root, ["log", ...LOG_PREFIX.slice(0, 5), "--no-walk=unsorted", "--numstat", "--format=%x1e%H%x00%P%x00%an%x00%ae%x00%aI%x00%cI%x00%s%x00%b%x00", "--end-of-options", ...shown], undefined, logTimeout);
+      return { target: t.name, commits: parseSynced(out), more: brought.length > shown.length };
+    } catch (e) {
+      return none(why(e));
+    }
+  });
+}
+
 // ── the router both servers call ──────────────────────────────────────────────────────────────────
 
 const bad = (error: string): Answer => ({ status: 400, body: { error } });
 const answer = (r: unknown): Answer => (r && typeof r === "object" && "status" in r && (r as { status: number }).status === 400 ? bad((r as unknown as { error: string }).error) : { status: 200, body: r });
 
 /** The read routes this module answers (paths under /api/git). */
-export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor"]);
+export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced"]);
 
 /**
  * GET /api/git/<sub> of the Git panel, for both servers (one function: they can't drift). Null when
@@ -677,6 +749,14 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
     const newer = sp.get("newer") ?? "";
     if (!SHA.test(older) || !SHA.test(newer)) return bad("Not a commit sha");
     return answer(await gitAncestor(path, older, newer));
+  }
+  if (sub === "/synced") {
+    const from = sp.get("from") ?? "";
+    const to = sp.get("to") ?? "";
+    const target = sp.get("target") || undefined;
+    if (!SHA.test(from) || !SHA.test(to)) return bad("Not a commit sha");
+    if (target !== undefined && !isBranchName(target)) return bad("Invalid branch name");
+    return answer(await gitSynced(path, from, to, target));
   }
   if (sub === "/branch-flow") {
     const ref = sp.get("ref") ?? "";

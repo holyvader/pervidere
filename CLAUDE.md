@@ -14,3 +14,8 @@ Commands: `bun install` · `bun run test` · `bun run typecheck` · `bun run lin
   - Inside a dialog, the menu renders in the dialog (`container`) and the event stops at the dialog, so the panel behind it never opens its own menu.
   - Only skip a plain one-action button (toolbar, status bar, activity bar); say so in the PR.
   - Add a unit test for the menu's entries and an e2e right-click step for the new place.
+
+## Releases
+
+- **Every PR bumps the app version** (`packages/desktop/package.json`, and `bun.lock` mirrors it) **and adds its entry to `CHANGELOG.md`** under a `## <version>` heading: one line in the user's words (`- New: …`, `- Better: …` or `- Fixed: …`, optionally ending with `(#123)`), then up to three indented lines of detail. The app shows these entries in What's new after it updates; `packages/viewer/test/updates.test.ts` fails when the version has no heading.
+

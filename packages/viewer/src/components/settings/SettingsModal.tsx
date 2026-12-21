@@ -6,6 +6,7 @@ import {
   type DiagramPaletteId,
   Flex,
   Input,
+  type MenuEntry,
   Modal,
   SearchInput,
   SegmentedControl,
@@ -43,12 +44,17 @@ import { ThemeEditor, ThemeImportForm, ThemePicker } from "./ThemeSettings.tsx";
 import { isMac } from "../../lib/keymap.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { PluginsSettings } from "./PluginsSettings.tsx";
+import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";
+import { DEFAULT_LIMIT, openWhatsNew } from "../../lib/whatsNew.ts";
+import { openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
+import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
+import { openMenu } from "../menus/menuHost.ts";
 
 const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
   { value: "square", label: "Squares" },
 ];
-const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "Debug"] as const;
+const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "Updates", "Debug"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -66,6 +72,8 @@ interface Setting {
   control?: ReactNode;
   /** Full width under the row (theme tiles, a code preview). */
   block?: ReactNode;
+  /** The row's right-click menu (Settings › Updates). */
+  menu?: () => MenuEntry[];
 }
 
 /** A whole number of at least `min`, taken when it's valid (typing "1" on the way to "150" waits for blur). */
@@ -91,6 +99,32 @@ function NumberSetting({ label, value, min, onChange }: { label: string; value: 
       textAlign="right"
       fontFamily="mono"
       aria-label={label}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+      }}
+    />
+  );
+}
+
+/** A branch name, taken on blur or Enter (empty: the default branch). */
+function TargetSetting({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [last, setLast] = useState(value);
+  if (value !== last) {
+    setLast(value);
+    setDraft(value);
+  }
+  const commit = () => onChange(draft.trim());
+  return (
+    <Input
+      size="xs"
+      width="180px"
+      fontFamily="mono"
+      placeholder="master"
+      aria-label="Target branch"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -177,6 +211,11 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const open = useExplorer((s) => s.settingsOpen);
   const [keymap, setKeymap] = useKeymap();
 
+  const updates = useUpdatesSettings();
+  const lastSync = useSyncNews((s) => s.record);
+  const updatesMenu = (label: string, reset: (() => void) | undefined, open?: { label: string; run: () => void }) => () => updatesSettingEntries(label, { reset, open });
+  const showWhatsNew = { label: "Show What's new", run: () => (setSettingsOpen(false), openWhatsNew()) };
+  const showLastSync = lastSync ? { label: "Show the last sync", run: () => (setSettingsOpen(false), void openSyncNews()) } : undefined;
   const settings: Setting[] = [
     {
       id: "theme",
@@ -295,6 +334,73 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       hint: "Adds it to the Claude panel's modes: Claude then runs commands and edits without asking you. Off by default, as in Claude Code",
       keywords: "claude agent mode permissions bypass dangerously skip yolo auto approve",
       switch: { checked: allowBypass, onChange: (on: boolean) => useAgent.getState().setAllowBypass(on) },
+    },
+    {
+      id: "whats-new",
+      section: "Updates",
+      label: "Show What's new after the app updates",
+      hint: "Once per new version, on the first launch: the changelog's entries since your last version",
+      keywords: "welcome changelog release notes update version news",
+      switch: { checked: updates.whatsNew, onChange: (on: boolean) => setUpdatesSetting("whatsNew", on) },
+      menu: updatesMenu("Show What's new after the app updates", updates.whatsNew ? undefined : () => setUpdatesSetting("whatsNew", true), showWhatsNew),
+    },
+    {
+      id: "whats-new-limit",
+      section: "Updates",
+      label: "Entries shown",
+      hint: "The newest ones; Show all lists the rest",
+      keywords: "what's new limit count entries changelog",
+      control: <NumberSetting label="Entries shown" value={updates.limit} min={1} onChange={(n) => setUpdatesSetting("limit", n)} />,
+      menu: updatesMenu("Entries shown", updates.limit === DEFAULT_LIMIT ? undefined : () => setUpdatesSetting("limit", DEFAULT_LIMIT), showWhatsNew),
+    },
+    {
+      id: "whats-new-open",
+      section: "Updates",
+      label: "Open What's new",
+      hint: "This version's changes again (also Help: What's New in the palette)",
+      keywords: "what's new changelog show now release notes",
+      control: (
+        <Button size="2xs" variant="outline" rounded="l2" onClick={showWhatsNew.run}>
+          Show now
+        </Button>
+      ),
+      menu: updatesMenu("Open What's new", undefined, showWhatsNew),
+    },
+    {
+      id: "what-changed",
+      section: "Updates",
+      label: "Show What changed after syncing",
+      hint: "After a pull, merge, rebase or fast-forward brings in new commits from the target branch",
+      keywords: "sync pull merge rebase master main commits target branch what changed",
+      switch: { checked: updates.whatChanged, onChange: (on: boolean) => setUpdatesSetting("whatChanged", on) },
+      menu: updatesMenu("Show What changed after syncing", updates.whatChanged ? undefined : () => setUpdatesSetting("whatChanged", true), showLastSync),
+    },
+    {
+      id: "what-changed-target",
+      section: "Updates",
+      label: "Target branch",
+      hint: "Empty: origin's default branch (master or main)",
+      keywords: "target branch master main base what changed sync",
+      control: <TargetSetting value={updates.target} onChange={(t) => setUpdatesSetting("target", t)} />,
+      menu: updatesMenu("Target branch", updates.target ? () => setUpdatesSetting("target", "") : undefined, showLastSync),
+    },
+    {
+      id: "what-changed-outside",
+      section: "Updates",
+      label: "Also after syncing outside the app",
+      hint: "A pull or merge in a terminal or another tool counts too (HEAD is watched)",
+      keywords: "terminal external git pull merge watch head what changed",
+      switch: { checked: updates.outside, onChange: (on: boolean) => setUpdatesSetting("outside", on) },
+      menu: updatesMenu("Also after syncing outside the app", updates.outside ? undefined : () => setUpdatesSetting("outside", true), showLastSync),
+    },
+    {
+      id: "what-changed-chip",
+      section: "Updates",
+      label: "Status bar chip",
+      hint: "Keeps \u201cmaster +2\u201d in the status bar until the next sync, one click from What changed",
+      keywords: "status bar chip sync what changed master",
+      switch: { checked: updates.chip, onChange: (on: boolean) => setUpdatesSetting("chip", on) },
+      menu: updatesMenu("Status bar chip", updates.chip ? undefined : () => setUpdatesSetting("chip", true), showLastSync),
     },
     {
       id: "layout",
@@ -553,7 +659,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
               {rows.map((s) => (
                 <Fragment key={s.id}>
                   {s.switch ? (
-                    <Box py="2">
+                    <Box py="2" data-setting={s.id} onContextMenu={s.menu ? (e) => openMenu(e, s.menu!, s.label) : undefined}>
                       <SwitchField
                         size="xs"
                         px="5"
@@ -566,7 +672,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
                       />
                     </Box>
                   ) : (
-                    <Flex align="center" gap="4" px="5" py="2" minH="56px">
+                    <Flex align="center" gap="4" px="5" py="2" minH="56px" data-setting={s.id} onContextMenu={s.menu ? (e) => openMenu(e, s.menu!, s.label) : undefined}>
                       <Box flex="1" minW="0" display="flex" flexDirection="column" gap="0.5">
                         <Text>
                           <Marked text={s.label} query={q} />

@@ -1,0 +1,44 @@
+import { create } from "zustand";
+import { readSetting, writeSetting } from "./settings.ts";
+import { DEFAULT_LIMIT, WHATS_NEW_KEY, WHATS_NEW_LIMIT_KEY } from "./whatsNew.ts";
+import { WHAT_CHANGED_CHIP_KEY, WHAT_CHANGED_KEY, WHAT_CHANGED_OUTSIDE_KEY, WHAT_CHANGED_TARGET_KEY } from "./syncKeys.ts";
+
+/*
+ * Settings › Updates, shared live by the section, the dialogs' "Show after…" boxes and the status
+ * bar chip (each write goes to its `rae.*` key at once).
+ */
+
+export interface UpdatesSettings {
+  whatsNew: boolean;
+  limit: number;
+  whatChanged: boolean;
+  outside: boolean;
+  chip: boolean;
+  /** Empty: the repository's default branch. */
+  target: string;
+}
+
+const KEYS: Record<keyof UpdatesSettings, string> = {
+  whatsNew: WHATS_NEW_KEY,
+  limit: WHATS_NEW_LIMIT_KEY,
+  whatChanged: WHAT_CHANGED_KEY,
+  outside: WHAT_CHANGED_OUTSIDE_KEY,
+  chip: WHAT_CHANGED_CHIP_KEY,
+  target: WHAT_CHANGED_TARGET_KEY,
+};
+
+const read = (): UpdatesSettings => ({
+  whatsNew: readSetting(WHATS_NEW_KEY, true),
+  limit: readSetting(WHATS_NEW_LIMIT_KEY, DEFAULT_LIMIT),
+  whatChanged: readSetting(WHAT_CHANGED_KEY, true),
+  outside: readSetting(WHAT_CHANGED_OUTSIDE_KEY, true),
+  chip: readSetting(WHAT_CHANGED_CHIP_KEY, true),
+  target: readSetting(WHAT_CHANGED_TARGET_KEY, ""),
+});
+
+export const useUpdatesSettings = create<UpdatesSettings>(read);
+
+export function setUpdatesSetting<K extends keyof UpdatesSettings>(key: K, value: UpdatesSettings[K]) {
+  writeSetting(KEYS[key], value);
+  useUpdatesSettings.setState({ [key]: value } as Partial<UpdatesSettings>);
+}

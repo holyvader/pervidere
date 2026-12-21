@@ -279,6 +279,45 @@ if (!(await page.locator(".rae-warnings__detail").first().innerText().catch(() =
 await expectMenu("status bar: warning row", page.locator(".rae-warnings__row"), ["Open page.tsx", "Copy", "Ask Claude about this warning", "Dismiss"]);
 await page.keyboard.press("Escape");
 
+// Settings › Updates, What's new (opened from its row), the What changed chip and dialog
+await page.keyboard.press("Escape");
+await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Updates"));
+await expectMenu("settings: Updates row", page.locator('[data-setting="whats-new"]'), ["Show What's new", "Reset to default", "Copy setting name"], { inDialog: true });
+await expectMenu("settings: Target branch row", page.locator('[data-setting="what-changed-target"]'), ["Reset to default", "Copy setting name"], { inDialog: true });
+await page.locator('[data-setting="whats-new-open"]').getByRole("button", { name: "Show now" }).click();
+await page.locator("[data-whats-new-row]").first().waitFor({ timeout: 3000 }).catch(() => fail("What's new: didn't open from Settings"));
+await expectMenu("What's new: a row", page.locator("[data-whats-new-row] button"), ["Show details", "Copy", "Ask Claude about this change"], { inDialog: true });
+await expectMenu("What's new: the dialog", page.getByRole("dialog").getByText("What's new in React App Explorer"), ["Expand all", "Show commits instead", "Copy all entries", "Don't show after updates"], { inDialog: true });
+await page.keyboard.press("Escape");
+{
+  const sh = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: new URL("../../..", import.meta.url).pathname }).stdout.toString().trim();
+  const branch = sh("rev-parse", "--abbrev-ref", "HEAD");
+  const from = sh("rev-parse", "HEAD~2");
+  const to = sh("rev-parse", "HEAD");
+  const dir = await page.evaluate(() => (window as any).__rae.getState().snapshot?.rootDir as string);
+  await page.evaluate(
+    ([dir, branch, from, to]) => {
+      localStorage.setItem(`rae.syncLast:${dir}`, JSON.stringify({ dir, branch, from, to, target: branch, count: 2, at: Date.now() }));
+      localStorage.setItem("rae.whatChangedTarget", JSON.stringify(branch));
+    },
+    [dir, branch, from, to],
+  );
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
+  const chip = page.locator('[data-testid="sync-chip"]');
+  await chip.waitFor({ timeout: 15000 }).catch(() => fail("What changed: no status bar chip for the kept sync"));
+  await expectMenu("status bar: What changed chip", chip, ["Show what changed", "Show all 2 on diagram", "Open in Git log", "Dismiss"]);
+  await chip.click().catch(() => {});
+  await page.locator('[data-testid="what-changed"]').waitFor({ timeout: 5000 }).catch(() => fail("What changed: the chip didn't open the dialog"));
+  if (branch !== "HEAD") {
+    await page.locator("[data-sync-commit]").first().waitFor({ timeout: 8000 }).catch(() => fail("What changed: no commits listed"));
+    await expectMenu("What changed: a commit", page.locator("[data-sync-commit]"), ["Show on diagram", "Show in Git log", "Copy", "Ask Claude about this commit"], { inDialog: true });
+  }
+  await expectMenu("What changed: the dialog", page.getByRole("dialog").getByText(/brought \d+ new commit/), ["Show all", "Open in Git log", "What changed settings…", "Dismiss"], { inDialog: true });
+  await page.keyboard.press("Escape");
+  await page.evaluate((dir) => localStorage.removeItem(`rae.syncLast:${dir}`), dir);
+}
+
 // the window never scrolls (lib/pinShell.ts): a scroll by code on the page, #root or the shell is undone
 await page.keyboard.press("Escape");
 const slid = await page.evaluate(async () => {

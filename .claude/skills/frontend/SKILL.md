@@ -125,6 +125,11 @@ e2e/gitLog.ts           the Git panel (own server on 5245 with RAE_FAKE_HOST=1 +
                         fixture of scanner/test/gitFixture.ts built in a temp folder; `PW_CHROMIUM_PATH=… bun run
                         e2e:git [outDir]` in packages/viewer; KEEP=1 leaves server and folder). F11 writes run on
                         that throwaway copy only.
+e2e/clone.ts            Clone repository… (G2; own server on 5606 with RAE_FAKE_HOST=1: github.com, gitlab.com, a self-hosted
+                        GitLab, a signed-out GHE host; acme/shop clones from a local bare repo via file://; `bun run e2e:clone`).
+                        Dialog components/clone/ (CloneDialog, cloneMenus), state lib/cloneRepo.ts (`openCloneDialog`;
+                        destination `rae.cloneParent` = Settings › Project › Clone into); entry points: Projects panel button +
+                        area menu, no-project page, palette "Git: Clone…", File → Clone Repository… (`git.clone`)
 e2e/gitInit.ts          Initialize Git Repository (own server on 5249, a fixture copy outside git; the no-repository
                         places' right-click menus, the palette, init from the Git panel, then the first commit from
                         the Commit dialog and the repository read normally after it; `bun run e2e:git-init`)

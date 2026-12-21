@@ -244,4 +244,11 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - **git fetch / update** (`POST /api/git/fetch`, `POST /api/git/pull` with `{path}`; `gitFetch` / `gitPull` in scanner/src/gitApi.ts) and `POST /api/scan` with `latest: "<branch>"` (a branch's newest commit, `latestTree({ branch })`; the CLI's `--branch`): in both servers.
 - Scripts: a run ended by Stop (or quitting) is `stopped`, not `failed`; two run requests at once share one start (`starting`); on Windows a `.cmd` package manager starts through `cmd.exe /d /s /c` (script names with cmd.exe syntax refused); on quit the sidecar gives the scripts 150 ms, then kills their process groups. Branch names are checked with `isBranchName` (git's rules) and refused with a 400, never read as the working tree; `fetchBranch` fetches into a private ref, not FETCH_HEAD.
 
+- **Clone** (G2, `@rae/scanner/clone`, both servers): `GET /api/clone/repos[?q=&refresh=1]` (hosts from `gh auth status` /
+  `glab auth status` with no host, repos via `gh api user/repos?affiliation=…` / `glab api projects?membership=true…`, 100 a page,
+  10 pages, cached 60 s; GitLab past the limit searched with `search=`), `GET /api/clone/check` (what Clone would refuse),
+  `POST /api/clone {url, parentDir, folderName}` → NDJSON `CloneEvent`s. The parent must exist, be writable and lie in home,
+  the temp folder, /Volumes or `RAE_CLONE_ROOTS`; the folder is created first (mkdir, not recursive) so a failed or cancelled clone
+  removes only it; URLs https/http/ssh/git/file or scp-like, never `-…` or `transport::`; `-c protocol.ext.allow=never`,
+  `GIT_TERMINAL_PROMPT=0`; ≤ 3 clones at once. Cancel = the request aborted → git's process group killed.
 - **`GET /api/watch?path=`** (server.ts, same route in the Vite plugin): NDJSON — `watching`, then `changed {files}` per batch (scanner/src/watch.ts), `ping` every 25 s (`idleTimeout: 0` keeps it open). The viewer re-reads the project quietly on each batch.

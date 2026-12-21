@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.63
+- Better: Claude's chat counts every file it changed, links open in the app, and the coverage lens stands out more
+  The changed-files list and "Kept Claude's changes to N files" now come from git since the conversation started, so files a command changed (formatters, codegen, mv, sed) count too.
+  Bare web addresses in Claude's replies are links; pull / merge request links of your project (and !123 on GitLab) open in Compare, others in the browser; right-click a link for Open, Open in browser, Copy link.
+  The Coverage bar is taller and its legend explains each background under the code; tree rows have bigger coverage pills and a stronger tint.
+
 ## 0.1.60
 - New: What's new after the app updates, and What changed after syncing with master (#121)
   A welcome dialog lists this changelog's entries since your last version. After a pull, merge or rebase brings in commits from the target branch, What changed lists them, each with Show on diagram. Both can be turned off in Settings › Updates. Help › What's New opens it again.

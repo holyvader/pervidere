@@ -29,6 +29,21 @@ export function missingItems(m: Missing): MissingItem[] {
   return out;
 }
 
+/**
+ * The Coverage bar's legend (T2): what each line background under the code means, and the gutter strip
+ * that goes with it. The swatch shows both, the word names it, `meaning` says it in full (tooltip, the ?
+ * popover, Copy). In the order a reader meets them.
+ */
+export const LEGEND_KEYS: readonly { state: "covered" | "partial" | "missed" | "stale"; word: string; meaning: string }[] = [
+  { state: "covered", word: "Covered", meaning: "Covered: the line ran in the tests (a light tint under the code, a thin strip in the gutter)." },
+  { state: "partial", word: "Partly", meaning: "Partly covered: the line ran, but some of its branches never did (a striped background, a dashed strip)." },
+  { state: "missed", word: "Not covered", meaning: "Not covered: the line never ran in the tests (a strong tint under the code, a wide strip)." },
+  { state: "stale", word: "Not measured", meaning: "Not measured: changed since the run, so no background yet (a dotted strip). Run the tests again to measure it." },
+];
+
+/** What a line with no mark at all means (no background, no strip), the last line of the legend. */
+export const LEGEND_UNMARKED = "No background and no strip: the runner doesn't count that line (types, comments, imports, blank lines).";
+
 /** The legend's honest notes (F12), verbatim, and what "partly" means. */
 export const LEGEND_NOTES = [
   "The tint follows the code that ran, the numbers count lines the runner counts.",

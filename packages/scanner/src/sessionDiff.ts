@@ -126,6 +126,25 @@ export async function sessionDiff(b: Baseline, head: Snapshot): Promise<Snapshot
   return { ...diffSnapshots(b.base, head, files, sides), session: { at: b.at } };
 }
 
+/**
+ * Every file changed since the baseline, inside the project: byte for byte (whitespace-only edits too,
+ * as a formatter makes them), untracked files too, whatever changed them (Claude's edit tools or a
+ * Bash command). Project-relative paths, the new path of a rename. Empty outside a repository.
+ */
+export async function sessionFiles(b: Baseline): Promise<string[]> {
+  if (!b.sha || !b.repoRoot) return [];
+  const now = await worktreeCommit(b.repoRoot, "React App Explorer: the project now (Claude's changed files)");
+  const sub = relative(b.repoRoot, b.dir).split(sep).join("/");
+  const prefix = sub ? `${sub}/` : "";
+  const inside = (p?: string): p is string => !!p && (!prefix || p.startsWith(prefix));
+  const out = new Set<string>();
+  for (const f of await rawChanges(b.repoRoot, b.sha, now)) {
+    const p = inside(f.path) ? f.path : inside(f.from) ? f.from : undefined;
+    if (p) out.add(p.slice(prefix.length));
+  }
+  return [...out];
+}
+
 /** Outside a repository: the files whose elements changed (no line counts). */
 function filesFromGraphs(base: Snapshot, head: Snapshot): SnapshotDiff["files"] {
   const hashes = (s: Snapshot) => {

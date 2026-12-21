@@ -340,6 +340,27 @@ const planned = (items: readonly AgentItem[]) => {
 /** The end of a turn that showed a plan: ready, never an error. */
 const planEnd = (c: Conversation, e?: { costUsd?: number; ms?: number; tokens?: AgentTokens }): Conversation => ({ ...c, draft: "", items: [...c.items, { kind: "end", ok: true, plan: true, ...(e?.costUsd ? { costUsd: e.costUsd } : {}), ...(e?.ms !== undefined ? { ms: e.ms } : {}), ...(e?.tokens ? { tokens: e.tokens } : {}) }] });
 
+/**
+ * The files Claude changed: the edit tools' list (in the order they came) merged with git's list since
+ * the baseline (a `changes` event), which also has what Bash changed. A file is listed once; files only
+ * git knows of come last, in its order. A file the tools named stays even when git no longer sees it
+ * changed (an ignored file, or one put back as it was).
+ */
+export function mergeChanged(tools: readonly string[], fromGit: readonly string[]): string[] {
+  const have = new Set(tools);
+  return [...tools, ...fromGit.filter((f) => !have.has(f) && (have.add(f), true))];
+}
+
+/** Whether this turn (since the last message sent) already has a line for the file changed outside the edit tools. */
+function saidThisTurn(items: readonly AgentItem[], path: string): boolean {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!;
+    if (it.kind === "user") return false;
+    if (it.kind === "file" && it.path === path) return true;
+  }
+  return false;
+}
+
 /** A conversation after one event (pure: the store and the tests use it). */
 export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
   const update = <K extends AgentItem["kind"]>(kind: K, id: string, patch: Partial<Extract<AgentItem, { kind: K }>>) => ({
@@ -359,7 +380,14 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
       return update("tool", e.id, { status: e.error ? "failed" : "done" });
     case "file": {
       const changed = [...c.changed.filter((f) => f !== e.path), e.path];
-      return e.tool === "watch" ? { ...c, changed, items: [...c.items, { kind: "file", path: e.path }] } : { ...c, changed };
+      // a line once per turn: git's list (a `changes` event) may have named the file before the watcher did
+      return e.tool === "watch" && !saidThisTurn(c.items, e.path) ? { ...c, changed, items: [...c.items, { kind: "file", path: e.path }] } : { ...c, changed };
+    }
+    case "changes": {
+      // git's list (AI1): files a Bash command changed join the edit tools' list, each once, newest last
+      const added = e.files.filter((f) => !c.changed.includes(f));
+      if (!added.length) return c;
+      return { ...c, changed: mergeChanged(c.changed, e.files), items: [...c.items, ...added.map((path) => ({ kind: "file" as const, path }))] };
     }
     case "permission":
       return { ...c, items: [...c.items, { kind: "permission", id: e.id, tool: e.tool, summary: e.summary, input: e.input, ...(e.truncated ? { truncated: e.truncated } : {}), ...(e.blockedPath ? { blockedPath: e.blockedPath } : {}), state: "waiting" }] };

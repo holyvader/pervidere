@@ -102,6 +102,11 @@ e2e/smoke.ts            headless smoke test (playwright-core)
 e2e/previewDebug.ts     Debug in the live preview end to end (its own React app + vite + dev server; `bun run e2e:debug`)
 e2e/agent.ts            the Claude panel end to end against the fake agent (sets up its own fixture copy and dev
                         server with RAE_FAKE_AGENT=1; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/agent.ts [outDir]`)
+e2e/chatLinks.ts        AI1 + AI5 against the fake agent (own server on 5399): a Bash command's file in the changed list
+                        (server `changes` event = git since the baseline, `sessionFiles`; merged by `mergeChanged`;
+                        the fake's [[shput <path> <text>]] writes through "Bash" with no edit hook), chat links (lib/chatLinks.ts
+                        pure, lib/chatRemote.ts: the remote once per project, a PR/MR of its own remote opens in Compare,
+                        others in the browser; menu components/agent/chatLinkMenu.tsx)
 e2e/loops.ts            loop graphs end to end against the fake agent (own fixture copy and dev server on port 5197;
                         both templates; `PW_CHROMIUM_PATH=… bun run e2e:loops [outDir]` in packages/viewer)
 e2e/parallel.ts         parallel groups (own server on 5241)

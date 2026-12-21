@@ -56,7 +56,7 @@ for (let i = 0; i < 150; i++) {
 
 // ── Browser and helpers ───────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2 });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(`${e.message} ${e.stack ?? ""}`.trim()));
 page.on("console", async (m) => {
@@ -230,6 +230,37 @@ try {
   check(has(barL, "Coverage", "Run again with coverage", "Keep this run as a baseline", "Copy summary", "Clear coverage"), `the Coverage bar's menu, with Keep this run as a baseline (${barL.join(" · ")})`);
   const barK = await shiftF10(covBar);
   check(has(barK, "Coverage", "Run again with coverage"), `⇧F10 on the Coverage bar (${barK.join(" · ")})`);
+  // T2: a 40 px bar whose legend explains the backgrounds under the code (swatch + word), folded to "?" when narrow
+  const barH = await covBar.evaluate((el) => el.getBoundingClientRect().height);
+  check(barH >= 39.5, `T2 the Coverage bar is 40 px tall (${barH})`);
+  const keys = covBar.locator(".rae-covbar__key");
+  const words = await keys.locator(".rae-covbar__word").allInnerTexts();
+  check(JSON.stringify(words) === JSON.stringify(["Covered", "Partly", "Not covered", "Not measured"]) && (await keys.locator(".rae-cov-swatch").count()) === 4, `T2 the legend: four swatches with their words (${words})`);
+  const missedBg = await covBar.locator('.rae-cov-swatch[data-cov="missed"]').evaluate((el) => getComputedStyle(el).backgroundImage);
+  check(missedBg.includes("gradient"), `T2 the "Not covered" swatch shows the line background (${missedBg.slice(0, 60)})`);
+  await shot("t2-coverage-bar");
+  await keys.nth(2).click({ button: "right" });
+  const keyL = await labelsOr();
+  check(has(keyL, "Copy what it means", "Coverage lens"), `T2 right-click on a legend key (${keyL.join(" · ")})`);
+  await page.keyboard.press("Escape");
+  await covBar.locator('[data-act="cov-legend-help"]').click();
+  const helpRows = page.locator(".rae-covbar__keyrow");
+  await helpRows.first().waitFor({ timeout: 3000 }).catch(() => {});
+  const helpText = (await helpRows.allInnerTexts()).join(" | ");
+  check((await helpRows.count()) === 5 && /Not covered/.test(helpText) && /No background/.test(helpText), `T2 the ? popover lists every background with its words (${helpText.slice(0, 120)}…)`);
+  await shot("t2-legend-popover");
+  await helpRows.nth(1).click({ button: "right" });
+  check(has(await labelsOr(), "Copy what it means"), "T2 right-click on a legend row in the popover");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  const wideVp = page.viewportSize()!;
+  await page.setViewportSize({ width: 1000, height: wideVp.height });
+  await page.waitForTimeout(300);
+  check(!(await keys.locator(".rae-covbar__word").first().isVisible()) && (await keys.locator(".rae-cov-swatch").first().isVisible()), "T2 a narrow bar keeps the swatches and folds the words away (they're in the ? popover)");
+  await shot("t2-coverage-bar-narrow");
+  await page.setViewportSize(wideVp);
+  await page.waitForTimeout(300);
+
   const status = page.locator("[aria-label^='Coverage '][aria-pressed]");
   check(await status.isVisible(), "the status bar's coverage item");
   await status.click({ button: "right" });
@@ -291,8 +322,12 @@ try {
     await pill.click({ button: "right" });
     check((await labelsOr()).length > 0, "a pill's menu");
   }
-  await rtRow.click({ button: "right" });
-  check(has(await menuLabels(), "Show what's missing in it"), "Render tree row menu: the lens's entries");
+  // (guarded: a missing row fails its check above instead of ending the run, so the later views are still checked)
+  if (await rtRow.count()) {
+    await rtRow.click({ button: "right" });
+    check(has(await menuLabels(), "Show what's missing in it"), "Render tree row menu: the lens's entries");
+    await page.keyboard.press("Escape");
+  }
   await shot("03-render-tree");
   // m5 (fix round 1): from main.tsx (in no run): Badge not measured but reads its own 60%; the entry row reads "1 never"
   await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.select(id); s.setViewMode("diagram"); }, `${P}/main.tsx`);
@@ -319,6 +354,12 @@ try {
   await auditRow.click({ button: "right" });
   check(has(await menuLabels(), "Show what's missing in the callee", "Copy coverage line"), "Call tree row menu: the lens's entries");
   await shot("04-call-tree");
+  {
+    // T1: the lens pills stand out (a rim and the state's tint, 19 px tall)
+    const pill = page.locator(".rae-cov-pill").first();
+    const pillBox = (await pill.count()) ? await pill.evaluate((el) => ({ h: el.getBoundingClientRect().height, bg: getComputedStyle(el).backgroundColor, rim: getComputedStyle(el).boxShadow })) : null;
+    check(!!pillBox && pillBox.h >= 18 && pillBox.rim !== "none", `T1 the Call tree's coverage pill: tall, tinted, with a rim (${JSON.stringify(pillBox)})`);
+  }
   // the Callers list: a caller's row stands for the call of the root, and its menu has the lens's entries (code review N3)
   await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.setViewMode("diagram"); s.inspect(undefined); s.select(id); }, `${P}/fees.ts#audit`);
   await page.waitForTimeout(200);

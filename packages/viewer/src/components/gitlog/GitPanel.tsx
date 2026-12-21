@@ -19,7 +19,7 @@ import { LogFilters } from "./LogFilters.tsx";
 import { askNewBranch, askSwitch, closeGitWrite, useGitWrite } from "../../lib/gitWrite.ts";
 import { BRANCHES_DEFAULT_W, COMMIT_DEFAULT_W, fitPanes, GIT_LOG_KEYS, hostChip, paneLayout, providerOptions, providerValue, SIDE_MIN_W, usePanelDir } from "./gitLogView.ts";
 import { usePersistentState } from "../../lib/settings.ts";
-import { StatusKeys, StatusSlot } from "../StatusBar.tsx";
+import { StatusKeys } from "../StatusBar.tsx";
 import "./gitlog.css";
 
 /*
@@ -36,7 +36,6 @@ export function GitPanel({ active = true }: { active?: boolean }) {
   const phase = useGitLog((s) => s.phase);
   const error = useGitLog((s) => s.error);
   const root = useRef<HTMLDivElement>(null);
-  const [focused, setFocused] = useState(false);
 
   const tab = useGitTab((s) => s.tab);
   // the workspace shown for a folder: its repository, or a refresh of the one already read
@@ -113,8 +112,6 @@ export function GitPanel({ active = true }: { active?: boolean }) {
       data-own-keys=""
       onKeyDown={onKey}
       onPointerDown={markUserInput}
-      onFocus={() => setFocused(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
       // whatever no place inside took: the panel's own menu (never the browser's)
       onContextMenu={(e) => openMenu(e, headerMenu())}
     >
@@ -144,11 +141,6 @@ export function GitPanel({ active = true }: { active?: boolean }) {
         <ErrorState error={error ?? "unknown error"} />
       ) : (
         <Panes />
-      )}
-      {focused && (
-        <StatusSlot side="right">
-          <StatusKeys title="Git log keys" shortcuts={GIT_LOG_KEYS} />
-        </StatusSlot>
       )}
     </div>
   );
@@ -298,6 +290,8 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
         )}
       </span>
       {!status && <span className="rae-gitlog__spacer" />}
+      {/* the log's keys (D10): in the strip, the workspace hides the status bar's slots */}
+      <StatusKeys title="Git log keys" shortcuts={GIT_LOG_KEYS} />
       <ActionIconButton label="Refresh" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void refresh("button")} />
       <ActionIconButton label={repo?.remote ? "Fetch" : "Fetch (no remote)"} icon={<IconDownload />} size="2xs" color="fg.subtle" disabled={!repo?.remote || fetching} onClick={() => void fetchRepo()} />
     </div>

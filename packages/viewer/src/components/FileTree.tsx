@@ -43,7 +43,9 @@ const PROJECTS_WIDTH = 340;
  */
 export function FileTree() {
   const snapshot = useExplorer((s) => s.snapshot);
-  const open = useExplorer((s) => s.treeOpen);
+  // the Git workspace (GT1) takes the side panel's room too: the side view it came from stays mounted, folded (its tree keeps its state)
+  const inGit = useExplorer((s) => s.treeView === "git");
+  const open = useExplorer((s) => s.treeOpen) && !inGit;
   const width = useExplorer((s) => s.treeWidth);
   const graph = useExplorer((s) => s.graph);
   const selection = useExplorer((s) => s.inspectedId ?? s.selectedId);
@@ -71,7 +73,7 @@ export function FileTree() {
   const hasLibraries = useMemo(() => !!snapshot && Object.values(snapshot.nodes).some((n) => n.kind === "external"), [snapshot]);
   const [filtering, setFiltering] = useState(false);
   // the activity bar's pick: Project (the whole tree) or Diff (a comparison's changes, file by file)
-  const view = useExplorer((s) => s.treeView);
+  const view = useExplorer((s) => (s.treeView === "git" ? (s.pluginSpace?.back.treeView ?? "project") : s.treeView));
   usePlugins((s) => s.runtime);
   usePlugins((s) => s.list);
   const comparing = !!snapshot && isComparison(snapshot);
@@ -167,8 +169,6 @@ export function FileTree() {
     );
   // a plugin's side view (design §1): its own bar, filters and rows
   const pluginItem = isPluginTreeView(view) ? sideViewItem(view.slice("plugin:".length)) : undefined;
-  // the Git workspace (GT1) takes the side panel's room too: its Branches pane is its own side
-  if (view === "git") return null;
   if (view === "tests")
     return (
       <Panel resize={{ width, onWidthChange: setTreeWidth, min: 200, max: 560, defaultWidth: TREE_WIDTH, side: "left" }} collapse={{ collapsed: !open, strip: null, width: 0 }} display="flex" flexDirection="column" overflowY="hidden">

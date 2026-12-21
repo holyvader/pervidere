@@ -15,6 +15,7 @@
     "e2e:plugins-net": "bun e2e/pluginsNet.ts",
     "e2e:loops": "bun e2e/loops.ts",
     "e2e:git": "bun e2e/gitLog.ts",
+    "e2e:git-workspace": "bun e2e/gitWorkspace.ts",
     "e2e:commit": "bun e2e/commit.ts",
     "e2e:git-init": "bun e2e/gitInit.ts"
   },

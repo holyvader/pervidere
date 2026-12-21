@@ -4,7 +4,6 @@ What changed in React App Explorer, newest first. The app shows these entries in
 updates. Every PR bumps the app version (packages/desktop/package.json) and adds its entry here:
 
 ```
-
 ## 0.1.61
 - New: Title in the user's words (#123)
   One to three lines of detail, optional.

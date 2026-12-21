@@ -2,7 +2,7 @@
   "name": "@rae/desktop",
   "private": true,
   "license": "MIT",
-  "version": "0.1.59",
+  "version": "0.1.60",
   "productName": "React App Explorer",
   "description": "Desktop app (Electron): a window around the viewer, with the server + scanner as a sidecar.",
   "main": "main.cjs",
@@ -10,7 +10,8 @@
     "sidecar": "bun --cwd ../server build.ts",
     "dev": "bun run sidecar && electron .",
     "start": "electron .",
-    "build": "bun run sidecar && bun package.ts"
+    "build": "bun run sidecar && bun package.ts",
+    "e2e": "bun e2e/menu.ts"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

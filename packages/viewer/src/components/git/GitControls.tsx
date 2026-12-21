@@ -5,7 +5,8 @@ import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, unlink
 import { usePlugins } from "../../lib/plugins.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@rae/schema";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { menuHooks } from "../../lib/menuHooks.ts";
 import { fetchGit, fetchGitRequests, gitAction, type ScanSettings } from "../../lib/api.ts";
 import { RevertDialog } from "./RevertDialog.tsx";
 import { dropComparison, OPEN_COMPARE_EVENT, openCompare, openKeptComparison, useCompareDialog } from "../../lib/compareDialog.ts";
@@ -252,6 +253,20 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
     showRefHistory(ref, dir);
   };
   const actions = { canFetch: !!repo.remote && !busy, canPull: canPull && !busy, fetch: () => void act("fetch"), pull: () => void act("pull"), worktree: () => pick({ kind: "worktree" }) };
+  // the menu bar's Git → Switch Branch… / Fetch / Update Project (lib/appMenu.ts): this chip's own
+  const actRef = useRef(act);
+  useEffect(() => {
+    actRef.current = act;
+  });
+  useEffect(() => {
+    // (Fetch / Update open the panel too: its note says how it went)
+    menuHooks.gitChip = { openBranches: () => setOpen(true), fetch: () => (setOpen(true), void actRef.current("fetch")), pull: () => (setOpen(true), void actRef.current("pull")) };
+    menuHooks.changed();
+    return () => {
+      menuHooks.gitChip = undefined;
+      menuHooks.changed();
+    };
+  }, []);
   const chipMenu = () =>
     pickerChipMenu({
       ...actions,

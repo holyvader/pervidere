@@ -929,8 +929,11 @@ export interface GitStatusFile {
 export interface GitStatus {
   repo: GitRepo | null;
   against: "head" | "base";
-  /** The commit compared with: `HEAD`, or the base branch's name and the merge-base's sha. */
-  compared?: { ref: string; sha: string };
+  /**
+   * The commit compared with: `HEAD`, or the base branch's name and the merge-base's sha. `unborn`: the
+   * repository has no commit yet (`sha` is git's empty tree, every file is new).
+   */
+  compared?: { ref: string; sha: string; unborn?: true };
   files: GitStatusFile[];
   error?: string;
 }

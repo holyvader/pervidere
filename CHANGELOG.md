@@ -4,16 +4,20 @@ What changed in React App Explorer, newest first. The app shows these entries in
 updates. Every PR bumps the app version (packages/desktop/package.json) and adds its entry here:
 
 ```
-## 0.1.60
+## 0.1.61
 - New: Title in the user's words (#123)
   One to three lines of detail, optional.
 ```
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.60
+- New: What's new after the app updates, and What changed after syncing with master (#121)
+  A welcome dialog lists this changelog's entries since your last version. After a pull, merge or rebase brings in commits from the target branch, What changed lists them, each with Show on diagram. Both can be turned off in Settings › Updates. Help › What's New opens it again.
+
 ## 0.1.59
-- New: What's new after the app updates, and What changed after syncing with master
-  A welcome dialog lists this changelog's entries since your last version. After a pull, merge or rebase brings in commits from the target branch, What changed lists them, each with Show on diagram. Both can be turned off in Settings › Updates.
+- New: A native macOS menu bar (#122)
+  App, File, Edit, View, Go, Run, Window and Help menus with the app's own shortcuts.
 
 ## 0.1.58
 - New: Run node --test and Playwright tests from the Tests panel (#120)

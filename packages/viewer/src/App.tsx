@@ -1,4 +1,5 @@
 import { DiagramHeader } from "./components/canvas/DiagramHeader.tsx";
+import { setMenuSnapshotList } from "./lib/appMenu.ts";
 import { QuickOpen } from "./components/views/QuickOpen.tsx";
 import { LoopEditorDialog } from "./components/loops/LoopEditorDialog.tsx";
 import { CANVAS_ADD } from "./lib/features.ts";
@@ -114,6 +115,8 @@ export function App() {
   useEffect(() => {
     openFolderDialog.open = () => setScanOpen(true);
   }, []);
+  // the menu bar's File → Open Recent: the folder switcher's recent folders (lib/appMenu.ts)
+  useEffect(() => setMenuSnapshotList(list), [list]);
   const [librariesOpen, setLibrariesOpen] = useState(false);
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
 

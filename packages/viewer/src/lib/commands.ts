@@ -26,6 +26,15 @@ import { openCompareList } from "./compareDialog.ts";
 import { openPluginsPage, pluginCommands } from "./plugins.ts";
 import { openWhatsNew } from "./whatsNew.ts";
 import { openSyncNews, useSyncNews } from "./syncNews.ts";
+import type { GitRepo } from "@rae/schema";
+import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
+import { useGitStatus } from "./gitStatus.ts";
+import { usePluginUi } from "./pluginBridge.ts";
+import { openCommitDialog } from "./commitDialog.ts";
+import { openAllChanges } from "./compareDialog.ts";
+import { openGitLog } from "./gitLog.ts";
+import { askNewBranch } from "./gitWrite.ts";
+import { menuHooks } from "./menuHooks.ts";
 
 /**
  * The command palette's commands (⌘⇧P, or `>` in quick open; VS Code's): what the window can do,
@@ -101,6 +110,77 @@ export function coverageCommands(): Command[] {
   ];
 }
 
+/** The open project's repository as the app last read it (git status, else the top bar's overview). */
+export function projectRepo(): GitRepo | undefined {
+  const root = useExplorer.getState().snapshot?.rootDir;
+  if (!root) return undefined;
+  const st = useGitStatus.getState();
+  if (st.dir === root && st.status?.repo) return st.status.repo;
+  const git = usePluginUi.getState().git;
+  return git?.dir === root ? (git.overview.repo ?? undefined) : undefined;
+}
+
+/** The Git panel's Go to field (hash, branch or tag), once the panel shows it. */
+function focusGoTo(tries = 20) {
+  if (typeof document === "undefined") return;
+  const input = document.querySelector<HTMLInputElement>(".rae-gitlog [data-goto] input");
+  if (input) {
+    input.focus();
+    input.select();
+  } else if (tries > 0) setTimeout(() => focusGoTo(tries - 1), 50);
+}
+
+/**
+ * Git: … (owner feedback OF2): what the project's repository allows now, by the rules its buttons
+ * use (the Changes view's Commit, the branch chip's Fetch / Update project); outside a repository,
+ * Initialize. The menu bar's Git menu enables an item exactly when its command is listed here.
+ */
+export function gitCommands(): Command[] {
+  const root = workingTreeRoot();
+  if (!root) return [];
+  if (canInitRepository()) return [{ id: "git.init", label: "Git: Initialize Repository", run: () => void initRepository() }];
+  const repo = projectRepo();
+  if (projectRepoState() !== "repo" || !repo) return [];
+  const st = useGitStatus.getState();
+  const status = st.dir === root ? st.status : undefined;
+  const files = status?.files.length ?? 0;
+  const canCommit = !!status?.repo && (st.against === "base" || files > 0);
+  const chip = menuHooks.gitChip;
+  const short = repo.branch ?? repo.head.slice(0, 7);
+  return [
+    ...(canCommit
+      ? [
+          { id: "git.commit", label: "Git: Commit…", run: () => void openCommitDialog() },
+          { id: "git.commitPush", label: "Git: Commit and Push…", run: () => void openCommitDialog({ push: true }) },
+        ]
+      : []),
+    ...(chip && repo.remote ? [{ id: "git.fetch", label: "Git: Fetch", run: chip.fetch }] : []),
+    ...(chip && repo.remote && repo.branch && !repo.dirty ? [{ id: "git.pull", label: "Git: Update Project", run: chip.pull }] : []),
+    ...(chip ? [{ id: "git.switch", label: "Git: Switch Branch…", run: chip.openBranches }] : []),
+    ...(repo.head
+      ? [
+          {
+            id: "git.newBranch",
+            label: "Git: New Branch…",
+            run: () => {
+              openGitLog(root);
+              askNewBranch(repo.head, short);
+            },
+          },
+          {
+            id: "git.goTo",
+            label: "Git: Go to Commit…",
+            run: () => {
+              showPanel("git");
+              focusGoTo();
+            },
+          },
+        ]
+      : []),
+    ...(files > 0 ? [{ id: "git.allChanges", label: "Git: Show All Changes", run: openAllChanges }] : []),
+  ];
+}
+
 /** The app's entry file (its root layout, main.tsx) opened in the Render tree: the whole app's tree. */
 export function openAppRoot() {
   const st = useExplorer.getState();
@@ -141,6 +221,7 @@ export function listCommands(): Command[] {
         ]
       : [{ id: "side.changes", label: "View: Changes", keys: isMac ? "⌃⇧G" : "Ctrl+Shift+G", run: () => showSideView("diff") }]),
     { id: "compare.open", label: "Compare: Branch or Pull Request…", run: openCompareList },
+    ...gitCommands(),
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: `${MOD}B`, run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
     { id: "details.toggle", label: "View: Toggle Details", keys: isMac ? "⌘⌥B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!useExplorer.getState().detailsOpen) },
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },

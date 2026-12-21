@@ -165,6 +165,14 @@ export async function gitAction(action: "fetch" | "pull", path: string): Promise
   return data;
 }
 
+/** A new repository in the project folder (`git init`, POST /api/git/init): its root and branch, or the server's refusal. */
+export async function gitInit(path: string): Promise<{ root: string; branch: string | null }> {
+  const res = await fetch("/api/git/init", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+  const data = (await res.json().catch(() => ({}))) as { root?: unknown; branch?: unknown; error?: unknown };
+  if (!res.ok || typeof data.root !== "string") throw new Error(typeof data.error === "string" ? data.error : `Couldn't initialize the repository (${res.status})`);
+  return { root: data.root, branch: typeof data.branch === "string" ? data.branch : null };
+}
+
 export async function fetchGitRequests(path: string, source: RequestSource = "auto"): Promise<GitRequestList> {
   const res = await fetch(`/api/git/requests?path=${encodeURIComponent(path)}&source=${source}`);
   const data = await res.json();

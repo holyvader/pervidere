@@ -1,4 +1,5 @@
 import { ActionIconButton, type MenuEntry, SegmentedControl, Spinner } from "@rae/design-system";
+import { InitRepoButton, NoRepoState } from "./NoRepoState.tsx";
 import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCommit, IconCopy, IconFile, IconOpen, IconPlay, IconPush, IconRescan, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
 import type { GitStatusFile, Snapshot } from "@rae/schema";
 import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -90,7 +91,7 @@ export function ChangesView() {
               value={against}
               onValueChange={(v) => v !== against && setAgainst(v as Against)}
               options={[
-                { value: "head", label: <span className="rae-scm__ref">HEAD</span>, title: "The last commit: your uncommitted changes" },
+                { value: "head", label: <span className="rae-scm__ref">HEAD</span>, title: status?.compared?.unborn ? "No commit yet: every file is new (commit them to start the history)" : "The last commit: your uncommitted changes" },
                 { value: "base", label: <span className="rae-scm__ref">{status?.repo?.defaultBranch ?? "base branch"}</span>, title: "The base branch from where yours started (as a pull request shows it): your branch's commits and uncommitted changes" },
               ]}
             />
@@ -99,11 +100,14 @@ export function ChangesView() {
           {!mine || (!status && !error) ? (
             <div className="rae-scm__note">{loading ? "Reading git…" : ""}</div>
           ) : !status?.repo && !error ? (
-            <div className="rae-scm__note">Not a git repository: there's nothing to compare the files with.</div>
+            <NoRepoState className="rae-scm__note" place="changes" refresh={() => void refreshGitStatus()}>
+              <div>Not a git repository: there's nothing to compare the files with.</div>
+              <InitRepoButton mt="2" />
+            </NoRepoState>
           ) : error ? (
             <div className="rae-scm__note">{error}</div>
           ) : !files.length ? (
-            <div className="rae-scm__note">No changes against {ref === "HEAD" ? "the last commit" : ref}.</div>
+            <div className="rae-scm__note">{status?.compared?.unborn ? "No commit yet, and no files to commit." : `No changes against ${ref === "HEAD" ? "the last commit" : ref}.`}</div>
           ) : (
             <>
             <CommitButtons />

@@ -43,8 +43,8 @@ const [appDir] = await packager({
   asar: true,
   overwrite: true,
   prune: false,
-  // only main.cjs and package.json go into the app
-  ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/loading/, /^\/package\.ts$/, /^\/icon\.svg$/],
+  // only main.cjs, menu.cjs (the menu bar) and package.json go into the app
+  ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/menu\.d\.cts$/, /^\/package\.ts$/, /^\/icon\.svg$/],
   extraResource: [join(stage, "rae-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading")],
 });
 const app = join(appDir!, `${name}.app`);

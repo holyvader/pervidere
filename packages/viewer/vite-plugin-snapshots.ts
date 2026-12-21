@@ -350,7 +350,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             res.setHeader("Cache-Control", "no-store");
             return json(res, r.status, r.body);
           }
-          // the Git panel's writes (scanner/src/gitWrite.ts; F11), as the desktop server
+          // the Git panel's writes (scanner/src/gitWrite.ts; F11) and POST /init (OF2), as the desktop server
           if (GIT_WRITE_ROUTES.has(url.pathname)) {
             res.setHeader("Cache-Control", "no-store");
             let body: unknown;

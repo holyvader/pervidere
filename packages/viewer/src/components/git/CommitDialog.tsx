@@ -106,7 +106,7 @@ function CommitWindow() {
           <IconCommit size={15} /> Commit{s.branch ? <> to <span className="rae-commit__branch">{s.branch}</span></> : null}
         </span>
       }
-      description={s.files.length ? `${ticked.length} of ${s.files.length} changed files ticked · against HEAD` : undefined}
+      description={s.files.length ? `${ticked.length} of ${s.files.length} changed files ticked · ${s.first ? "the first commit" : "against HEAD"}` : undefined}
       onContextMenu={ownMenu}
     >
       <div className="rae-commit" data-commit-dialog="" onKeyDown={onKeyDown} onContextMenu={ownMenu}>

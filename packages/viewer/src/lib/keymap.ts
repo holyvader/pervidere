@@ -87,6 +87,9 @@ export function keyHint(action: KeyAction): string {
   return typeof k === "string" ? k : k[current];
 }
 
+/** Called after the keymap changes (the menu bar's shortcuts follow it: lib/appMenu.ts). */
+export const keymapWatchers = new Set<() => void>();
+
 export function useKeymap(): [Keymap, (k: Keymap) => void] {
   const [k, set] = usePersistentState<Keymap>(KEYMAP_KEY, DEFAULT_KEYMAP);
   return [
@@ -95,6 +98,7 @@ export function useKeymap(): [Keymap, (k: Keymap) => void] {
       current = next;
       writeSetting(KEYMAP_KEY, next);
       set(next);
+      for (const w of keymapWatchers) w();
     },
   ];
 }

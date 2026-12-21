@@ -13,6 +13,7 @@ import { isStackView, useExplorer } from "../store.ts";
 import { serverIsDesktop } from "./api.ts";
 import { codeBack, codeForward } from "./codeEditor.ts";
 import { stackTransition } from "../components/views/stackTransition.ts";
+import { menuHooks } from "./menuHooks.ts";
 
 /** `i`: the entry's position among the steps (0 = the first); `stack`: a render stack place (how many places before it). */
 type Entry = { rae: string | null; i: number; stack?: number };
@@ -25,6 +26,7 @@ const listeners = new Set<() => void>();
 const changed = () => {
   snapshot = { canBack: index > 0, canForward: index < last };
   for (const l of listeners) l();
+  menuHooks.changed();
 };
 let snapshot = { canBack: index > 0, canForward: index < last };
 
@@ -117,6 +119,11 @@ const inCode = () => useExplorer.getState().viewMode === "code";
 // in the stack, within its places (the browser's history holds them as entries: one path for all)
 export const goBack = () => (inCode() ? (codeBack(), true) : inStack() ? useExplorer.getState().stackPast.length > 0 && history.back() : snapshot.canBack && history.back());
 export const goForward = () => (inCode() ? (codeForward(), true) : inStack() ? useExplorer.getState().stackFuture.length > 0 && history.forward() : snapshot.canForward && history.forward());
+
+// the menu bar's Go → Back / Forward (lib/appMenu.ts)
+menuHooks.history = () => snapshot;
+menuHooks.back = () => void goBack();
+menuHooks.forward = () => void goForward();
 
 /** Whether Back / Forward have somewhere to go (for the canvas buttons). */
 export function useSelectionHistory() {

@@ -47,8 +47,31 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   one validity rule for `/fetch`'s hosts, `GET /secrets`, `isPluginLink` (`/api/open`) and the value; on a
   keychain platform error they are kept for the session only. `RAE_FAKE_NET=1` / `RAE_FAKE_KEYCHAIN=1`
   (exactly "1") switch both to fakes, also in the packaged app (the Plugins page says so).
-  The menu is its own (app, Edit, Window; Develop → Web Inspector ⌥⌘I only from source): Electron's
-  default menu has Toggle Developer Tools and zoom shortcuts that would take ⌘+ / ⌘- from the diagram.
+- **The menu bar** (native, macOS-style: App, File, Edit, View, Go, Run, Git, Window, Help; Develop → Web
+  Inspector + Reload from source only; never Electron's default menu: its Toggle Developer Tools and zoom
+  shortcuts would take ⌘+ / ⌘- from the diagram). `menu.cjs` (pure, no `require("electron")`, bun-tested in
+  `test/menu.test.ts`, typed by `menu.d.cts`) owns the skeleton, `sanitizeState`, `buildTemplate`,
+  `acceleratorOf` (keyHint glyphs → accelerators), `isAppKey`, `diffTemplates`, `restoreChecked`,
+  `shouldTalkTo`. The page owns behaviour: viewer `lib/appMenu.ts` maps each command id to an existing
+  function and rule (mostly the palette's own command: enabled exactly when `listCommands()` lists it),
+  publishes `window.__raeMenu = {next, run, calls}`. main long-polls `next(version)` and sends clicks as
+  `run(id)` — one fixed `executeJavaScript` expression with JSON data, only on the sidecar's own http page
+  (`shouldTalkTo`); the page gets nothing from Electron (no preload, no IPC). The loop (`followMenu`) never gives up while it's the same generation on the sidecar's page (no answer: 250 ms, then 2 s); `menuLoopAction` drops the state only on a committed navigation (`did-navigate`) and restarts a dead loop on `did-stop-loading` / a main-frame `did-fail-load` (a navigation that never commits: beforeunload "Stay", a refused link, a 204). State is untrusted: ≤ 64 KB,
+  known ids, booleans, labels ≤ 80 chars, capped lists, convertible keys. Marks / enabled / labels are patched
+  in place; items, order or accelerators changing rebuild. **Keys stay the page's**: shortcuts are shown,
+  and `before-input-event` calls `setIgnoreMenuShortcuts(isAppKey(...))` so an app command's key reaches the
+  page alone (as in Chrome); roles' keys (⌘C, ⌘Q…) work as before. **⌘W** is menu-fired Close Tab while a
+  Code tab is open (Close Window → ⇧⌘W), else Close Window. A parity test (viewer test/appMenu.test.ts)
+  fails when an id exists on one side only. Things a component owns (folder switcher, diagram zoom, branch
+  chip, selection history) register in viewer `lib/menuHooks.ts`.
+- **Menu e2e on Linux** (`bun --cwd packages/desktop e2e`, e2e/menu.ts): needs Electron's binary (`node
+  install.js` in node_modules/electron once) and xvfb-run (the script re-runs itself under `xvfb-run -a`).
+  It builds the viewer (or `VDIST=<dir>`), scans two fixture copies (one outside git), starts
+  `server.ts --static` from source, and launches Electron with `RAE_SIDECAR_URL=http://127.0.0.1:<port>`
+  (from source only, loopback http only: skips spawning the sidecar), `--no-sandbox` and a temp
+  `--user-data-dir`; reads `Menu.getApplicationMenu()` with `app.evaluate`, clicks items with
+  `item.click(undefined, win)`, presses keys with `webContents.sendInputEvent`. macOS key order can't be
+  checked there: see the manual Mac list in the PR.
 - `packages/desktop/package.ts` — `@electron/packager`: `React App Explorer.app` (bundle id
   `dev.rae.explorer`, the version from `package.json`, `LSMinimumSystemVersion` 13.0 — Bun's minimum),
   the sidecar, `tsgo/`, `builtin-plugins/` and `loading/` as resources, ad-hoc signed (nested executables first), and a
@@ -209,6 +232,15 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - **The Git panel** (both servers, shared routers in scanner): `GET /api/git/refs`, `/log`, `/commit`, `/resolve`, `/locate`, `/branch-flow`, `/commit-requests` (`gitLogRequest`, read only, `Cache-Control: no-store`) and `GET /api/git/switch-check`, `POST /api/git/branch-at`, `POST /api/git/switch` (`gitWriteRequest`; POST + JSON + body ≤ 4 KB → else 405 / 415 / 413; the server passes `scanning` into the context; each POST logs one line). Parity: scanner/test/gitLogParity.test.ts.
 - **A remote's Provider setting** (self-hosted GitLab / GitHub Enterprise): `POST /api/git/provider {path, remote, provider: github|gitlab|none|auto}` goes through `gitBranchRequest` like `/branch` and `/branch-issue` (both servers match `GIT_BRANCH_ROUTES`; POST + JSON + body ≤ 4 KB, 413 / errors with `no-store`; a project the app has read, not a thread's copy; `git config --local remote.<name>.raeprovider`, auto unsets). `GET /api/git/tools` answers the provider (`provider`, `providerFrom` setting | url | login, `setting`, `detected`, `remote`). Parity in gitLogParity.test.ts.
 - **Tests** (`GET /api/tests?path=[&refresh=1]` info, `GET /api/tests/state`, `POST /api/tests/run {path, scope, mode: run|debug}` (409 with `running` while one runs), `/stop`, `/dismiss`, `/clear`, `GET /api/tests/events?id=&from=` NDJSON): `@rae/scanner/tests`, routes in both `server.ts` and the Vite plugin, known roots only, 64 KB body cap, argv only. The runner gets its own process group; quit (stdin `quit` or end) runs `stopAllTestRuns` next to the scripts' stop. Coverage (stage 2): `mode: coverage` (409 `coverage-provider` with the install command when vitest's provider is missing), `GET /api/tests/coverage?file=`, `/coverage/snapshots`, `POST /coverage/files`, `/coverage/pin`, `/coverage/delete`; snapshots live in the data folder (`dirname(snapshotsDir)`/coverage), never in the project.
+- **git init** (`POST /api/git/init {path}`, `gitInit` in scanner/src/gitWrite.ts, routed with the other
+  `GIT_WRITE_ROUTES` by both servers): an absolute path to a folder (no symlink) that is a project the app
+  has read, not a thread's / lane's copy, no `.git` entry, not inside a repository; busy guards as the other
+  writes; under `withRepoLock`; git's own `init.defaultBranch`. Offered by the Git menu, the palette and the
+  Changes view's / Git panel's no-repository states (viewer lib/gitInit.ts). Tests: scanner test/gitInit.test.ts.
+  **No commit yet** (an unborn HEAD) is a normal state: `gitStatus` compares with git's empty tree (`EMPTY_TREE`,
+  SHA-1 or SHA-256; `compared.unborn: true`), so every file is listed as new and the Commit dialog makes the first
+  commit (`commit --only` works without a parent); against the base branch it says there's no commit yet. Commit-only
+  items (New Branch…, Go to Commit…) wait for `repo.head`. Tests: scanner test/gitUnborn.test.ts, gitLogParity.
 - **git fetch / update** (`POST /api/git/fetch`, `POST /api/git/pull` with `{path}`; `gitFetch` / `gitPull` in scanner/src/gitApi.ts) and `POST /api/scan` with `latest: "<branch>"` (a branch's newest commit, `latestTree({ branch })`; the CLI's `--branch`): in both servers.
 - Scripts: a run ended by Stop (or quitting) is `stopped`, not `failed`; two run requests at once share one start (`starting`); on Windows a `.cmd` package manager starts through `cmd.exe /d /s /c` (script names with cmd.exe syntax refused); on quit the sidecar gives the scripts 150 ms, then kills their process groups. Branch names are checked with `isBranchName` (git's rules) and refused with a 400, never read as the working tree; `fetchBranch` fetches into a private ref, not FETCH_HEAD.
 

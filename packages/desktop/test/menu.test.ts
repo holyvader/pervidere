@@ -21,7 +21,7 @@ function state(commands: Record<string, { enabled?: boolean; checked?: boolean; 
 }
 
 // both keymaps' hints as lib/keymap.ts writes them on a Mac and elsewhere (KEYS, ⌘1–5, ⌘, …)
-const MAC_HINTS = ["F12", "⌘B", "⌥F12", "⌘F12", "⌘⌥B", "⌘⇧B", "⇧F12", "⌥F7", "⌥⇧H", "⌃⌥H", "F2", "⇧F6", "⇧⌥F", "⌘⌥L", "⌘⇧F", "⌘⇧O", "⌃G", "⌘X", "⌘C", "⌘V", "⌘A", "⌘⇧T", "⌘\\", "⌫", "⌘Z", "⌘⇧Z", "⌘J", "⌘9", "⌃⌘I", "⌘.", "⌃Tab", "⌃⇧R", "⌃⇧D", "⌃⇧L", "F7", "⇧F7", "⌥⇧D", "⌃L", "⌘↵", "⌘⇧↵", "⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘,", "⌘⇧E", "⌃⇧G", "⌘⇧P", "⌘P", "⌘T", "⌘O", "⌘["];
+const MAC_HINTS = ["F12", "⌘B", "⌥F12", "⌘F12", "⌥⌘B", "⇧⌘B", "⇧F12", "⌥F7", "⌥⇧H", "⌃⌥H", "F2", "⇧F6", "⌥⇧F", "⌥⌘L", "⇧⌘F", "⇧⌘O", "⌃G", "⌘X", "⌘C", "⌘V", "⌘A", "⇧⌘T", "⌘\\", "⌫", "⌘Z", "⇧⌘Z", "⌘J", "⌘9", "⌃⌘I", "⌘.", "⌃Tab", "⌃⇧R", "⌃⇧D", "⌃⇧L", "F7", "⇧F7", "⌥⇧D", "⌃L", "⌘↵", "⇧⌘↵", "⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘,", "⇧⌘E", "⌃⇧G", "⇧⌘P", "⌘P", "⌘T", "⌘O", "⌘["];
 const OTHER_HINTS = ["F12", "Ctrl+B", "Alt+F12", "Ctrl+F12", "Ctrl+Alt+B", "Ctrl+Shift+B", "Shift+F12", "Alt+F7", "Alt+Shift+H", "Ctrl+Alt+H", "Shift+F6", "Shift+Alt+F", "Ctrl+Alt+L", "Ctrl+Shift+F", "Ctrl+Shift+O", "Ctrl+Shift+T", "Ctrl+\\", "Delete", "Ctrl+J", "Alt+9", "Ctrl+Alt+I", "Ctrl+.", "Ctrl+Tab", "Ctrl+Shift+F10", "Ctrl+Shift+F9", "Ctrl+Shift+F8", "Ctrl+L", "Ctrl+Enter", "Ctrl+Shift+Enter", "Ctrl+1", "Ctrl+,", "Ctrl+Shift+E", "Ctrl+Shift+G"];
 const GRAMMAR = /^((Command|Ctrl|Alt|Shift)\+)*([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|Enter|Backspace|Delete|Tab|Escape|Space|Plus|[,./\\[\];'=`-])$/;
 
@@ -29,11 +29,11 @@ const GRAMMAR = /^((Command|Ctrl|Alt|Shift)\+)*([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|
 function moments(keymap: "vscode" | "jetbrains") {
   const k = (vscode: string, jetbrains: string) => (keymap === "vscode" ? vscode : jetbrains);
   const keys: Record<string, string> = {
-    "app.settings": "⌘,", palette: "⌘⇧P", "view.code": "⌘1", "view.tree": "⌘2", "view.calls": "⌘3", "view.diagram": "⌘4", "view.preview": "⌘5",
-    "side.explorer": "⌘⇧E", "side.changes": "⌃⇧G", "side.toggle": "⌘B", "details.toggle": "⌘⌥B", "panel.toggle": "⌘J", "git.log": "⌘9", claude: "⌃⌘I",
-    "coverage.toggle": "⌃⇧L", "code.split": "⌘\\", "file.switchProject": "⌘O", "file.save": "⌘S", "code.reopen": "⌘⇧T", "edit.find": "⌘F", "side.search": "⌘⇧F",
-    "edit.format": k("⇧⌥F", "⌘⌥L"), "edit.rename": k("F2", "⇧F6"), "go.back": "⌘[", "go.forward": "⌘]", "go.file": "⌘P", "go.symbolInFile": "⌘⇧O", "go.symbol": "⌘T", "go.line": "⌃G",
-    "go.declaration": k("F12", "⌘B"), "go.typeDefinition": "⌘⇧B", "go.implementation": k("⌘F12", "⌘⌥B"), "go.usages": k("⇧F12", "⌥F7"), "go.callHierarchy": k("⌥⇧H", "⌃⌥H"),
+    "app.settings": "⌘,", palette: "⇧⌘P", "view.code": "⌘1", "view.tree": "⌘2", "view.calls": "⌘3", "view.diagram": "⌘4", "view.preview": "⌘5",
+    "side.explorer": "⇧⌘E", "side.changes": "⌃⇧G", "side.toggle": "⌘B", "details.toggle": "⌥⌘B", "panel.toggle": "⌘J", "git.log": "⌘9", claude: "⌃⌘I",
+    "coverage.toggle": "⌃⇧L", "code.split": "⌘\\", "file.switchProject": "⌘O", "file.save": "⌘S", "code.reopen": "⇧⌘T", "edit.find": "⌘F", "side.search": "⇧⌘F",
+    "edit.format": k("⌥⇧F", "⌥⌘L"), "edit.rename": k("F2", "⇧F6"), "go.back": "⌘[", "go.forward": "⌘]", "go.file": "⌘P", "go.symbolInFile": "⇧⌘O", "go.symbol": "⌘T", "go.line": "⌃G",
+    "go.declaration": k("F12", "⌘B"), "go.typeDefinition": "⇧⌘B", "go.implementation": k("⌘F12", "⌥⌘B"), "go.usages": k("⇧F12", "⌥F7"), "go.callHierarchy": k("⌥⇧H", "⌃⌥H"),
     "coverage.next": "F7", "coverage.prev": "⇧F7", "project.next": "⌃Tab", "project.prev": "⌃⇧Tab", "tests.runFile": "⌃⇧R", "tests.debugFile": "⌃⇧D",
   };
   const withKeys = (enabled: (id: string) => boolean) => Object.fromEntries(Object.keys(keys).map((id) => [id, { enabled: enabled(id), keys: keys[id] }]));
@@ -110,13 +110,13 @@ describe("F1 state and channel", () => {
       const a = acceleratorOf(h);
       expect({ h, a: a && GRAMMAR.test(a) }).toEqual({ h, a: true });
     }
-    expect(acceleratorOf("⌘⇧P")).toBe("Command+Shift+P");
+    expect(acceleratorOf("⇧⌘P")).toBe("Command+Shift+P");
     expect(acceleratorOf("⌥F12")).toBe("Alt+F12");
     expect(acceleratorOf("⌃Tab")).toBe("Ctrl+Tab");
     expect(acceleratorOf("Ctrl+Shift+F10")).toBe("Ctrl+Shift+F10");
     expect(acceleratorOf("⌘\\")).toBe("Command+\\");
     expect(acceleratorOf("⌘↵")).toBe("Command+Enter");
-    for (const bad of ["⌘", "", "click", "javascript:1", "Ctrl+", "⌘⇧", "F25", 5, null]) expect(acceleratorOf(bad)).toBeUndefined();
+    for (const bad of ["⌘", "", "click", "javascript:1", "Ctrl+", "⇧⌘", "F25", 5, null]) expect(acceleratorOf(bad)).toBeUndefined();
   });
 
   test("F1.8 diffTemplates: marks, enabled and labels patch; items and shortcuts rebuild", () => {

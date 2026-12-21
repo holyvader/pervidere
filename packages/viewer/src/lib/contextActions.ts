@@ -340,7 +340,7 @@ export function localActions(state: EditorState, pos: number): ContextAction[] {
   return out;
 }
 
-/** ⌘⌥O: every unused import gone. */
+/** ⌥⌘O: every unused import gone. */
 export function optimizeImports(view: EditorView): boolean {
   const spans = unusedSpans(view.state).filter((s) => up(nodeAt(view.state, s.from, 1), "ImportDeclaration"));
   if (!spans.length) return false;

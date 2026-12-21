@@ -52,7 +52,7 @@ const EXPLORER_KEYS = [
   "impactFor",
 ] as const;
 // `root` too (A1): restored before the explorer's snapshot, so `loadProject` sees its own root and keeps the tabs and unsaved flags
-const CODE_KEYS = ["root", "tabs", "active", "other", "side", "pinned", "caret", "past", "future", "closed", "diff", "dirty", "problems", "conflict", "closing"] as const;
+const CODE_KEYS = ["root", "tabs", "active", "other", "side", "pinned", "caret", "past", "future", "closed", "diff", "dirty", "problems", "conflict", "closing", "preview", "recent"] as const;
 
 type ExplorerState = ReturnType<typeof useExplorer.getState>;
 type CodeState = ReturnType<typeof useCodeEditor.getState>;
@@ -168,7 +168,7 @@ function enter() {
   goAway();
   // the read-only workspace's Code view starts with no tabs (and doesn't write over home's saved ones)
   setTabsPersisted(false);
-  useCodeEditor.setState({ tabs: [], active: undefined, other: undefined, side: "left", pinned: [], caret: {}, past: [], future: [], closed: [], diff: {}, dirty: {}, problems: {}, conflict: undefined, closing: undefined, results: undefined, peek: undefined, palette: undefined, rename: undefined });
+  useCodeEditor.setState({ tabs: [], active: undefined, other: undefined, side: "left", pinned: [], caret: {}, past: [], future: [], closed: [], diff: {}, dirty: {}, problems: {}, conflict: undefined, closing: undefined, results: undefined, peek: undefined, palette: undefined, rename: undefined, preview: {}, recent: [] });
 }
 
 /** Home is kept as it is; the read-only workspace's tabs aren't saved over home's. */

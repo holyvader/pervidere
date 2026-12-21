@@ -78,7 +78,7 @@ function CommitWindow() {
     close: closeCommitDialog,
   };
   const ownMenu = (e: MouseEvent | globalThis.MouseEvent) => openMenu(e, commitWindowMenu(actions), "Commit");
-  // ⌘↵ commits, ⌘⇧↵ commits and pushes (anywhere in the dialog, the message box too)
+  // ⌘↵ commits, ⇧⌘↵ commits and pushes (anywhere in the dialog, the message box too)
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
     e.preventDefault();

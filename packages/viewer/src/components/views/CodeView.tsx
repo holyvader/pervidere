@@ -11,7 +11,7 @@ import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.t
 import { copySubmenu, copyText, groups as menuGroups, showInSubmenu } from "../menus/elementMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import type { Snapshot } from "@rae/schema";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   applyRename,
@@ -34,13 +34,15 @@ import {
   groupAt,
   moveToOtherGroup,
   openCode,
+  type OpenOptions,
   previewRename,
   reopenClosedTab,
   runSearch,
   setTabDiff,
-  showProblems,
   showTab,
+  keepTab,
   splitEditor,
+  stepTab,
   useCodeEditor,
 } from "../../lib/codeEditor.ts";
 import { changeOf, isComparison, sourceOf } from "../../lib/diff.ts";
@@ -56,6 +58,9 @@ import { effectiveView, isFileView } from "../../lib/viewModel.ts";
 import { fileCan, noViewWhy } from "../../lib/fileViews.ts";
 import { fileNoticeMenuEntries } from "../../lib/fileViewMenus.ts";
 import { FileViewSwitch, PanelToggles } from "./FileViewSwitch.tsx";
+import { beforeMatch } from "../../lib/hitText.ts";
+import { OpenTabsMenu } from "./OpenTabsMenu.tsx";
+import { showProblems, useProblems } from "../../lib/problems.ts";
 import { RenderTreeView } from "./RenderTreeView.tsx";
 import { CallTreeView } from "./CallTreeView.tsx";
 import { findInCurrent, saveCurrent } from "../../lib/codeEditorSession.ts";
@@ -86,8 +91,8 @@ function codeKeys(keymap: Keymap) {
     { keys: [`${MOD}click`, jb ? `${MOD}B` : "F12"], does: "Go to declaration" },
     { keys: [jb ? `${ALT}F7` : "⇧F12"], does: "Find usages" },
     { keys: ["⌥F12"], does: "Peek declaration" },
-    { keys: [`${MOD}⇧B`], does: "Go to type definition" },
-    { keys: [`${MOD}⌥B`], does: "Go to implementation" },
+    { keys: [isMac ? "⇧⌘B" : "Ctrl+Shift+B"], does: "Go to type definition" },
+    { keys: [isMac ? "⌥⌘B" : "Ctrl+Alt+B"], does: "Go to implementation" },
     { keys: [jb ? "⇧F6" : "F2"], does: "Rename" },
     { keys: [`${ALT}↵`], does: "Context actions: fixes and intentions" },
     ...(jb
@@ -97,8 +102,8 @@ function codeKeys(keymap: Keymap) {
           { keys: [`${MOD}${SHIFT}↑`, `${MOD}${SHIFT}↓`], does: "Move statement" },
           { keys: [`${MOD}D`], does: "Duplicate line or selection" },
           { keys: [isMac ? "⌘⌫" : "Ctrl+Y"], does: "Delete line" },
-          { keys: [isMac ? "⌃G" : "Alt+J", isMac ? "⌘⌃G" : "Ctrl+Alt+Shift+J"], does: "Add next occurrence / all" },
-          { keys: [`${MOD}/`, isMac ? "⌘⌥/" : "Ctrl+Shift+/"], does: "Comment line / block" },
+          { keys: [isMac ? "⌃G" : "Alt+J", isMac ? "⌃⌘G" : "Ctrl+Alt+Shift+J"], does: "Add next occurrence / all" },
+          { keys: [`${MOD}/`, isMac ? "⌥⌘/" : "Ctrl+Shift+/"], does: "Comment line / block" },
           { keys: ["F2", "⇧F2"], does: "Next / previous problem" },
           { keys: [`${MOD}${ALT}O`], does: "Optimize imports" },
           { keys: [`${SHIFT}↵`, `${MOD}${ALT}↵`], does: "New line below / above" },
@@ -106,13 +111,15 @@ function codeKeys(keymap: Keymap) {
         ]
       : []),
     { keys: [`${MOD}P`], does: "Go to file (# symbol, @ in this file, : line)" },
-    { keys: [`${MOD}⇧O`], does: "Go to a symbol in this file" },
+    { keys: [isMac ? "⇧⌘O" : "Ctrl+Shift+O"], does: "Go to a symbol in this file" },
     { keys: [`${MOD}T`], does: "Go to a symbol in the project" },
     { keys: [jb && isMac ? "⌘L" : "⌃G"], does: "Go to line" },
-    { keys: [`${MOD}⇧F`], does: "Find in files" },
+    { keys: [isMac ? "⇧⌘F" : "Ctrl+Shift+F"], does: "Find in files" },
     { keys: [`${MOD}S`], does: "Save" },
     { keys: [`${MOD}\\`], does: "Split the editor" },
     { keys: [`${MOD}[`, `${MOD}]`], does: "Back / Forward" },
+    { keys: [keyHint("prevTab"), keyHint("nextTab")], does: "Previous / next tab" },
+    { keys: [keyHint("recentFiles")], does: "Recent files" },
   ];
 }
 
@@ -137,7 +144,7 @@ export function CodeView() {
   const side = useCodeEditor((s) => s.side);
 
   const root = useRef<HTMLDivElement>(null);
-  // the view's own keys (VS Code's): ⌘⇧T the tab closed last, ⌘\ split, ⌘⇧F, ⌘S, ⌘F; beside another
+  // the view's own keys (VS Code's): ⇧⌘T the tab closed last, ⌘\ split, ⇧⌘F, ⌘S, ⌘F; beside another
   // view (store `beside`) only while the focus is in it
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -145,12 +152,15 @@ export function CodeView() {
       if (!isFileView(useExplorer.getState().viewMode) && !root.current?.contains(document.activeElement)) return;
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
-      // (⌘P, ⌘T, ⌘⇧O, ⌃G are the window's: QuickOpen.tsx)
+      // (⌘P, ⌘T, ⇧⌘O, ⌃G are the window's: QuickOpen.tsx)
       if (mod && e.shiftKey && !e.altKey && k === "t") reopenClosedTab();
       else if (mod && e.shiftKey && !e.altKey && k === "f") showSideView("search", window.getSelection()?.toString().split("\n")[0] || caretName());
       else if (mod && !e.shiftKey && !e.altKey && k === "s") void saveCurrent();
       else if (mod && !e.shiftKey && !e.altKey && k === "f") findInCurrent();
       else if (mod && !e.shiftKey && !e.altKey && e.key === "\\") splitEditor();
+      // the tab before / after (⇧⌘[ / ⇧⌘], a browser's; Ctrl+Page Up / Down too, VS Code's)
+      else if (isMac && e.metaKey && e.shiftKey && !e.altKey && (e.code === "BracketLeft" || e.code === "BracketRight")) stepTab(e.code === "BracketRight" ? 1 : -1);
+      else if (e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && (e.key === "PageUp" || e.key === "PageDown")) stepTab(e.key === "PageDown" ? 1 : -1);
       // (⌘1 – ⌘3 are the file's views, the window's: App.tsx; a click focuses a group)
       else return;
       e.preventDefault();
@@ -181,7 +191,7 @@ export function CodeView() {
             rows={[
               ["Open a file", `${MOD}P`],
               ["Go to a symbol", `${MOD}T`],
-              ["Find in files", `${MOD}⇧F`],
+              ["Find in files", isMac ? "⇧⌘F" : "Ctrl+Shift+F"],
               ["Go to declaration", keyHint("declaration")],
               ["Find usages", keyHint("usages")],
             ]}
@@ -201,6 +211,8 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   const rev = useExplorer((s) => s.snapshotName);
   const group = useCodeEditor(useShallow((s) => groupAt(s, side) ?? { tabs: [] as string[], active: undefined }));
   const { tabs, active } = group;
+  const previewTab = useCodeEditor((s) => s.preview[side]);
+  const strip = useRef<HTMLDivElement>(null);
   const canBack = useCodeEditor((s) => s.past.length > 0);
   const canForward = useCodeEditor((s) => s.future.length > 0);
   const busy = useCodeEditor((s) => s.busy);
@@ -243,8 +255,23 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
         label="Open files"
         views={false}
         lead={<FileViewSwitch side={side} file={active} />}
+        strip={strip}
         tools={
           <>
+            <OpenTabsMenu
+              strip={strip}
+              active={active}
+              entries={() =>
+                tabs.map((f): MenuEntry => ({
+                  type: "item",
+                  value: f,
+                  label: f === active ? <b>{baseName(f)}</b> : baseName(f),
+                  icon: <IconFile size={14} />,
+                  hint: dirty[f] ? "unsaved" : baseName(dirName(f)),
+                  onSelect: () => (here(), showTab(f)),
+                }))
+              }
+            />
             {busy && focused && <Spinner size="xs" />}
             {(!split || side === "right") && (
               <>
@@ -269,10 +296,12 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
                 aria-selected={file === active}
                 className="rae-rtree__tab"
                 data-change={change}
+                data-preview={previewTab === file || undefined}
+                onDoubleClick={() => (here(), keepTab(file))}
                 onAuxClick={(e) => e.button === 1 && (e.preventDefault(), here(), closeTab(file))}
                 onContextMenu={(e) => (e.preventDefault(), here(), setTabMenu({ at: { x: e.clientX, y: e.clientY }, file }))}
               >
-                <button type="button" className="rae-rtree__tab-open" title={`${file} — middle click closes`} onClick={() => (here(), showTab(file))}>
+                <button type="button" className="rae-rtree__tab-open" title={`${file}${previewTab === file ? "\nPreview: the next file you click takes this tab. Double-click or edit keeps it." : ""}\nMiddle click closes`} onClick={() => (here(), showTab(file))}>
                   {pinned.includes(file) && <IconPin size={11} className="rae-codev__tab-pin" aria-label="Pinned" />}
                   <span className="rae-codev__tab-name">{baseName(file)}</span>
                   {labels.get(file) && <span className="rae-codev__tab-dir">{labels.get(file)}</span>}
@@ -372,7 +401,7 @@ function readOnlyWhy(s: Snapshot, label: string): ReadOnlyWhy {
   };
 }
 
-/** The name the caret is on in the file shown (for ⌘⇧F's first query). */
+/** The name the caret is on in the file shown (for ⇧⌘F's first query). */
 function caretName(): string {
   const { active, caret } = useCodeEditor.getState();
   return (active && caret[active]?.name) || "";
@@ -381,7 +410,7 @@ function caretName(): string {
 /** A tab's right-click menu (VS Code's): close tabs, pin, split, then Copy ▸ / Show in ▸ / Reveal in Finder. */
 function tabMenuEntries(snapshot: Snapshot, file: string, tabs: string[], split: boolean): MenuEntry[] {
   const at = tabs.indexOf(file);
-  const { closed, pinned, dirty, diff } = useCodeEditor.getState();
+  const { closed, pinned, dirty, diff, preview } = useCodeEditor.getState();
   const isPinned = pinned.includes(file);
   // VS Code's tab menu: closing, then pinning and groups, then copy and reveal
   return menuGroups(
@@ -396,6 +425,7 @@ function tabMenuEntries(snapshot: Snapshot, file: string, tabs: string[], split:
       { type: "item", value: "reopen", label: "Reopen closed tab", hint: keyHint("reopenTab"), disabled: !closed.length, onSelect: reopenClosedTab },
     ],
     [
+      ...(preview.left === file || preview.right === file ? [{ type: "item" as const, value: "keep", label: "Keep open", hint: "double-click", onSelect: () => keepTab(file) }] : []),
       { type: "item", value: "pin", label: isPinned ? "Unpin tab" : "Pin tab", icon: <IconPin size={14} />, onSelect: () => togglePinTab(file) },
       { type: "item", value: "split", label: split ? "Open in the other group" : "Split right", icon: <IconSplit size={14} />, hint: split ? undefined : keyHint("split"), onSelect: () => splitEditor(file) },
       { type: "item", value: "move", label: split ? "Move to the other group" : "Move into a new group", disabled: !split && tabs.length < 2, onSelect: () => moveToOtherGroup(file) },
@@ -442,6 +472,8 @@ const LANGUAGES: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript J
 function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
   const [keymap] = useKeymap();
   const active = useCodeEditor((s) => s.active);
+  const side = useCodeEditor((s) => s.side);
+  const view = useExplorer((s) => s.groupViews[side]);
   const line = useCodeEditor((s) => (s.active ? s.caret[s.active]?.line : undefined));
   const col = useCodeEditor((s) => (s.active ? s.caret[s.active]?.col : undefined));
   const unsaved = useCodeEditor((s) => Object.keys(s.dirty).length);
@@ -470,7 +502,7 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
         )}
       </StatusSlot>
       <StatusSlot side="right">
-        <StatusKeys title="Code keys" shortcuts={codeKeys(keymap)} />
+        {(active ? effectiveView(view, fileCan(snapshot, active)) : "code") === "code" && <StatusKeys area="editor" title="Code keys" shortcuts={codeKeys(keymap)} />}
       </StatusSlot>
       {active && (
         <StatusSlot side="right">
@@ -510,7 +542,7 @@ function ProblemsCount({ file }: { file: string }) {
   const errors = problems.filter((p) => p.severity === "error").length;
   const warnings = problems.length - errors;
   return (
-    <button type="button" className="rae-codev__problems" data-severity={errors ? "error" : "warning"} onClick={() => showProblems(file)} title="TypeScript's problems in this file">
+    <button type="button" className="rae-codev__problems" data-severity={errors ? "error" : "warning"} onClick={() => showProblems(true)} title="TypeScript's problems in this file">
       {errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : ""}
       {errors && warnings ? " · " : ""}
       {warnings ? `${warnings} ${warnings === 1 ? "warning" : "warnings"}` : ""}
@@ -628,7 +660,7 @@ function SearchBar({ results }: { results: CodeResults }) {
   return (
     <div className="rae-codev__search">
       <input
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by ⌘⇧F: typing goes there
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by ⇧⌘F: typing goes there
         autoFocus
         className="rae-codev__search-input"
         placeholder="Find in files"
@@ -659,7 +691,7 @@ function SearchBar({ results }: { results: CodeResults }) {
  * Usages (or several declarations, problems, find in files) by file, in the bottom panel
  * (components/panel/BottomPanel.tsx): a row opens it in the Code view, from any view.
  */
-export function ResultsPanel({ results }: { results: CodeResults }) {
+export function ResultsPanel({ results, tools, narrow }: { results: CodeResults; tools?: ReactNode; /** In a side panel: a hit starts closer to its match. */ narrow?: boolean }) {
   const busy = useCodeEditor((s) => s.busy);
   const groups = useMemo(() => {
     const m = new Map<string, NonNullable<CodeResults["locations"]>>();
@@ -703,23 +735,26 @@ export function ResultsPanel({ results }: { results: CodeResults }) {
           { type: "item", value: "copy-where", label: "Copy path:line", icon: <IconCopy size={14} />, hint: `:${l.line}`, onSelect: () => copyText(`${l.file}:${l.line}`, "path and line") },
           copyAll,
         ],
-        [{ type: "item", value: "dismiss", label: "Dismiss", icon: <IconClose size={14} />, onSelect: () => dismiss((x) => x !== l) }],
+        // (problems are live: one goes when it's fixed)
+        results.kind === "problems" ? [] : [{ type: "item", value: "dismiss", label: "Dismiss", icon: <IconClose size={14} />, onSelect: () => dismiss((x) => x !== l) }],
       );
     }
     return menuGroups(
       [{ type: "item", value: "toggle", label: collapsed.has(m.file) ? "Expand" : "Collapse", onSelect: () => setCollapsed((c) => (c.has(m.file) ? new Set([...c].filter((f) => f !== m.file)) : new Set([...c, m.file]))) }],
       [{ type: "item", value: "copy-path", label: "Copy relative path", icon: <IconCopy size={14} />, onSelect: () => copyText(m.file, "relative path") }, copyAll],
-      [{ type: "item", value: "dismiss-file", label: "Dismiss all in file", icon: <IconClose size={14} />, onSelect: () => dismiss((x) => x.file !== m.file) }],
+      results.kind === "problems" ? [] : [{ type: "item", value: "dismiss-file", label: "Dismiss all in file", icon: <IconClose size={14} />, onSelect: () => dismiss((x) => x.file !== m.file) }],
     );
   };
+  const problems = results.kind === "problems";
+  const onlyFile = useProblems((s) => s.onlyFile);
   const what = { usages: "Usages", types: "Type definitions", implementations: "Implementations", declarations: "Declarations", search: "Find in files", problems: "Problems" }[results.kind];
   return (
     <section className="rae-codev__results" aria-label={`${what} of ${results.name}`}>
       <header className="rae-codev__results-bar">
         <b>
           {what}
-          {results.kind === "search" ? "" : results.kind === "problems" ? " in " : " of "}
-          {results.kind !== "search" && <code>{results.name}</code>}
+          {results.kind === "search" || problems ? "" : " of "}
+          {results.kind !== "search" && !problems && <code>{results.name}</code>}
         </b>
         {results.locations && count > 0 && (
           <span className="rae-codev__results-count">
@@ -728,13 +763,23 @@ export function ResultsPanel({ results }: { results: CodeResults }) {
             {results.approximate ? " · from the project's relations (approximate)" : ""}
           </span>
         )}
-        {busy && <Spinner size="xs" />}
+        {busy && !problems && <Spinner size="xs" />}
+        {problems && (
+          <SegmentedControl
+            label="Problems of"
+            compact
+            value={onlyFile ? "file" : "open"}
+            options={[{ value: "open", label: "Open files" }, { value: "file", label: "This file" }]}
+            onValueChange={(v) => useProblems.setState({ onlyFile: v === "file" })}
+          />
+        )}
+        {tools}
       </header>
-      {results.kind === "search" && <SearchBar results={results} />}
+      {results.kind === "search" && <SearchBar key={results.asked} results={results} />}
       <div className="rae-codev__results-list">
         {results.error && <p className="rae-codev__note">{results.kind === "search" ? results.error : `Couldn't ask TypeScript: ${results.error}`}</p>}
         {results.locations && !count && !results.error && results.name && (
-          <p className="rae-codev__note">{results.kind === "search" ? `No match for "${results.name}".` : results.kind === "problems" ? "No problems." : results.kind === "usages" ? `Nothing uses ${results.name}.` : results.kind === "types" ? `No declared type for ${results.name} (a primitive, or inferred).` : `No declaration found for ${results.name} (a global, a keyword, or not in a TypeScript project).`}</p>
+          <p className="rae-codev__note">{results.kind === "search" ? `No match for "${results.name}".` : problems ? (onlyFile ? "No problems in this file." : "No problems in the open files.") : results.kind === "usages" ? `Nothing uses ${results.name}.` : results.kind === "types" ? `No declared type for ${results.name} (a primitive, or inferred).` : `No declaration found for ${results.name} (a global, a keyword, or not in a TypeScript project).`}</p>
         )}
         {groups.map(([file, locs]) => (
           <div key={file} className="rae-codev__group">
@@ -755,14 +800,15 @@ export function ResultsPanel({ results }: { results: CodeResults }) {
                 key={`${l.line}:${l.col}:${i}`}
                 className="rae-codev__hit"
                 disabled={l.outside}
-                title={l.outside ? "In a library: its code isn't shown here" : `${file}:${l.line}`}
-                onClick={() => reach(posOf(l))}
+                title={l.outside ? "In a library: its code isn't shown here" : `${file}:${l.line}\n${l.text.trim()}`}
+                onClick={() => reach(posOf(l), { preview: true, keepFocus: true })}
+                onDoubleClick={() => reach(posOf(l))}
               >
                 <span className="rae-codev__hit-no">{l.line}</span>
                 <span className="rae-codev__hit-text">
                   {l.endCol > l.col ? (
                     <>
-                      {l.text.slice(0, l.col).trimStart()}
+                      {beforeMatch(l.text, l.col, narrow ? 14 : 48)}
                       <mark>{l.text.slice(l.col, l.endCol)}</mark>
                       {l.text.slice(l.endCol)}
                     </>
@@ -863,7 +909,7 @@ function folderEntries(files: string[], dir: string, depth: number): MenuEntry[]
 }
 
 /** Opens a result in the Code view, switching to it from another view (the bottom panel is every view's). */
-function reach(pos: Parameters<typeof openCode>[0]) {
-  openCode(pos);
+function reach(pos: Parameters<typeof openCode>[0], opts?: OpenOptions) {
+  openCode(pos, true, opts);
   showCode();
 }

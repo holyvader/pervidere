@@ -1,4 +1,5 @@
-import { openSearch } from "./codeEditor.ts";
+import { openSearch, useCodeEditor } from "./codeEditor.ts";
+import { searchPlace, showPanel } from "./panel.ts";
 import { isSpaceView, type TreeView, useExplorer } from "../store.ts";
 import { revealView, whereIs } from "./viewContainers.ts";
 
@@ -8,7 +9,7 @@ const movedAway = (v: TreeView) => {
   return !!c && c !== "left";
 };
 
-/* The side panel's views (the activity bar, ⌘⇧E / ⌘⇧F / ⌃⇧G): picking one, and the Search view's field. */
+/* The side panel's views (the activity bar, ⇧⌘E / ⇧⌘F / ⌃⇧G): picking one, and the Search view's field. */
 
 /** Shows a side view; its own icon (or key) again folds the side panel away. Search focuses its field. */
 export function pickSideView(v: TreeView, workspace = false) {
@@ -30,20 +31,60 @@ export function pickSideView(v: TreeView, workspace = false) {
   if (v === "search") focusSideSearch();
 }
 
-/** Shows a side view without folding (the keys: VS Code's ⌘⇧E / ⌘⇧F / ⌃⇧G focus theirs); Search with `query`. */
+/** Shows a side view without folding (the keys: VS Code's ⇧⌘E / ⇧⌘F / ⌃⇧G focus theirs); Search with `query`. */
 export function showSideView(v: TreeView, query?: string) {
+  // the search moved to the bottom panel (its button): there
+  if (v === "search" && !movedAway(v) && searchPlace() === "bottom") {
+    showPanel("search");
+    if (query || !useCodeEditor.getState().results) openSearch(query);
+    focusField(".rae-bpanel .rae-codev__search-input");
+    return;
+  }
   if (movedAway(v)) revealView(v);
   else useExplorer.getState().setTreeView(v);
   if (v === "search") focusSideSearch(query);
+}
+
+/**
+ * ⇧⌘E (VS Code's, JetBrains' ⌘1): the Explorer, with the keys in its tree at the open file's row; in
+ * the tree already, the panel folds and the keys go back to the editor.
+ */
+export function focusExplorer() {
+  const s = useExplorer.getState();
+  const inTree = !!document.activeElement?.closest(".rae-filetree [role=tree]");
+  if (inTree && s.treeView === "project" && !movedAway("project")) {
+    s.setTreeOpen(false);
+    return focusEditor();
+  }
+  showSideView("project");
+  let tries = 0;
+  const go = () => {
+    const tree = document.querySelector<HTMLElement>(".rae-filetree [role=tree]");
+    const row = tree?.querySelector<HTMLElement>("[role=treeitem][data-selected]") ?? tree?.querySelector<HTMLElement>("[role=treeitem]");
+    if (row) return row.focus();
+    if (++tries < 30) requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
+}
+
+/** The keys back in the editor shown (Esc in the tree). */
+export function focusEditor() {
+  const pane = document.querySelector<HTMLElement>(".rae-codev__group-pane[data-focused] .cm-content") ?? document.querySelector<HTMLElement>(".rae-codev__group-pane .cm-content");
+  if (pane) pane.focus({ preventScroll: true });
+  else restoreMainFocus();
 }
 
 
 /** Focuses the Search view's field (once it's mounted), its text selected. */
 export function focusSideSearch(query?: string) {
   if (query) openSearch(query);
+  focusField(".rae-sidesearch input");
+}
+
+function focusField(selector: string) {
   let tries = 0;
   const go = () => {
-    const input = document.querySelector<HTMLInputElement>(".rae-sidesearch input");
+    const input = document.querySelector<HTMLInputElement>(selector);
     if (input) return (input.focus(), input.select());
     if (++tries < 10) requestAnimationFrame(go);
   };

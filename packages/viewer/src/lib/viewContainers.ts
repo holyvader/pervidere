@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useExplorer, type TreeView } from "../store.ts";
+import { detailsShown, useExplorer, type TreeView } from "../store.ts";
 import { agentHooks, useAgent } from "./agent.ts";
 import { hidePanel, showPanel, usePanel } from "./panel.ts";
 import { readSetting, writeSetting } from "./settings.ts";
@@ -67,7 +67,7 @@ export function isViewShown(id: ViewId): boolean {
   if (c === "bottom") return usePanel.getState().open && usePanel.getState().tab === panelTabOf(id);
   if (c === "right") {
     const r = rightContent();
-    return ex.detailsOpen && !!r && ("split" in r ? r.split.includes(id) : r.view === id);
+    return detailsShown(ex) && !!r && ("split" in r ? r.split.includes(id) : r.view === id);
   }
   return false;
 }
@@ -79,7 +79,7 @@ export function revealView(id: ViewId) {
   if (c === "left") ex.setTreeView(id as TreeView);
   else if (c === "bottom") showPanel(panelTabOf(id));
   else if (c === "right") {
-    if (!ex.detailsOpen) ex.setDetailsOpen(true);
+    if (!detailsShown(ex)) ex.setDetailsOpen(true);
     if (layout().split && splitPair(layout(), rightViews())?.includes(id)) return;
     if (id === "claude") {
       if (!useAgent.getState().open) useAgent.getState().setOpen(true);
@@ -90,7 +90,7 @@ export function revealView(id: ViewId) {
   }
 }
 
-/** Folds a container (its view's Minimize, ⌘⌥B / ⌘B / ⌘J for the right / left / bottom). */
+/** Folds a container (its view's Minimize, ⌥⌘B / ⌘B / ⌘J for the right / left / bottom). */
 export function foldContainer(c: ContainerId) {
   if (c === "left") useExplorer.getState().setTreeOpen(false);
   else if (c === "right") useExplorer.getState().setDetailsOpen(false);
@@ -151,7 +151,7 @@ export function setSplit(on: boolean) {
     const pair = splitPair(l, rightViews());
     if (!pair) return;
     save({ ...l, split: true, pair });
-    if (!useExplorer.getState().detailsOpen) useExplorer.getState().setDetailsOpen(true);
+    if (!detailsShown(useExplorer.getState())) useExplorer.getState().setDetailsOpen(true);
   } else {
     // the view that was on top stays as the one shown
     const top = splitPair(l, rightViews())?.[0];
@@ -205,6 +205,6 @@ agentHooks.hide = () => {
 agentHooks.unfold = () => {
   const where = whereIs("claude");
   if (where === "right" || !where) {
-    if (!useExplorer.getState().detailsOpen) useExplorer.getState().setDetailsOpen(true);
+    if (!detailsShown(useExplorer.getState())) useExplorer.getState().setDetailsOpen(true);
   } else revealView("claude");
 };

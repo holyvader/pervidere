@@ -11,6 +11,23 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.66
+- New: A terminal in the bottom panel (⌃`): your own shell in the project's folder, in the theme's colours (#128)
+  Several at once in tabs (⌃⇧`), kept over a reload. File paths with a line open in Code, addresses in the browser. Closing one asks first while a program runs in it.
+  Open in Terminal is in the right-click menu of folders and of projects and worktrees.
+- New: Editor settings: font and size, line wrap, tab size, auto save, sticky scroll, preview tabs, follow the open file
+- New: A click in a list opens the file in one italic preview tab the next click reuses; double-click, edit or Enter keeps it
+  Recent files (⌘E), next and previous tab (⇧⌘] and ⇧⌘[), a list of all open tabs, and the active tab always in view.
+- Better: Go to File finds every file of the project, and commands and symbols put the exact match first
+- Better: The editor's find bar counts matches, has case / word / regex buttons and Replace; search results show the match, not the line's start
+- Better: Problems lists every open file's errors, live, grouped by file
+- Better: The code keeps its room: a narrow window folds the right sidebar first, and the Diagram and Live preview can be maximized
+- Better: The diagram's lines run under the cards, with one label per pair of elements, shown on hover or for the selection
+- Better: The tree remembers its open folders, scrolls less, and follows arrow keys and typed letters
+- Better: The app says when its server stopped, keeps your project on screen and reconnects by itself
+- Fixed: Completion after a dot sometimes listed names from the whole file instead of the object's members
+- Fixed: Commit always starts with your changes ticked, hover cards close when you type, and the minimap follows the theme
+
 ## 0.1.65
 - New: Git is its own view, with your open merge requests beside the log
   The activity bar's Git (⌘9) fills the window with Branches · Log · Commit; Esc or the icon again goes back. No more Git tab in the bottom panel.

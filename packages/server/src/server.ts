@@ -13,6 +13,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
 import { closeCodeNav, codeRequest } from "@rae/scanner/code-nav";
+import { followTerminals, stopAllTerminals, terminalRequest } from "@rae/scanner/terminal";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@rae/scanner/scripts";
 import { runScanJob, type ScanEvent } from "@rae/scanner/job";
 import { upgradeIndex } from "@rae/scanner/snapshot-index";
@@ -582,6 +583,42 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (body.check === true) return json(await checkTarget(body.target, connect));
     const r = await startPreview(body.target, resolve(body.path), req.headers.get("origin") ?? url.origin, connect);
     return json(r, "error" in r ? 400 : 200);
+  }
+
+  // the Terminal tab's shells (scanner/src/terminal.ts). Same as the Vite plugin.
+  if (path === "/api/terminal/events") {
+    if (req.method !== "GET") return json({ error: "GET only" }, 405);
+    const enc = new TextEncoder();
+    let stop: (() => void) | undefined;
+    let ping: ReturnType<typeof setInterval> | undefined;
+    const end = () => {
+      clearInterval(ping);
+      stop?.();
+      stop = undefined;
+    };
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const send = (e: object) => {
+          try {
+            controller.enqueue(enc.encode(JSON.stringify(e) + "\n"));
+          } catch {
+            end();
+          }
+        };
+        stop = followTerminals(send);
+        ping = setInterval(() => send({ type: "ping" }), 25_000);
+      },
+      cancel: end,
+    });
+    req.signal.addEventListener("abort", end);
+    return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+  }
+  if (path.startsWith("/api/terminal/")) {
+    const op = path.slice("/api/terminal/".length);
+    const r = await terminalRequest(op, req.method, req.headers.get("content-type") ?? "", () => req.json());
+    // (never what's typed: only that a shell opened or closed)
+    if (op === "open" || op === "close") log(`terminal ${op}: ${r.status}`);
+    return json(r.body, r.status);
   }
 
   // package.json scripts: list, run by name, stop, follow the output (NDJSON). Same as the Vite plugin.
@@ -1179,11 +1216,13 @@ process.stdin.on("data", (d) => {
   if (String(d).includes("quit")) {
     stopAgent(); // its `claude` process is stopped with it
     closeCodeNav();
+    stopAllTerminals();
     void Promise.all([stopAllRuns(150), stopAllTestRuns(150)]).then(() => process.exit(0));
   }
 });
 process.stdin.on("end", () => {
   stopAgent();
+  stopAllTerminals();
   void stopAllRuns(150);
   void stopAllTestRuns(150);
 });

@@ -444,7 +444,7 @@ function NewComment({ file: f, side, line, review, onDone }: { file: GitStatusFi
         <button type="button" className="rae-thread__btn" data-primary="" disabled={!text.trim() || busy} onClick={() => void go(false)} title="Kept with the review: sent together by Submit review">
           Add to review
         </button>
-        <button type="button" className="rae-thread__btn" disabled={!text.trim() || busy} onClick={() => void go(true)} title="Posted on the request now, on its own (⌘⇧Enter)">
+        <button type="button" className="rae-thread__btn" disabled={!text.trim() || busy} onClick={() => void go(true)} title="Posted on the request now, on its own (⇧⌘Enter)">
           {busy ? "Posting…" : "Comment now"}
         </button>
         <button type="button" className="rae-thread__btn" onClick={onDone}>

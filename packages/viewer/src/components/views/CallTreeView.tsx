@@ -746,7 +746,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         </StatusSlot>
       )}
       <StatusSlot side="right">
-        <StatusKeys title="Call tree keys" shortcuts={CALL_KEYS} note="API calls end the tree: the API may be another repo or language." />
+        <StatusKeys area="editor" title="Call tree keys" shortcuts={CALL_KEYS} note="API calls end the tree: the API may be another repo or language." />
       </StatusSlot>
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menu?.entries ?? []} title={menu?.title} />
     </div>

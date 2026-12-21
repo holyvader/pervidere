@@ -1,8 +1,8 @@
 import { ActionIconButton, Box, Flex, Popover, type Shortcut, ShortcutList, Text } from "@rae/design-system";
 import { IconBranch, IconClose, IconError, IconKeyboard, IconWarning } from "@rae/design-system/icons";
 import { dropParked, FLIP_KEY, flipWorkspace, useWorkspace } from "../lib/workspace.ts";
-import { showProblems, useCodeEditor } from "../lib/codeEditor.ts";
-import { showPanel } from "../lib/panel.ts";
+import { useCodeEditor } from "../lib/codeEditor.ts";
+import { countProblems, openProblems, showProblems } from "../lib/problems.ts";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
@@ -105,8 +105,10 @@ export function StatusDivider() {
  * The view's keys and gestures, behind a keyboard button at the status bar's right end (instead of
  * hint sentences in the bar): what a click, a double-click or a key does there.
  */
-export function StatusKeys({ title, shortcuts, note }: { title: string; shortcuts: Shortcut[]; note?: ReactNode }) {
+export function StatusKeys({ title, shortcuts, note, area }: { /** The part of the window the keys are for: shown only while it is worked in (one keyboard button, not one per panel). */ area?: "editor" | "diagram" | "preview"; title: string; shortcuts: Shortcut[]; note?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const here = useExplorer((s) => !area || s.area === area);
+  if (!here) return null;
   return (
     <Popover
       open={open}
@@ -195,23 +197,13 @@ function ParkedChip() {
  */
 function ProblemsChip() {
   const counts = useCodeEditor((s) => {
-    let errors = 0;
-    let warnings = 0;
-    for (const list of Object.values(s.problems)) for (const p of list) {
-      if (p.severity === "error") errors++;
-      else warnings++;
-    }
+    const { errors, warnings } = countProblems(openProblems(s));
     return `${errors},${warnings}`;
   });
   const [errors, warnings] = counts.split(",").map(Number) as [number, number];
   if (!errors && !warnings) return null;
-  const open = () => {
-    const active = useCodeEditor.getState().active;
-    if (active) showProblems(active);
-    else showPanel("problems");
-  };
   return (
-    <button type="button" className="rae-status__problems" title="Problems in the open files (the panel's Problems)" onClick={open}>
+    <button type="button" className="rae-status__problems" title="Problems in the open files (the panel's Problems)" onClick={() => showProblems()}>
       <IconError size={13} aria-hidden /> {errors}
       <IconWarning size={13} aria-hidden /> {warnings}
     </button>

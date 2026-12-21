@@ -2,12 +2,13 @@ import { currentKeymap } from "./keymap.ts";
 import { debugHover } from "../components/debug/valueTreeDom.ts";
 import { completionStatus } from "@codemirror/autocomplete";
 import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
-import { type EditorState, type Text, Transaction } from "@codemirror/state";
+import { type EditorState, type StateEffect, type Text, Transaction } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import { type CodeHover, fetchCompletionDetail, fetchCompletions, fetchHover, fetchProblems, fetchSignature, searchInFiles } from "./api.ts";
 import { hasCodeLanguage, isStyleFile } from "./codeFiles.ts";
 import { type CssVariable, cssVariablesIn } from "./cssValues.ts";
 import {
+  autoSaver,
   checkerAnswers,
   closePeek,
   closeResults,
@@ -32,10 +33,11 @@ import {
   startRename,
   useCodeEditor,
 } from "./codeEditor.ts";
-import { type CodeHooks, fileFacet, languageConf, lineCol, linkField, moduleAt, nameAt, setLink } from "./codeMirror.ts";
+import { type CodeHooks, fileFacet, indentConf, indentExtensions, languageConf, lineCol, linkField, moduleAt, nameAt, setLink, withTabSize, wrapConf, wrapExtensions } from "./codeMirror.ts";
+import { editorPrefs, useEditorPrefs } from "./editorPrefs.ts";
 import { language } from "./codeHighlight.ts";
 import { onLanguagesChange } from "./pluginLanguages.ts";
-import { formatOnSave, formatWithProject } from "./formatter.ts";
+import { DEFAULT_FORMATTER, formatOnSave, formatterKnown, formatWithProject } from "./formatter.ts";
 import { useExplorer } from "../store.ts";
 import { formatWarnings } from "./warnings.ts";
 
@@ -103,6 +105,21 @@ onLanguagesChange(() => {
   }
 });
 
+/** Effects for every open editor and every kept state (a setting changed). */
+function everyState(effects: (f: FileState) => StateEffect<unknown>[]) {
+  for (const f of files.values()) {
+    const view = [...session.views].find(([, v]) => v.skey === stateKey(f.side, f.key))?.[0];
+    if (view) view.dispatch({ effects: effects(f) });
+    else f.state = f.state.update({ effects: effects(f) }).state;
+  }
+}
+// Settings → Editor: wrapping and the tab size reach the files already open; a new font is measured again
+useEditorPrefs.subscribe((p, prev) => {
+  if (p.wrap !== prev.wrap || p.tabSize !== prev.tabSize)
+    everyState((f) => [wrapConf.reconfigure(wrapExtensions(p.wrap)), indentConf.reconfigure(indentExtensions(withTabSize((formatterKnown(f.root, f.file) ?? DEFAULT_FORMATTER).indent, p.tabSize)))]);
+  if (p.fontSize !== prev.fontSize || p.fontFamily !== prev.fontFamily) for (const view of session.views.keys()) view.requestMeasure();
+});
+
 /** A change mirrored from the other group's editor of the same file (not an edit of its own). */
 const FROM_TWIN = "rae.twin";
 
@@ -130,6 +147,20 @@ const onName =
 /** A move on the name at the caret of the focused editor (the menu bar's Go / Edit items). */
 export type CaretAction = "declaration" | "typeDefinition" | "implementation" | "usages" | "rename" | "callHierarchy";
 
+/** Runs an editor command (CodeMirror's) on the focused editor, the keys back in it; false with no editor. */
+export function runInEditor(run: Command): boolean {
+  const view = session.current?.view;
+  if (!view) return false;
+  view.focus();
+  return run(view);
+}
+
+/** Every file with unsaved changes written. */
+export async function saveAll(): Promise<void> {
+  await saveCurrent();
+  for (const f of Object.keys(useCodeEditor.getState().dirty)) await saveFile(f);
+}
+
 /** Runs a caret move as its key would (nothing at the caret: nothing happens); false with no editor. */
 export function runAtCaret(action: CaretAction): boolean {
   const view = session.current?.view;
@@ -144,7 +175,7 @@ export function runAtCaret(action: CaretAction): boolean {
 }
 
 /**
- * ⌥⌘L / ⇧⌥F: the file reformatted as the project does it: its linter's safe fixes, then its
+ * ⌥⌘L / ⌥⇧F: the file reformatted as the project does it: its linter's safe fixes, then its
  * formatter (one undo step). `onSave`: no formatter configured isn't worth saying. The text typed
  * on meanwhile: left alone.
  */
@@ -184,6 +215,47 @@ export async function saveCurrent(): Promise<void> {
   markBuffer(f.file, now.eq(doc) ? null : now.toString());
 }
 
+/*
+ * Auto save (Settings → Editor): a pause in typing, or the editor losing the focus, writes the file;
+ * leaving its tab does in both. As ⌘S, except a file that changed on disk is never overwritten, and
+ * only leaving the editor formats (reformatting under a moving caret would fight the typing).
+ */
+const AUTO_SAVE_MS = 1000;
+const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function autoSaveSoon(file: string) {
+  clearTimeout(saveTimers.get(file));
+  if (editorPrefs().autoSave !== "delay") return;
+  saveTimers.set(
+    file,
+    setTimeout(() => {
+      saveTimers.delete(file);
+      void saveFile(file);
+    }, AUTO_SAVE_MS),
+  );
+}
+
+/** Writes an open file's unsaved text whichever group has it; true when nothing is left to save. */
+export async function saveFile(file: string): Promise<boolean> {
+  const { dirty, conflict, root } = useCodeEditor.getState();
+  if (!dirty[file]) return true;
+  if (conflict === file) return false;
+  const f = [...files.values()].find((x) => x.file === file && x.root === root);
+  const b = f && session.bases.get(f.key);
+  if (!f || !b) return false;
+  const doc = f.state.doc;
+  const text = doc.toString();
+  if (!(await saveBuffer(file, text, b.base))) return false;
+  b.base = text;
+  b.baseDoc = doc;
+  const now = [...files.values()].find((x) => x.key === f.key)?.state.doc ?? doc;
+  markBuffer(file, now.eq(doc) ? null : now.toString());
+  return now.eq(doc);
+}
+autoSaver.save = saveFile;
+useCodeEditor.subscribe((s, prev) => {
+  if (prev.active && s.active !== prev.active && s.root === prev.root && s.dirty[prev.active] && editorPrefs().autoSave !== "off") void saveFile(prev.active);
+});
+
 /** ⌘F from outside the editor: its search, in the file shown. */
 export function findInCurrent() {
   if (!session.current) return;
@@ -193,7 +265,8 @@ export function findInCurrent() {
 
 const KEYS: KeyBinding[] = [
   { key: "F12", run: onName(goToDeclaration, true) },
-  { key: "Mod-b", run: onName(goToDeclaration, true) },
+  // (VS Code's ⌘B is the side panel's: App.tsx takes it)
+  { key: "Mod-b", run: (view) => currentKeymap() === "jetbrains" && onName(goToDeclaration, true)(view) },
   { key: "Shift-F12", run: onName(findUsages) },
   { key: "Alt-F7", run: onName(findUsages) },
   { key: "Mod-Shift-b", run: onName(goToTypeDefinition) },
@@ -303,6 +376,16 @@ export const editorHooks: CodeHooks = {
   keys: KEYS,
   changeBar: (view, line, e, menu) => session.views.get(view)?.changeBar?.(line, { x: e.clientX, y: e.clientY }, menu) ?? false,
   dom: {
+    blur(_e, view) {
+      if (editorPrefs().autoSave !== "focus") return false;
+      const file = currentFile(view);
+      // (the focus moving inside the editor, to its find bar, isn't leaving it)
+      setTimeout(() => {
+        if (view.dom.contains(document.activeElement) || !useCodeEditor.getState().dirty[file] || useCodeEditor.getState().conflict === file) return;
+        void (session.current?.view === view ? saveCurrent() : saveFile(file));
+      });
+      return false;
+    },
     mousedown(e, view) {
       if (!mod(e) || e.button !== 0) return false;
       const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
@@ -365,7 +448,10 @@ export const editorHooks: CodeHooks = {
         else other.state = other.state.update(spec).state;
       }
       const b = session.bases.get(f.key);
-      if (b && !u.transactions.some((tr) => tr.isUserEvent(FROM_DISK))) markBuffer(f.file, u.state.doc.eq(b.baseDoc) ? null : u.state.doc.toString());
+      if (b && !u.transactions.some((tr) => tr.isUserEvent(FROM_DISK))) {
+        markBuffer(f.file, u.state.doc.eq(b.baseDoc) ? null : u.state.doc.toString());
+        autoSaveSoon(f.file);
+      }
     }
     if (twin || session.current?.view !== u.view) return;
     if (u.selectionSet || u.docChanged) {

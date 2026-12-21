@@ -1,5 +1,6 @@
 import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, IconStyleFile } from "@rae/design-system/icons";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
+import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { buildTree, changesTree, openKeys, type TreeNode, visibleRows } from "../../graph/tree.ts";
 import { hasCodeLanguage, isStyleFile } from "../../lib/codeFiles.ts";
@@ -11,12 +12,15 @@ import { KIND_META, nodeIcon, plainFileIcon, renderingLabel } from "../../lib/ki
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { setDragGhost, TREE_DRAG_TYPE } from "../../lib/treeDrag.ts";
 import { useExplorerCoverage } from "../coverage/explorerCoverage.ts";
-import { needsReveal } from "../../lib/treeReveal.ts";
+import { needsReveal, typeAhead } from "../../lib/treeReveal.ts";
 import { coverageLine } from "../../lib/coverageLens.ts";
 import { allRouteEndpoints, countLabel, summaryLine } from "../../graph/routeEndpoints.ts";
 import "./picker.css";
 
 export type TickState = "off" | "on" | "file" | "all" | "partial";
+
+/** How a row was activated: shown by a click (or Space), or opened (Enter, a double-click). */
+export type Activation = "peek" | "open";
 
 export interface ElementTreeProps {
   /**
@@ -24,7 +28,7 @@ export interface ElementTreeProps {
    * (quick add). "browse": the file tree panel — a click opens / goes to the element, + adds it.
    */
   mode: "toggle" | "pick" | "browse";
-  onActivate: (node: TreeNode) => void;
+  onActivate: (node: TreeNode, how?: Activation) => void;
   /** Tick state of a row (toggle mode). */
   tickOf?: (node: TreeNode) => TickState | null;
   /** Hidden rows (pick mode: what's drawn already). */
@@ -95,6 +99,13 @@ function kindOfRow(n: TreeNode, nodes: Record<string, { kind: NodeKind }> | unde
   return undefined;
 }
 
+const OPEN_MAX = 600;
+/** The folders left open in a project's tree (`rae.treeOpen:<root>|<section>`). */
+function savedOpen(key: string | undefined): Set<string> {
+  const v = key ? readSetting<unknown>(key, []) : [];
+  return new Set(Array.isArray(v) ? v.filter((k): k is string => typeof k === "string") : []);
+}
+
 /**
  * The scanned model as a tree under a filter box. ↓ from the box steps into the tree; ↑/↓ move,
  * →/← (or the chevron) open/close, Enter or Space activates the row — folders included.
@@ -152,7 +163,17 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     return changesTree(all, (n) => !!n.id && (!!d.nodes[n.id] || ((n.kind === "file" || !!n.file) && fileChanges.has(n.path))));
   }, [snapshot, filter, changesOnly, fileChanges, section, languages, projectFiles, loadedDirs]);
   // the changes view starts with everything open (it's short); the full tree closed
-  const [open, setOpen] = useState<Set<string>>(() => (changesOnly ? openKeys(roots) : new Set()));
+  // (the Explorer's: kept per project, so a restart or another side view brings the tree back as it was)
+  const openKey = mode === "browse" && !changesOnly && snapshot ? `rae.treeOpen:${snapshot.rootDir}|${section ?? "all"}` : undefined;
+  const [open, setOpen] = useState<Set<string>>(() => (changesOnly ? openKeys(roots) : savedOpen(openKey)));
+  const [openOf, setOpenOf] = useState(openKey);
+  if (openOf !== openKey) {
+    setOpenOf(openKey);
+    setOpen(savedOpen(openKey));
+  }
+  useEffect(() => {
+    if (openKey) writeSetting(openKey, open.size ? [...open].slice(-OPEN_MAX) : undefined);
+  }, [openKey, open]);
   // rows closed by hand while filtering (a filter opens everything holding a match); a new filter starts over
   const filterKey = `${query}|${[...kinds].join(",")}`;
   const [closed, setClosed] = useState<{ filter: string; keys: ReadonlySet<string> }>({ filter: "", keys: new Set() });
@@ -208,7 +229,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
 
   const focusRow = (i: number) => (list.current?.querySelectorAll<HTMLElement>("[role=treeitem]")[i])?.focus();
 
-  const activate = (n: TreeNode) => {
+  const activate = (n: TreeNode, how: Activation = "open") => {
     // browse: a click on a file opens it (never closes it: only its chevron or ← does); folders and
     // groups open / close; the row is then shown (details, or its code in the code dialog)
     if (n.placeholder) return;
@@ -216,7 +237,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
       if (n.children.length) toggleOpen(n.key, n.kind === "file" ? true : undefined);
       // (an ignored folder has no element of its own to show)
       if (n.ignored && n.kind === "folder") return;
-      return onActivate(n);
+      return onActivate(n, how);
     }
     const note = inactive?.(n);
     // Folders are addable too (the chevron / → opens them); the Libraries group only opens.
@@ -224,6 +245,9 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     onActivate(n);
   };
 
+  const typedAt = useRef({ text: "", at: 0 });
+  // Tab reaches the marked row (the open file's), else the first one
+  const tabStop = Math.max(0, mode === "browse" && selectedId ? rows.findIndex((r) => (r.node.id ?? r.node.key) === selectedId) : 0);
   const onRowKey = (e: KeyboardEvent, i: number) => {
     const row = rows[i]!;
     if (onRowKeyExtra?.(row.node, e)) {
@@ -244,12 +268,22 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
         for (let j = i - 1; j >= 0; j--) if (rows[j]!.depth < row.depth) return focusRow(j);
       },
       Enter: () => activate(row.node),
-      " ": () => activate(row.node),
+      " ": () => activate(row.node, "peek"),
       Home: () => focusRow(0),
       End: () => focusRow(rows.length - 1),
     };
     const action = actions[e.key];
-    if (!action) return;
+    if (!action) {
+      // letters go to the next row whose name starts with them (IntelliJ's speed search)
+      if (mode !== "browse" || e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return;
+      const now = e.timeStamp;
+      const text = (now - typedAt.current.at < 800 ? typedAt.current.text : "") + e.key.toLowerCase();
+      typedAt.current = { text, at: now };
+      const to = typeAhead(rows.map((r) => r.node.name), text, i);
+      e.preventDefault();
+      if (to >= 0) focusRow(to);
+      return;
+    }
     e.preventDefault();
     action();
   };
@@ -364,7 +398,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               data-id={n.id ?? n.key}
               data-drawn={mode === "browse" && drawn?.(n) ? "" : undefined}
               data-selected={mode === "browse" && !!selectedId && (n.id ?? n.key) === selectedId ? "" : undefined}
-              tabIndex={i === 0 ? 0 : -1}
+              tabIndex={i === tabStop ? 0 : -1}
               style={{ paddingLeft: mode === "browse" ? 10 + r.depth * 12 : 8 + r.depth * 16 }}
               data-picked={addKey && picked?.has(addKey) ? "" : undefined}
               draggable={mode === "browse" && canAdd && !!addKey}
@@ -389,8 +423,9 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 }
                 if (picked?.size) onPick?.([], "clear");
                 pickAnchor.current = addKey ?? null;
-                activate(n);
+                activate(n, "peek");
               }}
+              onDoubleClick={() => mode === "browse" && n.kind !== "folder" && !n.placeholder && onActivate(n, "open")}
               onContextMenu={
                 onRowMenu &&
                 ((e) => {
@@ -450,7 +485,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                   +{gitFile.additions} −{gitFile.deletions}
                 </span>
               )}
-              {!note && !changesOnly && n.kind === "file" && n.children.length > 0 && <span className="rae-tree__note">{n.children.length}</span>}
+              {!note && !changesOnly && n.kind === "file" && n.children.length > 0 && <span className="rae-tree__note" title={n.children.length === 1 ? "1 declaration in this file" : `${n.children.length} declarations in this file`}>{n.children.length}</span>}
               {!note && n.file && node?.fileName && !node.route?.next?.rendering && <span className="rae-tree__note">{node.fileName}</span>}
               {node && requests?.has(node.id) && (
                 <span className="rae-tree__note rae-tree__req" title={summaryLine(requests.get(node.id)!)}>

@@ -405,3 +405,29 @@ describe("code navigation (tsgo)", () => {
     expect(parseCodeNavQuery(new URLSearchParams("path=/x&file=a.ts&line=3&col=2&rev=r"))).toEqual({ root: "/x", file: "a.ts", line: 3, col: 2, rev: "r" });
   });
 });
+
+describe("typing while the checker reads the text", () => {
+  test("a dot typed meanwhile: the list after it is the value's members, never the names in scope", async () => {
+    const file = "lib/data.ts";
+    const start = readFileSync(join(root, file), "utf8");
+    const text = (typed: string) => `${start}\nconst abc = 12;\n${typed}\n`;
+    const line = text("").split("\n").length - 1;
+    await fileProblems(root, file, "typing");
+    try {
+      // the keys land at different moments of the checker's update
+      for (const wait of [0, 1, 2, 4, 8, 16]) {
+        setBuffer(root, file, text(`ab /* ${wait} */`));
+        const early = fileProblems(root, file, "typing");
+        await new Promise((r) => (wait ? setTimeout(r, wait) : setImmediate(r)));
+        setBuffer(root, file, text("abc."));
+        await early;
+        const r = await completionsAt(root, file, line, 4, "typing");
+        const names = r.items.map((i) => i.label);
+        expect(names).toContain("toFixed");
+        expect(names).not.toContain("abc");
+      }
+    } finally {
+      setBuffer(root, file, null);
+    }
+  }, 60_000);
+});

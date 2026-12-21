@@ -1399,6 +1399,28 @@ export interface PortListener {
 /** A piece of output; `seq` counts pieces from the run's start (old ones are dropped past `LOG_LIMIT`). */
 export type RunEvent = { type: "out"; seq: number; text: string; stream: "stdout" | "stderr" } | { type: "exit"; run: RunSummary };
 
+/** A shell the Terminal tab shows, running in a folder (scanner/src/terminal.ts). */
+export interface TerminalInfo {
+  id: string;
+  /** The project it was opened in (its root folder): its tab shows with that project. */
+  project: string;
+  /** Where it started. */
+  cwd: string;
+  /** The shell's name (`zsh`). */
+  shell: string;
+  startedAt: number;
+  /** Set once the shell ended: its status, null when a signal ended it. */
+  exitCode?: number | null;
+}
+/** The terminals' one stream: what's there (with each one's kept output), then what changes. */
+export type TerminalEvent =
+  | { type: "hello"; terminals: (TerminalInfo & { output: string })[] }
+  | { type: "open"; terminal: TerminalInfo }
+  | { type: "out"; id: string; text: string }
+  | { type: "exit"; terminal: TerminalInfo }
+  | { type: "gone"; id: string }
+  | { type: "ping" };
+
 /*
  * Live preview (scanner/src/preview): the app's own dev server, through a proxy that adds a script to
  * its pages. The script reports the components on screen (`PreviewFromPage`) to the viewer, which

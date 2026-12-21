@@ -53,9 +53,13 @@ export function ChangesView() {
   // a commit takes uncommitted changes: against the base branch the list also holds the branch's commits,
   // so the buttons show whenever the project is in git (the dialog reads the changes against HEAD itself)
   const canCommit = mine && !!status?.repo && (against === "base" || files.length > 0);
-  // the files ticked for Revert selected (only ones still listed count)
+  // the files ticked for Commit and Revert selected (only ones still listed count)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const chosen = useMemo(() => files.filter((f) => picked.has(f.path)), [files, picked]);
+  // Commit takes the ticked files; none (or every one) ticked: the dialog's own start, all of them
+  const only = chosen.length && chosen.length < files.length ? chosen.map((f) => f.path) : undefined;
+  const commit = (push = false) => void openCommitDialog({ push, only });
+  const commitWord = only ? `Commit ${only.length} ${only.length === 1 ? "file" : "files"}` : "Commit";
   const declaring = useMemo(() => (snapshot ? filesWithDeclarations(snapshot) : new Set<string>()), [snapshot]);
   const toggle = (path: string) => setPicked((p) => (p.has(path) ? new Set([...p].filter((x) => x !== path)) : new Set([...p, path])));
   return (
@@ -65,8 +69,8 @@ export function ChangesView() {
         title={files.length ? `Changes · ${files.length}` : "Changes"}
         menu={() => [
           { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, disabled: !files.length, onSelect: openAllChanges },
-          { type: "item", value: "commit", label: "Commit…", icon: <IconCommit size={I} />, disabled: !canCommit, onSelect: () => void openCommitDialog() },
-          { type: "item", value: "commit-push", label: "Commit and push…", icon: <IconPush size={I} />, disabled: !canCommit, onSelect: () => void openCommitDialog({ push: true }) },
+          { type: "item", value: "commit", label: `${commitWord}…`, icon: <IconCommit size={I} />, disabled: !canCommit, onSelect: () => commit() },
+          { type: "item", value: "commit-push", label: `${commitWord} and push…`, icon: <IconPush size={I} />, disabled: !canCommit, onSelect: () => commit(true) },
           // F17: the changed files' linked tests in one run
           { type: "item", value: "run-changed", label: "Run tests for my changes", icon: <IconPlay size={I} />, disabled: !files.length, onSelect: () => void runChangedTests("run") },
           { type: "item", value: "refresh", label: "Refresh", icon: <IconRescan size={I} />, onSelect: () => void refreshGitStatus() },
@@ -74,7 +78,7 @@ export function ChangesView() {
         grow={3}
         actions={
           <>
-            {canCommit && <ActionIconButton label="Commit…" icon={<IconCommit />} size="2xs" onClick={() => void openCommitDialog()} />}
+            {canCommit && <ActionIconButton label={`${commitWord}…`} icon={<IconCommit />} size="2xs" onClick={() => commit()} />}
             {files.length > 0 && <ActionIconButton label="Show all changes" icon={<IconViewDiagram />} size="2xs" onClick={openAllChanges} />}
             <ActionIconButton label="Refresh" icon={<IconRescan />} size="2xs" onClick={() => void refreshGitStatus()} />
           </>
@@ -107,7 +111,7 @@ export function ChangesView() {
             <div className="rae-scm__note">{status?.compared?.unborn ? "No commit yet, and no files to commit." : `No changes against ${ref === "HEAD" ? "the last commit" : ref}.`}</div>
           ) : (
             <>
-            <CommitButtons />
+            <CommitButtons word={commitWord} commit={commit} />
             <button type="button" className="rae-scm__showall" title="Every change in one read-only window: the changed files, and the Diagram, Render tree and Call tree of what they touch" onClick={openAllChanges}>
               <IconViewDiagram size={13} /> Show all changes
             </button>
@@ -159,20 +163,20 @@ export function ChangesView() {
  * changes against HEAD, every file ticked; the button picked is the dialog's main one. Right-click:
  * both, and Show all changes.
  */
-function CommitButtons() {
+function CommitButtons({ word, commit }: { word: string; commit: (push?: boolean) => void }) {
   const menu = (e: ReactMouseEvent) =>
     openMenu(e, [
-      { type: "item", value: "commit", label: "Commit…", icon: <IconCommit size={I} />, onSelect: () => void openCommitDialog() },
-      { type: "item", value: "commit-push", label: "Commit and push…", icon: <IconPush size={I} />, onSelect: () => void openCommitDialog({ push: true }) },
+      { type: "item", value: "commit", label: `${word}…`, icon: <IconCommit size={I} />, onSelect: () => commit() },
+      { type: "item", value: "commit-push", label: `${word} and push…`, icon: <IconPush size={I} />, onSelect: () => commit(true) },
       { type: "separator" },
       { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges },
     ], "Commit");
   return (
     <div className="rae-scm__commit" onContextMenu={menu}>
-      <button type="button" className="rae-scm__commit-btn" data-primary="" data-action="scm-commit" data-menu="" title="Pick files, write a message and commit them" onClick={() => void openCommitDialog()}>
-        <IconCommit size={13} /> Commit
+      <button type="button" className="rae-scm__commit-btn" data-primary="" data-action="scm-commit" data-menu="" title={word === "Commit" ? "Pick files, write a message and commit them" : "Commit the ticked files"} onClick={() => commit()}>
+        <IconCommit size={13} /> {word}
       </button>
-      <button type="button" className="rae-scm__commit-btn" data-action="scm-commit-push" data-menu="" title="Commit, then push the branch" onClick={() => void openCommitDialog({ push: true })}>
+      <button type="button" className="rae-scm__commit-btn" data-action="scm-commit-push" data-menu="" title="Commit, then push the branch" onClick={() => commit(true)}>
         <IconPush size={13} /> Commit and push
       </button>
     </div>

@@ -6,7 +6,7 @@ import { bundleRelations, type Collapse } from "../../graph/collapse.ts";
 import type { DrawnGraph } from "../../graph/drawn.ts";
 import type { PlacedElement } from "../../graph/layout.ts";
 import { edgeChange } from "../../lib/diff.ts";
-import type { ConditionFlowEdge } from "../ConditionEdge.tsx";
+import type { ConditionEdgeData, ConditionFlowEdge } from "../ConditionEdge.tsx";
 import type { Lod } from "../lod.ts";
 import type { Related } from "./nodes.ts";
 
@@ -53,7 +53,14 @@ function edgeLook(e: GraphEdge): { className: string; color: string } {
 }
 
 /** Room (px) between relations drawn side by side between the same two nodes. */
-const EDGE_LANE = 10;
+const EDGE_LANE = 6;
+
+/*
+ * Layers (React Flow's `zIndexMode="manual"`: exactly these): folder frames, by depth, at the bottom;
+ * the lines over them; cards and files over the lines, so a line passes under what it doesn't reach.
+ */
+const EDGE_Z = 100;
+export const CARD_Z = 200;
 
 export function useCanvasEdges({ graph, placed, showDiff, collapse, related, lod, appearing }: { graph: DrawnGraph; placed: PlacedElement[]; showDiff: boolean; collapse: Collapse; related: Related; lod: Lod; appearing: ReadonlySet<string> }): ConditionFlowEdge[] {
   const baseEdges = useMemo<ConditionFlowEdge[]>(() => {
@@ -72,13 +79,22 @@ export function useCanvasEdges({ graph, placed, showDiff, collapse, related, lod
     };
     const shown = graph.relations.filter((r) => drawn.has(r.source) && drawn.has(r.target) && !insideOneFile(r.source, r.target));
     // several relations between the same two nodes (either way) run side by side, in lanes
-    const pairs = new Map<string, string[]>();
+    const pairs = new Map<string, DrawnGraph["relations"]>();
     for (const r of shown) {
       const key = r.source < r.target ? `${r.source}\n${r.target}` : `${r.target}\n${r.source}`;
-      pairs.set(key, [...(pairs.get(key) ?? []), r.id]);
+      const pair = pairs.get(key);
+      if (pair) pair.push(r);
+      else pairs.set(key, [r]);
     }
-    const laneOf = new Map<string, { lane: number; step: number }>();
-    for (const ids of pairs.values()) ids.forEach((id, i) => laneOf.set(id, { lane: (i - (ids.length - 1) / 2) * EDGE_LANE, step: i - (ids.length - 1) / 2 }));
+    // … with one label for them all, on the middle one
+    const laneOf = new Map<string, Pick<ConditionEdgeData, "lane" | "pair">>();
+    for (const [key, rs] of pairs)
+      rs.forEach((r, i) =>
+        laneOf.set(r.id, {
+          lane: (i - (rs.length - 1) / 2) * EDGE_LANE,
+          pair: { key, label: i === Math.floor((rs.length - 1) / 2) ? rs.map((x) => ({ edge: x.edge, change: showDiff ? edgeChange(x.edge) : undefined })) : undefined },
+        }),
+      );
     return shown
       .map(({ id, source, target, edge: e }) => {
         const look = edgeLook(e);
@@ -90,7 +106,7 @@ export function useCanvasEdges({ graph, placed, showDiff, collapse, related, lod
           type: "condition",
           className: change ? `${look.className} rae-edge--${change}` : look.className,
           data: { edge: e, change, ...laneOf.get(id) },
-          zIndex: 1,
+          zIndex: EDGE_Z,
           markerEnd: { type: MarkerType.ArrowClosed, color: change ? tokenVar(`diff.${change}.solid`) : look.color, width: 12, height: 12 },
         };
       });
@@ -112,7 +128,7 @@ export function useCanvasEdges({ graph, placed, showDiff, collapse, related, lod
           type: "condition" as const,
           className: `${look} rae-edge--bundle`,
           data: { edge: members[0].data!.edge, bundle: members.map((m) => m.id) },
-          zIndex: 1,
+          zIndex: EDGE_Z,
         };
       }),
     ];
@@ -123,7 +139,7 @@ export function useCanvasEdges({ graph, placed, showDiff, collapse, related, lod
   const mapOnly = lod === "far" && collapse.frames.size > 0;
   const edges = useMemo<ConditionFlowEdge[]>(() => {
     const isRelated = (e: ConditionFlowEdge) => related.edges.has(e.id) || !!e.data?.bundle?.some((id) => related.edges.has(id));
-    const mark = (e: ConditionFlowEdge) => ({ ...e, className: `${e.className} rae-edge--related`, zIndex: 2, data: { ...e.data!, related: true } });
+    const mark = (e: ConditionFlowEdge) => ({ ...e, className: `${e.className} rae-edge--related`, zIndex: EDGE_Z + 1, data: { ...e.data!, related: true } });
     if (mapOnly) return shownEdges.filter(isRelated).map(mark);
     return related.edges.size ? shownEdges.map((e) => (isRelated(e) ? mark(e) : e)) : shownEdges;
   }, [shownEdges, related, mapOnly]);

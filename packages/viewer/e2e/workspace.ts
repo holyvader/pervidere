@@ -262,7 +262,7 @@ try {
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
   await until(async () => (await root()) === react, 3000);
-  check((await root()) === react, "F1.3.b ⌘⇧P → Switch Project: react-app");
+  check((await root()) === react, "F1.3.b ⇧⌘P → Switch Project: react-app");
   await (await proj("next-app")).click();
   await until(async () => (await root()) === next, 3000);
   // close with unsaved files: a confirm names the file; Cancel keeps everything

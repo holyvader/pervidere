@@ -35,16 +35,6 @@ export const COLLAPSE_FROM = 300;
 export const collapseLevelOf = (lod: Lod, drawn: number): CollapseLevel =>
   drawn < COLLAPSE_FROM ? "none" : lod === "far" ? "all" : lod === "overview" ? "files" : "none";
 
-/**
- * Edge labels need more zoom than the rest of `full`: below LABELS_BELOW they overlap, so only the
- * selection's relations keep theirs (ConditionEdge). With the same hysteresis as the levels.
- */
-export const LABELS_BELOW = 0.7;
-export const nextLabels = (zoom: number, current: boolean | null): boolean =>
-  current === null ? zoom >= LABELS_BELOW : current ? zoom * HYSTERESIS >= LABELS_BELOW : zoom / HYSTERESIS >= LABELS_BELOW;
-export const LabelsContext = createContext(true);
-export const useZoomLabels = () => useContext(LabelsContext);
-
 /** Given by the canvas, so nodes and edges re-render when the level changes, not on every zoom step. */
 export const LodContext = createContext<Lod>("full");
 export const useLod = () => useContext(LodContext);

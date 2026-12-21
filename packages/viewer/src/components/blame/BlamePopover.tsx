@@ -81,7 +81,7 @@ function BlamePopover() {
             <div className="rae-blame-pop__request" data-blame-request={origin?.phase === "done" ? (request ? request.number : "none") : "asking"}>
               {origin?.phase !== "done" ? (
                 <span className="rae-blame-pop__note">
-                  <Spinner size="xs" /> Looking for its pull request…
+                  <Spinner size="xs" /> Looking for the request that brought it…
                 </span>
               ) : request ? (
                 <button type="button" className="rae-blame-pop__req" data-request-open={request.number} title={request.url ?? ""} onClick={() => openBlameRequest(request)}>
@@ -92,7 +92,7 @@ function BlamePopover() {
                 </button>
               ) : (
                 <span className="rae-blame-pop__note" title={origin.note ?? origin.error ?? ""}>
-                  {origin.error ? `Couldn't tell which request brought it: ${origin.error}` : "Committed straight to the branch: no pull request found"}
+                  {origin.error ? `Couldn't tell which request brought it: ${origin.error}` : "Committed straight to the branch: no request found"}
                 </span>
               )}
             </div>

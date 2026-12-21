@@ -456,20 +456,21 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   text-overflow: ellipsis;
   cursor: help;
 }
-.rae-edge-label b { font-weight: 400; }
+.rae-edge-label b { font-weight: 400; color: var(--e); }
+.rae-edge-label[data-hovered] { z-index: 1101; box-shadow: 0 0 0 1px var(--chakra-colors-border); }
 .rae-edge-label__when { color: var(--fg-subtle); }
-.rae-edge-label[data-kind="renders"] { --e: var(--chakra-colors-relation-renders); }
-.rae-edge-label[data-kind="usesHook"] { --e: var(--chakra-colors-relation-uses-hook); }
-.rae-edge-label[data-kind="usesType"] { --e: var(--chakra-colors-relation-uses-type); }
-.rae-edge-label[data-kind="navigates"] { --e: var(--chakra-colors-relation-navigates); }
-.rae-edge-label[data-kind="fetches"] { --e: var(--chakra-colors-relation-fetches); }
-.rae-edge-label[data-kind="revalidates"] { --e: var(--chakra-colors-relation-revalidates); }
-.rae-edge-label[data-kind="runsBefore"] { --e: var(--chakra-colors-relation-runs-before); }
-.rae-edge-label[data-kind="invalidates"] { --e: var(--chakra-colors-relation-invalidates); }
-.rae-edge-label[data-kind="routeFile"], .rae-edge-label[data-kind="routeChild"] { --e: var(--chakra-colors-relation-route-file); }
-.rae-edge-label[data-kind="invokes"] { --e: var(--chakra-colors-relation-invokes); }
-.rae-edge-label[data-kind="invokesAction"] { --e: var(--chakra-colors-relation-invokes-action); }
-.rae-edge-label[data-kind="declares"] { --e: var(--chakra-colors-relation-declares); }
+.rae-edge-label b[data-kind="renders"] { --e: var(--chakra-colors-relation-renders); }
+.rae-edge-label b[data-kind="usesHook"] { --e: var(--chakra-colors-relation-uses-hook); }
+.rae-edge-label b[data-kind="usesType"] { --e: var(--chakra-colors-relation-uses-type); }
+.rae-edge-label b[data-kind="navigates"] { --e: var(--chakra-colors-relation-navigates); }
+.rae-edge-label b[data-kind="fetches"] { --e: var(--chakra-colors-relation-fetches); }
+.rae-edge-label b[data-kind="revalidates"] { --e: var(--chakra-colors-relation-revalidates); }
+.rae-edge-label b[data-kind="runsBefore"] { --e: var(--chakra-colors-relation-runs-before); }
+.rae-edge-label b[data-kind="invalidates"] { --e: var(--chakra-colors-relation-invalidates); }
+.rae-edge-label b[data-kind="routeFile"], .rae-edge-label b[data-kind="routeChild"] { --e: var(--chakra-colors-relation-route-file); }
+.rae-edge-label b[data-kind="invokes"] { --e: var(--chakra-colors-relation-invokes); }
+.rae-edge-label b[data-kind="invokesAction"] { --e: var(--chakra-colors-relation-invokes-action); }
+.rae-edge-label b[data-kind="declares"] { --e: var(--chakra-colors-relation-declares); }
 .rae-edge-label[data-related] b { font-weight: 500; }
 .rae-canvas[data-selection] .rae-edge-label:not([data-related])::after { inset: 0; background: color-mix(in srgb, var(--canvas) 82%, transparent); }
 
@@ -694,8 +695,8 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
 /* relations: new ones green and thicker, gone ones red and dashed */
 .react-flow__edge.rae-edge--added path.react-flow__edge-path { stroke: var(--chakra-colors-diff-added-solid); stroke-width: 2px; }
 .react-flow__edge.rae-edge--removed path.react-flow__edge-path { stroke: var(--chakra-colors-diff-removed-solid); stroke-dasharray: 5 4; opacity: 0.7; }
-.rae-edge-label[data-change="added"] { box-shadow: inset 0 0 0 1px var(--chakra-colors-diff-added-solid); color: var(--chakra-colors-diff-added-fg); }
-.rae-edge-label[data-change="removed"] { box-shadow: inset 0 0 0 1px var(--chakra-colors-diff-removed-solid); color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
+.rae-edge-label b[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
+.rae-edge-label b[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
 
 /* ---- level of detail (lod.ts: data-lod on the canvas, from the zoom) ----------------------
    Below full: names only, edges plain. Dashed edges were most of the raster cost when panning a

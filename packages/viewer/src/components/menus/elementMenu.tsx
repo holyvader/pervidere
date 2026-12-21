@@ -121,6 +121,14 @@ export function routeEndpointsGroup(id: string): MenuEntry[] {
   return [{ type: "item", value: "endpoints", label: `Show endpoints (${n})`, icon: <IconList size={I} />, onSelect: later(() => showEndpoints(id)) }];
 }
 
+/** A Copy ▸ submenu beside an entry that copies the text or the file itself (two "Copy" in one menu told nothing apart). */
+export const COPY_REFERENCE = "Copy path or reference";
+/** Relabels the menu's Copy ▸ when the menu also has a plain Copy. */
+export function apartFromCopy(entries: MenuEntry[]): MenuEntry[] {
+  if (!entries.some((e) => e.type === "item" && e.label === "Copy")) return entries;
+  return entries.map((e) => (e.type === "submenu" && e.label === "Copy" ? { ...e, label: COPY_REFERENCE } : e));
+}
+
 /** Show details · Show code · Show file code · Show diff · Show file diff. */
 export function navigateGroup(id: string): MenuEntry[] {
   const st = useExplorer.getState();

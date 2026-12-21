@@ -3,6 +3,7 @@ import { IconBack, IconChevronDown, IconChevronRight, IconDiff, IconFile, IconFi
 import type { GitStatus, GitStatusFile, GraphNode, ReviewThread, Snapshot, SnapshotDiff } from "@rae/schema";
 import { applyNodeChanges, Background, BackgroundVariant, type Edge, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import { type CSSProperties, Fragment, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { runMenuEntries } from "./runMenu.tsx";
 import { type CallRow, CALLERS, callersOf, callTree } from "../../graph/callTree.ts";
 import { collapseFrames } from "../../graph/collapse.ts";
 import { type DrawnGraph, drawnGraph } from "../../graph/drawn.ts";
@@ -12,7 +13,7 @@ import type { PlacedElement } from "../../graph/layout.ts";
 import { layoutOffThread } from "../../graph/layoutOffThread.ts";
 import { withFiles } from "../../lib/diff.ts";
 import { rowFor, useCoverage } from "../../lib/coverage.ts";
-import { runAll, runChangedFiles, useTests } from "../../lib/tests.ts";
+import { runChangedFiles, useTests } from "../../lib/tests.ts";
 import { patchLine, patchRuleLine } from "@rae/schema/coverage";
 import { type ChangesCov, ChangesCovContext, changesElementCov, coverageUnavailable, riskCount, useChangesCoverage, useChangesCov } from "./changesCoverage.ts";
 import { CovGlyph } from "../coverage/CovGlyph.tsx";
@@ -42,7 +43,8 @@ import { useCanvasEdges } from "../canvas/edges.ts";
 import { EdgeLabelLayer } from "../canvas/edgeLabelLayer.ts";
 import { useCanvasNodes, useRelated } from "../canvas/nodes.ts";
 import { ConditionEdge } from "../ConditionEdge.tsx";
-import { LabelsContext, LodContext, lodOf } from "../lod.ts";
+import { edgeHoverProps } from "../canvas/edgeHover.ts";
+import { LodContext, lodOf } from "../lod.ts";
 import { NodeIcon } from "../NodeIcon.tsx";
 import { DiagramCovProvider } from "../coverage/diagramCovStore.tsx";
 import { CardNode } from "../nodes/CardNode.tsx";
@@ -681,22 +683,13 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             <Switch checked={covOn} disabled={!!covReason} onCheckedChange={setCovWanted} label="Coverage">
               Coverage
             </Switch>
-            {covReason === "Run coverage first" && (
-              <button type="button" className="rae-allch__covrun" data-act="allch-run-coverage" disabled={busy} onClick={() => void runAll("coverage")}>
-                Run all with coverage
-              </button>
-            )}
             {cov && (
               <span className="rae-allch__patch" data-act="allch-patch" title={patchRuleLine(cov.total)}>
                 {patchLine(cov.total)}
               </span>
             )}
           </span>
-          {!comparison && (
-            <button type="button" className="rae-allch__covrun" data-act="allch-run-changed" disabled={busy} title="Run the tests linked to the changed files" onClick={runChangedNow}>
-              Run tests for my changes
-            </button>
-          )}
+          {(!comparison || covReason === "Run coverage first") && <RunMenu busy={busy} onChanged={comparison ? undefined : runChangedNow} container={root} />}
           <span className="rae-allch__n">{scope.kind === "gone" ? "removed" : changedCount === 0 && scope.kind !== "all" ? "unchanged" : changedCount === 1 ? "1 element changed" : `${changedCount} elements changed`}</span>
           <span className="rae-allch__legend">
             <span className="rae-stack__change" data-change="added" title="added">A</span> <span className="rae-allch__word">added</span>
@@ -745,11 +738,35 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   );
 }
 
+/** The window's Run button, with its menu. */
+function RunMenu({ busy, onChanged, container }: { busy: boolean; onChanged?: () => void; container: RefObject<HTMLElement | null> }) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className="rae-allch__covrun"
+        data-act="allch-run"
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        title={busy ? "A run is in progress" : "Run tests"}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 4 });
+        }}
+      >
+        <IconPlay size={12} /> Run <IconChevronDown size={12} />
+      </button>
+      <ContextMenu at={at} onClose={() => setAt(null)} title="Run" entries={at ? runMenuEntries({ busy, onChanged }) : []} container={container} />
+    </>
+  );
+}
+
 /** Where the window is: All changes › folders › file › element; All changes and the file go there. */
 function Crumbs({ snapshot, scope, element, onScope }: { snapshot: Snapshot; scope: Scope; element?: GraphNode; onScope: (s: Scope) => void }) {
   const dirs = scope.kind === "all" ? [] : dirName(scope.path).split("/").filter(Boolean);
   return (
-    <nav className="rae-allch__crumbs" aria-label="What the views show">
+    <nav className="rae-allch__crumbs" aria-label="What the views show" title={["All changes", ...(scope.kind === "all" ? [] : [scope.path]), ...(scope.kind === "el" ? [element ? displayName(element) : (snapshot.nodes[scope.id]?.name ?? "")] : scope.kind === "gone" ? [scope.name] : [])].join(" › ")}>
       <button type="button" className="rae-allch__crumb" data-m-all="" data-last={scope.kind === "all" || undefined} onClick={() => onScope({ kind: "all" })}>
         All changes
       </button>
@@ -1318,7 +1335,6 @@ function ChangesDiagram({
       </div>
       <RemovedList removed={removed} onOpen={onOpenRemoved} compact />
       <LodContext.Provider value={lod}>
-        <LabelsContext.Provider value={zoom >= 1}>
           <EdgeLabelLayer.Provider value={labelLayer}>
             <ReactFlow<ElementFlowNode, Edge>
               // a new scope fits the view once its first layout is in (FocusView); a re-layout keeps the view
@@ -1349,6 +1365,8 @@ function ChangesDiagram({
               selectionKeyCode={null}
               multiSelectionKeyCode={null}
               edgesFocusable={false}
+              zIndexMode="manual"
+              {...edgeHoverProps}
               minZoom={0.05}
               maxZoom={2}
             >
@@ -1356,7 +1374,6 @@ function ChangesDiagram({
               <FocusView focusKey={focusKey} cutDown={cutDown} laidOut={laidOut?.placed} />
             </ReactFlow>
           </EdgeLabelLayer.Provider>
-        </LabelsContext.Provider>
       </LodContext.Provider>
       <ContextMenu at={menu && { x: menu.x, y: menu.y }} onClose={() => setMenu(null)} entries={menuEntries} container={menuHost} />
     </div>

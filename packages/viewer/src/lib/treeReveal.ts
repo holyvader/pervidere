@@ -27,3 +27,21 @@ export function revealInTree() {
 export function needsReveal(key: string | undefined, done: string | undefined): boolean {
   return !!key && key !== done;
 }
+
+/**
+ * The row letters typed in a tree go to: the next one (from `at`, round the end) whose name starts with
+ * them, else one that holds them; -1 when none does. More letters stay on the row while it still fits.
+ */
+export function typeAhead(names: readonly string[], text: string, at: number): number {
+  const n = names.length;
+  const from = text.length > 1 ? 0 : 1;
+  const find = (fits: (name: string) => boolean) => {
+    for (let k = 0; k < n; k++) {
+      const i = (at + from + k) % n;
+      if (fits(names[i]!.toLowerCase())) return i;
+    }
+    return -1;
+  };
+  const starts = find((x) => x.startsWith(text));
+  return starts >= 0 ? starts : find((x) => x.includes(text));
+}

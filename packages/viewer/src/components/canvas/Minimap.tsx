@@ -59,50 +59,54 @@ export function Minimap({ placed }: { placed: readonly PlacedElement[] }) {
     return { rects, map: { s, x0, y0, bw, bh, ox: (W - bw * s) / 2, oy: (H - bh * s) / 2 } };
   }, [placed]);
 
-  // the diagram, drawn again when it or the colours change
+  // the diagram, drawn again when it or the colours change (a frame later: an effect further up sets the
+  // theme's CSS variables after this one runs, and the old theme's colours were read)
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    if (!map) return;
-    // tokens resolved to plain colours (a canvas can't read CSS variables)
-    const probe = document.createElement("span");
-    canvas.parentElement!.append(probe);
-    const cache = new Map<string, string>();
-    const color = (token: string) => {
-      let c = cache.get(token);
-      if (c === undefined) {
-        probe.style.color = tokenVar(token);
-        c = getComputedStyle(probe).color;
-        cache.set(token, c);
+    const frame = requestAnimationFrame(() => {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      if (!canvas || !ctx) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (!map) return;
+      // tokens resolved to plain colours (a canvas can't read CSS variables)
+      const probe = document.createElement("span");
+      canvas.parentElement!.append(probe);
+      const cache = new Map<string, string>();
+      const color = (token: string) => {
+        let c = cache.get(token);
+        if (c === undefined) {
+          probe.style.color = tokenVar(token);
+          c = getComputedStyle(probe).color;
+          cache.set(token, c);
+        }
+        return c;
+      };
+      const box = (r: Rect) => [map.ox + (r.x - map.x0) * map.s, map.oy + (r.y - map.y0) * map.s, Math.max(1, r.w * map.s), Math.max(1, r.h * map.s)] as const;
+      // frames first (folders an outline, files a tint), then the cards over them
+      for (const r of rects) {
+        if (!r.frame && r.kind !== "folder") continue;
+        const [x, y, w, h] = box(r);
+        if (r.kind !== "folder") {
+          ctx.fillStyle = color(`kind.${r.kind}.subtle`);
+          ctx.fillRect(x, y, w, h);
+        }
+        ctx.strokeStyle = color("kind.module.muted");
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
       }
-      return c;
-    };
-    const box = (r: Rect) => [map.ox + (r.x - map.x0) * map.s, map.oy + (r.y - map.y0) * map.s, Math.max(1, r.w * map.s), Math.max(1, r.h * map.s)] as const;
-    // frames first (folders an outline, files a tint), then the cards over them
-    for (const r of rects) {
-      if (!r.frame && r.kind !== "folder") continue;
-      const [x, y, w, h] = box(r);
-      if (r.kind !== "folder") {
-        ctx.fillStyle = color(`kind.${r.kind}.subtle`);
+      for (const r of rects) {
+        if (r.frame || r.kind === "folder") continue;
+        const [x, y, w, h] = box(r);
+        ctx.fillStyle = color(`kind.${r.kind}.solid`);
         ctx.fillRect(x, y, w, h);
       }
-      ctx.strokeStyle = color("kind.module.muted");
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    }
-    for (const r of rects) {
-      if (r.frame || r.kind === "folder") continue;
-      const [x, y, w, h] = box(r);
-      ctx.fillStyle = color(`kind.${r.kind}.solid`);
-      ctx.fillRect(x, y, w, h);
-    }
-    probe.remove();
+      probe.remove();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [rects, map, colorMode, palette]);
 
   // the view's box, moved straight from the store's transform (no React render per zoom step)

@@ -38,7 +38,7 @@ export function ScriptsChips() {
     .slice(0, MAX_CHIPS);
   return (
     <>
-      <Chip type="button" aria-expanded={open} bg={open ? "bg.muted" : undefined} color={open ? "fg" : undefined} title="package.json scripts (⌘K, then >)" onClick={() => (open ? close() : show())}>
+      <Chip type="button" aria-expanded={open} bg={open ? "bg.muted" : undefined} color={open ? "fg" : undefined} title="Run package.json scripts" onClick={() => (open ? close() : show())}>
         <IconScripts size={14} /> Scripts
       </Chip>
       {shown.map((r) => {

@@ -112,8 +112,8 @@
 .rae-drag-ghost { position: fixed; top: -100px; left: -100px; padding: 2px 9px; border-radius: 999px; font: 600 12px/20px var(--chakra-fonts-body); color: #fff; background: var(--chakra-colors-selection-solid); box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.5); white-space: nowrap; }
 .rae-tree__row[data-selected] { background: var(--chakra-colors-selection-tree-row); box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); color: var(--chakra-colors-fg); }
 .rae-tree__row[data-selected] .rae-tree__note { color: var(--chakra-colors-fg-muted); }
-/* a file past the big-file limits (Settings → Code health) */
-.rae-tree__big { flex-shrink: 0; padding: 0 5px; border-radius: 4px; font: 500 calc(10px * var(--rae-text-scale, 1))/calc(15px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-red-fg); background: var(--chakra-colors-red-subtle); }
+/* a file past the big-file limits (Settings → Code health): said quietly, it's advice, not an error */
+.rae-tree__big { flex-shrink: 0; padding: 0 5px; border-radius: 4px; font: 500 calc(10px * var(--rae-text-scale, 1))/calc(15px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
 .rae-tree__more { padding: 6px 12px; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
 .rae-tree__empty { padding: 16px 12px; font-size: calc(13px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); text-align: center; }
 /* how ticking works: one dimmed line across the picker, above its buttons */

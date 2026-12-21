@@ -52,7 +52,8 @@ const isLoopback = (url) => {
 };
 /**
  * What a page may be granted (Electron grants every permission asked otherwise: camera, microphone,
- * location, notifications, USB…). The viewer copies text and may go full screen; nothing else is used.
+ * location, notifications, USB…). The viewer copies text and may go full screen; the terminal's Paste reads the clipboard
+ * (asked for below, the app's own top frame only); nothing else is used.
  */
 const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
 
@@ -354,9 +355,14 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
     // a screenshot of the live preview: the viewer's own top frame only (setDisplayMediaRequestHandler below picks the source)
     if (permission === "display-capture") return callback(!!details.isMainFrame && isOwnPage(details.requestingUrl ?? ""));
+    if (permission === "clipboard-read") return callback(!!details.isMainFrame && isOwnPage(details.requestingUrl ?? ""));
     callback(ALLOWED_PERMISSIONS.has(permission) && isLoopback(details.requestingUrl ?? ""));
   });
-  session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => ALLOWED_PERMISSIONS.has(permission) && isLoopback(requestingOrigin));
+  // reading the clipboard is the terminal's Paste: the app's own top frame only (a previewed app in its frame, never)
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
+    if (permission === "clipboard-read") return !!details.isMainFrame && isOwnPage(details.requestingUrl ?? requestingOrigin);
+    return ALLOWED_PERMISSIONS.has(permission) && isLoopback(requestingOrigin);
+  });
   // Live preview screenshots (viewer lib/previewShot.ts): the viewer itself — the window's top frame on
   // the sidecar — may capture its own window, without a picker; nothing else (a previewed app in its
   // frame, another page) can capture anything

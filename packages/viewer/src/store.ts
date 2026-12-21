@@ -14,7 +14,7 @@ import { ALL_GROUPS, buildIndex, type EdgeGroup, type EdgeKinds, type EnabledGro
 import { changesToShow, isComparison, withFiles, withFilesOfChanges } from "./lib/diff.ts";
 import { hasCode } from "./lib/nodeDiff.ts";
 import { readSetting, writeSetting } from "./lib/settings.ts";
-import { clampPanelWidth, type FileView, type GroupSide, type GroupViews, isFileView, migrateViews, PANEL_WIDTH, type PanelId, type Panels, readGroupViews, readPanels } from "./lib/viewModel.ts";
+import { clampPanelWidth, columnsOf, type FileView, type GroupSide, type GroupViews, isFileView, migrateViews, PANEL_WIDTH, type PanelId, type Panels, readGroupViews, readPanels } from "./lib/viewModel.ts";
 
 /** Expansions adding more than this ask for confirmation first (Settings: `confirmAbove`). */
 export const LARGE_EXPANSION = 150;
@@ -197,6 +197,9 @@ interface ExplorerState {
   /** Opens or closes a right panel (toggles when `open` is left out). */
   setPanel: (id: PanelId, open?: boolean) => void;
   setPanelWidth: (width: number) => void;
+  /** The right panels over the whole editor area, until a file is opened or they close. */
+  dockMax: boolean;
+  setDockMax: (on: boolean) => void;
   /** Where the render stack is (kept per session), and the places Back / Forward lead to while it's shown. */
   stackPlace: StackPlace;
   /** Comparing: the render tree lists only the entry points whose tree holds a changed file (remembered; on by default). */
@@ -223,6 +226,11 @@ interface ExplorerState {
   viewFocus?: { id: string; n: number };
   /** The details panel: open, or minimized to a thin strip. */
   detailsOpen: boolean;
+  /** Opened although the window is too narrow for it beside the editor and the panels (columnsOf). */
+  detailsForced: boolean;
+  /** The width the editor, the right panels and the right sidebar share (px, measured by App; 0: not yet). */
+  room: number;
+  setRoom: (room: number) => void;
   /** Draw folders as frames around file modules. */
   folders: boolean;
   searchOpen: boolean;
@@ -504,10 +512,14 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       const panels = { ...st.panels, [id]: on };
       writeSetting(KEYS.panels, panels);
       // a panel opened is where the work goes; closed, the work goes back to the editor
-      set({ panels, area: on ? id : st.area === id ? "editor" : st.area });
+      // (the last thing opened wins the room: a details panel kept open in a narrow window yields to it)
+      set({ panels, area: on ? id : st.area === id ? "editor" : st.area, ...(on ? { detailsForced: false } : {}), ...(!panels.diagram && !panels.preview ? { dockMax: false } : {}) });
     },
+    dockMax: false,
+    setDockMax: (dockMax) => get().dockMax !== dockMax && set({ dockMax }),
     setPanelWidth: (width) => {
-      const panelWidth = clampPanelWidth(width);
+      // (no wider than there is room for: dragged past it, the edge stops)
+      const panelWidth = clampPanelWidth(columnsIn({ ...get(), panelWidth: width }).dock);
       writeSetting(KEYS.panelWidth, panelWidth);
       set({ panelWidth });
     },
@@ -541,6 +553,9 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     stackPast: [],
     stackFuture: [],
     detailsOpen: readSetting(KEYS.detailsOpen, true),
+    detailsForced: false,
+    room: 0,
+    setRoom: (room) => get().room !== room && set({ room }),
     folders: false,
     searchOpen: false,
     graph: EMPTY,
@@ -875,7 +890,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
         return void get().setArea(mode);
       }
       writeSetting(KEYS.viewMode, mode);
-      set({ viewMode: mode });
+      set({ viewMode: mode, dockMax: false });
       // the stack's place now has the details open when it was opened
       if (isStackView(mode)) set((s) => ({ stackPlace: { ...s.stackPlace, shown: s.inspectedId ?? s.selectedId } }));
       syncModel();
@@ -929,7 +944,8 @@ export const useExplorer = create<ExplorerState>((set, get) => {
 
     setDetailsOpen: (open) => {
       writeSetting(KEYS.detailsOpen, open);
-      set({ detailsOpen: open });
+      // (forced only when there was no room: with room, a narrower window later folds it again)
+      set({ detailsOpen: open, detailsForced: open && !columnsIn({ ...get(), detailsOpen: true, detailsForced: false }).sidebar });
     },
 
     setTreeWidth: (width) => {
@@ -1137,6 +1153,12 @@ export const codeShown = (s: ShownState) => s.area === "editor" && s.viewMode ==
  */
 export const diagramShown = (s: ShownState) => s.panels.diagram && s.area === "diagram";
 export const diagramOpen = (s: ShownState) => s.panels.diagram;
+type ColumnState = Pick<ExplorerState, "room" | "sidebarWidth" | "detailsOpen" | "detailsForced" | "panelWidth" | "panels">;
+/** The widths the editor area shares out now (lib/viewModel.ts `columnsOf`). */
+export const columnsIn = (s: ColumnState) =>
+  columnsOf({ room: s.room, sidebar: s.detailsOpen ? s.sidebarWidth : 0, dock: s.panelWidth, dockOpen: s.panels.diagram || s.panels.preview, forced: s.detailsForced });
+/** The right sidebar is unfolded: open, and with room for it (or asked for anyway). */
+export const detailsShown = (s: ColumnState) => s.detailsOpen && columnsIn(s).sidebar;
 /** The live preview is on screen (its panel on the right). */
 export const previewShown = (s: ShownState) => s.panels.preview;
 /** The focused editor group's view of its file. */

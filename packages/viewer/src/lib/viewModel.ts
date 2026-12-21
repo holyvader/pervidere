@@ -31,6 +31,29 @@ export const PANEL_MIN = 320;
 export const PANEL_MAX = 1200;
 export const clampPanelWidth = (w: number) => Math.round(Math.min(PANEL_MAX, Math.max(PANEL_MIN, Number.isFinite(w) ? w : PANEL_WIDTH)));
 
+/** The editor's narrowest (px) before what's beside it gives way, and the least it keeps after that. */
+export const EDITOR_MIN = 480;
+const EDITOR_LEAST = 240;
+/** The right sidebar folded (the design system's PANEL_STRIP). */
+const RAIL = 40;
+
+/**
+ * How the editor, the right dock and the right sidebar share the window. `room`: what the three have
+ * (px; 0 while unknown); `sidebar`: the right sidebar's width while open, 0 when folded or gone;
+ * `forced`: the user opened it although it didn't fit. Too narrow for all: the sidebar folds to its
+ * rail first, then the dock narrows; asked for, the sidebar stays and the dock narrows instead.
+ */
+export function columnsOf({ room, sidebar, dock, dockOpen, forced }: { room: number; sidebar: number; dock: number; dockOpen: boolean; forced: boolean }): { dock: number; sidebar: boolean } {
+  const wanted = clampPanelWidth(dock);
+  if (!room) return { dock: wanted, sidebar: true };
+  const least = EDITOR_MIN + (dockOpen ? PANEL_MIN : 0);
+  const fits = sidebar === 0 || forced || room - sidebar >= least;
+  const left = room - (sidebar && fits ? sidebar : RAIL);
+  // the dock's room: what the editor doesn't need, or its own least while the editor can still give
+  const most = Math.max(left - EDITOR_MIN, Math.min(PANEL_MIN, left - EDITOR_LEAST), 0);
+  return { dock: Math.min(wanted, most), sidebar: fits };
+}
+
 /** Settings written before this model: the one main view and the view beside it. */
 export interface LegacyViews {
   viewMode?: unknown;

@@ -163,8 +163,8 @@
 .rae-allch__legend .rae-stack__change:not(:first-child) { margin-left: 8px; }
 .rae-allch__nav { display: inline-flex; gap: 2px; flex-shrink: 0; }
 /* where the window is: All changes › folders › file › element */
-.rae-allch__crumbs { flex: 0 1 auto; display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font: calc(12.5px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
-.rae-allch__crumb { all: unset; cursor: pointer; flex-shrink: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; color: var(--chakra-colors-fg-muted); }
+.rae-allch__crumbs { flex: 1 1 0; display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font: calc(12.5px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
+.rae-allch__crumb { all: unset; cursor: pointer; flex-shrink: 1; min-width: 4ch; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; color: var(--chakra-colors-fg-muted); }
 span.rae-allch__crumb { cursor: default; }
 .rae-allch__crumb:hover { color: var(--chakra-colors-fg); text-decoration: underline; text-underline-offset: 3px; }
 span.rae-allch__crumb:hover { text-decoration: none; }
@@ -302,7 +302,7 @@ span.rae-allch__crumb:hover { text-decoration: none; }
 
 /* the Coverage switch (F17): its patch figure, its run buttons, ⚠ per file and the trees' patch marks */
 .rae-allch__cov { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: calc(12px * var(--rae-text-scale, 1)); }
-.rae-allch__covrun { flex-shrink: 0; border: 1px solid var(--chakra-colors-border); border-radius: 6px; padding: 2px 8px; background: transparent; color: var(--chakra-colors-fg); font-size: calc(12px * var(--rae-text-scale, 1)); cursor: pointer; white-space: nowrap; }
+.rae-allch__covrun { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; padding: 2px 8px; background: transparent; color: var(--chakra-colors-fg); font-size: calc(12px * var(--rae-text-scale, 1)); cursor: pointer; white-space: nowrap; }
 .rae-allch__covrun:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
 .rae-allch__covrun:disabled { opacity: 0.55; cursor: default; }
 .rae-allch__patch { color: var(--chakra-colors-fg-muted); white-space: nowrap; }

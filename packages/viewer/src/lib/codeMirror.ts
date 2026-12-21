@@ -13,12 +13,13 @@ import { bracketMatching, codeFolding, foldGutter, foldKeymap, indentOnInput, in
 import { breakpointGutter, breakpointTheme } from "./breakpointGutter.ts";
 import { type Diagnostic, forEachDiagnostic, linter, lintKeymap } from "@codemirror/lint";
 import { Chunk, getChunks, goToNextChunk, goToPreviousChunk, unifiedMergeView } from "@codemirror/merge";
-import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorState, type Extension, Facet, Prec, RangeSet, StateEffect, StateField, type Text } from "@codemirror/state";
 import {
   crosshairCursor,
   Decoration,
   closeHoverTooltips,
+  hasHoverTooltips,
   type DecorationSet,
   drawSelection,
   dropCursor,
@@ -49,6 +50,8 @@ import { type CssVariable, styleCompletion } from "./cssValues.ts";
 import { intellijKeys } from "./ideKeys.ts";
 import { type ContextAction, contextActionsMenu, localActions, optimizeImports, styleIntentions } from "./contextActions.ts";
 import { currentKeymap } from "./keymap.ts";
+import { editorPrefs } from "./editorPrefs.ts";
+import { findBar } from "./findPanel.ts";
 
 /*
  * The Code view's editor (CodeMirror 6): TypeScript / JSX colours in the app's syntax tokens, folding,
@@ -137,6 +140,61 @@ export function moduleAt(state: EditorState, pos: number): { from: number; to: n
 }
 
 const v = (n: string) => `var(--chakra-colors-syntax-${n})`;
+/**
+ * The other places of the name the caret is on, marked as the selection's matches are (IDEs'
+ * occurrences). Only once the caret was put there (a click, a move, typing): a file just opened has it
+ * on the first word, and every `import` was lit. Keywords, strings and comments aren't names. A click's
+ * marks wait for the button to be up: drawn between the press and the release they replace the pressed
+ * element, and the browser sends the click to the whole line (a coverage mark's click was lost).
+ */
+const markCaretWord = StateEffect.define<null>();
+const caretWord = ViewPlugin.fromClass(
+  class {
+    decorations = Decoration.none;
+    moved = false;
+    waiting?: AbortController;
+    destroy() {
+      this.waiting?.abort();
+    }
+    afterRelease(view: EditorView) {
+      if (this.waiting) return;
+      const waiting = (this.waiting = new AbortController());
+      const done = () => {
+        if (this.waiting !== waiting) return;
+        this.waiting = undefined;
+        waiting.abort();
+        view.dispatch({ effects: markCaretWord.of(null) });
+      };
+      // (the click event comes right after the release)
+      window.addEventListener("mouseup", () => setTimeout(done), { capture: true, signal: waiting.signal });
+    }
+    update(u: ViewUpdate) {
+      if (u.transactions.some((tr) => tr.isUserEvent("select") || tr.isUserEvent("input") || tr.isUserEvent("delete"))) this.moved = true;
+      if (u.transactions.some((tr) => tr.isUserEvent("select.pointer"))) {
+        this.decorations = this.decorations.map(u.changes);
+        return this.afterRelease(u.view);
+      }
+      if (u.docChanged || u.selectionSet || u.viewportChanged || u.transactions.some((tr) => tr.effects.some((e) => e.is(markCaretWord)))) this.decorations = this.moved ? this.marks(u.view) : Decoration.none;
+    }
+    marks(view: EditorView) {
+      const { main, ranges } = view.state.selection;
+      const at = ranges.length === 1 && main.empty ? nameAt(view.state, main.head) : undefined;
+      if (!at || at.name.length > 200) return Decoration.none;
+      const out = [];
+      for (const { from, to } of view.visibleRanges) {
+        const text = view.state.sliceDoc(from, to);
+        for (let i = text.indexOf(at.name); i >= 0; i = text.indexOf(at.name, i + at.name.length)) {
+          if (/[\w$]/.test(text[i - 1] ?? "") || /[\w$]/.test(text[i + at.name.length] ?? "")) continue;
+          out.push(CARET_WORD.range(from + i, from + i + at.name.length));
+        }
+      }
+      return out.length > 1 ? Decoration.set(out) : Decoration.none;
+    }
+  },
+  { decorations: (p) => p.decorations },
+);
+const CARET_WORD = Decoration.mark({ class: "cm-selectionMatch" });
+
 /** An editor colour: the language's editor theme (lib/editorThemes.ts), else the app theme's. */
 const ed = (n: string, fallback: string) => `var(--rae-ed-${n}, ${fallback})`;
 
@@ -147,7 +205,7 @@ const FOOTER = `"↵ insert  ·  ⇥ replace  ·  ${MAC ? "⌃Space" : "Ctrl+Spa
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "var(--rae-codev-text)", backgroundColor: ed("bg", v("bg")), color: ed("fg", "var(--chakra-colors-fg)") },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--chakra-fonts-mono)", lineHeight: "1.6" },
+  ".cm-scroller": { fontFamily: "var(--rae-code-font, var(--chakra-fonts-mono))", lineHeight: "1.6" },
   ".cm-content": { caretColor: ed("fg", "var(--chakra-colors-fg)"), padding: "10px 0" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: ed("fg", "var(--chakra-colors-fg)"), borderLeftWidth: "2px" },
   ".cm-gutters": { backgroundColor: ed("bg", v("bg")), color: ed("gutter", "var(--chakra-colors-fg-subtle)"), border: "none" },
@@ -334,7 +392,7 @@ export const mergeConf = new Compartment();
 /**
  * Your file against `original` (its text at HEAD, or at the merge-base): changed lines marked, what
  * they replaced shown above them (read only), a Revert button on each change. The text stays yours
- * to edit. F7 / ⇧F7 (IntelliJ) and ⌥F5 / ⇧⌥F5 (VS Code) go to the next / previous change.
+ * to edit. F7 / ⇧F7 (IntelliJ) and ⌥F5 / ⌥⇧F5 (VS Code) go to the next / previous change.
  */
 export function diffAgainst(original: string, onMove?: (view: EditorView) => void): Extension {
   return [
@@ -735,21 +793,26 @@ export interface CodeHooks {
   changeBar?: ChangeBarPress;
 }
 
-/** Every extension of a file's state. */
-/** The editor's indentation: the project formatter's (reconfigured when it's known). */
 /** The file's language: a plugin language comes and goes without rebuilding the editor (F5). */
 export const languageConf = new Compartment();
+/** The editor's indentation: the project formatter's (reconfigured when it's known), else the tab size picked in Settings. */
 export const indentConf = new Compartment();
+/** Settings → Editor → Wrap long lines. */
+export const wrapConf = new Compartment();
+export const wrapExtensions = (on: boolean): Extension => (on ? EditorView.lineWrapping : []);
+/** The indentation with the tab size picked in Settings (0: the formatter's own). */
+export const withTabSize = (indent: { tabs: boolean; width: number }, size: number) => (size ? { ...indent, width: size } : indent);
 export function indentExtensions(indent: { tabs: boolean; width: number }): Extension {
   return [EditorState.tabSize.of(indent.width), indentUnit.of(indent.tabs ? "\t" : " ".repeat(indent.width))];
 }
 
+/** Every extension of a file's state. */
 export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks, indent: { tabs: boolean; width: number } = { tabs: false, width: 2 }): Extension[] {
   const script = isScriptFile(file);
   const style = isStyleFile(file);
   const snippets = pluginSnippetSource(() => editorLanguage(file));
   // the last answer, narrowed here as you type (asked again when it was cut, or the word moved)
-  let last: { from: number; mode?: "members" | "values"; word: string; more: boolean; items: CodeCompletion[]; owner?: string; incomplete?: boolean; tag?: boolean; line: number; col: number } | undefined;
+  let last: { from: number; lead: string; mode?: "members" | "values"; word: string; more: boolean; items: CodeCompletion[]; owner?: string; incomplete?: boolean; tag?: boolean; line: number; col: number } | undefined;
   // ⌃Space again at the same word: globals and names to import match by humps too
   let moreAt: number | undefined;
   // the quick fix for a name not imported: the list of modules exporting it (⌥↵, ⌘., the problem's action)
@@ -866,14 +929,16 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     const more = moreAt === word.from;
     if (importFix && importFix.from !== word.from) importFix = undefined;
     const mode = before === "." ? "members" : str ? "values" : undefined;
-    const reuse = last && last.from === word.from && last.mode === mode && typed.startsWith(last.word) && !last.incomplete && (last.more || !more);
+    // (the same text before it: `abc.` typed over with `foo.` asks again)
+    const lead = ctx.state.sliceDoc(ctx.state.doc.lineAt(word.from).from, word.from);
+    const reuse = last && last.from === word.from && last.lead === lead && last.mode === mode && typed.startsWith(last.word) && !last.incomplete && (last.more || !more);
     if (!reuse) {
       const ctl = new AbortController();
       ctx.addEventListener("abort", () => ctl.abort());
       const { line, col } = lineCol(ctx.state.doc, ctx.pos);
       const r = await hooks.completions(file, line, col, typed, more, ctl.signal).catch(() => undefined);
       if (ctx.aborted || !r) return null;
-      last = { from: word.from, mode, word: typed, more, items: r.items, owner: r.owner, incomplete: r.incomplete, tag: r.tag, line, col };
+      last = { from: word.from, lead, mode, word: typed, more, items: r.items, owner: r.owner, incomplete: r.incomplete, tag: r.tag, line, col };
       if (str) noValuesIn = r.items.length || r.incomplete ? undefined : stringKey(ctx.state, str.from);
     }
     const at = last!;
@@ -969,7 +1034,8 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     // what the tags can't tell: definitions, parameters, type parameters (scripts); the checker's on top
     script ? [structureHighlight, semanticField, structureStyles()] : [],
     theme,
-    indentConf.of(indentExtensions(indent)),
+    indentConf.of(indentExtensions(withTabSize(indent, editorPrefs().tabSize))),
+    wrapConf.of(wrapExtensions(editorPrefs().wrap)),
     mergeConf.of([]),
     EditorState.readOnly.of(readOnly),
     breakpointGutter(file),
@@ -1003,8 +1069,9 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     rectangularSelection(),
     crosshairCursor(),
     highlightActiveLine(),
-    highlightSelectionMatches({ highlightWordAroundCursor: true, minSelectionLength: 2 }),
-    search({ top: true }),
+    highlightSelectionMatches({ minSelectionLength: 2 }),
+    caretWord,
+    findBar(),
     // the checker's (hover, completion, problems): scripts only; stylesheets complete from their
     // language (properties, values, selectors, $ / @ variables); JSON's syntax checked here
     script ? autocompletion({ override: [complete, snippets], positionInfo: infoBesideOrBelow, activateOnTypingDelay: 60, maxRenderedOptions: 120, icons: false, addToOptions: completionParts, optionClass: completionClass }) : [],
@@ -1050,10 +1117,20 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
         };
         return { pos: range.from, end: range.to, above: false, create };
       },
-      { hoverTime: 350 },
+      // (typing on, or a scroll away, closes it: it stayed over the code being written)
+      { hoverTime: 350, hideOnChange: true },
     ),
     linkField,
     peekField,
+    EditorView.domEventHandlers({
+      // any key but a modifier alone (⌘ underlines the name under the pointer) closes the hover card
+      keydown: (e, view) => {
+        if (/^(?:Meta|Control|Alt|Shift)$/.test(e.key)) return false;
+        const had = hasHoverTooltips(view.state);
+        if (had) view.dispatch({ effects: closeHoverTooltips });
+        return had && e.key === "Escape";
+      },
+    }),
     Prec.high(keymap.of(hooks.keys)),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
     EditorView.domEventHandlers(hooks.dom),

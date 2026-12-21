@@ -1,10 +1,10 @@
 import { ContextMenu } from "@rae/design-system";
-import { IconClose } from "@rae/design-system/icons";
+import { IconClose, IconMaximize, IconMinimize } from "@rae/design-system/icons";
 import { useRef, useState, type ReactNode } from "react";
 import { keyOf, viewOf } from "../../lib/fileViewMenus.ts";
 import { keyboardFocus, PanelContext, readDockSplit, usePanel, writeDockSplit } from "../../lib/pane.ts";
 import { PANEL_WIDTH, type PanelId } from "../../lib/viewModel.ts";
-import { useExplorer } from "../../store.ts";
+import { columnsIn, useExplorer } from "../../store.ts";
 import { dockPanelMenu } from "../../lib/dockMenu.ts";
 import { ToolIcon } from "../StatusBar.tsx";
 
@@ -30,6 +30,7 @@ export function PanelTitle({ id }: { id: PanelId }) {
         aria-level={2}
         data-menu=""
         tabIndex={-1}
+        onDoubleClick={() => useExplorer.getState().setDockMax(!useExplorer.getState().dockMax)}
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -44,9 +45,15 @@ export function PanelTitle({ id }: { id: PanelId }) {
   );
 }
 
-/** Closes the panel (its strip's last tool). */
+/** The panel's last tools: over the whole editor area and back, and close. */
 export function PanelClose({ id }: { id: PanelId }) {
-  return <ToolIcon label={`Hide ${viewOf(id).label} (${keyOf(id)})`} icon={<IconClose />} onClick={() => useExplorer.getState().setPanel(id, false)} />;
+  const max = useExplorer((s) => s.dockMax);
+  return (
+    <>
+      <ToolIcon label={max ? "Restore the editor beside" : `Maximize ${viewOf(id).label}`} icon={max ? <IconMinimize /> : <IconMaximize />} onClick={() => useExplorer.getState().setDockMax(!max)} />
+      <ToolIcon label={`Hide ${viewOf(id).label} (${keyOf(id)})`} icon={<IconClose />} onClick={() => useExplorer.getState().setPanel(id, false)} />
+    </>
+  );
 }
 
 /** In a panel, its title (a strip's start: ViewStrip, the diagram's header); elsewhere nothing. */
@@ -64,7 +71,8 @@ export function PanelEnd({ wrap }: { wrap?: boolean }) {
 
 export function RightDock({ diagram, preview, previewMounted }: { diagram: ReactNode; preview: ReactNode; previewMounted: boolean }) {
   const panels = useExplorer((s) => s.panels);
-  const width = useExplorer((s) => s.panelWidth);
+  const width = useExplorer((s) => columnsIn(s).dock);
+  const max = useExplorer((s) => s.dockMax);
   const area = useExplorer((s) => s.area);
   const [split, setSplit] = useState(readDockSplit);
   const box = useRef<HTMLElement>(null);
@@ -72,8 +80,8 @@ export function RightDock({ diagram, preview, previewMounted }: { diagram: React
   const both = panels.diagram && panels.preview;
   const enter = (area: PanelId) => () => useExplorer.getState().setArea(area);
   return (
-    <aside ref={box} className="rae-dock" aria-label="Panels" hidden={!open} style={{ width }}>
-      <WidthSash width={width} />
+    <aside ref={box} className="rae-dock" aria-label="Panels" hidden={!open} style={max ? { flex: "1 1 0" } : { width }}>
+      {!max && <WidthSash width={width} />}
       <section className="rae-dock__panel" aria-label="Diagram" data-panel="diagram" data-active={area === "diagram" || undefined} hidden={!panels.diagram} style={both ? { flex: `0 0 ${split * 100}%` } : undefined} onPointerDownCapture={enter("diagram")} onFocusCapture={(e) => keyboardFocus(e.target) && enter("diagram")()}>
         <PanelContext.Provider value="diagram">{diagram}</PanelContext.Provider>
       </section>

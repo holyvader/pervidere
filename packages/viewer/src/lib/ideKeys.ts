@@ -13,16 +13,16 @@ import { isMac } from "./keymap.ts";
  *
  * ⌥↑ / ⌥↓ (Ctrl+W / Ctrl+Shift+W)   extend / shrink selection, by the syntax tree
  * ⌥⇧↑ / ⌥⇧↓                          move line
- * ⌘⇧↑ / ⌘⇧↓ (Ctrl+Shift+↑ / ↓)      move statement (a line when it isn't one)
+ * ⇧⌘↑ / ⇧⌘↓ (Ctrl+Shift+↑ / ↓)      move statement (a line when it isn't one)
  * ⌘D (Ctrl+D)                         duplicate line or selection
- * ⌃G / ⌃⇧G / ⌘⌃G (Alt+J …)          add next occurrence / unselect it / select all
+ * ⌃G / ⌃⇧G / ⌃⌘G (Alt+J …)          add next occurrence / unselect it / select all
  * ⌘⌫ (Ctrl+Y)                        delete line
- * ⌘⌥/ (Ctrl+Shift+/)                 block comment
+ * ⌥⌘/ (Ctrl+Shift+/)                 block comment
  * F2 / ⇧F2                            next / previous problem
- * ⇧↵, ⌘⌥↵ (Ctrl+Alt+↵)              start a new line below / above
- * ⌘⇧U (Ctrl+Shift+U)                 toggle case
+ * ⇧↵, ⌥⌘↵ (Ctrl+Alt+↵)              start a new line below / above
+ * ⇧⌘U (Ctrl+Shift+U)                 toggle case
  * ⌃⇧J (Ctrl+Shift+J)                 join lines
- * ⌘⇧M (Ctrl+Shift+M)                 matching bracket
+ * ⇧⌘M (Ctrl+Shift+M)                 matching bracket
  * Ctrl+↑ / ↓ (not macOS)              scroll a line, the caret where it is
  */
 
@@ -194,7 +194,7 @@ const unselectOccurrence: Command = (view) => {
   view.dispatch({ selection: EditorSelection.create(ranges, ranges.length - 1), scrollIntoView: true });
   return true;
 };
-/** ⌘⌃G: every occurrence of the selection (a caret: of its word). */
+/** ⌃⌘G: every occurrence of the selection (a caret: of its word). */
 const selectAllOccurrences: Command = (view) => {
   const r = view.state.selection.main;
   if (r.empty) {
@@ -291,7 +291,7 @@ const joinLines: Command = (view) => {
   return true;
 };
 
-/** ⌘⌥↵: a blank line above this one, indented as it. */
+/** ⌥⌘↵: a blank line above this one, indented as it. */
 const newLineAbove: Command = (view) => {
   const line = view.state.doc.lineAt(view.state.selection.main.head);
   const indent = /^\s*/.exec(line.text)![0];

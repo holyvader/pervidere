@@ -11,6 +11,7 @@ import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
 import { changeOf, fileOf } from "../../lib/diff.ts";
 import type { ElementCov } from "../../lib/coverageLens.ts";
 import { type ElementFlowNode, FRAME_HANDLE } from "../nodes/types.ts";
+import { CARD_Z } from "./edges.ts";
 
 /*
  * The canvas's nodes, in memoized steps so each change re-creates only the nodes involved: one per
@@ -156,6 +157,8 @@ export function useCanvasNodes({ snapshot, index, placed, filter, showDiff, coll
         parentId: p.element.parent ?? undefined,
         dragHandle: p.holds ? `.${FRAME_HANDLE}` : undefined,
         draggable: !isRow(p),
+        // over the relations' lines (edges.ts); a folder's frame stays under them
+        zIndex: id.startsWith(FOLDER_PREFIX) ? undefined : CARD_Z,
         style: { "--depth": depthOf(id) } as CSSProperties,
         selected: false,
         // React Flow's own selection stays off (it flips its internal node state on click, out of

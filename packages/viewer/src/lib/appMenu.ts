@@ -22,7 +22,7 @@ import { openServerLog } from "./revealFile.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
 import { useTests } from "./tests.ts";
 import { MOD } from "./views.tsx";
-import { useExplorer } from "../store.ts";
+import { detailsShown, useExplorer } from "../store.ts";
 import { openWhatsNew } from "./whatsNew.ts";
 
 /*
@@ -75,7 +75,7 @@ interface MenuAction {
 }
 
 const st = () => useExplorer.getState();
-const SHIFT_MOD = MOD === "⌘" ? "⌘⇧" : "Ctrl+Shift+";
+const SHIFT_MOD = MOD === "⌘" ? "⇧⌘" : "Ctrl+Shift+";
 const isMacKeys = MOD === "⌘";
 
 /** A palette command: enabled exactly when the palette lists it, run as the palette runs it. */
@@ -135,11 +135,13 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "side.changes": palette("side.changes"),
   "tests.show": palette("tests.show"),
   "side.toggle": palette("side.toggle", { checked: () => st().treeOpen }),
-  "details.toggle": palette("details.toggle", { checked: () => st().detailsOpen }),
+  "details.toggle": palette("details.toggle", { checked: () => detailsShown(st()) }),
   "panel.toggle": palette("panel.toggle", { checked: () => usePanel.getState().open }),
   "panel.problems": palette("panel.problems"),
   "panel.usages": palette("panel.usages"),
   "panel.scripts": palette("panel.scripts"),
+  "panel.terminal": palette("panel.terminal"),
+  "terminal.new": palette("terminal.new"),
   claude: { run: toggleClaude, enabled: () => true, checked: () => useAgent.getState().open, keys: () => keyHint("claude") },
   "claude.follow": palette("claude.follow", { checked: () => useAgent.getState().follow }),
   "coverage.toggle": palette("coverage.toggle", { checked: () => useCoverage.getState().mode !== "off" }),

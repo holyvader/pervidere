@@ -2,8 +2,9 @@ import type { GraphNode } from "@rae/schema";
 import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type CodePos, openCode, openPalette, useCodeEditor } from "../../lib/codeEditor.ts";
 import { openLinked } from "./follow.ts";
-import { fuzzyMatches, fuzzyScore } from "../../lib/fuzzy.ts";
+import { fuzzyMatches, fuzzyScore, symbolScore, wordMatches, WORDS, wordScore } from "../../lib/fuzzy.ts";
 import { listCommands } from "../../lib/commands.ts";
+import { recentCommands, usedCommand } from "../../lib/recentCommands.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
 import { insideProject, opensInCode, quickOpenFiles, quickOpenMarks } from "../../lib/codeFiles.ts";
@@ -11,9 +12,12 @@ import { useExplorer, editorShown, showEditor } from "../../store.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { paletteAreaEntries, paletteRowEntries } from "../menus/paletteMenu.tsx";
+import { useProjectFiles } from "../../lib/projectFiles.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 
 const LIMIT = 60;
+/** One past the last is the first again. */
+const wrap = (i: number, last: number) => (i > last ? 0 : i);
 const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
 
 /** Show a file or element in the view shown: Code opens it at `pos`, another view shows the element. */
@@ -47,19 +51,21 @@ interface Item {
  * Quick open, in every view (VS Code's): under the title bar's middle, opened by the title bar's
  * command center or the keys (QuickOpen.tsx): ⌘P a file (by name, its path too; the open tabs first
  * while empty; `#` a symbol in the project, `@` in the file shown, `:` a line), ⌘T a symbol in
- * the project, ⌃G a line (`42` or `42:7`), ⌘⇧O a symbol of the file shown (in source order).
+ * the project, ⌃G a line (`42` or `42:7`), ⇧⌘O a symbol of the file shown (in source order).
  * ↑ ↓ Enter, Esc closes. What's picked is shown in the view you're in (`reach`): the Code view opens
  * it at its line; the others show the element there (`openLinked`). A line is code: it opens Code.
  */
 export function CodePalette({ file }: { file: string | undefined }) {
   const palette = useCodeEditor((s) => s.palette);
   // a new picker each time one opens: nothing typed in the last one carries over
-  // ⌘⇧P: quick open with `>` typed (VS Code's), so erasing it goes back to files
+  // ⇧⌘P: quick open with `>` typed (VS Code's), so erasing it goes back to files
   return palette ? <Picker key={palette} palette={palette === "commands" ? "files" : palette} initial={palette === "commands" ? ">" : ""} file={file} /> : null;
 }
 
-function Picker({ file, palette: opened, initial }: { file: string | undefined; palette: "files" | "line" | "symbols" | "project"; initial: string }) {
+function Picker({ file, palette: opened, initial }: { file: string | undefined; palette: "files" | "line" | "symbols" | "project" | "recent"; initial: string }) {
   const tabs = useCodeEditor((s) => s.tabs);
+  const recent = useCodeEditor((s) => s.recent);
+  const shown = useCodeEditor((s) => s.active);
   const snapshot = useExplorer((s) => s.snapshot);
   const [typed, setQuery] = useState(initial);
   // VS Code's prefixes in the file picker: `#` a symbol in the project, `@` in this file, `:` a line,
@@ -75,6 +81,8 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
   const files = useMemo(() => (snapshot && languages >= 0 ? Object.values(snapshot.nodes).filter((n) => n.kind === "module" && opensInCode(n) && insideProject(n.filePath)) : []), [snapshot, languages]);
   // files of plugin languages the project doesn't import (A16): not in the snapshot, listed after its files
   const [extra, setExtra] = useState<string[]>([]);
+  // and every other file of the project the tree lists (package.json, a README, configs; ignored ones left out)
+  const project = useProjectFiles(snapshot)?.files;
   const root = snapshot?.rootDir;
   useEffect(() => {
     const exts = [...new Set(pluginLanguages().flatMap((l) => l.extensions))].slice(0, 20);
@@ -106,14 +114,22 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
 
   const items = useMemo((): Item[] => {
     const close = () => openPalette(undefined);
-    if (palette === "files") {
+    if (palette === "files" || palette === "recent") {
       const row = (f: string, note?: string): Item => ({ key: f, label: baseName(f), kind: "module" as const, detail: f.slice(0, -baseName(f).length - 1), note, marks: quickOpenMarks(f, query), run: () => (close(), reach(fileIds.get(f), { file: f, line: 1 })), menu: (e) => { const id = fileIds.get(f); if (id) openElementMenu(e, id); else openMenu(e, paletteRowEntries({ kind: "file", path: f, open: () => (close(), reach(undefined, { file: f, line: 1 })) })); } });
+      // ⌘E: the files shown lately, the last first; the one on screen isn't somewhere to go
+      if (palette === "recent") {
+        const q = query.trim();
+        const there = recent.filter((f) => f !== shown && (!project || project.includes(f) || fileIds.has(f)));
+        const found = q ? there.map((f) => ({ f, s: Math.max(fuzzyScore(baseName(f), q) * 2, fuzzyScore(f, q)) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).map((x) => x.f) : there;
+        return found.slice(0, LIMIT).map((f) => row(f, tabs.includes(f) ? "open" : undefined));
+      }
       return quickOpenFiles(
         files.map((n) => n.filePath),
         tabs,
         // the last plugin language went off while the palette is open: none of them any more
         pluginLanguages().length ? extra : [],
         query,
+        project,
       )
         .slice(0, LIMIT)
         .map((r) => row(r.file, r.note));
@@ -134,7 +150,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
       const q = query.trim();
       const found = q
         ? declarations
-            .map((n) => ({ n, s: fuzzyScore(n.name, q) }))
+            .map((n) => ({ n, s: symbolScore(n.name, n.filePath, q) }))
             .filter((x) => x.s >= 0)
             .sort((a, b) => b.s - a.s)
             .map((x) => x.n)
@@ -150,8 +166,17 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
     }
     if (palette === "commands") {
       const q = query.trim();
-      const found = q ? commands.map((c) => ({ c, s: fuzzyScore(c.label, q) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).map((x) => x.c) : commands;
-      return found.slice(0, LIMIT).map((c) => ({ key: c.id, label: c.label, detail: c.detail, hint: c.keys, run: () => (close(), c.run()), menu: (e) => openMenu(e, paletteRowEntries({ kind: "command", label: c.label, run: () => (close(), c.run()) })) }));
+      const used = recentCommands();
+      // the ones run lately first (VS Code's); with a query, only among equal matches
+      const lately = (id: string) => (used.includes(id) ? used.length - used.indexOf(id) : 0);
+      const found = q
+        ? commands.map((c) => ({ c, s: wordScore(c.label, q) + (lately(c.id) ? 1 + lately(c.id) / 100 : 0), hit: wordScore(c.label, q) >= 0 })).filter((x) => x.hit).sort((a, b) => b.s - a.s).map((x) => x.c)
+        : commands.slice().sort((a, b) => lately(b.id) - lately(a.id));
+      // letters scattered over a label count only when no command has the words
+      const words = found.some((c) => q && wordScore(c.label, q) >= WORDS);
+      const listed = words ? found.filter((c) => wordScore(c.label, q) >= WORDS) : found;
+      const go = (c: (typeof commands)[number]) => (close(), usedCommand(c.id), c.run());
+      return listed.map((c) => ({ key: c.id, label: c.label, detail: c.detail, hint: c.keys, note: !q && lately(c.id) ? "recent" : undefined, marks: { name: q ? wordMatches(c.label, q) : [], dir: [] }, run: () => go(c), menu: (e) => openMenu(e, paletteRowEntries({ kind: "command", label: c.label, run: () => go(c) })) }));
     }
     if (palette === "routes") {
       const q = query.trim();
@@ -176,10 +201,10 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
       return [{ key: "line", label, run, menu: (e) => openMenu(e, paletteRowEntries({ kind: "line", label, run })) }];
     }
     return [];
-  }, [palette, query, files, fileIds, tabs, symbols, declarations, file, commands, routes, extra]);
+  }, [palette, query, files, fileIds, tabs, symbols, declarations, file, commands, routes, extra, project, recent, shown]);
 
   const pick = Math.min(at, Math.max(items.length - 1, 0));
-  const placeholder = opened === "files" ? "Go to file…  (# symbol, @ in this file, : line, / route, > command)" : palette === "symbols" ? "Go to symbol in this file…" : palette === "project" ? "Go to symbol in the project…" : "Line number (or line:column)…";
+  const placeholder = opened === "files" ? "Go to file…  (# symbol, @ in this file, : line, / route, > command)" : opened === "recent" ? "Recent files…" : palette === "symbols" ? "Go to symbol in this file…" : palette === "project" ? "Go to symbol in the project…" : "Line number (or line:column)…";
   return (
     <div className="rae-codev__palette rae-quickopen" role="dialog" aria-label={placeholder}>
       <input
@@ -192,7 +217,8 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
         onBlur={() => openPalette(undefined)}
         onKeyDown={(e) => {
           if (e.key === "Escape") openPalette(undefined);
-          else if (e.key === "ArrowDown") setAt(Math.min(pick + 1, items.length - 1));
+          // (⌘E again: the next one, as in IDEs)
+          else if (e.key === "ArrowDown" || (opened === "recent" && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "e")) setAt((e.key === "ArrowDown" ? Math.min : wrap)(pick + 1, items.length - 1));
           else if (e.key === "ArrowUp") setAt(Math.max(pick - 1, 0));
           else if (e.key === "Enter") items[pick]?.run();
           else if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
@@ -237,7 +263,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
         ))}
         {!items.length && (
           <div className="rae-codev__palette-empty">
-            {palette === "commands" ? "No command matches" : palette === "routes" ? (routes.length ? "No route matches" : "This project has no routes") : palette === "line" ? (file ? "Type a line number" : "Open a file first") : palette === "symbols" ? (symbols.length ? "No symbol matches" : "This file declares no elements") : palette === "project" ? "No symbol matches" : "No file matches"}
+            {palette === "commands" ? "No command matches" : palette === "routes" ? (routes.length ? "No route matches" : "This project has no routes") : palette === "line" ? (file ? "Type a line number" : "Open a file first") : palette === "symbols" ? (symbols.length ? "No symbol matches" : "This file declares no elements") : palette === "project" ? "No symbol matches" : palette === "recent" ? (recent.length > 1 ? "No recent file matches" : "The files you open are listed here") : "No file matches"}
           </div>
         )}
       </div>

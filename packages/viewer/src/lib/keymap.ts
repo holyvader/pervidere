@@ -49,9 +49,17 @@ const KEYS = {
   gitLog: isMac ? "⌘9" : "Alt+9",
   claude: isMac ? "⌃⌘I" : "Ctrl+Alt+I",
   /** The secondary sidebar (Details or Claude) folded to its strip and back (App.tsx). */
-  detailsToggle: isMac ? "⌘⌥B" : "Ctrl+Alt+B",
+  detailsToggle: isMac ? "⌥⌘B" : "Ctrl+Alt+B",
   /** The left side panel folded away and back (App.tsx). */
-  sidebarToggle: `${MOD}B`,
+  /** (JetBrains: ⌘B goes to the declaration while the code has the keys; ⇧⌘E shows and folds the Explorer) */
+  sidebarToggle: { vscode: `${MOD}B`, jetbrains: `${MOD}${SHIFT}E` },
+  /** The files shown lately (QuickOpen.tsx). */
+  recentFiles: `${MOD}E`,
+  prevTab: isMac ? "⇧⌘[" : "Ctrl+Page Up",
+  nextTab: isMac ? "⇧⌘]" : "Ctrl+Page Down",
+  save: `${MOD}S`,
+  find: `${MOD}F`,
+  replace: isMac ? "⌥⌘F" : "Ctrl+H",
   /** The Claude composer: Ask → Plan → Edit (VS Code chat's key). */
   modeCycle: `${MOD}.`,
   /** The open projects, most recently used first (App.tsx; the desktop app: a browser keeps Ctrl+Tab). */
@@ -68,11 +76,21 @@ const KEYS = {
   compareBase: `${ALT}${SHIFT}D`,
   /** Clears a run's output (Scripts / Tests output, focus in it; a shell's clear-screen key). */
   clearOutput: `${CTRL}L`,
+  /** The Terminal: shown with the keyboard in it, hidden again from there (App.tsx); a new one. */
+  terminal: `${CTRL}\``,
+  newTerminal: isMac ? "⌃⇧`" : "Ctrl+Shift+`",
+  /** Clears the terminal it's typed in. */
+  terminalClear: isMac ? "⌘K" : "",
+  terminalCopy: isMac ? "⌘C" : "Ctrl+Shift+C",
+  terminalPaste: isMac ? "⌘V" : "Ctrl+Shift+V",
   /** The Commit dialog (components/git/CommitDialog.tsx): Commit, and Commit and push. */
   commit: isMac ? "⌘↵" : "Ctrl+Enter",
-  commitPush: isMac ? "⌘⇧↵" : "Ctrl+Shift+Enter",
+  commitPush: isMac ? "⇧⌘↵" : "Ctrl+Shift+Enter",
 } as const;
 export type KeyAction = keyof typeof KEYS;
+
+/** A shortcut's keys in macOS's order (⌃⌥⇧⌘, then the key), however they were put together; elsewhere as they are. */
+export const inMacOrder = (keys: string): string => keys.replace(/[⌃⌥⇧⌘]{2,}/g, (run) => [...run].sort((a, b) => "⌃⌥⇧⌘".indexOf(a) - "⌃⌥⇧⌘".indexOf(b)).join(""));
 
 /** (JetBrains unless VS Code was picked: the owner's IDE is IntelliJ) */
 export const DEFAULT_KEYMAP: Keymap = "jetbrains";
@@ -86,7 +104,7 @@ export function currentKeymap(): Keymap {
 /** The key a menu shows for an action, in the keymap picked in Settings. */
 export function keyHint(action: KeyAction): string {
   const k = KEYS[action];
-  return typeof k === "string" ? k : k[current];
+  return inMacOrder(typeof k === "string" ? k : k[current]);
 }
 
 /** Called after the keymap changes (the menu bar's shortcuts follow it: lib/appMenu.ts). */

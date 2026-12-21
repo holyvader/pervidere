@@ -56,11 +56,6 @@ export function projectFile(root: string | undefined, file: unknown): string | u
 const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
 
 /**
- * Quick open's file rows, in order: with no query the open tabs (latest first), then the project's
- * files, A-Z; with one, the project's files best match first. Then the plugin-language files the
- * project doesn't import (A16, `extra`), noted so.
- */
-/**
  * The letters to bold in a ⌘P file row, split into its name and its folder path (shown dimmed): the
  * name's match when the query matches the name (as `quickOpenFiles` ranks it), else the match spread
  * over the whole path, so a file found by its folders shows why.
@@ -76,23 +71,33 @@ export function quickOpenMarks(file: string, query: string): { name: number[]; d
   return { name: all.filter((i) => i >= start).map((i) => i - start), dir: all.filter((i) => i < start - 1) };
 }
 
-export function quickOpenFiles(files: string[], tabs: string[], extra: string[], query: string): { file: string; note?: "not imported" }[] {
+/**
+ * Quick open's file rows, in order: with no query the open tabs (latest first), then the project's
+ * files, A-Z; with one, best match first. `others` are the project's files the scan didn't model
+ * (package.json, a README, a config): found like the rest, just after a modelled file that matches
+ * as well. Then the plugin-language files the project doesn't import (A16, `extra`), noted so.
+ */
+export function quickOpenFiles(modelled: string[], tabs: string[], extra: string[], query: string, others: string[] = []): { file: string; note?: "not imported" }[] {
   const q = query.trim();
+  const scanned = new Set(modelled);
+  const plugin = new Set(extra);
+  const rest = others.filter((f) => !scanned.has(f) && !plugin.has(f));
+  const files = [...modelled, ...rest];
   const scored = q
     ? files
         .map((f) => {
           // a match in the name beats one spread over the path
           const inName = fuzzyScore(baseName(f), q);
-          return { f, s: inName >= 0 ? inName + 5 : fuzzyScore(f, q) };
+          return { f, s: (inName >= 0 ? inName + 5 : fuzzyScore(f, q)) - (scanned.has(f) ? 0 : 0.5) };
         })
-        .filter((x) => x.s >= 0)
+        .filter((x) => x.s >= (scanned.has(x.f) ? 0 : -0.5))
         .sort((a, b) => b.s - a.s)
         .map((x) => x.f)
-    : [...tabs.slice().reverse(), ...files.filter((f) => !tabs.includes(f)).sort()];
+    : [...tabs.slice().reverse(), ...modelled.filter((f) => !tabs.includes(f)).sort(), ...rest.filter((f) => !tabs.includes(f)).sort()];
   const known = new Set(files);
   const notImported = new Set(extra.filter((f) => !known.has(f)));
   // a not-imported file open in a tab is already among the tabs: list it once, there
   const listed = new Set(scored);
-  const others = [...notImported].filter((f) => !listed.has(f) && (!q || fuzzyScore(f, q) >= 0));
-  return [...scored.map((file) => (notImported.has(file) ? { file, note: "not imported" as const } : { file })), ...others.map((file) => ({ file, note: "not imported" as const }))];
+  const unlisted = [...notImported].filter((f) => !listed.has(f) && (!q || fuzzyScore(f, q) >= 0));
+  return [...scored.map((file) => (notImported.has(file) ? { file, note: "not imported" as const } : { file })), ...unlisted.map((file) => ({ file, note: "not imported" as const }))];
 }

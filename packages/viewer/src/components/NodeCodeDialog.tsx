@@ -1,7 +1,7 @@
 import { ActionIconButton, Box, Checkbox, Flex, Modal, SegmentedControl, Text, textPx } from "@rae/design-system";
 import { IconPanelClose, IconPanelOpen } from "@rae/design-system/icons";
 import type { GraphNode, Snapshot } from "@rae/schema";
-import { useCallback, useMemo, useRef } from "react";
+import { type PointerEvent as ReactPointerEvent, useCallback, useMemo, useRef } from "react";
 import type { TreeNode } from "../graph/tree.ts";
 import { changeOf } from "../lib/diff.ts";
 import { displayName } from "../lib/displayName.ts";
@@ -16,12 +16,19 @@ import { openCode } from "../lib/codeEditor.ts";
 import { copyText, groups } from "./menus/elementMenu.tsx";
 import { openMenu } from "./menus/menuHost.ts";
 import { selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
+import { clampWidth, sashKeyWidth, treeSashMenu } from "../lib/sash.ts";
+import "./nodeCodeDialog.css";
 
 /** The dialog's project tree: open (else a thin strip), remembered. */
 const TREE_KEY = "rae.codeTreeOpen";
 /** The tree leaves out what has no code to show here (assets, missing files, libraries): remembered, on by default. */
 const HIDE_KEY = "rae.codeTreeHideNoCode";
+/** The tree's width (CM2): dragged by its sash, remembered; double-click or the sash's menu resets it. */
+const TREE_WIDTH_KEY = "rae.codeTreeWidth";
 const TREE_WIDTH = 280;
+const TREE_MIN = 180;
+/** At most this much of the window (the code keeps the rest). */
+const treeMax = () => Math.max(TREE_MIN, Math.round(window.innerWidth * 0.6));
 
 /**
  * One dialog for an element's code, two tabs: Code (as it is now) and Diff (before → after, only
@@ -35,6 +42,8 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
   const canDiff = !!change && hasCode(node);
   const tab = diff && canDiff ? "diff" : "code";
   const [treeOpen, setTreeOpen] = usePersistentState(TREE_KEY, true);
+  const [treeWidth, setTreeWidth] = usePersistentState(TREE_WIDTH_KEY, TREE_WIDTH);
+  const shownWidth = clampWidth(treeWidth, TREE_MIN, treeMax());
   const filterRef = useRef<HTMLInputElement>(null);
   const codeArea = useRef<HTMLDivElement>(null);
   // assets (images, styles…), missing files and libraries can't be shown on the right (yet): left out
@@ -91,7 +100,8 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
       {/* the window less the dialog's margins and title: the tree and the code scroll each on their own */}
       <Flex h="calc(100dvh - 190px)" minH="0" gap="3">
         {treeOpen ? (
-          <Flex direction="column" w={`${TREE_WIDTH}px`} flexShrink={0} minH="0" borderWidth="1px" borderColor="border" rounded="lg" overflow="hidden" bg="panel.bg">
+          <>
+          <Flex direction="column" w={`${shownWidth}px`} flexShrink={0} minH="0" borderWidth="1px" borderColor="border" rounded="lg" overflow="hidden" bg="panel.bg">
             <Flex align="center" h="32px" pl="3" pr="1" flexShrink={0} borderBottomWidth="1px" borderColor="border">
               <Text flex="1" fontSize={textPx(11)} fontWeight="semibold" color="fg.muted" textTransform="uppercase" letterSpacing="wider">
                 Project
@@ -107,6 +117,8 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
               </Checkbox>
             </Flex>
           </Flex>
+          <TreeSash width={shownWidth} onWidth={setTreeWidth} onHide={() => setTreeOpen(false)} />
+          </>
         ) : (
           <Flex direction="column" align="center" py="1" flexShrink={0} borderWidth="1px" borderColor="border" rounded="lg" bg="panel.bg">
             <ActionIconButton label="Show the project tree" icon={<IconPanelOpen />} size="2xs" color="fg.subtle" onClick={() => setTreeOpen(true)} />
@@ -158,5 +170,53 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
         </Box>
       </Flex>
     </Modal>
+  );
+}
+
+/**
+ * Between the dialog's tree and its code (CM2): drag to resize the tree (remembered), double-click
+ * for the default width, ← / → (⇧: bigger steps), Home / End; right-click: treeSashMenu.
+ */
+function TreeSash({ width, onWidth, onHide }: { width: number; onWidth: (w: number) => void; onHide: () => void }) {
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    el.dataset.dragging = "";
+    const move = (ev: PointerEvent) => onWidth(clampWidth(width + ev.clientX - startX, TREE_MIN, treeMax()));
+    const up = () => {
+      delete el.dataset.dragging;
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
+  return (
+    <div
+      className="rae-codedlg__sash"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the project tree"
+      aria-valuenow={width}
+      aria-valuemin={TREE_MIN}
+      aria-valuemax={treeMax()}
+      tabIndex={0}
+      data-menu=""
+      title="Drag to resize · double-click to reset"
+      onPointerDown={onPointerDown}
+      onDoubleClick={() => onWidth(TREE_WIDTH)}
+      onKeyDown={(e) => {
+        const next = sashKeyWidth(e.key, e.shiftKey, width, TREE_MIN, treeMax());
+        if (next === undefined) return;
+        e.preventDefault();
+        onWidth(next);
+      }}
+      onContextMenu={(e) => openMenu(e, () => treeSashMenu(width, TREE_WIDTH, { reset: () => onWidth(TREE_WIDTH), hide: onHide }), "Project tree")}
+    />
   );
 }

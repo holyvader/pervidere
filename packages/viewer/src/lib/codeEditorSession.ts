@@ -1,6 +1,6 @@
 import { currentKeymap } from "./keymap.ts";
 import { completionStatus } from "@codemirror/autocomplete";
-import { openSearchPanel } from "@codemirror/search";
+import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
 import { type EditorState, type Text, Transaction } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import { type CodeHover, fetchCompletionDetail, fetchCompletions, fetchHover, fetchProblems, fetchSignature, searchInFiles } from "./api.ts";
@@ -26,6 +26,7 @@ import {
   saveBuffer,
   setCaret,
   setProblems,
+  setTabDiff,
   showCallHierarchy,
   startRename,
   useCodeEditor,
@@ -218,8 +219,11 @@ const KEYS: KeyBinding[] = [
     run: (view) => {
       if (completionStatus(view.state)) return false;
       const s = useCodeEditor.getState();
+      const file = currentFile(view);
       if (s.peek) closePeek();
       else if (s.results) closeResults();
+      // a diff tab (from Changes): Esc leaves the diff for the file's current code (AC3), unless ⌘F's bar is open
+      else if (file && s.diff[file] && !searchPanelOpen(view.state)) setTabDiff(file, false);
       else return false;
       return true;
     },

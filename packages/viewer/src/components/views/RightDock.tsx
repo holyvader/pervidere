@@ -1,10 +1,11 @@
 import { ContextMenu } from "@rae/design-system";
 import { IconClose } from "@rae/design-system/icons";
 import { useRef, useState, type ReactNode } from "react";
-import { keyOf, panelMenuEntries, viewOf } from "../../lib/fileViewMenus.ts";
+import { keyOf, viewOf } from "../../lib/fileViewMenus.ts";
 import { keyboardFocus, PanelContext, readDockSplit, usePanel, writeDockSplit } from "../../lib/pane.ts";
 import { PANEL_WIDTH, type PanelId } from "../../lib/viewModel.ts";
 import { useExplorer } from "../../store.ts";
+import { dockPanelMenu } from "../../lib/dockMenu.ts";
 import { ToolIcon } from "../StatusBar.tsx";
 
 /*
@@ -15,10 +16,7 @@ import { ToolIcon } from "../StatusBar.tsx";
  */
 
 type At = { x: number; y: number };
-const menuOf = (id: PanelId): ReturnType<typeof panelMenuEntries> => {
-  const st = useExplorer.getState();
-  return panelMenuEntries({ id, panels: st.panels, onPanel: (p) => useExplorer.getState().setPanel(p), onResetWidth: () => useExplorer.getState().setPanelWidth(PANEL_WIDTH) });
-};
+const menuOf = dockPanelMenu;
 
 /** A panel's name at the start of its strip (in place of the views): right-click for its menu. */
 export function PanelTitle({ id }: { id: PanelId }) {

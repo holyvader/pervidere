@@ -42,11 +42,15 @@ const check = (cond: unknown, msg: string) => (cond ? ok(msg) : fail(msg));
 async function cleanup() {
   for (const a of apps) await a.close().catch(() => {});
   for (const c of children) {
+    if (c.exitCode !== null || c.signalCode !== null) continue;
+    const gone = new Promise((r) => c.once("exit", r));
     try {
-      if (c.exitCode === null) process.kill(c.pid!, "SIGTERM");
+      process.kill(c.pid!, "SIGTERM");
     } catch {
       /* gone */
     }
+    // waited for, so nothing it started outlives the run
+    await Promise.race([gone, Bun.sleep(5000)]);
   }
   if (!keep) rmSync(tmp, { recursive: true, force: true });
   else console.log(`(KEEP=1: ${tmp})`);
@@ -355,6 +359,9 @@ try {
   if (await until("Window → plain-app switches back and the mark moves", async () => (await item(app, ["Window", "plain-app"]))?.checked && !(await item(app, ["Window", "repo-app"]))?.checked, 15000)) ok("F4.7 Window → the other project switches to it and the mark moves");
 
   // ── F6 / OF1: ⌘W (Ctrl+W here) closes the tab while one is open, then the window ────────────
+  // (the project switched back: its Code tabs and editor restored first)
+  await page.locator(".rae-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("the Code view should come back with the project"));
+  await Bun.sleep(1000);
   await until("Close Tab is enabled with Ctrl+W", async () => (await item(app, ["File", "Close Tab"]))?.accelerator === "Ctrl+W", 10000);
   check((await item(app, ["Window", "Close"]))?.accelerator === "Ctrl+Shift+W" || (await app.evaluate(({ Menu }) => {
     let acc: unknown = null;

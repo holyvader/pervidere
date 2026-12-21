@@ -302,8 +302,8 @@ describe("a snapshot of the darwin bar per moment", () => {
   });
 });
 
-describe("the menu loop (review #1)", () => {
-  const { menuLoopAction } = menu;
+describe("the menu loop (review #1 / #2)", () => {
+  const { menuLoopAction, followMenu, retryDelay } = menu;
   test("only a committed main-frame navigation drops the state; one that merely starts changes nothing", () => {
     expect(menuLoopAction("did-start-navigation", { talks: true, live: true })).toBe("none");
     expect(menuLoopAction("did-navigate", { talks: true, live: true })).toBe("drop");
@@ -319,4 +319,48 @@ describe("the menu loop (review #1)", () => {
     expect(menuLoopAction("did-stop-loading", { talks: false, live: false })).toBe("none");
   });
 
+  const raw = (version: number) => JSON.stringify({ v: 1, version, commands: Object.fromEntries(COMMAND_IDS.map((id) => [id, { enabled: true }])), lists: {} });
+  test("no answer for far longer than a minute (and rejected asks): it keeps asking, backing off, and applies the state when it comes", async () => {
+    const waits: number[] = [];
+    const asked: number[] = [];
+    const applied: number[] = [];
+    let n = 0;
+    await followMenu({
+      ask: async (v) => {
+        asked.push(v);
+        n++;
+        if (n % 7 === 0) throw new Error("executeJavaScript rejected");
+        if (n === 500) return raw(3);
+        return n === 501 ? raw(4) : null;
+      },
+      alive: () => n < 502,
+      apply: (s) => applied.push(s.version),
+      sleep: async (ms) => void waits.push(ms),
+    });
+    expect(applied).toEqual([3, 4]);
+    expect(asked.at(-1)).toBe(4); // the version seen goes back to the page
+    const misses = waits.slice(0, 499);
+    expect(misses.slice(0, 40).every((w) => w === 250)).toBe(true);
+    expect(misses.slice(40).every((w) => w === 2000)).toBe(true);
+    expect(misses.reduce((a, b) => a + b, 0)).toBeGreaterThan(15 * 60_000);
+    expect(retryDelay(1)).toBe(250);
+    expect(retryDelay(10_000)).toBe(2000);
+  });
+  test("it stops once not alive (a newer generation, another page), also mid-ask", async () => {
+    let alive = true;
+    const applied: number[] = [];
+    let asks = 0;
+    await followMenu({
+      ask: async () => {
+        asks++;
+        alive = false;
+        return raw(1);
+      },
+      alive: () => alive,
+      apply: (s) => applied.push(s.version),
+      sleep: async () => {},
+    });
+    expect(asks).toBe(1);
+    expect(applied).toEqual([]);
+  });
 });

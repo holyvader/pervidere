@@ -309,36 +309,21 @@ function dropMenuState() {
   }
 }
 
-/** Follows the page's state until a newer generation or it stops being the sidecar's page. */
+/** Follows the page's state (menu.cjs `followMenu`) until a newer generation or it stops being the sidecar's page. */
 async function pumpMenu(win) {
   const gen = ++menuBarState.gen;
   menuBarState.live = gen;
-  let version = -1;
   try {
     // the page defines __raeMenu once its settings are synced (main.tsx): asked again meanwhile
-    for (let tries = 0; gen === menuBarState.gen && menuTalks(win); ) {
-      let raw;
-      try {
-        raw = await win.webContents.executeJavaScript(`window.__raeMenu?window.__raeMenu.next(${version}):null`);
-      } catch {
-        raw = null;
-      }
-      if (gen !== menuBarState.gen || !menuTalks(win)) return;
-      if (raw == null) {
-        if (++tries > 240) return; // a minute: a slow first start still gets its menu
-        await sleep(250);
-        continue;
-      }
-      tries = 0;
-      const state = menuBar.sanitizeState(raw);
-      if (state) {
-        version = state.version;
+    await menuBar.followMenu({
+      ask: (version) => win.webContents.executeJavaScript(`window.__raeMenu?window.__raeMenu.next(${version}):null`),
+      alive: () => gen === menuBarState.gen && menuTalks(win),
+      apply: (state) => {
         menuBarState.state = state;
         applyMenu();
-      }
-      // a page that changes all the time can't flood the menu
-      await sleep(100);
-    }
+      },
+      sleep,
+    });
   } finally {
     if (menuBarState.live === gen) menuBarState.live = -1;
   }

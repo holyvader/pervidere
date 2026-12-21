@@ -339,3 +339,21 @@ describe("the diagram's marks store (N2, fix round 2)", () => {
     expect(st.get("a")).toBeUndefined();
   });
 });
+
+describe("the Coverage bar's legend (T2)", () => {
+  test("every line background under the code, in order, each with its word and meaning", async () => {
+    const { LEGEND_KEYS, LEGEND_UNMARKED } = await import("../src/lib/coverageView.ts");
+    expect(LEGEND_KEYS.map((k) => k.state)).toEqual(["covered", "partial", "missed", "stale"]);
+    expect(LEGEND_KEYS.map((k) => k.word)).toEqual(["Covered", "Partly", "Not covered", "Not measured"]);
+    for (const k of LEGEND_KEYS) {
+      expect(k.meaning.startsWith(`${k.word === "Partly" ? "Partly covered" : k.word}:`)).toBe(true);
+      expect(k.meaning).toMatch(/background|tint/);
+    }
+    expect(LEGEND_UNMARKED).toContain("No background");
+  });
+  test("a legend key's menu: Copy what it means │ Coverage lens ▸", async () => {
+    const { legendKeyMenu } = await import("../src/components/coverage/coverageMenus.tsx");
+    const es = legendKeyMenu("Covered: ran");
+    expect(es.map((e) => (e.type === "separator" ? "|" : String((e as { label: unknown }).label)))).toEqual(["Copy what it means", "|", "Coverage lens"]);
+  });
+});

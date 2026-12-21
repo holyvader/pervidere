@@ -4,13 +4,18 @@ What changed in React App Explorer, newest first. The app shows these entries in
 updates. Every PR bumps the app version (packages/desktop/package.json) and adds its entry here:
 
 ```
-
 ## 0.1.61
 - New: Title in the user's words (#123)
   One to three lines of detail, optional.
 ```
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
+
+## 0.1.63
+- Better: Claude's chat counts every file it changed, links open in the app, and the coverage lens stands out more
+  The changed-files list and "Kept Claude's changes to N files" now come from git since the conversation started, so files a command changed (formatters, codegen, mv, sed) count too.
+  Bare web addresses in Claude's replies are links; pull / merge request links of your project (and !123 on GitLab) open in Compare, others in the browser; right-click a link for Open, Open in browser, Copy link.
+  The Coverage bar is taller and its legend explains each background under the code; tree rows have bigger coverage pills and a stronger tint.
 
 ## 0.1.62
 - New: Click a change bar beside the code to see what changed there, and revert just that change

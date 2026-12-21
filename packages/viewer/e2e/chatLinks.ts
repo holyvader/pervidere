@@ -1,0 +1,172 @@
+/**
+ * PR 3 of Bart's feedback (2026-12-21), end to end against the fake agent (RAE_FAKE_AGENT=1):
+ *  AI1  a file a Bash command changed is in Claude's changed-files list (git since the baseline);
+ *  AI5  links in Claude's replies: a bare URL is a link (trailing punctuation left out), the project's own
+ *       pull request link opens in the Compare dialog, the right-click menus (web link and request link).
+ * Its own copy of packages/fixtures/next-app (git repo with a GitHub origin, never fetched), scanned, and a
+ * dev server on PORT (default 5399), stopped at the end.
+ * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/chatLinks.ts [outDir]
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright-core";
+
+const repo = resolve(import.meta.dir, "../../..");
+const port = Number(process.env.PORT ?? 5399);
+const url = `http://localhost:${port}/`;
+const outDir = process.argv[2];
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-chatlinks-e2e-")));
+const proj = join(tmp, "next-app");
+cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
+const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+writeFileSync(join(proj, ".gitignore"), ".explorer/\n");
+git("init", "-q", "-b", "main");
+git("add", "-A");
+git("commit", "-qm", "init");
+git("remote", "add", "origin", "https://github.com/acme/shop.git");
+const snapshots = join(proj, ".explorer", "snapshots");
+execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
+
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
+  cwd: repo,
+  env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots },
+  detached: true,
+  stdio: ["ignore", "pipe", "pipe"],
+});
+let serverLog = "";
+server.stdout!.on("data", (d) => (serverLog += d));
+server.stderr!.on("data", (d) => (serverLog += d));
+process.on("exit", () => {
+  try {
+    process.kill(-server.pid!, "SIGTERM");
+  } catch {
+    /* gone */
+  }
+  rmSync(tmp, { recursive: true, force: true });
+});
+for (let i = 0; i < 100; i++) {
+  try {
+    if ((await fetch(`${url}api/agent`)).ok) break;
+  } catch {
+    /* not yet */
+  }
+  await Bun.sleep(200);
+}
+
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+const context = await browser.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2 });
+const page = await context.newPage();
+const errors: string[] = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+const popups: string[] = [];
+context.on("page", (p) => popups.push(p.url()));
+let failures = 0;
+const check = (cond: boolean, msg: string) => {
+  if (cond) console.log(`✓ ${msg}`);
+  else {
+    failures++;
+    console.error(`✖ ${msg}`);
+    process.exitCode = 1;
+  }
+};
+const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+const until = async (f: () => Promise<boolean>, ms = 5000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(150)) if (await f().catch(() => false)) return true;
+  return false;
+};
+
+await page.addInitScript(() => {
+  localStorage.setItem("rae.scanMerge", "false");
+  localStorage.setItem("rae.agentChangesOpen", "true");
+});
+const panel = () => page.getByRole("complementary", { name: "Claude" });
+const log = () => panel().getByRole("log", { name: "Conversation with Claude" });
+const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
+const menu = () => page.getByRole("menu").last();
+const menuLabels = async () => (await menu().getByRole("menuitem").allInnerTexts()).map((t) => t.split("\n")[0]!.trim());
+
+async function send(text: string) {
+  await box().click();
+  await page.keyboard.type(text, { delay: 1 });
+  await page.keyboard.press("Enter");
+  await panel().getByRole("button", { name: /^Stop/ }).waitFor({ timeout: 5000 }).catch(() => {});
+  // a Bash command asks first (Accept edits): allowed
+  for (let i = 0; i < 40; i++) {
+    const allow = panel().getByRole("button", { name: /^Allow/ }).first();
+    if (await allow.isVisible().catch(() => false)) await allow.click().catch(() => {});
+    if (await panel().getByRole("button", { name: "Send (Enter)" }).isVisible().catch(() => false)) break;
+    await page.waitForTimeout(250);
+  }
+  await panel().getByRole("button", { name: "Send (Enter)" }).waitFor({ timeout: 30000 });
+  await page.waitForTimeout(300);
+}
+
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+  await page.waitForTimeout(2500);
+  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
+  await box().waitFor({ timeout: 10000 });
+
+  // ── AI1: a Bash command's file is counted ──────────────────────────────────────────────────────
+  await send("[[write components/Header.tsx]] [[shput docs/notes.md made by a command]] [[shput lib/gen.ts export const g = 1;]]");
+  const list = panel().getByRole("list", { name: "Files Claude changed" });
+  const rows = async () => (await list.getByRole("listitem").allInnerTexts()).join(" | ");
+  check(await until(async () => /notes\.md/.test(await rows()) && /gen\.ts/.test(await rows()) && /Header\.tsx/.test(await rows()), 10000), `AI1 the changed-files list has the edit tool's file and both files the Bash command wrote (${await rows().catch(() => "")})`);
+  check(readFileSync(join(proj, "docs/notes.md"), "utf8") === "made by a command\n", "AI1 …the fake Bash command really wrote docs/notes.md");
+  check(await log().getByText("docs/notes.md").first().isVisible().catch(() => false), "AI1 the conversation says which file changed outside the edit tools");
+  await shot("ai1-changed-files");
+
+  // ── AI5: links ─────────────────────────────────────────────────────────────────────────────────
+  await send("[[say See https://example.com/docs/page. and the PR https://github.com/acme/shop/pull/12, or (https://github.com/other/repo/pull/3).]]");
+  const web = log().locator('a[data-chat-link="web"]', { hasText: "https://example.com/docs/page" });
+  check((await web.count()) === 1 && (await web.getAttribute("href")) === "https://example.com/docs/page", "AI5 a bare URL is a link, its trailing period left out");
+  const other = log().locator('a[data-chat-link="web"]', { hasText: "https://github.com/other/repo/pull/3" });
+  check((await other.count()) === 1, "AI5 another repository's pull request is a plain web link (closing bracket left out)");
+  const pr = log().locator('a[data-chat-link="request"]', { hasText: "https://github.com/acme/shop/pull/12" });
+  check(await until(async () => (await pr.count()) === 1, 6000), "AI5 the project's own pull request link is a request link (opens in Compare)");
+  await shot("ai5-links");
+
+  // the web link's menu
+  await web.click({ button: "right" });
+  await menu().waitFor({ timeout: 3000 });
+  check(JSON.stringify(await menuLabels()) === JSON.stringify(["Open", "Open in browser", "Copy link"]), `AI5 right-click on a web link: Open, Open in browser, Copy link (${await menuLabels()})`);
+  await shot("ai5-web-link-menu");
+  await page.keyboard.press("Escape");
+
+  // ⇧F10 on the focused link opens the same menu
+  await web.focus();
+  await page.keyboard.press("Shift+F10");
+  check(await menu().isVisible().catch(() => false), "AI5 ⇧F10 on a focused chat link opens its menu");
+  await page.keyboard.press("Escape");
+
+  // the request link's menu
+  await pr.click({ button: "right" });
+  await menu().waitFor({ timeout: 3000 });
+  const prLabels = await menuLabels();
+  check(prLabels[0] === "Open #12 in Compare" && prLabels.includes("Open in browser") && prLabels.includes("Copy link") && prLabels.includes("Ask Claude about this pull request"), `AI5 right-click on a pull request link: Open #12 in Compare, Open in browser, Copy link, Ask Claude (${prLabels})`);
+  await shot("ai5-request-link-menu");
+  await page.keyboard.press("Escape");
+
+  // a click opens the Compare dialog for refs/pull/12/head (the fetch fails offline: the dialog says so)
+  const before = popups.length;
+  await pr.click();
+  check(await until(async () => (await page.evaluate(async () => (await import("/src/lib/compareDialog.ts" as string)).useCompareDialog.getState().comparison?.request?.request)) === "refs/pull/12/head", 8000), "AI5 a click on the request link opens Compare for refs/pull/12/head");
+  check(popups.length === before, "AI5 …and opens no browser tab");
+  await page.waitForTimeout(800);
+  await shot("ai5-compare");
+  await page.keyboard.press("Escape");
+} catch (e) {
+  check(false, `threw: ${(e as Error).stack}`);
+}
+
+const unexpected = errors.filter((e) => !/Failed to load resource|refs\/pull\/12|couldn't fetch|fetch/i.test(e));
+check(unexpected.length === 0, `no console errors (${unexpected.join(" | ")})`);
+if (failures) console.log(serverLog.split("\n").slice(-30).join("\n"));
+await browser.close();
+console.log(failures ? `${failures} failed` : "all passed");
+process.exit(failures ? 1 : 0);

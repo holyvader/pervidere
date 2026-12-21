@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "@rae/schema";
-import { type Conversation, EMPTY_CONVERSATION, modeMismatch, modesOffered, reduceAgent } from "../src/lib/agent.ts";
+import { type Conversation, EMPTY_CONVERSATION, mergeChanged, modeMismatch, modesOffered, reduceAgent } from "../src/lib/agent.ts";
 import { parseBlocks } from "../src/lib/markdown.ts";
 import { reveal } from "../src/lib/reveal.ts";
 import { elementForPath, refsOf, selectionKey, selectionRefs, withRefs } from "../src/lib/agentRefs.ts";
@@ -43,6 +43,27 @@ describe("reduceAgent (the Claude panel's conversation)", () => {
       { kind: "permission", id: "t3", tool: "Bash", summary: "rm -rf build", input: "rm -rf build", state: "waiting" },
     ]);
     expect(play([{ type: "permission_done", id: "t3", allowed: false }], c).items[1]).toMatchObject({ state: "denied" });
+  });
+
+  test("AI1: git's list since the baseline adds what Bash changed, each file once, a line per new file", () => {
+    const c = play([
+      { type: "file", path: "src/a.ts", absPath: "/p/src/a.ts", tool: "Edit" },
+      { type: "changes", files: ["docs/notes.md", "src/a.ts", "src/gen.ts"] },
+      // the watcher names a file git's list already had: no second line
+      { type: "file", path: "src/gen.ts", absPath: "/p/src/gen.ts", tool: "watch" },
+      { type: "changes", files: ["docs/notes.md", "src/a.ts", "src/gen.ts"] },
+    ]);
+    expect(c.changed).toEqual(["src/a.ts", "docs/notes.md", "src/gen.ts"]);
+    expect(c.items.filter((i) => i.kind === "file")).toEqual([
+      { kind: "file", path: "docs/notes.md" },
+      { kind: "file", path: "src/gen.ts" },
+    ]);
+  });
+
+  test("mergeChanged: the tools' order first, git's new files after, nothing twice; a tool's file git no longer sees stays", () => {
+    expect(mergeChanged([], [])).toEqual([]);
+    expect(mergeChanged(["b.ts", "a.ts"], ["a.ts", "c.md", "c.md", "b.ts"])).toEqual(["b.ts", "a.ts", "c.md"]);
+    expect(mergeChanged(["ignored.log"], ["x.ts"])).toEqual(["ignored.log", "x.ts"]);
   });
 
   test("the baseline is kept for the next turns", () => {

@@ -602,6 +602,13 @@ export type AgentEvent =
    * `sha`: the working tree then, as a commit (absent outside git: no code diffs).
    */
   | { type: "baseline"; id: string; at: string; sha?: string }
+  /**
+   * Every file changed since the conversation's baseline (project-relative; the new path of a rename),
+   * read from git (the baseline commit against the working tree, untracked files too, whitespace too):
+   * also what Bash changed (formatters, codegen, mv, sed). Sent after tool results and at the turn's end
+   * when the list changed; only with a git baseline. The page merges it with the `file` events' list.
+   */
+  | { type: "changes"; files: string[] }
   | { type: "refresh_error"; message: string }
   /** The turn ended: Claude's final text, what it cost, and the tokens its main loop used (`tokens`, when Claude Code says). */
   | { type: "result"; ok: boolean; text: string; sessionId: string; turns: number; costUsd: number; ms: number; tokens?: AgentTokens }

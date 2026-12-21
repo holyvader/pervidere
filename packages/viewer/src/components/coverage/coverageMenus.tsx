@@ -139,6 +139,11 @@ export function coverageBarMenu(): MenuEntry[] {
   );
 }
 
+/** A legend key (T2): Copy what it means │ Coverage lens ▸ (the bar's own menu has the rest). */
+export function legendKeyMenu(meaning: string): MenuEntry[] {
+  return groups([item("copy-meaning", "Copy what it means", () => copyText(meaning, "the meaning"), { icon: <IconCopy size={I} /> })], [lensSubmenu()]);
+}
+
 /** The legend's ? popover: Copy this note │ Coverage lens ▸. */
 export function legendHelpMenu(note: string): MenuEntry[] {
   return groups([item("copy-note", "Copy this note", () => copyText(note, "the note"), { icon: <IconCopy size={I} /> })], [lensSubmenu()]);

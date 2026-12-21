@@ -67,8 +67,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 32px;
+  /* T2: 40 px (was 32): room for the legend's swatches and words */
+  height: 40px;
   padding: 0 10px 0 12px;
+  container-type: inline-size;
+  container-name: covbar;
   flex-shrink: 0;
   min-width: 0;
   background: var(--chakra-colors-bg-subtle);
@@ -82,8 +85,33 @@
 .rae-covbar__title { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--chakra-colors-fg); flex-shrink: 0; }
 .rae-covbar__totals { display: inline-flex; gap: 8px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rae-covbar__totals b { color: var(--chakra-colors-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
-.rae-covbar__legend { display: inline-flex; gap: 8px; align-items: center; flex-shrink: 0; }
-.rae-covbar__key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rae-covbar__legend { display: inline-flex; gap: 10px; align-items: center; flex-shrink: 0; padding: 0 4px 0 10px; border-left: 1px solid var(--chakra-colors-border-muted); }
+.rae-covbar__key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--chakra-colors-fg); cursor: default; outline: none; border-radius: 4px; }
+.rae-covbar__key:focus-visible { box-shadow: 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+/* T2: the words show when the bar has room; else the swatches stay and the ? popover says the words */
+@container covbar (max-width: 1180px) { .rae-covbar__word { display: none; } }
+.rae-covbar__q { font-weight: 700; min-width: 26px; justify-content: center; border: 1px solid var(--chakra-colors-border); border-radius: 999px; height: 22px; padding: 0 7px; }
+/* a legend swatch: a bit of a code line, its background under the code and its gutter strip at the left */
+.rae-cov-swatch {
+  display: inline-flex;
+  align-items: stretch;
+  width: 30px;
+  height: 18px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 2px 0 2px 2px;
+  border-radius: 3px;
+  border: 1px solid var(--chakra-colors-border-muted);
+  background: var(--rae-ed-bg, var(--chakra-colors-syntax-bg));
+}
+.rae-cov-swatch .rae-cov-strip { height: auto; }
+.rae-cov-swatch[data-cov="covered"] { background: linear-gradient(var(--cov-tint-covered), var(--cov-tint-covered)), var(--rae-ed-bg, var(--chakra-colors-syntax-bg)); }
+.rae-cov-swatch[data-cov="missed"] { background: linear-gradient(var(--cov-tint-missed), var(--cov-tint-missed)), var(--rae-ed-bg, var(--chakra-colors-syntax-bg)); }
+.rae-cov-swatch[data-cov="partial"] { background: var(--cov-tint-partial), var(--rae-ed-bg, var(--chakra-colors-syntax-bg)); }
+.rae-covbar__keys { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.rae-covbar__keyrow { display: flex; align-items: flex-start; gap: 8px; outline: none; border-radius: 4px; }
+.rae-covbar__keyrow:focus-visible { box-shadow: 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.rae-covbar__keyrow .rae-cov-swatch { margin-top: 1px; }
 .rae-covbar__spacer { flex: 1; min-width: 4px; }
 .rae-covbar__btn {
   all: unset;
@@ -91,7 +119,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: 26px;
   padding: 0 8px;
   border-radius: 6px;
   cursor: pointer;
@@ -196,6 +224,42 @@
 /* the Render tree / Call tree rows with the lens on: the chip and % at the right end */
 [role="treeitem"][data-cov] > .rae-rtree__line { flex: 1; min-width: 0; }
 .rae-rtree__covchip { margin-left: auto; }
+
+/* T1 (Bart 2026-12-21: the lens should stand out more): in the trees the lens chips are pills (glyph +
+   words on the state's tint, a rim in its colour), and a measured row gets a stronger tint and a bar at
+   its left edge (unless the row's own selection / diff bar holds that edge). Coverage tokens only. */
+.rae-rtree__row .rae-cov, .rae-cov-pill, .rae-theme-cov__chips .rae-cov {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: calc(19px * var(--rae-text-scale, 1));
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  font-family: var(--chakra-fonts-body);
+  font-size: calc(11px * var(--rae-text-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rim, var(--cov-none)) 60%, transparent);
+}
+.rae-rtree__row .rae-cov .rae-cov-glyph, .rae-cov-pill .rae-cov-glyph, .rae-theme-cov__chips .rae-cov .rae-cov-glyph { width: 11px; height: 11px; }
+.rae-cov-pill { margin-left: auto; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-muted); }
+.rae-cov-entry + .rae-cov-pill { margin-left: 0; }
+.rae-cov-pill[data-cov="covered"], .rae-rtree__row .rae-cov[data-cov="covered"], .rae-theme-cov__chips .rae-cov[data-cov="covered"] { --rim: var(--cov-covered); background: var(--chakra-colors-coverage-covered-subtle); color: var(--chakra-colors-coverage-covered-fg); }
+.rae-cov-pill[data-cov="missed"], .rae-rtree__row .rae-cov[data-cov="missed"], .rae-theme-cov__chips .rae-cov[data-cov="missed"] { --rim: var(--cov-missed); background: var(--chakra-colors-coverage-missed-subtle); color: var(--chakra-colors-coverage-missed-fg); box-shadow: inset 0 0 0 1.5px var(--cov-missed); }
+.rae-cov-pill[data-cov="partial"], .rae-rtree__row .rae-cov[data-cov="partial"], .rae-theme-cov__chips .rae-cov[data-cov="partial"] { --rim: var(--cov-partial); background: var(--chakra-colors-coverage-partial-subtle); color: var(--chakra-colors-coverage-missed-fg); }
+.rae-rtree__row .rae-cov[data-derived] { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+/* the row: tint + the left bar (width-coded like the strip: covered 2 px, partly dashed, never ran 4 px) */
+.rae-rtree__row[data-cov-row="covered"]:not([aria-current="true"]):not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in srgb, var(--chakra-colors-coverage-covered-subtle) 70%, transparent); }
+.rae-rtree__row[data-cov-row="missed"]:not([aria-current="true"]):not([data-change="added"]):not([data-change="removed"]) { background: var(--chakra-colors-coverage-missed-subtle); }
+.rae-rtree__row[data-cov-row]:hover { filter: brightness(0.97); }
+.rae-rtree__row[data-cov-row]:not([data-change]):not([aria-current="true"]) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.rae-rtree__row[data-cov-row]:not([data-change]):not([aria-current="true"])::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; pointer-events: none; }
+.rae-rtree__row[data-cov-row="covered"]:not([data-change]):not([aria-current="true"])::after { width: 2px; background: var(--cov-covered); }
+.rae-rtree__row[data-cov-row="missed"]:not([data-change]):not([aria-current="true"])::after { background: var(--cov-missed); }
+.rae-rtree__row[data-cov-row="partial"]:not([data-change]):not([aria-current="true"])::after { width: 3px; background: var(--cov-dash-partial); }
 
 /* the diagram (F15, D6): a 3 px bar inside the card's left edge, the chip right after the name, a fill
    that leaves the diff's own fills alone (added / removed keep theirs) */

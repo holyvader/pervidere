@@ -1,4 +1,5 @@
-import { ActionIconButton, Alert, Button, EmptyState, type MenuEntry, PANEL_STRIP, Select, TagChip, Tooltip } from "@rae/design-system";
+import { ActionIconButton, Alert, Button, EmptyState, Flex, type MenuEntry, PANEL_STRIP, Select, TagChip, Tooltip } from "@rae/design-system";
+import { InitRepoButton, NoRepoState } from "../git/NoRepoState.tsx";
 import type { ProviderSetting } from "@rae/schema";
 import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
@@ -118,7 +119,16 @@ export function GitPanel() {
       {phase === "idle" || phase === "loading" ? (
         <Skeleton />
       ) : phase === "norepo" ? (
-        <State title="No git repository" text="This folder isn't in a git repository: there is no history to show." action="Refresh" />
+        <NoRepoState className="rae-gitlog__state" place="gitlog" state="No git repository" refresh={() => void refresh("button")}>
+          <EmptyState icon={<IconGitGraph />} title="No git repository" description="This folder isn't in a git repository: there is no history to show.">
+            <Flex gap="2" wrap="wrap" justify="center">
+              <Button size="xs" variant="outline" onClick={() => void refresh("button")}>
+                Refresh
+              </Button>
+              <InitRepoButton />
+            </Flex>
+          </EmptyState>
+        </NoRepoState>
       ) : phase === "nogit" ? (
         <State title="Git isn't installed" text={error ?? "Git isn't installed."} action="Check again" />
       ) : phase === "nocommit" ? (

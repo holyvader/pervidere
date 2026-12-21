@@ -4,12 +4,19 @@ What changed in React App Explorer, newest first. The app shows these entries in
 updates. Every PR bumps the app version (packages/desktop/package.json) and adds its entry here:
 
 ```
+
 ## 0.1.61
 - New: Title in the user's words (#123)
   One to three lines of detail, optional.
 ```
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
+
+## 0.1.62
+- New: Click a change bar beside the code to see what changed there, and revert just that change
+  The bars are easier to hit: the peek shows the old and new lines with Previous / Next, Copy old text and Revert this change (right-click a bar for the same).
+  The Code dialog now shows the real editor (read only): type hints on hover, ⌘-click to go to a declaration, ⌘F. Names declared in the same file are links too.
+  Fixed: brighter selected text in dark themes (Settings › Themes › Code › Selection), wrong hints over removed lines in a diff, and ⌘F in the All changes window.
 
 ## 0.1.61
 - Better: Quick fixes from your feedback: trees stay where you scroll, whole file names in Changes, a resizable tree in the Code dialog

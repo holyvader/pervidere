@@ -1,4 +1,4 @@
-import { type AppTheme, allThemes, codeColors, getThemeState, isHex, mix, normalizeHex, onAppThemeChange } from "@rae/design-system";
+import { type AppTheme, allThemes, codeColors, editorColors, getThemeState, isHex, mix, normalizeHex, onAppThemeChange } from "@rae/design-system";
 import { useSyncExternalStore } from "react";
 import { readSetting, writeSetting } from "./settings.ts";
 import { onLanguagesChange, pluginLanguageFor, pluginLanguages } from "./pluginLanguages.ts";
@@ -158,6 +158,9 @@ export function editorVariables(theme: AppTheme): Record<string, string> {
     "--rae-ed-comment": c.comment,
     // the finer colours: the theme's own, else derived from it
     ...Object.fromEntries(Object.entries(codeColors(theme)).map(([k, v]) => [`--rae-ed-${k}`, v])),
+    // the selection, focused and not: the theme's own, else derived from it (codeMirror.ts reads them)
+    "--rae-ed-selection": editorColors(theme).editorSelection,
+    "--rae-ed-selection-inactive": editorColors(theme).editorSelectionInactive,
     "color-scheme": theme.mode,
   };
 }

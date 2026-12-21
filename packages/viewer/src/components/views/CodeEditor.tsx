@@ -30,7 +30,7 @@ import {
  elementAtLine,
 } from "../../lib/codeEditor.ts";
 import { currentFileGroup } from "../menus/diffTabMenu.tsx";
-import { editorHooks, FROM_DISK, keyOf, minimalChange, reformatCurrent, session, stateKey } from "../../lib/codeEditorSession.ts";
+import { docWatchers, editorHooks, FROM_DISK, keyOf, minimalChange, reformatCurrent, session, stateKey } from "../../lib/codeEditorSession.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { useCodeFollow } from "../../lib/codeFollow.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -39,7 +39,10 @@ import { historyEntries } from "../menus/historyMenu.tsx";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { pluginMenuEntries } from "../../lib/plugins.ts";
-import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtensions, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek } from "../../lib/codeMirror.ts";
+import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek } from "../../lib/codeMirror.ts";
+import { hunkAtLine, quickHunks, revertChange, stepHunk } from "../../lib/quickDiff.ts";
+import { QuickDiffPeek } from "./QuickDiff.tsx";
+import { type QuickDiffActions, quickDiffEntries } from "./quickDiffMenu.tsx";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { publishChanges } from "../../lib/diffChanges.ts";
 import { DEFAULT_FORMATTER, formatterKnown, loadFormatter } from "../../lib/formatter.ts";
@@ -130,6 +133,10 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const sha = sourceOf(snapshot).sha;
   const key = keyOf(snapshot.rootDir, sha, file);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; pos: CodePos }>();
+  // the change bars' quick diff (lib/quickDiff.ts): the change open under its lines, the bar's menu
+  const [quick, setQuick] = useState<{ skey: string; at: number }>();
+  const [barMenu, setBarMenu] = useState<{ at: { x: number; y: number }; index: number }>();
+  const barPress = useRef<(line: number, at: { x: number; y: number }, menu: boolean) => boolean>(() => false);
   const reveal = useCodeEditor((s) => s.reveal);
   const peek = useCodeEditor((s) => (s.peek?.file === file ? s.peek : undefined));
   const diffOn = useCodeEditor((s) => !!s.diff[file]) && !isComparison(snapshot);
@@ -145,7 +152,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   useEffect(() => {
     const view = new EditorView({ parent: host.current! });
     viewRef.current = view;
-    session.views.set(view, { side, menu: (at, pos) => setMenu({ at, pos }) });
+    session.views.set(view, { side, menu: (at, pos) => setMenu({ at, pos }), changeBar: (line, at, menu) => barPress.current(line, at, menu) });
     return () => {
       if (session.current?.view === view) session.current = undefined;
       session.views.delete(view);
@@ -290,26 +297,58 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const baseAt = baseHunks.length ? Math.min(baseOpen?.hunk ?? 0, baseHunks.length - 1) : 0;
   const baseLine = focused && !peekHere && baseNode && baseHunks[baseAt] ? hunkAnchor(baseHunks[baseAt]!, baseNode.loc?.line ?? 1) : undefined;
   const basePeekOn = baseLine !== undefined;
+  // the quick diff: open in this group's file while no declaration peek is (and not in a diff tab, which shows every change)
+  const quickOn = !!quick && quick.skey === skey && !peekHere && !diffShown;
+  const [docTick, setDocTick] = useState(0);
+  useEffect(() => {
+    if (!quickOn) return;
+    const watch = (f: string) => void (f === file && setDocTick((n) => n + 1));
+    docWatchers.add(watch);
+    return () => void docWatchers.delete(watch);
+  }, [quickOn, file]);
+  const quickData = useMemo(() => {
+    const view = viewRef.current;
+    const ch = quickOn && view ? liveChanges(view.state) : undefined;
+    return ch && view ? quickHunks(ch.a, view.state.doc, ch.chunks) : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `docTick` / `loaded`: the text changed
+  }, [quickOn, docTick, loaded]);
+  const quickHunk = quickData?.length && quick ? quickData[Math.min(quick.at, quickData.length - 1)] : undefined;
+  const quickShown = !!quickHunk;
+  const quickDom = useMemo(() => (quickShown ? document.createElement("div") : undefined), [quickShown]);
+  useEffect(() => {
+    if (!quickOn) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("[role=menu]")) return;
+      if ((e.target as HTMLElement | null)?.closest?.(".cm-search, .cm-tooltip, [role=dialog]")) return;
+      setQuick(undefined);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [quickOn]);
   // the peek as wide as the code on screen (a block widget is as wide as the longest line)
   const [peekW, setPeekW] = useState<number>();
   useEffect(() => {
     const view = viewRef.current;
-    if (!basePeekOn || !view) return;
+    if ((!basePeekOn && !quickShown) || !view) return;
     const measure = () => setPeekW(peekWidth(view));
     const ro = new ResizeObserver(measure);
     ro.observe(view.scrollDOM);
     measure();
     return () => ro.disconnect();
-  }, [basePeekOn]);
+  }, [basePeekOn, quickShown]);
   const baseDom = useMemo(() => (basePeekOn ? document.createElement("div") : undefined), [basePeekOn]);
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !shown()) return;
-    view.dispatch({ effects: setPeek.of(peekHere && peekDom ? { line: peekHere.line, dom: peekDom } : baseLine !== undefined && baseDom ? { line: baseLine, dom: baseDom } : null) });
+    view.dispatch({
+      effects: setPeek.of(
+        peekHere && peekDom ? { line: peekHere.line, dom: peekDom } : quickHunk && quickDom ? { line: quickHunk.anchor, dom: quickDom } : baseLine !== undefined && baseDom ? { line: baseLine, dom: baseDom } : null,
+      ),
+    });
     // the change in view
-    if (!peekHere && baseLine !== undefined && baseLine <= view.state.doc.lines) view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(baseLine).from, { y: "center" }) });
+    if (!peekHere && !quickHunk && baseLine !== undefined && baseLine <= view.state.doc.lines) view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(baseLine).from, { y: "center" }) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` reads the session
-  }, [peekHere, peekDom, baseLine, baseDom, loaded, skey]);
+  }, [peekHere, peekDom, baseLine, baseDom, quickHunk?.anchor, quickDom, loaded, skey]);
   const revertHunk = (hunk: DiffLine[]) => {
     const view = viewRef.current;
     if (!view || !writable) return;
@@ -359,6 +398,61 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
       selectAll(v);
     },
   };
+
+  /** The live changes against HEAD as the quick diff shows them, now. */
+  const hunksNow = () => {
+    const view = viewRef.current;
+    const ch = view && shown() ? liveChanges(view.state) : undefined;
+    return view && ch ? { view, ch, hunks: quickHunks(ch.a, view.state.doc, ch.chunks) } : undefined;
+  };
+  /** Opens the quick diff on a change; `move`: the caret to it, and it in view. */
+  const openQuick = (i: number, move: boolean) => {
+    if (peek) closePeek();
+    setQuick({ skey, at: i });
+    const h = hunksNow();
+    const hk = h?.hunks[i];
+    if (!h || !hk || !move) return;
+    const doc = h.view.state.doc;
+    h.view.dispatch({ selection: { anchor: doc.line(hk.fromLine).from }, effects: EditorView.scrollIntoView(doc.line(Math.min(hk.anchor, doc.lines)).from, { y: "center" }) });
+  };
+  const quickActions = (i: number, inPeek: boolean): QuickDiffActions => ({
+    show: inPeek || (quickOn && quick?.at === i) ? undefined : () => openQuick(i, false),
+    step: (by) => {
+      const n = hunksNow()?.hunks.length ?? 0;
+      if (n) openQuick(stepHunk(i, by, n), true);
+    },
+    copyOld: () => {
+      const hk = hunksNow()?.hunks[i];
+      if (hk) copyText(hk.oldLines.join("\n"), "the old text");
+    },
+    ask: () => {
+      const hk = hunksNow()?.hunks[i];
+      if (hk) useAgent.getState().attachLines(file, hk.fromLine, hk.toLine);
+    },
+    revert: writable
+      ? () => {
+          const h = hunksNow();
+          const c = h?.ch.chunks[i];
+          if (!h || !c) return;
+          h.view.dispatch({ changes: revertChange(h.ch.a, h.view.state.doc, c, h.view.state.lineBreak), userEvent: "input.revert", scrollIntoView: true });
+          setQuick(undefined);
+          h.view.focus();
+        }
+      : undefined,
+    close: inPeek || (quickOn && quick?.at === i) ? () => setQuick(undefined) : undefined,
+  });
+  // a press on a change bar (codeMirror.ts `diffGutter`): a click opens / closes its quick diff, a right-click its menu
+  useLayoutEffect(() => {
+    barPress.current = (line, at, asMenu) => {
+      const h = hunksNow();
+      const i = h ? hunkAtLine(h.hunks, line) : undefined;
+      if (i === undefined) return false;
+      if (asMenu) setBarMenu({ at, index: i });
+      else if (quickOn && quick?.at === i) setQuick(undefined);
+      else openQuick(i, false);
+      return true;
+    };
+  });
 
   const menuEntries = (pos: CodePos): MenuEntry[] => {
     const el = elementAt(pos.file, pos.line);
@@ -448,6 +542,26 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
         </div>
       )}
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menu ? menuEntries(menu.pos) : []} />
+      <ContextMenu
+        at={barMenu?.at ?? null}
+        onClose={() => setBarMenu(undefined)}
+        entries={((h) => (barMenu && h?.hunks[barMenu.index] ? quickDiffEntries(h.hunks[barMenu.index]!, h.hunks.length, quickActions(barMenu.index, false)) : []))(barMenu ? hunksNow() : undefined)}
+      />
+      {quickHunk && quickDom && quickData &&
+        createPortal(
+          <QuickDiffPeek
+            hunk={quickHunk}
+            count={quickData.length}
+            actions={quickActions(quickHunk.index, true)}
+            width={peekW}
+            onMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setBarMenu({ at: { x: e.clientX, y: e.clientY }, index: quickHunk.index });
+            }}
+          />,
+          quickDom,
+        )}
       {peekHere && peekDom && createPortal(<PeekBox peek={peekHere} snapshot={snapshot} rev={rev} />, peekDom)}
       {baseLine !== undefined && baseDom && baseNode && createPortal(<BasePeek id={baseNode.id} hunks={baseHunks} at={baseAt} onRevert={writable ? revertHunk : undefined} width={peekW} />, baseDom)}
     </div>

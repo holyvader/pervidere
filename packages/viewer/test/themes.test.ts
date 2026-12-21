@@ -419,6 +419,47 @@ describe("editor colours per language", () => {
     expect(themes.themeTokens(graphite)["syntax.function"]).toBe(themes.codeDefaults(graphite).function);
   });
 
+  test("the editor's selection (CV1): a Code seed in every theme, brighter in dark ones, the code readable on it", async () => {
+    expect(themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Code").map((f) => f.key)).toEqual(expect.arrayContaining(["editorSelection", "editorSelectionInactive"]));
+    for (const k of themes.EDITOR_COLOR_KEYS) expect(themes.isOptionalColorKey(k)).toBe(true);
+    for (const t of themes.BUILT_IN_THEMES) {
+      const tokens = themes.themeTokens(t);
+      const sel = tokens["editor.selection"]!;
+      const quiet = tokens["editor.selectionInactive"]!;
+      expect(sel, t.id).toBe(themes.editorColors(t).editorSelection);
+      expect(quiet, t.id).toBeTruthy();
+      expect(themes.optionalDefaults(t).editorSelection).toBe(themes.editorDefaults(t).editorSelection);
+      // the code's text reads on it, and it stands out from the code's ground
+      expect(color.contrast(t.colors.text, sel)).toBeGreaterThanOrEqual(4.5);
+      expect(color.contrast(sel, t.colors.code)).toBeGreaterThanOrEqual(t.mode === "dark" ? 1.6 : 1.3);
+      // a language's editor theme carries them too
+      expect(editor.editorVariables(t)["--rae-ed-selection"]).toBe(sel);
+      expect(editor.editorVariables(t)["--rae-ed-selection-inactive"]).toBe(quiet);
+    }
+    // in Graphite clearly brighter than the old 28 % tint of the selection blue
+    const graphite = themes.BUILT_IN_THEMES.find((t) => t.id === "graphite")!;
+    const old = color.mix(graphite.colors.code, color.oklch(0.72, 0.16, 262), 0.28);
+    expect(color.contrast(themes.editorDefaults(graphite).editorSelection, graphite.colors.code)).toBeGreaterThan(color.contrast(old, graphite.colors.code) + 0.4);
+    // a theme's own seed wins
+    expect(themes.themeTokens({ ...graphite, colors: { ...graphite.colors, editorSelection: "#ff00ff" } })["editor.selection"]).toBe("#ff00ff");
+    // theme.ts's static ones (Graphite and Paper set no variables) are their derived ones
+    const src = await Bun.file(new URL("../../design-system/src/theme.ts", import.meta.url)).text();
+    const paper = themes.BUILT_IN_THEMES.find((t) => t.id === "paper")!;
+    for (const [k, seed] of [["selection", "editorSelection"], ["selectionInactive", "editorSelectionInactive"]] as const) {
+      const m = new RegExp(`\\b${k}: v\\("(#[0-9a-f]{6})", "(#[0-9a-f]{6})"\\)`).exec(src);
+      expect(m, k).not.toBeNull();
+      expect([m![1], m![2]]).toEqual([themes.editorDefaults(paper)[seed], themes.editorDefaults(graphite)[seed]]);
+    }
+  });
+
+  test("a VS Code theme's selection comes along (a see-through one laid on its editor background)", () => {
+    const r = themes.parseThemeFile(JSON.stringify({ type: "dark", colors: { "editor.background": "#000000", "editor.foreground": "#ffffff", "editor.selectionBackground": "#ffffff80", "editor.inactiveSelectionBackground": "#334455" } }));
+    expect("theme" in r).toBe(true);
+    if (!("theme" in r)) return;
+    expect(r.theme.colors.editorSelection).toBe(color.mix("#000000", "#ffffff", 128 / 255));
+    expect(r.theme.colors.editorSelectionInactive).toBe("#334455");
+  });
+
   test("Graphite's and Paper's finer code colours in theme.ts are their derived ones", async () => {
     const src = await Bun.file(new URL("../../design-system/src/theme.ts", import.meta.url)).text();
     const paper = themes.BUILT_IN_THEMES.find((t) => t.id === "paper")!;
@@ -515,7 +556,7 @@ describe("test colours (Tests & coverage)", () => {
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
     expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.CODE_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");

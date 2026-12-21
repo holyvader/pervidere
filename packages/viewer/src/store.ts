@@ -311,7 +311,8 @@ interface ExplorerState {
   /** `line`: marked and scrolled to (a call site, in the call tree). */
   showCode: (id: string | undefined, line?: number) => void;
   /** From the code shown, to another element's: its diff when a diff is shown and it changed, else its code. */
-  codeGo: (id: string) => void;
+  /** A step in the code dialog's history: an element, at a line of it (a jump inside its file). */
+  codeGo: (id: string, line?: number) => void;
   /** Back (-1) or forward (+1) in the code dialog's history. */
   codeStep: (by: -1 | 1) => void;
   /** Diff snapshots: puts the changes on the canvas (declarations and their files, up to a limit). */
@@ -982,14 +983,14 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       const stack = codeView.stack.map((e, i) => (i === codeView.at ? { ...e, diff } : e));
       set({ codeView: { ...codeView, stack } });
     },
-    codeGo: (id) => {
+    codeGo: (id, line) => {
       const { codeView, snapshot } = get();
       if (!codeView) return;
       const here = codeView.stack[codeView.at]!;
-      if (here.id === id) return;
+      if (here.id === id && (line === undefined || here.line === line)) return;
       const n = snapshot?.nodes[id];
       const diff = here.diff && !!n && !!snapshot?.diff?.nodes[id] && hasCode(n);
-      const stack = [...codeView.stack.slice(0, codeView.at + 1), { id, diff }];
+      const stack = [...codeView.stack.slice(0, codeView.at + 1), { id, diff, ...(line !== undefined ? { line } : {}) }];
       set({ codeView: { stack, at: stack.length - 1 } });
     },
     codeStep: (by) => {

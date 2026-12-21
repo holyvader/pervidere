@@ -19,7 +19,7 @@ export function DiffCode({ tokens, text }: { tokens?: TokLine; text: string }) {
     <>
       {tokens.map((t, i) => (
         // names lead to their element inside the code dialog (CodeNavContext); plain elsewhere
-        <CodeToken key={i} tok={t} prev={tokens[i - 1]} />
+        <CodeToken key={i} tok={t} prev={tokens[i - 1]} before={tokens.slice(0, i).findLast((p) => p.t.trim() !== "")} />
       ))}
     </>
   );

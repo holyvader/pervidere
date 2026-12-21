@@ -25,7 +25,10 @@ import { readSetting, usePersistentState, writeSetting } from "../../lib/setting
 import { useExplorer } from "../../store.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
 import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
-import { ViewStrip, ViewTab } from "./ViewStrip.tsx";
+import { PanelEnd } from "./RightDock.tsx";
+import { dockPanelMenu } from "../../lib/dockMenu.ts";
+import { usePanel } from "../../lib/pane.ts";
+import { previewBarEntries } from "../../lib/fileViewMenus.ts";
 import { Watermark } from "./Watermark.tsx";
 
 /** How to pick a component on the page (the status bar's keys). */
@@ -225,14 +228,11 @@ function BasePreviewPane({ snapshot, active }: { snapshot: Snapshot; active: boo
   );
   return (
     <>
-      <ViewStrip label={`${base} beside`} views={false} tools={<ActionIconButton label={`Close ${base} (${keyHint("compareBase")})`} icon={<IconClose />} size="2xs" onClick={() => setPreviewSide(false)} />}>
-        <ViewTab icon={<IconDiff size={13} aria-hidden />}>{label}</ViewTab>
-      </ViewStrip>
       <div className="rae-base-preview__body">
         <EmbeddedPreview
           snapshot={snapshot}
           active={active}
-          embed={{ target: url, empty, label, index: index ?? undefined, onPick: selectInInspector, shown, changes: marks, goTo: go, storeKey: `${snapshot.rootDir}|base`, menu: basePaneMenu }}
+          embed={{ target: url, empty, label, index: index ?? undefined, onPick: selectInInspector, shown, changes: marks, goTo: go, storeKey: `${snapshot.rootDir}|base`, menu: basePaneMenu, close: { label: `Close ${base} (${keyHint("compareBase")})`, run: () => setPreviewSide(false) } }}
         />
       </div>
     </>
@@ -267,6 +267,8 @@ export interface PreviewEmbed {
   container?: RefObject<HTMLElement | null>;
   /** More for the page's right-click menu (master beside: stop it, close it). */
   menu?: () => MenuEntry[];
+  /** A close button at the end of the address bar row (master beside: it has no strip above). */
+  close?: { label: string; run: () => void };
 }
 
 /** A Live preview inside another window (see PreviewEmbed). */
@@ -276,6 +278,8 @@ export function EmbeddedPreview({ snapshot, embed, active = true }: { snapshot: 
 
 function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: boolean; embed?: PreviewEmbed }) {
   const root = snapshot.rootDir;
+  // in the right dock: its panel (the address bar row holds the panel's close and menu)
+  const panel = usePanel();
   // the host's pick (embedded), or the main window's details
   const pickRef = useRef<(id: string) => void>(selectInInspector);
   useEffect(() => {
@@ -769,12 +773,16 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
           <StatusKeys title="Live preview keys" shortcuts={PREVIEW_KEYS} note="Every other click is the app's own: links work." />
         </StatusSlot>
       )}
-      {!embed && (
-        <ViewStrip label="Live preview">
-          {proxyUrl && <ViewTab icon={<IconViewPreview size={13} aria-hidden />}>{path || "/"}</ViewTab>}
-        </ViewStrip>
-      )}
-      <div className="rae-preview__bar">
+      {/* no strip of its own above (L2: its tab repeated the address): the panel's close and menu are on this row */}
+      <div
+        className="rae-preview__bar"
+        data-menu=""
+        tabIndex={-1}
+        onContextMenu={(e) => {
+          if (e.defaultPrevented || embed) return;
+          openMenu(e, () => previewBarEntries({ connected: !!proxyUrl, go: (by) => send({ rae: "preview", type: "history", go: by }), reload: () => go(path), panel: panel ? dockPanelMenu(panel) : [] }), "Live preview");
+        }}
+      >
         {/* a browser's: back, forward, reload, then one address field (origin chip + path) */}
         <ActionIconButton label="Back" icon={<IconBack />} size="2xs" disabled={!proxyUrl} onClick={() => send({ rae: "preview", type: "history", go: -1 })} />
         <ActionIconButton label="Forward" icon={<IconForward />} size="2xs" disabled={!proxyUrl} onClick={() => send({ rae: "preview", type: "history", go: 1 })} />
@@ -882,6 +890,20 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
               fix: runnableSha(snapshot) ? "Run this branch (the band above) to preview this commit itself, or exit to the project." : "Pick Working tree in the branch menu (toolbar), or compare against the working tree.",
             }}
           />
+        )}
+        {/* the panel's close (L2: it had a strip of its own above; master beside's close the same), after a
+            gap that takes the room left (right-click there: the panel's menu); it stays in sight when the row is too narrow */}
+        <span className="rae-preview__fill" />
+        {embed?.close ? (
+          <span className="rae-preview__end">
+            <ActionIconButton label={embed.close.label} icon={<IconClose />} size="2xs" onClick={embed.close.run} />
+          </span>
+        ) : (
+          !embed && panel && (
+            <span className="rae-preview__end">
+              <PanelEnd />
+            </span>
+          )
         )}
       </div>
       {proxyUrl && page.href && <PreviewCrumbs snapshot={snapshot} pathname={pathname} crumbs={crumbs} shown={shown ?? undefined} onOpen={pick} ctx={routeCtx} onHidden={setHidden} pageUrl={pageUrlOf(target, path)} />}

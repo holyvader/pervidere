@@ -157,6 +157,11 @@
 .rae-covtab__expand td { white-space: normal; background: var(--chakra-colors-bg-subtle); }
 .rae-covtab__expand-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 0; }
 .rae-covtab__foot { font-size: 12px; color: var(--chakra-colors-fg-muted); }
+/* T3: "+N more" opens a tooltip with the rest, one name a line in columns */
+.rae-covtab__more { color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 2px; cursor: default; }
+.rae-covtab__tiplist { display: block; columns: 2; column-gap: 16px; font-family: var(--chakra-fonts-mono); }
+.rae-covtab__tiplist > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rae-covtab__tipmore { column-span: all; margin-top: 4px; font-family: var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); }
 .rae-covtab__empty { flex: 1; outline: none; }
 .rae-covcallout { display: flex; flex-direction: column; gap: 6px; outline: none; }
 .rae-covcallout code { font-family: var(--chakra-fonts-mono); font-size: 12px; padding: 1px 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }

@@ -61,6 +61,7 @@ import "../canvas.css";
 import { CodeFind } from "../CodeFind.tsx";
 import "../picker/picker.css";
 import "../views/views.css";
+import { FolderLabel } from "./FolderLabel.tsx";
 import "./git.css";
 
 /*
@@ -802,18 +803,6 @@ function SideSash({ width, onWidth }: { width: number; onWidth: (w: number) => v
     el.addEventListener("pointerup", up);
   };
   return <div className="rae-allch__sash" role="separator" aria-orientation="vertical" aria-label="Resize the list" title="Drag to resize · double-click to reset" onPointerDown={onPointerDown} onDoubleClick={() => onWidth(SIDE_WIDTH)} />;
-}
-
-/** A folder's path cut in the middle: the last folder always shows, the start gives way. */
-function FolderLabel({ dir }: { dir: string }) {
-  if (!dir) return <span className="rae-allch__folder-tail">/</span>;
-  const cut = dir.lastIndexOf("/");
-  return (
-    <>
-      {cut > 0 && <span className="rae-allch__folder-head">{dir.slice(0, cut + 1)}</span>}
-      <span className="rae-allch__folder-tail">{dir.slice(cut + 1)}</span>
-    </>
-  );
 }
 
 /* ---------------------------------------------------------------- the left tree */

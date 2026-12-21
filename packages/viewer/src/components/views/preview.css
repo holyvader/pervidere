@@ -1,5 +1,8 @@
 /* Live preview (PreviewView.tsx): a bar over the app's page in a frame. The marks are drawn inside the page (scanner/src/preview/hook.ts). */
-.rae-preview__bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; min-width: 0; font-size: calc(12px * var(--rae-text-scale, 1)); }
+.rae-preview__bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; min-width: 0; overflow: hidden; font-size: calc(12px * var(--rae-text-scale, 1)); }
+/* L2: the room left on the row (its right-click is the panel's menu), then the panel's close, kept in sight over the tools when the row is narrow */
+.rae-preview__fill { flex: 1 1 0; min-width: 0; align-self: stretch; }
+.rae-preview__end { position: sticky; right: -12px; flex: none; display: flex; align-items: center; margin: -6px -12px -6px 0; padding: 6px 8px 6px 4px; background: var(--chakra-colors-panel-bg); box-shadow: -8px 0 8px -6px var(--chakra-colors-panel-bg); }
 /* one address field, as a browser's omnibox: the origin as a chip, then the path */
 .rae-preview__omni { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 120px; max-width: 560px; height: 26px; padding: 0 3px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg); }
 .rae-preview__omni:focus-within { border-color: var(--sel); }
@@ -8,7 +11,7 @@
 .rae-preview__target:focus { color: var(--fg); }
 .rae-preview__path { flex: 1; min-width: 40px; }
 .rae-preview__path:disabled { opacity: .5; }
-.rae-preview__sep { width: 1px; height: 18px; background: var(--chakra-colors-border); }
+.rae-preview__sep { flex: none; width: 1px; height: 18px; background: var(--chakra-colors-border); }
 .rae-preview__frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
 .rae-preview__empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--fg-muted); padding: 24px; text-align: center; }
 .rae-preview__empty p { margin: 0; }

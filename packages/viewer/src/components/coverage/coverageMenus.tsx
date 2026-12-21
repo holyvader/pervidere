@@ -363,3 +363,12 @@ export function treeRowCoverageOwn(site: { file: string; line: number } | undefi
 export const copyCoverageLineItem = (text: string) => item("cov-copy-line", "Copy coverage line", () => copyText(text, "the coverage line"), { icon: <IconCopy size={I} /> });
 
 export { pathCopySubmenu };
+
+/** The "Not measured in this run" line (T3): Copy list (the file names) · Copy paths. */
+export function notMeasuredMenu(paths: readonly string[]): MenuEntry[] {
+  const names = paths.map((p) => p.split("/").pop()!);
+  return [
+    item("copy-list", "Copy list", () => copyText(names.join("\n"), `${names.length} file names`), { icon: <IconCopy size={I} /> }),
+    item("copy-paths", "Copy paths", () => copyText(paths.join("\n"), `${paths.length} paths`)),
+  ];
+}

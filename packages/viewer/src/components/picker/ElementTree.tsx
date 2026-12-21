@@ -11,6 +11,7 @@ import { KIND_META, nodeIcon, plainFileIcon, renderingLabel } from "../../lib/ki
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { setDragGhost, TREE_DRAG_TYPE } from "../../lib/treeDrag.ts";
 import { useExplorerCoverage } from "../coverage/explorerCoverage.ts";
+import { needsReveal } from "../../lib/treeReveal.ts";
 import { coverageLine } from "../../lib/coverageLens.ts";
 import "./picker.css";
 
@@ -168,16 +169,20 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     // closed by hand while filtering: opened again down to it
     if (chain && closedNow && chain.some((k) => closedNow.has(k))) setClosed({ filter: filterKey, keys: new Set([...closedNow].filter((k) => !chain.includes(k))) });
   }
-  // asked for ("Select opened file"): to the middle, once; else just into sight
+  // asked for ("Select opened file"): to the middle, once; else just into sight. Only once per selection /
+  // reveal (G3): opening a folder changes the rows but must not scroll back to the selected row. `rows` is
+  // a dependency only so a row not drawn yet (a snapshot still loading) is scrolled to when it appears.
   const centred = useRef(revealNonce);
+  const scrolledFor = useRef<string>(undefined);
   useEffect(() => {
-    if (mode !== "browse" || !selectedId) return;
+    if (mode !== "browse" || !selectedId || !needsReveal(revealKey, scrolledFor.current)) return;
     const row = list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(selectedId)}"]`);
     if (!row) return;
+    scrolledFor.current = revealKey;
     const asked = revealNonce !== centred.current;
     centred.current = revealNonce;
     row.scrollIntoView({ block: asked ? "center" : "nearest" });
-  }, [mode, selectedId, rows, revealNonce]);
+  }, [mode, selectedId, rows, revealNonce, revealKey]);
 
   // opens / closes a row as it's shown now (a filter may hold it open without it being in `open`)
   const toggleOpen = (key: string, to?: boolean) => {

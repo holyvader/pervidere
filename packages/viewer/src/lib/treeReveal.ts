@@ -14,3 +14,11 @@ export function revealInTree() {
   if (st.treeView !== "project") st.setTreeView("project");
   useTreeReveal.setState((s) => ({ n: s.n + 1 }));
 }
+
+/**
+ * The tree scrolls to its selected row once per reveal key (selection + reveal nonce), never again just
+ * because its rows changed (a folder opened elsewhere in it: G3).
+ */
+export function needsReveal(key: string | undefined, done: string | undefined): boolean {
+  return !!key && key !== done;
+}

@@ -1,5 +1,8 @@
 /* SidebarTabs: Details · Claude, in the secondary sidebar's bar (PanelBar's label style). */
-.rae-sidetabs { display: inline-flex; align-items: stretch; height: calc(34px * var(--rae-text-scale, 1)); margin: -1px 0 -1px -14px; vertical-align: middle; }
+/* R3: no negative left margin. PanelBar's label box truncates (overflow: hidden), so pulling the tabs 14px
+   left past it clipped the first 2px of "Details"; the first tab starts at the label's own edge instead. */
+.rae-sidetabs { display: inline-flex; align-items: stretch; height: calc(34px * var(--rae-text-scale, 1)); margin: -1px 0; vertical-align: middle; }
+.rae-sidetabs__tab:first-child { padding-left: 2px; }
 .rae-sidetabs__tab {
   all: unset;
   position: relative;

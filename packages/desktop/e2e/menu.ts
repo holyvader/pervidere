@@ -239,7 +239,7 @@ try {
   // ── the app on the sidecar ───────────────────────────────────────────────────────────────────
   const app = await launch(sidecar);
   const page = await app.firstWindow();
-  page.on("pageerror", (e) => fail(`page error: ${e.message}`));
+  page.on("pageerror", (e) => fail(`page error: ${e.message}${process.env.RAE_E2E_STACK ? "\n" + e.stack : ""}`));
   await until("the window reaches the sidecar", async () => page.url().startsWith(sidecar), 20000);
   await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
 
@@ -356,6 +356,13 @@ try {
   await page.keyboard.press("Enter");
   await page.locator(".rae-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("a file should open in Code"));
   await until("Code is checked in View", async () => (await item(app, ["View", "Code"]))?.checked, 3000);
+  // the radio mark follows a pick in both directions (test-report bug 1: back to Code kept the old mark)
+  await click(app, ["View", "Call Tree"]);
+  await until("Call Tree is checked after View → Call Tree", async () => (await item(app, ["View", "Call Tree"]))?.checked && !(await item(app, ["View", "Code"]))?.checked, 5000);
+  await click(app, ["View", "Code"]);
+  if (await until("Code is checked again after View → Code", async () => (await item(app, ["View", "Code"]))?.checked && !(await item(app, ["View", "Call Tree"]))?.checked, 5000))
+    ok("bug 1 View → Call Tree → Code moves the radio mark both ways");
+  await page.locator(".rae-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("Code should show the file again"));
   await until("File → Save is enabled in Code", async () => (await item(app, ["File", "Save"]))?.enabled, 5000);
   await focusEditor(page);
   await page.keyboard.press("End");

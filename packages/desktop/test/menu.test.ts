@@ -4,7 +4,7 @@ import type { SanitizedMenuState, TemplateItem } from "../menu.cjs";
 
 /* The desktop menu bar's pure module (spec F0–F6, owner feedback OF1 / OF2): no Electron needed. */
 
-const { buildTemplate, sanitizeState, acceleratorOf, isAppKey, diffTemplates, restoreChecked, shouldTalkTo, sidecarUrlFrom, walk, COMMAND_IDS, canonical, roleKeys } = menu;
+const { buildTemplate, sanitizeState, acceleratorOf, isAppKey, diffTemplates, restoreChecked, applyPatches, shouldTalkTo, sidecarUrlFrom, walk, COMMAND_IDS, canonical, roleKeys } = menu;
 const DARWIN = { platform: "darwin", isPackaged: true, appName: "React App Explorer" };
 const LINUX = { platform: "linux", isPackaged: true, appName: "React App Explorer" };
 const tops = (t: TemplateItem[]) => t.map((m) => m.label);
@@ -153,7 +153,28 @@ describe("F1 state and channel", () => {
     // what Electron did on click: the checkbox flipped, the radio mark moved
     const items: Record<string, { checked: boolean }> = { "panel.toggle": { checked: true }, "view.code": { checked: false }, "view.tree": { checked: true } };
     restoreChecked(t, (id) => items[id]);
-    expect(items).toEqual({ "panel.toggle": { checked: false }, "view.code": { checked: true }, "view.tree": { checked: false } });
+    // the radio is only set on (Electron's group then unchecks the rest), never off
+    expect(items).toEqual({ "panel.toggle": { checked: false }, "view.code": { checked: true }, "view.tree": { checked: true } });
+  });
+
+  test("a radio mark moves by setting the new one on, never by turning the old one off", () => {
+    // Electron's radio group: setting one on unchecks the others; setting the marked one off moves the mark back to the first
+    const group = ["view.code", "view.tree", "view.calls"];
+    const live: Record<string, { type: string; enabled: boolean; checked: boolean; label: string }> = {};
+    for (const id of group) live[id] = { type: "radio", enabled: true, checked: id === "view.tree", label: id };
+    const setChecked = (id: string, v: boolean) => {
+      if (v) for (const o of group) live[o]!.checked = o === id;
+      else if (live[id]!.checked) { live[id]!.checked = false; live[group[0]!]!.checked = true; }
+    };
+    const getItem = (id: string) => {
+      const it = live[id]!;
+      return { get type() { return it.type; }, get enabled() { return it.enabled; }, set enabled(v) { it.enabled = v; }, get checked() { return it.checked; }, set checked(v) { setChecked(id, v); }, get label() { return it.label; }, set label(v) { it.label = v; } };
+    };
+    applyPatches([{ id: "view.code", checked: true }, { id: "view.tree", checked: false }], getItem);
+    expect(group.map((id) => live[id]!.checked)).toEqual([true, false, false]);
+    applyPatches([{ id: "view.calls", checked: true }, { id: "view.code", checked: false }, { id: "view.calls", enabled: false, label: "Calls" }], getItem);
+    expect(group.map((id) => live[id]!.checked)).toEqual([false, false, true]);
+    expect(live["view.calls"]).toMatchObject({ enabled: false, label: "Calls" });
   });
 
   test("labels, enabled and marks come from the state; a type stays the skeleton's", () => {

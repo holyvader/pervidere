@@ -63,3 +63,5 @@ export function shouldTalkTo(url: unknown, ownOrigin: unknown): boolean;
 export function sidecarUrlFrom(value: unknown, isPackaged: boolean): string | null;
 export function walk(items: TemplateItem[]): Generator<TemplateItem>;
 export function menuLoopAction(event: string, info?: { isMainFrame?: boolean; talks?: boolean; live?: boolean }): "drop" | "pump" | "none";
+export function retryDelay(misses: number): number;
+export function followMenu(io: { ask: (version: number) => Promise<unknown>; alive: () => boolean; apply: (state: SanitizedMenuState) => void; sleep: (ms: number) => Promise<unknown> }): Promise<void>;

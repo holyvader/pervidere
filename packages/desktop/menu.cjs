@@ -575,4 +575,39 @@ function menuLoopAction(event, { isMainFrame = true, talks = false, live = false
   }
 }
 
-module.exports = { MAX_STATE, LABEL_MAX, LISTS, ISSUES_URL, COMMAND_IDS, buildTemplate, sanitizeState, acceleratorOf, parseAccelerator, canonical, roleKeys, isAppKey, diffTemplates, restoreChecked, shouldTalkTo, sidecarUrlFrom, walk, menuLoopAction };
+/** The wait before asking again after the page had no answer: 250 ms for the first 10 s, then 2 s. */
+const retryDelay = (misses) => (misses <= 40 ? 250 : 2000);
+
+/**
+ * Follows the page's state for as long as `alive()` (same loop generation, still the sidecar's page):
+ * `ask(version)` long-polls the page, a sanitised answer goes to `apply`. No answer (the page hasn't
+ * defined `__raeMenu` yet: a slow start, a hidden or throttled window) or a rejected ask is asked again,
+ * backing off (`retryDelay`) — never given up while alive.
+ * @param {{ ask: (version: number) => Promise<unknown>, alive: () => boolean, apply: (state: object) => void, sleep: (ms: number) => Promise<unknown> }} io
+ */
+async function followMenu({ ask, alive, apply, sleep }) {
+  let version = -1;
+  for (let misses = 0; alive(); ) {
+    let raw;
+    try {
+      raw = await ask(version);
+    } catch {
+      raw = null;
+    }
+    if (!alive()) return;
+    if (raw == null) {
+      await sleep(retryDelay(++misses));
+      continue;
+    }
+    misses = 0;
+    const state = sanitizeState(raw);
+    if (state) {
+      version = state.version;
+      apply(state);
+    }
+    // a page that changes all the time can't flood the menu
+    await sleep(100);
+  }
+}
+
+module.exports = { MAX_STATE, LABEL_MAX, LISTS, ISSUES_URL, COMMAND_IDS, buildTemplate, sanitizeState, acceleratorOf, parseAccelerator, canonical, roleKeys, isAppKey, diffTemplates, restoreChecked, shouldTalkTo, sidecarUrlFrom, walk, menuLoopAction, retryDelay, followMenu };

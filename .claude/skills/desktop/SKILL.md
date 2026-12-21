@@ -56,7 +56,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   function and rule (mostly the palette's own command: enabled exactly when `listCommands()` lists it),
   publishes `window.__raeMenu = {next, run, calls}`. main long-polls `next(version)` and sends clicks as
   `run(id)` — one fixed `executeJavaScript` expression with JSON data, only on the sidecar's own http page
-  (`shouldTalkTo`); the page gets nothing from Electron (no preload, no IPC). State is untrusted: ≤ 64 KB,
+  (`shouldTalkTo`); the page gets nothing from Electron (no preload, no IPC). The loop (`followMenu`) never gives up while it's the same generation on the sidecar's page (no answer: 250 ms, then 2 s); `menuLoopAction` drops the state only on a committed navigation (`did-navigate`) and restarts a dead loop on `did-stop-loading` / a main-frame `did-fail-load` (a navigation that never commits: beforeunload "Stay", a refused link, a 204). State is untrusted: ≤ 64 KB,
   known ids, booleans, labels ≤ 80 chars, capped lists, convertible keys. Marks / enabled / labels are patched
   in place; items, order or accelerators changing rebuild. **Keys stay the page's**: shortcuts are shown,
   and `before-input-event` calls `setIgnoreMenuShortcuts(isAppKey(...))` so an app command's key reaches the

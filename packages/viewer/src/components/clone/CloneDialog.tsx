@@ -42,7 +42,8 @@ function CloneDialogBody() {
   const listRef = useRef<HTMLDivElement>(null);
 
   const repos = useMemo(() => visibleRepos(listing?.repos ?? [], host, query), [listing, host, query]);
-  const hosts = listing?.hosts ?? [];
+  // signed-in hosts first (GitHub's, then GitLab's), the ones that need a sign-in after them
+  const hosts = useMemo(() => [...(listing?.hosts ?? [])].sort((a, b) => Number(a.state !== "ok") - Number(b.state !== "ok")), [listing]);
   const running = job?.state === "running";
   const state = useClone.getState();
   const target = cloneSource({ ...state, source, url, selected, protocol, listing });
@@ -216,7 +217,7 @@ function CloneDialogBody() {
               <div className="rae-clone__notes">
                 {notes.map((n) => (
                   <div key={n.key} className="rae-clone__note" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, () => hostMenuEntries(hosts.find((h) => h.host === n.key), host, hostActions(n.key)), n.key)}>
-                    {n.text}
+                    {n.text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i} className="rae-clone__cmd">{part}</code> : part))}
                   </div>
                 ))}
               </div>

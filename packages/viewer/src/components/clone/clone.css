@@ -11,6 +11,7 @@
 .rae-clone__count { color: var(--chakra-colors-fg-subtle); font-weight: 500; }
 .rae-clone__notes { display: flex; flex-direction: column; gap: 2px; }
 .rae-clone__note { font-size: calc(11.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); outline: none; border-radius: 3px; }
+.rae-clone__cmd { font-family: var(--chakra-fonts-mono); font-size: 0.95em; padding: 0 3px; border-radius: 3px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); user-select: all; }
 .rae-clone__note:focus-visible { box-shadow: 0 0 0 2px var(--chakra-colors-selection-solid); }
 
 .rae-clone__list { height: min(300px, 40vh); overflow-y: auto; border: 1px solid var(--chakra-colors-border); border-radius: 6px; padding: 3px; }

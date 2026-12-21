@@ -96,6 +96,10 @@ export interface ThemeColors {
   graphLane6?: string;
   graphLane7?: string;
   graphLane8?: string;
+  /** Optional too: git blame's annotations in the Code view (GT2), by age: the newest commits of a file, the middle, the oldest (between them, mixed). */
+  blameAgeNew?: string;
+  blameAgeMid?: string;
+  blameAgeOld?: string;
   /**
    * Tests & coverage (the Tests workspace, the test bar, the gutter's run markers, the status item):
    * optional too; unset, tests keep the diff and quiet-text colours they always had (`testDefaults`).
@@ -160,6 +164,16 @@ export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
 /** The optional seeds for the Git panel's graph lanes, in lane order. */
 export const GRAPH_LANE_KEYS = ["graphLane1", "graphLane2", "graphLane3", "graphLane4", "graphLane5", "graphLane6", "graphLane7", "graphLane8"] as const satisfies readonly (keyof ThemeColors)[];
 
+/** The optional seeds of git blame's annotation colours by age (Git log group). */
+export const BLAME_AGE_KEYS = ["blameAgeNew", "blameAgeMid", "blameAgeOld"] as const satisfies readonly (keyof ThemeColors)[];
+export type BlameAgeKey = (typeof BLAME_AGE_KEYS)[number];
+
+/** Git blame's default age colours (theme.ts `blame.*`): amber for the newest, fading to the background's grey. */
+export const BLAME_AGES: Record<ThemeMode, Record<BlameAgeKey, string>> = {
+  light: { blameAgeNew: "#b86e00", blameAgeMid: "#9c916c", blameAgeOld: "#c4c0b6" },
+  dark: { blameAgeNew: "#f0b341", blameAgeMid: "#a39672", blameAgeOld: "#55575d" },
+};
+
 /** The optional seeds for tests (stage 2 adds coverage's here). */
 export const TEST_COLOR_KEYS = ["testPassed", "testFailed", "testSkipped", "testRunning"] as const satisfies readonly (keyof ThemeColors)[];
 export type TestColorKey = (typeof TEST_COLOR_KEYS)[number];
@@ -181,7 +195,7 @@ export const PROJECT_COLOR_KEYS = ["projectJira", "projectLinear", "projectClaud
 export type ProjectColorKey = (typeof PROJECT_COLOR_KEYS)[number];
 
 /** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
@@ -215,6 +229,9 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "editorSelectionInactive", label: "Selection (editor not focused)", group: "Code" },
   { key: "diffBase", label: "Base branch (master)", group: "Changes" },
   ...GRAPH_LANE_KEYS.map((key, i) => ({ key, label: `Lane ${i + 1}`, group: "Git log" as const })),
+  { key: "blameAgeNew", label: "Blame: newest", group: "Git log" },
+  { key: "blameAgeMid", label: "Blame: middle", group: "Git log" },
+  { key: "blameAgeOld", label: "Blame: oldest", group: "Git log" },
   { key: "issueLink", label: "Link badges", group: "Issue trackers" },
   { key: "issueHeader", label: "Ticket header", group: "Issue trackers" },
   { key: "issueStatus", label: "Status badge", group: "Issue trackers" },
@@ -379,6 +396,10 @@ export function issueTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     const seed = c[k];
     if (seed) out[`graph.${i + 1}`] = ensureContrast(seed, c.background, 3, c.text);
   });
+  // git blame's ages: the newest is a mark (3 : 1 on the background), the older ones fade on purpose
+  if (c.blameAgeNew) out["blame.new"] = ensureContrast(c.blameAgeNew, c.background, 3, c.text);
+  if (c.blameAgeMid) out["blame.mid"] = c.blameAgeMid;
+  if (c.blameAgeOld) out["blame.old"] = c.blameAgeOld;
   return out;
 }
 
@@ -574,7 +595,7 @@ export function projectTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme) };
+  return { ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme) };
 }
 
 export interface AppTheme {

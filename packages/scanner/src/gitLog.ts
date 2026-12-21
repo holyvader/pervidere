@@ -12,7 +12,7 @@ import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, rep
  * `readOnlyGit`, as arrays (no shell), with user values only (a) inside one `--key=value` argument,
  * (b) after `--end-of-options` as validated revisions, (c) after `--` as a contained, literal path
  * (GIT_LITERAL_PATHSPECS=1). Everything a request sends is validated before any process starts.
- * Both servers route GET /api/git/{refs,log,commit,resolve,locate,branch-flow,commit-requests,ancestor,synced} through `gitLogRequest`.
+ * Both servers route GET /api/git/{refs,log,commit,resolve,locate,branch-flow,commit-requests,ancestor,synced,blame,blame-origin} through `gitLogRequest`.
  */
 
 type Answer = { status: number; body: unknown };
@@ -715,7 +715,7 @@ const bad = (error: string): Answer => ({ status: 400, body: { error } });
 const answer = (r: unknown): Answer => (r && typeof r === "object" && "status" in r && (r as { status: number }).status === 400 ? bad((r as unknown as { error: string }).error) : { status: 200, body: r });
 
 /** The read routes this module answers (paths under /api/git). */
-export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced", "/mrs", "/mr"]);
+export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced", "/mrs", "/mr", "/blame", "/blame-origin"]);
 
 /**
  * GET /api/git/<sub> of the Git panel, for both servers (one function: they can't drift). Null when
@@ -751,6 +751,19 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
     const n = Number(sp.get("number"));
     if (!Number.isInteger(n) || n <= 0) return bad("Invalid request number");
     return answer(await gitHostRequest(path, n));
+  }
+  // Git blame in the Code view (GT2, gitBlame.ts)
+  if (sub === "/blame") {
+    const file = sp.get("file") ?? "";
+    if (!file || file.length > 4096 || hasControlChar(file) || isAbsolute(file) || /^[A-Za-z]:[\\/]/.test(file)) return bad("Outside the repository");
+    const { gitBlame } = await import("./gitBlame.ts");
+    return answer(await gitBlame(path, file));
+  }
+  if (sub === "/blame-origin") {
+    const sha = sp.get("sha") ?? "";
+    if (!SHA.test(sha)) return bad("Not a commit sha");
+    const { gitBlameOrigin } = await import("./gitBlame.ts");
+    return answer(await gitBlameOrigin(path, sha));
   }
   if (sub === "/ancestor") {
     const older = sp.get("older") ?? "";

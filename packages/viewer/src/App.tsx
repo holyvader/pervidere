@@ -85,6 +85,8 @@ import { onMenuKey } from "./lib/menuKey.ts";
 import { ElementMenuHost } from "./components/menus/ElementMenuHost.tsx";
 import { EditPropsHost } from "./components/debug/EditPropsHost.tsx";
 import { MenuHost } from "./components/menus/MenuHost.tsx";
+// Git blame's commit popover and its Commit changes dialog (GT2)
+import { BlameHost } from "./components/blame/BlamePopover.tsx";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./components/errors/recovery.ts";
 
@@ -551,6 +553,7 @@ export function App() {
       <BaseCompareHost />
       <MenuHost />
       <DropZones />
+      <BlameHost />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />
       {/* ⌘P / ⌘T / ⌘⇧O / ⌃G in every view, and the title bar's command center */}

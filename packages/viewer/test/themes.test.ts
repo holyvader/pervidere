@@ -292,7 +292,7 @@ describe("issue tracker colours (Jira, Linear and other plugin views)", () => {
 
   test("Git log lane colours (Bart's rule: every colour is a theme key): 8 optional Lane fields, defaults, kept readable", () => {
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Git log").map((f) => f.label);
-    expect(fields).toEqual(["Lane 1", "Lane 2", "Lane 3", "Lane 4", "Lane 5", "Lane 6", "Lane 7", "Lane 8"]);
+    expect(fields).toEqual(["Lane 1", "Lane 2", "Lane 3", "Lane 4", "Lane 5", "Lane 6", "Lane 7", "Lane 8", "Blame: newest", "Blame: middle", "Blame: oldest"]);
     const base = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!, "Lanes");
     expect(themes.optionalDefaults(base).graphLane1).toBe(themes.GRAPH_LANES.dark[0]);
     expect(themes.issueTokens(base)["graph.1"]).toBeUndefined();
@@ -304,6 +304,19 @@ describe("issue tracker colours (Jira, Linear and other plugin views)", () => {
     expect(vars["--chakra-colors-graph-3"]).toBe(themes.ensureContrast("#ff00ff", base.colors.background, 3, base.colors.text));
     const r = themes.parseThemeFile(themes.themeFile({ ...base, colors: { ...base.colors, graphLane8: "#123456" } }));
     expect("theme" in r && r.theme.colors.graphLane8).toBe("#123456");
+  });
+
+  test("git blame's age colours (GT2): 3 optional seeds in Git log, defaults per mode, the newest kept a 3 : 1 mark", () => {
+    const base = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "graphite")!, "Blame");
+    expect(themes.optionalDefaults(base).blameAgeNew).toBe(themes.BLAME_AGES.dark.blameAgeNew);
+    expect(themes.issueTokens(base)["blame.new"]).toBeUndefined();
+    const tokens = themes.issueTokens({ ...base, colors: { ...base.colors, blameAgeNew: "#202020", blameAgeOld: "#333333" } });
+    expect(color.contrast(tokens["blame.new"]!, base.colors.background)).toBeGreaterThanOrEqual(3);
+    expect(tokens["blame.old"]).toBe("#333333");
+    const vars = themes.themeVariables({ ...base, colors: { ...base.colors, blameAgeMid: "#ff00ff" } });
+    expect(vars["--chakra-colors-blame-mid"]).toBe("#ff00ff");
+    // the defaults: the newest reads as a mark on both built-in backgrounds
+    for (const t of themes.BUILT_IN_THEMES.filter((x) => x.id === "graphite" || x.id === "paper")) expect(color.contrast(themes.BLAME_AGES[t.mode].blameAgeNew, t.colors.background)).toBeGreaterThanOrEqual(3);
   });
 
   test("defaults for the editor's swatches follow the mode; bad issue colours in a file are dropped", () => {
@@ -556,7 +569,7 @@ describe("test colours (Tests & coverage)", () => {
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
     expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");

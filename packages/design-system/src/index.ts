@@ -41,6 +41,8 @@ export {
   issueDefaults,
   OPTIONAL_COLOR_KEYS,
   GRAPH_LANE_KEYS,
+  BLAME_AGE_KEYS,
+  BLAME_AGES,
   type OptionalColorKey,
   optionalDefaults,
   issueTokens,

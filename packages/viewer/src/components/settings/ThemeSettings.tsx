@@ -242,7 +242,7 @@ function PreviewSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent)
 /** What each optional group is for, under its title in the editor. */
 const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
-  "Git log": "The Git panel's commit-graph lanes. Unset colours keep the default look; any colour is kept readable on the background.",
+  "Git log": "The Git panel's commit-graph lanes, and git blame's annotations in the Code view by age (newest, middle, oldest). Unset colours keep the default look; any colour is kept readable on the background.",
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
   Projects: "The Projects panel's badges: where a worktree came from (a Jira or Linear ticket, a Claude thread, a parallel step). Unset colours keep the default look.",
   "Live preview": "The Live preview address bar: the connection dot (connected, starting, can't connect) and the named addresses' tags. Unset colours keep the default look.",

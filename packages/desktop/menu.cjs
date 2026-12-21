@@ -195,6 +195,8 @@ const SKELETON = [
       c("git.allChanges", "Show All Changes"),
       c("git.compare", "Compare with Branch or Pull Request…"),
       c("git.goTo", "Go to Commit…"),
+      SEP,
+      c("git.blame", "Annotate with Git Blame"),
     ],
   },
   {

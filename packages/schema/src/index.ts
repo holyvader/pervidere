@@ -1028,6 +1028,70 @@ export interface GitRequestList {
   fallback?: string;
 }
 
+// ---- the Git workspace's Merge requests pane (GT3: GET /api/git/mrs, /api/git/mr) ----------------
+
+/** A check's (or the whole CI's) state, as both hosts' words map onto it. */
+export type HostCiState = "passed" | "failed" | "running" | "pending" | "canceled" | "skipped";
+
+/** An open pull / merge request as the pane lists it: the list's fields plus who reviews, CI, comments. */
+export interface HostRequestRow extends GitRequest {
+  /** Who is asked to review (logins / usernames; teams as `team:<slug>`). */
+  reviewers?: string[];
+  /** The head commit's CI, when the list carries it (gh: statusCheckRollup; GitLab's list doesn't). */
+  ci?: HostCiState;
+  /** Comments (gh: the conversation's; GitLab: user notes). */
+  comments?: number;
+  createdAt?: string;
+}
+
+/** GET /api/git/mrs?path=…: the open requests of the repository's origin, through gh / glab. */
+export interface HostRequestRows {
+  requests: HostRequestRow[];
+  provider?: "github" | "gitlab";
+  source?: "gh" | "glab";
+  host?: string;
+  /** The logged-in user (Mine / Review requested are filtered against it). */
+  me?: string;
+  /** The list couldn't be read (the CLI failed): why. */
+  error?: string;
+  /** No CLI can be asked (missing, not logged in, no remote, provider None): why, and what to run. */
+  unavailable?: string;
+  /** The fake CLIs answered (RAE_FAKE_HOST=1). */
+  fake?: true;
+}
+
+export interface HostRequestFile {
+  path: string;
+  /** A rename's old path. */
+  from?: string;
+  status: "added" | "modified" | "deleted" | "renamed";
+  additions?: number;
+  deletions?: number;
+}
+export interface HostRequestCheck {
+  name: string;
+  state: HostCiState;
+  url?: string;
+}
+export interface HostRequestComment {
+  author?: string;
+  body: string;
+  createdAt?: string;
+  url?: string;
+}
+
+/** GET /api/git/mr?path=…&number=N: one request's description, changed files, CI and comments. */
+export interface HostRequestDetail {
+  request?: HostRequestRow & { body?: string; additions?: number; deletions?: number; mergedAt?: string };
+  files: HostRequestFile[];
+  /** More files than were read (the host's page). */
+  filesMore?: boolean;
+  checks: HostRequestCheck[];
+  comments: HostRequestComment[];
+  error?: string;
+  source?: "gh" | "glab";
+}
+
 // ---- the Git panel: history, refs, commits (/api/git/log, /refs, /commit, /resolve, /locate…) -----
 
 /** A ref label on a commit. `head`: the checked-out branch (name), or a detached HEAD (name "HEAD"). */

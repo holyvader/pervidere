@@ -715,7 +715,7 @@ const bad = (error: string): Answer => ({ status: 400, body: { error } });
 const answer = (r: unknown): Answer => (r && typeof r === "object" && "status" in r && (r as { status: number }).status === 400 ? bad((r as unknown as { error: string }).error) : { status: 200, body: r });
 
 /** The read routes this module answers (paths under /api/git). */
-export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced"]);
+export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced", "/mrs", "/mr"]);
 
 /**
  * GET /api/git/<sub> of the Git panel, for both servers (one function: they can't drift). Null when
@@ -743,6 +743,14 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
     const { gitCommitRequests } = await import("./gitApi.ts");
     // under the read-only guard as every read route (spec F1, code review N2)
     return answer(await readOnlyGit("the commit's requests", () => gitCommitRequests(path, sha)));
+  }
+  // the Git workspace's Merge requests pane (GT3): through gh / glab, read only (loaded on use, as above)
+  if (sub === "/mrs" || sub === "/mr") {
+    const { gitHostRequests, gitHostRequest } = await import("./gitMrs.ts");
+    if (sub === "/mrs") return answer(await gitHostRequests(path));
+    const n = Number(sp.get("number"));
+    if (!Number.isInteger(n) || n <= 0) return bad("Invalid request number");
+    return answer(await gitHostRequest(path, n));
   }
   if (sub === "/ancestor") {
     const older = sp.get("older") ?? "";

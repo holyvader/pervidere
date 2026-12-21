@@ -125,7 +125,7 @@ describe("both servers answer the Git panel's routes alike", () => {
     }
   }, TEST_MS);
   test("A17 the reads refuse cross-site requests and foreign origins on both servers", async () => {
-    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow", "commit-requests", "switch-check", "branch-at", "switch", "provider", "tools"]) {
+    for (const sub of ["log", "refs", "commit", "resolve", "locate", "branch-flow", "commit-requests", "switch-check", "branch-at", "switch", "init", "provider", "tools"]) {
       for (const h of [{ "Sec-Fetch-Site": "cross-site" }, { Origin: "https://evil.example" }] as Record<string, string>[]) {
         const [d, v] = await both(`/api/git/${sub}?${P}&sha=${S.D}&q=main&ref=HEAD`, { headers: h });
         expect([sub, d.status, v.status]).toEqual([sub, 403, 403]);
@@ -155,7 +155,7 @@ describe("both servers answer the Git panel's routes alike", () => {
       [`/api/git/switch-check?${P}`, undefined, 400],
       ["/api/git/switch-check", json("{}"), 405],
     ];
-    for (const sub of ["branch-at", "switch"]) {
+    for (const sub of ["branch-at", "switch", "init"]) {
       cases.push(
         [`/api/git/${sub}`, undefined, 405],
         [`/api/git/${sub}`, json(JSON.stringify({ path: fx.root }), "text/plain"), 415],

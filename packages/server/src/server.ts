@@ -480,7 +480,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (req.method === "POST") log(`git ${path}: ${r.status}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }
-  // the Git panel's writes (scanner/src/gitWrite.ts: switch-check, branch-at, switch; F11): the router both servers share
+  // the Git panel's writes (scanner/src/gitWrite.ts: switch-check, branch-at, switch; F11) and init (the menu bar's Git → Initialize, OF2): the router both servers share
   if (path.startsWith("/api/git/") && GIT_WRITE_ROUTES.has(path.slice("/api/git".length))) {
     let body: unknown;
     if (req.method === "POST") {

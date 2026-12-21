@@ -315,3 +315,31 @@ export function curlTemplate(e: Endpoint): string {
   const body = ["POST", "PUT", "PATCH"].includes(e.method) ? ` -H "Content-Type: application/json" -d '{}'` : "";
   return `curl -X ${e.method} "${full}"${body}`;
 }
+
+/** One route's line in "Requests per route": its URL and counts. */
+export interface RouteRequestRow {
+  route: string;
+  url: string;
+  requests: number;
+  load: number;
+  event: number;
+  server: number;
+  client: number;
+}
+export type RequestSort = "url" | "requests" | "load" | "event" | "server" | "client";
+
+/** Every route's counts, filtered by a text in its URL or an endpoint's (`"/trips"`, `"POST"`), sorted (by URL, or by a count, most first). */
+export function routeRequestRows(s: Snapshot, all: Map<string, RouteEndpoints>, query = "", by: RequestSort = "requests", descending = by !== "url"): RouteRequestRow[] {
+  const q = query.trim().toLowerCase();
+  const rows: RouteRequestRow[] = [];
+  for (const [route, r] of all) {
+    const url = s.nodes[route]?.route?.url ?? route;
+    if (q && !url.toLowerCase().includes(q) && !r.endpoints.some((e) => `${e.method} ${e.url}`.toLowerCase().includes(q))) continue;
+    rows.push({ route, url, requests: r.endpoints.length, load: r.load, event: r.event, server: r.server, client: r.client });
+  }
+  const sign = descending ? -1 : 1;
+  return rows.sort((a, b) => (by === "url" ? a.url.localeCompare(b.url) : a[by] - b[by]) * sign || a.url.localeCompare(b.url));
+}
+
+/** A method chip's colour (theme keys httpRead / httpWrite / httpDelete). */
+export const methodTone = (method: string): "read" | "write" | "delete" => (method === "DELETE" ? "delete" : /^(GET|HEAD|OPTIONS|QUERY)$/.test(method) ? "read" : "write");

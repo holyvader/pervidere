@@ -9,6 +9,9 @@ import { NodeChip } from "./Relations.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { copyText, elementMenu, I } from "../menus/elementMenu.tsx";
 import { IconCopy } from "@rae/design-system/icons";
+import { routeEndpoints, summaryLine } from "../../graph/routeEndpoints.ts";
+import { showEndpoints } from "../../lib/showEndpoints.ts";
+import { routeRequestsEntries } from "../views/endpointsMenu.tsx";
 
 /* The details panel's Next.js sections: a route (URL, params, methods, files), a "use cache" scope, a middleware. */
 
@@ -89,6 +92,7 @@ export function RouteInfoView({ node }: { node: GraphNode }) {
           </Wrap>
         </Box>
       )}
+      <RouteRequests node={node} />
       <Box>
         <Eyebrow>Files</Eyebrow>
         <Wrap gap="1.5" mt="1.5">
@@ -98,6 +102,30 @@ export function RouteInfoView({ node }: { node: GraphNode }) {
         </Wrap>
       </Box>
     </Stack>
+  );
+}
+
+/** A page or API route's backend requests (CT1): the headline, a click shows them (its Call tree's Endpoints section). */
+function RouteRequests({ node }: { node: GraphNode }) {
+  const snapshot = useExplorer((s) => s.snapshot);
+  const index = useExplorer((s) => s.index);
+  const r = node.route!;
+  const data = useMemo(() => (snapshot && index && (r.kind === "page" || r.kind === "api") && (r.files.page ?? r.files.route) ? routeEndpoints(snapshot, index, node.id) : undefined), [snapshot, index, node.id, r]);
+  if (!data || !snapshot) return null;
+  return (
+    <Box>
+      <Eyebrow>Backend requests</Eyebrow>
+      <button
+        type="button"
+        className="rae-route-reqs"
+        data-menu=""
+        title="Show its endpoints: method, URL, where and when each runs, the call paths"
+        onClick={() => showEndpoints(node.id)}
+        onContextMenu={(e) => openMenu(e, () => routeRequestsEntries(snapshot, data, () => showEndpoints(node.id)), "Backend requests")}
+      >
+        {summaryLine(data)}
+      </button>
+    </Box>
   );
 }
 

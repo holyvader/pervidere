@@ -5,7 +5,10 @@ import { join, resolve } from "node:path";
 import type { Snapshot } from "@rae/schema";
 import { scan } from "../../scanner/src/scan.ts";
 import { buildIndex } from "../src/graph/relations.ts";
-import { allRouteEndpoints, curlTemplate, endpointKey, pathText, routeEndpoints, routesCalling, summaryLine, summaryMarkdown, templateOf } from "../src/graph/routeEndpoints.ts";
+import type { MenuEntry } from "@rae/design-system";
+import { endpointEntries, endpointPaths, headlineEntries, routeRequestsEntries, stepOwnEntries } from "../src/components/views/endpointsMenu.tsx";
+import { requestsAreaEntries, requestsMarkdown } from "../src/components/explorer/routesRequestsMenu.tsx";
+import { allRouteEndpoints, methodTone, routeRequestRows, curlTemplate, endpointKey, pathText, routeEndpoints, routesCalling, summaryLine, summaryMarkdown, templateOf } from "../src/graph/routeEndpoints.ts";
 
 /**
  * Endpoints per route (CT1): packages/fixtures/endpoints-app's /trips/[id] reaches six endpoints through
@@ -77,5 +80,57 @@ describe("paths, other routes, helpers", () => {
     const md = summaryMarkdown(s, r);
     expect(md.split("\n").slice(0, 4)).toEqual(["**/trips/[id]**: 6 backend requests (4 on load, 2 on actions) · 3 server, 4 client", "", "| Method | URL | Call sites | Runs on | When |", "| --- | --- | --- | --- | --- |"]);
     expect(md).toContain("| GET | `/trips/{id}` | 2 | server + client | on load |");
+  });
+});
+
+const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : String(e.label)));
+const sub = (es: MenuEntry[], value: string) => {
+  const e = es.find((x) => "value" in x && x.value === value);
+  return e?.type === "submenu" ? e.entries : [];
+};
+
+describe("the menus", () => {
+  const noop = { showSites: () => {}, openSite: () => {}, findUsages: () => {} };
+  test("an endpoint row: navigate · Find usages · Copy ▸ · Ask Claude", () => {
+    const r = routeEndpoints(s, buildIndex(s), "route:/trips/[id]");
+    const ep = r.endpoints.find((e) => e.key === "GET /trips/{}")!;
+    const calls: string[] = [];
+    const es = endpointEntries(s, r, ep, { showSites: () => calls.push("sites"), openSite: () => calls.push("open"), findUsages: () => calls.push("usages") });
+    expect(labels(es)).toEqual(["Show call sites (2)", "Open the call", "|", "Find usages of this endpoint across routes", "|", "Copy", "|", "Ask Claude about this endpoint"]);
+    expect(labels(sub(es, "copy"))).toEqual(["URL", "Method and URL", "As curl template", "Call paths"]);
+    for (const e of es) if (e.type === "item" && ["sites", "open", "usages"].includes(e.value)) e.onSelect?.();
+    expect(calls).toEqual(["sites", "open", "usages"]);
+    expect(endpointPaths(s, ep).split("\n")).toHaveLength(2);
+    void noop;
+  });
+
+  test("a path step, the headline, the details' line, Requests per route", () => {
+    const r = routeEndpoints(s, buildIndex(s), "route:/trips/[id]");
+    const ep = r.endpoints[0]!;
+    const path = ep.sites[0]!.paths[0]!;
+    const step = path.at(-1)!;
+    const es = stepOwnEntries(s, step, path, ep, () => {});
+    expect(labels(es)).toEqual(["Open at this call", "Copy path"]);
+    expect(labels(sub(es, "copy-step"))).toEqual(["Call path", "hooks/useSession.ts:6", "useSession()"]);
+    expect(labels(stepOwnEntries(s, path[0]!, path, ep, () => {}))).toEqual(["Open", "Copy path"]);
+    expect(labels(headlineEntries(s, r, { expandAll: () => {}, collapseAll: () => {}, showRoute: () => {} }))).toEqual([
+      "Show the route's details",
+      "|",
+      "Show all call sites",
+      "Collapse all",
+      "|",
+      "Copy summary as text",
+      "Copy summary as Markdown table",
+      "|",
+      "Ask Claude about these requests",
+    ]);
+    expect(labels(routeRequestsEntries(s, r, () => {}))).toEqual(["Show endpoints (6)", "|", "Copy summary as text", "Copy summary as Markdown table", "|", "Ask Claude about these requests"]);
+    const rows = routeRequestRows(s, allRouteEndpoints(s, buildIndex(s)));
+    expect(rows.map((x) => `${x.url} ${x.requests}`)).toEqual(["/trips/[id] 6", "/ 2", "/api/session 1"]);
+    expect(routeRequestRows(s, allRouteEndpoints(s, buildIndex(s)), "post").map((x) => x.url)).toEqual(["/trips/[id]"]);
+    expect(routeRequestRows(s, allRouteEndpoints(s, buildIndex(s)), "", "url").map((x) => x.url)).toEqual(["/", "/api/session", "/trips/[id]"]);
+    expect(labels(requestsAreaEntries(rows, () => {}, "requests"))).toEqual(["Sort by", "|", "Copy as Markdown table"]);
+    expect(requestsMarkdown(rows).split("\n")[2]).toBe("| /trips/[id] | 6 | 4 | 2 | 3 | 4 |");
+    expect([methodTone("GET"), methodTone("POST"), methodTone("DELETE"), methodTone("QUERY"), methodTone("MUTATION")]).toEqual(["read", "write", "delete", "read", "write"]);
   });
 });

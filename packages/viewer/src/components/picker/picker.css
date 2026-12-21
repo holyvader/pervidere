@@ -168,3 +168,4 @@
 .rae-tree__row[data-placeholder] { cursor: default; }
 .rae-tree__row[data-placeholder] .rae-tree__icon { visibility: hidden; }
 .rae-tree__row[data-placeholder] .rae-tree__name { color: var(--chakra-colors-fg-muted); font-style: italic; }
+.rae-tree__req + .rae-tree__note { margin-left: 0; }

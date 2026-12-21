@@ -1,0 +1,14 @@
+/* The Routes section's "Requests per route" (RoutesRequests.tsx) */
+.rae-reqs { display: flex; flex-direction: column; min-height: 100%; padding: 4px 0 8px; font-size: calc(12px * var(--rae-text-scale, 1)); }
+.rae-reqs__filter { margin: 0 8px 4px; height: calc(24px * var(--rae-text-scale, 1)); padding: 0 8px; border-radius: 4px; border: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); font: inherit; }
+.rae-reqs__table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rae-reqs__table th { padding: 0; font-weight: 600; color: var(--chakra-colors-fg-muted); text-align: right; width: 34px; }
+.rae-reqs__table th:first-child { text-align: left; width: auto; padding-left: 10px; }
+.rae-reqs__table th button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 2px 4px; }
+.rae-reqs__table tbody tr { cursor: pointer; }
+.rae-reqs__table tbody tr:hover { background: var(--chakra-colors-bg-muted); }
+.rae-reqs__table tbody tr:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+.rae-reqs__table td { padding: 2px 4px; white-space: nowrap; }
+.rae-reqs__url { padding-left: 10px !important; overflow: hidden; text-overflow: ellipsis; font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg); }
+.rae-reqs__n { text-align: right; font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
+.rae-reqs__empty { padding: 8px 10px; color: var(--chakra-colors-fg-subtle); }

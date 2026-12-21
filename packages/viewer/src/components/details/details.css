@@ -17,3 +17,6 @@
 .rae-showin__btn[aria-current] { color: var(--chakra-colors-fg); font-weight: 600; }
 .rae-showin__btn:disabled { opacity: 0.4; cursor: default; }
 .rae-showin__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+/* a route's backend requests (CT1): its headline, a click shows the endpoints */
+.rae-route-reqs { display: block; margin-top: 6px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
+.rae-route-reqs:hover { color: var(--chakra-colors-fg-muted); }

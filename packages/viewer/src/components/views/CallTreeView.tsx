@@ -693,8 +693,9 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                       </span>
                     ))}
                     {cc?.own && (
-                      <span className="rae-cov-pct" title={cc.own.chip === "0×" ? "never entered" : `${cc.own.totals.statements.covered} of ${cc.own.totals.statements.total} statements`}>
-                        <CovGlyph state={cc.own.state} size={10} /> {cc.own.chip}
+                      <span className="rae-cov-pct rae-cov-pill" data-cov={cc.own.state} title={cc.own.chip === "0×" ? "never entered" : `${cc.own.totals.statements.covered} of ${cc.own.totals.statements.total} statements`}>
+                        <CovGlyph state={cc.own.state} size={11} />
+                        {cc.own.chip}
                       </span>
                     )}
                   </>,

@@ -173,7 +173,7 @@ button.rae-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-se
 /* each pane holds a whole Live preview (a .rae-view fills its box) */
 .rae-base-preview[data-side] > .rae-base-preview__pane { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; }
 .rae-base-preview__pane--base { display: flex; flex-direction: column; border-left: 2px solid var(--chakra-colors-diff-master-solid); }
-.rae-base-preview__pane--base .rae-rtree__tab { color: var(--chakra-colors-diff-master-fg); }
+.rae-base-preview__pane--base .rae-preview__branch { color: var(--chakra-colors-diff-master-fg); }
 .rae-base-preview__body { flex: 1; min-height: 0; position: relative; }
 .rae-base-preview__card { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; text-align: center; }
 .rae-base-preview__card p { display: inline-flex; align-items: center; gap: 8px; margin: 0; }

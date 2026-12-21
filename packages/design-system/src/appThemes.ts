@@ -59,6 +59,10 @@ export interface ThemeColors {
   parameter?: string;
   /** Module-level variables and constants, where declared and where used (from the type checker). */
   global?: string;
+  /** The editor's selected text, behind the code (optional; unset: the selection blue mixed into the code background). */
+  editorSelection?: string;
+  /** The selection while the editor doesn't have the focus. */
+  editorSelectionInactive?: string;
   /**
    * Issue trackers (the built-in Jira and Linear plugins, and any plugin view): optional, so themes
    * made before them, and the built-ins, keep the look they had (`ISSUE_DEFAULTS`).
@@ -145,6 +149,10 @@ export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "can
 export const CODE_COLOR_KEYS = ["function", "property", "number", "constant", "operator", "parameter", "global"] as const satisfies readonly (keyof ThemeColors)[];
 export type CodeColorKey = (typeof CODE_COLOR_KEYS)[number];
 
+/** The optional seeds of the editor's own surfaces: the selection, focused and not (Code group). */
+export const EDITOR_COLOR_KEYS = ["editorSelection", "editorSelectionInactive"] as const satisfies readonly (keyof ThemeColors)[];
+export type EditorColorKey = (typeof EDITOR_COLOR_KEYS)[number];
+
 /** The optional seeds for issue trackers (a theme without one keeps the default look). */
 export const ISSUE_COLOR_KEYS = ["issueLink", "issueHeader", "issueStatus", "issueDone", "issueActive", "issueUrgent", "issueTodo", "issueMention", "issueMentionYou"] as const satisfies readonly (keyof ThemeColors)[];
 export type IssueColorKey = (typeof ISSUE_COLOR_KEYS)[number];
@@ -173,7 +181,7 @@ export const PROJECT_COLOR_KEYS = ["projectJira", "projectLinear", "projectClaud
 export type ProjectColorKey = (typeof PROJECT_COLOR_KEYS)[number];
 
 /** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
@@ -203,6 +211,8 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "operator", label: "Operators", group: "Code" },
   { key: "punctuation", label: "Punctuation", group: "Code" },
   { key: "comment", label: "Comments", group: "Code" },
+  { key: "editorSelection", label: "Selection", group: "Code" },
+  { key: "editorSelectionInactive", label: "Selection (editor not focused)", group: "Code" },
   { key: "diffBase", label: "Base branch (master)", group: "Changes" },
   ...GRAPH_LANE_KEYS.map((key, i) => ({ key, label: `Lane ${i + 1}`, group: "Git log" as const })),
   { key: "issueLink", label: "Link badges", group: "Issue trackers" },
@@ -292,6 +302,27 @@ export function codeDefaults(theme: Pick<AppTheme, "colors">): Record<CodeColorK
 export function codeColors(theme: Pick<AppTheme, "colors">): Record<CodeColorKey, string> {
   const d = codeDefaults(theme);
   return Object.fromEntries(CODE_COLOR_KEYS.map((k) => [k, theme.colors[k] ?? d[k]])) as Record<CodeColorKey, string>;
+}
+
+/**
+ * The editor's selection when a theme doesn't set it: the selection blue mixed into the code
+ * background, strongly enough to stand out in dark themes (Bart: the old 28 % tint was too dark),
+ * with the code's text still readable on it; unfocused, a quieter tint of the same blue.
+ */
+export function editorDefaults(theme: Pick<AppTheme, "mode" | "colors">): Record<EditorColorKey, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const blue = SELECTION_BLUE[theme.mode];
+  return {
+    editorSelection: mix(c.code, blue, dark ? 0.45 : 0.24),
+    editorSelectionInactive: mix(mix(c.code, c.text, dark ? 0.1 : 0.06), blue, dark ? 0.16 : 0.1),
+  };
+}
+
+/** A theme's editor selection colours: its own seeds, else the derived ones. */
+export function editorColors(theme: Pick<AppTheme, "mode" | "colors">): Record<EditorColorKey, string> {
+  const d = editorDefaults(theme);
+  return { editorSelection: theme.colors.editorSelection ?? d.editorSelection, editorSelectionInactive: theme.colors.editorSelectionInactive ?? d.editorSelectionInactive };
 }
 
 /**
@@ -543,7 +574,7 @@ export function projectTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { ...codeDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme) };
+  return { ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -699,6 +730,8 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     "syntax.comment": c.comment,
     "syntax.bg": c.code,
     ...Object.fromEntries(Object.entries(codeColors(theme)).map(([k, v]) => [`syntax.${k}`, v])),
+    "editor.selection": editorColors(theme).editorSelection,
+    "editor.selectionInactive": editorColors(theme).editorSelectionInactive,
   };
 }
 
@@ -807,6 +840,13 @@ export function stripJsonc(text: string): string {
 }
 
 /** `#rgb`, `#rrggbb` or `#rrggbbaa` (alpha dropped) → `#rrggbb`; anything else undefined. */
+/** A VS Code colour on a ground: `#rrggbbaa` mixed into it by its alpha, a solid one as it is. */
+const over = (ground: string, v: unknown): string | undefined => {
+  if (!isString(v)) return undefined;
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})$/i.exec(v.trim());
+  return m ? mix(ground, `#${m[1]!.toLowerCase()}`, parseInt(m[2]!, 16) / 255) : solidHex(v);
+};
+
 const solidHex = (v: unknown): string | undefined => {
   if (!isString(v)) return undefined;
   const m = /^#([0-9a-f]{6})[0-9a-f]{2}$/i.exec(v.trim());
@@ -873,6 +913,9 @@ export function fromVsCodeTheme(v: unknown): AppTheme | undefined {
         operator: scopeColor("keyword.operator"),
         parameter: scopeColor("variable.parameter"),
         global: scopeColor("variable.other.constant"),
+        // its selection (a see-through one laid on the code background)
+        editorSelection: over(code, colors?.["editor.selectionBackground"]),
+        editorSelectionInactive: over(code, colors?.["editor.inactiveSelectionBackground"]),
       }),
     },
   };

@@ -20,6 +20,7 @@ const fail = (msg: string) => {
   process.exitCode = 1;
 };
 const ok = (msg: string) => console.log(`✔ ${msg}`);
+const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 
 const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -264,10 +265,23 @@ await page.evaluate(() => {
   ex.setPanel("preview", true);
 });
 await expectMenu("dock: Diagram panel name", page.locator('.rae-dock__panel[data-panel="diagram"] .rae-dock__title'), ["Hide Diagram", "Hide Live preview", "Reset the Panel Width"]);
-await expectMenu("dock: Live preview panel name", page.locator('.rae-dock__panel[data-panel="preview"] .rae-dock__title'), ["Hide Live preview", "Hide Diagram", "Reset the Panel Width"]);
+// L2: the Live preview has no strip of its own: its menu is on the address bar row (its empty space), its close at the row's end
+check((await page.locator('.rae-dock__panel[data-panel="preview"] .rae-dock__title').count()) === 0, "dock: the Live preview has no title strip (L2)");
+await expectMenu("dock: Live preview address bar row", page.locator('.rae-dock__panel[data-panel="preview"] .rae-preview__bar'), ["Reload", "Hide Live preview", "Hide Diagram", "Reset the Panel Width"], { position: { x: 4, y: 4 } });
+check(await page.locator('.rae-dock__panel[data-panel="preview"] .rae-preview__bar').getByRole("button", { name: /^Hide Live preview/ }).isVisible(), "dock: the Live preview's close is on its address bar row (L2)");
 await expectMenu("dock: its edge", page.locator(".rae-dock__sash"), ["Reset the Panel Width", "Hide Diagram", "Hide Live preview"]);
 await expectMenu("dock: between the panels", page.locator(".rae-dock__hsash"), ["Share the Height Equally", "Hide Diagram", "Hide Live preview"]);
 await page.evaluate(() => (window as any).__rae.getState().setPanel("preview", false));
+
+// CM2: the Code dialog's tree sash (inside the dialog); R4: the sidebar's tabs
+await page.evaluate(() => {
+  const st = (window as any).__rae.getState();
+  st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.loc).id);
+});
+await expectMenu("code dialog: the tree's sash", page.getByRole("separator", { name: "Resize the project tree" }), ["Reset width", "Hide the project tree"], { inDialog: true });
+await page.evaluate(() => (window as any).__rae.getState().showCode(undefined));
+await page.evaluate(() => (window as any).__rae.getState().setDetailsOpen(true));
+await expectMenu("sidebar: Details · Claude tabs", page.locator(".rae-sidetabs").first(), ["Details", "Claude", "Minimize the sidebar"]);
 
 // the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown
 await page.keyboard.press("Escape");

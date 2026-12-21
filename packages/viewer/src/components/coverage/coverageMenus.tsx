@@ -139,6 +139,11 @@ export function coverageBarMenu(): MenuEntry[] {
   );
 }
 
+/** A legend key (T2): Copy what it means │ Coverage lens ▸ (the bar's own menu has the rest). */
+export function legendKeyMenu(meaning: string): MenuEntry[] {
+  return groups([item("copy-meaning", "Copy what it means", () => copyText(meaning, "the meaning"), { icon: <IconCopy size={I} /> })], [lensSubmenu()]);
+}
+
 /** The legend's ? popover: Copy this note │ Coverage lens ▸. */
 export function legendHelpMenu(note: string): MenuEntry[] {
   return groups([item("copy-note", "Copy this note", () => copyText(note, "the note"), { icon: <IconCopy size={I} /> })], [lensSubmenu()]);
@@ -363,3 +368,12 @@ export function treeRowCoverageOwn(site: { file: string; line: number } | undefi
 export const copyCoverageLineItem = (text: string) => item("cov-copy-line", "Copy coverage line", () => copyText(text, "the coverage line"), { icon: <IconCopy size={I} /> });
 
 export { pathCopySubmenu };
+
+/** The "Not measured in this run" line (T3): Copy list (the file names) · Copy paths. */
+export function notMeasuredMenu(paths: readonly string[]): MenuEntry[] {
+  const names = paths.map((p) => p.split("/").pop()!);
+  return [
+    item("copy-list", "Copy list", () => copyText(names.join("\n"), `${names.length} file names`), { icon: <IconCopy size={I} /> }),
+    item("copy-paths", "Copy paths", () => copyText(paths.join("\n"), `${paths.length} paths`)),
+  ];
+}

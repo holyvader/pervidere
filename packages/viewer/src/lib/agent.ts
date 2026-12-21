@@ -340,6 +340,27 @@ const planned = (items: readonly AgentItem[]) => {
 /** The end of a turn that showed a plan: ready, never an error. */
 const planEnd = (c: Conversation, e?: { costUsd?: number; ms?: number; tokens?: AgentTokens }): Conversation => ({ ...c, draft: "", items: [...c.items, { kind: "end", ok: true, plan: true, ...(e?.costUsd ? { costUsd: e.costUsd } : {}), ...(e?.ms !== undefined ? { ms: e.ms } : {}), ...(e?.tokens ? { tokens: e.tokens } : {}) }] });
 
+/**
+ * The files Claude changed: the edit tools' list (in the order they came) merged with git's list since
+ * the baseline (a `changes` event), which also has what Bash changed. A file is listed once; files only
+ * git knows of come last, in its order. A file the tools named stays even when git no longer sees it
+ * changed (an ignored file, or one put back as it was).
+ */
+export function mergeChanged(tools: readonly string[], fromGit: readonly string[]): string[] {
+  const have = new Set(tools);
+  return [...tools, ...fromGit.filter((f) => !have.has(f) && (have.add(f), true))];
+}
+
+/** Whether this turn (since the last message sent) already has a line for the file changed outside the edit tools. */
+function saidThisTurn(items: readonly AgentItem[], path: string): boolean {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!;
+    if (it.kind === "user") return false;
+    if (it.kind === "file" && it.path === path) return true;
+  }
+  return false;
+}
+
 /** A conversation after one event (pure: the store and the tests use it). */
 export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
   const update = <K extends AgentItem["kind"]>(kind: K, id: string, patch: Partial<Extract<AgentItem, { kind: K }>>) => ({
@@ -359,7 +380,14 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
       return update("tool", e.id, { status: e.error ? "failed" : "done" });
     case "file": {
       const changed = [...c.changed.filter((f) => f !== e.path), e.path];
-      return e.tool === "watch" ? { ...c, changed, items: [...c.items, { kind: "file", path: e.path }] } : { ...c, changed };
+      // a line once per turn: git's list (a `changes` event) may have named the file before the watcher did
+      return e.tool === "watch" && !saidThisTurn(c.items, e.path) ? { ...c, changed, items: [...c.items, { kind: "file", path: e.path }] } : { ...c, changed };
+    }
+    case "changes": {
+      // git's list (AI1): files a Bash command changed join the edit tools' list, each once, newest last
+      const added = e.files.filter((f) => !c.changed.includes(f));
+      if (!added.length) return c;
+      return { ...c, changed: mergeChanged(c.changed, e.files), items: [...c.items, ...added.map((path) => ({ kind: "file" as const, path }))] };
     }
     case "permission":
       return { ...c, items: [...c.items, { kind: "permission", id: e.id, tool: e.tool, summary: e.summary, input: e.input, ...(e.truncated ? { truncated: e.truncated } : {}), ...(e.blockedPath ? { blockedPath: e.blockedPath } : {}), state: "waiting" }] };
@@ -563,8 +591,8 @@ export interface AgentState extends Conversation {
   detach: (id: string) => void;
   /** Keep Claude's changes: they stay, and the next turn compares with the project as it is then. */
   keep: () => void;
-  /** Discard Claude's changes: the files put back as they were when the conversation started (`files`: only those). */
-  discard: (files?: string[]) => Promise<string | undefined>;
+  /** Discard Claude's changes: every file put back as it was when the conversation started (no per-file discard: Bart, 2026-12-21). */
+  discard: () => Promise<string | undefined>;
   /** A discard is in progress. */
   discarding: boolean;
   /** The selection the user left out of the next message (its key): a new selection comes back in. */
@@ -944,32 +972,26 @@ export const useAgent = create<AgentState>((set, get) => ({
     void clearChanges();
   },
 
-  discard: async (files) => {
+  discard: async () => {
     const { baseline, running } = get();
     const dir = useExplorer.getState().snapshot?.rootDir;
     if (!baseline || running || !dir || get().discarding) return "Not now";
     set({ discarding: true });
     try {
-      // a per-file discard: the open working tree read again with Claude's remaining changes on it
-      const { snapshot: open, snapshotName } = useExplorer.getState();
-      const again = files && snapshotName && open && !open.commit && (!open.diff || open.diff.session) ? snapshotName : undefined;
-      const res = await fetch("/api/agent/discard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: dir, baseline: baseline.id, ...(files ? { files } : {}), ...(again ? { snapshot: again } : {}) }) });
-      const data = (await res.json().catch(() => ({}))) as { restored?: string[]; error?: string; refresh?: { file: string; diff: NonNullable<Extract<AgentEvent, { type: "refresh" }>["diff"]> } };
+      const res = await fetch("/api/agent/discard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: dir, baseline: baseline.id }) });
+      const data = (await res.json().catch(() => ({}))) as { restored?: string[]; error?: string };
       if (!res.ok || !data.restored) throw new Error(data.error ?? `Discard failed (${res.status})`);
       const n = data.restored.length;
       const time = new Date(baseline.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      const back = new Set(data.restored);
       set((s) => ({
-        changed: files ? s.changed.filter((f) => !back.has(f) && !files.includes(f)) : [],
-        reviewed: files ? s.reviewed.filter((f) => !files.includes(f)) : [],
+        changed: [],
+        reviewed: [],
         items: [...s.items, { kind: "note", text: n ? `Discarded Claude's changes: ${n} ${n === 1 ? "file put back as it was" : "files put back as they were"} at ${time}.` : "Nothing to discard: the files are as they were." }],
       }));
-      // the files changed on disk: the project read again. After a per-file discard the server did it,
-      // with the other files still Claude's changes; after discarding everything, quietly, with none
-      if (data.refresh) await followRefresh({ type: "refresh", file: data.refresh.file, files: [], typed: true, ms: 0, nodeCount: 0, diff: data.refresh.diff });
-      else void read(dir, {}, true);
+      // the files changed on disk: the project read again, quietly, with none of Claude's changes left
+      void read(dir, {}, true);
     } catch (e) {
-      if (!files) set((s) => reduceAgent(s, { type: "error", message: (e as Error).message }));
+      set((s) => reduceAgent(s, { type: "error", message: (e as Error).message }));
       return (e as Error).message;
     } finally {
       set({ discarding: false });

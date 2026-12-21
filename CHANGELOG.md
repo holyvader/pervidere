@@ -17,6 +17,24 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   Server components say their props are read only instead of showing nothing.
 - New: While the debugger is paused, hovering a name in Code shows its value above its type
 
+## 0.1.63
+- Better: Claude's chat counts every file it changed, links open in the app, and the coverage lens stands out more
+  The changed-files list and "Kept Claude's changes to N files" now come from git since the conversation started, so files a command changed (formatters, codegen, mv, sed) count too.
+  Bare web addresses in Claude's replies are links; pull / merge request links of your project (and !123 on GitLab) open in Compare, others in the browser; right-click a link for Open, Open in browser, Copy link.
+  The Coverage bar is taller and its legend explains each background under the code; tree rows have bigger coverage pills and a stronger tint.
+
+## 0.1.62
+- New: Click a change bar beside the code to see what changed there, and revert just that change
+  The bars are easier to hit: the peek shows the old and new lines with Previous / Next, Copy old text and Revert this change (right-click a bar for the same).
+  The Code dialog now shows the real editor (read only): type hints on hover, ⌘-click to go to a declaration, ⌘F. Names declared in the same file are links too.
+  Fixed: brighter selected text in dark themes (Settings › Themes › Code › Selection), wrong hints over removed lines in a diff, and ⌘F in the All changes window.
+
+## 0.1.61
+- Better: Quick fixes from your feedback: trees stay where you scroll, whole file names in Changes, a resizable tree in the Code dialog
+  Opening a folder no longer jumps back to the selected file (Files tree and Code dialog), and the Code dialog's tree has a sash. Changes groups files as tracked and untracked, never cuts a file's name, shows no empty chevron on json or style files, and a diff tab gets back to the file with Show file, Esc or Open current file.
+  The Live preview's extra top strip is gone (close and menu are on the address bar), Scripts sits at the foot of the activity bar, the Details tab's "D" isn't cut, and the sidebar's tabs fold it whether Details or Claude is shown.
+  Claude: no more per-file undo, and the limits ring shows how much you've used. Coverage: "Not measured" names five files, the rest in a tooltip.
+
 ## 0.1.60
 - New: What's new after the app updates, and What changed after syncing with master (#121)
   A welcome dialog lists this changelog's entries since your last version. After a pull, merge or rebase brings in commits from the target branch, What changed lists them, each with Show on diagram. Both can be turned off in Settings › Updates. Help › What's New opens it again.

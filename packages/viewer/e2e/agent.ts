@@ -575,10 +575,6 @@ try {
   {
     await newConversation();
     await setView("diagram");
-    const statsFile = join(proj, "components", "Stats.tsx");
-    const original = readFileSync(statsFile, "utf8");
-    const chartFile = join(proj, "components", "Chart.tsx");
-    const chartOriginal = readFileSync(chartFile, "utf8");
     await send("[[write components/Header.tsx]] [[write components/Stats.tsx]] [[write components/Chart.tsx]]");
     const list = panel().getByRole("list", { name: "Files Claude changed" });
     await list.waitFor({ timeout: 5000 }).catch(() => {});
@@ -586,18 +582,13 @@ try {
     check(/Claude changed 3 files/.test(await panel().innerText()), "F2.1 …under \"Claude changed 3 files\"");
     await list.getByRole("button", { name: "components/Header.tsx" }).click();
     check(await until(async () => (await activeTab()) === "Header.tsx", 3000), "F2.2 clicking a row opens it in Code");
-    await panel().getByRole("button", { name: "Discard changes to Stats.tsx" }).click();
-    check(await until(async () => readFileSync(statsFile, "utf8") === original, 4000), "F2.3 discarding Stats.tsx restores its bytes");
-    check(await until(async () => (await list.getByRole("listitem").count()) === 2, 4000), "F2.3 …and its row goes");
-    check(/Discarded Claude's changes: 1 file put back as it was at /.test(await log().innerText()), "F2.3 …the note says \"1 file put back as it was\"");
-    // the second right away: no "a project is opening" refusal (the discard reads the project itself)
-    await panel().getByRole("button", { name: "Discard changes to Chart.tsx" }).click();
-    check(await until(async () => readFileSync(chartFile, "utf8") === chartOriginal, 6000), "F2.3 a second discard right after the first restores Chart.tsx too");
-    check(await until(async () => (await list.getByRole("listitem").count()) === 1, 4000), "F2.3 …its row goes, with no alert");
-    check((await panel().getByRole("alert").count()) === 0, `F2.3 …no alert (${await panel().getByRole("alert").allInnerTexts().catch(() => [])})`);
-    // the file left is still Claude's change: the DiffBar, the session diff and the row's counts stay
-    check(await page.getByRole("region", { name: "Claude's changes" }).isVisible().catch(() => false), "F2.3 after a per-file discard the DiffBar still shows Claude's changes");
-    check(await store<boolean>('!!s.snapshot.diff?.session && s.snapshot.diff.files.some((f) => f.path === "components/Header.tsx")'), "F2.3 …the session diff still has Header.tsx");
+    // AI3 (Bart, 2026-12-21): no per-file undo, neither a button nor in the row's menu
+    check((await panel().getByRole("button", { name: /^Discard changes to/ }).count()) === 0, "AI3 no Discard button on the rows");
+    await list.getByRole("listitem").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mark reviewed" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check((await page.getByRole("menuitem", { name: /^Discard/ }).count()) === 0, "AI3 …nor a Discard entry in the row's menu");
+    await page.keyboard.press("Escape");
+    check(await store<boolean>('!!s.snapshot.diff?.session && s.snapshot.diff.files.some((f) => f.path === "components/Header.tsx")'), "F2.3 the session diff has Header.tsx");
     check(/\+\d/.test(await list.getByRole("listitem").first().innerText()), `F2.3 …and its row keeps its +a −d (${await list.getByRole("listitem").first().innerText()})`);
     const mark = panel().getByRole("button", { name: "Mark Header.tsx reviewed" });
     await mark.click();
@@ -608,7 +599,7 @@ try {
     check(await until(async () => (await list.count()) === 0, 3000), "F2.5 …(the store's keep still clears the list)");
   }
 
-  // ── Fix round 2: a refused discard says why; the user's own edits while Claude's
+  // ── Fix round 2: the user's own edits while Claude's
   //    changes are on screen reach the diagram, and the next conversation doesn't take them for Claude's
   {
     await newConversation();
@@ -617,13 +608,6 @@ try {
     const list = panel().getByRole("list", { name: "Files Claude changed" });
     await list.waitFor({ timeout: 5000 }).catch(() => {});
     await panel().getByRole("button", { name: "Mark Stats.tsx reviewed" }).click();
-    const refusal = "A project is opening: try again when it's open";
-    await page.route("**/api/agent/discard", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: refusal }) }));
-    allowed.push(/status of 409/);
-    await panel().getByRole("button", { name: "Discard changes to Chart.tsx" }).click();
-    const alerts = async () => (await panel().getByRole("alert").allInnerTexts()).join(" ");
-    check(await until(async () => (await alerts()).includes(`Couldn't discard Chart.tsx: ${refusal}`), 3000), `R2 a refused discard says why (${await alerts()})`);
-    await page.unroute("**/api/agent/discard");
 
     const header = join(proj, "components", "Header.tsx");
     const headerBefore = readFileSync(header, "utf8");
@@ -722,12 +706,12 @@ try {
     check(/10k tokens/.test(await log().innerText()), `C2.2 the Done line says how many tokens the turn used (${(await log().innerText()).match(/Done[^\n]*/)?.[0]})`);
     const ring = panel().getByRole("button", { name: /^Plan limits/ });
     check(await ring.isVisible().catch(() => false), "C2.3 the plan-limits ring shows in the panel's bar");
-    check(/62% left/.test((await ring.getAttribute("aria-label")) ?? ""), `C2.3 …with the session's % left (${await ring.getAttribute("aria-label")})`);
+    check(/38% used/.test((await ring.getAttribute("aria-label")) ?? ""), `C2.3 …with the session's % used (AI4) (${await ring.getAttribute("aria-label")})`);
     await ring.click();
     const pop = page.getByRole("dialog", { name: "Plan limits" });
     await pop.waitFor({ timeout: 3000 }).catch(() => {});
     const popText = (await pop.innerText().catch(() => "")) ?? "";
-    check(/SESSION/i.test(popText) && /WEEKLY/i.test(popText) && /Week · Opus/.test(popText) && /75% left/.test(popText), `C2.4 the dropdown lists the limits by type (${popText.replace(/\n/g, " | ")})`);
+    check(/SESSION/i.test(popText) && /WEEKLY/i.test(popText) && /Week · Opus/.test(popText) && /25% used/.test(popText), `C2.4 the dropdown lists the limits by type (${popText.replace(/\n/g, " | ")})`);
     await shot("c2-limits");
     await page.keyboard.press("Escape");
     await ring.click({ button: "right" });

@@ -11,7 +11,7 @@ import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
-import { createBaseline, getBaseline, sessionDiff, type Baseline } from "./sessionDiff.ts";
+import { createBaseline, getBaseline, sessionDiff, sessionFiles, type Baseline } from "./sessionDiff.ts";
 import { watchTree } from "./watch.ts";
 
 export type { AgentEvent, AgentStatus };
@@ -236,6 +236,7 @@ export function createFollower(refresh: Refresher, emit: (e: AgentEvent) => void
   let timer: ReturnType<typeof setTimeout> | undefined;
   let firstAt: number | undefined;
   let running: Promise<void> | undefined;
+  let finishing = false;
 
   const run = async (types: boolean) => {
     const files = [...pending];
@@ -253,7 +254,8 @@ export function createFollower(refresh: Refresher, emit: (e: AgentEvent) => void
     running = run(false);
     await running;
     running = undefined;
-    if (pending.size && !timer) void fire();
+    // (not once the last refresh is under way: it takes what's pending, so nothing lands after the turn)
+    if (pending.size && !timer && !finishing) void fire();
   };
   return {
     changed(path: string) {
@@ -266,6 +268,7 @@ export function createFollower(refresh: Refresher, emit: (e: AgentEvent) => void
     },
     /** The last refresh, after the turn: waits for one running, then runs if anything changed this turn. */
     async finish(types: boolean) {
+      finishing = true;
       clearTimeout(timer);
       timer = undefined;
       await running;
@@ -854,6 +857,8 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   // Claude's changes as a comparison: the conversation's baseline (taken before its first edit), and
   // with every refresh the diff since then
   let baseline: Baseline | undefined;
+  /** The baseline was taken by this turn: nothing has changed since it yet (no first read of the changed files). */
+  let freshBaseline = false;
   if (snapshot && opts.refresh && opts.snapshotsDir) {
     baseline = req.baseline ? getBaseline(req.baseline, dir) : undefined;
     if (!baseline) {
@@ -867,6 +872,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
         }
         const path = join(opts.snapshotsDir, pickSnapshot(opts.snapshotsDir, snapshot, dir));
         baseline = await createBaseline(dir, path, (m) => log(`agent: ${m}`));
+        freshBaseline = true;
         log(`agent: baseline ${baseline.id}${baseline.sha ? ` at ${baseline.sha.slice(0, 10)}` : " (no git: no code diffs)"}`);
       } catch (e) {
         log(`agent: no baseline: ${(e as Error).message}`);
@@ -901,6 +907,39 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     emit({ type: "file", path, absPath, tool });
     follower?.changed(path);
   };
+
+  // Every file changed since the baseline, read from git (AI1): what Bash changed too (formatters,
+  // codegen, mv, sed), which the hook never names and the watcher sees only for source files. Read at
+  // the start, after tool results (debounced) and at the turn's end; sent when the list changed. A file
+  // new to the list is handed to the follower, so the diagram and the code diffs catch up with it.
+  let lastChanges: string | undefined;
+  const known = new Set<string>();
+  let changesTimer: ReturnType<typeof setTimeout> | undefined;
+  let changesRun: Promise<void> = Promise.resolve();
+  const readChanges = (follow: boolean) =>
+    (changesRun = changesRun.then(async () => {
+      const b = baseline;
+      if (!b?.sha) return;
+      try {
+        const files = (await sessionFiles(b)).sort();
+        if (follow) for (const f of files) if (!known.has(f)) follower?.changed(f);
+        for (const f of files) known.add(f);
+        const key = files.join("\0");
+        if (key === lastChanges) return;
+        lastChanges = key;
+        emit({ type: "changes", files });
+      } catch (e) {
+        log(`agent: couldn't list the changed files: ${(e as Error).message}`);
+      }
+    }));
+  const scheduleChanges = () => {
+    if (!baseline?.sha) return;
+    clearTimeout(changesTimer);
+    changesTimer = setTimeout(() => void readChanges(true), 600);
+  };
+  // the list as the turn starts (earlier turns' files): awaited, so a file this turn changes is never taken for one of them
+  if (freshBaseline) lastChanges = "";
+  else await readChanges(false);
 
   // Files Claude wrote: the hook names them exactly.
   const onEdited: HookCallback = async (input) => {
@@ -984,6 +1023,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       }
       for (const e of toEvents(dir, m)) {
         if (e.type === "text") lastText = e.text;
+        if (e.type === "tool_result") scheduleChanges();
         if (e.type === "result") {
           if (resulted) continue;
           resulted = true;
@@ -1017,6 +1057,10 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       clearTimeout(t);
       check();
     }
+    // the turn's last list of changed files, before the diagram's last read (it takes the new ones in)
+    clearTimeout(changesTimer);
+    if (!opts.signal?.aborted) void readChanges(true);
+    await changesRun;
     // The diagram catches up: typed after a finished turn, structure only after a stop; nothing
     // when the page went away (no one to show it to).
     if (follower) {

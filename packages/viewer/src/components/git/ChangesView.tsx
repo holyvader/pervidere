@@ -19,12 +19,14 @@ import { copyText, elementMenu, groups, I, showInSubmenu } from "../menus/elemen
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
+import { CHANGE_GROUPS, fileExpandable, filesWithDeclarations } from "../../lib/changesList.ts";
+import { FolderLabel } from "./FolderLabel.tsx";
 import "./git.css";
 
 /*
  * The Changes side view (an editor's Source Control) while nothing is compared: the project
- * folder's working tree against HEAD (or the base branch, from the merge-base), grouped as Modified,
- * New, Deleted and Renamed. Under each file, the components, hooks and functions its changes touch.
+ * folder's working tree against HEAD (or the base branch, from the merge-base), grouped as Changes
+ * (tracked) and Untracked, each row with its letter. Under each file, the components, hooks and functions its changes touch.
  * A row opens the file in the Code view as a diff (editable, F7 / ⇧F7 between changes); Revert puts
  * one file back as committed (a backup commit first). Checkboxes pick files for Revert selected;
  * Revert all takes every listed file (one backup commit either way). Below, Compare: a branch or
@@ -32,12 +34,6 @@ import "./git.css";
  */
 
 type Change = "added" | "changed" | "removed";
-const GROUPS: { title: string; of: (f: GitStatusFile) => boolean }[] = [
-  { title: "Modified", of: (f) => f.status === "modified" },
-  { title: "New", of: (f) => f.status === "added" || f.status === "untracked" },
-  { title: "Deleted", of: (f) => f.status === "deleted" },
-  { title: "Renamed", of: (f) => f.status === "renamed" },
-];
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "U", deleted: "D", renamed: "R" };
 const WORD: Record<GitStatusFile["status"], string> = { modified: "Modified", added: "Added", untracked: "New, not yet added to git", deleted: "Deleted", renamed: "Renamed" };
 const TONE: Record<GitStatusFile["status"], Change> = { modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" };
@@ -60,6 +56,7 @@ export function ChangesView() {
   // the files ticked for Revert selected (only ones still listed count)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const chosen = useMemo(() => files.filter((f) => picked.has(f.path)), [files, picked]);
+  const declaring = useMemo(() => (snapshot ? filesWithDeclarations(snapshot) : new Set<string>()), [snapshot]);
   const toggle = (path: string) => setPicked((p) => (p.has(path) ? new Set([...p].filter((x) => x !== path)) : new Set([...p, path])));
   return (
     <div className="rae-xsections">
@@ -121,7 +118,7 @@ export function ChangesView() {
               onDone={() => setPicked(new Set())}
             />
             <div className="rae-tree" role="tree" aria-label="Changed files">
-              {GROUPS.map((g) => {
+              {CHANGE_GROUPS.map((g) => {
                 const of = files.filter(g.of);
                 if (!of.length) return null;
                 return (
@@ -140,7 +137,7 @@ export function ChangesView() {
                       {g.title} <span className="rae-scm__group-n">{of.length}</span>
                     </div>
                     {of.map((f) => (
-                      <FileRow key={f.path} snapshot={snapshot!} file={f} sha={status!.compared!.sha} initiallyOpen={files.length <= OPEN_UP_TO} picked={picked.has(f.path)} onPick={() => toggle(f.path)} />
+                      <FileRow key={f.path} snapshot={snapshot!} file={f} sha={status!.compared!.sha} initiallyOpen={files.length <= OPEN_UP_TO} declares={declaring.has(f.path)} picked={picked.has(f.path)} onPick={() => toggle(f.path)} />
                     ))}
                   </div>
                 );
@@ -273,10 +270,12 @@ function RevertBar({ files, chosen, onAll, onDone }: { files: GitStatusFile[]; c
 }
 
 /** One changed file: its tick box and row (open as a diff, open the file, revert), then the elements its changes touch. */
-function FileRow({ snapshot, file: f, sha, initiallyOpen, picked, onPick }: { snapshot: Snapshot; file: GitStatusFile; sha: string; initiallyOpen: boolean; picked: boolean; onPick: () => void }) {
-  const [open, setOpen] = useState(initiallyOpen && f.status !== "deleted");
+function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPick }: { snapshot: Snapshot; file: GitStatusFile; sha: string; initiallyOpen: boolean; declares: boolean; picked: boolean; onPick: () => void }) {
+  const [open, setOpen] = useState(initiallyOpen && f.status !== "deleted" && declares);
   const elements = useChangedElements(snapshot, f, sha, open);
   const gone = f.status === "deleted";
+  // json, styles, a spec with no changed declaration: nothing to open (AC4)
+  const expandable = fileExpandable({ gone, declares, elements });
   const first = elements?.[0]?.line;
   const { confirm, busy, click: revert } = useConfirm(() => revertSome(snapshot.rootDir, [f]));
   return (
@@ -286,20 +285,20 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, picked, onPick }: { sn
         data-picked={picked || undefined}
         onContextMenu={(e) => {
           if ((e.target as HTMLElement).closest("input")) return;
-          openMenu(e, () => fileRowMenu(snapshot, f, { open, setOpen, first, picked, onPick, revert: () => void revert(), confirm }), baseName(f.path));
+          openMenu(e, () => fileRowMenu(snapshot, f, { open, setOpen, expandable, first, picked, onPick, revert: () => void revert(), confirm }), baseName(f.path));
         }}
       >
         <input type="checkbox" className="rae-scm__check rae-scm__row-check" checked={picked} onChange={onPick} aria-label={`Select ${baseName(f.path)}`} />
         <button
           type="button"
           role="treeitem"
-          aria-expanded={gone ? undefined : open}
+          aria-expanded={expandable ? open : undefined}
           className="rae-tree__row rae-scm__row"
           data-gone={gone || undefined}
           title={`${f.path} · ${WORD[f.status]}${f.from ? ` from ${f.from}` : ""}${gone ? " · Revert brings it back" : " · open the diff"}`}
           onClick={() => !gone && openDiff(f.path, first ?? 1)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowRight" && !open && !gone) setOpen(true);
+            if (e.key === "ArrowRight" && !open && expandable) setOpen(true);
             else if (e.key === "ArrowLeft" && open) setOpen(false);
           }}
         >
@@ -307,12 +306,12 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, picked, onPick }: { sn
             aria-hidden
             className="rae-tree__chev"
             onClick={(e) => {
-              if (gone) return;
+              if (!expandable) return;
               e.stopPropagation();
               setOpen(!open);
             }}
           >
-            {gone ? null : open ? <IconChevronDown size={11} /> : <IconChevronRight size={11} />}
+            {!expandable ? null : open ? <IconChevronDown size={11} /> : <IconChevronRight size={11} />}
           </span>
           <span className="rae-tree__icon">
             <IconFile size={14} />
@@ -320,7 +319,8 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, picked, onPick }: { sn
           <span className="rae-tree__name" data-change={TONE[f.status]}>
             {baseName(f.path)}
           </span>
-          <span className="rae-scm__dir">{f.from && f.status === "renamed" ? `← ${f.from}` : dirName(f.path)}</span>
+          {/* the name is never cut; the folder takes what's left, cut in the middle (AC2; the tooltip has it all) */}
+          <span className="rae-scm__dir">{f.from && f.status === "renamed" ? <FolderLabel dir={`← ${f.from}`} /> : dirName(f.path) && <FolderLabel dir={dirName(f.path)} />}</span>
           <span className="rae-scm__counts">
             {f.additions > 0 && <span className="rae-scm__add">+{f.additions}</span>}
             {f.deletions > 0 && <span className="rae-scm__del">−{f.deletions}</span>}
@@ -354,7 +354,7 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, picked, onPick }: { sn
         </span>
       </div>
       {open &&
-        !gone &&
+        expandable &&
         (elements === undefined ? (
           <div className="rae-scm__el-note">…</div>
         ) : (
@@ -400,7 +400,7 @@ function useChangedElements(snapshot: Snapshot, f: GitStatusFile, sha: string, o
 function fileRowMenu(
   snapshot: Snapshot,
   f: GitStatusFile,
-  o: { open: boolean; setOpen: (v: boolean) => void; first?: number; picked: boolean; onPick: () => void; revert: () => void; confirm: boolean },
+  o: { open: boolean; setOpen: (v: boolean) => void; expandable: boolean; first?: number; picked: boolean; onPick: () => void; revert: () => void; confirm: boolean },
 ): MenuEntry[] {
   const gone = f.status === "deleted";
   const node = fileNodeOf(snapshot, f.path);
@@ -416,7 +416,7 @@ function fileRowMenu(
       : [
           { type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path, o.first ?? 1) },
           { type: "item", value: "file", label: "Open file", icon: <IconOpen size={I} />, onSelect: openFile },
-          { type: "item", value: "fold", label: o.open ? "Hide changed elements" : "Show changed elements", onSelect: () => o.setOpen(!o.open) },
+          ...(o.expandable ? [{ type: "item" as const, value: "fold", label: o.open ? "Hide changed elements" : "Show changed elements", onSelect: () => o.setOpen(!o.open) }] : []),
         ],
     [{ type: "item", value: "all-changes", label: "Show in All changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges }, ...historyEntries(f.path), ...(showIn ? [showIn] : [])],
     [pathCopySubmenu(f.path), ...(gone ? [] : revealEntries(f.path))],

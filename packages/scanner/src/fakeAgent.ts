@@ -27,6 +27,8 @@ import { promptParts } from "./agentAttachments.ts";
  *   [[put <relpath> <text…>]]      a Write: the file's whole content becomes the text + newline
  *   [[setline <relpath> <n> <text…>]]  an Edit of line n of an existing file (`fake-error no such line` when it has none)
  *   [[rm <relpath>]]               removes a regular file (as an Edit tool would: hooks, the folder rule)
+ *   [[shput <relpath> <text…>]]    a Bash command that writes the file (a formatter, a codegen): asks like [[bash]],
+ *                                  no edit hook runs (only a relative path inside the folder, no `..`)
  *
  * A message with images or PDFs inline (agentAttachments.ts) also gets `fake-attachments images=N documents=M dirs=K`
  * (K = the working directories added for its saved files).
@@ -321,6 +323,24 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
       const id = `fake-${randomUUID()}`;
       yield toolUse(id, "Bash", { command });
       const r = commandsAsk ? await ask("Bash", { command }, id) : { behavior: "allow" };
+      yield toolResult(id, r.behavior !== "allow");
+      yield text((last = `fake-bash ${r.behavior === "allow" ? "allowed" : "denied"}`));
+    } else if (d.name === "shput") {
+      const rel = d.args[0] ?? "";
+      const command = `printf '%s\\n' ${JSON.stringify(d.args.slice(1).join(" "))} > ${rel}`;
+      const id = `fake-${randomUUID()}`;
+      yield toolUse(id, "Bash", { command });
+      if (!rel || isAbsolute(rel) || rel.split(/[\\/]/).includes("..")) {
+        yield toolResult(id, true);
+        yield text((last = "fake-bash denied: outside the folder"));
+        continue;
+      }
+      const r = commandsAsk ? await ask("Bash", { command }, id) : { behavior: "allow" };
+      if (r.behavior === "allow") {
+        const abs = join(cwd, rel);
+        mkdirSync(dirname(abs), { recursive: true });
+        writeFileSync(abs, `${d.args.slice(1).join(" ")}\n`);
+      }
       yield toolResult(id, r.behavior !== "allow");
       yield text((last = `fake-bash ${r.behavior === "allow" ? "allowed" : "denied"}`));
     } else if (d.name === "plan") {

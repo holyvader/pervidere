@@ -225,7 +225,7 @@ export function listCommands(): Command[] {
     { id: "compare.open", label: "Compare: Branch or Pull Request…", run: openCompareList },
     ...gitCommands(),
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: `${MOD}B`, run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
-    { id: "details.toggle", label: "View: Toggle Details", keys: isMac ? "⌘⌥B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!useExplorer.getState().detailsOpen) },
+    { id: "details.toggle", label: "View: Toggle the Right Sidebar (Details · Claude)", keys: isMac ? "⌘⌥B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!useExplorer.getState().detailsOpen) },
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },
     { id: "panel.problems", label: "View: Problems", run: () => showPanel("problems") },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },

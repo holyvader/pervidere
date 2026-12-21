@@ -51,3 +51,25 @@ export const isFindKey = (e: KeyboardEvent) => (e.metaKey || e.ctrlKey) && !e.sh
 
 /** Opens the view's find (ViewFind) from a tool button: `window.dispatchEvent(new Event(OPEN_FIND))`. */
 export const OPEN_FIND = "rae:open-find";
+
+/*
+ * Who answers ⌘F besides the views: a dialog's own find (the Code dialog, All changes' Code tab),
+ * the latest one mounted first. In the desktop app ⌘F is the menu's Edit › Find accelerator, so the
+ * page never sees the key: the menu calls `runFindHandler` first (appMenu.ts), then the views' find.
+ */
+const findHandlers: (() => boolean)[] = [];
+
+/** Registers a find for as long as it's mounted (returns the unregister). It returns false to pass. */
+export function pushFindHandler(open: () => boolean): () => void {
+  findHandlers.push(open);
+  return () => {
+    const i = findHandlers.lastIndexOf(open);
+    if (i >= 0) findHandlers.splice(i, 1);
+  };
+}
+
+/** ⌘F from the menu: the latest registered find that takes it (false: none did). */
+export function runFindHandler(): boolean {
+  for (let i = findHandlers.length - 1; i >= 0; i--) if (findHandlers[i]!()) return true;
+  return false;
+}

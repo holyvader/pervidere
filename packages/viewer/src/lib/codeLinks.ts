@@ -15,8 +15,8 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
  *
  * `wholeFile`: a declaration shown with the rest of its file — the file's names are links.
  *
- * When the whole file is shown (a file, or `wholeFile`), what the file declares itself isn't a link:
- * it's on screen already.
+ * What the file declares itself is a link too (CV2), also when the whole file is on screen: it goes
+ * to that declaration. Where a name is declared it isn't one (`isDeclarationSite`, for the caller).
  */
 export function codeLinks(s: Snapshot, index: GraphIndex, node: GraphNode, wholeFile = false): Map<string, NodeId> {
   const links = new Map<string, NodeId>();
@@ -26,8 +26,8 @@ export function codeLinks(s: Snapshot, index: GraphIndex, node: GraphNode, whole
   const add = (name: string | undefined, id: NodeId) => {
     // 3rd-party code isn't the project's: library names stay plain
     if (!name || !IDENT.test(name) || id === node.id || id === fileNode?.id || links.has(name) || s.nodes[id]?.kind === "external") return;
-    // the file's own declarations, when the whole file is on screen
-    if (wholeShown && (s.nodes[id]?.moduleId === wholeShown.id || id === wholeShown.id)) return;
+    // (the file itself: the screen shows it already)
+    if (wholeShown && id === wholeShown.id) return;
     links.set(name, id);
   };
   const declsOf = (file: NodeId) => (index.out.get(file) ?? []).filter((e) => e.kind === "declares").map((e) => s.nodes[e.to]).filter((d): d is GraphNode => !!d);
@@ -53,5 +53,13 @@ export function codeLinks(s: Snapshot, index: GraphIndex, node: GraphNode, whole
       if (target.kind !== "external") add(target.name, target.id);
     }
   }
+  // the file's own declarations (CV2): links to their lines, wherever they're used in it
+  if (wholeShown) for (const d of declsOf(wholeShown.id)) add(d.name, d.id);
   return links;
 }
+
+/** Keywords that declare the name after them (`function Foo`, `const x`, `interface P`…). */
+const DECLARES = /^(?:function|class|interface|type|enum|namespace|const|let|var)$/;
+
+/** Whether a name stands where it's declared: right after a declaring keyword (its own site is no link). */
+export const isDeclarationSite = (before: { k: string; t: string } | undefined) => !!before && before.k === "keyword" && DECLARES.test(before.t);

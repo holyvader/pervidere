@@ -3,6 +3,7 @@ import { IconBack, IconForward, IconFocus } from "@rae/design-system/icons";
 import type { NodeId } from "@rae/schema";
 import { useContext } from "react";
 import { CodeNavContext } from "./codeNavContext.ts";
+import { isDeclarationSite } from "../lib/codeLinks.ts";
 import { displayName } from "../lib/displayName.ts";
 import { KIND_META } from "../lib/kinds.tsx";
 import type { Tok } from "../lib/syntax.ts";
@@ -19,10 +20,13 @@ import { openLinked } from "./views/follow.ts";
 /** Token kinds that may be a name referring to another element. */
 const NAMES = new Set<Tok["k"]>(["type", "fn", "plain", "tag", "name"]);
 
-/** One token of code: a link when it names another element (not a property: `x.name`). */
-export function CodeToken({ tok, prev }: { tok: Tok; prev?: Tok }) {
+/**
+ * One token of code: a link when it names another element (not a property: `x.name`), the file's
+ * own declarations too; not where it's declared (`before`: the token before it, spaces skipped).
+ */
+export function CodeToken({ tok, prev, before }: { tok: Tok; prev?: Tok; before?: Tok }) {
   const nav = useContext(CodeNavContext);
-  const id = nav && NAMES.has(tok.k) && prev?.t !== "." ? nav.links.get(tok.t) : undefined;
+  const id = nav && NAMES.has(tok.k) && prev?.t !== "." && !isDeclarationSite(before) ? nav.links.get(tok.t) : undefined;
   if (!id || !nav) return <span className={`rae-tok--${tok.k}`}>{tok.t}</span>;
   const n = nav.snapshot.nodes[id];
   const what = n ? `${displayName(n)} (${KIND_META[n.kind].label.toLowerCase()}, ${n.filePath})` : id;

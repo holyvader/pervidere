@@ -104,7 +104,7 @@ const SKELETON = [
       c("tests.show", "Tests"),
       SEP,
       c("side.toggle", "Side Panel", "checkbox"),
-      c("details.toggle", "Details", "checkbox"),
+      c("details.toggle", "Right Sidebar (Details · Claude)", "checkbox"),
       c("panel.toggle", "Panel", "checkbox"),
       SEP,
       c("panel.problems", "Problems"),

@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { findRanges, isFindKey, paintRanges } from "../lib/findText.ts";
+import { findRanges, isFindKey, paintRanges, pushFindHandler } from "../lib/findText.ts";
 import { FindBar } from "./FindBar.tsx";
 
 /** A line of code as the code and diff tabs draw it: what's searched (a match stays within a line). */
@@ -10,7 +10,7 @@ const LINES = ".rae-code-view__line .rae-code, .rae-cdiff__code";
  * stronger and scrolled to. Enter / ⇧Enter step, Esc closes (the dialog stays). Follows the code as
  * it loads or changes (another element, the other tab).
  */
-export function CodeFind({ area }: { area: RefObject<HTMLElement | null> }) {
+export function CodeFind({ area, place = "code" }: { area: RefObject<HTMLElement | null>; place?: "code" | "top" }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
@@ -28,7 +28,16 @@ export function CodeFind({ area }: { area: RefObject<HTMLElement | null> }) {
       input.current?.select();
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    // the desktop menu's Edit › Find (its ⌘F never reaches the page)
+    const pop = pushFindHandler(() => {
+      setOpen(true);
+      requestAnimationFrame(() => (input.current?.focus(), input.current?.select()));
+      return true;
+    });
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      pop();
+    };
   }, []);
 
   // the matches: again when the code changes; the current one kept in range
@@ -79,7 +88,7 @@ export function CodeFind({ area }: { area: RefObject<HTMLElement | null> }) {
       onClose={() => setOpen(false)}
       placeholder="Find in the code"
       inputRef={input}
-      place="code"
+      place={place === "code" ? "code" : undefined}
     />
   );
 }

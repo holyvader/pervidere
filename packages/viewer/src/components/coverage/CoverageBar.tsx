@@ -1,7 +1,7 @@
 import { Alert, Popover, SegmentedControl } from "@rae/design-system";
 import { IconClose, IconCopy, IconCoverage, IconPlay, IconRestart } from "@rae/design-system/icons";
-import { addTotals, type CoverageMode, type CoverageState, patchLine, patchRuleLine, pctText } from "@rae/schema/coverage";
-import { useEffect, useState } from "react";
+import { addTotals, type CoverageMode, patchLine, patchRuleLine, pctText } from "@rae/schema/coverage";
+import { useState } from "react";
 import { ago, gitLabel, type ProviderCallout as Callout, setCoverageMode, showSnapshot, shownSummaries, useCoverage, useFileCoverage } from "../../lib/coverage.ts";
 import { runAll, useNow, useTests } from "../../lib/tests.ts";
 import { useExplorer } from "../../store.ts";
@@ -9,9 +9,9 @@ import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { CovGlyph } from "./CovGlyph.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
-import { calloutMenu, coverageAreaMenu, coverageBarMenu, legendHelpMenu, runAgain, runPickerRowMenu } from "./coverageMenus.tsx";
+import { calloutMenu, coverageAreaMenu, coverageBarMenu, legendHelpMenu, legendKeyMenu, runAgain, runPickerRowMenu } from "./coverageMenus.tsx";
 import { MissingList } from "./MissingList.tsx";
-import { LEGEND_NOTES, lensModes, runLabel } from "../../lib/coverageView.ts";
+import { LEGEND_KEYS, LEGEND_NOTES, LEGEND_UNMARKED, lensModes, runLabel } from "../../lib/coverageView.ts";
 import { totalPatch, useChangedFiles, useChangedLines } from "../../lib/coverageChanged.ts";
 import { SPLIT_LABEL } from "../../lib/coverageSplit.ts";
 import { followInView } from "../views/follow.ts";
@@ -20,24 +20,34 @@ import { setCoverageSync } from "../../lib/coverage.ts";
 import { compareWithEntries } from "./compareWith.tsx";
 import "./coverage.css";
 
-const LEGEND: { state: CoverageState | "stale"; word: string }[] = [
-  { state: "covered", word: "Covered" },
-  { state: "partial", word: "Partly" },
-  { state: "missed", word: "Not covered" },
-  { state: "stale", word: "Not measured" },
-];
-
-/** D12: under 1500 px of window the legend keeps its swatches and drops its words (to the tooltips). */
-function useWide(px = 1500): boolean {
-  const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= px);
-  useEffect(() => {
-    const on = () => setWide(window.innerWidth >= px);
-    window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
-  }, [px]);
-  return wide;
+/** A legend swatch (T2): a piece of a code line, its background and its gutter strip, as the editor draws them. */
+function Swatch({ state }: { state: (typeof LEGEND_KEYS)[number]["state"] }) {
+  return (
+    <span className="rae-cov-swatch" data-cov={state} aria-hidden>
+      <span className="rae-cov-strip" data-cov={state} />
+    </span>
+  );
 }
 
+/** The legend's rows (the ? popover): swatch + word + what it means. */
+function LegendRows() {
+  return (
+    <div className="rae-covbar__keys" role="list" aria-label="What the backgrounds under the code mean">
+      {LEGEND_KEYS.map((k) => (
+        <div key={k.state} className="rae-covbar__keyrow" role="listitem" data-legend={k.state} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => legendKeyMenu(k.meaning))}>
+          <Swatch state={k.state} />
+          <span>
+            <b>{k.word}</b> {k.meaning.slice(k.meaning.indexOf(":") + 1).trim()}
+          </span>
+        </div>
+      ))}
+      <div className="rae-covbar__keyrow" role="listitem" data-legend="unmarked" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => legendKeyMenu(LEGEND_UNMARKED))}>
+        <span className="rae-cov-swatch" aria-hidden />
+        <span>{LEGEND_UNMARKED}</span>
+      </div>
+    </div>
+  );
+}
 
 /** The run picker (F11): which run each package's marks come from. */
 export function RunPicker({ variant = "bar" }: { variant?: "bar" | "tab" }) {
@@ -116,15 +126,16 @@ function LegendHelp() {
     <Popover
       open={open}
       onOpenChange={setOpen}
-      label="About the coverage lens"
+      label="Coverage legend"
       width="340px"
       trigger={
-        <button type="button" className="rae-covbar__btn" aria-label="About the coverage lens" title="About the coverage lens" onClick={() => setOpen(!open)}>
+        <button type="button" className="rae-covbar__btn rae-covbar__q" data-act="cov-legend-help" aria-label="What the colours mean" title="What the backgrounds under the code mean" onClick={() => setOpen(!open)}>
           ?
         </button>
       }
     >
       <div className="rae-covbar__help" style={{ padding: 10 }}>
+        <LegendRows />
         {LEGEND_NOTES.map((n) => (
           <p key={n} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => legendHelpMenu(n))}>
             {n}
@@ -146,7 +157,6 @@ export function CoverageBar() {
   const project = useExplorer((s) => !!s.snapshot);
   const running = useTests((s) => s.run?.status === "running" || !!s.starting);
   const canCover = useTests((s) => !!s.info?.packages.some((p) => p.state === "ready" && p.can.coverage));
-  const wide = useWide();
   const reason = useChangedLines((s) => s.reason);
   const changedFiles = useChangedFiles();
   const cache = useCoverage((s) => s.files);
@@ -212,11 +222,12 @@ export function CoverageBar() {
           </button>
         </>
       )}
-      <span className="rae-covbar__legend" aria-label="Legend">
-        {LEGEND.map((k) => (
-          <span key={k.state} className="rae-covbar__key" title={k.word}>
-            <span className="rae-cov-strip" data-cov={k.state === "stale" ? "stale" : k.state} aria-hidden />
-            {wide && k.word}
+      <span className="rae-covbar__legend" aria-label="Legend: the backgrounds under the code">
+        {LEGEND_KEYS.map((k) => (
+          // the words fold away when the bar is narrow (a container query); the ? popover always has them
+          <span key={k.state} className="rae-covbar__key" data-legend={k.state} title={k.meaning} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => legendKeyMenu(k.meaning))}>
+            <Swatch state={k.state} />
+            <span className="rae-covbar__word">{k.word}</span>
           </span>
         ))}
         <LegendHelp />

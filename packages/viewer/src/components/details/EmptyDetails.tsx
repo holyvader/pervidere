@@ -6,7 +6,7 @@ import { SIDEBAR_WIDTH, useExplorer } from "../../store.ts";
 import { DetailsStrip } from "../DetailsStrip.tsx";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
-import { isMac } from "../../lib/keymap.ts";
+import { isMac, keyHint } from "../../lib/keymap.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
@@ -36,7 +36,7 @@ export function EmptyDetails({ ids }: { ids: string[] }) {
       collapse={{ collapsed: !detailsOpen, strip: <DetailsStrip name={nodes.length ? `${nodes.length} selected` : "Details"} tile={null} /> }}
     >
       <PanelBar label={<SidebarTabs />} sticky>
-        <ActionIconButton label="Minimize the details" icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={() => setDetailsOpen(false)} />
+        <ActionIconButton label={`Minimize the details (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={() => setDetailsOpen(false)} />
       </PanelBar>
       {nodes.length ? (
         <Box px="3.5" py="3">

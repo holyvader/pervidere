@@ -806,7 +806,12 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                     {entryCounts.get(r.key)}
                   </span>
                 )}
-                {rc && <span className="rae-cov-pct">{rowRightText(rc)}</span>}
+                {rc && rowRightText(rc) && (
+                  <span className="rae-cov-pct rae-cov-pill" data-cov={rc.state}>
+                    <CovGlyph state={rc.state} size={11} />
+                    {rowRightText(rc)}
+                  </span>
+                )}
                 </span>
                 {el && <CodeActions id={el.id} />}
               </div>

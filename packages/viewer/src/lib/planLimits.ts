@@ -34,8 +34,20 @@ export function resetText(iso: string, now = Date.now()): string {
 /** All meters as text (Copy). */
 export function limitsText(rows: readonly AgentLimit[], now = Date.now()): string {
   return limitGroups(rows)
-    .flatMap(([, rs]) => rs.map((l) => `${l.label}: ${100 - l.percent}% left${l.resetsAt ? ` (${resetText(l.resetsAt, now)})` : ""}`))
+    .flatMap(([, rs]) => rs.map((l) => `${l.label}: ${usedText(l)}${l.resetsAt ? ` (${resetText(l.resetsAt, now)})` : ""}`))
     .join("\n");
+}
+
+/** How much of a meter is used, 0–100 (AI4: the ring and the dropdown say what's used, not what's left). */
+export const usedPercent = (l: Pick<AgentLimit, "percent">) => Math.max(0, Math.min(100, Math.round(l.percent)));
+
+/** "62% used". */
+export const usedText = (l: Pick<AgentLimit, "percent">) => `${usedPercent(l)}% used`;
+
+/** A meter's theme colour: the server's grading, else by how much is used (75% amber, 90% red). */
+export function limitTone(l: Pick<AgentLimit, "percent" | "severity">): "diff.removed.fg" | "diff.changed.fg" | "fg.muted" {
+  const used = usedPercent(l);
+  return l.severity === "critical" || used >= 90 ? "diff.removed.fg" : l.severity === "warning" || used >= 75 ? "diff.changed.fg" : "fg.muted";
 }
 
 /** Every token a turn's main loop used. */

@@ -220,6 +220,11 @@ const config = defineConfig({
           parameter: v("#48311f", "#efd5c5"),
           global: v("#91417a", "#e9a4d2"),
         },
+        // the editor's selection: Paper's and Graphite's `editorDefaults` (appThemes.ts; a test keeps them equal)
+        editor: {
+          selection: v("#c1d3f2", "#384e75"),
+          selectionInactive: v("#d3dae6", "#2e3645"),
+        },
       },
     },
   },

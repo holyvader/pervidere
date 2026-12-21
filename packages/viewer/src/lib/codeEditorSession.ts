@@ -125,6 +125,22 @@ const onName =
     return true;
   };
 
+/** A move on the name at the caret of the focused editor (the menu bar's Go / Edit items). */
+export type CaretAction = "declaration" | "typeDefinition" | "implementation" | "usages" | "rename" | "callHierarchy";
+
+/** Runs a caret move as its key would (nothing at the caret: nothing happens); false with no editor. */
+export function runAtCaret(action: CaretAction): boolean {
+  const view = session.current?.view;
+  if (!view) return false;
+  view.focus();
+  if (action === "callHierarchy") {
+    showCallHierarchy(currentFile(view), view.state.doc.lineAt(view.state.selection.main.head).number);
+    return true;
+  }
+  const moves = { declaration: goToDeclaration, typeDefinition: goToTypeDefinition, implementation: goToImplementation, usages: findUsages, rename: startRename } as const;
+  return onName(moves[action], action === "declaration")(view);
+}
+
 /**
  * ⌥⌘L / ⇧⌥F: the file reformatted as the project does it: its linter's safe fixes, then its
  * formatter (one undo step). `onSave`: no formatter configured isn't worth saying. The text typed

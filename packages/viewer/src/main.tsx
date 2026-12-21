@@ -24,6 +24,8 @@ applyStoredDiagramPalette();
 applyStoredTextSize();
 applyStoredEditorThemes();
 const [{ App }, { useExplorer }] = await Promise.all([import("./App.tsx"), import("./store.ts"), import("./lib/selectionHistory.ts")]);
+// the desktop app's menu bar (lib/appMenu.ts): its state and commands, after the store
+void import("./lib/appMenu.ts").then((m) => m.startAppMenu());
 // plugins: after the store (A3); the app never waits for them
 void import("./lib/plugins.ts").then((m) => {
   m.startPlugins();

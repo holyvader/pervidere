@@ -122,9 +122,9 @@ describe("POST /init", () => {
   test("the router: POST + JSON only, the body's path", async () => {
     const d = folder();
     const sp = new URLSearchParams();
-    expect((await gitWriteRequest("/init", "GET", "application/json", { path: d }, sp, ctx([d]))).status).toBe(405);
-    expect((await gitWriteRequest("/init", "POST", "text/plain", { path: d }, sp, ctx([d]))).status).toBe(415);
-    expect((await gitWriteRequest("/init", "POST", "application/json", [d], sp, ctx([d]))).status).toBe(400);
+    expect((await gitWriteRequest("/init", "GET", "application/json", { path: d }, sp, ctx([d])))?.status).toBe(405);
+    expect((await gitWriteRequest("/init", "POST", "text/plain", { path: d }, sp, ctx([d])))?.status).toBe(415);
+    expect((await gitWriteRequest("/init", "POST", "application/json", [d], sp, ctx([d])))?.status).toBe(400);
     const r = await gitWriteRequest("/init", "POST", "application/json", { path: d }, sp, ctx([d]));
     expect(r).toEqual({ status: 200, body: { root: d, branch: "trunk" } });
   });

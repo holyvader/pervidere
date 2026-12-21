@@ -324,7 +324,7 @@ async function pumpMenu(win) {
     }
     if (gen !== menuBarState.gen || !menuTalks(win)) return;
     if (raw == null) {
-      if (++tries > 40) return;
+      if (++tries > 240) return; // a minute: a slow first start still gets its menu
       await sleep(250);
       continue;
     }

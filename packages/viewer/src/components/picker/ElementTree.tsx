@@ -13,6 +13,7 @@ import { setDragGhost, TREE_DRAG_TYPE } from "../../lib/treeDrag.ts";
 import { useExplorerCoverage } from "../coverage/explorerCoverage.ts";
 import { needsReveal } from "../../lib/treeReveal.ts";
 import { coverageLine } from "../../lib/coverageLens.ts";
+import { allRouteEndpoints, countLabel, summaryLine } from "../../graph/routeEndpoints.ts";
 import "./picker.css";
 
 export type TickState = "off" | "on" | "file" | "all" | "partial";
@@ -103,6 +104,8 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const filter = useRelationFilter({ allGroups: true });
   const diffOverlay = useExplorer((s) => s.diffOverlay);
   const index = useExplorer((s) => s.index);
+  // the Routes section: each page / API route's backend requests (CT1)
+  const requests = useMemo(() => (section === "routes" && snapshot && index ? allRouteEndpoints(snapshot, index) : undefined), [section, snapshot, index]);
   const bigLimits = useExplorer((s) => s.bigFile);
   // diff snapshots: folders holding changed files get a dot
   const diffShown = !!snapshot?.diff && diffOverlay;
@@ -449,6 +452,11 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               )}
               {!note && !changesOnly && n.kind === "file" && n.children.length > 0 && <span className="rae-tree__note">{n.children.length}</span>}
               {!note && n.file && node?.fileName && !node.route?.next?.rendering && <span className="rae-tree__note">{node.fileName}</span>}
+              {node && requests?.has(node.id) && (
+                <span className="rae-tree__note rae-tree__req" title={summaryLine(requests.get(node.id)!)}>
+                  {countLabel(requests.get(node.id))}
+                </span>
+              )}
               {!note && node?.route?.next?.rendering && (
                 <span className="rae-tree__note" title={node.route.next?.rendering.reasons.join("\n")}>
                   {renderingLabel(node.route.next?.rendering)}

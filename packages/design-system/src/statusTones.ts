@@ -72,3 +72,15 @@ export const COVERAGE_NONE = ["#8a877f", "#6e727a"] as const;
 
 /** Graphite's slate card fill, by mode (light, dark): what a custom coverage seed is lifted to read on (R1). */
 export const GRAPHITE_CARD_BG = ["#323943", "#3A414C"] as const;
+
+/**
+ * API calls (endpoints per route, 2026-12-21): the HTTP method chips. Reads (GET, HEAD, a tRPC query:
+ * green 155), writes (POST, PUT, PATCH, a tRPC mutation: amber 70), deletes (DELETE: red 25). No blue,
+ * hue 240–280 is selection's.
+ */
+export type HttpTone = "read" | "write" | "delete";
+const httpHue: Record<HttpTone, number> = { read: 155, write: 70, delete: 25 };
+export const HTTP_TONES: Record<"light" | "dark", Record<HttpTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>> = {
+  light: Object.fromEntries(Object.entries(httpHue).map(([k, h]) => [k, previewTone(h, false)])) as Record<HttpTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+  dark: Object.fromEntries(Object.entries(httpHue).map(([k, h]) => [k, previewTone(h, true)])) as Record<HttpTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+};

@@ -20,7 +20,7 @@ export interface CallSite {
 
 export type CallRow =
   /** `member`: the class's method called (`Foo.find(…)`); its rows are then that method's own calls. */
-  | { kind: "el"; id: string; via: "hook" | "call" | "action"; kids: CallRow[]; site?: CallSite; member?: string }
+  | { kind: "el"; id: string; via: "hook" | "call" | "action"; kids: CallRow[]; site?: CallSite; member?: string; event?: true }
   /** `path`: the call's URL with what the call sites hand in filled in (a helper's `{url}` parameter); else `call.path`. */
   | { kind: "api"; call: ApiCall; owner: string; path?: string }
   | { kind: "invalidates"; key: string[]; owner: string; kids: CallRow[] }
@@ -78,12 +78,12 @@ export function calleesOf(s: Snapshot, index: GraphIndex, id: string, inMember?:
     const to = s.nodes[e.to];
     if (!via || !to || to.kind === "external" || to.kind === "type" || to.kind === "module") continue;
     // calls the snapshot tells apart (methods: theirs and the caller's); else the edge as one call
-    const calls = e.calls?.filter((c) => inMember === undefined || c.in === inMember) ?? (inMember === undefined || !e.calls ? [{ line: e.line ?? 0, col: e.col, member: undefined }] : []);
+    const calls = e.calls?.filter((c) => inMember === undefined || c.in === inMember) ?? (inMember === undefined || !e.calls ? [{ line: e.line ?? 0, col: e.col, member: undefined, ...(e.event ? { event: true as const } : {}) }] : []);
     for (const c of calls) {
       const key = `${e.to}.${c.member ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ id: e.to, via, line: c.line || e.line, ...(c.line ? (c.col ? { col: c.col } : {}) : e.col ? { col: e.col } : {}), member: c.member, ...("args" in c && c.args ? { args: c.args } : {}) });
+      out.push({ id: e.to, via, line: c.line || e.line, ...(c.line ? (c.col ? { col: c.col } : {}) : e.col ? { col: e.col } : {}), member: c.member, ...("args" in c && c.args ? { args: c.args } : {}), ...(c.event ? { event: true as const } : {}) });
     }
   }
   // a class's method calling its own other methods (`this.load()`)
@@ -91,7 +91,7 @@ export function calleesOf(s: Snapshot, index: GraphIndex, id: string, inMember?:
     for (const c of s.nodes[id]?.selfCalls ?? []) {
       if (c.in !== inMember || seen.has(`${id}.${c.member}`)) continue;
       seen.add(`${id}.${c.member}`);
-      out.push({ id, via: "call", line: c.line, ...(c.col ? { col: c.col } : {}), member: c.member, ...(c.args ? { args: c.args } : {}) });
+      out.push({ id, via: "call", line: c.line, ...(c.col ? { col: c.col } : {}), member: c.member, ...(c.args ? { args: c.args } : {}), ...(c.event ? { event: true as const } : {}) });
     }
   }
   return out.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
@@ -105,6 +105,8 @@ export interface Callee {
   col?: number;
   member?: string;
   args?: string[];
+  /** Called from an event handler of a component / hook (Edge.event, EdgeCall.event). */
+  event?: true;
 }
 
 /**
@@ -199,7 +201,7 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
     // (a library call that is an API call — `axios({ url })`, `ky.get(…)` — is its API row)
     const isApi = (c: { name: string; line?: number }) => !!n.apiCalls?.some((a) => a.line === c.line && a.client && (c.name === a.client || c.name.startsWith(`${a.client}.`)));
     for (const c of n.libraryCalls ?? []) if (here(c.line) && !isApi(c)) lib(c.name, c.lib, "call", c.line);
-    const add = (to: string, via: "hook" | "call" | "action", site?: CallSite, called?: string, args?: string[]) => {
+    const add = (to: string, via: "hook" | "call" | "action", site?: CallSite, called?: string, args?: string[], event?: true) => {
       if (++count > MAX_ROWS) {
         truncated = true;
         return;
@@ -209,9 +211,9 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
       const kids = grow(to, next, depth + 1, called, inner);
       // what builds an API call's URL (`axios({ url: ENDPOINTS.BY_ID(id) })`, `fetch(urlOf(x))`) and calls nothing: in the API row already
       if (!kids.length && site && n.apiCalls?.some((a) => a.line === site.line)) return;
-      rows.push({ kind: "el", id: to, via, kids, site, member: called });
+      rows.push({ kind: "el", id: to, via, kids, site, member: called, ...(event ? { event } : {}) });
     };
-    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member, c.args);
+    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member, c.args, c.event);
     return rows;
   };
   const rows = grow(rootId, new Set(), 0);

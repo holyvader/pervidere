@@ -14,7 +14,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
-import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
+import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
 import { inTokenScopes } from "./tokens.ts";
 
 const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
@@ -145,6 +145,12 @@ export interface ThemeColors {
   projectClaude?: string;
   /** Projects panel: a parallel step's copy. */
   projectParallel?: string;
+  /** API calls (endpoints per route): the method chip of reads (GET, HEAD, tRPC queries). */
+  httpRead?: string;
+  /** API calls: the method chip of writes (POST, PUT, PATCH, tRPC mutations). */
+  httpWrite?: string;
+  /** API calls: the method chip of DELETE. */
+  httpDelete?: string;
 }
 
 export const THEME_COLOR_KEYS = ["background", "sidebar", "text", "border", "canvas", "code", "keyword", "type", "name", "string", "punctuation", "comment"] as const satisfies readonly (keyof ThemeColors)[];
@@ -194,15 +200,19 @@ export type PreviewColorKey = (typeof PREVIEW_COLOR_KEYS)[number];
 export const PROJECT_COLOR_KEYS = ["projectJira", "projectLinear", "projectClaude", "projectParallel"] as const satisfies readonly (keyof ThemeColors)[];
 export type ProjectColorKey = (typeof PROJECT_COLOR_KEYS)[number];
 
+/** The optional seeds of API calls' method chips (endpoints per route). */
+export const HTTP_COLOR_KEYS = ["httpRead", "httpWrite", "httpDelete"] as const satisfies readonly (keyof ThemeColors)[];
+export type HttpColorKey = (typeof HTTP_COLOR_KEYS)[number];
+
 /** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS, ...HTTP_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
-export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage" | "Live preview" | "Projects";
+export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage" | "Live preview" | "Projects" | "API calls";
 
 /** The editor's groups, in order. */
-export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects"];
+export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls"];
 
 /** What each seed is called in the theme editor, by group (THEME_COLOR_GROUPS). */
 export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
@@ -259,6 +269,9 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "projectLinear", label: "Linear ticket", group: "Projects" },
   { key: "projectClaude", label: "Claude thread", group: "Projects" },
   { key: "projectParallel", label: "Parallel step", group: "Projects" },
+  { key: "httpRead", label: "GET (reads)", group: "API calls" },
+  { key: "httpWrite", label: "POST / PUT / PATCH", group: "API calls" },
+  { key: "httpDelete", label: "DELETE", group: "API calls" },
 ];
 
 /**
@@ -592,10 +605,35 @@ export function projectTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<
   return out;
 }
 
+const HTTP_TOKEN: Record<HttpColorKey, HttpTone> = { httpRead: "read", httpWrite: "write", httpDelete: "delete" };
+
+/** What an API calls seed looks like when a theme doesn't set it (theme.ts `http.*`, HTTP_TONES). */
+export function httpDefaults(theme: Pick<AppTheme, "mode">): Record<HttpColorKey, string> {
+  const t = HTTP_TONES[theme.mode];
+  return Object.fromEntries(HTTP_COLOR_KEYS.map((k) => [k, hexOf(t[HTTP_TOKEN[k]].solid)])) as Record<HttpColorKey, string>;
+}
+
+/** The API calls tokens a theme sets (only for the seeds it has): `solid` the seed, `subtle` the chip's tint, `fg` its text (≥ 4.5 : 1). */
+export function httpTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<string, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const out: Record<string, string> = {};
+  for (const k of HTTP_COLOR_KEYS) {
+    const seed = c[k];
+    if (!seed) continue;
+    const name = HTTP_TOKEN[k];
+    const subtle = mix(c.background, seed, dark ? 0.22 : 0.14);
+    out[`http.${name}.solid`] = seed;
+    out[`http.${name}.subtle`] = subtle;
+    out[`http.${name}.fg`] = ensureContrast(ensureContrast(seed, subtle, 4.5, c.text), c.background, 4.5, c.text);
+  }
+  return out;
+}
+
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme) };
+  return { ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -759,7 +797,7 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */

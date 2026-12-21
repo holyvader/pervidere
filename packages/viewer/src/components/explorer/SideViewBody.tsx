@@ -1,5 +1,7 @@
 import { ActionIconButton, Button, ContextMenu, Flex, Kbd, PanelBar, Text, textPx } from "@rae/design-system";
-import { IconFilter, IconLocate, IconPanelClose } from "@rae/design-system/icons";
+import { IconFilter, IconFolderTree, IconList, IconLocate, IconPanelClose } from "@rae/design-system/icons";
+import { RoutesRequests } from "./RoutesRequests.tsx";
+import { usePersistentState } from "../../lib/settings.ts";
 import { isComparison } from "../../lib/diff.ts";
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -36,6 +38,8 @@ import { useFold } from "../containers/viewHostContext.ts";
  */
 export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) {
   const snapshot = useExplorer((s) => s.snapshot);
+  // the Routes section: the route tree, or each route's backend requests side by side (CT1)
+  const [routesView, setRoutesView] = usePersistentState<"tree" | "requests">("rae.routesView", "tree");
   const graph = useExplorer((s) => s.graph);
   const selection = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const viewMode = useExplorer((s) => s.viewMode);
@@ -213,8 +217,18 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
               <ElementTree mode="browse" section="files" onRowKey={onRowKey} onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Filter files…" hideFilter={!filtering} />
             </ExplorerSection>
             {hasRoutes && (
-              <ExplorerSection id="routes" title="Routes" grow={1}>
-                <ElementTree mode="browse" section="routes" onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={routesInput} hideFilter emptyText="No routes." />
+              <ExplorerSection
+                id="routes"
+                title="Routes"
+                grow={1}
+                actions={<ActionIconButton size="2xs" label={routesView === "requests" ? "Show the route tree" : "Requests per route"} icon={routesView === "requests" ? <IconFolderTree size={13} /> : <IconList size={13} />} aria-pressed={routesView === "requests"} onClick={() => setRoutesView(routesView === "requests" ? "tree" : "requests")} />}
+                menu={() => [{ type: "item", value: "routes-view", label: routesView === "requests" ? "Show the route tree" : "Show requests per route", onSelect: () => setRoutesView(routesView === "requests" ? "tree" : "requests") }]}
+              >
+                {routesView === "requests" && snapshot ? (
+                  <RoutesRequests snapshot={snapshot} />
+                ) : (
+                  <ElementTree mode="browse" section="routes" onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={routesInput} hideFilter emptyText="No routes." />
+                )}
               </ExplorerSection>
             )}
             {hasLibraries && (

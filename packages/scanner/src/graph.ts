@@ -1,5 +1,5 @@
 import { basename, dirname, relative } from "node:path";
-import type { Condition, Edge, EdgeCall, EdgeKind, GraphNode, HookUsage, ImportType, JsxNode, NodeId } from "@rae/schema";
+import type { ApiCall, Condition, Edge, EdgeCall, EdgeKind, GraphNode, HookUsage, ImportType, JsxNode, NodeId } from "@rae/schema";
 import type { FileExtract, RawJsxNode, Resolved } from "./extract/types.ts";
 import { activeAdapters, roleOf, runGraphPasses, type GraphContext } from "./frameworks/index.ts";
 import type { ProjectInfo } from "./project.ts";
@@ -283,6 +283,8 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       return;
     }
     if (e.specifiers) existing.specifiers = [...new Set([...(existing.specifiers ?? []), ...e.specifiers])];
+    // a callee called on load somewhere counts as on load
+    if (existing.event && !e.event) delete existing.event;
     if (e.calls) {
       const calls = (existing.calls ??= []);
       for (const c of e.calls) if (!calls.some((x) => x.member === c.member && x.in === c.in)) calls.push(c);
@@ -361,7 +363,17 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       // invokes (only scanned decls; calls into libraries are visible via module imports — and listed
       // on the node, for the call tree: `libraryCalls`)
       const libraryCalls: NonNullable<GraphNode["libraryCalls"]> = [];
-      if (node.apiCalls) node.apiCalls = node.apiCalls.map((a) => (a.path.includes("{") ? { ...a, path: resolveText(f, a.path) } : a));
+      if (node.apiCalls) {
+        // `TripService.get(id)` read as an HTTP client's get: a class of the project with that method is a call, not an API call
+        const projectMethod = (a: ApiCall) => {
+          if (a.via !== "http" || !a.client || a.client.startsWith("this.")) return false;
+          const t = resolveRef(f, a.client);
+          const target = t && nodes[t.id];
+          return !!target && target.kind === "function" && !!(target.functions?.some((fn) => fn.name === a.method.toLowerCase()) || ownerOf(target.id, a.method.toLowerCase()));
+        };
+        node.apiCalls = node.apiCalls.filter((a) => !projectMethod(a)).map((a) => (a.path.includes("{") ? { ...a, path: resolveText(f, a.path) } : a));
+        if (!node.apiCalls.length) delete node.apiCalls;
+      }
       const selfCalls: EdgeCall[] = [];
       for (const c of d.calls) {
         const t = resolveRef(f, c.local, c.member);
@@ -371,7 +383,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
         if (c.member && target?.kind === "function" && target.functions && !target.functions.some((fn) => fn.name === c.member)) target = ownerOf(target.id, c.member) ?? target;
         if (target?.id === did) {
           // its own method calling another of its methods (`this.load()`): kept on the node, the call tree follows it
-          if (c.member && c.line && target.functions?.some((fn) => fn.name === c.member)) selfCalls.push({ member: c.member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}) });
+          if (c.member && c.line && target.functions?.some((fn) => fn.name === c.member)) selfCalls.push({ member: c.member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...(c.event ? { event: true as const } : {}) });
           continue;
         }
         // through an instance (`repo.find()`): only a class's method counts (an interface's isn't code)
@@ -387,8 +399,9 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
         const kind: EdgeKind = target.kind === "component" ? "renders" : target.kind === "serverAction" ? "invokesAction" : "invokes";
         // which method: the target's (when it has one by that name) and the caller's (in a class)
         const member = c.member && target.functions?.some((fn) => fn.name === c.member) ? c.member : undefined;
-        const calls = kind === "invokes" && c.line && (member || c.in || args) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}) }] : undefined;
-        addEdge({ from: did, to: target.id, kind, line: kind === "renders" ? undefined : c.line, ...(kind !== "renders" && c.col ? { col: c.col } : {}), calls });
+        const event = c.event && kind !== "renders" ? { event: true as const } : {};
+        const calls = kind === "invokes" && c.line && (member || c.in || args) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...event }] : undefined;
+        addEdge({ from: did, to: target.id, kind, line: kind === "renders" ? undefined : c.line, ...(kind !== "renders" && c.col ? { col: c.col } : {}), calls, ...event });
       }
 
       if (libraryCalls.length) node.libraryCalls = libraryCalls;

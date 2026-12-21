@@ -28,6 +28,8 @@ import { callKey, stepRows, useCallTreeCoverage } from "../coverage/treeCoverage
 import { type CallCov, callLine } from "../../lib/coverageLens.ts";
 import { focusElement, type FocusRow, focusRows, noteAway, pickSite, useFocusFor } from "../../lib/coverageSplit.ts";
 import { openMenu } from "../menus/menuHost.ts";
+import { EndpointsSection } from "./EndpointsSection.tsx";
+import { routeOfFile } from "../../lib/showEndpoints.ts";
 
 /** Plain kinds are marked by the kind's icon, as everywhere else; the rest (method, query, HTTP…) keep a word. */
 const PLAIN = new Set(["COMP", "FN", "HOOK", "ACTION", "MODULE"]);
@@ -276,6 +278,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
 
   if (!snapshot || !index) return null;
   const rootNode = root ? snapshot.nodes[root] : undefined;
+  const endpointsRoute = file ? routeOfFile(snapshot, file) : activeTab && snapshot.nodes[activeTab]?.kind === "route" ? activeTab : undefined;
   const tabs = <StartTabs snapshot={snapshot} pins={pins} active={activeTab} allLabel="Selection" />;
   const baseCalls = rootNode && baseOpen === rootNode.id ? callsDelta(baseDelta(rootNode.id)?.rows) : undefined;
   if (!rootNode)
@@ -468,6 +471,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
 
       {baseOpen === rootNode.id && <BaseCallsStrip id={rootNode.id} />}
       <div className="rae-view__scroll">
+        {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
+        {dir === "callees" && endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
         {dir === "callees" && (
         <div ref={treeBox} className="rae-rtree__list rae-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-rae-lang={editorLanguage(rootNode.filePath)} onKeyDown={(e) => stepRows(e, e.currentTarget)}>
           {rows.length === 0 && (

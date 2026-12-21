@@ -23,6 +23,8 @@ import { CodeActions } from "./ViewParts.tsx";
 import { pinEntry, usesMenuEntries, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { pinsOf } from "../../lib/treeTabs.ts";
+import { EndpointsSection } from "./EndpointsSection.tsx";
+import { routeOfFile } from "../../lib/showEndpoints.ts";
 import { StartTabs } from "./StartTabs.tsx";
 import { BaseLetter, BaseStrip } from "../compare/BaseCompare.tsx";
 import { useBaseCompare } from "../../lib/baseCompare.ts";
@@ -426,6 +428,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   }, [covFocus?.seq]);
 
   if (!snapshot) return null;
+  const endpointsRoute = file ? routeOfFile(snapshot, file) : tab && pins.includes(tab) && snapshot.nodes[tab]?.kind === "route" ? tab : undefined;
   if (!file && !forest?.entries.length)
     return (
       <div className="rae-view">
@@ -556,6 +559,8 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
       </nav>
 
       <div className="rae-view__scroll">
+        {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
+        {endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
         <div className="rae-rtree__list" role="tree" aria-label="Render tree" ref={list} onKeyDown={(e) => stepRows(e, list.current)}>
           {rows.length === 0 && changedOnly && (
             <p className="rae-view__note rae-rtree__empty" role="status">

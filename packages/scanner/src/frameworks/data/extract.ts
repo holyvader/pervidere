@@ -1,5 +1,5 @@
 import type { ApiCall, QueryUse } from "@rae/schema";
-import { isFunction, memberName, type N, type SourceText, unwrap, walk } from "../../extract/util.ts";
+import { isFunction, memberName, type N, runsOnEvent, type SourceText, unwrap, walk } from "../../extract/util.ts";
 import type { DeclExtract } from "../../extract/types.ts";
 import type { ExtractHooks } from "../extract.ts";
 
@@ -82,6 +82,8 @@ function urlReader(locals?: Map<string, N>, isParam?: (name: string) => boolean)
     if (x?.type === "TemplateLiteral") return x.quasis.map((q: N, i: number) => (q.value?.cooked ?? "") + (i < x.expressions.length ? read(x.expressions[i], depth + 1) : "")).join("");
     if (x?.type === "BinaryExpression" && x.operator === "+") return read(x.left, depth + 1) + read(x.right, depth + 1);
     if (x?.type === "Identifier" && locals?.has(x.name) && !isParam?.(x.name) && depth < 4) return read(locals.get(x.name), depth + 1);
+    // `String(id)`, `encodeURIComponent(slug)`: the value itself
+    if (x?.type === "CallExpression" && unwrap(x.callee)?.type === "Identifier" && /^(String|Number|encodeURIComponent|encodeURI)$/.test(unwrap(x.callee).name) && x.arguments?.length === 1) return read(x.arguments[0], depth + 1);
     // `ENDPOINTS.UPCOMING(page)`: a URL builder, by its name
     const name = nameOf(x?.type === "CallExpression" ? x.callee : x);
     if (name && name !== "this") return `{${name}}`;
@@ -157,8 +159,13 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
     return undefined;
   };
 
-  walk(root, (n) => {
+  // components and hooks: an API call made in an event handler (ApiCall.event)
+  const timed = decl?.kind === "component" || decl?.kind === "hook";
+  let at: N[] = [];
+  const addCall = (c: ApiCall) => apiCalls.push(timed && runsOnEvent(at, root) ? { ...c, event: true } : c);
+  walk(root, (n, anc) => {
     if (n.type !== "CallExpression") return;
+    at = anc;
     const callee = unwrap(n.callee);
     const name = callee?.type === "MemberExpression" ? memberName(callee.property) : callee?.name;
     const arg = n.arguments?.[0];
@@ -173,7 +180,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
     const chain = callee?.type === "MemberExpression" ? chainOf(callee.object) : undefined;
     // fetch(url, { method }), window.fetch(…)
     if (name === "fetch" && (callee?.type === "Identifier" || (chain && !chain.segs.length && /^(window|globalThis|self)$/.test(chain.root ?? "")))) {
-      apiCalls.push({ via: "fetch", method: methodOf(n.arguments?.[1]), path: urlOf(arg), line: lineOf(n) });
+      addCall({ via: "fetch", method: methodOf(n.arguments?.[1]), path: urlOf(arg), line: lineOf(n) });
       return;
     }
     // axios({ url, method }), ky(url, { method }), request(url)
@@ -181,7 +188,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
       const cfg = unwrap(arg)?.type === "ObjectExpression" ? arg : n.arguments?.[1];
       const url = unwrap(arg)?.type === "ObjectExpression" ? prop(arg, "url") : arg;
       if (url) {
-        apiCalls.push({ via: "http", method: methodOf(cfg), path: urlOf(url), client: name, line: lineOf(n) });
+        addCall({ via: "http", method: methodOf(cfg), path: urlOf(url), client: name, line: lineOf(n) });
         return;
       }
     }
@@ -190,13 +197,13 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
       // a typed RPC client (Hono): api.users[':id'].$get(…)
       if (/^\$(get|post|put|patch|delete)$/.test(name) && client && client !== "this") {
         const path = "/" + segs.filter((s) => s !== "index").join("/");
-        apiCalls.push({ via: "rpc", method: name.slice(1).toUpperCase(), path, client, line: lineOf(n) });
+        addCall({ via: "rpc", method: name.slice(1).toUpperCase(), path, client, line: lineOf(n) });
         return;
       }
       // tRPC: trpc.user.byId.useQuery() / .query() / .mutate()
       if (client && /^(trpc|api)$/.test(client) && segs.length && /^(useQuery|useSuspenseQuery|useInfiniteQuery|useMutation|query|mutate|mutateAsync|fetch|prefetch)$/.test(name) && !segs.some((s) => s.startsWith("$"))) {
         if (client === "trpc" || segs.length >= 2) {
-          apiCalls.push({ via: "trpc", method: /mutat/i.test(name) ? "MUTATION" : "QUERY", path: segs.join("."), client, line: lineOf(n) });
+          addCall({ via: "trpc", method: /mutat/i.test(name) ? "MUTATION" : "QUERY", path: segs.join("."), client, line: lineOf(n) });
           return;
         }
       }
@@ -208,7 +215,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
         if (name === "request" && CLIENT.test(clientName) && unwrap(arg)?.type === "ObjectExpression") {
           const url = prop(arg, "url");
           if (url) {
-            apiCalls.push({ via: "http", method: methodOf(arg), path: urlOf(url), client: shown, line: lineOf(n) });
+            addCall({ via: "http", method: methodOf(arg), path: urlOf(url), client: shown, line: lineOf(n) });
             return;
           }
         }
@@ -217,7 +224,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
           // a path as written goes with any client; a computed one only with a client by its name
           const literal = isText(unwrap(arg)) && looksLikePath(path) && !path.startsWith("{");
           if ((literal && /^\w+$/.test(clientName) && !/^(map|set|cache|params|searchParams|headers|formData|storage|localStorage|sessionStorage|cookies|router)$/i.test(clientName)) || (CLIENT.test(clientName) && looksLikePath(path))) {
-            apiCalls.push({ via: "http", method: name.toUpperCase(), path, client: shown, line: lineOf(n) });
+            addCall({ via: "http", method: name.toUpperCase(), path, client: shown, line: lineOf(n) });
             return;
           }
         }

@@ -125,6 +125,8 @@ export interface ApiCall {
   /** The client it goes through (`api`, `axios`, `trpc`); none for fetch. */
   client?: string;
   line: number;
+  /** Made in a component's or hook's event handler (`onClick`, a local `handleSubmit`, `useMutation`'s function), not on load. */
+  event?: true;
 }
 
 /** A React Query query or mutation it defines (`queryOptions`, `useQuery`, `useMutation`…), by its key: literal parts as written, the rest `{expr}`. */
@@ -410,6 +412,8 @@ export interface Edge {
    * the caller is a class.
    */
   calls?: EdgeCall[];
+  /** `invokes` / `invokesAction` from a component or hook: every call of it is made in an event handler (`onClick`, `useCallback`…), not on load. */
+  event?: true;
 }
 
 export interface EdgeCall {
@@ -420,6 +424,8 @@ export interface EdgeCall {
   col?: number;
   /** The arguments that are URLs, constants filled in (`""` for the others): the call tree fills the callee's URL parameters in with them. */
   args?: string[];
+  /** Made in an event handler (see Edge.event). */
+  event?: true;
 }
 
 export interface ScanStats {

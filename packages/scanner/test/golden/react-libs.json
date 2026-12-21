@@ -433,7 +433,8 @@
      "via": "fetch",
      "method": "POST",
      "path": "/api/users",
-     "line": 8
+     "line": 8,
+     "event": true
     },
     {
      "via": "trpc",

@@ -113,3 +113,57 @@ export function calleeName(call: N): string | undefined {
   const c = unwrap(call.callee);
   return c?.type === "Identifier" ? c.name : c?.type === "MemberExpression" ? c.property?.name : undefined;
 }
+
+/** Hooks whose callbacks run while the component mounts / renders (effects, queries, memos): code in them runs on load. */
+const LOAD_HOOKS = /^(useEffect|useLayoutEffect|useInsertionEffect|useMemo|useQuery|useSuspenseQuery|useInfiniteQuery|useSuspenseInfiniteQuery|useQueries|useSuspenseQueries|useSWR|useSWRImmutable|useSWRInfinite|useSyncExternalStore|usePrefetchQuery|use)$/;
+/** JSX attributes that take an event handler: `onClick`, `onSubmit`…, a form's `action` / `formAction`. */
+const EVENT_PROP = /^(on[A-Z]\w*|action|formAction)$/;
+
+/**
+ * Whether code inside a component's or hook's body runs later, on an event, rather than while it
+ * renders / mounts: inside a function that is an event handler (`onClick={() => save()}`, a local
+ * `handleSubmit`, `function submit()`), a `useCallback` / `useMutation({ mutationFn })` callback.
+ * Callbacks of effects and queries (`useEffect`, `useQuery({ queryFn })`, `useSWR`) run on load; a
+ * callback handed to any other call (`.map`, `.then`, `Promise.all`) is read through to the function
+ * around it. `self`: an identifier handed as a value (`onClick={save}`, `useQuery({ queryFn: load })`).
+ */
+export function runsOnEvent(anc: N[], body: N, self?: N): boolean {
+  // how a function (or a function handed as a value) at `fn`, child of anc[at], is run
+  const judge = (fn: N, at: number): "load" | "event" | "through" => {
+    let k = at;
+    let arg = fn;
+    while (k >= 0 && (anc[k]?.type === "ParenthesizedExpression" || anc[k]?.type?.startsWith("TS"))) arg = anc[k--];
+    const p = anc[k];
+    if (!p) return "load";
+    // a class component's lifecycle methods run on load, its other methods on events
+    if (p.type === "MethodDefinition") return /^(render|constructor|componentDidMount|componentDidUpdate|getDerivedStateFromProps)$/.test(memberName(p.key) ?? "") ? "load" : "event";
+    if (p.type === "JSXExpressionContainer") {
+      const attr = anc[k - 1];
+      return attr?.type === "JSXAttribute" && EVENT_PROP.test(attr.name?.name ?? "") ? "event" : "load";
+    }
+    let call: N | undefined;
+    if (p.type === "CallExpression" && p.arguments?.includes(arg)) call = p;
+    else if (p.type === "Property" && p.value === arg && anc[k - 1]?.type === "ObjectExpression" && anc[k - 2]?.type === "CallExpression" && anc[k - 2].arguments?.includes(anc[k - 1])) call = anc[k - 2];
+    else if (p.type === "Property" && p.value === arg) {
+      // `{ onClick: save }` handed somewhere: an event when named like one
+      return EVENT_PROP.test(memberName(p.key) ?? "") ? "event" : self ? "load" : "event";
+    }
+    if (!call) return self ? "load" : "event";
+    const name = calleeName(call) ?? "";
+    if (HOOK_RE.test(name)) return LOAD_HOOKS.test(name) ? "load" : "event";
+    return "through";
+  };
+  if (self) {
+    const r = judge(self, anc.length - 1);
+    if (r !== "through") return r === "event";
+  }
+  for (let i = anc.length - 1; i >= 0; i--) {
+    const a = anc[i];
+    if (a === body) return false;
+    if (isFunction(a)) {
+      const r = judge(a, i - 1);
+      if (r !== "through") return r === "event";
+    }
+  }
+  return false;
+}

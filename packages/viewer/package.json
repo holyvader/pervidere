@@ -19,7 +19,8 @@
     "e2e:commit": "bun e2e/commit.ts",
     "e2e:git-init": "bun e2e/gitInit.ts",
     "e2e:views": "bun e2e/viewContainers.ts",
-    "e2e:blame": "bun e2e/blame.ts"
+    "e2e:blame": "bun e2e/blame.ts",
+    "e2e:endpoints": "bun e2e/endpoints.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

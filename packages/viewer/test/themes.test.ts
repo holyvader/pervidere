@@ -568,8 +568,8 @@ describe("test colours (Tests & coverage)", () => {
   });
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
-    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS]);
+    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls"]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");
@@ -678,6 +678,28 @@ describe("Live preview colours (address bar)", () => {
       expect(color.contrast(tok["preview.tag2.fg"]!, base.colors.background)).toBeGreaterThanOrEqual(4.5);
       expect(tok["preview.connected.solid"]).toBe("#00ff00");
       expect(tok["preview.tag1.solid"]).toBeUndefined();
+    }
+  });
+});
+
+describe("API calls colours (endpoints per route)", () => {
+  test("the group: GET, writes and DELETE, all optional, defaults from HTTP_TONES", () => {
+    expect(themes.THEME_COLOR_FIELDS.filter((f) => f.group === "API calls").map((f) => f.key)).toEqual([...themes.HTTP_COLOR_KEYS]);
+    for (const base of themes.BUILT_IN_THEMES) {
+      const d = themes.httpDefaults(base);
+      expect(Object.keys(d)).toEqual([...themes.HTTP_COLOR_KEYS]);
+      expect(Object.values(d).every((x) => /^#[0-9a-f]{6}$/i.test(x))).toBe(true);
+      expect(themes.httpTokens(base)).toEqual({});
+    }
+  });
+
+  test("a seed writes solid, subtle and fg; fg reads on the chip's tint and the panel (≥ 4.5 : 1)", () => {
+    for (const base of themes.BUILT_IN_THEMES) {
+      const tok = themes.httpTokens({ ...base, colors: { ...base.colors, httpWrite: "#888888" } });
+      expect(tok["http.write.solid"]).toBe("#888888");
+      expect(color.contrast(tok["http.write.fg"]!, tok["http.write.subtle"]!)).toBeGreaterThanOrEqual(4.5);
+      expect(color.contrast(tok["http.write.fg"]!, base.colors.background)).toBeGreaterThanOrEqual(4.5);
+      expect(tok["http.read.solid"]).toBeUndefined();
     }
   });
 });

@@ -129,6 +129,11 @@ e2e/gitWorkspace.ts     the Git workspace (GT1: activity item, ⌘9, Esc, View: 
                         requests tab (GT3: filters, rows, preview, every menu, Open in Compare, Check out, a CLI failure);
                         own server on 5611, the git fixture with more open requests in the fake gh's world;
                         `PW_CHROMIUM_PATH=… bun run e2e:git-workspace [outDir]` in packages/viewer
+e2e/clone.ts            Clone repository… (G2; own server on 5606 with RAE_FAKE_HOST=1: github.com, gitlab.com, a self-hosted
+                        GitLab, a signed-out GHE host; acme/shop clones from a local bare repo via file://; `bun run e2e:clone`).
+                        Dialog components/clone/ (CloneDialog, cloneMenus), state lib/cloneRepo.ts (`openCloneDialog`;
+                        destination `rae.cloneParent` = Settings › Project › Clone into); entry points: Projects panel button +
+                        area menu, no-project page, palette "Git: Clone…", File → Clone Repository… (`git.clone`)
 e2e/gitInit.ts          Initialize Git Repository (own server on 5249, a fixture copy outside git; the no-repository
                         places' right-click menus, the palette, init from the Git panel, then the first commit from
                         the Commit dialog and the repository read normally after it; `bun run e2e:git-init`)

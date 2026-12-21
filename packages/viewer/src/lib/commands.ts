@@ -28,6 +28,7 @@ import { openPluginsPage, pluginCommands } from "./plugins.ts";
 import { openWhatsNew } from "./whatsNew.ts";
 import { openSyncNews, useSyncNews } from "./syncNews.ts";
 import type { GitRepo } from "@rae/schema";
+import { openCloneDialog } from "./cloneRepo.ts";
 import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
 import { useGitStatus } from "./gitStatus.ts";
 import { usePluginUi } from "./pluginBridge.ts";
@@ -236,6 +237,7 @@ export function listCommands(): Command[] {
       : [{ id: "side.changes", label: "View: Changes", keys: isMac ? "⌃⇧G" : "Ctrl+Shift+G", run: () => showSideView("diff") }]),
     { id: "compare.open", label: "Compare: Branch or Pull Request…", run: openCompareList },
     ...gitCommands(),
+    { id: "git.clone", label: "Git: Clone…", run: () => openCloneDialog() },
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: `${MOD}B`, run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
     { id: "details.toggle", label: "View: Toggle the Right Sidebar (Details · Claude)", keys: isMac ? "⌘⌥B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!useExplorer.getState().detailsOpen) },
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },

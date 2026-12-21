@@ -1,5 +1,6 @@
 import { BrandMark, Button, type MenuEntry } from "@rae/design-system";
-import { IconFolderOpen, IconHistory } from "@rae/design-system/icons";
+import { IconDownload, IconFolderOpen, IconHistory } from "@rae/design-system/icons";
+import { openCloneDialog } from "../../lib/cloneRepo.ts";
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useMemo } from "react";
 import { type SnapshotList } from "../../lib/api.ts";
 import { scannedFolders } from "../../lib/folders.ts";
@@ -40,7 +41,7 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
   const showProjects = () => document.querySelector<HTMLElement>("[data-projects-panel] [data-proj-item]")?.focus();
   const areaMenu = (e: ReactMouseEvent) => {
     if ((e.target as HTMLElement).closest("[data-proj-item], [data-menu]")) return;
-    openMenu(e, () => noProjectMenuEntries({ openFolder: onOpenFolder, reopen: reopen && { label: lastLabel, run: reopen }, showProjects }), "No project open");
+    openMenu(e, () => noProjectMenuEntries({ openFolder: onOpenFolder, cloneRepo: () => openCloneDialog(), reopen: reopen && { label: lastLabel, run: reopen }, showProjects }), "No project open");
   };
 
   return (
@@ -50,12 +51,15 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
           <BrandMark size={44} tile />
           <div>
             <h2 className="rae-noproj__title">No project open</h2>
-            <p className="rae-noproj__sub">Pick one in Projects on the left, or open a folder.</p>
+            <p className="rae-noproj__sub">Pick one in Projects on the left, open a folder, or clone one of your repositories.</p>
           </div>
         </div>
         <div className="rae-noproj__actions">
           <Button colorPalette="accent" size="sm" onClick={onOpenFolder}>
             <IconFolderOpen size={15} /> Open folder…
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => openCloneDialog()} data-clone-open="">
+            <IconDownload size={15} /> Clone repository…
           </Button>
           {last && reopen && (
             <Button size="sm" variant="outline" onClick={reopen} data-menu="" title={last.dir} onContextMenu={(e) => openMenu(e, lastMenuEntries(last.dir, lastLabel, reopen), lastLabel)}>

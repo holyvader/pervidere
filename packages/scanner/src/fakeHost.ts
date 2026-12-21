@@ -52,6 +52,22 @@ interface World {
   /** Who each fake CLI is logged in as (`api user`); default "me". */
   me?: Partial<Record<HostTool, string>>;
   configured?: Partial<Record<HostTool, string[]>>;
+  /** Clone dialog (G2): each host's repositories, and the git protocol its CLI is set up for. */
+  repos?: Record<string, FakeRepo[]>;
+  protocols?: Record<string, "https" | "ssh">;
+  /** The account name shown per host (default "bart"). */
+  accounts?: Record<string, string>;
+}
+interface FakeRepo {
+  /** owner/name or group/…/project */
+  path: string;
+  description?: string;
+  visibility?: "public" | "private" | "internal";
+  defaultBranch?: string;
+  updatedAt?: string;
+  archived?: boolean;
+  /** The https clone URL given out (a file:// URL in the clone e2e), default https://host/path.git. */
+  cloneUrl?: string;
 }
 
 export const fakeHostOn = (env: NodeJS.ProcessEnv = process.env) => env.RAE_FAKE_HOST === "1";
@@ -218,6 +234,7 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
   if (mode === "missing") return fail(`${tool} isn't installed`);
   if (args[0] === "--version") return `${tool} version 9.9.9 (fake)\n`;
   const loggedIn = fakeLoggedIn(tool, w).includes(host);
+  if (args[0] === "auth" && args[1] === "status" && !args.includes("--hostname")) return fakeAuthStatusAll(tool, w, mode);
   if (args[0] === "auth" && args[1] === "status") {
     if (mode === "unauthed") return fail(`You are not logged into any hosts. Run ${tool} auth login to authenticate.`);
     // a configured host that can't log in: named alone on a line, as the real CLIs print it
@@ -286,6 +303,50 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
       return JSON.stringify(requests.filter((r) => nums.includes(r.number)).map((r) => glabMr(r, host, decodeURIComponent(gl[1]!))));
     }
     if (/\/discussions\?/.test(endpoint)) return "[]";
+    const listed = fakeRepoPage(tool, host, endpoint, w);
+    if (listed !== undefined) return listed;
   }
   return fail(`unknown command: ${tool} ${args.join(" ")}`);
+}
+
+/** `gh auth status` / `glab auth status` with no host: every host it knows, in the real CLIs' layout (exit 1 when one fails). */
+function fakeAuthStatusAll(tool: HostTool, w: World | undefined, mode: FakeMode): Promise<string> {
+  if (mode === "unauthed") return fail(`You are not logged into any ${tool === "gh" ? "GitHub" : "GitLab"} hosts. To log in, run: ${tool} auth login`);
+  const proto = (h: string) => w?.protocols?.[h] ?? "https";
+  const account = (h: string) => w?.accounts?.[h] ?? "bart";
+  const ok = fakeLoggedIn(tool, w).map((h) =>
+    tool === "gh"
+      ? `${h}\n  ✓ Logged in to ${h} account ${account(h)} (keyring)\n  - Active account: true\n  - Git operations protocol: ${proto(h)}\n  - Token: gho_****`
+      : `${h}\n  ✓ Logged in to ${h} as ${account(h)} (/fake/glab-cli/config.yml)\n  ✓ Git operations for ${h} configured to use ${proto(h)} protocol.\n  ✓ API calls for ${h} are made over https protocol.`,
+  );
+  const bad = (w?.configured?.[tool] ?? []).map((h) =>
+    tool === "gh" ? `${h}\n  X Failed to log in to ${h} account ${account(h)} (default)\n  - The token in default is invalid.` : `${h}\n  x ${h}: API call failed: GET https://${h}/api/v4/user: 401 {message: 401 Unauthorized}\n  ✓ Git operations for ${h} configured to use ${proto(h)} protocol.`,
+  );
+  const text = [...ok, ...bad].join("\n\n") + "\n";
+  return bad.length ? fail(text) : Promise.resolve(text);
+}
+
+/** One page of `gh api user/repos?…&page=N` / `glab api projects?membership=true&…&page=N[&search=q]` from the world's repos. */
+function fakeRepoPage(tool: HostTool, host: string, endpoint: string, w: World | undefined): string | undefined {
+  const isGh = tool === "gh" && endpoint.startsWith("user/repos?");
+  const isGl = tool === "glab" && endpoint.startsWith("projects?") && endpoint.includes("membership=true");
+  if (!isGh && !isGl) return undefined;
+  const q = new URLSearchParams(endpoint.slice(endpoint.indexOf("?") + 1));
+  const per = Number(q.get("per_page") ?? 30);
+  const page = Number(q.get("page") ?? 1);
+  const search = (q.get("search") ?? "").toLowerCase();
+  const web = (p: string) => `https://${host}/${p}`;
+  const all = (w?.repos?.[host] ?? []).filter((r) => !search || r.path.toLowerCase().includes(search));
+  const slice = all.slice((page - 1) * per, page * per);
+  return JSON.stringify(
+    slice.map((r) => {
+      const name = r.path.split("/").pop()!;
+      const vis = r.visibility ?? "private";
+      const https = r.cloneUrl ?? `${web(r.path)}.git`;
+      const ssh = `git@${host}:${r.path}.git`;
+      return isGh
+        ? { name, full_name: r.path, description: r.description ?? null, private: vis !== "public", visibility: vis, default_branch: r.defaultBranch ?? "main", pushed_at: r.updatedAt ?? "2026-12-01T10:00:00Z", clone_url: https, ssh_url: ssh, html_url: web(r.path), archived: !!r.archived, fork: false }
+        : { name, path_with_namespace: r.path, description: r.description ?? null, visibility: vis, default_branch: r.defaultBranch ?? "main", last_activity_at: r.updatedAt ?? "2026-12-01T10:00:00Z", http_url_to_repo: https, ssh_url_to_repo: ssh, web_url: web(r.path), archived: !!r.archived };
+    }),
+  );
 }

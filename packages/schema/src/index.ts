@@ -1709,3 +1709,68 @@ export interface ThreadRecord {
   tip?: string;
   archived?: "applied" | "kept" | "discarded" | "lost";
 }
+
+// ── Clone a repository from the user's GitHub / GitLab logins (G2) ──────────────────────────────
+
+export type CloneProvider = "github" | "gitlab";
+export type CloneProtocol = "https" | "ssh";
+
+/** One host a CLI knows (`gh auth status` / `glab auth status`), and whether its repositories could be listed. */
+export interface CloneHost {
+  host: string;
+  provider: CloneProvider;
+  tool: "gh" | "glab";
+  /** ok: listed; signed-out: in the CLI's config but not logged in; error: the listing failed. */
+  state: "ok" | "signed-out" | "error";
+  /** The account logged in, when the CLI says. */
+  account?: string;
+  /** The protocol the CLI is set up to clone with (gh / glab `git_protocol`). */
+  protocol: CloneProtocol;
+  /** What went wrong, with what to run (`gh auth login`, `glab auth login --hostname H`). */
+  error?: string;
+  /** How many repositories were listed (before the search). */
+  count?: number;
+  /** The list stopped at the page limit: a search asks the host. */
+  truncated?: boolean;
+}
+
+/** A repository the user can clone. */
+export interface CloneRepo {
+  host: string;
+  provider: CloneProvider;
+  /** The repository's own name. */
+  name: string;
+  /** owner/name (GitHub), group/…/project (GitLab). */
+  fullPath: string;
+  description?: string;
+  visibility: "public" | "private" | "internal";
+  defaultBranch?: string;
+  /** ISO time of the last push / activity. */
+  updatedAt?: string;
+  httpsUrl: string;
+  sshUrl?: string;
+  /** The page on the host. */
+  webUrl?: string;
+  archived?: boolean;
+  fork?: boolean;
+}
+
+/** GET /api/clone/repos[?q=&refresh=1]: every host a CLI knows and what it lists. */
+export interface CloneListing {
+  hosts: CloneHost[];
+  repos: CloneRepo[];
+  /** The tools that aren't installed (so the dialog can say how to get them). */
+  missing: ("gh" | "glab")[];
+  /** Where clones go unless the user picked a folder: ~/Projects when it exists, else home. */
+  defaultParent: string;
+  /** The fake CLIs answered (RAE_FAKE_HOST=1). */
+  fake?: true;
+}
+
+/** POST /api/clone {url, parentDir, folderName}: NDJSON, one of these per line. */
+export type CloneEvent =
+  | { type: "started"; dest: string }
+  | { type: "progress"; phase: string; percent?: number; detail?: string; overall: number }
+  | { type: "done"; path: string }
+  | { type: "error"; message: string }
+  | { type: "cancelled" };

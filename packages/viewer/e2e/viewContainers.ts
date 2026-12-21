@@ -37,7 +37,6 @@ await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, nul
 await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
 await page.waitForTimeout(1500);
 
-const vc = <T,>(body: string) => page.evaluate(async ([b, VC_PATH]) => new Function("m", `return ${b}`)(await import(VC_PATH)), [body, "/src/lib/viewContainers.ts"]) as Promise<T>;
 const menu = page.locator("[role=menu]").last();
 async function expectMenu(what: string, target: Locator, items: string[]) {
   if (await menu.isVisible()) await page.keyboard.press("Escape");
@@ -74,7 +73,8 @@ await page.mouse.move(box.x + box.width / 2, box.y + 2);
 await page.mouse.down();
 await page.mouse.move(box.x + box.width / 2, box.y - 150, { steps: 6 });
 await page.mouse.up();
-const ratio = await vc<number>("m.useViewLayout.getState().layout.ratio");
+const sashAt = async () => Number(await page.getByRole("separator", { name: /Resize the split views/ }).getAttribute("aria-valuenow")) / 100;
+const ratio = await sashAt();
 check(ratio < 0.5, `R1 the sash drags (ratio ${ratio.toFixed(2)})`);
 await expectMenu("R1 the split's sash", sash, ["Swap top and bottom", "Reset the heights", "Unsplit"]);
 await expectMenu("R1 a split half's title", right.locator('[data-half="bottom"] [data-view-title]').first(), ["Details ✓", "Claude ✓", "Unsplit", "Swap top and bottom", "Move to"]);
@@ -83,7 +83,7 @@ await page.reload();
 await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
 await page.locator("[data-split]").waitFor({ timeout: 5000 }).catch(() => {});
 check(await page.locator("[data-split]").isVisible(), "R1 the split is remembered after a reload");
-check(Math.abs((await vc<number>("m.useViewLayout.getState().layout.ratio")) - ratio) < 0.01, "R1 …with its heights");
+check(Math.abs((await sashAt()) - ratio) < 0.011, "R1 …with its heights");
 await page.getByRole("button", { name: "Unsplit the sidebar" }).click();
 check(!(await page.locator("[data-split]").isVisible()), "R1 Unsplit: tabs again");
 
@@ -113,7 +113,7 @@ await page.mouse.move(z.x + z.width / 2, z.y + z.height / 2, { steps: 8 });
 await shot("r5-drop-zones");
 await page.mouse.up();
 await page.waitForTimeout(300);
-check((await vc<string>('m.whereIs("project")')) === "right", "R5 the Explorer dropped on the right sidebar lives there");
+check((await sidebarTabs.locator('[data-view="project"]').count()) === 1, "R5 the Explorer dropped on the right sidebar is its tab");
 check(await right.locator(".rae-xsections").isVisible().catch(() => false), "R5 …and shows its tree there");
 check((await page.locator('[data-activity-bar] [data-view="project"]').count()) === 0, "R5 …and its activity item left");
 await shot("r5-explorer-right");
@@ -122,7 +122,7 @@ await expectMenu("R5 an activity item of a movable view", page.locator('[data-ac
 await sidebarTabs.locator('[data-view="project"]').click({ button: "right" });
 await page.getByRole("menuitem", { name: "Reset all view locations" }).click();
 await page.waitForTimeout(300);
-check((await vc<string>('m.whereIs("project")')) === "left" && (await vc<string>('m.whereIs("details")')) === "right", "R5 Reset all view locations: every view back home");
+check((await page.locator('[data-activity-bar] [data-view="project"]').count()) === 1 && (await sidebarTabs.locator('[data-view="details"]').count()) === 1 && (await sidebarTabs.locator('[data-view="project"]').count()) === 0, "R5 Reset all view locations: every view back home");
 
 // ── R6: the folded right sidebar is an icon rail ─────────────────────────────────────────────────────
 await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

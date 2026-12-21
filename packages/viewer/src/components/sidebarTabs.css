@@ -33,3 +33,4 @@
 .rae-sidetabs__split:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 .rae-sidetabs__title { cursor: default; color: var(--chakra-colors-fg-subtle); }
 .rae-sidetabs__title[aria-current="true"] { color: var(--chakra-colors-fg); }
+.rae-sidetabs__title:empty { display: none; }

@@ -1879,7 +1879,8 @@
    "to": "app/actions/todos.ts#addTodo",
    "kind": "invokesAction",
    "line": 9,
-   "col": 11
+   "col": 11,
+   "event": true
   },
   {
    "from": "components/Chart.tsx",

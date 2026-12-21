@@ -1730,7 +1730,8 @@
    "to": "app/actions/todos.ts",
    "kind": "invokesAction",
    "line": 9,
-   "col": 11
+   "col": 11,
+   "event": true
   },
   {
    "from": "components/Header.tsx",

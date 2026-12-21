@@ -29,6 +29,7 @@ import {
   useCodeEditor,
  elementAtLine,
 } from "../../lib/codeEditor.ts";
+import { currentFileGroup } from "../menus/diffTabMenu.tsx";
 import { editorHooks, FROM_DISK, keyOf, minimalChange, reformatCurrent, session, stateKey } from "../../lib/codeEditorSession.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { useCodeFollow } from "../../lib/codeFollow.ts";
@@ -382,6 +383,8 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     const target = el?.id ?? fileNodeId(snapshot, file);
     const showIn = target ? showInSubmenu(target) : undefined;
     return groups(
+      // a diff tab (from Changes): back to the file's current code (AC3)
+      currentFileGroup(file, diffOn),
       [
         { type: "item", value: "decl", label: "Go to declaration", icon: <IconRelations size={14} />, hint: keyHint("declaration"), disabled: !pos.name, onSelect: () => void goToDeclaration(pos, pos.name!) },
         { type: "item", value: "peek", label: "Peek declaration", hint: keyHint("peek"), disabled: !pos.name, onSelect: () => void peekDeclaration(pos, pos.name!) },

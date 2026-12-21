@@ -38,6 +38,7 @@ import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx
 import { elementMenu, groups } from "./menus/elementMenu.tsx";
 import { BaseDetailsSection, BaseHeaderChip } from "./compare/BaseCompare.tsx";
 import { DetailsCoverage } from "./coverage/DetailsCoverage.tsx";
+import { keyHint } from "../lib/keymap.ts";
 
 /**
  * Details of the selected element. Shares its visual language with the canvas and the node
@@ -150,7 +151,7 @@ export function DetailsPanel() {
       }}
     >
       <PanelBar label={<SidebarTabs />} sticky>
-        <ActionIconButton label="Minimize the details" icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setDetailsOpen(false)} />
+        <ActionIconButton label={`Minimize the details (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setDetailsOpen(false)} />
         <ActionIconButton label="Close" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={closeDetails} />
       </PanelBar>
       <PanelHeader>

@@ -22,8 +22,8 @@ const CTRL_SHIFT = isMac ? "⌃⇧" : "Ctrl+Shift+";
 /**
  * The left edge, as in VS Code's activity bar: Explorer (the project's files, routes, libraries,
  * outline), Search (find in files), Changes (a comparison's changed files, else your changes against
- * HEAD and what to compare with; a badge with the count), Scripts (the bottom panel's Scripts tab; a badge while some run),
- * and Settings at the foot. The active one's icon again folds the side panel away, and back.
+ * HEAD and what to compare with; a badge with the count), and at the foot Scripts (the bottom panel's Scripts
+ * tab; a badge while some run) and Settings. The active one's icon again folds the side panel away, and back.
  * ⌘⇧E / ⌘⇧F / ⌃⇧G pick the first three (App.tsx).
  */
 export function ActivityBar() {
@@ -66,7 +66,6 @@ export function ActivityBar() {
             badge={changes || undefined}
             onClick={() => pickSideView("diff")}
           />
-          <Item label="Scripts (in the panel)" active={scriptsShown} icon={<IconScripts />} badge={running || undefined} badgeTone="run" onClick={() => (scriptsShown ? hidePanel() : showPanel("scripts"))} />
           {/* the Git panel (its log, branches, a commit's changes): the same toggle as Scripts; no badge (D11) */}
           <Item label={`Git (${keyHint("gitLog")})`} active={!space && gitShown} icon={<IconGitGraph />} onClick={() => toggleGitPanel()} />
           {hasTests && (
@@ -96,6 +95,8 @@ export function ActivityBar() {
         </>
       )}
       <Box flex="1" />
+      {/* Scripts only opens the bottom panel's tab: with Settings at the foot, not among the side views (S1) */}
+      {snapshot && <Item label="Scripts (in the panel)" active={scriptsShown} icon={<IconScripts />} badge={running || undefined} badgeTone="run" onClick={() => (scriptsShown ? hidePanel() : showPanel("scripts"))} />}
       <Item label={`Settings (${MOD},)`} active={settingsOpen} icon={<IconSettings />} onClick={() => useExplorer.getState().setSettingsOpen(!settingsOpen)} />
     </Flex>
   );

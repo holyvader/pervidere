@@ -1,11 +1,10 @@
 import { ActionIconButton, Box, chakra, Flex, Text, textPx } from "@rae/design-system";
-import { IconCheck, IconChevronDown, IconChevronRight, IconUndo } from "@rae/design-system/icons";
+import { IconCheck, IconChevronDown, IconChevronRight } from "@rae/design-system/icons";
 import type { SnapshotDiff } from "@rae/schema";
-import { type KeyboardEvent, useMemo, useState } from "react";
+import { type KeyboardEvent, useMemo } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
-import { isScanning } from "../../lib/scanJob.ts";
 import { useExplorer } from "../../store.ts";
 import { IconCode, IconCodeDiff } from "@rae/design-system/icons";
 import { fileNodeOf } from "../../lib/changedElements.ts";
@@ -22,22 +21,17 @@ const KIND: Record<FileRow["status"], "added" | "changed" | "removed"> = { A: "a
 /**
  * The files Claude changed in this conversation, one row each (replaces the old Keep / Discard bar):
  * status letter, path (opens it in Code), +a −d, Mark reviewed (only dims it: nothing is re-baselined,
- * the diagram keeps colouring the file) and Discard changes to it. Claude's edits are in the working
- * tree as they land (Bart, 2026-12-18: no Keep all / Discard all). Shown while Claude works too, its
+ * the diagram keeps colouring the file). Claude's edits are in the working tree as they land (Bart,
+ * 2026-12-18: no Keep all / Discard all; 2026-12-21: no per-file discard either). Shown while Claude works too, its
  * buttons disabled. Its header is the only place that says "Claude changed N files".
  */
 export function ChangesReview() {
   const changed = useAgent((s) => s.changed);
   const running = useAgent((s) => s.running);
-  const baseline = useAgent((s) => s.baseline);
-  const discarding = useAgent((s) => s.discarding);
   const reviewed = useAgent((s) => s.reviewed);
   const diff = useExplorer((s) => s.snapshot?.diff);
-  // a project read running (a discard-all's, the watcher's): the server refuses a discard meanwhile
-  const scanning = useExplorer((s) => isScanning(s.scan));
   // folded by default (compact: each turn's badges already name its files), kept as you leave it
   const [open, setOpen] = usePersistentState("rae.agentChangesOpen", false);
-  const [error, setError] = useState<string>();
 
   const rows = useMemo((): FileRow[] => {
     const wanted = new Set(changed);
@@ -56,15 +50,9 @@ export function ChangesReview() {
   }, [changed, diff]);
 
   if (!rows.length) return null;
-  const canDiscard = !!baseline?.sha && !running && !scanning;
   const reviewedSet = new Set(reviewed);
   const unreviewed = rows.filter((r) => !reviewedSet.has(r.path));
-  const { discard, toggleReviewed } = useAgent.getState();
-  const discardOne = async (r: FileRow) => {
-    setError(undefined);
-    const err = await discard([r.path, ...(r.from ? [r.from] : [])]);
-    if (err) setError(`Couldn't discard ${r.path.split("/").pop()}: ${err}`);
-  };
+  const { toggleReviewed } = useAgent.getState();
   // ↑ / ↓ between the rows' paths (roving)
   const onListKey = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -126,7 +114,6 @@ export function ChangesReview() {
                               ],
                           [...(showIn ? [showIn] : []), pathCopySubmenu(r.path), ...(r.status === "D" ? [] : revealEntries(r.path))],
                           [{ type: "item", value: "reviewed", label: done ? "Mark not reviewed" : "Mark reviewed", icon: <IconCheck size={I} />, disabled: running, onSelect: () => toggleReviewed(r.path) }],
-                          [{ type: "item", value: "discard", label: "Discard changes to this file", icon: <IconUndo size={I} />, disabled: !canDiscard || discarding, onSelect: () => void discardOne(r) }],
                         );
                       },
                       name,
@@ -168,16 +155,10 @@ export function ChangesReview() {
                     </Text>
                   )}
                   <ActionIconButton label={`Mark ${name} reviewed`} icon={<IconCheck />} size="2xs" color={done ? "fg" : "fg.subtle"} aria-pressed={done} disabled={running} onClick={() => toggleReviewed(r.path)} />
-                  <ActionIconButton label={`Discard changes to ${name}`} icon={<IconUndo />} size="2xs" color="fg.subtle" disabled={!canDiscard || discarding} onClick={() => void discardOne(r)} />
                 </Flex>
               );
             })}
           </Box>
-          {error && (
-            <Text mt="1" color="diff.removed.fg" fontSize={textPx(11.5)} role="alert">
-              {error}
-            </Text>
-          )}
         </>
       )}
     </Box>

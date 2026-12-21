@@ -63,7 +63,7 @@ describe("plan limits", () => {
     expect(resetText("2026-12-18T09:00:00Z", now)).toBe("resets now");
   });
   test("copied as text", () => {
-    expect(limitsText(rows)).toBe("Session: 62% left\nWeek · Opus: 75% left\nWeek · all models: 88% left");
+    expect(limitsText(rows)).toBe("Session: 38% used\nWeek · Opus: 25% used\nWeek · all models: 12% used");
   });
   test("a notice updates its meter; a full list replaces them", () => {
     noteLimits(rows, true);

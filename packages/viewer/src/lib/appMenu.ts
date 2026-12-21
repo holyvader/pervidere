@@ -22,6 +22,7 @@ import { scriptLabel, useScripts } from "./scripts.ts";
 import { useTests } from "./tests.ts";
 import { MOD } from "./views.tsx";
 import { useExplorer } from "../store.ts";
+import { openWhatsNew } from "./whatsNew.ts";
 
 /*
  * The desktop app's menu bar, the page's side (spec F1–F6, owner feedback OF1 / OF2; the bar's
@@ -196,6 +197,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "git.compare": inRepo("compare.open"),
   "git.goTo": inRepo("git.goTo"),
   // Help
+  "help.whatsNew": { run: () => openWhatsNew(), enabled: () => true },
   "help.keys": { run: () => st().setSettingsOpen(true, "Editor"), enabled: () => true },
   "help.log": { run: () => void openServerLog().catch((e: Error) => st().notify(e.message)), enabled: () => true },
 };

@@ -1,5 +1,6 @@
-import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve, GitOverview, GitRequestList, GitStatus, GitTools, GraphNode, ProviderSetting, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@rae/schema";
+import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve, GitOverview, GitRequestList, GitStatus, GitSynced, GitTools, GraphNode, ProviderSetting, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@rae/schema";
 import { applyDiff } from "./diff.ts";
+import { noteAppGitWrite } from "./appGitWrites.ts";
 
 export interface SnapshotList {
   dir: string;
@@ -156,8 +157,10 @@ export async function setGitProvider(path: string, remote: string, provider: Pro
 /** Pull / merge requests on origin, from `source` (a network call): git's refs, or the host's CLI. */
 /** Fetch (git fetch --prune) or Update project (pull, fast-forward only): the repo after it, `error` when it didn't. */
 export async function gitAction(action: "fetch" | "pull", path: string): Promise<GitOverview> {
+  if (action === "pull") noteAppGitWrite();
   const res = await fetch(`/api/git/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
   const data = await res.json();
+  if (action === "pull") noteAppGitWrite();
   if (!res.ok) throw new Error(data.error ?? `git ${action} failed`);
   return data;
 }
@@ -245,6 +248,15 @@ export async function revertProject(path: string): Promise<{ reverted: number; b
 }
 
 /** The Changes view's files: the project folder's working tree against HEAD or the base branch (read only). */
+/** The commits a sync brought in from the target branch (What changed): reachable from `to` and the target, not from `from`. */
+export async function fetchGitSynced(path: string, from: string, to: string, target?: string): Promise<GitSynced> {
+  const sp = new URLSearchParams({ path, from, to, ...(target ? { target } : {}) });
+  const res = await fetch(`/api/git/synced?${sp}`, { cache: "no-store" });
+  const data = (await res.json().catch(() => ({}))) as GitSynced;
+  if (!res.ok) throw new Error(data.error ?? `Couldn't read what changed (${res.status})`);
+  return { commits: Array.isArray(data.commits) ? data.commits : [], more: !!data.more, ...(data.target ? { target: data.target } : {}), ...(data.error ? { error: data.error } : {}) };
+}
+
 export async function fetchGitStatus(path: string, against: GitStatus["against"]): Promise<GitStatus> {
   const res = await fetch(`/api/git/status?path=${encodeURIComponent(path)}&against=${against}`);
   const data = (await res.json().catch(() => ({}))) as GitStatus & { error?: string };

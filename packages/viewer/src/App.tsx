@@ -35,6 +35,11 @@ import { viewByKey } from "./lib/views.tsx";
 import { ViewFind } from "./components/views/ViewFind.tsx";
 import { startWatching } from "./lib/watch.ts";
 import { startGitStatus } from "./lib/gitStatus.ts";
+import { startSyncNews } from "./lib/syncNews.ts";
+import { startWhatsNew, whatsNewItems } from "./lib/whatsNew.ts";
+import { APP_VERSION, RELEASE_COMMITS, RELEASES } from "./lib/releaseNotes.ts";
+import { WhatsNewDialog } from "./components/updates/WhatsNewDialog.tsx";
+import { WhatChangedDialog } from "./components/updates/WhatChangedDialog.tsx";
 import { startChangedLines } from "./lib/coverageChanged.ts";
 import { startBaseCompare, toggleBaseCompare } from "./lib/baseCompare.ts";
 import { BaseCompareHost } from "./components/compare/BaseCompare.tsx";
@@ -202,6 +207,9 @@ export function App() {
   useEffect(() => startWatching(), []);
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
   useEffect(() => startGitStatus(), []);
+  useEffect(() => startSyncNews(), []);
+  // What's new once per new version, its first entry unfolded
+  useEffect(() => startWhatsNew(APP_VERSION, (since) => whatsNewItems(RELEASES, RELEASE_COMMITS, since, APP_VERSION!, "changelog")[0]?.key), []);
   // Changed lines (F17): the lens's changed lines kept current
   useEffect(() => startChangedLines(), []);
   useEffect(() => startBaseCompare(), []);
@@ -523,6 +531,8 @@ export function App() {
       </Flex>
       <MissingPopover />
       <SettingsModal onLibraries={() => setLibrariesOpen(true)} />
+      <WhatsNewDialog />
+      <WhatChangedDialog />
       <LibrariesModal open={librariesOpen} onOpenChange={setLibrariesOpen} />
       <ErrorBoundary area="All changes" kind="panel" resetKeys={[snapshot]}>
         <ChangesModal />

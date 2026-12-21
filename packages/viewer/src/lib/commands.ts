@@ -24,6 +24,8 @@ import { labelOf } from "./projectLabels.ts";
 import { useThreads } from "./threads.ts";
 import { openCompareList } from "./compareDialog.ts";
 import { openPluginsPage, pluginCommands } from "./plugins.ts";
+import { openWhatsNew } from "./whatsNew.ts";
+import { openSyncNews, useSyncNews } from "./syncNews.ts";
 import type { GitRepo } from "@rae/schema";
 import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
 import { useGitStatus } from "./gitStatus.ts";
@@ -226,6 +228,8 @@ export function listCommands(): Command[] {
     { id: "panel.problems", label: "View: Problems", run: () => showPanel("problems") },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: () => toggleGitPanel(true) },
+    { id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() },
+    ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: openCodeToSide },
     { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: toggleClaude },

@@ -1128,6 +1128,30 @@ export interface GitResolve {
   error?: string;
 }
 
+/** One commit a sync brought in (GET /api/git/synced). */
+export interface GitSyncedCommit extends GitCommit {
+  /** The message after the subject line (may be empty). */
+  body: string;
+  /** Changed files (repo-relative), at most 100 listed; `fileCount` counts them all. */
+  files: { path: string; additions: number; deletions: number }[];
+  fileCount: number;
+  additions: number;
+  deletions: number;
+}
+
+/**
+ * GET /api/git/synced: the commits a pull / merge / rebase / fast-forward brought in from the target
+ * branch: reachable from the new HEAD and from the target, not from the old HEAD. Newest first.
+ */
+export interface GitSynced {
+  /** The target branch measured against, e.g. `origin/master`. */
+  target?: string;
+  commits: GitSyncedCommit[];
+  /** More commits than listed. */
+  more: boolean;
+  error?: string;
+}
+
 /** GET /api/git/locate */
 /** GET /api/git/ancestor: whether `older` is an ancestor of `newer` (`merge-base --is-ancestor`). */
 export interface GitAncestor {

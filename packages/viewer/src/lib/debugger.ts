@@ -5,6 +5,7 @@ import { elementAtLine, openCode } from "./codeEditor.ts";
 import { showPanel, usePanel } from "./panel.ts";
 import { useScripts } from "./scripts.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { frameFor, type HoverAnswer, HoverValueCache } from "./debugHover.ts";
 
 /*
  * The live preview's debugger (Debug on, desktop app): breakpoints and logpoints set in the Code
@@ -123,6 +124,7 @@ function onEvent(e: DebugEvent | { type: "ping" }) {
     case "resumed": {
       if (!s.status) return;
       const { paused: _gone, ...rest } = s.status;
+      hoverCache.clear();
       useDebugger.setState({ status: rest, watchValues: {} });
       return;
     }
@@ -361,6 +363,22 @@ export async function loadRef(value: LiveValue): Promise<LiveValue | null> {
   } catch {
     return null;
   }
+}
+
+/* ——— values on hover (D1) ——— */
+
+const hoverCache = new HoverValueCache();
+
+/**
+ * A name's value in the paused frame in `file` (lib/debugHover.ts), asked once per pause; undefined
+ * (nothing asked) when not paused or the file has no frame in the paused stack.
+ */
+export function hoverValue(file: string, expr: string): Promise<HoverAnswer> | undefined {
+  const s = useDebugger.getState();
+  const paused = s.status?.paused;
+  const frame = frameFor(paused, s.frame, file);
+  if (!paused || !frame?.id) return undefined;
+  return hoverCache.get(paused, frame.id, expr, () => post<HoverAnswer>("evaluate", { expression: expr, frame: frame.id, silent: true, pure: true }));
 }
 
 /* ——— watches ——— */

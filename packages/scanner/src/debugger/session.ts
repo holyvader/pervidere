@@ -466,12 +466,15 @@ export class ScriptSession {
     return out;
   }
 
-  /** An expression in a paused frame (`frame`: untagged id), else in the runtime's global scope. */
-  async evaluate(expression: string, frame: string | undefined, silent: boolean): Promise<LiveValue> {
+  /**
+   * An expression in a paused frame (`frame`: untagged id), else in the runtime's global scope.
+   * `pure`: refused (an error) if it would change anything (V8's side-effect check; the Code view's hover).
+   */
+  async evaluate(expression: string, frame: string | undefined, silent: boolean, pure = false): Promise<LiveValue> {
     type Result = { result: RemoteObject; exceptionDetails?: { exception?: RemoteObject; text: string } };
     const r = frame
-      ? await this.send<Result>("Debugger.evaluateOnCallFrame", { callFrameId: frame, expression, silent, throwOnSideEffect: false, objectGroup: PAUSE_GROUP })
-      : await this.send<Result>("Runtime.evaluate", { expression, silent, replMode: true, userGesture: true, objectGroup: this.paused ? PAUSE_GROUP : "rae-console" });
+      ? await this.send<Result>("Debugger.evaluateOnCallFrame", { callFrameId: frame, expression, silent, throwOnSideEffect: pure, objectGroup: PAUSE_GROUP })
+      : await this.send<Result>("Runtime.evaluate", { expression, silent, replMode: true, userGesture: true, ...(pure ? { throwOnSideEffect: true } : {}), objectGroup: this.paused ? PAUSE_GROUP : "rae-console" });
     if (r.exceptionDetails) {
       const ex = r.exceptionDetails.exception;
       throw new Error(ex?.description?.split("\n")[0] ?? r.exceptionDetails.text);

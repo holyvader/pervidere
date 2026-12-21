@@ -98,6 +98,14 @@ src/components/debug/   Debug in the live preview (the preview bar's bug toggle,
                         JSON checked by `checkShape`, applied on Save through React's DevTools overrides). The page
                         script (scanner/src/preview/hook.ts) counts renders and sends the watched instances' values;
                         PreviewView keeps lib/previewDebug.ts's store and its `bridge` (expand / setProps / setState).
+                        Edit props (L1): one modal for the app (EditPropsHost, opened by `editFor`), from the details'
+                        "Edit props…" button, `editPropsEntries` in the element menu (a component in `pageNodes`, i.e.
+                        on the page; server ones get "Show live props", read only), the page's component menu (that
+                        instance) and the palette (`debugCommands`); it turns Debug on with a notice. Debug off and the
+                        shown component on the page (`onPage`): the details' "Turn on Debug" row.
+                        Values on hover while paused (D1): lib/debugHover.ts (`hoverExpression`: a name or a plain
+                        member chain; `frameFor`; `HoverValueCache` per pause), `hoverValue` in lib/debugger.ts
+                        (evaluate silent + `pure` → CDP throwOnSideEffect), the DOM card in debug/valueTreeDom.ts.
 e2e/smoke.ts            headless smoke test (playwright-core)
 e2e/previewDebug.ts     Debug in the live preview end to end (its own React app + vite + dev server; `bun run e2e:debug`)
 e2e/agent.ts            the Claude panel end to end against the fake agent (sets up its own fixture copy and dev

@@ -3,7 +3,7 @@ import { IconBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect,
 import { motionMs } from "@rae/design-system/motion";
 import type { GraphIndex } from "../../graph/relations.ts";
 import type { LiveValue, PreviewFromPage, PreviewItem, PreviewMark, PreviewShotStep, PreviewToPage, Snapshot } from "@rae/schema";
-import { rendersByNode, sameCounts, usePreviewDebug } from "../../lib/previewDebug.ts";
+import { pageNodesOf, rendersByNode, sameCounts, sameIds, samePageNodes, usePreviewDebug } from "../../lib/previewDebug.ts";
 import { debugCommand, setDebugPreview, shortSite, useDebugger } from "../../lib/debugger.ts";
 import { type ShotAnswer, type ShotPage, shotName, takeShot } from "../../lib/previewShot.ts";
 import { useAgent } from "../../lib/agent.ts";
@@ -87,8 +87,8 @@ function pageUrlOf(target: string, path: string): string | undefined {
 }
 
 /** A component's right-click menu on the page: the shared element menu, DevTools' Inspect first, then Screenshot ▸. */
-function previewMenu(id: string, screenshot: MenuEntry): MenuEntry[] {
-  return elementMenu(id, { own: [{ type: "item", value: "inspect", label: "Inspect", icon: <IconInspect size={14} />, onSelect: () => selectInInspector(id) }, screenshot] });
+function previewMenu(id: string, screenshot: MenuEntry, instance?: number): MenuEntry[] {
+  return elementMenu(id, { own: [{ type: "item", value: "inspect", label: "Inspect", icon: <IconInspect size={14} />, onSelect: () => selectInInspector(id) }, screenshot], instance });
 }
 
 /** Puts a PNG on the clipboard as soon as it's made (handed over now, while the click still counts). */
@@ -486,6 +486,16 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   useEffect(() => {
     send({ rae: "preview", type: "select", ids: shownIds });
   }, [shownIds]);
+
+  // what's on the page, Debug on or off: the details offer Debug for a component on it, menus Edit props… (L1)
+  useEffect(() => {
+    if (isEmbed) return;
+    const d = usePreviewDebug.getState();
+    const nodes = pageNodesOf(matched, page.items);
+    if (!sameIds(d.onPage, shownIds) || !samePageNodes(d.pageNodes, nodes)) usePreviewDebug.setState({ onPage: shownIds, pageNodes: nodes });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- isEmbed never changes for a mount
+  }, [matched, page.items, shownIds]);
+  useEffect(() => () => void (!isEmbed && usePreviewDebug.setState({ onPage: [], pageNodes: {} })), [isEmbed]);
 
   // ── Debug: the page counts renders and sends the values of the element shown (its instances) ──
   // (kept while another view is shown: the details show the values beside the Render tree, the diagram…)
@@ -946,7 +956,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         container={embed?.container}
         onClose={() => setMenu(undefined)}
         title={menu?.id ? <ElementMenuTitle id={menu.id} /> : undefined}
-        entries={!menu ? [] : groups(menu.id && embed ? [{ type: "item", value: "pick", label: "Show here", icon: <IconInspect size={14} />, onSelect: () => pick(menu.id!) }, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)] : menu.id ? previewMenu(menu.id, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)) : (screenshotMenu() as { entries: MenuEntry[] }).entries, embed?.menu?.())}
+        entries={!menu ? [] : groups(menu.id && embed ? [{ type: "item", value: "pick", label: "Show here", icon: <IconInspect size={14} />, onSelect: () => pick(menu.id!) }, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined)] : menu.id ? previewMenu(menu.id, screenshotMenu(menu.inst !== undefined ? { inst: menu.inst, id: menu.id } : undefined), menu.inst) : (screenshotMenu() as { entries: MenuEntry[] }).entries, embed?.menu?.())}
       />
       {active && shot && <ShotToast shot={shot} onClose={() => showShot(undefined)} onHold={() => clearTimeout(shotTimer.current)} />}
     </div>

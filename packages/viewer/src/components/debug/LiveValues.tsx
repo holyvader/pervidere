@@ -1,13 +1,13 @@
 import type { GraphNode, LiveInstance } from "@rae/schema";
-import { ActionIconButton, Button, HStack, Text } from "@rae/design-system";
-import { IconBack, IconEdit, IconForward } from "@rae/design-system/icons";
-import { useEffect, useRef, useState } from "react";
-import { labelHooks, renderReasons, type PropShape } from "../../lib/liveValues.ts";
-import { fetchPropShapes, usePreviewDebug } from "../../lib/previewDebug.ts";
-import { checkerAnswers } from "../../lib/codeEditor.ts";
-import { useExplorer } from "../../store.ts";
+import { ActionIconButton, Button, HStack, type MenuEntry, Text } from "@rae/design-system";
+import { IconBack, IconDebug, IconEdit, IconForward } from "@rae/design-system/icons";
+import { useState } from "react";
+import { labelHooks, renderReasons } from "../../lib/liveValues.ts";
+import { editableWhy, usePreviewDebug } from "../../lib/previewDebug.ts";
 import { Section } from "../Section.tsx";
-import { EditPropsModal } from "./EditPropsModal.tsx";
+import { groups } from "../menus/elementMenu.tsx";
+import { menuOn } from "../menus/menuHost.ts";
+import { editLiveProps, turnDebugOn } from "./editProps.tsx";
 import { ValueRow } from "./ValueTree.tsx";
 import "./debug.css";
 
@@ -15,48 +15,47 @@ import "./debug.css";
  * The details' Live values (Debug on in the live preview, the element shown on the page): one of its
  * instances (‹ 1 of 3 ›), how often it rendered and why it did last time (props, state, a context, its
  * parent), its props, its hooks (named from the scanner's list), the contexts it reads, or a class's
- * state. Edit opens the form (props and state, applied on Save).
+ * state. Edit props… opens the form (EditPropsHost: props and state, applied on Save). Debug off and
+ * the component on the page: a row that turns it on; Debug on and it's not on the page: a line says so.
  */
 
 export function LiveValuesSection({ node }: { node: GraphNode }) {
   const on = usePreviewDebug((s) => s.on);
   const watched = usePreviewDebug((s) => s.watched);
+  const onPage = usePreviewDebug((s) => s.onPage.length);
+  const previewOpen = usePreviewDebug((s) => !!s.bridge);
   const values = usePreviewDebug((s) => s.values);
+  const applied = usePreviewDebug((s) => s.applied);
   const [pick, setPick] = useState(0);
-  const [editing, setEditing] = useState(false);
-  const [applied, setApplied] = useState<string>();
-  const appliedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [shapes, setShapes] = useState<{ id: string; list: PropShape[] | undefined }>();
-  const snapshot = useExplorer((s) => s.snapshot);
-  const rev = useExplorer((s) => s.snapshotName);
   const at = Math.min(pick, Math.max(watched.length - 1, 0));
   const inst = watched[at];
   const live: LiveInstance | undefined = inst === undefined ? undefined : values[inst];
-  const canType = !!snapshot && checkerAnswers(snapshot) && !!node.loc && !!node.moduleId;
-  useEffect(() => {
-    if (!editing || !canType || !snapshot || !node.loc || shapes?.id === node.id) return;
-    let alive = true;
-    void fetchPropShapes(snapshot.rootDir, node.moduleId!, node.loc.line, node.loc.col, rev).then((list) => alive && setShapes({ id: node.id, list }));
-    return () => {
-      alive = false;
-    };
-  }, [editing, canType, snapshot, node, rev, shapes]);
-  useEffect(() => () => clearTimeout(appliedTimer.current), []);
-  if (!on || inst === undefined) return null;
+  // Debug off, the component on the page: how to see and edit its live props
+  if (!on) return onPage ? <DebugOffRow /> : null;
+  if (inst === undefined) return previewOpen ? <NotOnPageRow name={node.name} /> : null;
 
   const changed = new Set(live?.changed ?? []);
   const changedHooks = new Set(live?.changedHooks ?? []);
   const overridden = new Set(live?.overridden ?? []);
   const hooks = live?.hooks ? labelHooks(live.hooks, node.hooksUsed) : [];
-  const reasons = live ? renderReasons(live, hooks) : undefined;
+  const reasons = live && !live.server ? renderReasons(live, hooks) : undefined;
   const hasProps = live?.props?.t === "object" && live.props.entries.length > 0;
-  const editable = !!live && !live.readOnly && (hasProps || hooks.some((h) => h.hook.kind === "state") || !!live.state);
+  const editable = !!live && editableWhy(live, hooks) === true;
   const step = (d: number) => setPick((at + d + watched.length) % watched.length);
-  const onApplied = (text: string) => {
-    setApplied(text);
-    clearTimeout(appliedTimer.current);
-    appliedTimer.current = setTimeout(() => setApplied(undefined), 5000);
-  };
+  const edit = () => editLiveProps(node.id, inst);
+  const metaMenu = (): MenuEntry[] =>
+    groups(
+      [
+        ...(editable ? [{ type: "item" as const, value: "edit", label: "Edit props…", icon: <IconEdit size={14} />, onSelect: edit }] : []),
+        ...(watched.length > 1
+          ? [
+              { type: "item" as const, value: "prev", label: "Previous instance on the page", icon: <IconBack size={14} />, onSelect: () => step(-1) },
+              { type: "item" as const, value: "next", label: "Next instance on the page", icon: <IconForward size={14} />, onSelect: () => step(1) },
+            ]
+          : []),
+      ],
+      [{ type: "item", value: "debug-off", label: "Turn off Debug in the Live preview", icon: <IconDebug size={14} />, onSelect: () => usePreviewDebug.getState().setOn(false) }],
+    );
   // in the body, not the section's header (that's a button: no buttons inside it)
   const switcher =
     watched.length > 1 ? (
@@ -80,19 +79,28 @@ export function LiveValuesSection({ node }: { node: GraphNode }) {
         </Text>
       ) : (
         <div className="rae-live" role="tree" aria-label="Live values">
-          <div className="rae-live__meta">
-            <div>
-              Rendered <b>{live.renders}</b> time{live.renders === 1 ? "" : "s"} <span className="rae-live__since">since Debug was turned on</span>
+          <div className="rae-live__meta" data-menu tabIndex={-1} onContextMenu={menuOn(metaMenu)}>
+            <div className="rae-live__meta-top">
+              {live.server ? (
+                <span>
+                  Rendered on the server <span className="rae-live__since">(no render count, hooks or state here)</span>
+                </span>
+              ) : (
+                <span>
+                  Rendered <b>{live.renders}</b> time{live.renders === 1 ? "" : "s"} <span className="rae-live__since">since Debug was turned on</span>
+                </span>
+              )}
               {editable && (
-                <Button size="2xs" variant="ghost" float="right" mt="-1" onClick={() => setEditing(true)}>
-                  <IconEdit size={12} /> Edit…
+                <Button size="2xs" variant="outline" ml="auto" flexShrink={0} onClick={edit}>
+                  <IconEdit size={12} /> Edit props…
                 </Button>
               )}
             </div>
+            {live.readOnly && <div className="rae-live__readonly">{live.readOnly}</div>}
             {reasons && <div className="rae-live__why">Last render: {reasons}</div>}
-            {applied && (
+            {applied?.inst === inst && (
               <div className="rae-live__applied" role="status">
-                {applied}
+                {applied.text}
               </div>
             )}
           </div>
@@ -121,7 +129,6 @@ export function LiveValuesSection({ node }: { node: GraphNode }) {
           ) : (
             <div className="rae-live__row rae-live__row--note">{live.props ? "No props" : "Not sent by the page"}</div>
           )}
-          {live.readOnly && <div className="rae-live__row rae-live__row--note">{live.readOnly}</div>}
           {hooks.length > 0 && (
             <>
               <div className="rae-live__head">Hooks</div>
@@ -169,18 +176,35 @@ export function LiveValuesSection({ node }: { node: GraphNode }) {
           )}
         </div>
       )}
-      {editing && live && (
-        <EditPropsModal
-          open
-          inst={inst}
-          node={node}
-          live={live}
-          hooks={hooks}
-          shapes={canType ? (shapes?.id === node.id ? shapes.list : undefined) : []}
-          onClose={() => setEditing(false)}
-          onApplied={onApplied}
-        />
-      )}
+    </Section>
+  );
+}
+
+/** Debug off, the component on the page: the way to its live props. */
+function DebugOffRow() {
+  const menu = (): MenuEntry[] => [{ type: "item", value: "debug-on", label: "Turn on Debug in the Live preview", icon: <IconDebug size={14} />, onSelect: turnDebugOn }];
+  return (
+    <Section id="LiveValues" title="Live values">
+      <HStack gap="2" className="rae-live__off" data-menu tabIndex={-1} onContextMenu={menuOn(menu)}>
+        <Text fontSize="xs" color="fg.muted" flex="1">
+          Turn on Debug in Live preview to see and edit live props
+        </Text>
+        <Button size="2xs" variant="outline" flexShrink={0} onClick={turnDebugOn}>
+          <IconDebug size={12} /> Turn on Debug
+        </Button>
+      </HStack>
+    </Section>
+  );
+}
+
+/** Debug on, the preview open, the component not on its page. */
+function NotOnPageRow({ name }: { name: string }) {
+  const menu = (): MenuEntry[] => [{ type: "item", value: "debug-off", label: "Turn off Debug in the Live preview", icon: <IconDebug size={14} />, onSelect: () => usePreviewDebug.getState().setOn(false) }];
+  return (
+    <Section id="LiveValues" title="Live values">
+      <Text fontSize="xs" color="fg.muted" className="rae-live__off" data-menu tabIndex={-1} onContextMenu={menuOn(menu)}>
+        {name} isn't on the page in the Live preview now: open a page that shows it to see and edit its live props.
+      </Text>
     </Section>
   );
 }

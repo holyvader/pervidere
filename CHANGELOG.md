@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.64
+- Better: Edit props is easy to find: right-click a component in the Live preview, or anywhere else while it's on the page
+  Details shows an Edit props… button for a component on screen, and a row to turn on Debug when it's off.
+  Server components say their props are read only instead of showing nothing.
+- New: While the debugger is paused, hovering a name in Code shows its value above its type
+
 ## 0.1.60
 - New: What's new after the app updates, and What changed after syncing with master (#121)
   A welcome dialog lists this changelog's entries since your last version. After a pull, merge or rebase brings in commits from the target branch, What changed lists them, each with Show on diagram. Both can be turned off in Settings › Updates. Help › What's New opens it again.

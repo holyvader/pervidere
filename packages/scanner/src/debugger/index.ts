@@ -537,9 +537,9 @@ class Debugger {
   }
 
   /** An expression in the paused frame (`frame`: its id), else in the paused runtime, else the page. */
-  async evaluate(expression: string, frame?: string, silent = false): Promise<LiveValue> {
+  async evaluate(expression: string, frame?: string, silent = false, pure = false): Promise<LiveValue> {
     const { session, id } = this.sessionFor(frame);
-    return session.evaluate(expression, id, silent);
+    return session.evaluate(expression, id, silent, pure);
   }
 
   // ── console ───────────────────────────────────────────────────────────────────────────────────
@@ -610,7 +610,7 @@ export async function debugRequest(body: unknown): Promise<{ status: number; bod
         if (typeof b.expression !== "string" || !b.expression.trim()) return { status: 400, body: { error: "expression is required" } };
         const frame = typeof b.frame === "string" && b.frame ? b.frame : undefined;
         try {
-          const value = await dbg.evaluate(b.expression.slice(0, 20_000), frame, b.silent === true);
+          const value = await dbg.evaluate(b.expression.slice(0, 20_000), frame, b.silent === true, b.pure === true);
           if (b.echo === true) dbg.pushConsole({ level: "result", args: [{ t: "string", v: `› ${b.expression}` }, value] });
           return ok({ value });
         } catch (e) {

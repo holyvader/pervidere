@@ -258,6 +258,21 @@ describe("OF2 the Git menu", () => {
     expect(ids).not.toContain("git.init");
   });
 
+  test("review #3 just initialized (no commit yet): Commit… on for the new files; the commit-only items wait for the first commit", () => {
+    const unborn = { root: ROOT, head: "", branch: "main" };
+    const files = [{ path: "src/App.tsx", status: "untracked", additions: 3, deletions: 0 }] as GitStatus["files"];
+    useGitStatus.setState({ dir: ROOT, status: { ...status(unborn, files), compared: { ref: "HEAD", sha: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", unborn: true } } });
+    menuHooks.gitChip = { openBranches: () => {}, fetch: () => {}, pull: () => {} };
+    expect(cmd("git.init").enabled).toBe(false);
+    expect(cmd("git.branch").label).toBe("Branch: main");
+    expect(["git.commit", "git.commitPush", "git.allChanges", "git.log", "git.changes"].map((id) => [id, cmd(id).enabled])).toEqual([["git.commit", true], ["git.commitPush", true], ["git.allChanges", true], ["git.log", true], ["git.changes", true]]);
+    expect([cmd("git.newBranch").enabled, cmd("git.goTo").enabled, cmd("git.fetch").enabled]).toEqual([false, false, false]);
+    // the first commit made: HEAD now names it, and the history's items come on
+    useGitStatus.setState({ dir: ROOT, status: { ...status({ ...unborn, head: "c".repeat(40) }), compared: { ref: "HEAD", sha: "c".repeat(40) } } });
+    expect([cmd("git.commit").enabled, cmd("git.newBranch").enabled, cmd("git.goTo").enabled]).toEqual([false, true, true]);
+    menuHooks.gitChip = undefined;
+  });
+
   test("unknown (git missing, nothing read yet): neither Initialize nor the repository's items", () => {
     expect(projectRepoState()).toBe("unknown");
     expect(cmd("git.init").enabled).toBe(false);

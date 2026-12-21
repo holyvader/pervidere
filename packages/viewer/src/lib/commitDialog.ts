@@ -29,8 +29,10 @@ export interface CommitDialogState {
   /** The working tree against HEAD, read when the dialog opens (and after a commit that didn't push). */
   files: GitStatusFile[];
   branch?: string;
-  /** HEAD's sha (what the diffs are against). */
+  /** HEAD's sha (what the diffs are against; git's empty tree before the first commit). */
   base?: string;
+  /** No commit yet: this one is the repository's first (review #3). */
+  first: boolean;
   /** Unticked files (everything starts ticked, or only `only` when opened from a file's menu). */
   unticked: ReadonlySet<string>;
   /** The file whose diff is in sight. */
@@ -51,7 +53,7 @@ const HOOKS_KEY = "rae.commit.hooks";
 const draftKey = (dir: string) => `rae.commit.draft:${dir}`;
 
 /** Every field (undefined too): a zustand `set` merges, so one left out would carry over to the next open. */
-const closed = (): Omit<CommitDialogState, "n" | "hooks"> => ({ open: false, push: false, dir: undefined, files: [], branch: undefined, base: undefined, unticked: new Set(), picked: undefined, message: "", phase: "idle", error: undefined, committed: undefined });
+const closed = (): Omit<CommitDialogState, "n" | "hooks"> => ({ open: false, push: false, dir: undefined, files: [], branch: undefined, base: undefined, first: false, unticked: new Set(), picked: undefined, message: "", phase: "idle", error: undefined, committed: undefined });
 export const useCommitDialog = create<CommitDialogState>(() => ({ ...closed(), hooks: readSetting<boolean>(HOOKS_KEY, true), n: 0 }));
 const get = useCommitDialog.getState;
 const set = useCommitDialog.setState;
@@ -137,7 +139,7 @@ async function reload(only?: string[]) {
     const files = status.files;
     const unticked = only ? new Set(files.filter((f) => !only.includes(f.path)).map((f) => f.path)) : new Set([...get().unticked].filter((p) => files.some((f) => f.path === p)));
     const picked = get().picked && files.some((f) => f.path === get().picked) ? get().picked : (only?.find((p) => files.some((f) => f.path === p)) ?? files[0]?.path);
-    set({ phase: "idle", files, branch: status.repo.branch, base: status.compared?.sha ?? status.repo.head, unticked, picked });
+    set({ phase: "idle", files, branch: status.repo.branch, base: status.compared?.sha ?? status.repo.head, first: !!status.compared?.unborn, unticked, picked });
   } catch (e) {
     if (get().dir === dir) set({ phase: "idle", error: (e as Error).message });
   }

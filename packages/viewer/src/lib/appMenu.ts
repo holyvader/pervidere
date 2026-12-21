@@ -5,7 +5,7 @@ import { canCodeBack, canCodeForward, closeAllTabs, closeOtherTabs, closeTab, op
 import { type CaretAction, editorWatchers, findInCurrent, reformatCurrent, runAtCaret, saveCurrent, session } from "./codeEditorSession.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { useCoverage } from "./coverage.ts";
-import { OPEN_FIND } from "./findText.ts";
+import { OPEN_FIND, runFindHandler } from "./findText.ts";
 import { scannedFolders } from "./folders.ts";
 import { projectRepoState, useGitInit } from "./gitInit.ts";
 import { useGitLog } from "./gitLog.ts";
@@ -113,7 +113,8 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "project.close": palette("project.close"),
   // Edit
   "edit.find": {
-    run: () => (st().viewMode === "code" && session.current ? findInCurrent() : window.dispatchEvent(new Event(OPEN_FIND))),
+    // a dialog's own find first (the Code dialog, All changes' Code tab), then the view's
+    run: () => (runFindHandler() ? undefined : st().viewMode === "code" && session.current ? findInCurrent() : window.dispatchEvent(new Event(OPEN_FIND))),
     enabled: (c) => c.project,
     keys: () => `${MOD}F`,
   },

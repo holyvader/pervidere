@@ -58,6 +58,7 @@ import { openMenu } from "../menus/menuHost.ts";
 import { ReviewPopover } from "../review/ReviewThreads.tsx";
 import { addDraft, type DraftComment, loadDrafts, loadReview, removeDraft, reviewKey, updateDraft, useDrafts, useReview, writeReview } from "../../lib/review.ts";
 import "../canvas.css";
+import { CodeFind } from "../CodeFind.tsx";
 import "../picker/picker.css";
 import "../views/views.css";
 import "./git.css";
@@ -587,6 +588,8 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     />
   );
   const root = useRef<HTMLDivElement>(null);
+  // the views' box: ⌘F finds in the code shown there (the Code tab, a pick's diff in another tab's place)
+  const viewBox = useRef<HTMLDivElement>(null);
   const changedPaths = useMemo(() => new Set(files.map((f) => f.path)), [files]);
   const menuCtx: ChangesMenuContext = {
     snapshot,
@@ -702,7 +705,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
         </div>
         <CodeReviewContext.Provider value={review}>
         <ChangesCovContext.Provider value={cov}>
-        <div className="rae-allch__view">
+        <div className="rae-allch__view" ref={viewBox}>
           {comparison && previewSeen && (
             <ComparePreview comparison={comparison} snapshot={snapshot} index={index} shown={scope.kind === "el" ? scope.id : undefined} goPath={goPath} onPick={pickOnPage} container={root} active={view === "preview"} />
           )}
@@ -730,6 +733,8 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
           ) : (
             <ChangesCallTree snapshot={snapshot} index={index} ids={allFiles && focus ? new Set([...all, ...focus]) : all} focus={focus} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} />
           )}
+          {/* ⌘F in the code: the Code tab, or a pick's diff shown in another tab's place (AC6) */}
+          {!!byFile && files.length > 0 && (view === "code" || (view !== "preview" && !!notDrawn && !!pickedFile)) && <CodeFind area={viewBox} place="top" />}
         </div>
         </ChangesCovContext.Provider>
         </CodeReviewContext.Provider>

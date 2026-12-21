@@ -1,6 +1,6 @@
 import { ActionIconButton } from "@rae/design-system";
 import { IconChevronDown, IconChevronUp, IconClose } from "@rae/design-system/icons";
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import "./findBar.css";
 
 /**
@@ -33,6 +33,22 @@ export function FindBar({
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
+  }, [inputRef]);
+  // Esc in the field closes the bar, not the dialog around it: a dialog hears Esc on the document's
+  // capture phase, before the field does, so it's stopped earlier, on the window's
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.target !== inputRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [inputRef]);
   return (
     <div className="rae-find" data-place={place} role="search">

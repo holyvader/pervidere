@@ -9,10 +9,14 @@ import { hasCode } from "../lib/nodeDiff.ts";
 import { usePersistentState } from "../lib/settings.ts";
 import { useExplorer, showCode } from "../store.ts";
 import { CodeFind } from "./CodeFind.tsx";
-import { NodeCodeView } from "./NodeCodeView.tsx";
+import { EditorView } from "@codemirror/view";
+import { DialogCodeEditor } from "./DialogCodeEditor.tsx";
+import { declarationStep } from "../lib/dialogCodeNav.ts";
+import { lineCol, nameAt } from "../lib/codeMirror.ts";
 import { NodeDiffView } from "./NodeDiffView.tsx";
 import { ElementTree } from "./picker/ElementTree.tsx";
 import { openCode } from "../lib/codeEditor.ts";
+import { keyHint } from "../lib/keymap.ts";
 import { copyText, groups } from "./menus/elementMenu.tsx";
 import { openMenu } from "./menus/menuHost.ts";
 import { selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
@@ -123,9 +127,22 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
             overflowY="auto"
             onContextMenu={(e) => {
               const t = e.target as HTMLElement;
-              const row = t.closest<HTMLElement>("[data-line], tr[data-type]");
-              const line = Number(row?.dataset.line ?? row?.dataset.b) || undefined;
-              const text = row?.querySelector(".rae-code, .rae-cdiff__code")?.textContent ?? "";
+              // the Code tab's editor: the line and name at the point (CM3)
+              const cm = t.closest<HTMLElement>(".cm-editor");
+              const view = cm ? EditorView.findFromDOM(cm) : null;
+              const at = view?.posAtCoords({ x: e.clientX, y: e.clientY }) ?? null;
+              const cmLine = view && at !== null ? view.state.doc.lineAt(at) : undefined;
+              const cmName = view && at !== null ? nameAt(view.state, at) : undefined;
+              const row = cmLine ? cm : t.closest<HTMLElement>("[data-line], tr[data-type]");
+              const line = cmLine?.number ?? (Number(row?.dataset.line ?? row?.dataset.b) || undefined);
+              const text = cmLine?.text ?? row?.querySelector(".rae-code, .rae-cdiff__code")?.textContent ?? "";
+              const goDecl = async () => {
+                if (!view || !cmName) return;
+                const { line: l, col } = lineCol(view.state.doc, cmName.from);
+                const step = await declarationStep(snapshot, node.filePath, l, col, cmName.name);
+                if (step) useExplorer.getState().codeGo(step.id, step.line);
+                else useExplorer.getState().notify(`No other declaration of ${cmName.name} to go to`);
+              };
               const goCode = (l: number) => {
                 useExplorer.getState().showCode(undefined);
                 showCode();
@@ -135,6 +152,7 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
                 e,
                 () =>
                   groups(
+                    cmName ? [{ type: "item" as const, value: "decl", label: `Go to declaration of ${cmName.name}`, hint: keyHint("declaration"), onSelect: () => void goDecl() }] : [],
                     selectionGroup(selectedTextAt(t)),
                     row
                       ? [
@@ -152,9 +170,10 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
               );
             }}
           >
-            {tab === "diff" ? <NodeDiffView node={node} snapshot={snapshot} /> : <NodeCodeView node={node} snapshot={snapshot} line={line} />}
+            {tab === "diff" ? <NodeDiffView node={node} snapshot={snapshot} /> : <DialogCodeEditor node={node} snapshot={snapshot} line={line} />}
           </Flex>
-          <CodeFind area={codeArea} />
+          {/* the Code tab's editor has its own search (⌘F there) */}
+          {tab === "diff" && <CodeFind area={codeArea} />}
         </Box>
       </Flex>
     </Modal>

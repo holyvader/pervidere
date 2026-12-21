@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.62
+- New: Click a change bar beside the code to see what changed there, and revert just that change
+  The bars are easier to hit: the peek shows the old and new lines with Previous / Next, Copy old text and Revert this change (right-click a bar for the same).
+  The Code dialog now shows the real editor (read only): type hints on hover, ⌘-click to go to a declaration, ⌘F. Names declared in the same file are links too.
+  Fixed: brighter selected text in dark themes (Settings › Themes › Code › Selection), wrong hints over removed lines in a diff, and ⌘F in the All changes window.
+
 ## 0.1.60
 - New: What's new after the app updates, and What changed after syncing with master (#121)
   A welcome dialog lists this changelog's entries since your last version. After a pull, merge or rebase brings in commits from the target branch, What changed lists them, each with Show on diagram. Both can be turned off in Settings › Updates. Help › What's New opens it again.

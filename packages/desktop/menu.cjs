@@ -44,6 +44,7 @@ const SKELETON = [
     label: "File",
     items: [
       c("file.openFolder", "Open Folder…"),
+      c("git.clone", "Clone Repository…"),
       c("file.switchProject", "Switch Project…"),
       sub("Open Recent", "recent", undefined, "sub:recent"),
       SEP,

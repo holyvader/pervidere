@@ -102,6 +102,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "app.plugins": palette("plugins.manage"),
   // File
   "file.openFolder": { run: () => openFolderDialog.open(), enabled: () => true },
+  "git.clone": palette("git.clone"),
   "file.switchProject": { run: () => menuHooks.folderSwitcher?.(), enabled: () => !!menuHooks.folderSwitcher, keys: () => `${MOD}O` },
   "claude.thread": palette("claude.thread"),
   "file.save": { run: () => void saveCurrent(), enabled: (c) => c.code, keys: () => `${MOD}S` },

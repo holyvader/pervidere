@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCheck, IconCopy, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTicket, IconTrash, IconWorktree } from "@rae/design-system/icons";
+import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTicket, IconTrash, IconWorktree } from "@rae/design-system/icons";
 import { issueUrl, unlinkBranch } from "../../lib/pluginBridge.ts";
 import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
@@ -119,6 +119,8 @@ export function badgeMenuEntries(r: PanelRow, a: Pick<RowMenuActions, "ticket"> 
 
 export interface AreaMenuActions {
   openFolder: () => void;
+  /** Clone repository… (G2) */
+  cloneRepo?: () => void;
   newWorktree?: () => void;
   refresh: () => void;
   collapseAll: () => void;
@@ -136,7 +138,7 @@ const CHIPS: { chip: Chip; label: string }[] = [
 /** The panel's empty area (and its header). */
 export function areaMenuEntries(a: AreaMenuActions, chip: Chip, openFolderKey?: string): MenuEntry[] {
   return groups(
-    [item("open-folder", "Open folder…", later(a.openFolder), { icon: <IconPlus size={I} />, ...(openFolderKey ? { hint: openFolderKey } : {}) })],
+    [item("open-folder", "Open folder…", later(a.openFolder), { icon: <IconPlus size={I} />, ...(openFolderKey ? { hint: openFolderKey } : {}) }), ...(a.cloneRepo ? [item("clone-repo", "Clone repository…", later(a.cloneRepo), { icon: <IconDownload size={I} /> })] : [])],
     [
       ...(a.newWorktree ? [item("new-worktree", "New worktree…", later(a.newWorktree), { icon: <IconWorktree size={I} /> })] : []),
       { type: "submenu", value: "show", label: "Show", entries: CHIPS.map((c) => item(`show:${c.chip}`, c.label, () => useProjectsPanel.setState({ chip: c.chip }), { icon: chip === c.chip ? <IconCheck size={I} /> : undefined })) },
@@ -149,10 +151,11 @@ export function areaMenuEntries(a: AreaMenuActions, chip: Chip, openFolderKey?: 
 }
 
 /** The no-project page's empty-area menu: the page's own buttons. */
-export function noProjectMenuEntries(a: { openFolder: () => void; reopen?: { label: string; run: () => void }; showProjects: () => void }): MenuEntry[] {
+export function noProjectMenuEntries(a: { openFolder: () => void; cloneRepo?: () => void; reopen?: { label: string; run: () => void }; showProjects: () => void }): MenuEntry[] {
   return groups(
     [
       { type: "item", value: "open", label: "Open folder…", icon: <IconFolderOpen size={I} />, onSelect: a.openFolder },
+      ...(a.cloneRepo ? [{ type: "item" as const, value: "clone", label: "Clone repository…", icon: <IconDownload size={I} />, onSelect: a.cloneRepo }] : []),
       ...(a.reopen ? [{ type: "item" as const, value: "reopen", label: `Reopen ${a.reopen.label}`, icon: <IconHistory size={I} />, onSelect: a.reopen.run }] : []),
     ],
     [{ type: "item", value: "projects", label: "Focus the Projects panel", icon: <IconProjects size={I} />, onSelect: a.showProjects }],

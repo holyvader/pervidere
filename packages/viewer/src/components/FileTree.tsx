@@ -1,4 +1,5 @@
 import { TestsSidePanel } from "./tests/TestsSidePanel.tsx";
+import { ContractsSidePanel } from "./contracts/ContractsSidePanel.tsx";
 import { ErrorBoundary } from "./errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./errors/recovery.ts";
 import { Panel } from "@pervidere/design-system";
@@ -43,7 +44,7 @@ export function FileTree() {
   const shown = here.some((v) => v.id === view) ? view : here[0]?.id;
 
   // the Projects panel (activity bar: Projects): also the side bar with no project open, never folded then
-  if (!snapshot || view === "projects" || (view !== "tests" && !workspaceItem?.decl.tabs && !shown))
+  if (!snapshot || view === "projects" || (view !== "tests" && view !== "contracts" && !workspaceItem?.decl.tabs && !shown))
     return (
       <Panel resize={{ width: Math.max(width, 300), onWidthChange: setTreeWidth, min: 300, max: 560, defaultWidth: PROJECTS_WIDTH, side: "left" }} collapse={{ collapsed: !!snapshot && !open, strip: null, width: 0 }} display="flex" flexDirection="column" overflowY="hidden">
         <ErrorBoundary area="Projects" kind="panel" recovery={RECOVERY.projects}>
@@ -56,6 +57,14 @@ export function FileTree() {
       <Panel resize={resize} collapse={collapse} display="flex" flexDirection="column" overflowY="hidden">
         <ErrorBoundary area="Tests" kind="panel" recovery={RECOVERY.tests}>
           <TestsSidePanel />
+        </ErrorBoundary>
+      </Panel>
+    );
+  if (view === "contracts")
+    return (
+      <Panel resize={resize} collapse={collapse} display="flex" flexDirection="column" overflowY="hidden">
+        <ErrorBoundary area="Contracts" kind="panel" recovery={RECOVERY.contracts}>
+          <ContractsSidePanel />
         </ErrorBoundary>
       </Panel>
     );

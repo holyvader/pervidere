@@ -36,6 +36,7 @@ import { ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-att
 import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
 import { libraryRequest } from "@pervidere/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
+import { CONTRACTS_BODY_MAX, contractsGate, contractsRequest } from "@pervidere/scanner/contracts";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@pervidere/scanner/plugins";
@@ -752,6 +753,26 @@ async function api(req: Request, url: URL): Promise<Response> {
     });
     req.signal.addEventListener("abort", () => stop?.());
     return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+  }
+
+  // Contracts (scanner/src/contracts.ts): the .contracts folders, checked; the same handler as the Vite plugin
+  if (path === "/api/contracts" || path.startsWith("/api/contracts/")) {
+    const sub = path.slice("/api/contracts".length);
+    const type = req.headers.get("content-type") ?? "";
+    const gate = contractsGate(sub, req.method, type);
+    if (gate) return json(gate.body, gate.status);
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, CONTRACTS_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await contractsRequest(sub, req.method, url.searchParams, type, body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
+    return json(r.body, r.status);
   }
 
   // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the Vite plugin

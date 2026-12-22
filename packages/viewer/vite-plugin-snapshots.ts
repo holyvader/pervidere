@@ -8,6 +8,7 @@ import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts
 import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { followTerminals, terminalRequest } from "../scanner/src/terminal.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
+import { CONTRACTS_BODY_MAX, contractsGate, contractsRequest } from "../scanner/src/contracts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { testsWatchStream } from "../scanner/src/testsWatch.ts";
 import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
@@ -98,6 +99,7 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   POST /api/preview {target, path} → {url}: a proxy for the dev server at target (scanner/src/preview)
  *   GET /api/scripts?path=…   → the folder's package.json scripts, its package manager, its runs
  *   POST /api/scripts/run {path, script} / stop {id} / dismiss {id} (a finished run forgotten); GET /api/scripts/log?id=…&from=… → output (NDJSON)
+ *   GET /api/contracts?path= → ContractsInfo; POST /api/contracts/known {path, file, id} → ContractsInfo; POST /api/contracts/create {path, dir} → {file}
  *   GET /api/tests?path=[&refresh=1] → TestsInfo; GET /api/tests/state?path= → TestsState; POST /api/tests/run {path, scope, mode}
  *                    / stop {path, id?} / dismiss {path, id} / clear {path}; GET /api/tests/events?id=&from= → TestRunEvents (NDJSON);
  *                    POST /api/tests/run-changed {path, files, mode, trigger?: "watch"} → ChangedRunAnswer;
@@ -580,6 +582,34 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }
         json(res, 404, { error: "not found" });
       });
+
+      // Contracts (scanner/src/contracts.ts): the .contracts folders, checked; the same handler as the app's server
+      server.middlewares.use(
+        "/api/contracts",
+        guarded(async (req, res) => {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          const sub = url.pathname === "/" ? "" : url.pathname;
+          const type = req.headers["content-type"] ?? "";
+          const gate = contractsGate(sub, req.method, type);
+          if (gate) return json(res, gate.status, gate.body);
+          let body: unknown;
+          if (req.method === "POST") {
+            let text: string;
+            try {
+              text = await readBody(req, CONTRACTS_BODY_MAX);
+            } catch (e) {
+              return json(res, (e as Error).message === TOO_LARGE ? 413 : 400, { error: (e as Error).message });
+            }
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = undefined;
+            }
+          }
+          const r = await contractsRequest(sub, req.method, url.searchParams, type, body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
+          return json(res, r.status, r.body);
+        }),
+      );
 
       // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the app's server
       server.middlewares.use(

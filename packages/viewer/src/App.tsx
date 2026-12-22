@@ -55,6 +55,8 @@ import { ActivityBar } from "./components/ActivityBar.tsx";
 import { FileTree } from "./components/FileTree.tsx";
 import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
 import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
+import { startContracts } from "./lib/contracts.ts";
+import { ContractsWorkspace } from "./components/contracts/ContractsWorkspace.tsx";
 import { runInContext, startTests } from "./lib/tests.ts";
 import { lensKeyOf, testKeyOf } from "./lib/testsView.ts";
 import { NoProjectView } from "./components/projects/NoProjectView.tsx";
@@ -122,8 +124,11 @@ export function App() {
   const dockMax = useExplorer((s) => s.dockMax && (s.panels.diagram || s.panels.preview));
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
-  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "git";
+  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "contracts" && pluginSpace.view !== "git";
   const inTests = pluginSpace?.view === "tests";
+  const inContracts = pluginSpace?.view === "contracts";
+  const [contractsMounted, setContractsMounted] = useState(false);
+  if (inContracts && !contractsMounted) setContractsMounted(true);
   // the Git workspace (GT1): like Tests, mounted once shown and kept (hidden + inert) after
   const inGit = pluginSpace?.view === "git";
   const [gitMounted, setGitMounted] = useState(false);
@@ -216,6 +221,8 @@ export function App() {
   useEffect(() => {
     // the Tests workspace's data: loaded per project, read again as files are written (lib/tests.ts)
     startTests();
+    // the .contracts folders, read and checked (lib/contracts.ts)
+    startContracts();
     window.addEventListener("keydown", onMenuKey);
     // Esc Esc: out of a comparison, back to the project as it was (lib/leaveWorkspace.ts)
     window.addEventListener("keydown", onWorkspaceEscape, true);
@@ -572,6 +579,16 @@ export function App() {
               </ErrorBoundary>
               {inTests && <ScanProgress />}
               {inTests && <Notice />}
+            </Box>
+          )}
+          {snapshot && !loading && contractsMounted && (
+            // the Contracts view: over the main column like Tests, kept once shown
+            <Box position="absolute" inset="0" display="flex" style={inContracts ? undefined : { visibility: "hidden" }} inert={!inContracts || undefined} aria-hidden={inContracts ? undefined : true}>
+              <ErrorBoundary area="Contracts" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.contracts}>
+                <ContractsWorkspace />
+              </ErrorBoundary>
+              {inContracts && <ScanProgress />}
+              {inContracts && <Notice />}
             </Box>
           )}
           {snapshot && !loading && gitMounted && (

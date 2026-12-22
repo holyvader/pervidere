@@ -221,3 +221,31 @@ describe("both servers answer /api/tests alike (A15)", () => {
     expect(got.vite).toEqual(got.desktop);
   }, 30000);
 });
+
+describe("both servers answer /api/contracts alike", () => {
+  test("every gate, a read, a first contract", async () => {
+    const cases: [string, RequestInit | undefined, number][] = [
+      ["/api/contracts?path=$P", undefined, 200],
+      ["/api/contracts/?path=$P", undefined, 200],
+      ["/api/contracts?path=$P", { method: "PUT" }, 405],
+      ["/api/contracts/known", { method: "GET" }, 405],
+      ["/api/contracts/nope", json({ path: "$P" }), 404],
+      ["/api/contracts/known", json({ path: "$P" }, "text/plain"), 415],
+      ["/api/contracts/known", json({ path: "$P", pad: "a".repeat(20 * 1024) }), 413],
+      [`/api/contracts?path=${encodeURIComponent(tmp)}`, undefined, 403],
+      ["/api/contracts/create", json({ path: "/", dir: "" }), 403],
+      ["/api/contracts/create", json({ path: "$P", dir: "../x" }), 400],
+      ["/api/contracts/create", json({ path: "$P", dir: "packages/shop/src/out" }), 400],
+      [`/api/contracts?path=${encodeURIComponent(gone)}`, undefined, 500],
+      ["/api/contracts/create", json({ path: "$P", dir: "packages/shop" }), 200],
+    ];
+    for (const [path, init, status] of cases) {
+      const [d, v] = await Promise.all([call("desktop", path, init), call("vite", path, init)]);
+      expect([path, init?.method, d.status, v.status]).toEqual([path, init?.method, status, status]);
+      if (status !== 200) expect(d.body.error).toEqual(v.body.error);
+    }
+    const [d, v] = await Promise.all([call("desktop", "/api/contracts?path=$P"), call("vite", "/api/contracts?path=$P")]);
+    expect(d.body.folders).toMatchObject([{ dir: "packages/shop", files: [{ file: "packages/shop/.contracts/contract.md", title: "Shop", lines: [] }] }]);
+    expect(d.body.folders).toEqual(v.body.folders);
+  });
+});

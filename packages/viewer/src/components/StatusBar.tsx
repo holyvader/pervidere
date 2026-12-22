@@ -8,6 +8,7 @@ import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { ScriptsChips } from "./scripts/ScriptsChips.tsx";
+import { ContractsStatusItem } from "./contracts/ContractsStatusItem.tsx";
 import { TestsStatusItem } from "./tests/TestsStatusItem.tsx";
 import { CoverageStatusItem } from "./coverage/CoverageStatusItem.tsx";
 import { ClaudeActivity } from "./agent/ClaudeActivity.tsx";
@@ -68,6 +69,7 @@ export function StatusBar() {
     <Flex role="toolbar" aria-label="Status bar" className="pv-status" align="center" gap="1" h="24px" px="1.5" flexShrink={0} bg="panel.bg" borderTopWidth="1px" borderColor="border">
       <ScriptsChips />
       <TestsStatusItem />
+      <ContractsStatusItem />
       <CoverageStatusItem />
       <ProblemsChip />
       <WarningsChip />

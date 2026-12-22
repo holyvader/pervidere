@@ -1,0 +1,450 @@
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { CONTRACTS_DIR, type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsInfo, type ImportCheck, inDir, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
+import { isTestFile } from "@pervidere/schema/tests";
+import { parseSync } from "oxc-parser";
+import type { Answer } from "./agentLibrary.ts";
+import { projectFiles } from "./codeNav.ts";
+import { createResolver, SOURCE_EXT } from "./resolve.ts";
+import { relPathOk, testsInfo } from "./tests.ts";
+
+/*
+ * /api/contracts: what both servers answer (vite-plugin-snapshots.ts and packages/server). Reads
+ * every `<folder>/.contracts/*.md` (the format: schema/src/contracts.ts), runs their import checks
+ * over the project's imports and links their lines to tests by ID. Works from the files on disk, not
+ * from a snapshot, so it is right whoever wrote the code. It runs no project code: a line's test
+ * results come from the Tests workspace.
+ *
+ *   GET  /api/contracts?path=              → ContractsInfo
+ *   POST /api/contracts/known {path, file, id} → ContractsInfo: the rule's violations written down as known
+ *   POST /api/contracts/create {path, dir} → { file }: a starter contract for a folder (an existing one is left as it is)
+ */
+
+export const CONTRACTS_BODY_MAX = 16 * 1024;
+const MAX_FILE = 2_000_000;
+
+export interface ContractsContext {
+  knownRoot: (root: string) => boolean;
+  env?: Record<string, string | undefined>;
+}
+
+interface Import {
+  specifier: string;
+  line: number;
+}
+interface Parsed {
+  stamp: string;
+  mtimeMs: number;
+  imports: Import[];
+}
+/** An import with where it leads: a project file, or a package. */
+interface Edge {
+  from: string;
+  line: number;
+  specifier: string;
+  to?: string;
+}
+
+const parsed: Map<string, Map<string, Parsed>> = ((globalThis as { __pvContractImports?: Map<string, Map<string, Parsed>> }).__pvContractImports ??= new Map());
+
+/** A file's import and re-export specifiers with their lines (`import("…")` too, when it's a plain string). */
+export function importsOf(file: string, text: string): Import[] {
+  const lang = /\.[cm]?ts$/.test(file) ? "ts" : /\.tsx$/.test(file) ? "tsx" : "jsx";
+  let mod: ReturnType<typeof parseSync>["module"];
+  try {
+    mod = parseSync(file, text, { lang }).module;
+  } catch {
+    return [];
+  }
+  const found: { specifier: string; at: number }[] = mod.staticImports.map((i) => ({ specifier: i.moduleRequest.value, at: i.start }));
+  for (const e of mod.staticExports) {
+    const r = e.entries.find((x) => x.moduleRequest)?.moduleRequest;
+    if (r) found.push({ specifier: r.value, at: e.start });
+  }
+  for (const d of mod.dynamicImports) {
+    const s = /^(["'`])([^"'`$\\]+)\1$/.exec(text.slice(d.moduleRequest.start, d.moduleRequest.end).trim());
+    if (s) found.push({ specifier: s[2]!, at: d.start });
+  }
+  found.sort((a, b) => a.at - b.at);
+  let line = 1;
+  let at = 0;
+  return found.map((f) => {
+    for (; at < f.at; at++) if (text.charCodeAt(at) === 10) line++;
+    return { specifier: f.specifier, line };
+  });
+}
+
+/** Every import of the project's sources (tests too), resolved. Unchanged files aren't parsed again. */
+async function projectImports(root: string, files: readonly string[]): Promise<{ edges: Edge[]; mtimes: Map<string, number>; scanned: number }> {
+  const real = realpathSync(root);
+  const cache = parsed.get(root) ?? new Map<string, Parsed>();
+  parsed.set(root, cache);
+  const resolveImport = createResolver();
+  const edges: Edge[] = [];
+  const mtimes = new Map<string, number>();
+  let busy = 0;
+  for (const file of files) {
+    if (!SOURCE_EXT.test(file) || /\.d\.[cm]?ts$/.test(file)) continue;
+    const abs = join(real, file);
+    let hit = cache.get(file);
+    try {
+      const st = statSync(abs);
+      if (!st.isFile() || st.size > MAX_FILE) continue;
+      const stamp = `${st.mtimeMs}-${st.size}`;
+      if (hit?.stamp !== stamp) {
+        hit = { stamp, mtimeMs: st.mtimeMs, imports: importsOf(file, readFileSync(abs, "utf8")) };
+        cache.set(file, hit);
+      }
+    } catch {
+      // deleted since the listing (git still lists it), or unreadable
+      cache.delete(file);
+      continue;
+    }
+    mtimes.set(file, hit!.mtimeMs);
+    for (const i of hit!.imports) {
+      const r = resolveImport(abs, i.specifier);
+      const to = r.kind === "external" ? undefined : relative(real, r.path).split("\\").join("/");
+      edges.push({ from: file, line: i.line, specifier: i.specifier, ...(to !== undefined && !to.startsWith("..") ? { to } : {}) });
+    }
+    // a first read of a big project gives other requests their turn
+    if (++busy % 100 === 0) await new Promise((ok) => setImmediate(ok));
+  }
+  for (const k of cache.keys()) if (!mtimes.has(k)) cache.delete(k);
+  return { edges, mtimes, scanned: mtimes.size };
+}
+
+interface Project {
+  files: readonly string[];
+  fileSet: ReadonlySet<string>;
+  dirs: ReadonlySet<string>;
+  edges: readonly Edge[];
+  /** Packages a package.json lists, or that some file imports. */
+  packages: ReadonlySet<string>;
+}
+
+const packageOfSpecifier = (s: string) => (s.startsWith("@") ? s.split("/").slice(0, 2).join("/") : s.split("/")[0]!);
+const clean = (p: string) => p.replace(/^\.\//, "").replace(/\/+$/, "");
+const globRe = (p: string) => new RegExp(`^${p.split(/(\*\*\/|\*\*|\*)/).map((x) => (x === "**/" ? "(?:.*/)?" : x === "**" ? ".*" : x === "*" ? "[^/]*" : x.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))).join("")}(?:/.*)?$`);
+
+/** `dir` and the folders above it, up to the project's root: where a written path may start from. */
+function basesOf(dir: string): string[] {
+  const out = [dir];
+  for (let d = dir; d; ) out.push((d = d.includes("/") ? d.slice(0, d.lastIndexOf("/")) : ""));
+  return out;
+}
+const under = (dir: string, path: string) => (dir ? `${dir}/${path}` : path);
+
+/**
+ * A path as written in a contract as a file test: from the contract's folder, else from the nearest
+ * folder above where it leads somewhere (`src/ui` in a package of a monorepo is that package's).
+ */
+function pathMatcher(p: Project, dir: string, written: string): ((file: string) => boolean) | undefined {
+  const w = clean(written);
+  for (const base of basesOf(dir).map((b) => under(b, w))) {
+    if (w.includes("*")) {
+      const re = globRe(base);
+      if (p.files.some((f) => re.test(f))) return (f) => re.test(f);
+      continue;
+    }
+    if (p.fileSet.has(base)) return (f) => f === base;
+    if (p.dirs.has(base)) return (f) => inDir(base, f);
+    // an import's way of writing it: no extension
+    const file = p.files.find((f) => f.startsWith(`${base}.`) && SOURCE_EXT.test(f) && f.slice(0, f.lastIndexOf(".")) === base);
+    if (file) return (f) => f === file;
+  }
+  return undefined;
+}
+
+/** What an import must lead to: a path of the project, else a package. A string: why it can't be checked. */
+function targetMatcher(p: Project, dir: string, written: string): ((e: Edge) => boolean) | string {
+  const path = pathMatcher(p, dir, written);
+  if (path) return (e) => e.to !== undefined && path(e.to);
+  const w = clean(written);
+  if (w.includes("*")) {
+    const re = globRe(w);
+    if (w.startsWith("@") || p.edges.some((e) => e.to === undefined && re.test(e.specifier))) return (e) => re.test(e.specifier);
+    return `Nothing in the project matches “${written}”`;
+  }
+  const known = p.packages.has(packageOfSpecifier(w)) || w.startsWith("node:");
+  if (!known) {
+    if (w.includes("/") && !/^@[^/]+\/[^/]+$/.test(w)) return `“${written}” isn't a file, folder or package of this project`;
+    const folder = [...p.dirs].find((d) => d.endsWith(`/${w}`));
+    if (folder) return `“${written}” isn't a package. If you mean the folder, write ${folder}`;
+  }
+  return (e) => e.specifier === w || e.specifier.startsWith(`${w}/`);
+}
+
+type CheckResult = { seen: number; violations: Violation[] } | { unchecked: string };
+
+function runCheck(p: Project, dir: string, check: ImportCheck): CheckResult {
+  const files: ((f: string) => boolean)[] = [];
+  if (check.kind !== "never")
+    for (const f of check.files) {
+      const m = pathMatcher(p, dir, f);
+      if (!m) return { unchecked: `There is no ${f} in ${dir || "the project"}` };
+      files.push(m);
+    }
+  const targets: ((e: Edge) => boolean)[] = [];
+  if (check.kind !== "outside")
+    for (const t of check.targets) {
+      const m = targetMatcher(p, dir, t);
+      if (typeof m === "string") return { unchecked: m };
+      targets.push(m);
+    }
+  const allowed = (f: string) => files.some((m) => m(f));
+  const hits = (e: Edge) => targets.some((m) => m(e));
+  let looked: Edge[];
+  let bad: Edge[];
+  if (check.kind === "never") {
+    looked = p.edges.filter((e) => inDir(dir, e.from));
+    bad = looked.filter(hits);
+  } else if (check.kind === "only") {
+    const pkg = basesOf(dir).find((d) => p.fileSet.has(under(d, "package.json"))) ?? "";
+    looked = p.edges.filter((e) => inDir(pkg, e.from) && hits(e));
+    bad = looked.filter((e) => !allowed(e.from));
+  } else {
+    if (!dir) return { unchecked: "Nothing is outside the whole project" };
+    looked = p.edges.filter((e) => e.to !== undefined && inDir(dir, e.to) && !inDir(dir, e.from));
+    bad = looked.filter((e) => !allowed(e.to!));
+  }
+  return { seen: looked.length, violations: bad.map((e) => ({ from: e.from, line: e.line, to: e.to ?? e.specifier })) };
+}
+
+/** The folder a contract file is for: what holds its `.contracts` (undefined: not a contract file). */
+function placeOf(file: string): { dir: string; rest: string } | undefined {
+  const m = /^(?:(.+)\/)?\.contracts\/(.+)$/.exec(file);
+  return m ? { dir: m[1] ?? "", rest: m[2]! } : undefined;
+}
+
+const read = (root: string, file: string) => {
+  try {
+    const abs = join(root, file);
+    return relPathOk(root, file) && statSync(abs).size <= MAX_FILE ? readFileSync(abs, "utf8") : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Packages the project's package.json files list. */
+function declaredPackages(root: string, files: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const f of files) {
+    if (f !== "package.json" && !f.endsWith("/package.json")) continue;
+    try {
+      const j = JSON.parse(read(root, f) ?? "{}") as Record<string, Record<string, string> | undefined>;
+      for (const k of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) for (const name of Object.keys(j[k] ?? {})) out.add(name);
+    } catch {
+      /* not JSON */
+    }
+  }
+  return out;
+}
+
+/** Everything the project's contracts say, checked against the files on disk. */
+export async function contractsInfo(root: string, env?: Record<string, string | undefined>): Promise<ContractsInfo> {
+  const files = await projectFiles(root);
+  const problems: ContractProblem[] = [];
+  const folders = new Map<string, ContractFolder & { raw: { file: string; title: string; intro?: string; lines: ContractLine[] }[] }>();
+  for (const file of files) {
+    const place = placeOf(file);
+    if (!place || !file.endsWith(".md")) continue;
+    const text = read(root, file);
+    if (text === undefined) continue;
+    let folder = folders.get(place.dir);
+    if (!folder) folders.set(place.dir, (folder = { dir: place.dir, files: [], raw: [], concepts: [], skills: [], exempt: [] }));
+    const parts = place.rest.split("/");
+    const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim();
+    const note = (name: string): ContractNote => ({ name, file });
+    if (parts[0] === "concepts") folder.concepts.push(note(title ?? parts.at(-1)!.replace(/\.md$/, "")));
+    else if (parts[0] === "skills") {
+      // one skill is a file, or a folder with SKILL.md (its other files are its own business)
+      if (parts.length === 2) folder.skills.push(note(parts[1]!.replace(/\.md$/, "")));
+      else if (parts.length === 3 && parts[2] === "SKILL.md") folder.skills.push(note(parts[1]!));
+    } else if (parts.length === 1) {
+      const c = parseContract(text, parts[0]!.replace(/\.md$/, ""));
+      folder.raw.push({ file, title: c.title, ...(c.intro ? { intro: c.intro } : {}), lines: c.lines });
+      folder.exempt.push(...c.exempt.map((e) => ({ ...e, file })));
+      problems.push(...c.problems.map((p) => ({ ...p, file })));
+    }
+  }
+  const info: ContractsInfo = { root, folders: [], problems, changedAt: {}, scanned: 0 };
+  if (!folders.size) return info;
+
+  const sorted = [...folders.values()].sort((a, b) => a.dir.localeCompare(b.dir));
+  const all = sorted.flatMap((f) => f.raw.flatMap((c) => c.lines.map((l) => ({ folder: f, file: c.file, line: l }))));
+  // one ID, one line: a test or an exemption couldn't tell two apart
+  const seen = new Map<string, { file: string; line: ContractLine }>();
+  for (const x of all) {
+    const first = seen.get(x.line.id);
+    if (first) problems.push({ file: x.file, line: x.line.line, message: `${x.line.id} is already used in ${first.file}, line ${first.line.line}` });
+    else seen.set(x.line.id, x);
+  }
+  // an exemption: a rule from a folder above, not locked, with a reason
+  for (const f of sorted)
+    f.exempt = f.exempt.filter((e) => {
+      const rule = all.find((x) => x.line.id === e.id && x.line.section === "rules" && x.folder.dir !== f.dir && inDir(x.folder.dir, f.dir));
+      const why = !rule ? `${e.id} isn't a rule from a folder above` : rule.line.locked ? `${e.id} is locked in ${rule.file}, so this exemption doesn't count` : !e.reason ? `The exemption from ${e.id} needs a reason` : undefined;
+      if (why) problems.push({ file: e.file, line: e.line, message: why });
+      return !why;
+    });
+
+  const [{ edges, mtimes, scanned }, tests] = await Promise.all([projectImports(root, files), testsInfo(root, env)]);
+  const dirs = new Set<string>();
+  for (const f of files) for (let i = f.lastIndexOf("/"); i > 0; i = f.lastIndexOf("/", i - 1)) dirs.add(f.slice(0, i));
+  // rules are about the app's code: a test may reach into what it tests
+  const code = edges.filter((e) => !isTestFile(e.from));
+  const packages = declaredPackages(root, files);
+  for (const e of code) if (e.to === undefined) packages.add(packageOfSpecifier(e.specifier));
+  const project: Project = { files, fileSet: new Set(files), dirs, edges: code, packages };
+  const linked = testsById(tests.info);
+
+  const checked = (f: ContractFolder, file: string, line: ContractLine): CheckedLine => {
+    const out: CheckedLine = { ...line, tests: linked.get(line.id) ?? [] };
+    if (!line.checks?.length) return out;
+    const bases = basesOf(f.dir);
+    const isKnown = (k: { from: string; to: string }, v: Violation) => bases.some((b) => under(b, k.from) === v.from) && (k.to === v.to || bases.some((b) => under(b, k.to) === v.to));
+    const free = sorted.filter((x) => x.dir !== f.dir && inDir(f.dir, x.dir) && x.exempt.some((e) => e.id === line.id)).map((x) => x.dir);
+    let count = 0;
+    const violations: Violation[] = [];
+    for (const c of line.checks) {
+      const r = runCheck(project, f.dir, c);
+      if ("unchecked" in r) {
+        out.unchecked = r.unchecked;
+        problems.push({ file, line: line.line, message: `${line.id}: ${r.unchecked}` });
+        continue;
+      }
+      count += r.seen;
+      for (const v of r.violations) {
+        if (free.some((d) => inDir(d, v.from))) continue;
+        const known = line.known?.some((k) => isKnown(k, v));
+        violations.push(known ? { ...v, known } : v);
+      }
+    }
+    for (const k of line.known ?? []) if (!out.unchecked && !violations.some((v) => isKnown(k, v))) problems.push({ file, line: line.line, message: `${line.id}: ${k.from} no longer imports ${k.to}. Remove its “known:” line` });
+    out.imports = { seen: count, violations };
+    return out;
+  };
+  info.folders = sorted.map(({ raw, ...f }) => ({ ...f, files: raw.map((c) => ({ ...c, lines: c.lines.map((l) => checked(f, c.file, l)) })) }));
+  info.scanned = scanned;
+
+  // the newest change behind each linked test: itself, or any project file it reaches
+  const next = new Map<string, string[]>();
+  for (const e of edges) if (e.to !== undefined) next.set(e.from, [...(next.get(e.from) ?? []), e.to]);
+  for (const file of new Set(info.folders.flatMap((f) => f.files.flatMap((c) => c.lines.flatMap((l) => l.tests.map((t) => t.file)))))) {
+    const reached = new Set([file]);
+    let newest = 0;
+    for (const f of reached) {
+      newest = Math.max(newest, mtimes.get(f) ?? 0);
+      for (const to of next.get(f) ?? []) reached.add(to);
+    }
+    info.changedAt[file] = newest;
+  }
+  problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  return info;
+}
+
+// ── writing ─────────────────────────────────────────────────────────────────────────────────────
+
+const fail = (status: number, error: string): Answer => ({ status, body: { error } });
+
+/** Writes a rule's new violations under it, as `known: from -> to`. */
+async function recordKnown(root: string, file: unknown, id: unknown, env: ContractsContext["env"]): Promise<Answer> {
+  if (typeof file !== "string" || typeof id !== "string") return fail(400, "file and id are required");
+  const info = await contractsInfo(root, env);
+  const line = info.folders.flatMap((f) => f.files).find((f) => f.file === file)?.lines.find((l) => l.id === id);
+  if (!line) return fail(400, `No ${id} in ${file}`);
+  const add = [...new Set((line.imports?.violations ?? []).filter((v) => !v.known).map((v) => `${v.from} -> ${v.to}`))];
+  if (!add.length) return { status: 200, body: info };
+  const abs = join(root, file);
+  const text = readFileSync(abs, "utf8");
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  // written while the check ran: the place may have moved
+  if (!lines[line.line - 1]?.includes(id)) return fail(409, "The contract changed meanwhile. Try again");
+  lines.splice(line.endLine, 0, ...add.map((k) => `  known: ${k}`));
+  writeFileSync(abs, lines.join(eol));
+  return { status: 200, body: await contractsInfo(root, env) };
+}
+
+/** A folder's first contract: the sections, empty, and an example in a comment. */
+export function starterContract(dir: string, project: string): string {
+  const name = (dir.split("/").pop() || project).replace(/[-_.]+/g, " ").trim() || "project";
+  const id = name.replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase() || "APP";
+  return `# ${name[0]!.toUpperCase()}${name.slice(1)}
+
+What this part of the app does, in a sentence or two.
+
+<!--
+Each line starts with an ID. A test proves it when the test's name starts with the same ID.
+
+  ${id}-1 the order is confirmed
+
+  ## Scenario ${id}-2 The customer clicks Pay twice
+  Given an order with 250 PLN left to pay
+  When the customer pays twice
+  Then the customer is charged once
+
+A rule can check imports by itself:
+
+  ${id}-R1 other folders use only the service
+    outside uses only: service.ts
+  ${id}-R2 no UI code here
+    never imports: src/ui, react
+  ${id}-R3 one file talks to the provider
+    only client.ts imports: some-package
+-->
+
+## Requires
+
+## Ensures
+
+## Always
+
+## Assumes
+
+## Rules
+`;
+}
+
+function create(root: string, dir: unknown): Answer {
+  if (typeof dir !== "string") return fail(400, "dir is required");
+  if (dir && !relPathOk(root, dir)) return fail(400, "Not a folder of this project");
+  const abs = join(root, dir);
+  if (!existsSync(abs) || !statSync(abs).isDirectory()) return fail(400, "Not a folder of this project");
+  if (dir.split("/").includes(CONTRACTS_DIR)) return fail(400, "A contract's own folder can't have one");
+  const folder = dir ? `${dir}/${CONTRACTS_DIR}` : CONTRACTS_DIR;
+  // a link out of the project under that name
+  if (existsSync(join(root, folder)) && !relPathOk(root, folder)) return fail(400, "Not a folder of this project");
+  mkdirSync(join(root, folder), { recursive: true });
+  const file = `${folder}/contract.md`;
+  try {
+    writeFileSync(join(root, file), starterContract(dir, root.split("/").pop() ?? ""), { flag: "wx" });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+  }
+  return { status: 200, body: { file } };
+}
+
+// ── the API ─────────────────────────────────────────────────────────────────────────────────────
+
+/** 404 · 405 · 415, before a body is read (both servers call it first, as for /api/tests). */
+export function contractsGate(sub: string, method: string | undefined, contentType: string): Answer | undefined {
+  if (sub === "" || sub === "/") return method !== "GET" ? fail(405, "GET only") : undefined;
+  if (sub !== "/known" && sub !== "/create") return fail(404, "not found");
+  if (method !== "POST") return fail(405, "POST only");
+  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  return undefined;
+}
+
+export async function contractsRequest(sub: string, method: string | undefined, params: URLSearchParams, contentType: string, body: unknown, ctx: ContractsContext): Promise<Answer> {
+  const gate = contractsGate(sub, method, contentType);
+  if (gate) return gate;
+  const b = method === "POST" ? (body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined) : { path: params.get("path") };
+  if (!b) return fail(400, "Invalid JSON body");
+  if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
+  const root = resolve(b.path);
+  if (!ctx.knownRoot(root)) return fail(403, "Not a project open in the app");
+  if (sub === "/known") return recordKnown(root, b.file, b.id, ctx.env);
+  if (sub === "/create") return create(root, b.dir);
+  return { status: 200, body: await contractsInfo(root, ctx.env) };
+}

@@ -84,3 +84,15 @@ export const HTTP_TONES: Record<"light" | "dark", Record<HttpTone, { solid: Oklc
   light: Object.fromEntries(Object.entries(httpHue).map(([k, h]) => [k, previewTone(h, false)])) as Record<HttpTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
   dark: Object.fromEntries(Object.entries(httpHue).map(([k, h]) => [k, previewTone(h, true)])) as Record<HttpTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
 };
+
+/**
+ * Contracts (the Contracts view, 2026-12-22): what stands behind a line. Held by a check or a test
+ * (green 155), broken (red 25), nothing checks it (amber 70), taken on trust (violet 300). No blue,
+ * hue 240–280 is selection's.
+ */
+export type ContractTone = "held" | "broken" | "open" | "trusted";
+const contractHue: Record<ContractTone, number> = { held: 155, broken: 25, open: 70, trusted: 300 };
+export const CONTRACT_TONES: Record<"light" | "dark", Record<ContractTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>> = {
+  light: Object.fromEntries(Object.entries(contractHue).map(([k, h]) => [k, previewTone(h, false)])) as Record<ContractTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+  dark: Object.fromEntries(Object.entries(contractHue).map(([k, h]) => [k, previewTone(h, true)])) as Record<ContractTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+};

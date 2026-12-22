@@ -37,6 +37,8 @@ import { EditorPreview } from "./EditorColours.tsx";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";
 import { STATUS_CHIP_COLOR } from "../plugins/toneColor.ts";
 import "../plugins/pluginView.css";
+import { StateBadge } from "../contracts/StateBadge.tsx";
+import "../contracts/contracts.css";
 import { StatusIcon } from "../tests/StatusIcon.tsx";
 import { useExplorer } from "../../store.ts";
 import "../compare/baseCompare.css";
@@ -267,12 +269,24 @@ function ApiCallsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent
   );
 }
 
+/** The Contracts view's badges with their real classes (contracts.css). */
+function ContractsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  return (
+    <div className="pv-theme-preview" aria-label="Contracts sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu} style={{ margin: "8px 0 0" }}>
+      {(["tested", "broken", "noproof", "assumed"] as const).map((s) => (
+        <StateBadge key={s} state={s} />
+      ))}
+    </div>
+  );
+}
+
 /** What each optional group is for, under its title in the editor. */
 const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
   "Git log": "The Git panel's commit-graph lanes, and git blame's annotations in the Code view by age (newest, middle, oldest). Unset colours keep the default look; any colour is kept readable on the background.",
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
   "API calls": "The method chips of a route's endpoints (Call tree and Render tree of a route): reads (GET), writes (POST, PUT, PATCH) and DELETE. Unset colours keep the default look.",
+  Contracts: "The Contracts view, its side panel item and the status bar: a line that is checked or tested, broken, without proof, or assumed. Unset colours keep the default look.",
   Projects: "The Projects panel's badges: where a worktree came from (a Jira or Linear ticket, a Claude thread, a parallel step). Unset colours keep the default look.",
   "Live preview": "The Live preview address bar: the connection dot (connected, starting, can't connect) and the named addresses' tags. Unset colours keep the default look.",
   "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item, the coverage lens (covered, not covered, partly covered, not measured) and comparing two runs (gained, lost). Unset colours keep the default look.",
@@ -599,6 +613,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           <CoverageSample onContextMenu={sampleMenu("Tests & coverage")} />
           <PreviewSample onContextMenu={sampleMenu("Live preview")} />
           <ApiCallsSample onContextMenu={sampleMenu("API calls")} />
+          <ContractsSample onContextMenu={sampleMenu("Contracts")} />
           {warnings.length > 0 ? (
             <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize={textPx(11.5)} role="status">
               <Text fontWeight="600" mb="0.5">

@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "ESNext", "module": "Preserve", "moduleResolution": "Bundler", "jsx": "react-jsx", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "skipLibCheck": true }, "include": ["src"] }

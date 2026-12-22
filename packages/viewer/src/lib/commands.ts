@@ -6,7 +6,8 @@ import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggl
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@pervidere/design-system";
-import { toggleClaude, useAgent } from "./agent.ts";
+import { aiName, toggleClaude, useAgent } from "./agent.ts";
+import { useAssistants } from "./assistants.ts";
 import { openClassic, openLite, useLite } from "./claudeLite.ts";
 import { checkerAnswers, closeAllTabs, closeOtherTabs, closeSavedTabs, closeTab, codeBack, codeForward, keepTab, openCodeToSide, openPalette, reopenClosedTab, splitEditor, stepTab, togglePinTab, useCodeEditor } from "./codeEditor.ts";
 import { findInCurrent, reformatCurrent, runAtCaret, runInEditor, saveAll, saveCurrent } from "./codeEditorSession.ts";
@@ -306,7 +307,7 @@ export function listCommands(): Command[] {
     ...gitCommands(),
     { id: "git.clone", label: "Git: Clone…", run: () => openCloneDialog() },
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: keyHint("sidebarToggle"), run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
-    { id: "details.toggle", label: "View: Toggle the Right Sidebar (Details · Claude)", keys: isMac ? "⌥⌘B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!detailsShown(useExplorer.getState())) },
+    { id: "details.toggle", label: useAssistants.getState().on.length ? `View: Toggle the Right Sidebar (Details · ${aiName()})` : "View: Toggle the Right Sidebar", keys: isMac ? "⌥⌘B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!detailsShown(useExplorer.getState())) },
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },
     { id: "panel.problems", label: "View: Problems", run: () => showProblems() },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
@@ -317,17 +318,7 @@ export function listCommands(): Command[] {
     { id: "panel.terminal", label: "View: Terminal", keys: keyHint("terminal"), run: showTerminal },
     { id: "terminal.new", label: "Terminal: New Terminal", keys: keyHint("newTerminal"), run: () => void newTerminal() },
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: openCodeToSide },
-    { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: toggleClaude },
-    { id: "claude.lite", label: "Claude: Lite Mode", detail: useLite.getState().on ? "on" : "off", run: () => (useLite.getState().on ? openClassic() : openLite()) },
-    {
-      id: "claude.thread",
-      label: "Claude: New Thread",
-      run: () => {
-        useAgent.getState().setOpen(true);
-        useThreads.setState({ creating: true });
-      },
-    },
-    { id: "claude.follow", label: "Claude: Follow Claude edits", detail: useAgent.getState().follow ? "on" : "off", run: () => useAgent.getState().setFollow(!useAgent.getState().follow) },
+    ...aiCommands(),
     // the open projects (F1.3): the browser keeps ⌃Tab for itself, so the palette always switches
     ...(() => {
       const { order, mru, active } = useOpenProjects.getState();
@@ -358,4 +349,23 @@ export function listCommands(): Command[] {
     out.push({ id: `script.${name}`, label: `Run Script: ${scriptLabel(name)}`, detail: scripts.info!.scripts[name], run: () => void useScripts.getState().run(name) });
   }
   return out;
+}
+
+/** The assistant's commands, under its name; none while every one is off. */
+export function aiCommands(): Command[] {
+  if (!useAssistants.getState().on.length) return [];
+  const name = aiName();
+  return [
+    { id: "claude", label: `${name}: Open Chat`, keys: keyHint("claude"), run: toggleClaude },
+    { id: "claude.lite", label: `${name}: Lite Mode`, detail: useLite.getState().on ? "on" : "off", run: () => (useLite.getState().on ? openClassic() : openLite()) },
+    {
+      id: "claude.thread",
+      label: `${name}: New Thread`,
+      run: () => {
+        useAgent.getState().setOpen(true);
+        useThreads.setState({ creating: true });
+      },
+    },
+    { id: "claude.follow", label: `${name}: Follow ${name} edits`, detail: useAgent.getState().follow ? "on" : "off", run: () => useAgent.getState().setFollow(!useAgent.getState().follow) },
+  ];
 }

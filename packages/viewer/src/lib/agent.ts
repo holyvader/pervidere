@@ -1,5 +1,6 @@
-import type { AgentConversationRecord, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@pervidere/schema";
+import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@pervidere/schema";
 import { create } from "zustand";
+import { chooseAssistant, nameOf, TOOL_NAME, useAssistants } from "./assistants.ts";
 import { detailsShown, useExplorer } from "../store.ts";
 import { fetchSnapshot, readNdjson } from "./api.ts";
 import { applyDiff, isComparison } from "./diff.ts";
@@ -18,8 +19,11 @@ import { FRESH_MS, freshIds, GLIDE_MS, mergeTick, nextActiveFile, type Tick, TIC
  */
 
 export async function fetchAgentStatus(refresh = false): Promise<AgentStatus> {
-  const res = await fetch(`/api/agent${refresh ? "?refresh=1" : ""}`);
-  if (!res.ok) throw new Error(`Couldn't ask for Claude Code (${res.status})`);
+  // the other assistants' tools are looked for only while they're on
+  const others = useAssistants.getState().on.filter((e) => e !== "claude");
+  const q = [...(refresh ? ["refresh=1"] : []), ...(others.length ? [`engines=${others.join(",")}`] : [])].join("&");
+  const res = await fetch(`/api/agent${q ? `?${q}` : ""}`);
+  if (!res.ok) throw new Error(`Couldn't ask what's installed (${res.status})`);
   return (await res.json()) as AgentStatus;
 }
 
@@ -27,6 +31,8 @@ export interface AgentTurn {
   /** The project folder (the open snapshot's rootDir). */
   path: string;
   prompt: string;
+  /** Who works (default: Claude). */
+  engine?: AgentEngine;
   /** Continues the session a `session` event named. */
   resume?: string;
   model?: string;
@@ -70,6 +76,8 @@ export const threadHooks = {
 };
 /** The running turns, by `<root>\n<thread>`, and lanes by `<root>\n<thread>\n<lane>` (each its own stream: a switch never aborts one). */
 const turns = new Map<string, AbortController>();
+/** Who works in each running turn. */
+const turnEngines = new Map<string, AgentEngine>();
 /** Whether a thread has a turn running: its own or any lane (A11). */
 export const turnRunning = (root: string, thread: string) => {
   const k = `${root}\n${thread}`;
@@ -87,6 +95,9 @@ export function turnWorkingIn(dir: string): boolean {
   return false;
 }
 
+/** Whether an assistant works now, in any thread (a flow between two turns too): it can't be turned off then. */
+export const engineWorking = (e: AgentEngine): boolean => [...turns.keys()].some((k) => (turnEngines.get(k) ?? "claude") === e) || (e === "claude" && !!useAgent.getState().loopAt);
+
 /** A turn the server refused before it started: its HTTP status (429: no free slot, 409: busy…). */
 export class TurnRefused extends Error {
   constructor(
@@ -102,7 +113,7 @@ export async function runAgentTurn(turn: AgentTurn, onEvent: (e: AgentEvent) => 
   const res = await fetch("/api/agent", { signal, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(turn) });
   if (!res.ok || !res.body) {
     const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new TurnRefused(data.error ?? `Couldn't start Claude (${res.status})`, res.status);
+    throw new TurnRefused(data.error ?? `Couldn't start ${nameOf(turn.engine ?? "claude")} (${res.status})`, res.status);
   }
   await readNdjson<AgentEvent>(res.body, onEvent);
 }
@@ -205,7 +216,7 @@ export function followRefresh(e: Extract<AgentEvent, { type: "refresh" }>): Prom
           if (glide && files.size) lastGlide = now;
           if (useExplorer.getState().snapshotName === file) freshTick(ids, [...files]);
         } catch (err) {
-          useExplorer.getState().notify(`Couldn't show Claude's changes: ${(err as Error).message}`);
+          useExplorer.getState().notify(`Couldn't show ${aiName()}'s changes: ${(err as Error).message}`);
         }
       }
       loading = undefined;
@@ -289,6 +300,10 @@ export interface Conversation {
   /** Claude's text as it streams, until its `text` event. */
   draft: string;
   sessionId?: string;
+  /** Whose session that is (none said: Claude's, the only one before there were others). */
+  engine?: AgentEngine;
+  /** The assistant picked for the next message. */
+  pick?: AgentEngine;
   model?: string;
   /** Files Claude changed in this conversation (project-relative), newest last. */
   changed: string[];
@@ -313,11 +328,13 @@ export interface QueuedMessage {
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
-export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
+export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
   items: [],
   draft: "",
   changed: [],
   sessionId: undefined,
+  engine: undefined,
+  pick: undefined,
   model: undefined,
   followError: undefined,
   baseline: undefined,
@@ -467,6 +484,7 @@ export const agentHooks = {
 };
 
 export function toggleClaude() {
+  if (!useAssistants.getState().on.length) return;
   if (agentHooks.shown()) agentHooks.hide();
   else useAgent.getState().setOpen(true);
 }
@@ -522,12 +540,16 @@ export const PERMISSION_MODE: Record<AgentMode, string> = { ask: "default", plan
 const PERMISSION_LABEL: Record<string, string> = { default: "Ask before edits", acceptEdits: "Accept edits", plan: "Plan", auto: "Auto", bypassPermissions: "Bypass permissions", dontAsk: "Don't ask" };
 
 /** The modes the picker offers: Bypass permissions only once allowed in Settings (or while it's the mode). */
-export const modesOffered = (allowBypass: boolean, mode: AgentMode) => MODES.filter((m) => m !== "bypass" || allowBypass || mode === "bypass");
+export const modesOffered = (allowBypass: boolean, mode: AgentMode, engine: AgentEngine = "claude") => MODES.filter((m) => (m !== "bypass" || allowBypass || mode === "bypass") && (m !== "auto" || engine !== "gemini"));
+/** The mode a turn of `engine` runs in: Gemini CLI has nothing like Auto's check, so it accepts edits and asks for the rest. */
+export const modeFor = (mode: AgentMode, engine: AgentEngine = "claude"): AgentMode => (mode === "auto" && engine === "gemini" ? "edit" : mode);
+/** `MODE_HINT` for an assistant. */
+export const modeHint = (mode: AgentMode, engine: AgentEngine = "claude"): string => (mode === "auto" && engine === "codex" ? "Works in a sandbox; asks to go beyond it" : MODE_HINT[mode]);
 
 /** A note when Claude Code started in another mode than asked (auto mode not available, settings that forbid bypass). */
 export function modeMismatch(asked: AgentMode, reported: string | undefined): string | undefined {
   if (!reported || reported === PERMISSION_MODE[asked]) return undefined;
-  return `Claude Code ran in ${PERMISSION_LABEL[reported] ?? reported}, not ${MODE_LABEL[asked]}: ${asked === "auto" ? "auto mode isn't available for this account or project" : asked === "bypass" ? "this project's or your Claude Code settings don't allow bypassing permissions" : "its settings chose another mode"}.`;
+  return `${TOOL_NAME[currentEngine() ?? "claude"]} ran in ${PERMISSION_LABEL[reported] ?? reported}, not ${MODE_LABEL[asked]}: ${asked === "auto" ? "auto mode isn't available for this account or project" : asked === "bypass" ? "this project's or your Claude Code settings don't allow bypassing permissions" : "its settings chose another mode"}.`;
 }
 
 /** Sent by a plan's Implement: the plan's session goes on, in the mode picked. */
@@ -540,6 +562,31 @@ export function implementPlan(mode: AgentMode = "edit") {
   a.setMode(mode);
   void a.send(IMPLEMENT_PROMPT);
 }
+/**
+ * The assistant a conversation's next message goes to: the one picked for it, else the one whose
+ * session it is, else the one picked last; the first that's on when that one is off (none on: undefined).
+ */
+export function engineOf(c: Pick<Conversation, "pick" | "engine" | "sessionId">, s: { on: readonly AgentEngine[]; choice: AgentEngine } = useAssistants.getState()): AgentEngine | undefined {
+  const want = c.pick ?? c.engine ?? (c.sessionId ? "claude" : s.choice);
+  return s.on.includes(want) ? want : s.on.includes(s.choice) ? s.choice : s.on[0];
+}
+/** The assistant of the conversation on screen. */
+export const currentEngine = () => engineOf(useAgent.getState());
+export const aiName = () => nameOf(currentEngine());
+export function useEngine(): AgentEngine | undefined {
+  const s = useAssistants();
+  return useAgent((a) => engineOf(a, s));
+}
+export const useAiName = () => nameOf(useEngine());
+/** Picks the assistant the conversation on screen goes on with; new conversations start with it too. */
+export function pickAssistant(e: AgentEngine) {
+  if (useAgent.getState().running) return;
+  chooseAssistant(e);
+  useAgent.setState({ pick: e });
+}
+/** A conversation's session when it's Claude's (a flow goes on in it), else none. */
+export const claudeSession = (c: Pick<Conversation, "engine" | "sessionId">) => (!c.engine || c.engine === "claude" ? c.sessionId : undefined);
+
 export const MODEL_CHOICES = ["opus", "sonnet", "haiku", "fable"];
 
 /** Overrides for one turn (the loop's reviewer turns): `resume: null` starts a new session. */
@@ -547,6 +594,8 @@ export interface SendOverrides {
   resume?: string | null;
   mode?: AgentMode;
   agent?: string;
+  /** Who works (a flow: Claude), else the conversation's assistant. */
+  engine?: AgentEngine;
   /** A loop step's role model (else the composer's / the AI settings'). */
   model?: string;
   /** The thread a turn goes to when it isn't the one on screen (the agent loop's, S6): its events go to it wherever it is. */
@@ -654,7 +703,7 @@ export interface AgentState extends Conversation {
   /** The composer's mode, agent ("" = default) and model ("" = default). */
   mode: AgentMode;
   setMode: (mode: AgentMode) => void;
-  /** Settings › Claude: Bypass permissions is offered. */
+  /** Settings › Assistants: Bypass permissions is offered. */
   allowBypass: boolean;
   setAllowBypass: (on: boolean) => void;
   agentName: string;
@@ -775,6 +824,8 @@ export const useAgent = create<AgentState>((set, get) => ({
   },
 
   setOpen: (open) => {
+    // every assistant off: there is nothing to open
+    if (open && !useAssistants.getState().on.length) return;
     if (open && agentHooks.instead()) return;
     writeSetting(OPEN_KEY, open || undefined);
     // its container folded (the right sidebar's rail, the left sidebar, the panel): opening Claude brings it out
@@ -800,6 +851,10 @@ export const useAgent = create<AgentState>((set, get) => ({
     const filesHere = !over.target || (shownFirst?.root === over.target.root && shownFirst.thread === over.target.thread);
     const hasFiles = !!over.files?.length || (filesHere && get().files.length > 0);
     if ((!text && !hasFiles) || !first || !key || turnRunning(key.root, key.thread)) return stopped;
+    if (over.engine ? !useAssistants.getState().on.includes(over.engine) : !currentEngine()) {
+      useExplorer.getState().notify(`${over.engine ? nameOf(over.engine) : "Every assistant"} is off: turn it on in Settings › Plugins`);
+      return stopped;
+    }
     const tk = `${key.root}\n${key.thread}`;
     const main = key.thread === "main" && key.root === first.rootDir;
     // the thread's conversation, on screen (useAgent) or kept in the background (lib/threads.ts)
@@ -812,14 +867,16 @@ export const useAgent = create<AgentState>((set, get) => ({
     // Claude edits the working tree: a branch or a comparison on screen can't show its edits, so the
     // working tree opens first (its cached snapshot at once) and the diagram follows from there
     if (main && (isComparison(first) || first.commit)) {
-      set((s) => ({ items: [...s.items, { kind: "note", text: "Opened the working tree: Claude edits it, and the diagram follows its edits there." }] }));
+      set((s) => ({ items: [...s.items, { kind: "note", text: `Opened the working tree: ${nameOf(over.engine ?? currentEngine())} edits it, and the diagram follows its edits there.` }] }));
       await openView(first.rootDir, { kind: "worktree" }, { refresh: false }).catch(() => {});
     }
     const { snapshot, snapshotName } = useExplorer.getState();
     if (!snapshot) return stopped;
     const follow = main && !isComparison(snapshot) && !snapshot.commit;
     const turn = new AbortController();
+    const engine = over.engine ?? engineOf(cur())!;
     turns.set(tk, turn);
+    turnEngines.set(tk, engine);
     // what's attached, then what's selected on the diagram (unless left out), each once (the panel's thread only)
     const shown = threadHooks.key();
     const onScreen = !over.target || (shown?.root === key.root && shown.thread === key.thread);
@@ -827,15 +884,20 @@ export const useAgent = create<AgentState>((set, get) => ({
     const selected = !onScreen || get().selectionOff === selectionKey(selection) ? [] : selectionRefs(snapshot, selection, get().refs).slice(0, SELECTION_MAX);
     const refs = onScreen ? [...get().refs, ...selected] : [];
     const files = over.files ?? (onScreen ? get().files : []);
-    const mode = over.mode ?? get().mode;
-    const agent = sendableAgent(over.agent ?? (get().agentName || undefined));
-    const resume = over.resume === null ? undefined : (over.resume ?? cur().sessionId);
+    const mode = modeFor(over.mode ?? get().mode, engine);
+    // agents, skills and effort are Claude Code's own
+    const isClaude = engine === "claude";
+    const agent = isClaude ? sendableAgent(over.agent ?? (get().agentName || undefined)) : undefined;
+    // another assistant can't go on in this one's session: it starts its own
+    const before = cur();
+    const switched = !!before.sessionId && (before.engine ?? "claude") !== engine;
+    const resume = over.resume === null ? undefined : (over.resume ?? (switched ? undefined : before.sessionId));
     // AI settings (user < project < the thread's composer: lib/aiSettings.ts)
     const ai = threadHooks.settings(key.root);
-    const model = over.model ?? (get().modelChoice || ai.model || undefined);
-    const skillsOff = sendableSkillsOff(get().skillsOff);
+    const model = isClaude ? (over.model ?? (get().modelChoice || ai.model || undefined)) : useAssistants.getState().model[engine] || undefined;
+    const skillsOff = isClaude ? sendableSkillsOff(get().skillsOff) : [];
     if (onScreen) set({ refs: [], selectionOff: undefined, revising: false, ...(over.files ? {} : { files: [] }) });
-    apply((s) => ({ running: true, activeFile: undefined, items: [...s.items, { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
+    apply((s) => ({ running: true, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
     if (follow) followTurnStart();
@@ -843,6 +905,7 @@ export const useAgent = create<AgentState>((set, get) => ({
       await runAgentTurn(
         {
           path: key.root,
+          ...(isClaude ? {} : { engine }),
           prompt: withRefs(text || FILES_ONLY_PROMPT, refs),
           ...(files.length ? { attachments: attachmentsPayload(files) } : {}),
           resume,
@@ -850,7 +913,7 @@ export const useAgent = create<AgentState>((set, get) => ({
           ...(key.thread !== "main" ? { thread: key.thread } : {}),
           ...(agent ? { agent } : {}),
           ...(model ? { model } : {}),
-          ...(ai.effort ? { effort: ai.effort } : {}),
+          ...(isClaude && ai.effort ? { effort: ai.effort } : {}),
           ...(ai.instructions ? { instructions: ai.instructions } : {}),
           ...(skillsOff.length ? { skillsOff } : {}),
           ...(follow && snapshotName ? { snapshot: snapshotName, baseline: cur().baseline?.id } : {}),
@@ -945,7 +1008,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const add = refsOf(snapshot, ids).filter((r) => !have.has(r.id));
     set((s) => ({ refs: [...s.refs, ...add], focusToken: s.focusToken + 1 }));
     if (!get().open) get().setOpen(true);
-    if (!add.length && !get().refs.length) useExplorer.getState().notify("Claude can't open that (a library, or a deleted file)");
+    if (!add.length && !get().refs.length) useExplorer.getState().notify(`${aiName()} can't open that (a library, or a deleted file)`);
   },
 
   attachLines: (file, from, to) => {
@@ -990,7 +1053,7 @@ export const useAgent = create<AgentState>((set, get) => ({
 
   keep: () => {
     const n = get().changed.length;
-    set((s) => ({ baseline: undefined, changed: [], reviewed: [], items: [...s.items, { kind: "note", text: `Kept Claude's changes to ${n} ${n === 1 ? "file" : "files"}. The diagram compares with the project as it is now from the next message on.` }] }));
+    set((s) => ({ baseline: undefined, changed: [], reviewed: [], items: [...s.items, { kind: "note", text: `Kept ${aiName()}'s changes to ${n} ${n === 1 ? "file" : "files"}. The diagram compares with the project as it is now from the next message on.` }] }));
     void clearChanges();
   },
 
@@ -1008,7 +1071,7 @@ export const useAgent = create<AgentState>((set, get) => ({
       set((s) => ({
         changed: [],
         reviewed: [],
-        items: [...s.items, { kind: "note", text: n ? `Discarded Claude's changes: ${n} ${n === 1 ? "file put back as it was" : "files put back as they were"} at ${time}.` : "Nothing to discard: the files are as they were." }],
+        items: [...s.items, { kind: "note", text: n ? `Discarded ${aiName()}'s changes: ${n} ${n === 1 ? "file put back as it was" : "files put back as they were"} at ${time}.` : "Nothing to discard: the files are as they were." }],
       }));
       // the files changed on disk: the project read again, quietly, with none of Claude's changes left
       void read(dir, {}, true);
@@ -1228,6 +1291,7 @@ export function toRecord(s: Conversation & { conversationId: string; startedAt?:
     // the text still streaming is kept as text (a reload mid-turn keeps what was written)
     items: s.draft ? [...s.items, { kind: "text", text: s.draft }] : s.items,
     ...(s.sessionId ? { sessionId: s.sessionId } : {}),
+    ...(s.engine && s.engine !== "claude" ? { engine: s.engine } : {}),
     ...(s.baseline ? { baseline: s.baseline } : {}),
     ...(s.changed.length ? { changed: s.changed } : {}),
     ...(s.todos?.length ? { todos: s.todos } : {}),
@@ -1284,7 +1348,7 @@ export function fromRecord(r: AgentConversationRecord) {
   const items = (r.items as AgentItem[]).map(settledItem);
   // a lane that was working or waiting for a slot when the page went away: stopped (F3.10)
   const lanes = r.lanes && typeof r.lanes === "object" ? Object.fromEntries(laneEntries(r.lanes as Record<string, Lane>).map(([k, l]) => [k, { ...l, draft: "", items: laneItems(l).map(settledItem), state: l.state === "working" || l.state === "queued" ? ("stopped" as const) : l.state }])) : undefined;
-  return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, baseline: r.baseline, changed: r.changed ?? [], todos: r.todos, lanes };
+  return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, engine: r.engine, baseline: r.baseline, changed: r.changed ?? [], todos: r.todos, lanes };
 }
 
 /** Whether a conversation holds its thread's kept history (loaded, so it may be saved over it). */

@@ -1,7 +1,7 @@
 import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
 import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, IconPullRequest } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { aiName, type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { type ChatRequest, requestMark } from "../../lib/chatLinks.ts";
 import { ensureRequestInfo, openChatRequest, useRequestInfo } from "../../lib/chatRemote.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
@@ -27,7 +27,7 @@ export function ClaudeRow({ first, index, children }: { first: boolean; index?: 
     <Flex gap="3" align="flex-start" mt={first ? "6" : "2.5"} _first={{ mt: 0 }} data-item={index} minW="0">
       <Box w="30px" flexShrink={0} css={{ "@container (max-width: 320px)": { display: "none" } }}>
         {first && (
-          <Flex role="img" aria-label="Claude" w="30px" h="30px" rounded="full" align="center" justify="center" bg="accent.subtle" color="accent.fg">
+          <Flex role="img" aria-label={aiName()} w="30px" h="30px" rounded="full" align="center" justify="center" bg="accent.subtle" color="accent.fg">
             <IconAgent size={16} />
           </Flex>
         )}
@@ -327,7 +327,7 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
             )}
           </Box>
           <Flex align="center" gap="0.5" color="fg.subtle" fontSize={textPx(13)}>
-            Sends when Claude finishes
+            Sends when {aiName()} finishes
             <Button size="xs" variant="ghost" h="28px" px="2" color="accent.fg" fontSize={textPx(13)} onClick={() => void sendQueuedNow(q.id)}>
               Send now
             </Button>

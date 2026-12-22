@@ -70,7 +70,7 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
           className="pv-sidetabs__tab"
           data-menu=""
           data-view={v.id}
-          title={v.id === "claude" ? `Claude (${keyHint("claude")})` : v.movable ? `${v.title} (drag to move)` : v.title}
+          title={v.id === "claude" ? `${v.title} (${keyHint("claude")})` : v.movable ? `${v.title} (drag to move)` : v.title}
           onClick={() => revealView(v.id)}
           onContextMenu={(e) => menu(e, v.id)}
           {...dragProps(v.id, v.movable)}

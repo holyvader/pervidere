@@ -81,6 +81,9 @@ import { ImpactModal } from "./components/ImpactModal.tsx";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { toggleClaude } from "./lib/agent.ts";
 import { useLite } from "./lib/claudeLite.ts";
+import "./lib/assistantWiring.ts";
+import { useAiName } from "./lib/agent.ts";
+import { useAssistants } from "./lib/assistants.ts";
 import { ClaudeLite } from "./components/agent/ClaudeLite.tsx";
 import "./lib/codeFollow.ts";
 import "./lib/threads.ts";
@@ -114,6 +117,8 @@ export function App() {
   const visible = useExplorer((s) => s.visible);
   const pluginSpace = useExplorer((s) => s.pluginSpace);
   const lite = useLite((s) => s.on);
+  const ai = useAiName();
+  const aiOn = useAssistants((s) => s.on.length > 0);
   const dockMax = useExplorer((s) => s.dockMax && (s.panels.diagram || s.panels.preview));
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
@@ -490,7 +495,7 @@ export function App() {
                           ["Run a command", isMac ? "⇧⌘P" : "Ctrl+Shift+P"],
                           ["Switch views", `${MOD}1…5`],
                           ["Show the panel", keyHint("panel")],
-                          ["Ask Claude", keyHint("claude")],
+                          ...(aiOn ? [[`Ask ${ai}`, keyHint("claude")] as [string, string]] : []),
                         ]}
                       />
                     )}
@@ -580,7 +585,7 @@ export function App() {
             </Box>
           )}
           {/* Claude's lite mode: its message box over whichever main view */}
-          {lite && snapshot && !loading && (
+          {lite && aiOn && snapshot && !loading && (
             <ErrorBoundary area="Claude" kind="panel" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.agent}>
               <ClaudeLite />
             </ErrorBoundary>

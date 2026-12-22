@@ -1,3 +1,5 @@
+import { useEngine } from "../../lib/agent.ts";
+import { nameOf } from "../../lib/assistants.ts";
 import { ActionIconButton, Button, EmptyState, SegmentedControl } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconComment, IconDiff, IconNewTab, IconPullRequest, IconRescan } from "@pervidere/design-system/icons";
 import type { HostCiState, HostRequestDetail, HostRequestRow } from "@pervidere/schema";
@@ -203,6 +205,7 @@ function Row({ r, picked }: { r: HostRequestRow; picked: boolean }) {
 const FILE_LETTER = { added: "A", modified: "M", deleted: "D", renamed: "R" } as const;
 
 function Preview({ r }: { r: HostRequestRow }) {
+  const engine = useEngine();
   const detail = useMergeRequests((s) => s.details[r.number]);
   const refs = useGitLog((s) => s.refs);
   const d: HostRequestDetail | undefined = detail && detail !== "loading" ? detail : undefined;
@@ -243,9 +246,9 @@ function Preview({ r }: { r: HostRequestRow }) {
           <Button size="xs" variant="outline" disabled={"reason" in target || !!("current" in target && target.current)} title={"reason" in target ? target.reason : target.current ? `${target.branch} is checked out` : `Switch to ${target.branch}`} onClick={() => checkOut(r)}>
             <IconBranch size={14} /> {"branch" in target && target.current ? "Checked out" : "Check out branch"}
           </Button>
-          <Button size="xs" variant="outline" onClick={() => void askReview(r)}>
-            <IconAgent size={14} /> Ask Claude to review
-          </Button>
+          {engine && <Button size="xs" variant="outline" onClick={() => void askReview(r)}>
+            <IconAgent size={14} /> Ask {nameOf(engine)} to review
+          </Button>}
           {r.url && <ActionIconButton label={`Open the ${noun} in the browser`} icon={<IconNewTab />} size="xs" color="fg.subtle" onClick={() => openInBrowser(r.url!)} />}
         </div>
       </header>

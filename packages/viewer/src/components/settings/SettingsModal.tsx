@@ -24,6 +24,7 @@ import {
   useDiagramPalette,
   useTextSize,
 } from "@pervidere/design-system";
+import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@pervidere/design-system/icons";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { serverLogFile } from "../../lib/api.ts";
@@ -57,7 +58,7 @@ const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
   { value: "square", label: "Squares" },
 ];
-const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "Updates", "Debug"] as const;
+const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Assistants", "Plugins", "Updates", "Debug"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -216,7 +217,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const watchFiles = useExplorer((s) => s.watchFiles);
   const [cloneParent, setCloneParent] = usePersistentState(CLONE_PARENT_KEY, "");
   const allowBypass = useAgent((s) => s.allowBypass);
-  // Claude's settings, for me or for the project on screen (a thread's workspace: its project's)
+  const aiOn = useAssistants((s) => s.on);
+  // the assistants' settings, for me or for the project on screen (a thread's workspace: its project's)
   useAiVersion((v) => v.n);
   useExplorer((s) => s.snapshot?.rootDir);
   const aiRoot = screenKey()?.root;
@@ -241,6 +243,53 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const updatesMenu = (label: string, reset: (() => void) | undefined, open?: { label: string; run: () => void }) => () => updatesSettingEntries(label, { reset, open });
   const showWhatsNew = { label: "Show What's new", run: () => (setSettingsOpen(false), openWhatsNew()) };
   const showLastSync = lastSync ? { label: "Show the last sync", run: () => (setSettingsOpen(false), void openSyncNews()) } : undefined;
+  const aiSettings = (): Setting[] => [
+    ...(aiRoot
+      ? [
+          {
+            id: "ai-scope",
+            section: "Assistants" as const,
+            label: "Settings for",
+            hint: scope === "user" ? "Every project, unless a project sets its own" : `Only ${labelOf(aiRoot)}: each field set here wins over yours`,
+            keywords: "claude ai scope user project me",
+            control: <SegmentedControl label="Settings for" value={scope} onValueChange={(v) => setAiScope(v as AiScope)} options={[{ value: "user", label: "Me" }, { value: "project", label: `This project (${labelOf(aiRoot)})` }]} />,
+          },
+        ]
+      : []),
+    {
+      id: "ai-model",
+      section: "Assistants",
+      label: "Claude's model",
+      hint: "The model a new conversation starts with (the composer's picker changes it for the conversation). Codex and Gemini keep the one picked in their \"…\" menu",
+      keywords: "claude ai model opus sonnet haiku fable",
+      control: <Select value={ai.model ?? ""} onValueChange={(v) => setAi({ model: v || undefined })} options={[aiFirst(mine.model, (v) => v), ...MODEL_CHOICES.map((m) => ({ value: m, label: m }))]} width="210px" size="xs" label="Model" />,
+    },
+    {
+      id: "ai-mode",
+      section: "Assistants",
+      label: "Default mode",
+      hint: "The composer's mode for a new conversation",
+      keywords: "claude ai mode permissions plan ask edit auto default",
+      control: (
+        <Select
+          value={ai.mode ?? ""}
+          onValueChange={(v) => setAi({ mode: v || undefined })}
+          options={[aiFirst(mine.mode, (v) => MODE_LABEL[v as keyof typeof MODE_LABEL] ?? v), ...MODES.filter((m) => m !== "bypass" || allowBypass).map((m) => ({ value: m, label: MODE_LABEL[m] }))]}
+          width="210px"
+          size="xs"
+          label="Default mode"
+        />
+      ),
+    },
+    {
+      id: "allow-bypass",
+      section: "Assistants",
+      label: "Offer Bypass permissions mode",
+      hint: `Adds it to the panel's modes: ${aiOn.map(nameOf).join(", ")} then ${aiOn.length > 1 ? "run" : "runs"} commands and edits without asking you. Off by default`,
+      keywords: "claude agent mode permissions bypass dangerously skip yolo auto approve",
+      switch: { checked: allowBypass, onChange: (on: boolean) => useAgent.getState().setAllowBypass(on) },
+    },
+  ];
   const settings: Setting[] = [
     {
       id: "theme",
@@ -327,51 +376,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
         ...(cloneParent ? [{ type: "separator" as const }, { type: "item" as const, value: "copy", label: "Copy path", onSelect: () => copyText(cloneParent, "the path") }, { type: "item" as const, value: "reset", label: "Reset to ~/Projects", onSelect: () => setCloneParent("") }] : []),
       ],
     },
-    ...(aiRoot
-      ? [
-          {
-            id: "ai-scope",
-            section: "Claude" as const,
-            label: "Settings for",
-            hint: scope === "user" ? "Every project, unless a project sets its own" : `Only ${labelOf(aiRoot)}: each field set here wins over yours`,
-            keywords: "claude ai scope user project me",
-            control: <SegmentedControl label="Settings for" value={scope} onValueChange={(v) => setAiScope(v as AiScope)} options={[{ value: "user", label: "Me" }, { value: "project", label: `This project (${labelOf(aiRoot)})` }]} />,
-          },
-        ]
-      : []),
-    {
-      id: "ai-model",
-      section: "Claude",
-      label: "Model",
-      hint: "The model a new conversation starts with (the composer's picker changes it for the conversation)",
-      keywords: "claude ai model opus sonnet haiku fable",
-      control: <Select value={ai.model ?? ""} onValueChange={(v) => setAi({ model: v || undefined })} options={[aiFirst(mine.model, (v) => v), ...MODEL_CHOICES.map((m) => ({ value: m, label: m }))]} width="210px" size="xs" label="Model" />,
-    },
-    {
-      id: "ai-mode",
-      section: "Claude",
-      label: "Default mode",
-      hint: "The composer's mode for a new conversation",
-      keywords: "claude ai mode permissions plan ask edit auto default",
-      control: (
-        <Select
-          value={ai.mode ?? ""}
-          onValueChange={(v) => setAi({ mode: v || undefined })}
-          options={[aiFirst(mine.mode, (v) => MODE_LABEL[v as keyof typeof MODE_LABEL] ?? v), ...MODES.filter((m) => m !== "bypass" || allowBypass).map((m) => ({ value: m, label: MODE_LABEL[m] }))]}
-          width="210px"
-          size="xs"
-          label="Default mode"
-        />
-      ),
-    },
-    {
-      id: "allow-bypass",
-      section: "Claude",
-      label: "Offer Bypass permissions mode",
-      hint: "Adds it to the Claude panel's modes: Claude then runs commands and edits without asking you. Off by default, as in Claude Code",
-      keywords: "claude agent mode permissions bypass dangerously skip yolo auto approve",
-      switch: { checked: allowBypass, onChange: (on: boolean) => useAgent.getState().setAllowBypass(on) },
-    },
+    // the assistants' settings, while one is on (Settings › Plugins)
+    ...(aiOn.length ? aiSettings() : []),
     {
       id: "whats-new",
       section: "Updates",
@@ -652,7 +658,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "plugins",
       section: "Plugins",
       label: "Plugins",
-      hint: "Themes, languages and commands from plugin folders. Each is off until you turn it on",
+      hint: "AI assistants, themes, languages and commands. Each is off until you turn it on, except Claude",
       keywords: "plugins extensions add-ons themes languages grammar commands install",
       block: <PluginsSettings />,
     },
@@ -689,7 +695,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           <SearchInput ref={searchRef} value={query} onValueChange={setQuery} placeholder="Search settings" size="sm" aria-label="Search settings" />
         </Box>
         <Flex as="nav" direction="column" gap="0.5" px="2" pb="3" overflowY="auto" aria-label="Settings sections">
-          {SECTIONS.map((x) => {
+          {SECTIONS.filter((x) => x !== "Assistants" || aiOn.length > 0).map((x) => {
             const matches = q ? shown.filter((s) => s.section === x).length : undefined;
             const active = !q && x === section;
             return (

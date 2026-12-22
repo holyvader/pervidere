@@ -14,7 +14,7 @@ const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 const res = app.isPackaged ? process.resourcesPath : path.join(__dirname, "binaries");
 const serverBin = path.join(res, app.isPackaged ? "pervidere-server" : `pervidere-server-${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`);
 const tsgo = path.join(res, "tsgo", process.platform === "win32" ? "tsc.exe" : "tsc");
-// the app's built-in plugins (Linear, Jira): the repo's plugins/, copied by the sidecar build
+// the app's built-in plugins (the assistants, Linear, Jira): the repo's plugins/, copied by the sidecar build
 const builtinPlugins = path.join(res, "builtin-plugins");
 const loadingPage = app.isPackaged ? path.join(res, "loading", "index.html") : path.join(__dirname, "loading/index.html");
 // projects, snapshots and settings (copied once from the folder of the app's old name: legacy.cjs); the
@@ -186,7 +186,7 @@ function createWindow() {
   // the page asks before going away while Claude threads are working (beforeunload): Electron
   // doesn't show the browser's prompt, so the app asks
   win.webContents.on("will-prevent-unload", (e) => {
-    const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message: "Claude is still working", detail: "Leaving stops the turns that are running. Their conversations are kept." });
+    const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message: "An assistant is still working", detail: "Leaving stops the turns that are running. Their conversations are kept." });
     if (choice === 0) e.preventDefault();
   });
   // links to other sites open in the browser, not in the app — web links only: the page shows

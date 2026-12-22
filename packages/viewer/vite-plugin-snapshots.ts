@@ -13,7 +13,7 @@ import { testsWatchStream } from "../scanner/src/testsWatch.ts";
 import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
-import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
+import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
 import { sweepForks } from "../scanner/src/forks.ts";
 import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
 import type { RefreshResult } from "../scanner/src/refresh.ts";
@@ -747,8 +747,12 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           return void createReadStream(f.path).pipe(res);
         }
         if (top && req.method === "GET") {
-          if (url.searchParams.has("refresh")) findClaude(true);
-          return json(res, 200, agentStatus());
+          return json(res, 200, await agentStatusFor(url.searchParams));
+        }
+        if (url.pathname === "/models") {
+          if (req.method !== "GET") return json(res, 405, { error: "GET only" });
+          const r = await engineModels(url.searchParams.get("engine"));
+          return json(res, r.status, r.body);
         }
         if (req.method !== "POST") return json(res, 405, { error: top ? "GET or POST only" : "POST only" });
         if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });

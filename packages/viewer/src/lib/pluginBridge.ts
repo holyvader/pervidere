@@ -3,7 +3,8 @@ import { viewSources } from "./viewLayout.ts";
 import { allowedUrl, type BranchIssue, linkHostsOf, type PluginHostSlot, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend, slotOf } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { isPluginTreeView, useExplorer } from "../store.ts";
-import { useAgent } from "./agent.ts";
+import { currentEngine, useAgent } from "./agent.ts";
+import { nameOf, TOOL_NAME, toolStatus } from "./assistants.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
 import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen, sendSecrets } from "./pluginHost.ts";
 import { load, stateOf, usePlugins } from "./plugins.ts";
@@ -427,7 +428,9 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
         if (!root()) return refuse("busy", "No project is open");
         // the dialog lives in the Claude panel's thread strip, drawn only when Claude Code is found
         if (!useAgent.getState().status) await useAgent.getState().checkStatus();
-        if (!useAgent.getState().status?.claude) return refuse("busy", "Claude isn't available", `Claude Code isn't available, so ${m.name} can't start a thread.`);
+        const engine = currentEngine();
+        if (!engine) return refuse("busy", "Every assistant is off", `Every assistant is off (Settings › Plugins), so ${m.name} can't start a thread.`);
+        if (!toolStatus(useAgent.getState().status, engine)?.path) return refuse("busy", `${nameOf(engine)} isn't available`, `${TOOL_NAME[engine]} isn't available, so ${m.name} can't start a thread.`);
         if (useThreads.getState().creating) return no("busy", "The New thread dialog is already open");
         const a = useAgent.getState();
         if (!a.open) a.setOpen(true);
@@ -728,7 +731,7 @@ export function startBridge() {
   // the Claude panel closed (or Claude Code went away) with a plugin's New thread draft open: the
   // dialog can't be drawn, so it ends and the plugin hears "not created" (code review S6)
   useAgent.subscribe((s, prev) => {
-    if (draftDone.fn && (s.open !== prev.open || s.status !== prev.status) && (!s.open || !s.status?.claude)) cancelDraft();
+    if (draftDone.fn && (s.open !== prev.open || s.status !== prev.status) && (!s.open || !toolStatus(s.status, currentEngine() ?? "claude")?.path)) cancelDraft();
   });
   usePlugins.subscribe((s, prev) => {
     if (s.list === prev.list && s.consents === prev.consents && s.runtime === prev.runtime && s.masterOff === prev.masterOff) return;

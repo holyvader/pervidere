@@ -125,7 +125,7 @@ function RightRail() {
             aria-selected={shown.includes(v.id)}
             className="pv-rail__btn"
             aria-label={`Show ${v.title}`}
-            title={v.id === "claude" && running ? "Claude · working" : v.title}
+            title={v.id === "claude" && running ? `${v.title} · working` : v.title}
             data-menu=""
             data-view={v.id}
             draggable={v.movable}

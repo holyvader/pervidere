@@ -1,3 +1,4 @@
+import { useAssistants } from "../lib/assistants.ts";
 import { ActionIconButton, Box, Flex, Popover, type Shortcut, ShortcutList, Text } from "@pervidere/design-system";
 import { IconBranch, IconClose, IconError, IconKeyboard, IconWarning } from "@pervidere/design-system/icons";
 import { dropParked, FLIP_KEY, flipWorkspace, useWorkspace } from "../lib/workspace.ts";
@@ -60,6 +61,7 @@ export function ToolIcon({ pressed, ...props }: { label: string; icon: ReactNode
 }
 
 export function StatusBar() {
+  const aiOn = useAssistants((s) => s.on.length > 0);
   // in a plugin workspace (design D54) the hidden view's items go: its slots stay mounted, not shown
   const inSpace = useExplorer((s) => !!s.pluginSpace);
   return (
@@ -70,7 +72,7 @@ export function StatusBar() {
       <ProblemsChip />
       <WarningsChip />
       <SyncChip />
-      <ClaudeActivity />
+      {aiOn && <ClaudeActivity />}
       <ParkedChip />
       {!inSpace && <Box className="pv-status__divider" />}
       <div className="pv-status__left" hidden={inSpace} ref={(el) => void useSlots.setState({ left: el })} />

@@ -1,7 +1,9 @@
 import type { GitStatusFile } from "@pervidere/schema";
 import { create } from "zustand";
 import { type CommitFileRef, commitFiles, fetchGitStatus, generateCommitMessage, pushBranch } from "./api.ts";
+import { aiName, currentEngine } from "./agent.ts";
 import { readAi } from "./aiSettings.ts";
+import { useAssistants } from "./assistants.ts";
 import { useCodeEditor } from "./codeEditor.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
 import { goToCommit, openGitLog, refresh as refreshGitLog, requestRefresh } from "./gitLog.ts";
@@ -79,7 +81,7 @@ export function phaseText(phase: CommitPhase, o: { count: number; remote?: strin
     case "loading":
       return "Reading the changes…";
     case "generating":
-      return `Claude is writing a message for ${files}…`;
+      return `${aiName()} is writing a message for ${files}…`;
     case "committing":
       return `Committing ${files}…`;
     case "pushing":
@@ -183,11 +185,12 @@ export function tickAll(on: boolean, paths?: string[]) {
 export async function generateMessage() {
   const { dir, files, unticked, phase } = get();
   const ticked = tickedFiles(files, unticked);
-  if (!dir || phase !== "idle") return;
-  if (!ticked.length) return set({ error: "Tick the files Claude should describe" });
+  const engine = currentEngine();
+  if (!dir || phase !== "idle" || !engine) return;
+  if (!ticked.length) return set({ error: `Tick the files ${aiName()} should describe` });
   set({ phase: "generating", error: undefined });
   try {
-    const message = await generateCommitMessage(dir, ticked.map(refOf), readAi(dir).model || undefined);
+    const message = await generateCommitMessage(dir, ticked.map(refOf), (engine === "claude" ? readAi(dir).model : useAssistants.getState().model[engine]) || undefined, engine);
     if (get().dir !== dir) return;
     setMessage(message);
     set({ phase: "idle" });

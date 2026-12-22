@@ -3,7 +3,7 @@ import { labelOf } from "../../lib/projectLabels.ts";
 import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
 import type { ThreadRecord, ThreadState } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { MODE_LABEL, stopAgent, useAgent } from "../../lib/agent.ts";
+import { aiName, MODE_LABEL, stopAgent, useAgent, useAiName } from "../../lib/agent.ts";
 import { readAi } from "../../lib/aiSettings.ts";
 import { cancelDraft, createThread, endDraft, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
@@ -70,6 +70,7 @@ function threadMenu(root: string, rec: ThreadRecord, state: ThreadState, onDisca
  */
 export function ThreadStrip() {
   const { key, threads } = useScreenThreads();
+  const ai = useAiName();
   const creating = useThreads((s) => s.creating);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; id: string }>();
   const [discarding, setDiscarding] = useState<ThreadRecord>();
@@ -98,7 +99,7 @@ export function ThreadStrip() {
   const menuThread = threads.find((t) => t.rec.id === menu?.id);
   return (
     <Flex h="30px" flexShrink={0} bg="shell.bg" borderBottomWidth="1px" borderColor="border" align="stretch">
-      <div ref={strip} className="pv-tabstrip" role="tablist" aria-label="Claude threads" style={{ flex: 1 }} onKeyDown={onKey}>
+      <div ref={strip} className="pv-tabstrip" role="tablist" aria-label={`${ai} threads`} data-ai-threads="" style={{ flex: 1 }} onKeyDown={onKey}>
         {order.map((id) => threads.find((t) => t.rec.id === id)!).map(({ rec, state, seen }) => {
           const lost = rec.archived === "lost";
           const selected = rec.id === key.thread;
@@ -225,19 +226,19 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
           </Flex>
         )}
         <FormField label="First message">
-          <Textarea size="sm" rows={draft ? 8 : 3} value={first} placeholder="What should Claude do?" onChange={(e) => setFirst(e.target.value)} />
+          <Textarea size="sm" rows={draft ? 8 : 3} value={first} placeholder={`What should ${aiName()} do?`} onChange={(e) => setFirst(e.target.value)} />
         </FormField>
         <SwitchField
           checked={checking ? isolated : isolated && inGit}
           disabled={!inGit}
           onCheckedChange={setIsolated}
           label="Isolated: its own branch and folder"
-          hint={checking ? "Checking git…" : inGit ? `Claude works on pervidere/${slug(title)}-… in a separate folder; your working tree is untouched.` : "This project isn't in git, so threads share the working tree."}
+          hint={checking ? "Checking git…" : inGit ? `${aiName()} works on pervidere/${slug(title)}-… in a separate folder; your working tree is untouched.` : "This project isn't in git, so threads share the working tree."}
         />
         {/* A8: a plugin's text in a mode where Claude acts without asking */}
         {draft && (mode === "edit" || mode === "auto" || mode === "bypass") && (
           <Alert status="warning">
-            This text comes from {draft.from}. In {MODE_LABEL[mode]} Claude may act on it without asking.
+            This text comes from {draft.from}. In {MODE_LABEL[mode]} {aiName()} may act on it without asking.
           </Alert>
         )}
         {isolated && inGit && (

@@ -312,12 +312,15 @@ describe("built-in plugins (the repo's plugins/: Linear, Jira)", () => {
     expect(builtinPluginsDirFor(undefined, undefined, undefined)).toBeUndefined();
   });
 
-  test("a fresh (even missing) plugins folder lists Linear and Jira as built in, valid, with code", () => {
+  test("a fresh (even missing) plugins folder lists the built-in ones, valid: the assistants without code, Linear and Jira with it", () => {
     const missing = join(tmp, `fresh${n++}`);
     const l = list(missing);
     expect(l.dir).toBe(missing);
     expect(l.builtinDir).toBe(builtin);
     expect(l.plugins.map((p) => [p.id, p.builtin, p.errors, p.hasCode])).toEqual([
+      ["claude", true, [], false],
+      ["codex", true, [], false],
+      ["gemini", true, [], false],
       ["jira", true, [], true],
       ["linear", true, [], true],
     ]);
@@ -330,7 +333,17 @@ describe("built-in plugins (the repo's plugins/: Linear, Jira)", () => {
 
   test("merged with the user's plugins, sorted by id", () => {
     const l = list(folder("word-count", "aurora-themes"));
-    expect(l.plugins.map((p) => `${p.id}${p.builtin ? ":builtin" : ""}`)).toEqual(["aurora-themes", "jira:builtin", "linear:builtin", "word-count"]);
+    expect(l.plugins.map((p) => `${p.id}${p.builtin ? ":builtin" : ""}`)).toEqual(["aurora-themes", "claude:builtin", "codex:builtin", "gemini:builtin", "jira:builtin", "linear:builtin", "word-count"]);
+  });
+
+  test("an assistant's id is the app's own: a user folder of that name is refused and doesn't take its place", () => {
+    const dir = folder();
+    cpSync(join(builtin, "claude"), join(dir, "claude"), { recursive: true });
+    const l = list(dir).plugins.filter((p) => p.id === "claude");
+    expect(l.map((p) => [p.builtin, p.errors, p.manifest?.contributes?.assistant])).toEqual([[true, [], { engine: "claude" }]]);
+    expect(l[0]!.warnings.join()).toContain("ignored");
+    expect(validateManifest({ id: "mine", name: "Mine", version: "1.0.0", apiVersion: 1, contributes: { assistant: { engine: "codex" } } }, "mine").errors.join()).toContain("only for the app's own assistants");
+    expect(post(folder(), "/install", { id: "codex", files: [{ path: "plugin.json", text: readFileSync(join(builtin, "codex/plugin.json"), "utf8") }] }).status).toBe(400);
   });
 
   test("a user folder with a built-in id overrides it: listed once, from the user folder, marked overridesBuiltin", () => {
@@ -401,6 +414,9 @@ describe("built-in plugins (the repo's plugins/: Linear, Jira)", () => {
   test("the user folder being the built-in folder: its plugins are the built-in ones (not removable)", () => {
     const l = list(builtin, builtin);
     expect(l.plugins.map((p) => [p.id, p.builtin, p.overridesBuiltin])).toEqual([
+      ["claude", true, undefined],
+      ["codex", true, undefined],
+      ["gemini", true, undefined],
       ["jira", true, undefined],
       ["linear", true, undefined],
     ]);

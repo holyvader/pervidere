@@ -5,6 +5,7 @@
  * or a declaration); v3 lets a view name its container (`views[].container`). The host-pattern and branch-name rules here are the one implementation the
  * validator, the page and the server share.
  */
+import type { AgentEngine } from "./index.ts";
 import { isAppBranchName } from "./legacy.ts";
 
 export const PLUGIN_API_VERSION = 3;
@@ -114,6 +115,8 @@ export interface PluginManifest {
     menus?: { "editor/context"?: { command: string; languages?: string[] }[] };
     statusItems?: { id: string; command?: string }[];
     views?: PluginViewDecl[];
+    /** The app's own assistants only (plugins/claude, codex, gemini): the plugin turns that assistant on or off. */
+    assistant?: { engine: AgentEngine };
   };
 }
 

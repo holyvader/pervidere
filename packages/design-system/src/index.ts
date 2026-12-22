@@ -100,6 +100,7 @@ export { Alert, type AlertProps } from "./components/Alert.tsx";
 export { Switch, SwitchField, type SwitchFieldProps, type SwitchProps } from "./components/Switch.tsx";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox.tsx";
 export { ContextMenu, type ContextMenuProps, type MenuEntry } from "./components/ContextMenu.tsx";
+export { setMenuEntriesFilter } from "./components/menuEntriesFilter.ts";
 export { runContextMenuFallback, setContextMenuFallback } from "./components/contextMenuFallback.ts";
 export { ShortcutList, type Shortcut } from "./components/ShortcutList.tsx";
 export { Popover, type PopoverProps } from "./components/Popover.tsx";

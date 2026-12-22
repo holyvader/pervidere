@@ -1,11 +1,14 @@
 import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconKey, IconLink, IconPlugin, IconRescan, IconServer, IconWarning } from "@pervidere/design-system/icons";
+import { AGENT_ENGINES, type AgentEngine } from "@pervidere/schema";
 import { type PluginInfo, type PluginManifest, type PluginPermission, slotOf } from "@pervidere/schema/plugins";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
 import { PLUGIN_CHIP_COLOR, secretKey, slotKey } from "../../lib/pluginRules.ts";
 import { askSecret, forgetSecret, loadSecrets, usePluginUi } from "../../lib/pluginBridge.ts";
 import { useExplorer } from "../../store.ts";
+import { engineWorking, useAgent } from "../../lib/agent.ts";
+import { assistantOf, assistantSwitch, nameOf, TOOL_NAME, toolStatus } from "../../lib/assistants.ts";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 
@@ -45,6 +48,7 @@ function contributionChips(info: PluginInfo): string[] {
   const c = info.manifest?.contributes;
   if (!c) return [];
   return [
+    ...(c.assistant ? ["AI assistant"] : []),
     ...(c.themes?.length ? [plural(c.themes.length, "theme")] : []),
     ...(c.languages ?? []).map((l) => l.label),
     ...(c.commands?.length ? [plural(c.commands.length, "command")] : []),
@@ -129,6 +133,8 @@ export function PluginsSettings() {
   const masterOff = usePlugins((s) => s.masterOff);
   const paused = usePlugins((s) => s.paused);
   const [slowLoad, setSlowLoad] = useState(false);
+  // whether the assistants' tools are here, for their rows
+  useEffect(() => void useAgent.getState().checkStatus(), []);
   const [asking, setAsking] = useState<{ info: PluginInfo; review: boolean }>();
   const [said, setSaid] = useState<string>();
   // a cancelled dialog: the switch is drawn again off (it moved on its own when clicked)
@@ -184,7 +190,19 @@ export function PluginsSettings() {
     const n = usePlugins.getState().list?.plugins.length ?? 0;
     setSaid(`Reloaded: ${plural(n, "plugin")}`);
   };
+  /** An assistant that works now stays on until it's done or stopped. */
+  const working = (e: AgentEngine | undefined) => {
+    if (!e || !engineWorking(e)) return false;
+    setSaid(`${nameOf(e)} is working: stop it first, then turn it off.`);
+    setCancels((n) => n + 1);
+    return true;
+  };
+  const toggleAll = (off: boolean) => {
+    if (off && AGENT_ENGINES.some(working)) return;
+    setMasterOff(off);
+  };
   const toggle = (info: PluginInfo, on: boolean) => {
+    if (!on && working(assistantOf(info))) return;
     if (on && info.hasCode) return setAsking({ info, review: false });
     setOn(info.id, on);
     setSaid(`${info.manifest?.name ?? info.id} is ${on ? "on" : "off"}`);
@@ -207,7 +225,7 @@ export function PluginsSettings() {
   return (
     <Box px="5" pb="4" onClickCapture={() => fresh && setFresh(undefined)}>
       {testBanner && <Box mb="2">{testBanner}</Box>}
-      <SwitchField checked={masterOff} onCheckedChange={setMasterOff} label="Turn all plugins off" hint="Nothing from any plugin is applied or started." px="0" />
+      <SwitchField key={`all-${cancels}`} checked={masterOff} onCheckedChange={toggleAll} label="Turn all plugins off" hint="Nothing from any plugin is applied or started: no assistants either." px="0" />
       <Flex align="center" gap="2" mt="2" mb="2">
         <Box flex="1" minW="0">
           <Text fontSize={textPx(12.5)} color="fg">
@@ -340,7 +358,11 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
   const m = info.manifest;
   const name = m?.name ?? info.id;
   const st = STATE_TEXT[state]!;
-  const on = !!consents[info.id]?.on;
+  const engine = assistantOf(info);
+  const on = engine ? assistantSwitch(engine, consents) : !!consents[info.id]?.on;
+  // an assistant that's on: the tool on this computer it uses, or how to get it
+  const tool = toolStatus(useAgent((s) => s.status), engine ?? "claude");
+  const uses = engine && on && !masterOff ? tool : undefined;
   const disabled = state === "invalid" || state === "incompatible" || masterOff;
   const messages =
     state === "failed"
@@ -352,7 +374,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
           : state === "incompatible"
             ? ["Needs a newer Pervidere"]
             : [];
-  const warnings = [...info.warnings, ...(found ?? []), ...(slow ? [slow] : []), ...(dropped?.messages ? [`${plural(dropped.messages, "message")} dropped (over 256 KB)`] : []), ...(dropped?.notices ? [`${plural(dropped.notices, "notice")} not shown`] : [])];
+  const warnings = [...(uses && !uses.path ? [uses.error ?? `${TOOL_NAME[engine!]} isn't installed`] : []), ...info.warnings, ...(found ?? []), ...(slow ? [slow] : []), ...(dropped?.messages ? [`${plural(dropped.messages, "message")} dropped (over 256 KB)`] : []), ...(dropped?.notices ? [`${plural(dropped.notices, "notice")} not shown`] : [])];
   const shownWarnings = more ? warnings : warnings.slice(0, 2);
   const perms = m?.permissions ?? [];
   const id = `pv-plugin-${info.id}`;
@@ -367,11 +389,13 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
           menuGroups(
             [{ type: "item", value: "toggle", label: on ? "Turn off" : "Turn on", disabled, onSelect: () => onToggle(!on) }],
             [
+              ...(engine && on && !masterOff ? [{ type: "item" as const, value: "look", label: `Look for ${TOOL_NAME[engine]} again`, onSelect: () => void useAgent.getState().checkStatus(true) }] : []),
               ...(state === "needs-review" && !masterOff ? [{ type: "item" as const, value: "review", label: "Review", onSelect: onReview }] : []),
               ...(state === "failed" && !masterOff ? [{ type: "item" as const, value: "restart", label: "Restart", onSelect: () => restart(info.id) }] : []),
             ],
             [
               { type: "item", value: "copy-id", label: "Copy plugin id", onSelect: () => copyText(info.id, "the id") },
+              ...(uses?.path ? [{ type: "item" as const, value: "copy-tool", label: "Copy the tool's path", onSelect: () => copyText(uses.path!, "the path") }] : []),
               ...(warnings.length ? [{ type: "item" as const, value: "copy-warn", label: "Copy warnings", onSelect: () => copyText(warnings.join("\n"), "the warnings") }] : []),
             ],
             info.builtin ? [] : [{ type: "item", value: "remove", label: "Remove…", onSelect: onRemove }],
@@ -435,6 +459,11 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
       {info.hasCode && m && <SecretLines info={info} on={on} />}
       <Flex align="flex-start" gap="2" mt="1.5" id={`${id}-msg`}>
         <Box flex="1" minW="0" fontSize={textPx(11.5)}>
+          {uses?.path && (
+            <Text color="fg.muted" truncate title={uses.path} data-tool="">
+              Uses {uses.path}
+            </Text>
+          )}
           {info.overridesBuiltin && <Text color="fg.muted">Overrides the built-in plugin</Text>}
           {info.errors.map((e, i) => (
             <Flex key={`${i}-${e}`} align="center" gap="1.5" color="fg">

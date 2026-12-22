@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { agentHooks, useAgent } from "./agent.ts";
+import { useAssistants } from "./assistants.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { useThreads } from "./threads.ts";
 import { isSplit, whereIs } from "./viewContainers.ts";
@@ -29,7 +30,7 @@ const panelHooks = { ...agentHooks };
 
 /** Lite mode on: the panel goes (the right sidebar folds when it showed only Claude) and the box takes the focus. */
 export function openLite() {
-  if (useLite.getState().on) return;
+  if (useLite.getState().on || !useAssistants.getState().on.length) return;
   const alone = whereIs("claude") === "right" && panelHooks.shown() && !isSplit();
   writeSetting(LITE_KEY, true);
   useLite.setState({ on: true });

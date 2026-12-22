@@ -11,7 +11,7 @@ export function CheckpointCard({ item, readOnly }: { item: Extract<AgentItem, { 
   const waiting = item.state === "waiting" && !readOnly;
   // it takes the focus only from the composer (the calm budget: nothing else moves focus during a run)
   useEffect(() => {
-    if (waiting && document.activeElement?.getAttribute("aria-label") === "Message to Claude") box.current?.focus();
+    if (waiting && document.activeElement?.hasAttribute("data-ai-box")) box.current?.focus();
   }, [waiting]);
   if (!waiting)
     return (

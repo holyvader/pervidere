@@ -1,3 +1,4 @@
+import { assistantOf, assistantSwitch } from "./assistants.ts";
 import { type AppTheme, fromVsCodeTheme, OPTIONAL_COLOR_KEYS, parseThemeFile, stripJsonc, THEME_COLOR_KEYS } from "@pervidere/design-system";
 import type { PluginHostSlot, PluginInfo, PluginManifest, PluginPermission, PluginSecretDecl } from "@pervidere/schema/plugins";
 import { type LanguageInput, validateGrammar } from "./pluginLanguages.ts";
@@ -27,6 +28,8 @@ export type PluginStateName = "off" | "on" | "run" | "needs-review" | "invalid" 
 export function pluginState(info: PluginInfo, consent: Consent | undefined): { state: PluginStateName; reason?: "changed" | "permission" } {
   if (info.errors.length || !info.manifest) return { state: "invalid" };
   if (info.incompatible) return { state: "incompatible" };
+  // an assistant has no code to allow, and Claude is on until it's turned off (lib/assistants.ts)
+  if (assistantOf(info)) return { state: assistantSwitch(info.id, { [info.id]: consent }) ? "on" : "off" };
   if (!consent?.on) return { state: "off" };
   if (!info.hasCode) return { state: "on" };
   const asked = info.manifest.permissions ?? [];

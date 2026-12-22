@@ -7,7 +7,8 @@ import { IconAgent, IconSearch } from "@pervidere/design-system/icons";
 import { openPalette } from "../lib/codeEditor.ts";
 import { MOD } from "../lib/views.tsx";
 import type { SnapshotList } from "../lib/api.ts";
-import { toggleClaude, useAgent } from "../lib/agent.ts";
+import { toggleClaude, useAgent, useEngine } from "../lib/agent.ts";
+import { nameOf } from "../lib/assistants.ts";
 import { useExplorer } from "../store.ts";
 
 
@@ -108,10 +109,12 @@ const Divider = () => <Box w="1px" h="18px" bg="card.border" flexShrink={0} />;
 function AgentButton() {
   const open = useAgent((s) => s.open);
   const running = useAgent((s) => s.running);
+  const engine = useEngine();
+  if (!engine) return null;
   return (
     <Box position="relative">
       <ActionIconButton
-        label={running ? `Claude (${keyHint("claude")}) · working` : `Claude (${keyHint("claude")})`}
+        label={running ? `${nameOf(engine)} (${keyHint("claude")}) · working` : `${nameOf(engine)} (${keyHint("claude")})`}
         icon={<IconAgent />}
         size="xs"
         w="26px"

@@ -3,6 +3,7 @@ import { IconCopy, IconPullRequest } from "@pervidere/design-system/icons";
 import type { GitBlameCommit, GitRequest } from "@pervidere/schema";
 import { type MouseEvent, useEffect, useMemo } from "react";
 import { closeCommitDiff, closeCommitPopover, fullDate, loadOrigin, relativeDate, showCommitDiff, showCommitInGit, useBlame } from "../../lib/blame.ts";
+import { useAiName } from "../../lib/agent.ts";
 import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { CommitChangesModal } from "../gitlog/CommitChangesModal.tsx";
 import { openMenu } from "../menus/menuHost.ts";
@@ -34,6 +35,7 @@ function BlamePopover() {
   const origin = useBlame((s) => s.origins[`${pop.root}|${pop.sha}`]);
   const load = useBlame((s) => s.data[`${pop.root}|${pop.file}`]);
   const commit: GitBlameCommit | undefined = useMemo(() => (load && load.phase !== "error" ? load.blame : undefined)?.commits.find((c) => c.sha === pop.sha), [load, pop.sha]);
+  const ai = useAiName();
   const uncommitted = /^0+$/.test(pop.sha);
   const full = details && "commit" in details ? details : undefined;
   const request: GitRequest | undefined = origin?.phase === "done" ? origin.requests[0] : undefined;
@@ -103,9 +105,9 @@ function BlamePopover() {
               <Button size="xs" variant="ghost" data-action="blame-show-diff" onClick={() => showCommitDiff(pop.root, pop.sha)}>
                 Show diff
               </Button>
-              {commit && (
+              {commit && ai && (
                 <Button size="xs" variant="ghost" data-action="blame-ask" onClick={() => (closeCommitPopover(), askAboutCommit(commit, pop.file, pop.line, request))}>
-                  Ask Claude
+                  Ask {ai}
                 </Button>
               )}
             </div>

@@ -1,0 +1,8 @@
+{
+  "id": "codex",
+  "name": "Codex",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "OpenAI's Codex in the same panel: chat, edits and commands with your approval. Uses the codex tool installed on this computer.",
+  "contributes": { "assistant": { "engine": "codex" } }
+}

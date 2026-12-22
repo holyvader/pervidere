@@ -18,7 +18,7 @@ export function useMarquee() {
   const onPointerDownCapture = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !e.shiftKey) return;
     const target = e.target as HTMLElement;
-    if (!target.closest(".react-flow__pane, .rae-frame__room") || target.closest(".react-flow__panel")) return;
+    if (!target.closest(".react-flow__pane, .pv-frame__room") || target.closest(".react-flow__panel")) return;
     e.stopPropagation();
     e.preventDefault();
     const host = e.currentTarget.getBoundingClientRect();

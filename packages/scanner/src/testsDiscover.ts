@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseSync } from "oxc-parser";
-import { isTestFile, type TestFile, type TestLink, type TestNode, testId } from "@rae/schema/tests";
+import { isTestFile, type TestFile, type TestLink, type TestNode, testId } from "@pervidere/schema/tests";
 import { isInside } from "./threads.ts";
 
 /*
@@ -161,7 +161,7 @@ interface Cached {
   mtimeMs: number;
   parsed: ReturnType<typeof parseTestFile>;
 }
-const caches: Map<string, Map<string, Cached>> = ((globalThis as { __raeTestsDiscover?: Map<string, Map<string, Cached>> }).__raeTestsDiscover ??= new Map());
+const caches: Map<string, Map<string, Cached>> = ((globalThis as { __pvTestsDiscover?: Map<string, Map<string, Cached>> }).__pvTestsDiscover ??= new Map());
 
 /**
  * Discovers the test files of `root` among `files` (project-relative). `packageOf(file, text)` names
@@ -283,4 +283,4 @@ export function linkTests(testFiles: readonly TestFile[], allFiles: readonly str
   return links;
 }
 
-export { mergeResults, templateRe } from "@rae/schema/tests";
+export { mergeResults, templateRe } from "@pervidere/schema/tests";

@@ -1,4 +1,4 @@
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 
 /*
  * The right-click menus of @mentions in a ticket (Bart 2026-12-16, design D): a mention, the header's

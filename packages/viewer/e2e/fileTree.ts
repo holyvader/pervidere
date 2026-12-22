@@ -26,7 +26,7 @@ const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { sn
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 if (!nextApp?.rootDir) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge` first");
 const root = nextApp.rootDir;
-const scratch = ["rae-e2e-scratch.md", "rae-e2e-renamed.md"];
+const scratch = ["pv-e2e-scratch.md", "pv-e2e-renamed.md"];
 for (const f of scratch) rmSync(join(root, f), { force: true });
 
 await page.addInitScript((file) => {
@@ -35,7 +35,7 @@ await page.addInitScript((file) => {
   if (!localStorage.getItem("rae.lastSnapshot")) localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
 await page.goto(url);
-await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
 await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
 await page.waitForTimeout(1500);
 
@@ -81,7 +81,7 @@ const row = (path: string) => `[role=treeitem][data-id="file:${path}"]`;
 
 // 3. New file… from the empty area under the rows (the project's root) → created and in the tree
 {
-  const body = page.locator('[data-xsection="files"] .rae-xsection__body');
+  const body = page.locator('[data-xsection="files"] .pv-xsection__body');
   const box = await body.boundingBox();
   if (!box) fail("files section not on screen");
   else {
@@ -130,10 +130,10 @@ const row = (path: string) => `[role=treeitem][data-id="file:${path}"]`;
 // 6. G3: with a row selected, opening another folder doesn't scroll the tree back to the selected row
 {
   await page.setViewportSize({ width: 1600, height: 420 });
-  const tree = page.locator(".rae-filetree .rae-tree").first();
+  const tree = page.locator(".pv-filetree .pv-tree").first();
   const openDir = async (key: string) => {
     const r = page.locator(`[role=treeitem][data-id="${key}"]`).first();
-    if ((await r.getAttribute("aria-expanded")) === "false") await r.locator(".rae-tree__chev").click();
+    if ((await r.getAttribute("aria-expanded")) === "false") await r.locator(".pv-tree__chev").click();
   };
   for (const d of ["dir:app", "dir:components", "dir:lib"]) await openDir(d);
   await page.locator('[role=treeitem][data-id="components/Stats.tsx"]').first().click();

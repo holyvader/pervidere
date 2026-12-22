@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { crumbsOf, hiddenMatch, matchItem, projectFile, resolveRoute, routeAt, r
 
 // Two components named Button (different files), rendered from the same file on lines 6 and 7.
 async function project(): Promise<Snapshot> {
-  const dir = mkdtempSync(join(tmpdir(), "rae-preview-"));
+  const dir = mkdtempSync(join(tmpdir(), "pv-preview-"));
   const write = (f: string, text: string) => {
     mkdirSync(join(dir, f, ".."), { recursive: true });
     writeFileSync(join(dir, f), text);
@@ -90,7 +90,7 @@ describe("live preview matching", () => {
 
 // A Next app: app/ (layout) → (shop) group → products/[id] and products/new pages.
 async function nextApp(): Promise<Snapshot> {
-  const dir = mkdtempSync(join(tmpdir(), "rae-preview-next-"));
+  const dir = mkdtempSync(join(tmpdir(), "pv-preview-next-"));
   const write = (f: string, text: string) => {
     mkdirSync(join(dir, f, ".."), { recursive: true });
     writeFileSync(join(dir, f), text);
@@ -147,7 +147,7 @@ describe("live preview route bar", () => {
 
 // Routes under a locale a proxy fills in: app/[var1]/[lang]/test, app/[var1]/[lang]/page, and a direct /[a]/[b]/[c].
 async function localeApp(): Promise<Snapshot> {
-  const dir = mkdtempSync(join(tmpdir(), "rae-preview-locale-"));
+  const dir = mkdtempSync(join(tmpdir(), "pv-preview-locale-"));
   const write = (f: string, text: string) => {
     mkdirSync(join(dir, f, ".."), { recursive: true });
     writeFileSync(join(dir, f), text);

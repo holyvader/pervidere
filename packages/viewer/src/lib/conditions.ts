@@ -1,4 +1,4 @@
-import type { Condition } from "@rae/schema";
+import type { Condition } from "@pervidere/schema";
 
 /** Human-readable form of a single render condition: "when <this> holds". */
 export function formatCondition(c: Condition): string {

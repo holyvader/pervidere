@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import type { TreeNode } from "../src/graph/tree.ts";
 import { fileRowKey, plainRowMenu } from "../src/components/menus/fileTreeMenu.tsx";
 import { routesFor, treeMenuEntries } from "../src/components/treeMenu.tsx";

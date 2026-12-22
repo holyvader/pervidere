@@ -1,4 +1,4 @@
-import type { Edge as GraphEdge } from "@rae/schema";
+import type { Edge as GraphEdge } from "@pervidere/schema";
 
 /** The relation's word on its label. */
 export function relationWord(e: GraphEdge): string {

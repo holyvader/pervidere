@@ -121,7 +121,7 @@ describe("palette overrides reach the lens (code review S5)", () => {
     expect(text).toContain('html[data-palette="graphite"], html[data-palette="graphite"] :is(.light, .dark, .chakra-theme) {');
     expect(text).toContain('html.dark[data-palette="tinted"], html.dark[data-palette="tinted"] :is(.light, .dark, .chakra-theme) {');
     // the card rules stay on the cards
-    expect(text).toContain('html[data-palette="graphite"] .rae-card {');
+    expect(text).toContain('html[data-palette="graphite"] .pv-card {');
   });
   test("every element a palette sets coverage colours on re-declares the --cov-* aliases (a var() alias resolves where it is declared)", async () => {
     const { readFileSync } = await import("node:fs");
@@ -133,13 +133,13 @@ describe("palette overrides reach the lens (code review S5)", () => {
     const scoped = Object.entries(diagramPaletteCss)
       .filter(([sel, vars]) => sel.includes(" ") && Object.keys(vars).some((k) => k.includes("coverage")))
       .map(([sel]) => sel.split(" ").pop()!);
-    expect(scoped).toContain(".rae-card");
+    expect(scoped).toContain(".pv-card");
     for (const sel of scoped) expect(selectors).toContain(sel);
   });
 
   test("R1: Graphite's cards honour a custom theme's coverage seeds (the palette's tones only when the theme sets none)", () => {
     const v = (k: string) => `--chakra-colors-${k.replace(/\./g, "-")}`;
-    for (const sel of ['html[data-palette="graphite"] .rae-card', 'html.dark[data-palette="graphite"] .rae-card']) {
+    for (const sel of ['html[data-palette="graphite"] .pv-card', 'html.dark[data-palette="graphite"] .pv-card']) {
       const card = diagramPaletteCss[sel]!;
       for (const st of ["covered", "missed", "partial"]) {
         const solid = card[v(`coverage.${st}.solid`)];

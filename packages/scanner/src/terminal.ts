@@ -2,7 +2,7 @@ import { spawn, execFile, type ChildProcess } from "node:child_process";
 import { statSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import type { TerminalEvent, TerminalInfo } from "@rae/schema";
+import type { TerminalEvent, TerminalInfo } from "@pervidere/schema";
 import type { Pty, PtyOptions } from "./pty.ts";
 import { userPath, which } from "./scripts.ts";
 import type { HostCommand, HostEvent } from "./terminalHost.ts";
@@ -43,7 +43,7 @@ interface Shared {
   cleanup?: boolean;
 }
 /* On globalThis, as the script runs: Vite loading this module again finds the shells it started. */
-const shared: Shared = ((globalThis as { __raeTerminals?: Shared }).__raeTerminals ??= { sessions: new Map(), listeners: new Set(), nextId: 0 });
+const shared: Shared = ((globalThis as { __pvTerminals?: Shared }).__pvTerminals ??= { sessions: new Map(), listeners: new Set(), nextId: 0 });
 const { sessions, listeners } = shared;
 
 const emit = (e: TerminalEvent) => {
@@ -67,7 +67,7 @@ export function shellOf(env: NodeJS.ProcessEnv = process.env, platform = process
 /** The app's environment without what only concerns the app, and a terminal's own. */
 export function shellEnv(env: NodeJS.ProcessEnv, path: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(RAE_|ELECTRON_|VITE_|NO_COLOR$|FORCE_COLOR$|NODE_ENV$|npm_|BUN_INSPECT)/.test(k)) out[k] = v;
+  for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(PERVIDERE_|ELECTRON_|VITE_|NO_COLOR$|FORCE_COLOR$|NODE_ENV$|npm_|BUN_INSPECT)/.test(k)) out[k] = v;
   return { ...out, PATH: path, TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "ReactAppExplorer", LANG: env.LANG || "en_US.UTF-8" };
 }
 

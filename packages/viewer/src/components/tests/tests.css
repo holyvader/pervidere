@@ -1,10 +1,10 @@
 /* Tests (components/tests/): the side panel's tree, the workspace's detail, the test bar in Code. Plain CSS over the theme's tokens (rows are drawn by the hundred).
    Status colours are the `tests.<passed|failed|skipped|running>.<solid|fg|subtle>` tokens (a theme's Tests & coverage seeds), not diff.*; never raw colours (a slow duration keeps the amber diff.changed.fg, a warning rather than a status). */
-@keyframes rae-tests-spin {
+@keyframes pv-tests-spin {
   to { transform: rotate(360deg); }
 }
 
-.rae-tests__banner {
+.pv-tests__banner {
   margin: 6px 8px 0;
   padding: 4px 8px;
   border-radius: 6px;
@@ -12,14 +12,14 @@
   background: var(--chakra-colors-bg-muted);
   color: var(--chakra-colors-fg-muted);
 }
-.rae-tests__toolbar {
+.pv-tests__toolbar {
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 6px 8px 4px;
 }
-.rae-tests__spacer { flex: 1; }
-.rae-tests__btn {
+.pv-tests__spacer { flex: 1; }
+.pv-tests__btn {
   all: unset;
   box-sizing: border-box;
   display: inline-flex;
@@ -32,14 +32,14 @@
   font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--rae-dur-hover, 100ms);
+  transition: background var(--pv-dur-hover, 100ms);
 }
-.rae-tests__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
-.rae-tests__btn:disabled { opacity: 0.45; cursor: default; }
-.rae-tests__btn:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
-.rae-tests__filter { padding: 2px 8px 4px; display: flex; flex-direction: column; gap: 6px; }
-.rae-tests__chips { display: flex; gap: 4px; flex-wrap: wrap; }
-.rae-tests__chip {
+.pv-tests__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
+.pv-tests__btn:disabled { opacity: 0.45; cursor: default; }
+.pv-tests__btn:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.pv-tests__filter { padding: 2px 8px 4px; display: flex; flex-direction: column; gap: 6px; }
+.pv-tests__chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.pv-tests__chip {
   all: unset;
   font-size: 11px;
   padding: 1px 7px;
@@ -48,20 +48,20 @@
   cursor: pointer;
   color: var(--chakra-colors-fg-muted);
 }
-.rae-tests__chip[aria-pressed="true"][data-st="failed"] { outline: 1px solid var(--chakra-colors-tests-failed-fg); color: var(--chakra-colors-fg); }
-.rae-tests__chip[aria-pressed="true"][data-st="passed"] { outline: 1px solid var(--chakra-colors-tests-passed-fg); color: var(--chakra-colors-fg); }
-.rae-tests__chip[aria-pressed="true"] { outline: 1px solid var(--chakra-colors-fg-subtle); color: var(--chakra-colors-fg); }
-.rae-tests__summary {
+.pv-tests__chip[aria-pressed="true"][data-st="failed"] { outline: 1px solid var(--chakra-colors-tests-failed-fg); color: var(--chakra-colors-fg); }
+.pv-tests__chip[aria-pressed="true"][data-st="passed"] { outline: 1px solid var(--chakra-colors-tests-passed-fg); color: var(--chakra-colors-fg); }
+.pv-tests__chip[aria-pressed="true"] { outline: 1px solid var(--chakra-colors-fg-subtle); color: var(--chakra-colors-fg); }
+.pv-tests__summary {
   padding: 4px 10px;
   font-size: 12px;
   color: var(--chakra-colors-fg-muted);
   border-bottom: 1px solid var(--chakra-colors-border);
   outline: none;
 }
-.rae-tests__summary[data-st="crashed"] { color: var(--chakra-colors-tests-failed-fg); }
-.rae-tests__tree { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 24px; }
-.rae-tests__empty { padding: 16px 12px; font-size: 12px; color: var(--chakra-colors-fg-muted); display: flex; flex-direction: column; gap: 4px; }
-.rae-tests__row {
+.pv-tests__summary[data-st="crashed"] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-tests__tree { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 24px; }
+.pv-tests__empty { padding: 16px 12px; font-size: 12px; color: var(--chakra-colors-fg-muted); display: flex; flex-direction: column; gap: 4px; }
+.pv-tests__row {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -72,81 +72,81 @@
   outline: none;
   white-space: nowrap;
 }
-.rae-tests__row:hover { background: var(--chakra-colors-bg-muted); }
-.rae-tests__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
-.rae-tests__row:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
-.rae-tests__row[data-dim] { color: var(--chakra-colors-fg-subtle); }
-.rae-tests__row[data-dim] .rae-tests__name { flex-shrink: 0; }
-.rae-tests__twisty { width: 12px; flex-shrink: 0; text-align: center; color: var(--chakra-colors-fg-subtle); transition: transform var(--rae-dur-hover, 100ms); cursor: pointer; }
-.rae-tests__twisty[data-open] { transform: rotate(90deg); }
-.rae-tests__st { width: 14px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--chakra-colors-fg-subtle); }
-.rae-tests__st[data-st="passed"] { color: var(--chakra-colors-tests-passed-fg); }
-.rae-tests__st[data-st="failed"], .rae-tests__st[data-st="error"] { color: var(--chakra-colors-tests-failed-fg); font-weight: 700; }
-.rae-tests__st[data-st="skipped"], .rae-tests__st[data-st="todo"] { color: var(--chakra-colors-tests-skipped-fg); }
-.rae-tests__st[data-st="running"] { color: var(--chakra-colors-tests-running-fg); }
-.rae-tests__st[data-stale] { opacity: 0.5; }
-.rae-tests__spin { width: 9px; height: 9px; border: 1.5px solid var(--chakra-colors-tests-running-fg); border-top-color: transparent; border-radius: 50%; animation: rae-tests-spin 0.8s linear infinite; }
+.pv-tests__row:hover { background: var(--chakra-colors-bg-muted); }
+.pv-tests__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
+.pv-tests__row:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
+.pv-tests__row[data-dim] { color: var(--chakra-colors-fg-subtle); }
+.pv-tests__row[data-dim] .pv-tests__name { flex-shrink: 0; }
+.pv-tests__twisty { width: 12px; flex-shrink: 0; text-align: center; color: var(--chakra-colors-fg-subtle); transition: transform var(--pv-dur-hover, 100ms); cursor: pointer; }
+.pv-tests__twisty[data-open] { transform: rotate(90deg); }
+.pv-tests__st { width: 14px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--chakra-colors-fg-subtle); }
+.pv-tests__st[data-st="passed"] { color: var(--chakra-colors-tests-passed-fg); }
+.pv-tests__st[data-st="failed"], .pv-tests__st[data-st="error"] { color: var(--chakra-colors-tests-failed-fg); font-weight: 700; }
+.pv-tests__st[data-st="skipped"], .pv-tests__st[data-st="todo"] { color: var(--chakra-colors-tests-skipped-fg); }
+.pv-tests__st[data-st="running"] { color: var(--chakra-colors-tests-running-fg); }
+.pv-tests__st[data-stale] { opacity: 0.5; }
+.pv-tests__spin { width: 9px; height: 9px; border: 1.5px solid var(--chakra-colors-tests-running-fg); border-top-color: transparent; border-radius: 50%; animation: pv-tests-spin 0.8s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .rae-tests__spin, .cm-raeTest[data-st="running"] { animation-duration: 3s; }
+  .pv-tests__spin, .cm-pvTest[data-st="running"] { animation-duration: 3s; }
 }
-.rae-tests__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-tests__name[data-mode="skip"], .rae-tests__name[data-mode="todo"] { color: var(--chakra-colors-fg-subtle); }
-.rae-tests__pkg { font-weight: 600; }
-.rae-tests__dim { color: var(--chakra-colors-fg-subtle); }
-.rae-tests__why { color: var(--chakra-colors-fg-subtle); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
-.rae-tests__dur { margin-left: auto; font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg-subtle); }
-.rae-tests__dur[data-slow] { color: var(--chakra-colors-diff-changed-fg); }
-.rae-tests__acts { display: none; gap: 0; margin-left: auto; }
-.rae-tests__row:hover .rae-tests__acts, .rae-tests__row:focus-within .rae-tests__acts { display: inline-flex; }
-.rae-tests__row:hover .rae-tests__dur, .rae-tests__row:focus-within .rae-tests__dur { display: none; }
-.rae-tests__link { all: unset; cursor: pointer; text-decoration: underline; font-size: 12px; color: var(--chakra-colors-fg-muted); }
-.rae-tests__setup { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; outline: none; }
-.rae-tests__setup-title { font-weight: 600; }
-.rae-tests__setup-h { margin-top: 6px; font-size: 11px; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
-.rae-tests__setup-line { font-family: var(--chakra-fonts-mono); font-size: 11.5px; }
+.pv-tests__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-tests__name[data-mode="skip"], .pv-tests__name[data-mode="todo"] { color: var(--chakra-colors-fg-subtle); }
+.pv-tests__pkg { font-weight: 600; }
+.pv-tests__dim { color: var(--chakra-colors-fg-subtle); }
+.pv-tests__why { color: var(--chakra-colors-fg-subtle); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.pv-tests__dur { margin-left: auto; font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg-subtle); }
+.pv-tests__dur[data-slow] { color: var(--chakra-colors-diff-changed-fg); }
+.pv-tests__acts { display: none; gap: 0; margin-left: auto; }
+.pv-tests__row:hover .pv-tests__acts, .pv-tests__row:focus-within .pv-tests__acts { display: inline-flex; }
+.pv-tests__row:hover .pv-tests__dur, .pv-tests__row:focus-within .pv-tests__dur { display: none; }
+.pv-tests__link { all: unset; cursor: pointer; text-decoration: underline; font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.pv-tests__setup { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; outline: none; }
+.pv-tests__setup-title { font-weight: 600; }
+.pv-tests__setup-h { margin-top: 6px; font-size: 11px; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
+.pv-tests__setup-line { font-family: var(--chakra-fonts-mono); font-size: 11.5px; }
 
 /* the workspace's main area */
-.rae-testsws { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--chakra-colors-bg); min-width: 0; }
-.rae-testsws__tabs { display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; }
-.rae-testsws__tab { all: unset; padding: 7px 10px 6px; font-size: 12.5px; cursor: pointer; color: var(--chakra-colors-fg-muted); border-bottom: 2px solid transparent; }
-.rae-testsws__tab[aria-selected="true"] { color: var(--chakra-colors-fg); border-bottom-color: var(--chakra-colors-fg); }
-.rae-testsws__cmd { font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; outline: none; }
-.rae-testsws__output { flex: 1; min-height: 0; display: flex; }
-.rae-testsws__output .rae-scripts__log { flex: 1; margin: 0; }
-.rae-testsws__detail { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 40px; display: flex; flex-direction: column; gap: 8px; outline: none; }
-.rae-testsws__crumbs { font-size: 12px; color: var(--chakra-colors-fg-subtle); }
-.rae-testsws__head { display: flex; align-items: center; gap: 10px; }
-.rae-testsws__title { font-size: 17px; font-weight: 600; }
-.rae-testsws__status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--chakra-colors-bg-muted); }
-.rae-testsws__status[data-st="failed"], .rae-testsws__status[data-st="error"] { background: var(--chakra-colors-tests-failed-subtle); }
-.rae-testsws__status[data-st="passed"] { background: var(--chakra-colors-tests-passed-subtle); }
-.rae-testsws__status[data-st="skipped"], .rae-testsws__status[data-st="todo"] { background: var(--chakra-colors-tests-skipped-subtle); }
-.rae-testsws__status[data-st="running"] { background: var(--chakra-colors-tests-running-subtle); }
-.rae-testsws__acts { display: flex; gap: 6px; flex-wrap: wrap; }
-.rae-testsws__msg { font-family: var(--chakra-fonts-mono); font-size: 12.5px; white-space: pre-wrap; margin: 4px 0; }
-.rae-testsws__crash { color: var(--chakra-colors-tests-failed-fg); font-size: 12.5px; }
-.rae-testsws__error { display: flex; flex-direction: column; gap: 6px; }
-.rae-testsws__diff { border-collapse: collapse; font-family: var(--chakra-fonts-mono); font-size: 12px; max-width: 900px; outline: none; }
-.rae-testsws__diff th { text-align: left; font-family: var(--chakra-fonts-body); font-size: 11.5px; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); padding: 2px 10px; }
-.rae-testsws__diff td { white-space: pre; padding: 0 10px; vertical-align: top; min-width: 200px; }
-.rae-testsws__diff td:first-child[data-only] { background: var(--chakra-colors-tests-failed-subtle); }
-.rae-testsws__diff td:last-child[data-only] { background: var(--chakra-colors-tests-passed-subtle); }
-.rae-testsws__h { margin-top: 6px; font-size: 11.5px; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
-.rae-testsws__frame-row { display: flex; align-items: center; gap: 10px; padding: 2px 4px; border-radius: 4px; font-family: var(--chakra-fonts-mono); font-size: 12px; cursor: pointer; outline: none; }
-.rae-testsws__frame-row:hover, .rae-testsws__frame-row:focus-visible { background: var(--chakra-colors-bg-muted); }
-.rae-testsws__frame:not([data-own]) .rae-testsws__frame-row { color: var(--chakra-colors-fg-subtle); cursor: default; }
-.rae-testsws__frame-at { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rae-testsws__snippet { margin: 2px 0 6px; padding: 6px 0; font-family: var(--chakra-fonts-mono); font-size: 12px; background: var(--chakra-colors-bg-subtle); border-radius: 6px; overflow-x: auto; }
-.rae-testsws__snippet > div { padding: 0 10px; white-space: pre; }
-.rae-testsws__snippet > div[data-at] { background: var(--chakra-colors-tests-failed-subtle); }
-.rae-testsws__ln { display: inline-block; width: 36px; color: var(--chakra-colors-fg-subtle); text-align: right; margin-right: 12px; }
-.rae-testsws__table { border-collapse: collapse; font-size: 12.5px; max-width: 900px; }
-.rae-testsws__table td { padding: 3px 8px; }
-.rae-testsws__table tr { cursor: pointer; }
-.rae-testsws__table tr:hover { background: var(--chakra-colors-bg-muted); }
+.pv-testsws { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--chakra-colors-bg); min-width: 0; }
+.pv-testsws__tabs { display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; }
+.pv-testsws__tab { all: unset; padding: 7px 10px 6px; font-size: 12.5px; cursor: pointer; color: var(--chakra-colors-fg-muted); border-bottom: 2px solid transparent; }
+.pv-testsws__tab[aria-selected="true"] { color: var(--chakra-colors-fg); border-bottom-color: var(--chakra-colors-fg); }
+.pv-testsws__cmd { font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; outline: none; }
+.pv-testsws__output { flex: 1; min-height: 0; display: flex; }
+.pv-testsws__output .pv-scripts__log { flex: 1; margin: 0; }
+.pv-testsws__detail { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 40px; display: flex; flex-direction: column; gap: 8px; outline: none; }
+.pv-testsws__crumbs { font-size: 12px; color: var(--chakra-colors-fg-subtle); }
+.pv-testsws__head { display: flex; align-items: center; gap: 10px; }
+.pv-testsws__title { font-size: 17px; font-weight: 600; }
+.pv-testsws__status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--chakra-colors-bg-muted); }
+.pv-testsws__status[data-st="failed"], .pv-testsws__status[data-st="error"] { background: var(--chakra-colors-tests-failed-subtle); }
+.pv-testsws__status[data-st="passed"] { background: var(--chakra-colors-tests-passed-subtle); }
+.pv-testsws__status[data-st="skipped"], .pv-testsws__status[data-st="todo"] { background: var(--chakra-colors-tests-skipped-subtle); }
+.pv-testsws__status[data-st="running"] { background: var(--chakra-colors-tests-running-subtle); }
+.pv-testsws__acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pv-testsws__msg { font-family: var(--chakra-fonts-mono); font-size: 12.5px; white-space: pre-wrap; margin: 4px 0; }
+.pv-testsws__crash { color: var(--chakra-colors-tests-failed-fg); font-size: 12.5px; }
+.pv-testsws__error { display: flex; flex-direction: column; gap: 6px; }
+.pv-testsws__diff { border-collapse: collapse; font-family: var(--chakra-fonts-mono); font-size: 12px; max-width: 900px; outline: none; }
+.pv-testsws__diff th { text-align: left; font-family: var(--chakra-fonts-body); font-size: 11.5px; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); padding: 2px 10px; }
+.pv-testsws__diff td { white-space: pre; padding: 0 10px; vertical-align: top; min-width: 200px; }
+.pv-testsws__diff td:first-child[data-only] { background: var(--chakra-colors-tests-failed-subtle); }
+.pv-testsws__diff td:last-child[data-only] { background: var(--chakra-colors-tests-passed-subtle); }
+.pv-testsws__h { margin-top: 6px; font-size: 11.5px; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
+.pv-testsws__frame-row { display: flex; align-items: center; gap: 10px; padding: 2px 4px; border-radius: 4px; font-family: var(--chakra-fonts-mono); font-size: 12px; cursor: pointer; outline: none; }
+.pv-testsws__frame-row:hover, .pv-testsws__frame-row:focus-visible { background: var(--chakra-colors-bg-muted); }
+.pv-testsws__frame:not([data-own]) .pv-testsws__frame-row { color: var(--chakra-colors-fg-subtle); cursor: default; }
+.pv-testsws__frame-at { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pv-testsws__snippet { margin: 2px 0 6px; padding: 6px 0; font-family: var(--chakra-fonts-mono); font-size: 12px; background: var(--chakra-colors-bg-subtle); border-radius: 6px; overflow-x: auto; }
+.pv-testsws__snippet > div { padding: 0 10px; white-space: pre; }
+.pv-testsws__snippet > div[data-at] { background: var(--chakra-colors-tests-failed-subtle); }
+.pv-testsws__ln { display: inline-block; width: 36px; color: var(--chakra-colors-fg-subtle); text-align: right; margin-right: 12px; }
+.pv-testsws__table { border-collapse: collapse; font-size: 12.5px; max-width: 900px; }
+.pv-testsws__table td { padding: 3px 8px; }
+.pv-testsws__table tr { cursor: pointer; }
+.pv-testsws__table tr:hover { background: var(--chakra-colors-bg-muted); }
 
 /* the test bar in Code (D2: 28 px, the editor's ground) */
-.rae-testbar {
+.pv-testbar {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -160,15 +160,15 @@
   overflow: hidden;
   outline: none;
 }
-.rae-testbar__icon { color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
-.rae-testbar__dim { color: var(--chakra-colors-fg-subtle); }
-.rae-testbar__status { color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; }
-.rae-testbar__status[data-st="crashed"] { color: var(--chakra-colors-tests-failed-fg); }
-.rae-testbar__why { color: var(--chakra-colors-fg-subtle); }
-.rae-testbar__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
-.rae-testbar__show { font-family: var(--chakra-fonts-body); color: var(--chakra-colors-fg-subtle); }
-.rae-testbar__spacer { flex: 1; }
-.rae-testbar__btn {
+.pv-testbar__icon { color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
+.pv-testbar__dim { color: var(--chakra-colors-fg-subtle); }
+.pv-testbar__status { color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; }
+.pv-testbar__status[data-st="crashed"] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-testbar__why { color: var(--chakra-colors-fg-subtle); }
+.pv-testbar__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
+.pv-testbar__show { font-family: var(--chakra-fonts-body); color: var(--chakra-colors-fg-subtle); }
+.pv-testbar__spacer { flex: 1; }
+.pv-testbar__btn {
   all: unset;
   box-sizing: border-box;
   display: inline-flex;
@@ -180,38 +180,38 @@
   border-radius: 6px;
   cursor: pointer;
 }
-.rae-testbar__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
-.rae-testbar__btn:disabled { opacity: 0.45; cursor: default; }
-.rae-testbar__btn[data-stop] { color: var(--chakra-colors-tests-failed-fg); }
-.rae-testbar__list { display: flex; flex-direction: column; padding: 4px; }
-.rae-testbar__list-row { all: unset; padding: 4px 8px; border-radius: 4px; font-family: var(--chakra-fonts-mono); font-size: 12px; cursor: pointer; }
-.rae-testbar__list-row:hover, .rae-testbar__list-row:focus-visible { background: var(--chakra-colors-bg-muted); }
+.pv-testbar__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
+.pv-testbar__btn:disabled { opacity: 0.45; cursor: default; }
+.pv-testbar__btn[data-stop] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-testbar__list { display: flex; flex-direction: column; padding: 4px; }
+.pv-testbar__list-row { all: unset; padding: 4px 8px; border-radius: 4px; font-family: var(--chakra-fonts-mono); font-size: 12px; cursor: pointer; }
+.pv-testbar__list-row:hover, .pv-testbar__list-row:focus-visible { background: var(--chakra-colors-bg-muted); }
 
 /* the status bar item */
-.rae-status__tests { all: unset; font-size: 11.5px; padding: 0 6px; height: 20px; display: inline-flex; align-items: center; gap: 2px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
-.rae-status__tests:hover { background: var(--chakra-colors-bg-muted); }
-.rae-status__tests [data-ok] { color: var(--chakra-colors-tests-passed-fg); }
-.rae-status__tests [data-bad] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-status__tests { all: unset; font-size: 11.5px; padding: 0 6px; height: 20px; display: inline-flex; align-items: center; gap: 2px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
+.pv-status__tests:hover { background: var(--chakra-colors-bg-muted); }
+.pv-status__tests [data-ok] { color: var(--chakra-colors-tests-passed-fg); }
+.pv-status__tests [data-bad] { color: var(--chakra-colors-tests-failed-fg); }
 /* After "Run tests for my changes" (F17): the other packages, the changed files with no linked test */
-.rae-tests__changed { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 6px; font-size: 12px; color: var(--chakra-colors-fg-muted); }
-.rae-tests__changed-row:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
-.rae-tests__changed code { font-family: var(--chakra-fonts-mono); }
+.pv-tests__changed { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 6px; font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.pv-tests__changed-row:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.pv-tests__changed code { font-family: var(--chakra-fonts-mono); }
 /* Watch mode (spec test-watch F3): the toolbar chip, its state line, the test bar's eye, the status prefix.
    Tints reuse the run-status tokens (running = on, skipped = paused, failed = disconnected): no new colour. */
-.rae-tests__watch { display: inline-flex; align-items: center; }
-.rae-tests__watch .rae-tests__watch-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.rae-tests__watch .rae-tests__watch-more { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 0 4px; }
-.rae-tests__watch-btn[aria-pressed="true"] { color: var(--chakra-colors-tests-running-fg); background: var(--chakra-colors-tests-running-subtle); border-color: var(--chakra-colors-tests-running-solid); }
-.rae-tests__watch[data-state="paused"] .rae-tests__watch-btn,
-.rae-tests__watch[data-state="debug"] .rae-tests__watch-btn,
-.rae-tests__watch[data-state="loop"] .rae-tests__watch-btn { color: var(--chakra-colors-tests-skipped-fg); background: var(--chakra-colors-tests-skipped-subtle); border-color: var(--chakra-colors-tests-skipped-solid); }
-.rae-tests__watch[data-state="error"] .rae-tests__watch-btn { color: var(--chakra-colors-tests-failed-fg); border-color: var(--chakra-colors-tests-failed-solid); }
-.rae-tests__watchrow { display: flex; align-items: center; gap: 8px; padding: 0 8px 4px; min-width: 0; }
-.rae-tests__watchline { font-size: 11.5px; color: var(--chakra-colors-tests-running-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-tests__watchline[data-state="debug"], .rae-tests__watchline[data-state="loop"] { color: var(--chakra-colors-tests-skipped-fg); }
-.rae-tests__watchline[data-state="error"] { color: var(--chakra-colors-tests-failed-fg); }
-.rae-tests__watchline:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
-.rae-testbar__btn[data-act="bar-watch"][aria-pressed="true"] { color: var(--chakra-colors-tests-running-fg); background: var(--chakra-colors-tests-running-subtle); }
-.rae-status__tests [data-watch] { color: var(--chakra-colors-tests-running-fg); display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; }
-.rae-status__tests [data-watch="paused"] { color: var(--chakra-colors-tests-skipped-fg); }
-.rae-status__tests [data-watch="error"] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-tests__watch { display: inline-flex; align-items: center; }
+.pv-tests__watch .pv-tests__watch-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.pv-tests__watch .pv-tests__watch-more { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 0 4px; }
+.pv-tests__watch-btn[aria-pressed="true"] { color: var(--chakra-colors-tests-running-fg); background: var(--chakra-colors-tests-running-subtle); border-color: var(--chakra-colors-tests-running-solid); }
+.pv-tests__watch[data-state="paused"] .pv-tests__watch-btn,
+.pv-tests__watch[data-state="debug"] .pv-tests__watch-btn,
+.pv-tests__watch[data-state="loop"] .pv-tests__watch-btn { color: var(--chakra-colors-tests-skipped-fg); background: var(--chakra-colors-tests-skipped-subtle); border-color: var(--chakra-colors-tests-skipped-solid); }
+.pv-tests__watch[data-state="error"] .pv-tests__watch-btn { color: var(--chakra-colors-tests-failed-fg); border-color: var(--chakra-colors-tests-failed-solid); }
+.pv-tests__watchrow { display: flex; align-items: center; gap: 8px; padding: 0 8px 4px; min-width: 0; }
+.pv-tests__watchline { font-size: 11.5px; color: var(--chakra-colors-tests-running-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-tests__watchline[data-state="debug"], .pv-tests__watchline[data-state="loop"] { color: var(--chakra-colors-tests-skipped-fg); }
+.pv-tests__watchline[data-state="error"] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-tests__watchline:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.pv-testbar__btn[data-act="bar-watch"][aria-pressed="true"] { color: var(--chakra-colors-tests-running-fg); background: var(--chakra-colors-tests-running-subtle); }
+.pv-status__tests [data-watch] { color: var(--chakra-colors-tests-running-fg); display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; }
+.pv-status__tests [data-watch="paused"] { color: var(--chakra-colors-tests-skipped-fg); }
+.pv-status__tests [data-watch="error"] { color: var(--chakra-colors-tests-failed-fg); }

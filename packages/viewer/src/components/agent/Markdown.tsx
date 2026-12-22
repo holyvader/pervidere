@@ -1,4 +1,4 @@
-import { Box, chakra, Text, textPx } from "@rae/design-system";
+import { Box, chakra, Text, textPx } from "@pervidere/design-system";
 import { Fragment, type ReactNode, useEffect } from "react";
 import { type ChatRemote, chatSegments, requestOfNumber, requestOfUrl } from "../../lib/chatLinks.ts";
 import { ensureChatRemote, openChatLink, openChatRequest, useChatRemote } from "../../lib/chatRemote.ts";

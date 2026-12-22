@@ -1,7 +1,7 @@
-import { ActionIconButton, Box, Button, Flex, Kbd, SegmentedControl, Spinner, Text, textPx, Tooltip } from "@rae/design-system";
-import { IconAgent, IconBack, IconBranch, IconOpen, IconPlay, IconRouteChain, IconComment, IconStop } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Button, Flex, Kbd, SegmentedControl, Spinner, Text, textPx, Tooltip } from "@pervidere/design-system";
+import { IconAgent, IconBack, IconBranch, IconOpen, IconPlay, IconRouteChain, IconComment, IconStop } from "@pervidere/design-system/icons";
 import { type BranchRunPhase, runBranch, runnableSha, stopBranchRun, useBranchRun } from "../lib/branchRun.ts";
-import type { Snapshot, SnapshotDiff } from "@rae/schema";
+import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { useMemo } from "react";
 import { sideLabel } from "../lib/diff.ts";
 import { openRequestPage } from "../lib/openPage.ts";

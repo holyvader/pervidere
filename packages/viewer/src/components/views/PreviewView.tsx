@@ -1,8 +1,8 @@
-import { ActionIconButton, Button, ContextMenu, type MenuEntry, Select, Spinner } from "@rae/design-system";
-import { IconBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconStop, IconDiff, IconSplit, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@rae/design-system/icons";
-import { motionMs } from "@rae/design-system/motion";
+import { ActionIconButton, Button, ContextMenu, type MenuEntry, Select, Spinner } from "@pervidere/design-system";
+import { IconBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconStop, IconDiff, IconSplit, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@pervidere/design-system/icons";
+import { motionMs } from "@pervidere/design-system/motion";
 import type { GraphIndex } from "../../graph/relations.ts";
-import type { LiveValue, PreviewFromPage, PreviewItem, PreviewMark, PreviewShotStep, PreviewToPage, Snapshot } from "@rae/schema";
+import type { LiveValue, PreviewFromPage, PreviewItem, PreviewMark, PreviewShotStep, PreviewToPage, Snapshot } from "@pervidere/schema";
 import { pageNodesOf, rendersByNode, sameCounts, sameIds, samePageNodes, usePreviewDebug } from "../../lib/previewDebug.ts";
 import { debugCommand, setDebugPreview, shortSite, useDebugger } from "../../lib/debugger.ts";
 import { type ShotAnswer, type ShotPage, shotName, takeShot } from "../../lib/previewShot.ts";
@@ -113,8 +113,8 @@ type ShotResult = { url: string; name: string; what: string; width: number; heig
 function ShotToast({ shot, onClose, onHold }: { shot: ShotResult; onClose: () => void; onHold: () => void }) {
   if ("error" in shot)
     return (
-      <div className="rae-preview__shot" role="status" onPointerEnter={onHold}>
-        <div className="rae-preview__shot-text">
+      <div className="pv-preview__shot" role="status" onPointerEnter={onHold}>
+        <div className="pv-preview__shot-text">
           <strong>Couldn't take the screenshot</strong>
           <span>{shot.error}</span>
         </div>
@@ -128,9 +128,9 @@ function ShotToast({ shot, onClose, onHold }: { shot: ShotResult; onClose: () =>
     a.click();
   };
   return (
-    <div className="rae-preview__shot" role="status" onPointerEnter={onHold}>
-      <img className="rae-preview__shot-img" src={shot.url} alt="" />
-      <div className="rae-preview__shot-text">
+    <div className="pv-preview__shot" role="status" onPointerEnter={onHold}>
+      <img className="pv-preview__shot-img" src={shot.url} alt="" />
+      <div className="pv-preview__shot-text">
         <strong>{shot.copied ? "Copied to the clipboard" : "Screenshot taken"}</strong>
         <span>
           {shot.what} · {shot.width} × {shot.height}
@@ -156,13 +156,13 @@ export function PreviewView({ active = true }: { active?: boolean }) {
   if (!snapshot) return null;
   // (one tree either way: the page in the frame isn't reloaded when master comes and goes)
   return (
-    <div className="rae-base-preview" data-side={side || undefined} style={side && !active ? { display: "none" } : undefined}>
-      <div className="rae-base-preview__pane">
+    <div className="pv-base-preview" data-side={side || undefined} style={side && !active ? { display: "none" } : undefined}>
+      <div className="pv-base-preview__pane">
         <Preview key={snapshot.rootDir} snapshot={snapshot} active={active} />
       </div>
       {/* on the right, so the view tabs stay where they are */}
       {side ? (
-        <div className="rae-base-preview__pane rae-base-preview__pane--base" onContextMenu={(e) => openMenu(e, basePaneMenu, "Master beside")} data-menu tabIndex={-1}>
+        <div className="pv-base-preview__pane pv-base-preview__pane--base" onContextMenu={(e) => openMenu(e, basePaneMenu, "Master beside")} data-menu tabIndex={-1}>
           <BasePreviewPane snapshot={snapshot} active={active} />
         </div>
       ) : null}
@@ -199,7 +199,7 @@ function BasePreviewPane({ snapshot, active }: { snapshot: Snapshot; active: boo
   if (path && path !== go?.path) setGo({ path, n: (go?.n ?? 0) + 1 });
   const label = `${base} · ${sha?.slice(0, 7) ?? ""}`;
   const empty = (
-    <div className="rae-base-preview__card">
+    <div className="pv-base-preview__card">
       {mine && run.phase === "failed" ? (
         <>
           <p>Couldn't run {base}: {run.error ?? run.line}</p>
@@ -212,7 +212,7 @@ function BasePreviewPane({ snapshot, active }: { snapshot: Snapshot; active: boo
           <p>
             <Spinner size="xs" /> {run.phase === "cloning" ? `Copying ${base}` : run.phase === "installing" ? "Installing its dependencies" : "Starting its dev server"}…
           </p>
-          {run.line && <p className="rae-base-preview__line">{run.line}</p>}
+          {run.line && <p className="pv-base-preview__line">{run.line}</p>}
         </>
       ) : (
         <>
@@ -228,7 +228,7 @@ function BasePreviewPane({ snapshot, active }: { snapshot: Snapshot; active: boo
   );
   return (
     <>
-      <div className="rae-base-preview__body">
+      <div className="pv-base-preview__body">
         <EmbeddedPreview
           snapshot={snapshot}
           active={active}
@@ -418,7 +418,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== proxyOrigin.current) return;
       const m = e.data as PreviewFromPage;
-      if (!m || m.rae !== "preview") return;
+      if (!m || m.pv !== "preview") return;
       if (m.type === "tree") {
         setPage({ href: m.href, items: m.items, lang: m.lang });
         // instances gone from the page are forgotten
@@ -433,7 +433,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         const { on, watched } = usePreviewDebug.getState();
         if (on) {
           renderCounts.current.clear();
-          send({ rae: "preview", type: "debug", on, watch: watched });
+          send({ pv: "preview", type: "debug", on, watch: watched });
         }
       }
       else if (m.type === "pick") {
@@ -478,7 +478,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   );
 
   useEffect(() => {
-    marksMsg.current = { rae: "preview", type: "marks", marks, inspect, labels };
+    marksMsg.current = { pv: "preview", type: "marks", marks, inspect, labels };
     send(marksMsg.current);
   }, [marks, inspect, labels]);
 
@@ -488,7 +488,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   const shown = embed ? embed.shown : storeShown;
   const shownIds = useMemo(() => (shown ? [...matched].filter(([, n]) => n === shown || snapshot.nodes[n]?.moduleId === shown).map(([id]) => id) : []), [shown, matched, snapshot]);
   useEffect(() => {
-    send({ rae: "preview", type: "select", ids: shownIds });
+    send({ pv: "preview", type: "select", ids: shownIds });
   }, [shownIds]);
 
   // what's on the page, Debug on or off: the details offer Debug for a component on it, menus Edit props… (L1)
@@ -508,7 +508,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
     if (isEmbed) return;
     const watch = watchKey ? watchKey.split(",").map(Number) : [];
     usePreviewDebug.setState({ watched: watch });
-    send({ rae: "preview", type: "debug", on: debugOn, watch });
+    send({ pv: "preview", type: "debug", on: debugOn, watch });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isEmbed never changes for a mount
   }, [debugOn, watchKey, page.href]);
   useEffect(() => {
@@ -540,9 +540,9 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       });
     usePreviewDebug.setState({
       bridge: {
-        expand: (id, path) => ask((r) => ({ rae: "preview", type: "expand", req: r, id, path }), (m) => (m.type === "expanded" ? m.value : undefined) as LiveValue | undefined),
-        setProps: (id, props, remove) => ask((r) => ({ rae: "preview", type: "setProps", req: r, id, props, remove }), (m) => (m.type === "applied" ? m.error : "No answer")),
-        setState: (id, hook, value) => ask((r) => ({ rae: "preview", type: "setState", req: r, id, hook, value }), (m) => (m.type === "applied" ? m.error : "No answer")),
+        expand: (id, path) => ask((r) => ({ pv: "preview", type: "expand", req: r, id, path }), (m) => (m.type === "expanded" ? m.value : undefined) as LiveValue | undefined),
+        setProps: (id, props, remove) => ask((r) => ({ pv: "preview", type: "setProps", req: r, id, props, remove }), (m) => (m.type === "applied" ? m.error : "No answer")),
+        setState: (id, hook, value) => ask((r) => ({ pv: "preview", type: "setState", req: r, id, hook, value }), (m) => (m.type === "applied" ? m.error : "No answer")),
       },
     });
     return () => usePreviewDebug.setState({ bridge: undefined, watched: [], values: {} });
@@ -579,7 +579,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       new Promise<ShotAnswer>((resolve, reject) => {
         const req = ++shotReq.current;
         shotReqs.current.set(req, resolve);
-        send({ rae: "preview", type: "shot", req, ...step });
+        send({ pv: "preview", type: "shot", req, ...step });
         setTimeout(() => shotReqs.current.delete(req) && reject(new Error("the page didn't answer")), 10000);
       }),
   };
@@ -647,7 +647,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   useEffect(() => {
     if (!shown) return;
     const ids = [...matchedRef.current].filter(([, n]) => n === shown || snapshot.nodes[n]?.moduleId === shown).map(([id]) => id);
-    if (ids.length) send({ rae: "preview", type: "highlight", ids });
+    if (ids.length) send({ pv: "preview", type: "highlight", ids });
   }, [shown, snapshot]);
 
   // Follow Claude: after each tick, its fresh components on screen flash in the diff colour (never
@@ -657,7 +657,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
     const { tick, follow } = useAgent.getState();
     if (!tickN || !tick || tick.burst || !follow || embed) return;
     const ids = freshOnScreen(matchedRef.current, tick.ids, snapshot);
-    if (ids.length) send({ rae: "preview", type: "highlight", ids, tone: "change", scroll: false });
+    if (ids.length) send({ pv: "preview", type: "highlight", ids, tone: "change", scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per tick, on the snapshot it came with
   }, [tickN]);
 
@@ -762,7 +762,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   const scripts = info ? [...(devScript ? [devScript] : []), ...Object.keys(info.scripts).filter((n) => n !== devScript && !isInstall(n))].slice(0, 5) : [];
 
   return (
-    <div className="rae-view rae-preview" style={active ? undefined : { display: "none" }} inert={!active} aria-hidden={!active || undefined}>
+    <div className="pv-view pv-preview" style={active ? undefined : { display: "none" }} inert={!active} aria-hidden={!active || undefined}>
       {/* the view's part of the status bar: what's on screen, and its changes */}
       {active && !embed && (
       <StatusSlot side="left">
@@ -771,7 +771,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         </StatusText>
         {(["added", "changed", "removed"] as const).map((c) =>
           counts[c] ? (
-            <span key={c} className="rae-status__text rae-status__count" data-change={c} title={c === "removed" ? "Removed components can't be on screen: the Changes panel lists them" : `${CHANGE_WORD[c]} components on screen`}>
+            <span key={c} className="pv-status__text pv-status__count" data-change={c} title={c === "removed" ? "Removed components can't be on screen: the Changes panel lists them" : `${CHANGE_WORD[c]} components on screen`}>
               {CHANGE_LETTER[c]} {counts[c]}
             </span>
           ) : null,
@@ -785,21 +785,21 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       )}
       {/* no strip of its own above (L2: its tab repeated the address): the panel's close and menu are on this row */}
       <div
-        className="rae-preview__bar"
+        className="pv-preview__bar"
         data-menu=""
         tabIndex={-1}
         onContextMenu={(e) => {
           if (e.defaultPrevented || embed) return;
-          openMenu(e, () => previewBarEntries({ connected: !!proxyUrl, go: (by) => send({ rae: "preview", type: "history", go: by }), reload: () => go(path), panel: panel ? dockPanelMenu(panel) : [] }), "Live preview");
+          openMenu(e, () => previewBarEntries({ connected: !!proxyUrl, go: (by) => send({ pv: "preview", type: "history", go: by }), reload: () => go(path), panel: panel ? dockPanelMenu(panel) : [] }), "Live preview");
         }}
       >
         {/* a browser's: back, forward, reload, then one address field (origin chip + path) */}
-        <ActionIconButton label="Back" icon={<IconBack />} size="2xs" disabled={!proxyUrl} onClick={() => send({ rae: "preview", type: "history", go: -1 })} />
-        <ActionIconButton label="Forward" icon={<IconForward />} size="2xs" disabled={!proxyUrl} onClick={() => send({ rae: "preview", type: "history", go: 1 })} />
+        <ActionIconButton label="Back" icon={<IconBack />} size="2xs" disabled={!proxyUrl} onClick={() => send({ pv: "preview", type: "history", go: -1 })} />
+        <ActionIconButton label="Forward" icon={<IconForward />} size="2xs" disabled={!proxyUrl} onClick={() => send({ pv: "preview", type: "history", go: 1 })} />
         <ActionIconButton label="Reload" icon={<IconRestart />} size="2xs" disabled={!proxyUrl} onClick={() => go(path)} />
         {embed ? (
-          <div className="rae-preview__omni">
-            <input className="rae-preview__path" aria-label="Path" title={target} key={path} defaultValue={path} disabled={!proxyUrl} onKeyDown={(e) => e.key === "Enter" && go(e.currentTarget.value.trim() || "/")} />
+          <div className="pv-preview__omni">
+            <input className="pv-preview__path" aria-label="Path" title={target} key={path} defaultValue={path} disabled={!proxyUrl} onKeyDown={(e) => e.key === "Enter" && go(e.currentTarget.value.trim() || "/")} />
           </div>
         ) : (
           <PreviewAddressBar
@@ -820,10 +820,10 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
             onGo={goTo_}
             reload={() => go(path)}
             hardReload={hardReload}
-            clear={() => send({ rae: "preview", type: "clear" })}
+            clear={() => send({ pv: "preview", type: "clear" })}
           />
         )}
-        <span className="rae-preview__sep" />
+        <span className="pv-preview__sep" />
         {!embed && baseName && (
           <ActionIconButton
             label={baseSide ? `Close ${baseName} beside (${keyHint("compareBase")})` : `Compare with ${baseName}: run it beside this branch, on the same page (${keyHint("compareBase")})`}
@@ -887,9 +887,9 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
           />
         )}
         {embed ? (
-          <span className="rae-preview__branch">{embed.label}</span>
+          <span className="pv-preview__branch">{embed.label}</span>
         ) : branchUrl ? (
-          <span className="rae-preview__branch" title={`This commit's own dev server, run from a copy of the app's own (${branchUrl}). Your checkout and its dev server are left alone.`}>
+          <span className="pv-preview__branch" title={`This commit's own dev server, run from a copy of the app's own (${branchUrl}). Your checkout and its dev server are left alone.`}>
             ● {sourceOf(snapshot).label}
           </span>
         ) : !checkerAnswers(snapshot) && (
@@ -903,14 +903,14 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         )}
         {/* the panel's close (L2: it had a strip of its own above; master beside's close the same), after a
             gap that takes the room left (right-click there: the panel's menu); it stays in sight when the row is too narrow */}
-        <span className="rae-preview__fill" />
+        <span className="pv-preview__fill" />
         {embed?.close ? (
-          <span className="rae-preview__end">
+          <span className="pv-preview__end">
             <ActionIconButton label={embed.close.label} icon={<IconClose />} size="2xs" onClick={embed.close.run} />
           </span>
         ) : (
           !embed && panel && (
-            <span className="rae-preview__end">
+            <span className="pv-preview__end">
               <PanelEnd />
             </span>
           )
@@ -918,13 +918,13 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       </div>
       {proxyUrl && page.href && <PreviewCrumbs snapshot={snapshot} pathname={pathname} crumbs={crumbs} shown={shown ?? undefined} onOpen={pick} ctx={routeCtx} onHidden={setHidden} pageUrl={pageUrlOf(target, path)} />}
       {!target && embed ? (
-        <div className="rae-preview__empty">{embed.empty}</div>
+        <div className="pv-preview__empty">{embed.empty}</div>
       ) : !target ? (
-        <div className="rae-preview__empty rae-preview__empty--mark">
+        <div className="pv-preview__empty pv-preview__empty--mark">
           {/* an empty browser's watermark: the scripts to start, dev first */}
           <Watermark rows={[["Start the app's dev server, or type its address above"], ["Inspect a component", INSPECT_KEY]]}>
             {scripts.length > 0 && (
-              <div className="rae-preview__scripts">
+              <div className="pv-preview__scripts">
                 {scripts.map((name) => (
                   <Button key={name} size="xs" variant={name === devScript ? "outline" : "ghost"} onClick={() => void useScripts.getState().run(name)}>
                     <IconPlay size={13} /> {name}
@@ -935,20 +935,20 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
           </Watermark>
         </div>
       ) : proxy?.key === proxyKey && proxy.error ? (
-        <div className="rae-preview__empty">
+        <div className="pv-preview__empty">
           <p>Couldn't preview {target}: {proxy.error}</p>
         </div>
       ) : !proxyUrl ? (
-        <div className="rae-preview__empty">
+        <div className="pv-preview__empty">
           <Spinner size="sm" />
         </div>
       ) : (
-        <div className="rae-preview__stage" data-size={frameSize} ref={stage}>
-          <div className="rae-preview__device" style={device ? { width: device.width * frameScale, height: device.height * frameScale } : undefined}>
+        <div className="pv-preview__stage" data-size={frameSize} ref={stage}>
+          <div className="pv-preview__device" style={device ? { width: device.width * frameScale, height: device.height * frameScale } : undefined}>
             <iframe
               key={`${proxyUrl}|${start.n}`}
               ref={frame}
-              className="rae-preview__frame"
+              className="pv-preview__frame"
               title="Live preview"
               src={proxyUrl + start.path}
               style={device ? { width: device.width, height: device.height, flex: "none", ...(frameScale < 1 ? { transform: `scale(${frameScale})`, transformOrigin: "0 0" } : {}) } : undefined}
@@ -959,8 +959,8 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       )}
       {pausedAt && (
         // over the page (not above it: the paused page can't lay itself out again)
-        <div className="rae-pausedbar" role="status" style={{ top: (stage.current?.offsetTop ?? frame.current?.offsetTop ?? 0) + 8 }} title={pausedOnServer ? "The dev server is paused: the page waits for its answer" : undefined}>
-          <span className="rae-pausedbar__text">
+        <div className="pv-pausedbar" role="status" style={{ top: (stage.current?.offsetTop ?? frame.current?.offsetTop ?? 0) + 8 }} title={pausedOnServer ? "The dev server is paused: the page waits for its answer" : undefined}>
+          <span className="pv-pausedbar__text">
             {pausedOnServer ? "Server paused in " : "Paused in "}
             {pausedAt.name}
             {pausedAt.file ? ` (${shortSite(pausedAt.file, pausedAt.line)})` : ""}
@@ -970,7 +970,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         </div>
       )}
       {/* (it doesn't take the pointer: picking goes on under it) */}
-      <div className="rae-preview__tip">
+      <div className="pv-preview__tip">
         <NodeTooltip tip={active && !embed ? tip : null} snapshot={snapshot} index={index ?? undefined} onOpenDiff={() => {}} onPointerEnter={() => {}} onPointerLeave={() => {}} />
       </div>
       <ContextMenu

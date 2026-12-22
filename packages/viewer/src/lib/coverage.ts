@@ -1,5 +1,5 @@
-import type { CoverageMode, CoverageState, CoverageSnapshotInfo, CoverageSummary, CoverageSummaryRow, FileCoverage } from "@rae/schema/coverage";
-import type { TestPackage, TestRunSummary, TestScope } from "@rae/schema/tests";
+import type { CoverageMode, CoverageState, CoverageSnapshotInfo, CoverageSummary, CoverageSummaryRow, FileCoverage } from "@pervidere/schema/coverage";
+import type { TestPackage, TestRunSummary, TestScope } from "@pervidere/schema/tests";
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
@@ -472,5 +472,5 @@ export function gitLabel(info: CoverageSnapshotInfo): string {
 
 /** The e2e's handle. */
 export function exposeCoverage() {
-  if (import.meta.env.DEV) (window as unknown as { __raeCoverage: unknown }).__raeCoverage = useCoverage;
+  if (import.meta.env.DEV) (window as unknown as { __pvCoverage: unknown }).__pvCoverage = useCoverage;
 }

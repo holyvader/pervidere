@@ -3,7 +3,7 @@
  * events, over one connection to the browser, with flat sessions (`sessionId`) for the targets it
  * attaches to (the preview's frame). Two ways in:
  * - a browser's debugging WebSocket (Chrome or Chromium started with `--remote-debugging-port`, the
- *   tests' headless Chromium): `RAE_CDP=<port or ws:// URL>`;
+ *   tests' headless Chromium): `PERVIDERE_CDP=<port or ws:// URL>`;
  * - the desktop app's own window (Electron's `webContents.debugger`), relayed by its main process
  *   over a pipe to the sidecar (`pipeTransport`): no port is opened.
  */
@@ -91,11 +91,11 @@ export class Cdp {
   }
 }
 
-/** The browser's WebSocket URL for `RAE_CDP` (a port on this machine, or a ws:// URL as it is). */
+/** The browser's WebSocket URL for `PERVIDERE_CDP` (a port on this machine, or a ws:// URL as it is). */
 export async function browserSocketUrl(spec: string): Promise<string> {
   if (/^wss?:\/\//.test(spec)) return spec;
   const port = Number(spec);
-  if (!Number.isInteger(port) || port <= 0) throw new Error(`RAE_CDP must be a port or a ws:// URL, not "${spec}"`);
+  if (!Number.isInteger(port) || port <= 0) throw new Error(`PERVIDERE_CDP must be a port or a ws:// URL, not "${spec}"`);
   const res = await fetch(`http://127.0.0.1:${port}/json/version`);
   const info = (await res.json()) as { webSocketDebuggerUrl?: string };
   if (!info.webSocketDebuggerUrl) throw new Error(`No browser debugging endpoint on port ${port}`);

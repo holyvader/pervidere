@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconSearch } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconSearch } from "@pervidere/design-system/icons";
 import { type ReactNode, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { eventKeys, filterEvents, type LogEvent, type LogKindFilter, logCounts, parseLog, signature } from "../../lib/logParse.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
@@ -26,36 +26,36 @@ export function OutputToolbar({ log, view, onView, raw, onRaw }: { log: string; 
   const deferred = useDeferredValue(log);
   const counts = useMemo(() => logCounts(parseLog(deferred, { group: false })), [deferred]);
   const chip = (kind: LogKindFilter, label: string, n: number, cls = "") => (
-    <button type="button" className={`rae-logbar__chip ${cls}`} aria-pressed={view.kind === kind} data-some={n > 0 || undefined} onClick={() => onView({ kind: view.kind === kind ? "all" : kind })}>
+    <button type="button" className={`pv-logbar__chip ${cls}`} aria-pressed={view.kind === kind} data-some={n > 0 || undefined} onClick={() => onView({ kind: view.kind === kind ? "all" : kind })}>
       {label} {n}
     </button>
   );
   return (
-    <div className="rae-logbar" role="toolbar" aria-label="Output filters">
-      <label className="rae-logbar__search">
+    <div className="pv-logbar" role="toolbar" aria-label="Output filters">
+      <label className="pv-logbar__search">
         <IconSearch size={12} />
         <input aria-label="Filter output" placeholder="Filter · tenant:shop-pl · status:5xx · -word" value={view.query} disabled={raw} onChange={(e) => onView({ query: e.target.value })} />
       </label>
       {!raw && (
         <>
-          {chip("errors", "Errors", counts.errors, "rae-logbar__chip--error")}
+          {chip("errors", "Errors", counts.errors, "pv-logbar__chip--error")}
           {chip("warnings", "Warnings", counts.warnings)}
           {chip("requests", "Requests", counts.requests)}
           {counts.browser > 0 && chip("browser", "Browser", counts.browser)}
           {view.hidden.size > 0 && (
-            <button type="button" className="rae-logbar__chip" onClick={() => onView({ hidden: new Set() })} title="Show the lines hidden with Hide lines like this">
+            <button type="button" className="pv-logbar__chip" onClick={() => onView({ hidden: new Set() })} title="Show the lines hidden with Hide lines like this">
               {view.hidden.size} hidden · show
             </button>
           )}
         </>
       )}
-      <span className="rae-logbar__spacer" />
+      <span className="pv-logbar__spacer" />
       {!raw && (
-        <label className="rae-logbar__toggle">
+        <label className="pv-logbar__toggle">
           <input type="checkbox" checked={view.group} onChange={(e) => onView({ group: e.target.checked })} /> Group repeats
         </label>
       )}
-      <label className="rae-logbar__toggle" title="The output exactly as printed">
+      <label className="pv-logbar__toggle" title="The output exactly as printed">
         <input type="checkbox" checked={raw} onChange={(e) => onRaw(e.target.checked)} /> Raw
       </label>
     </div>
@@ -160,7 +160,7 @@ export function StructuredLog({
   return (
     <div
       ref={box}
-      className="rae-log"
+      className="pv-log"
       role="log"
       aria-label={label}
       tabIndex={-1}
@@ -183,12 +183,12 @@ export function StructuredLog({
       }}
     >
       {!log ? (
-        <div className="rae-log__empty">{empty}</div>
+        <div className="pv-log__empty">{empty}</div>
       ) : shown.length === 0 ? (
-        <div className="rae-log__empty">Nothing matches the filter.</div>
+        <div className="pv-log__empty">Nothing matches the filter.</div>
       ) : (
         <>
-          {from > 0 && <div className="rae-log__more">{from} earlier events not shown (Raw shows the whole output)</div>}
+          {from > 0 && <div className="pv-log__more">{from} earlier events not shown (Raw shows the whole output)</div>}
           {shown.slice(from).map((ev, i) => {
             const k = keys[from + i]!;
             return <LogEventRow key={k} e={ev} ekey={k} open={openKeys.has(k)} onToggle={() => toggle(k)} root={root} group={view.group} />;

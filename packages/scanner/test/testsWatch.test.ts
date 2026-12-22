@@ -2,12 +2,12 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestsWatchEvent } from "@rae/schema/tests";
+import type { TestsWatchEvent } from "@pervidere/schema/tests";
 import { followTests, testsWatchStream, watchQuietMs } from "../src/testsWatch.ts";
 import { affectsScan, affectsTests } from "../src/watch.ts";
 
 /* Watch mode's change stream (spec test-watch F1): the filter, the batching, the route's gates and its cleanup. */
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-watch-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-tests-watch-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 describe("affectsTests (AC 1.1, 1.2)", () => {
@@ -21,10 +21,10 @@ describe("affectsTests (AC 1.1, 1.2)", () => {
 });
 
 describe("watchQuietMs (AC 0.2)", () => {
-  test("RAE_TESTS_WATCH_QUIET_MS shortens the batch; nonsense is the default", () => {
+  test("PERVIDERE_TESTS_WATCH_QUIET_MS shortens the batch; nonsense is the default", () => {
     expect(watchQuietMs({})).toBe(400);
-    expect(watchQuietMs({ RAE_TESTS_WATCH_QUIET_MS: "50" })).toBe(50);
-    for (const v of ["0", "-5", "x", "999999"]) expect(watchQuietMs({ RAE_TESTS_WATCH_QUIET_MS: v })).toBe(400);
+    expect(watchQuietMs({ PERVIDERE_TESTS_WATCH_QUIET_MS: "50" })).toBe(50);
+    for (const v of ["0", "-5", "x", "999999"]) expect(watchQuietMs({ PERVIDERE_TESTS_WATCH_QUIET_MS: v })).toBe(400);
   });
 });
 
@@ -78,7 +78,7 @@ describe("testsWatchStream: gates and cleanup (AC 1.5, 1.6)", () => {
       },
       setInterval: (fn) => ((ping = fn), "timer-1"),
       clearInterval: (t) => (cleared = t),
-      env: { RAE_TESTS_WATCH_QUIET_MS: "50" },
+      env: { PERVIDERE_TESTS_WATCH_QUIET_MS: "50" },
     });
     if ("status" in w) throw new Error("gate");
     expect(quiet).toBe(50);

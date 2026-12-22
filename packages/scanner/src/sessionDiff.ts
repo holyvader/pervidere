@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { closeSync, constants as fsc, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import type { Snapshot, SnapshotDiff } from "@rae/schema";
+import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { diffSnapshots } from "./diff.ts";
 import { changedFiles, git, gitPath, repoOf } from "./git.ts";
 
@@ -58,7 +58,7 @@ const AUTHOR = { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "rae@l
  * commit on HEAD (none in a repo without commits). Returns its sha.
  */
 export async function worktreeCommit(repoRoot: string, message: string, opts: { parent?: string } = {}): Promise<string> {
-  const index = join(tmpdir(), `rae-index-${randomUUID()}`);
+  const index = join(tmpdir(), `pv-index-${randomUUID()}`);
   try {
     const own = (await git(repoRoot, ["rev-parse", "--git-path", "index"])).trim();
     const ownPath = isAbsolute(own) ? own : join(repoRoot, own);

@@ -1,5 +1,5 @@
-import { Button, Modal, Spinner, Text, textPx } from "@rae/design-system";
-import type { PortListener } from "@rae/schema";
+import { Button, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
+import type { PortListener } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 
 /*

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { historyEntries, projectInRepo } from "../src/components/menus/historyMenu.tsx";
 import { plainRowMenu } from "../src/components/menus/fileTreeMenu.tsx";
 import { navigateGroup } from "../src/components/menus/elementMenu.tsx";

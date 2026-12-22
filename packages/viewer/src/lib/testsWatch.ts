@@ -1,4 +1,4 @@
-import { isE2eRunner, type TestRunSummary, type TestsInfo, type TestsWatchEvent } from "@rae/schema/tests";
+import { isE2eRunner, type TestRunSummary, type TestsInfo, type TestsWatchEvent } from "@pervidere/schema/tests";
 import type { TestsWatchSetting } from "./settings.ts";
 
 /*

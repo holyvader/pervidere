@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import type { GraphIndex } from "../graph/relations.ts";
 
 /** A file that uses another: its path and the names it uses from it (the file itself: an import of it, a stylesheet…). */

@@ -1,5 +1,5 @@
-import { type MenuEntry, type ThemeColorGroup, type ThemeColors, THEME_COLOR_FIELDS } from "@rae/design-system";
-import { IconCopy } from "@rae/design-system/icons";
+import { type MenuEntry, type ThemeColorGroup, type ThemeColors, THEME_COLOR_FIELDS } from "@pervidere/design-system";
+import { IconCopy } from "@pervidere/design-system/icons";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 
 /**

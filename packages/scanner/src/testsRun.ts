@@ -2,9 +2,9 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
-import type { TestCounts, TestFileResult, TestResult, TestRunEvent, TestRunMode, TestRunSummary, TestRunnerId } from "@rae/schema/tests";
-import { type PathTitle, pathMatches, testId } from "@rae/schema/tests";
+import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
+import type { TestCounts, TestFileResult, TestResult, TestRunEvent, TestRunMode, TestRunSummary, TestRunnerId } from "@pervidere/schema/tests";
+import { type PathTitle, pathMatches, testId } from "@pervidere/schema/tests";
 import { FAKE_RUNNER_SOURCE, type FakePlan } from "./fakeTests.ts";
 import { ANSI, inspectorHooks, inspectorScan, kill, onStopAll, stopAllOnExit, userPath, which } from "./scripts.ts";
 import { parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases, PLAYWRIGHT_REPORTER_SOURCE, type RawCase, type RawFile, VITEST_REPORTER_SOURCE } from "./testsReporters.ts";
@@ -114,7 +114,7 @@ export function nodeScriptArgs(args: readonly string[] = []): { flags: string[];
 export function buildArgv(i: ArgvInput): { exe: "node" | "bun"; args: string[] } {
   if (i.fakeAs) {
     const real = realArgv({ ...i, entry: i.entry ?? "playwright/cli.js" });
-    return { exe: "node", args: [join(i.runDir, "rae-fake-runner.mjs"), `--plan=${join(i.runDir, "plan.json")}`, `--as=${i.fakeAs}`, "--", ...real.args] };
+    return { exe: "node", args: [join(i.runDir, "pv-fake-runner.mjs"), `--plan=${join(i.runDir, "plan.json")}`, `--as=${i.fakeAs}`, "--", ...real.args] };
   }
   return realArgv(i);
 }
@@ -128,7 +128,7 @@ function realArgv(i: ArgvInput): { exe: "node" | "bun"; args: string[] } {
           i.entry!,
           "run",
           "--reporter=default",
-          `--reporter=${join(i.runDir, "rae-vitest-reporter.mjs")}`,
+          `--reporter=${join(i.runDir, "pv-vitest-reporter.mjs")}`,
           "--includeTaskLocation",
           ...(i.config ? [`--config=${i.config}`] : []),
           ...(i.pattern ? [`--testNamePattern=${i.pattern}`] : []),
@@ -190,7 +190,7 @@ function realArgv(i: ArgvInput): { exe: "node" | "bun"; args: string[] } {
         args: [
           i.entry!,
           "test",
-          `--reporter=${join(i.runDir, "rae-playwright-reporter.cjs")}`,
+          `--reporter=${join(i.runDir, "pv-playwright-reporter.cjs")}`,
           ...(i.config ? [`--config=${i.config}`] : []),
           ...(i.projects ?? []).map((p) => `--project=${p}`),
           ...(i.pattern ? [`--grep=${i.pattern}`] : []),
@@ -199,16 +199,16 @@ function realArgv(i: ArgvInput): { exe: "node" | "bun"; args: string[] } {
         ],
       };
     case "fake":
-      return { exe: "node", args: [join(i.runDir, "rae-fake-runner.mjs"), `--plan=${join(i.runDir, "plan.json")}`, ...(i.mode === "coverage" ? [`--coverage-dir=${cov}`] : [])] };
+      return { exe: "node", args: [join(i.runDir, "pv-fake-runner.mjs"), `--plan=${join(i.runDir, "plan.json")}`, ...(i.mode === "coverage" ? [`--coverage-dir=${cov}`] : [])] };
     default:
       throw new Error(`${i.runner} can't be run from here`);
   }
 }
 
-/** The child's env (A17): the scripts' env with every RAE_* of the server removed, then ours. */
+/** The child's env (A17): the scripts' env with every PERVIDERE_* of the server removed, then ours. */
 export function childEnv(base: Record<string, string | undefined>, path: string, extra: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(base)) if (v !== undefined && !k.startsWith("RAE_")) out[k] = v;
+  for (const [k, v] of Object.entries(base)) if (v !== undefined && !k.startsWith("PERVIDERE_")) out[k] = v;
   return { ...out, PATH: path, NO_COLOR: "1", FORCE_COLOR: "0", CI: base.CI ?? "", ...extra };
 }
 
@@ -284,12 +284,12 @@ export function tailer(path: string, onLine: (line: string) => void, cap = 20 * 
   };
 }
 
-/** Removes `rae-tests-*` folders of this user in `dir` older than `maxAgeMs` (crash leftovers, A12). */
+/** Removes `pv-tests-*` folders of this user in `dir` older than `maxAgeMs` (crash leftovers, A12). */
 export function sweepOld(dir = tmpdir(), now = Date.now(), maxAgeMs = 24 * 3600 * 1000): string[] {
   const gone: string[] = [];
   let names: string[] = [];
   try {
-    names = readdirSync(dir).filter((n) => n.startsWith("rae-tests-"));
+    names = readdirSync(dir).filter((n) => n.startsWith("pv-tests-"));
   } catch {
     return gone;
   }
@@ -394,7 +394,7 @@ interface Shared {
   /** Roots whose run is being set up (S1: taken before the first await, so two starts can't both pass the check). */
   starting: Set<string>;
 }
-const shared: Shared = ((globalThis as { __raeTestRuns?: Shared }).__raeTestRuns ??= { runs: new Map(), results: new Map(), fileResults: new Map(), nextId: 0, swept: false, starting: new Set() });
+const shared: Shared = ((globalThis as { __pvTestRuns?: Shared }).__pvTestRuns ??= { runs: new Map(), results: new Map(), fileResults: new Map(), nextId: 0, swept: false, starting: new Set() });
 shared.starting ??= new Set();
 const OUT_LIMIT = 1_000_000;
 const KEEP_FINISHED = 5;
@@ -495,7 +495,7 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
   stopAllOnExit();
   onStopAll(stopAllTestRuns);
   const path = await userPath();
-  const runDir = mkdtempSync(join(tmpdir(), "rae-tests-"));
+  const runDir = mkdtempSync(join(tmpdir(), "pv-tests-"));
   const progress = join(runDir, "progress.ndjson");
   const absFiles = i.files.map((f) => join(i.root, f));
   let exe: string | null;
@@ -505,11 +505,11 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     if (argv.exe === "node") exe = /(?:^|[\\/])node(?:\.exe)?$/.test(process.execPath) ? process.execPath : which("node", path);
     else exe = which("bun", path) ?? (process.versions.bun ? process.execPath : null);
     if (!exe) throw new Error(`${argv.exe} isn't installed (or not on your PATH)`);
-    if (i.pkg.runner === "vitest") writeFileSync(join(runDir, "rae-vitest-reporter.mjs"), VITEST_REPORTER_SOURCE);
-    if (i.pkg.runner === "playwright") writeFileSync(join(runDir, "rae-playwright-reporter.cjs"), PLAYWRIGHT_REPORTER_SOURCE);
+    if (i.pkg.runner === "vitest") writeFileSync(join(runDir, "pv-vitest-reporter.mjs"), VITEST_REPORTER_SOURCE);
+    if (i.pkg.runner === "playwright") writeFileSync(join(runDir, "pv-playwright-reporter.cjs"), PLAYWRIGHT_REPORTER_SOURCE);
     if (i.pkg.runner === "node" && i.mode === "coverage" && !i.pkg.fakeAs) mkdirSync(join(runDir, "coverage"), { recursive: true });
     if (i.pkg.runner === "fake" || i.pkg.fakeAs) {
-      writeFileSync(join(runDir, "rae-fake-runner.mjs"), FAKE_RUNNER_SOURCE);
+      writeFileSync(join(runDir, "pv-fake-runner.mjs"), FAKE_RUNNER_SOURCE);
       writeFileSync(join(runDir, "plan.json"), JSON.stringify({ ...(i.plan ?? { tests: [] }), files: absFiles }));
     }
   } catch (e) {
@@ -519,7 +519,7 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
   // node --test and bun take their inspector flags on the command line (F1, F3); the fake playing them uses Node's
   const debug = i.mode === "debug" && ((i.pkg.runner !== "node" && i.pkg.runner !== "bun") || i.pkg.fakeAs) ? debugEnv(process.env.NODE_OPTIONS) : undefined;
   const pwEnv: Record<string, string> = i.pkg.runner === "playwright" ? { PW_TEST_HTML_REPORT_OPEN: "never" } : {};
-  const env = childEnv(process.env, path, { RAE_TESTS_PROGRESS: progress, ...pwEnv, ...(debug ? { NODE_OPTIONS: debug.value } : {}) });
+  const env = childEnv(process.env, path, { PERVIDERE_TESTS_PROGRESS: progress, ...pwEnv, ...(debug ? { NODE_OPTIONS: debug.value } : {}) });
   const quote = (a: string) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replaceAll("'", `'\\''`)}'`);
   const summary: TestRunSummary = {
     id: `trun-${++shared.nextId}-${Date.now().toString(36)}`,

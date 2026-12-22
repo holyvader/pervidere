@@ -1,4 +1,4 @@
-import type { GitStatusFile, GraphNode, Snapshot } from "@rae/schema";
+import type { GitStatusFile, GraphNode, Snapshot } from "@pervidere/schema";
 import type { StackNode } from "../graph/renderStack.ts";
 import type { ChangedElement, RemovedDeclaration } from "./changedElements.ts";
 

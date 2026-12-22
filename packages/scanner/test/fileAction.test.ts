@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { codeRequest, fileAction } from "../src/codeNav.ts";
 
-const top = mkdtempSync(join(tmpdir(), "rae-fa-"));
+const top = mkdtempSync(join(tmpdir(), "pv-fa-"));
 afterAll(() => rmSync(top, { recursive: true, force: true }));
 const root = join(top, "app");
 const trash = join(top, "Trash");

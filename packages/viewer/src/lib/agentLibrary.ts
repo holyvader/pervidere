@@ -1,4 +1,4 @@
-import type { AgentDef, AgentLibrary, LibraryScope, SkillDef } from "@rae/schema";
+import type { AgentDef, AgentLibrary, LibraryScope, SkillDef } from "@pervidere/schema";
 import { create } from "zustand";
 
 /*

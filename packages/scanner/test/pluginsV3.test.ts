@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PLUGIN_API_VERSION } from "@rae/schema/plugins";
+import { PLUGIN_API_VERSION } from "@pervidere/schema/plugins";
 import { validateManifest } from "../src/plugins.ts";
 
 /* Manifest v3 (Bart 2026-12-21, R1): a view names the container it starts in; v2 plugins keep working. */

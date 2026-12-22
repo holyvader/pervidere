@@ -68,10 +68,10 @@ export function setEditorPrefs(change: Partial<EditorPrefs>) {
 function paint(p: EditorPrefs) {
   if (typeof document === "undefined") return;
   const root = document.documentElement.style;
-  root.setProperty("--rae-code-size", `${p.fontSize}px`);
+  root.setProperty("--pv-code-size", `${p.fontSize}px`);
   const family = p.fontFamily.trim();
-  if (family) root.setProperty("--rae-code-font", `${family.split(",").map((f) => `"${f.trim()}"`).join(", ")}, var(--chakra-fonts-mono)`);
-  else root.removeProperty("--rae-code-font");
+  if (family) root.setProperty("--pv-code-font", `${family.split(",").map((f) => `"${f.trim()}"`).join(", ")}, var(--chakra-fonts-mono)`);
+  else root.removeProperty("--pv-code-font");
 }
 paint(editorPrefs());
 useEditorPrefs.subscribe(paint);

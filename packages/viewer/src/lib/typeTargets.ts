@@ -1,4 +1,4 @@
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 
 /** Type declarations by name, per snapshot: the fallback for names the owner didn't record (inferred types). */
 const byName = new WeakMap<Snapshot, Map<string, string[]>>();

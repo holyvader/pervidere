@@ -1,5 +1,5 @@
-import { Alert, Box, Button, chakra, Flex, HStack, Input, Modal, Spinner, Stack, SwitchField, Text, textPx } from "@rae/design-system";
-import { IconChevronRight, IconFile, IconFolder, IconFolderOpen, IconParentDir } from "@rae/design-system/icons";
+import { Alert, Box, Button, chakra, Flex, HStack, Input, Modal, Spinner, Stack, SwitchField, Text, textPx } from "@pervidere/design-system";
+import { IconChevronRight, IconFile, IconFolder, IconFolderOpen, IconParentDir } from "@pervidere/design-system/icons";
 import { useEffect, useState } from "react";
 import { type FsListing, listDir } from "../lib/api.ts";
 import { projectName, shortPath } from "../lib/paths.ts";

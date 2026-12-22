@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION } from "@rae/schema";
+import { SCHEMA_VERSION } from "@pervidere/schema";
 import { EXTRACT_VERSION } from "./cache.ts";
 import { ADAPTERS_VERSION } from "./frameworks/index.ts";
 

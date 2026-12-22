@@ -3,7 +3,7 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { AGENT_MODES, type AgentEvent, type AgentLimit, type AgentMode, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@rae/schema";
+import { AGENT_MODES, type AgentEvent, type AgentLimit, type AgentMode, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
 import { handoffProblem } from "./agentLoops.ts";
@@ -64,19 +64,19 @@ const isExecutable = (p: string) => {
 
 let found: { claude: string | null; error?: string } | undefined;
 
-/** The `claude` executable: `RAE_CLAUDE_PATH`, else the first on PATH or in the usual install folders. Cached; `refresh` looks again. With RAE_FAKE_AGENT=1: "fake" (tests). */
+/** The `claude` executable: `PERVIDERE_CLAUDE_PATH`, else the first on PATH or in the usual install folders. Cached; `refresh` looks again. With PERVIDERE_FAKE_AGENT=1: "fake" (tests). */
 export function findClaude(refresh = false): { claude: string | null; error?: string } {
   if (fakeAgentOn()) return { claude: "fake" };
   if (found && !refresh) return found;
   const exe = process.platform === "win32" ? "claude.exe" : "claude";
-  const env = process.env.RAE_CLAUDE_PATH;
+  const env = process.env.PERVIDERE_CLAUDE_PATH;
   if (env) {
-    found = isExecutable(env) ? { claude: env } : { claude: null, error: `RAE_CLAUDE_PATH is not an executable file: ${env}` };
+    found = isExecutable(env) ? { claude: env } : { claude: null, error: `PERVIDERE_CLAUDE_PATH is not an executable file: ${env}` };
     return found;
   }
   const dirs = [...(process.env.PATH ?? "").split(delimiter).filter(Boolean), ...CANDIDATE_DIRS()];
   const hit = dirs.map((d) => join(d, exe)).find(isExecutable);
-  found = hit ? { claude: hit } : { claude: null, error: "Claude Code isn't installed (no `claude` on PATH or in ~/.local/bin). Install it from https://claude.com/claude-code, or set RAE_CLAUDE_PATH." };
+  found = hit ? { claude: hit } : { claude: null, error: "Claude Code isn't installed (no `claude` on PATH or in ~/.local/bin). Install it from https://claude.com/claude-code, or set PERVIDERE_CLAUDE_PATH." };
   return found;
 }
 
@@ -768,7 +768,7 @@ export interface AgentRunOptions {
 export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void, opts: AgentRunOptions = {}): Promise<void> {
   const log = opts.onLog ?? (() => {});
   const { claude, error } = findClaude();
-  // the fake agent only with RAE_FAKE_AGENT=1, never because an executable is called "fake" (RAE_CLAUDE_PATH=fake)
+  // the fake agent only with PERVIDERE_FAKE_AGENT=1, never because an executable is called "fake" (PERVIDERE_CLAUDE_PATH=fake)
   const fake = claude === "fake" && fakeAgentOn();
   if (!claude) {
     emit({ type: "error", message: error ?? "Claude Code not found" });
@@ -1009,7 +1009,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     // attachments: saved where Claude may read them (their own folders only), images and PDFs inline too
     let prompt: Parameters<typeof sdkQuery>[0]["prompt"] = req.prompt;
     if (req.attachments?.length) {
-      const saved = saveAttachments(opts.attachmentsDir ?? join(tmpdir(), "rae-agent-attachments"), req.attachments);
+      const saved = saveAttachments(opts.attachmentsDir ?? join(tmpdir(), "pv-agent-attachments"), req.attachments);
       prompt = promptWith(req.prompt, req.attachments, saved);
       options.additionalDirectories = [...(options.additionalDirectories ?? []), ...saved.map((s) => dirname(s.path))];
       log(`agent: ${saved.length} attachment(s), ${saved.filter((s) => s.inline).length} inline`);

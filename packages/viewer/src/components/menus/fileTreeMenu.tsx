@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCode, IconCopy, IconCut, IconDuplicate, IconEdit, IconNewFile, IconNewFolder, IconPaste, IconSearch, IconTerminal, IconTrash } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCode, IconCopy, IconCut, IconDuplicate, IconEdit, IconNewFile, IconNewFolder, IconPaste, IconSearch, IconTerminal, IconTrash } from "@pervidere/design-system/icons";
 import type { TreeNode } from "../../graph/tree.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { openPlainFile, useCodeEditor } from "../../lib/codeEditor.ts";

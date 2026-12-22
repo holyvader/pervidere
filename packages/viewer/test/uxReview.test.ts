@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { getSearchQuery, search, SearchQuery, setSearchQuery } from "@codemirror/search";
 import { EditorState } from "@codemirror/state";
-import type { MenuEntry } from "@rae/design-system";
-import type { Edge } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { Edge } from "@pervidere/schema";
 import { runMenuEntries } from "../src/components/git/runMenu.tsx";
 import { apartFromCopy } from "../src/components/menus/elementMenu.tsx";
 import { serverDownEntries } from "../src/components/menus/serverDownMenu.tsx";

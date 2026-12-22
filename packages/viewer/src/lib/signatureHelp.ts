@@ -35,12 +35,12 @@ export function hintDom(h: Hint): HTMLElement {
   const sigs = h.help.signatures ?? [];
   const sig = sigs[h.shown] ?? sigs[0]!;
   const box = document.createElement("div");
-  box.className = "rae-codev__hover rae-codev__sig";
+  box.className = "pv-codev__hover pv-codev__sig";
   const code = document.createElement("div");
-  code.className = "rae-code rae-codev__hover-code";
+  code.className = "pv-code pv-codev__hover-code";
   if (sigs.length > 1) {
     const n = document.createElement("span");
-    n.className = "rae-codev__sig-count";
+    n.className = "pv-codev__sig-count";
     n.textContent = `${h.shown + 1}/${sigs.length}`;
     n.title = "⌥↑ / ⌥↓: other overloads";
     code.append(n, " ");
@@ -53,7 +53,7 @@ export function hintDom(h: Hint): HTMLElement {
     if (i) code.append(", ");
     if (i === active) {
       const b = document.createElement("b");
-      b.className = "rae-codev__sig-active";
+      b.className = "pv-codev__sig-active";
       b.textContent = p.label;
       code.append(b);
     } else code.append(p.label);
@@ -63,7 +63,7 @@ export function hintDom(h: Hint): HTMLElement {
   const pdoc = sig.params[active]?.docs;
   if (pdoc) {
     const p = document.createElement("p");
-    p.className = "rae-codev__hover-docs";
+    p.className = "pv-codev__hover-docs";
     const b = document.createElement("b");
     b.textContent = sig.params[active]!.label.split(/[?:]/)[0]!.replace(/^\.\.\./, "");
     p.append(b, ` — ${pdoc}`);
@@ -71,7 +71,7 @@ export function hintDom(h: Hint): HTMLElement {
   }
   if (sig.docs) {
     const p = document.createElement("p");
-    p.className = pdoc ? "rae-codev__hover-tag" : "rae-codev__hover-docs";
+    p.className = pdoc ? "pv-codev__hover-tag" : "pv-codev__hover-docs";
     p.textContent = sig.docs.split(/\n\s*\n/)[0]!;
     box.append(p);
   }
@@ -172,8 +172,8 @@ export function signatureHints(file: string, ask: SignatureAsk): Extension {
       { key: "Alt-ArrowDown", run: cycle(1) },
     ])),
     EditorView.baseTheme({
-      ".rae-codev__sig-active": { fontWeight: "700", textDecoration: "underline", textUnderlineOffset: "3px" },
-      ".rae-codev__sig-count": { opacity: "0.7", fontSize: "0.9em" },
+      ".pv-codev__sig-active": { fontWeight: "700", textDecoration: "underline", textUnderlineOffset: "3px" },
+      ".pv-codev__sig-count": { opacity: "0.7", fontSize: "0.9em" },
     }),
   ];
 }

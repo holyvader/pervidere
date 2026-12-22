@@ -21,14 +21,14 @@ const desktop = resolve(import.meta.dir, "..");
 const repo = resolve(desktop, "../..");
 
 // no display on Linux: the same script again under a virtual one
-if (process.platform === "linux" && !process.env.DISPLAY && !process.env.RAE_E2E_XVFB) {
-  const r = spawnSync("xvfb-run", ["-a", "bun", import.meta.path, ...process.argv.slice(2)], { stdio: "inherit", env: { ...process.env, RAE_E2E_XVFB: "1" } });
+if (process.platform === "linux" && !process.env.DISPLAY && !process.env.PERVIDERE_E2E_XVFB) {
+  const r = spawnSync("xvfb-run", ["-a", "bun", import.meta.path, ...process.argv.slice(2)], { stdio: "inherit", env: { ...process.env, PERVIDERE_E2E_XVFB: "1" } });
   process.exit(r.status ?? 1);
 }
 
 const electronBin = createRequire(join(desktop, "package.json"))("electron") as unknown as string;
 const keep = process.env.KEEP === "1";
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-menu-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-menu-e2e-")));
 const children: ChildProcess[] = [];
 const apps: ElectronApplication[] = [];
 let failures = 0;
@@ -83,14 +83,14 @@ if (!vdist) {
 }
 
 // ── the sidecar from source ─────────────────────────────────────────────────────────────────────
-const server = spawn("bun", [join(repo, "packages/server/src/server.ts"), "--port", "0", "--snapshots", snapshots, "--static", vdist], { cwd: repo, env: { ...process.env, RAE_FAKE_AGENT: "1" }, stdio: ["pipe", "pipe", "pipe"] });
+const server = spawn("bun", [join(repo, "packages/server/src/server.ts"), "--port", "0", "--snapshots", snapshots, "--static", vdist], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1" }, stdio: ["pipe", "pipe", "pipe"] });
 children.push(server);
 let serverLog = "";
 const sidecar = await new Promise<string>((ok, no) => {
   const t = setTimeout(() => no(new Error(`the server didn't start:\n${serverLog}`)), 30000);
   server.stdout!.on("data", (d) => {
     serverLog += d;
-    const m = /RAE_SERVER_URL=(\S+)/.exec(serverLog);
+    const m = /PERVIDERE_SERVER_URL=(\S+)/.exec(serverLog);
     if (m) {
       clearTimeout(t);
       ok(m[1]!);
@@ -104,7 +104,7 @@ async function launch(sidecarUrl: string) {
   const app = await _electron.launch({
     executablePath: electronBin,
     args: ["--no-sandbox", `--user-data-dir=${join(tmp, `electron-${apps.length}`)}`, desktop],
-    env: { ...process.env, RAE_SIDECAR_URL: sidecarUrl, ELECTRON_DISABLE_SECURITY_WARNINGS: "1" },
+    env: { ...process.env, PERVIDERE_SIDECAR_URL: sidecarUrl, ELECTRON_DISABLE_SECURITY_WARNINGS: "1" },
     timeout: 30000,
   });
   apps.push(app);
@@ -165,11 +165,11 @@ async function press(app: ElectronApplication, keyCode: string, modifiers: strin
 /** Focus in the Code view's shown editor (the visible one). */
 async function focusEditor(page: Page) {
   await page.evaluate(() => {
-    const all = [...document.querySelectorAll<HTMLElement>(".rae-codev .cm-content")].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0);
+    const all = [...document.querySelectorAll<HTMLElement>(".pv-codev .cm-content")].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0);
     all.at(-1)?.focus();
   });
 }
-const calls = (page: Page) => page.evaluate(() => (window as unknown as { __raeMenu: { calls: () => number } }).__raeMenu.calls());
+const calls = (page: Page) => page.evaluate(() => (window as unknown as { __pvMenu: { calls: () => number } }).__pvMenu.calls());
 const appCommands = (app: ElectronApplication) =>
   app.evaluate(({ Menu }) => {
     const out: { label: string; enabled: boolean }[] = [];
@@ -184,12 +184,12 @@ const appCommands = (app: ElectronApplication) =>
   });
 
 try {
-  // ── F1.11: on the loading page (a refused RAE_SIDECAR_URL) every app command is disabled ────────
+  // ── F1.11: on the loading page (a refused PERVIDERE_SIDECAR_URL) every app command is disabled ────────
   {
     const app = await launch("http://example.com:80");
     const page = await app.firstWindow();
     await page.waitForLoadState("domcontentloaded");
-    check(page.url().startsWith("file:"), "F0.5 a non-loopback RAE_SIDECAR_URL is refused: the window stays on the loading page");
+    check(page.url().startsWith("file:"), "F0.5 a non-loopback PERVIDERE_SIDECAR_URL is refused: the window stays on the loading page");
     await Bun.sleep(800);
     const cmds = await appCommands(app);
     check(cmds.length > 60 && cmds.every((c) => !c.enabled), `F1.11 on the loading page every app command is disabled (${cmds.filter((c) => c.enabled).length} of ${cmds.length} enabled)`);
@@ -211,7 +211,7 @@ try {
     const page = await app.firstWindow();
     await until("the window reaches the sidecar", async () => page.url().startsWith(sidecar), 20000);
     await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
-    await until("the project opens", async () => page.evaluate(() => !!document.querySelector(".rae-codev, .react-flow, .rae-rtree")), 20000);
+    await until("the project opens", async () => page.evaluate(() => !!document.querySelector(".pv-codev, .react-flow, .pv-rtree")), 20000);
     await page.evaluate(() => ((window as unknown as { __e2eAlive: number }).__e2eAlive = 1));
     const refused = await app.evaluate(({ BrowserWindow }) => new Promise<boolean>((done) => {
       const wc = BrowserWindow.getAllWindows()[0]!.webContents;
@@ -226,7 +226,7 @@ try {
     await Bun.sleep(1500);
     check(await page.evaluate(() => (window as unknown as { __e2eAlive?: number }).__e2eAlive === 1), "review #1 a refused navigation leaves the page where it was");
     check((await item(app, ["View", "Panel"]))?.enabled === true, "review #1 after a refused navigation the app's items stay enabled");
-    const open = () => page.evaluate(() => !!document.querySelector('section.rae-bpanel[aria-label="Panel"]'));
+    const open = () => page.evaluate(() => !!document.querySelector('section.pv-bpanel[aria-label="Panel"]'));
     const kept = await open();
     await click(app, ["View", "Panel"]);
     if (await until("View → Panel works after a refused navigation", async () => (await open()) !== kept)) ok("review #1 after a refused navigation View → Panel still works");
@@ -239,17 +239,17 @@ try {
   // ── the app on the sidecar ───────────────────────────────────────────────────────────────────
   const app = await launch(sidecar);
   const page = await app.firstWindow();
-  page.on("pageerror", (e) => fail(`page error: ${e.message}${process.env.RAE_E2E_STACK ? "\n" + e.stack : ""}`));
+  page.on("pageerror", (e) => fail(`page error: ${e.message}${process.env.PERVIDERE_E2E_STACK ? "\n" + e.stack : ""}`));
   await until("the window reaches the sidecar", async () => page.url().startsWith(sidecar), 20000);
   await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
 
   // F0.4: the bar
   const tops = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.map((i) => i.label));
   check(JSON.stringify(tops) === JSON.stringify(["File", "Edit", "View", "Go", "Run", "Git", "Develop", "Window", "Help"]), `F0.4 the bar's menus (Linux, from source): ${tops.join(", ")}`);
-  await page.locator(".rae-codev, .react-flow, .rae-rtree").first().waitFor({ timeout: 20000 }).catch(() => fail("the project should open"));
+  await page.locator(".pv-codev, .react-flow, .pv-rtree").first().waitFor({ timeout: 20000 }).catch(() => fail("the project should open"));
 
   // ── F1.9: View → Panel toggles the bottom panel; the mark follows ──────────────────────────────
-  const panel = page.locator('section.rae-bpanel[aria-label="Panel"]');
+  const panel = page.locator('section.pv-bpanel[aria-label="Panel"]');
   const panelOpen = async () => (await panel.count()) > 0 && (await panel.first().isVisible());
   const wasOpen = await panelOpen();
   await click(app, ["View", "Panel"]);
@@ -262,7 +262,7 @@ try {
   // ── F1.10: after a reload the state comes back and the items still work ─────────────────────
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.reload());
   await until("the state comes back after a reload", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
-  await page.locator(".rae-codev, .react-flow, .rae-rtree").first().waitFor({ timeout: 20000 }).catch(() => fail("the project should open again after the reload"));
+  await page.locator(".pv-codev, .react-flow, .pv-rtree").first().waitFor({ timeout: 20000 }).catch(() => fail("the project should open again after the reload"));
   const before = await panelOpen();
   await click(app, ["View", "Panel"]);
   if (await until("View → Panel works after the reload", async () => (await panelOpen()) !== before)) ok("F1.10 after a reload View → Panel still works");
@@ -305,7 +305,7 @@ try {
   const n0 = await calls(page);
   await page.locator("body").click({ position: { x: 5, y: 300 } }).catch(() => {});
   await press(app, "P", ["control"]);
-  const palette = page.locator(".rae-quickopen");
+  const palette = page.locator(".pv-quickopen");
   if (await until("Ctrl+P opens quick open", async () => (await palette.count()) === 1)) ok("F2.3 Ctrl+P opens quick open once");
   check((await calls(page)) === n0, "F2.3 the key never went through the menu (the dispatcher's counter is unchanged)");
   await page.keyboard.press("Escape");
@@ -343,7 +343,7 @@ try {
   await until("Show Git Log is enabled in the new repository", async () => (await item(app, ["Git", "Show Git Log"]))?.enabled, 10000);
   check(spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: appDir, encoding: "utf8" }).stdout.trim() === appDir, "OF2 the folder is a git repository on disk");
   await click(app, ["Git", "Show Git Log"]);
-  await page.locator('.rae-gitlog__state[data-state="No commits yet"]').waitFor({ timeout: 10000 }).then(() => ok("OF2 Git → Show Git Log opens the panel on the new repository (no commits yet)"), () => fail("the Git panel should show the new repository"));
+  await page.locator('.pv-gitlog__state[data-state="No commits yet"]').waitFor({ timeout: 10000 }).then(() => ok("OF2 Git → Show Git Log opens the panel on the new repository (no commits yet)"), () => fail("the Git panel should show the new repository"));
   // (no commit yet: every file is new, so the first commit can be made — review #3; New Branch… waits for it)
   if (await until("Git → Commit… is enabled for the first commit", async () => (await item(app, ["Git", "Commit…"]))?.enabled, 10000)) ok("review #3 Git → Commit… is enabled in the new repository (the files are new)");
   check((await item(app, ["Git", "New Branch…"]))?.enabled === false, "review #3 Git → New Branch… waits for the first commit (greyed)");
@@ -354,7 +354,7 @@ try {
   await palette.waitFor({ timeout: 5000 }).then(() => ok("F3.3 Go → Go to File… opens quick open"), () => fail("Go to File… should open quick open"));
   await page.keyboard.type("Button");
   await page.keyboard.press("Enter");
-  await page.locator(".rae-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("a file should open in Code"));
+  await page.locator(".pv-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("a file should open in Code"));
   await until("Code is checked in View", async () => (await item(app, ["View", "Code"]))?.checked, 3000);
   // the radio mark follows a pick in both directions (test-report bug 1: back to Code kept the old mark)
   await click(app, ["View", "Call Tree"]);
@@ -362,14 +362,14 @@ try {
   await click(app, ["View", "Code"]);
   if (await until("Code is checked again after View → Code", async () => (await item(app, ["View", "Code"]))?.checked && !(await item(app, ["View", "Call Tree"]))?.checked, 5000))
     ok("bug 1 View → Call Tree → Code moves the radio mark both ways");
-  await page.locator(".rae-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("Code should show the file again"));
+  await page.locator(".pv-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("Code should show the file again"));
   await until("File → Save is enabled in Code", async () => (await item(app, ["File", "Save"]))?.enabled, 5000);
   await focusEditor(page);
   await page.keyboard.press("End");
   await page.keyboard.type(" ");
-  await page.locator(".rae-codev__tab-close[data-dirty]").waitFor({ timeout: 5000 }).catch(() => fail("an edit should mark the tab unsaved"));
+  await page.locator(".pv-codev__tab-close[data-dirty]").waitFor({ timeout: 5000 }).catch(() => fail("an edit should mark the tab unsaved"));
   await click(app, ["File", "Save"]);
-  await page.waitForFunction(() => !document.querySelector(".rae-codev__tab-close[data-dirty]"), null, { timeout: 8000 }).then(() => ok("F3.3 File → Save clears the dirty mark"), () => fail("File → Save should save the file"));
+  await page.waitForFunction(() => !document.querySelector(".pv-codev__tab-close[data-dirty]"), null, { timeout: 8000 }).then(() => ok("F3.3 File → Save clears the dirty mark"), () => fail("File → Save should save the file"));
   await click(app, ["Edit", "Find"]);
   await page.locator(".cm-search").first().waitFor({ timeout: 5000 }).then(() => ok("F3.3 Edit → Find opens the editor's search"), () => fail("Edit → Find should open the search panel"));
   await page.keyboard.press("Escape");
@@ -377,10 +377,10 @@ try {
   await click(app, ["Go", "Go to File…"]);
   await page.keyboard.type("App.tsx");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === "App.tsx", null, { timeout: 8000 }).catch(() => fail("App.tsx should open"));
+  await page.waitForFunction(() => document.querySelector(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent === "App.tsx", null, { timeout: 8000 }).catch(() => fail("App.tsx should open"));
   await until("Go → Back is enabled", async () => (await item(app, ["Go", "Back"]))?.enabled, 3000);
   await click(app, ["Go", "Back"]);
-  await page.waitForFunction(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === "Button.tsx", null, { timeout: 8000 }).then(() => ok("F3.3 Go → Back returns to the previous tab"), () => fail("Go → Back should return to Button.tsx"));
+  await page.waitForFunction(() => document.querySelector(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent === "Button.tsx", null, { timeout: 8000 }).then(() => ok("F3.3 Go → Back returns to the previous tab"), () => fail("Go → Back should return to Button.tsx"));
 
   // ── F2.5: the keymap picked in Settings changes the live shortcut ───────────────────────────
   const declKey = async () => (await item(app, ["Go", "Go to Declaration"]))?.accelerator ?? null;
@@ -413,7 +413,7 @@ try {
   await click(app, ["Run", "Run Script", "wait"]);
   if (await until("the script runs and its item is checked", async () => (await item(app, ["Run", "Run Script", "wait"]))?.checked, 10000)) ok("F4.6 Run → Run Script → wait starts it and its item is checked");
   check(((await item(app, ["Run", "Stop Script"]))?.submenu ?? []).includes("wait"), "F4.6 Stop Script lists the running script");
-  await page.locator(".rae-bpanel").getByText("wait").first().waitFor({ timeout: 5000 }).then(() => ok("F4.6 the Scripts panel shows it"), () => fail("the Scripts panel should show the run"));
+  await page.locator(".pv-bpanel").getByText("wait").first().waitFor({ timeout: 5000 }).then(() => ok("F4.6 the Scripts panel shows it"), () => fail("the Scripts panel should show the run"));
   await click(app, ["Run", "Stop Script", "wait"]);
   if (await until("the script stops", async () => (await item(app, ["Run", "Run Script", "wait"]))?.checked === false, 10000)) ok("F4.6 Run → Stop Script → wait stops it");
 
@@ -432,7 +432,7 @@ try {
 
   // ── F6 / OF1: ⌘W (Ctrl+W here) closes the tab while one is open, then the window ────────────
   // (the project switched back: its Code tabs and editor restored first)
-  await page.locator(".rae-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("the Code view should come back with the project"));
+  await page.locator(".pv-codev .cm-content").first().waitFor({ timeout: 10000 }).catch(() => fail("the Code view should come back with the project"));
   await Bun.sleep(1000);
   await until("Close Tab is enabled with Ctrl+W", async () => (await item(app, ["File", "Close Tab"]))?.accelerator === "Ctrl+W", 10000);
   check((await item(app, ["Window", "Close"]))?.accelerator === "Ctrl+Shift+W" || (await app.evaluate(({ Menu }) => {
@@ -440,7 +440,7 @@ try {
     for (const m of Menu.getApplicationMenu()!.items) for (const i of m.submenu?.items ?? []) if (i.role === "close") acc = i.accelerator;
     return acc;
   })) === "Ctrl+Shift+W", "F6.1 Close Window moves to Ctrl+Shift+W while a tab is open");
-  const tabs = async () => page.locator(".rae-codev .rae-codev__tab-name").count();
+  const tabs = async () => page.locator(".pv-codev .pv-codev__tab-name").count();
   const t0 = await tabs();
   await focusEditor(page);
   await press(app, "W", ["control"]);

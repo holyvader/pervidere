@@ -1,12 +1,12 @@
-import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, Select, Spinner, Switch, TagChip, Text, Textarea, textPx } from "@rae/design-system";
-import { IconBack, IconCopy, IconEdit, IconPlus, IconTrash } from "@rae/design-system/icons";
-import type { AgentDef, LibraryScope, SkillDef } from "@rae/schema";
+import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, Select, Spinner, Switch, TagChip, Text, Textarea, textPx } from "@pervidere/design-system";
+import { IconBack, IconCopy, IconEdit, IconPlus, IconTrash } from "@pervidere/design-system/icons";
+import type { AgentDef, LibraryScope, SkillDef } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
 import { type FormState, formOf, LibraryError, NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { useExplorer } from "../../store.ts";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 

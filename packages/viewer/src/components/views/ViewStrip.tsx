@@ -13,14 +13,14 @@ export function ViewStrip({ children, tools, label, views = true, lead, strip }:
   const panel = usePanel();
   const inPanel = views && !!panel;
   return (
-    <div className="rae-rtree__tabs">
+    <div className="pv-rtree__tabs">
       {views && <PanelLead />}
       {lead}
-      <div className="rae-rtree__tablist" role="tablist" aria-label={label} ref={strip}>
+      <div className="pv-rtree__tablist" role="tablist" aria-label={label} ref={strip}>
         {children}
       </div>
       {(tools || inPanel) && (
-        <div className="rae-rtree__tools">
+        <div className="pv-rtree__tools">
           {tools}
           {inPanel && <PanelEnd />}
         </div>
@@ -32,7 +32,7 @@ export function ViewStrip({ children, tools, label, views = true, lead, strip }:
 /** A view's single tab (the live preview's route). */
 export function ViewTab({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <span role="tab" aria-selected="true" className="rae-rtree__tab">
+    <span role="tab" aria-selected="true" className="pv-rtree__tab">
       {icon}
       {children}
     </span>

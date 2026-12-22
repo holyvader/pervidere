@@ -16,7 +16,7 @@ describe("isBranchName", () => {
 
 describe("upgradeIndex", () => {
   test("old entries learn their view from the snapshot, once (the index is saved)", () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-index-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-index-"));
     try {
       writeFileSync(join(dir, "a.json"), JSON.stringify({ commit: { ref: "origin/main", sha: "abc" } }));
       writeFileSync(join(dir, "b.json"), JSON.stringify({}));

@@ -46,9 +46,9 @@ function tagPath(width: number, height: number): string {
 export const TagOutline = memo(function TagOutline({ width, height }: { width: number; height: number }) {
   const d = tagPath(width, height);
   return (
-    <svg className="rae-card__tag" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
-      <path className="rae-card__tag-ring" d={d} />
-      <path className="rae-card__tag-line" d={d} />
+    <svg className="pv-card__tag" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
+      <path className="pv-card__tag-ring" d={d} />
+      <path className="pv-card__tag-line" d={d} />
     </svg>
   );
 });

@@ -1,4 +1,4 @@
-import type { Framework, FileRole, FrameworkInfo, Snapshot } from "@rae/schema";
+import type { Framework, FileRole, FrameworkInfo, Snapshot } from "@pervidere/schema";
 import { nextAdapter } from "./next/index.ts";
 import { reactAdapter } from "./react/index.ts";
 import { reactRouterAdapter } from "./react-router/index.ts";

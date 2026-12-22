@@ -2,13 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Edge, Snapshot } from "@rae/schema";
+import type { Edge, Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 import { REACT_ROUTER_PROJECTS } from "./reactRouterFixtures.ts";
 
 const dirs: string[] = [];
 async function scanProject(name: string): Promise<Snapshot> {
-  const dir = mkdtempSync(join(tmpdir(), `rae-${name}-`));
+  const dir = mkdtempSync(join(tmpdir(), `pv-${name}-`));
   dirs.push(dir);
   for (const [p, t] of Object.entries(REACT_ROUTER_PROJECTS[name]!)) {
     mkdirSync(dirname(join(dir, p)), { recursive: true });

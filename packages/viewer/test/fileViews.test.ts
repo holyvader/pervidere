@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { appRootFile, fileCan, fileStarts, noViewWhy, pinsToTabs } from "../src/lib/fileViews.ts";
 import { fileNoticeMenuEntries, fileViewMenuEntries } from "../src/lib/fileViewMenus.ts";
 

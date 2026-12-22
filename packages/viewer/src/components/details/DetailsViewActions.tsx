@@ -18,12 +18,12 @@ export function DetailsViewActions({ id }: { id: string }) {
   const viewMode = useExplorer((s) => s.viewMode);
   if (!node || node.kind === "external") return null;
   return (
-    <div className="rae-showin" role="group" aria-label="Show in">
-      <span className="rae-showin__label">Show in</span>
+    <div className="pv-showin" role="group" aria-label="Show in">
+      <span className="pv-showin__label">Show in</span>
       {SHOW_IN.map(({ view, label, title }, i) => (
-        <span key={view} className="rae-showin__item">
-          {i > 0 && <span className="rae-showin__sep">·</span>}
-          <button type="button" className="rae-showin__btn" aria-current={view === viewMode || undefined} disabled={view === "code" && !node.filePath} title={title} onClick={() => openInView(id, view)}>
+        <span key={view} className="pv-showin__item">
+          {i > 0 && <span className="pv-showin__sep">·</span>}
+          <button type="button" className="pv-showin__btn" aria-current={view === viewMode || undefined} disabled={view === "code" && !node.filePath} title={title} onClick={() => openInView(id, view)}>
             {label}
           </button>
         </span>

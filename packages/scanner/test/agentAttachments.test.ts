@@ -8,12 +8,12 @@ import { ATTACH_FILE_MAX, ATTACH_MAX, attachmentFile, attachmentNote, IMAGE_INLI
 let dir: string;
 let store: string;
 beforeAll(() => {
-  dir = realpathSync(mkdtempSync(join(tmpdir(), "rae-attach-")));
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "pv-attach-")));
   store = join(dir, "store");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 afterEach(() => {
-  delete process.env.RAE_FAKE_AGENT;
+  delete process.env.PERVIDERE_FAKE_AGENT;
   findClaude(true);
 });
 
@@ -125,7 +125,7 @@ describe("the prompt", () => {
 
 describe("a turn with attachments (fake agent)", () => {
   test("saved, listed under the prompt, images inline, their folders added", async () => {
-    process.env.RAE_FAKE_AGENT = "1";
+    process.env.PERVIDERE_FAKE_AGENT = "1";
     const events: AgentEvent[] = [];
     const project = join(dir, "project");
     mkdirSync(project, { recursive: true });

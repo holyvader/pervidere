@@ -82,7 +82,7 @@ export async function collectFiles(initial: string[], opts: CollectOptions = {})
   let failure: Error | undefined;
   const spawn = () => {
     // Compiled executables (the desktop app's server) pack the worker elsewhere: the build passes its path.
-    const w = new Worker(process.env.RAE_EXTRACT_WORKER || new URL("./workers/extract.worker.ts", import.meta.url).href);
+    const w = new Worker(process.env.PERVIDERE_EXTRACT_WORKER || new URL("./workers/extract.worker.ts", import.meta.url).href);
     w.onmessage = (ev: MessageEvent<WorkerResponse>) => {
       pending.get(ev.data.id)?.(ev.data);
       pending.delete(ev.data.id);

@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconClear, IconClose, IconDebug, IconPlay, IconRestart, IconStop } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconClear, IconClose, IconDebug, IconPlay, IconRestart, IconStop } from "@pervidere/design-system/icons";
 import { keyHint } from "../../lib/keymap.ts";
 import type { RunView } from "../../lib/scripts.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";

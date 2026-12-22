@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { refreshSnapshot } from "../src/refresh.ts";
 import { scan, writeSnapshot } from "../src/scan.ts";
 import { SCAN_VERSION } from "../src/version.ts";
@@ -11,7 +11,7 @@ let root: string;
 let proj: string;
 let out: string;
 beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), "rae-refresh-"));
+  root = mkdtempSync(join(tmpdir(), "pv-refresh-"));
   proj = join(root, "proj");
   out = join(root, "snapshots");
   mkdirSync(join(proj, "src"), { recursive: true });

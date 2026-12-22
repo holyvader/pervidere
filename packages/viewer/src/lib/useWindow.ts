@@ -55,9 +55,9 @@ export function useWindow(ref: RefObject<HTMLElement | null>, count: number, row
   return { ...visibleRange(pos.scrollTop, pos.viewport, rowH, count, overscan), ...pos };
 }
 
-/** The height of one row at the current text size: `base × --rae-text-scale`, read once per change. */
+/** The height of one row at the current text size: `base × --pv-text-scale`, read once per change. */
 export function rowHeight(base: number): number {
   if (typeof document === "undefined") return base;
-  const s = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--rae-text-scale")) || 1;
+  const s = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pv-text-scale")) || 1;
   return Math.round(base * s * 100) / 100;
 }

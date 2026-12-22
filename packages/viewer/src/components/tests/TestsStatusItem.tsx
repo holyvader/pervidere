@@ -1,4 +1,4 @@
-import { IconWatch } from "@rae/design-system/icons";
+import { IconWatch } from "@pervidere/design-system/icons";
 import "./tests.css";
 import { showTests, useTests } from "../../lib/tests.ts";
 import { watchLine } from "../../lib/testsWatch.ts";
@@ -21,7 +21,7 @@ export function TestsStatusItem() {
   const wText = w === "error" ? "Watch disconnected" : watch.paused === "debug" ? "Watch paused (debug)" : watch.paused === "loop" ? "Watch paused" : "Watching";
   const aria = [w ? watchLine(watch) : "", !run ? "" : busy ? `Tests running, ${done} of ${run.files.length} files` : `Tests: ${label}`].filter(Boolean).join(". ");
   return (
-    <button type="button" className="rae-status__tests" aria-label={aria} title="Show Tests" data-st={run?.status} data-menu="" onClick={() => showTests()} onContextMenu={(e) => openMenu(e, statusItemMenu, "Tests")}>
+    <button type="button" className="pv-status__tests" aria-label={aria} title="Show Tests" data-st={run?.status} data-menu="" onClick={() => showTests()} onContextMenu={(e) => openMenu(e, statusItemMenu, "Tests")}>
       {w && (
         <span data-watch={w}>
           <IconWatch size={12} aria-hidden /> {wText}

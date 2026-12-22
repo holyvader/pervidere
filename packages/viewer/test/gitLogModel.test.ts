@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GitCommit } from "@rae/schema";
+import type { GitCommit } from "@pervidere/schema";
 import {
   anchoredScroll,
   baseWords,

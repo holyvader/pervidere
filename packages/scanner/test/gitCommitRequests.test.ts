@@ -7,17 +7,17 @@ import { ghState, glabState, hostProjectPath } from "../src/hostCli.ts";
 import { makeGitFixture } from "./gitFixture.ts";
 
 /* The requests that brought a commit in (spec F9.4, F9.5, F9.6, F9.8; review A11). */
-const tmp = mkdtempSync(join(tmpdir(), "rae-commitreq-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-commitreq-"));
 const fx = makeGitFixture(join(tmp, "fx"), { bulk: false });
 const gl = makeGitFixture(join(tmp, "gl"), { provider: "gitlab", bulk: false });
 const none = makeGitFixture(join(tmp, "none"), { provider: "none", bulk: false });
 const logFile = join(tmp, "calls.log");
-const saved = { on: process.env.RAE_FAKE_HOST, file: process.env.RAE_FAKE_HOST_FILE };
+const saved = { on: process.env.PERVIDERE_FAKE_HOST, file: process.env.PERVIDERE_FAKE_HOST_FILE };
 afterAll(() => {
-  process.env.RAE_FAKE_HOST = saved.on;
-  process.env.RAE_FAKE_HOST_FILE = saved.file;
-  if (saved.on === undefined) delete process.env.RAE_FAKE_HOST;
-  if (saved.file === undefined) delete process.env.RAE_FAKE_HOST_FILE;
+  process.env.PERVIDERE_FAKE_HOST = saved.on;
+  process.env.PERVIDERE_FAKE_HOST_FILE = saved.file;
+  if (saved.on === undefined) delete process.env.PERVIDERE_FAKE_HOST;
+  if (saved.file === undefined) delete process.env.PERVIDERE_FAKE_HOST_FILE;
   refreshTools();
   rmSync(tmp, { recursive: true, force: true });
 });
@@ -27,8 +27,8 @@ function world(file: string, patch: Record<string, unknown>) {
   const w = JSON.parse(readFileSync(file, "utf8"));
   writeFileSync(file, JSON.stringify({ ...w, log: logFile, ...patch }));
   writeFileSync(logFile, "");
-  process.env.RAE_FAKE_HOST = "1";
-  process.env.RAE_FAKE_HOST_FILE = file;
+  process.env.PERVIDERE_FAKE_HOST = "1";
+  process.env.PERVIDERE_FAKE_HOST_FILE = file;
   refreshTools();
 }
 const apiCalls = () =>

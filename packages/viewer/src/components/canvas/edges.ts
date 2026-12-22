@@ -1,5 +1,5 @@
-import type { Edge as GraphEdge } from "@rae/schema";
-import { tokenVar } from "@rae/design-system";
+import type { Edge as GraphEdge } from "@pervidere/schema";
+import { tokenVar } from "@pervidere/design-system";
 import { MarkerType } from "@xyflow/react";
 import { useMemo } from "react";
 import { bundleRelations, type Collapse } from "../../graph/collapse.ts";
@@ -20,35 +20,35 @@ import type { Related } from "./nodes.ts";
 function edgeLook(e: GraphEdge): { className: string; color: string } {
   switch (e.kind) {
     case "imports":
-      if (e.importType === "type-only") return { className: "rae-edge rae-edge--imports-type", color: tokenVar("relation.importsMuted") };
+      if (e.importType === "type-only") return { className: "pv-edge pv-edge--imports-type", color: tokenVar("relation.importsMuted") };
       if (e.importType === "lazy" || e.importType === "dynamic" || e.importType === "next-dynamic")
-        return { className: "rae-edge rae-edge--imports-lazy", color: tokenVar("relation.imports") };
-      return { className: "rae-edge rae-edge--imports", color: tokenVar("relation.imports") };
+        return { className: "pv-edge pv-edge--imports-lazy", color: tokenVar("relation.imports") };
+      return { className: "pv-edge pv-edge--imports", color: tokenVar("relation.imports") };
     case "renders":
-      return { className: "rae-edge rae-edge--renders", color: tokenVar("relation.renders") };
+      return { className: "pv-edge pv-edge--renders", color: tokenVar("relation.renders") };
     case "usesHook":
-      return { className: "rae-edge rae-edge--usesHook", color: tokenVar("relation.usesHook") };
+      return { className: "pv-edge pv-edge--usesHook", color: tokenVar("relation.usesHook") };
     case "invokes":
-      return { className: "rae-edge rae-edge--invokes", color: tokenVar("relation.invokes") };
+      return { className: "pv-edge pv-edge--invokes", color: tokenVar("relation.invokes") };
     case "invokesAction":
-      return { className: "rae-edge rae-edge--invokesAction", color: tokenVar("relation.invokesAction") };
+      return { className: "pv-edge pv-edge--invokesAction", color: tokenVar("relation.invokesAction") };
     case "declares":
-      return { className: "rae-edge rae-edge--declares", color: tokenVar("relation.declares") };
+      return { className: "pv-edge pv-edge--declares", color: tokenVar("relation.declares") };
     case "usesType":
-      return { className: "rae-edge rae-edge--usesType", color: tokenVar("relation.usesType") };
+      return { className: "pv-edge pv-edge--usesType", color: tokenVar("relation.usesType") };
     case "routeFile":
     case "routeChild":
-      return { className: "rae-edge rae-edge--routeFile", color: tokenVar("relation.routeFile") };
+      return { className: "pv-edge pv-edge--routeFile", color: tokenVar("relation.routeFile") };
     case "navigates":
-      return { className: "rae-edge rae-edge--navigates", color: tokenVar("relation.navigates") };
+      return { className: "pv-edge pv-edge--navigates", color: tokenVar("relation.navigates") };
     case "fetches":
-      return { className: "rae-edge rae-edge--fetches", color: tokenVar("relation.fetches") };
+      return { className: "pv-edge pv-edge--fetches", color: tokenVar("relation.fetches") };
     case "revalidates":
-      return { className: "rae-edge rae-edge--revalidates", color: tokenVar("relation.revalidates") };
+      return { className: "pv-edge pv-edge--revalidates", color: tokenVar("relation.revalidates") };
     case "runsBefore":
-      return { className: "rae-edge rae-edge--runsBefore", color: tokenVar("relation.runsBefore") };
+      return { className: "pv-edge pv-edge--runsBefore", color: tokenVar("relation.runsBefore") };
     case "invalidates":
-      return { className: "rae-edge rae-edge--invalidates", color: tokenVar("relation.invalidates") };
+      return { className: "pv-edge pv-edge--invalidates", color: tokenVar("relation.invalidates") };
   }
 }
 
@@ -104,7 +104,7 @@ export function useCanvasEdges({ graph, placed, showDiff, collapse, related, lod
           source,
           target,
           type: "condition",
-          className: change ? `${look.className} rae-edge--${change}` : look.className,
+          className: change ? `${look.className} pv-edge--${change}` : look.className,
           data: { edge: e, change, ...laneOf.get(id) },
           zIndex: EDGE_Z,
           markerEnd: { type: MarkerType.ArrowClosed, color: change ? tokenVar(`diff.${change}.solid`) : look.color, width: 12, height: 12 },
@@ -120,13 +120,13 @@ export function useCanvasEdges({ graph, placed, showDiff, collapse, related, lod
     return [
       ...kept,
       ...bundles.map(({ source, target, members }) => {
-        const look = members.every((m) => m.className === members[0].className) ? members[0].className : "rae-edge rae-edge--imports";
+        const look = members.every((m) => m.className === members[0].className) ? members[0].className : "pv-edge pv-edge--imports";
         return {
           id: `bundle:${source}>${target}`,
           source,
           target,
           type: "condition" as const,
-          className: `${look} rae-edge--bundle`,
+          className: `${look} pv-edge--bundle`,
           data: { edge: members[0].data!.edge, bundle: members.map((m) => m.id) },
           zIndex: EDGE_Z,
         };
@@ -139,14 +139,14 @@ export function useCanvasEdges({ graph, placed, showDiff, collapse, related, lod
   const mapOnly = lod === "far" && collapse.frames.size > 0;
   const edges = useMemo<ConditionFlowEdge[]>(() => {
     const isRelated = (e: ConditionFlowEdge) => related.edges.has(e.id) || !!e.data?.bundle?.some((id) => related.edges.has(id));
-    const mark = (e: ConditionFlowEdge) => ({ ...e, className: `${e.className} rae-edge--related`, zIndex: EDGE_Z + 1, data: { ...e.data!, related: true } });
+    const mark = (e: ConditionFlowEdge) => ({ ...e, className: `${e.className} pv-edge--related`, zIndex: EDGE_Z + 1, data: { ...e.data!, related: true } });
     if (mapOnly) return shownEdges.filter(isRelated).map(mark);
     return related.edges.size ? shownEdges.map((e) => (isRelated(e) ? mark(e) : e)) : shownEdges;
   }, [shownEdges, related, mapOnly]);
 
   // relations to or from what a Claude edit just added fade in with it
   return useMemo(
-    () => (appearing.size ? edges.map((e) => (appearing.has(e.source) || appearing.has(e.target) ? { ...e, className: `${e.className ?? ""} rae-appear` } : e)) : edges),
+    () => (appearing.size ? edges.map((e) => (appearing.has(e.source) || appearing.has(e.target) ? { ...e, className: `${e.className ?? ""} pv-appear` } : e)) : edges),
     [edges, appearing],
   );
 }

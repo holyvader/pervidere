@@ -1,4 +1,4 @@
-import { ActionIconButton, HStack } from "@rae/design-system";
+import { ActionIconButton, HStack } from "@pervidere/design-system";
 import { useStore } from "@xyflow/react";
 import { useCallback } from "react";
 import { nodeActions } from "../nodes/nodeActionList.tsx";

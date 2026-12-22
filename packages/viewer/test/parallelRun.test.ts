@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentConversationRecord, LoopEdge, LoopGraph, LoopNode } from "@rae/schema";
+import type { AgentConversationRecord, LoopEdge, LoopGraph, LoopNode } from "@pervidere/schema";
 import { fromRecord, keptHistory, keptLanes, type Lane, LANE_BUDGET, LANE_ITEMS_KEPT, LANE_TEXT_KEPT, PAST_LANE_BUDGET, sendLane, threadHooks, toRecord, turnRunning, useAgent } from "../src/lib/agent.ts";
 import { BUSY, groupClosing, laneActivity, lanePool, laneStatus, outsideText, runGraph, useLoop } from "../src/lib/agentLoop.ts";
 import { threadState } from "../src/lib/threads.ts";

@@ -1,4 +1,4 @@
-import type { GitBlame, GitBlameCommit, GitBlameOrigin } from "@rae/schema";
+import type { GitBlame, GitBlameCommit, GitBlameOrigin } from "@pervidere/schema";
 import { fetchGitCommit, gitGet } from "./api.ts";
 import { openGitLog, useGitLog } from "./gitLog.ts";
 import { isComparison } from "./diff.ts";
@@ -175,4 +175,4 @@ if (typeof window !== "undefined") {
 }
 
 /** Tests and the e2e. */
-if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as { __raeBlame?: typeof useBlame }).__raeBlame = useBlame;
+if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as { __pvBlame?: typeof useBlame }).__pvBlame = useBlame;

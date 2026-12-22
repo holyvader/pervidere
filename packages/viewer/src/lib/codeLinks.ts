@@ -1,4 +1,4 @@
-import type { GraphNode, NodeId, Snapshot } from "@rae/schema";
+import type { GraphNode, NodeId, Snapshot } from "@pervidere/schema";
 import type { GraphIndex } from "../graph/relations.ts";
 import { isWholeFile } from "./nodeDiff.ts";
 

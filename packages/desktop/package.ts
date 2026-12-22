@@ -22,7 +22,7 @@ const out = join(here, "out");
 const stage = join(out, "stage");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
-cpSync(join(binaries, `rae-server-${triple}`), join(stage, "rae-server"));
+cpSync(join(binaries, `pervidere-server-${triple}`), join(stage, "pervidere-server"));
 cpSync(join(binaries, "tsgo"), join(stage, "tsgo"), { recursive: true });
 cpSync(join(binaries, "builtin-plugins"), join(stage, "builtin-plugins"), { recursive: true });
 cpSync(join(here, "loading"), join(stage, "loading"), { recursive: true });
@@ -45,13 +45,13 @@ const [appDir] = await packager({
   prune: false,
   // only main.cjs, menu.cjs (the menu bar) and package.json go into the app
   ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/menu\.d\.cts$/, /^\/package\.ts$/, /^\/icon\.svg$/],
-  extraResource: [join(stage, "rae-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading")],
+  extraResource: [join(stage, "pervidere-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading")],
 });
 const app = join(appDir!, `${name}.app`);
 
 // ad hoc signature: the nested executables first, then the bundle (Apple Silicon won't run unsigned code)
 const resources = join(app, "Contents/Resources");
-for (const bin of [join(resources, "rae-server"), join(resources, "tsgo/tsc")]) execFileSync("codesign", ["--force", "--sign", "-", bin], { stdio: "inherit" });
+for (const bin of [join(resources, "pervidere-server"), join(resources, "tsgo/tsc")]) execFileSync("codesign", ["--force", "--sign", "-", bin], { stdio: "inherit" });
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
 
 // the .dmg (appdmg): its window drawn like the app draws a diagram (dmg/background.html, rendered

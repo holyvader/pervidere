@@ -1,6 +1,6 @@
 import { type Extension, Facet, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin, WidgetType } from "@codemirror/view";
-import { isTestFile, type TestFile, type TestNode, type TestResult } from "@rae/schema/tests";
+import { isTestFile, type TestFile, type TestNode, type TestResult } from "@pervidere/schema/tests";
 import { openMenu } from "../components/menus/menuHost.ts";
 import { failureMenu, gutterMenu } from "../components/tests/testsMenu.tsx";
 import { canDebugPackage, canRunPackage, runNodes, showTests, useTests } from "./tests.ts";
@@ -38,7 +38,7 @@ class TestMarker extends GutterMarker {
   }
   toDOM() {
     const el = document.createElement("div");
-    el.className = "cm-raeTest";
+    el.className = "cm-pvTest";
     el.dataset.line = String(this.m.line);
     el.dataset.st = this.m.status;
     el.dataset.kind = this.m.node.kind;
@@ -58,15 +58,15 @@ class FailureWidget extends WidgetType {
   toDOM() {
     const e = this.f.result.errors?.[0];
     const el = document.createElement("div");
-    el.className = "cm-raeTestFail";
+    el.className = "cm-pvTestFail";
     el.setAttribute("role", "note");
     el.setAttribute("aria-label", "Test failed here");
     const msg = document.createElement("div");
-    msg.className = "cm-raeTestFail__msg";
+    msg.className = "cm-pvTestFail__msg";
     msg.textContent = `✗ ${e?.message ?? "Failed"}`;
     el.append(msg);
     const row = document.createElement("div");
-    row.className = "cm-raeTestFail__row";
+    row.className = "cm-pvTestFail__row";
     const short = (v?: string) => (v ?? "").replace(/\s+/g, " ").slice(0, 80);
     if (e?.expected !== undefined || e?.actual !== undefined) {
       const ex = document.createElement("span");
@@ -76,7 +76,7 @@ class FailureWidget extends WidgetType {
     const link = (label: string, act: string, run: () => void, disabled = false) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "cm-raeTestFail__link";
+      b.className = "cm-pvTestFail__link";
       b.dataset.act = act;
       b.textContent = label;
       b.disabled = disabled;
@@ -198,7 +198,7 @@ export function testGutter(file: string): Extension {
     field,
     sync,
     gutter({
-      class: "cm-raeTestGutter",
+      class: "cm-pvTestGutter",
       markers: (view) => view.state.field(field).gutter,
       domEventHandlers: {
         mousedown: (view, line, event) => {
@@ -222,19 +222,19 @@ export function testGutter(file: string): Extension {
 }
 
 const testTheme = EditorView.baseTheme({
-  ".cm-raeTestGutter .cm-gutterElement": { width: "16px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "10px", lineHeight: "1" },
-  ".cm-raeTest": { borderRadius: "3px", padding: "1px", transition: "background var(--rae-dur-hover, 100ms)" },
-  ".cm-raeTest:hover": { background: "var(--chakra-colors-bg-muted)" },
-  ".cm-raeTest[data-st=passed]": { color: "var(--chakra-colors-tests-passed-fg)" },
+  ".cm-pvTestGutter .cm-gutterElement": { width: "16px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "10px", lineHeight: "1" },
+  ".cm-pvTest": { borderRadius: "3px", padding: "1px", transition: "background var(--pv-dur-hover, 100ms)" },
+  ".cm-pvTest:hover": { background: "var(--chakra-colors-bg-muted)" },
+  ".cm-pvTest[data-st=passed]": { color: "var(--chakra-colors-tests-passed-fg)" },
   // not run: a hollow ▷ with no status colour (design §2.4, impl review N8)
-  ".cm-raeTest[data-st=notrun]": { color: "var(--chakra-colors-fg-subtle)" },
-  ".cm-raeTest[data-st=failed], .cm-raeTest[data-st=error]": { color: "var(--chakra-colors-tests-failed-fg)", fontWeight: "700" },
-  ".cm-raeTest[data-st=skipped], .cm-raeTest[data-st=todo]": { color: "var(--chakra-colors-tests-skipped-fg)" },
-  ".cm-raeTest[data-kind=suite]": { letterSpacing: "-3px", paddingRight: "4px" },
-  ".cm-raeTest[data-st=running]": { width: "9px", height: "9px", border: "1.5px solid var(--chakra-colors-tests-running-fg)", borderTopColor: "transparent", borderRadius: "50%", animation: "rae-tests-spin 0.8s linear infinite", padding: "0" },
-  ".cm-raeTestFail": { maxWidth: "640px", margin: "2px 0 4px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-tests-failed-solid)", background: "var(--chakra-colors-tests-failed-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "12px" },
-  ".cm-raeTestFail__msg": { fontFamily: "var(--chakra-fonts-mono)", whiteSpace: "pre-wrap" },
-  ".cm-raeTestFail__row": { display: "flex", gap: "10px", alignItems: "center", color: "var(--chakra-colors-fg-muted)", marginTop: "2px" },
-  ".cm-raeTestFail__link": { all: "unset", cursor: "pointer", color: "var(--chakra-colors-fg)", textDecoration: "underline" },
-  ".cm-raeTestFail__link:disabled": { opacity: "0.5", cursor: "default" },
+  ".cm-pvTest[data-st=notrun]": { color: "var(--chakra-colors-fg-subtle)" },
+  ".cm-pvTest[data-st=failed], .cm-pvTest[data-st=error]": { color: "var(--chakra-colors-tests-failed-fg)", fontWeight: "700" },
+  ".cm-pvTest[data-st=skipped], .cm-pvTest[data-st=todo]": { color: "var(--chakra-colors-tests-skipped-fg)" },
+  ".cm-pvTest[data-kind=suite]": { letterSpacing: "-3px", paddingRight: "4px" },
+  ".cm-pvTest[data-st=running]": { width: "9px", height: "9px", border: "1.5px solid var(--chakra-colors-tests-running-fg)", borderTopColor: "transparent", borderRadius: "50%", animation: "pv-tests-spin 0.8s linear infinite", padding: "0" },
+  ".cm-pvTestFail": { maxWidth: "640px", margin: "2px 0 4px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-tests-failed-solid)", background: "var(--chakra-colors-tests-failed-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "12px" },
+  ".cm-pvTestFail__msg": { fontFamily: "var(--chakra-fonts-mono)", whiteSpace: "pre-wrap" },
+  ".cm-pvTestFail__row": { display: "flex", gap: "10px", alignItems: "center", color: "var(--chakra-colors-fg-muted)", marginTop: "2px" },
+  ".cm-pvTestFail__link": { all: "unset", cursor: "pointer", color: "var(--chakra-colors-fg)", textDecoration: "underline" },
+  ".cm-pvTestFail__link:disabled": { opacity: "0.5", cursor: "default" },
 });

@@ -4,7 +4,7 @@
  * packages/fixtures/next-app in a temp folder with `app/demo.graphql` (imported by a page, so it's
  * an asset in the snapshot) and `app/notes.gql` (imported by nothing, A16), the fixture plugins
  * copied to `<tmp>/plugins` with __ORIGIN__ / __PROBE__ filled in, a scan, and a dev server on PORT
- * (default 5198) with RAE_PLUGINS_DIR pointing there — stopped at the end (its process group).
+ * (default 5198) with PERVIDERE_PLUGINS_DIR pointing there — stopped at the end (its process group).
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/plugins.ts [outDir]
  * Fails on any console error except the CSP reports the hostile plugin causes on purpose (A19).
  * KEEP=1 leaves the server and the folder for a look afterwards.
@@ -24,7 +24,7 @@ const keep = process.env.KEEP === "1";
 const PROBE = `p${Math.random().toString(36).slice(2, 10)}`;
 
 // ── Setup (F0) ───────────────────────────────────────────────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-plugins-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-plugins-e2e-")));
 const proj = join(tmp, "next-app");
 cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 writeFileSync(join(proj, "app/demo.graphql"), `# note\nquery Viewer($id: ID!) {\n  user(id: $id) { name }\n}\n"text"\n`);
@@ -50,7 +50,7 @@ execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merg
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, RAE_SNAPSHOTS: snapshots, RAE_PLUGINS_DIR: pluginsDir },
+  env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_PLUGINS_DIR: pluginsDir },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -144,10 +144,10 @@ await page.addInitScript(() => {
   }
 });
 
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 async function open(p: Page = page) {
   await p.goto(url);
-  await p.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 30000 });
+  await p.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
   for (let t = 0, seen = false; t < 60; t++) {
     const phase = await store<string | undefined>("s.scan?.phase");
     if (phase) seen = true;
@@ -162,7 +162,7 @@ const until = async (fn: () => Promise<unknown>, ms = 8000) => {
   }
   return false;
 };
-const frames = () => page.locator("iframe[data-rae-plugin]").count();
+const frames = () => page.locator("iframe[data-pv-plugin]").count();
 const dialog = () => page.getByRole("dialog", { name: "Settings" });
 const row = (name: string) => dialog().getByRole("listitem", { name });
 const toggle = (name: string) => row(name).getByRole("switch", { name: `Turn ${name} on` }).or(row(name).getByRole("checkbox", { name: `Turn ${name} on` }));
@@ -174,10 +174,10 @@ async function palette(text: string) {
   await page.keyboard.press("Escape");
   await page.locator("body").click({ position: { x: 5, y: 400 } }).catch(() => {});
   await page.keyboard.press("Control+Shift+P");
-  const input = page.locator(".rae-codev__palette-input");
+  const input = page.locator(".pv-codev__palette-input");
   await input.waitFor({ timeout: 5000 });
   await input.fill(`>${text}`);
-  return page.locator(".rae-codev__palette-item");
+  return page.locator(".pv-codev__palette-item");
 }
 async function settings(section: string) {
   if (!(await dialog().isVisible().catch(() => false))) {
@@ -257,10 +257,10 @@ check(await until(async () => (await page.getByRole("treeitem").filter({ hasText
 const qo = async (q: string) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+P");
-  const input = page.locator(".rae-codev__palette-input");
+  const input = page.locator(".pv-codev__palette-input");
   await input.waitFor({ timeout: 5000 });
   await input.fill(q);
-  return page.locator(".rae-codev__palette-item");
+  return page.locator(".pv-codev__palette-item");
 };
 let items = await qo("demo.graphql");
 check((await items.filter({ hasText: "demo.graphql" }).count()) === 1, "F5.1 demo.graphql is in quick open");
@@ -269,21 +269,21 @@ const notes = items.filter({ hasText: "notes.gql" });
 check(await until(async () => (await notes.count()) === 1 && (await notes.innerText()).includes("not imported")), "A16 notes.gql (not imported) is in quick open, marked");
 await page.keyboard.press("Escape");
 void fileTree;
-await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+await page.evaluate(() => (window as any).__pv.getState().setViewMode("code"));
 // B2: a not-imported file open in a tab is listed once by an empty quick open (no duplicate key)
-await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/notes.gql", line: 1 }));
-await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("aria-label")) === "Code of app/notes.gql");
+await page.evaluate(() => (window as any).__pvCode.openCode({ file: "app/notes.gql", line: 1 }));
+await until(async () => (await page.locator(".pv-codev__code").first().getAttribute("aria-label")) === "Code of app/notes.gql");
 items = await qo("");
 const notesRows = items.filter({ hasText: "notes.gql" });
 check(await until(async () => (await notesRows.count()) === 1 && (await notesRows.innerText()).includes("not imported")), "B2 an open not-imported file is listed once in quick open, still marked");
 await page.keyboard.press("Escape");
-await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/demo.graphql", line: 1 }));
-const ground = page.locator(".rae-codev__code").first();
-check(await until(async () => (await ground.getAttribute("data-rae-lang")) === "graphql"), "F5.1 the editor's ground has data-rae-lang=graphql");
+await page.evaluate(() => (window as any).__pvCode.openCode({ file: "app/demo.graphql", line: 1 }));
+const ground = page.locator(".pv-codev__code").first();
+check(await until(async () => (await ground.getAttribute("data-pv-lang")) === "graphql"), "F5.1 the editor's ground has data-pv-lang=graphql");
 await until(async () => (await page.locator(".cm-line").first().innerText()).includes("# note"));
 const colours = () =>
   page.evaluate(() => {
-    const g = document.querySelector(".rae-codev__code")!;
+    const g = document.querySelector(".pv-codev__code")!;
     const probe = (v: string) => {
       const el = document.createElement("span");
       el.style.color = v;
@@ -298,18 +298,18 @@ const colours = () =>
       query: col("query"),
       comment: col("# note"),
       string: col('"text"'),
-      keyword: probe("var(--rae-ed-keyword, var(--chakra-colors-syntax-keyword))"),
-      commentC: probe("var(--rae-ed-comment, var(--chakra-colors-syntax-comment))"),
-      stringC: probe("var(--rae-ed-string, var(--rae-ed-literal, var(--chakra-colors-syntax-literal)))"),
+      keyword: probe("var(--pv-ed-keyword, var(--chakra-colors-syntax-keyword))"),
+      commentC: probe("var(--pv-ed-comment, var(--chakra-colors-syntax-comment))"),
+      stringC: probe("var(--pv-ed-string, var(--pv-ed-literal, var(--chakra-colors-syntax-literal)))"),
     };
   });
 let c = await colours();
 check(c.query === c.keyword && c.comment === c.commentC && c.string === c.stringC, `F5.2 keyword / comment / string colours (${JSON.stringify(c)})`);
 await shot("graphql");
 // F5.3: ⌘/ comments a line with "# "; "{" closes
-const editorDoc = () => page.evaluate(() => (window as any).__raeEditor.state.doc.toString() as string);
+const editorDoc = () => page.evaluate(() => (window as any).__pvEditor.state.doc.toString() as string);
 const put = (a: number) => page.evaluate((a) => {
-  const v = (window as any).__raeEditor;
+  const v = (window as any).__pvEditor;
   v.dispatch({ selection: { anchor: a } });
   v.focus();
 }, a);
@@ -330,11 +330,11 @@ const option = page.locator(".cm-tooltip-autocomplete li").filter({ hasText: "qu
 check(await until(() => option.first().isVisible(), 4000), "F6.1 que + ⌃Space offers the query snippet");
 check((await option.first().innerText()).includes("A named query"), "D8 with its description");
 await page.keyboard.press("Enter");
-const selected = () => page.evaluate(() => { const s = (window as any).__raeEditor.state; const r = s.selection.main; return s.sliceDoc(r.from, r.to) as string; });
+const selected = () => page.evaluate(() => { const s = (window as any).__pvEditor.state; const r = s.selection.main; return s.sliceDoc(r.from, r.to) as string; });
 check((await selected()) === "Name", "F6.1 accepted: the first placeholder is selected");
 await page.keyboard.press("Tab");
 check((await selected()) === "field", "F6.1 Tab moves to the next");
-await page.evaluate((text) => { const v = (window as any).__raeEditor; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } }); }, before);
+await page.evaluate((text) => { const v = (window as any).__pvEditor; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } }); }, before);
 // F5.4: off with the tab open → no token colours; on → back
 await settings("Plugins");
 await toggle("GraphQL Language").click({ force: true });
@@ -360,18 +360,18 @@ check(cancelled.frames === 0 && !cancelled.checked && !cancelled.dialog, `F2.3 C
 await toggle("Word Count").click({ force: true });
 await allow.getByRole("button", { name: "Allow and turn on" }).click();
 check(await until(async () => (await row("Word Count").innerText()).includes("Running")), "F2.3 Allow: Running");
-check((await page.locator('iframe[data-rae-plugin="word-count"]').count()) === 1, "F2.3 one iframe[data-rae-plugin=word-count]");
+check((await page.locator('iframe[data-pv-plugin="word-count"]').count()) === 1, "F2.3 one iframe[data-pv-plugin=word-count]");
 // D3 / B1: the chips are tinted, the permission chips amber (not the contribution chips' grey)
 const chip = (text: string | RegExp) => row("Word Count").getByText(text, { exact: true }).first().evaluate((el) => ({ fg: getComputedStyle(el).color, bg: getComputedStyle(el).backgroundColor }));
 const [permChip, addChip] = [await chip("Reads the editor"), await chip(/^\d+ commands?$/)];
 check(permChip.bg !== "rgba(0, 0, 0, 0)" && addChip.bg !== "rgba(0, 0, 0, 0)" && permChip.fg !== addChip.fg && permChip.bg !== addChip.bg, `D3 tinted chips, permission chips unlike the others (${JSON.stringify({ permChip, addChip })})`);
-const attrs = await page.locator('iframe[data-rae-plugin="word-count"]').evaluate((f) => ({ sandbox: f.getAttribute("sandbox"), allow: f.getAttribute("allow"), src: f.getAttribute("src"), hidden: (f as HTMLIFrameElement).hidden }));
+const attrs = await page.locator('iframe[data-pv-plugin="word-count"]').evaluate((f) => ({ sandbox: f.getAttribute("sandbox"), allow: f.getAttribute("allow"), src: f.getAttribute("src"), hidden: (f as HTMLIFrameElement).hidden }));
 check(attrs.sandbox === "allow-scripts" && attrs.allow === null && attrs.src === null && attrs.hidden, "A4 the iframe: sandbox=allow-scripts, hidden, no allow, no src");
 await closeSettings();
 
 // F8: palette, status bar, editor menu (app/page.tsx open)
-await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/page.tsx", line: 1 }));
-await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("aria-label")) === "Code of app/page.tsx");
+await page.evaluate(() => (window as any).__pvCode.openCode({ file: "app/page.tsx", line: 1 }));
+await until(async () => (await page.locator(".pv-codev__code").first().getAttribute("aria-label")) === "Code of app/page.tsx");
 await page.waitForTimeout(500);
 const pageText = await editorDoc();
 const words = (pageText.match(/\S+/g) ?? []).length;
@@ -387,7 +387,7 @@ await page.keyboard.type("hello ");
 check(await until(async () => (await status.innerText()) === `${words + 1} words`, 2000), "F8.2 typing a word updates it within the budget");
 // F8.3: select hello, right-click → Uppercase Selection → HELLO; ⌘Z → hello; unsaved, the disk unchanged
 await page.evaluate(() => {
-  const v = (window as any).__raeEditor;
+  const v = (window as any).__pvEditor;
   v.dispatch({ selection: { anchor: 0, head: 5 } });
   v.focus();
 });
@@ -399,31 +399,31 @@ check(await until(() => menuItem.isVisible()), "F8.3 the editor menu has Upperca
 check((await menuItem.innerText()).includes("Word Count"), "D11 with the plugin's name as its hint");
 await menuItem.click();
 check(await until(async () => (await editorDoc()).startsWith("HELLO ")), "F8.3 the selection is uppercased");
-await page.evaluate(() => (window as any).__raeEditor.focus());
+await page.evaluate(() => (window as any).__pvEditor.focus());
 await page.keyboard.press("Control+z");
 check(await until(async () => (await editorDoc()).startsWith("hello ")), "F8.3 ⌘Z restores it");
 check((await store<number>("Object.keys(s.snapshot ? {} : {}).length")) === 0 && !readFileSync(join(proj, "app/page.tsx"), "utf8").startsWith("hello"), "F8.3 nothing was written to disk");
-check(await page.evaluate(() => Object.keys((window as any).__raeCodeStore.getState().dirty).length > 0), "F8.3 the tab is unsaved");
+check(await page.evaluate(() => Object.keys((window as any).__pvCodeStore.getState().dirty).length > 0), "F8.3 the tab is unsaved");
 // put the text back as it was
 await page.evaluate(() => {
-  const v = (window as any).__raeEditor;
+  const v = (window as any).__pvEditor;
   v.dispatch({ changes: { from: 0, to: 6, insert: "" } });
 });
 
 // F8.4: a read-only tab: the entry runs, nothing changes, the app says why
-await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/big.json", line: 1 }));
-await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("aria-label")) === "Code of app/big.json");
-await until(() => page.evaluate(() => (window as any).__raeEditor.state.doc.length > 1000), 15000);
-const bigHead = () => page.evaluate(() => (window as any).__raeEditor.state.sliceDoc(0, 30) as string);
+await page.evaluate(() => (window as any).__pvCode.openCode({ file: "app/big.json", line: 1 }));
+await until(async () => (await page.locator(".pv-codev__code").first().getAttribute("aria-label")) === "Code of app/big.json");
+await until(() => page.evaluate(() => (window as any).__pvEditor.state.doc.length > 1000), 15000);
+const bigHead = () => page.evaluate(() => (window as any).__pvEditor.state.sliceDoc(0, 30) as string);
 const headBefore = await bigHead();
-await page.evaluate(() => (window as any).__raeEditor.dispatch({ selection: { anchor: 2, head: 7 } }));
+await page.evaluate(() => (window as any).__pvEditor.dispatch({ selection: { anchor: 2, head: 7 } }));
 const bigLine = (await page.locator(".cm-line").first().boundingBox())!;
 await page.mouse.click(bigLine.x + 10, bigLine.y + bigLine.height / 2, { button: "right" });
 await page.getByRole("menuitem", { name: /Uppercase Selection/ }).click();
 check(await until(async () => (await notice()).includes("app/big.json is read-only, so Word Count can't change it.")), `F8.4 read only: the app says so (${JSON.stringify(await notice())})`);
 check((await bigHead()) === headBefore && headBefore.startsWith('{"hello"'), "F8.4 nothing changed");
-await page.evaluate(() => (window as any).__raeCode.openCode({ file: "app/page.tsx", line: 1 }));
-await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("aria-label")) === "Code of app/page.tsx");
+await page.evaluate(() => (window as any).__pvCode.openCode({ file: "app/page.tsx", line: 1 }));
+await until(async () => (await page.locator(".pv-codev__code").first().getAttribute("aria-label")) === "Code of app/page.tsx");
 
 // F7: the hostile plugin
 await settings("Plugins");
@@ -439,14 +439,14 @@ await until(async () => {
   if (n) probe = JSON.parse(n.slice("Hostile Probe: probe ".length));
   return !!probe;
 }, 20000);
-check(probe, `F7.1 the hostile plugin's probe notice shows (${await page.evaluate(() => JSON.stringify((window as any).__raePlugins.getState().runtime))}, ${JSON.stringify(await notice())})`);
+check(probe, `F7.1 the hostile plugin's probe notice shows (${await page.evaluate(() => JSON.stringify((window as any).__pvPlugins.getState().runtime))}, ${JSON.stringify(await notice())})`);
 if (probe) {
   check(["f", "nc", "xhr", "ws", "is", "im", "db"].every((k) => probe![k] === "no"), `F7.1 fetch, XHR, WebSocket, importScripts, import(), IndexedDB all fail (${JSON.stringify(probe)})`);
   check(probe.text === "denied" && probe.method === "unknown" && probe.cmd === "invalid" && probe.write === "denied", "F7.1 getText denied, unknown method unknown, undeclared command invalid, write denied");
 }
 check(!responses.some((r) => r.includes(PROBE)), `F7.2 / A19 no request with the probe's token reached a server (${requests.filter((r) => r.includes(PROBE)).length} tried, blocked)`);
 const hostileFrame = page.frames().find((f) => f.parentFrame() === page.mainFrame() && f.name() === "" && f.url() !== page.url() && f !== page.mainFrame());
-const frameUrls = await page.locator('iframe[data-rae-plugin="hostile"]').count();
+const frameUrls = await page.locator('iframe[data-pv-plugin="hostile"]').count();
 check(frameUrls === 1 && hostileFrame && page.frames().filter((f) => f !== page.mainFrame()).every((f) => f.url() === "about:srcdoc"), "A6 the plugin frames are still about:srcdoc");
 await settings("Plugins");
 const hostileRow = await row("Hostile Probe").innerText();
@@ -456,7 +456,7 @@ check(/Running[\s\S]*message[s]? dropped|Failed/.test(hostileRow), `F7.3 the 1 M
 appendFileSync(join(pluginsDir, "word-count/main.js"), "\n");
 await dialog().getByRole("button", { name: "Reload" }).click();
 check(await until(async () => (await row("Word Count").innerText()).includes("Changed since you allowed it")), "F2.4 changed on disk: Changed since you allowed it");
-check((await page.locator('iframe[data-rae-plugin="word-count"]').count()) === 0, "F2.4 its iframe is gone");
+check((await page.locator('iframe[data-pv-plugin="word-count"]').count()) === 0, "F2.4 its iframe is gone");
 await closeSettings();
 const noCmd = await palette("Word Count");
 check((await noCmd.filter({ hasText: "Word Count:" }).count()) === 0, "F2.4 its commands are not in the palette");
@@ -472,7 +472,7 @@ check(await until(async () => (await row("Word Count").innerText()).includes("Ru
 // F2.5: the master switch
 await dialog().getByText("Turn all plugins off").click();
 check(await until(async () => (await frames()) === 0 && !(await theme())?.startsWith("plugin-")), "F2.5 all off: no iframe, no plugin theme");
-check(await until(async () => (await page.locator(".rae-codev__code").first().getAttribute("data-rae-lang")) !== "graphql"), "F2.5 all off: no plugin language");
+check(await until(async () => (await page.locator(".pv-codev__code").first().getAttribute("data-pv-lang")) !== "graphql"), "F2.5 all off: no plugin language");
 // S5 / D4: under the master switch a row keeps its switch (checked, disabled) and its own state
 const wcAllOff = { text: await row("Word Count").innerText(), checked: await toggle("Word Count").isChecked(), disabled: await toggle("Word Count").isDisabled() };
 check(wcAllOff.text.includes("On · all off") && !wcAllOff.text.includes("Starting") && wcAllOff.checked && wcAllOff.disabled, `D4 all off: Word Count reads On · all off, its switch on but disabled (${JSON.stringify({ ...wcAllOff, text: wcAllOff.text.replace(/\n/g, " | ") })})`);
@@ -482,10 +482,10 @@ check(await until(async () => (await frames()) === 2 && (await theme()) === "plu
 // F7.4 / F8.5: Word Count off → no iframe, palette entry, menu entry or status item
 await until(async () => (await row("Word Count").innerText()).includes("Running"));
 await toggle("Word Count").click({ force: true });
-check(await until(async () => (await page.locator('iframe[data-rae-plugin="word-count"]').count()) === 0), "F7.4 turned off: its iframe is gone");
+check(await until(async () => (await page.locator('iframe[data-pv-plugin="word-count"]').count()) === 0), "F7.4 turned off: its iframe is gone");
 await toggle("Word Count").click({ force: true });
 await page.getByRole("dialog", { name: "Allow Word Count" }).getByRole("button", { name: "Allow and turn on" }).click().catch(() => {});
-check(await until(async () => (await page.locator('iframe[data-rae-plugin="word-count"]').count()) === 1), "F7.4 on again: exactly one iframe");
+check(await until(async () => (await page.locator('iframe[data-pv-plugin="word-count"]').count()) === 1), "F7.4 on again: exactly one iframe");
 await toggle("Word Count").click({ force: true });
 await closeSettings();
 const gone = await palette("Word Count");
@@ -538,19 +538,19 @@ await page.evaluate(() => localStorage.setItem("rae.pluginsStarting", String(Dat
 await open();
 check(await until(async () => (await notice()).includes("Plugins with code were paused because the app closed while starting them.")), "D6 paused: the app says so on load");
 await page.waitForTimeout(1500);
-check((await page.locator('iframe[data-rae-plugin="hostile"]').count()) === 0, "D6 paused: no code plugin runs");
+check((await page.locator('iframe[data-pv-plugin="hostile"]').count()) === 0, "D6 paused: no code plugin runs");
 // D9: the app's pause notice carries "Open plugins", which opens Settings › Plugins
 await page.getByRole("button", { name: "Open plugins" }).click();
 check(await until(() => dialog().getByRole("list", { name: "Installed plugins" }).isVisible()), "D9 the notice's Open plugins opens Settings › Plugins");
 const startNow = dialog().getByRole("button", { name: "Start them now" });
 check(await until(() => startNow.isVisible()), "D6 the Plugins page has the paused banner with Start them now");
 await startNow.click();
-check(await until(async () => (await page.locator('iframe[data-rae-plugin="hostile"]').count()) === 1 && !(await startNow.isVisible())), "D6 Start them now: the code plugins run, the banner goes");
+check(await until(async () => (await page.locator('iframe[data-pv-plugin="hostile"]').count()) === 1 && !(await startNow.isVisible())), "D6 Start them now: the code plugins run, the banner goes");
 await closeSettings();
 // S3: reloading right after the code plugins started (within 10 s) isn't a crash: nothing is paused
 await open();
 await page.waitForTimeout(1500);
-check(!(await notice()).some((n) => n.includes("paused")) && (await until(async () => (await page.locator('iframe[data-rae-plugin="hostile"]').count()) === 1)), `S3 a reload within 10 s of starting: not paused, the code plugins run (${JSON.stringify(await notice())})`);
+check(!(await notice()).some((n) => n.includes("paused")) && (await until(async () => (await page.locator('iframe[data-pv-plugin="hostile"]').count()) === 1)), `S3 a reload within 10 s of starting: not paused, the code plugins run (${JSON.stringify(await notice())})`);
 await shot("end");
 
 // a fresh plugins folder again (every fixture gone): Linear and Jira are still listed, built in, without Remove

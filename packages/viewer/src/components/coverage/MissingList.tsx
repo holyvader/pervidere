@@ -1,4 +1,4 @@
-import { type FileCoverage, missingIn, missingOf } from "@rae/schema/coverage";
+import { type FileCoverage, missingIn, missingOf } from "@pervidere/schema/coverage";
 import { type KeyboardEvent, useMemo, useState } from "react";
 import { openMenu } from "../menus/menuHost.ts";
 import { CovGlyph } from "./CovGlyph.tsx";
@@ -26,13 +26,13 @@ export function MissingList({ file, fc, text, range, go, inline }: { file: strin
   const bun = m.branches === null;
   if (!items.length)
     return (
-      <div className="rae-covmiss" role="list" aria-label={`What's missing in ${file.split("/").pop()}`}>
-        <div className="rae-covmiss__empty">Everything {range ? "here" : "in this file"} ran.{bun ? " bun doesn't report branches." : ""}</div>
+      <div className="pv-covmiss" role="list" aria-label={`What's missing in ${file.split("/").pop()}`}>
+        <div className="pv-covmiss__empty">Everything {range ? "here" : "in this file"} ran.{bun ? " bun doesn't report branches." : ""}</div>
       </div>
     );
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(".rae-covmiss__item")];
+    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(".pv-covmiss__item")];
     const i = all.indexOf(document.activeElement as HTMLButtonElement);
     const next = all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length];
     next?.focus();
@@ -40,20 +40,20 @@ export function MissingList({ file, fc, text, range, go, inline }: { file: strin
   };
   const pick = (it: MissingItem) => (inline ? setSnippet(snippet === it.key ? undefined : it.key) : go(it.line, it.col));
   return (
-    <div className="rae-covmiss" onKeyDown={onKey} aria-label={`What's missing in ${file.split("/").pop()}`}>
+    <div className="pv-covmiss" onKeyDown={onKey} aria-label={`What's missing in ${file.split("/").pop()}`}>
       {(["lines", "branches", "functions"] as const).map((g) => {
         const list = items.filter((x) => x.group === g);
         if (g === "branches" && bun)
           return (
-            <div key={g} className="rae-covmiss__group">
-              <div className="rae-covmiss__head">Branches</div>
-              <div className="rae-covmiss__empty">bun doesn't report branches</div>
+            <div key={g} className="pv-covmiss__group">
+              <div className="pv-covmiss__head">Branches</div>
+              <div className="pv-covmiss__empty">bun doesn't report branches</div>
             </div>
           );
         if (!list.length) return null;
         return (
-          <div key={g} className="rae-covmiss__group" role="list" aria-label={HEAD[g]}>
-            <div className="rae-covmiss__head">
+          <div key={g} className="pv-covmiss__group" role="list" aria-label={HEAD[g]}>
+            <div className="pv-covmiss__head">
               {HEAD[g]} · {g === "lines" ? m.lines.length : list.length}
             </div>
             {list.map((it) => (
@@ -61,7 +61,7 @@ export function MissingList({ file, fc, text, range, go, inline }: { file: strin
                 <button
                   type="button"
                   role="listitem"
-                  className="rae-covmiss__item"
+                  className="pv-covmiss__item"
                   data-menu=""
                   data-line={it.line}
                   onClick={() => pick(it)}
@@ -71,7 +71,7 @@ export function MissingList({ file, fc, text, range, go, inline }: { file: strin
                   {g === "lines" ? `line ${it.text}` : it.text}
                 </button>
                 {inline && snippet === it.key && (
-                  <div className="rae-covmiss__snippet" role="note">
+                  <div className="pv-covmiss__snippet" role="note">
                     {lines
                       ? lines.slice(Math.max(0, it.line - 3), it.line + 2).map((l, i) => {
                           const n = Math.max(1, it.line - 2) + i;
@@ -82,7 +82,7 @@ export function MissingList({ file, fc, text, range, go, inline }: { file: strin
                           );
                         })
                       : `line ${it.line}`}
-                    <button type="button" className="rae-covdetails__link" onClick={() => go(it.line, it.col)}>
+                    <button type="button" className="pv-covdetails__link" onClick={() => go(it.line, it.col)}>
                       Open at line
                     </button>
                   </div>

@@ -2,7 +2,7 @@
  * The Git panel's test repository (spec F0.1): a deterministic history with merges, an octopus, tags,
  * a remote-only branch, a gone upstream, a clock-skewed commit, a second root, odd subjects, a rename,
  * a binary file, a deletion and a commit touching 2,100 files, plus an offline "origin" whose URL reads
- * as GitHub / GitLab (`url.<bare>.insteadOf`), and the fake host's world file (RAE_FAKE_HOST=1).
+ * as GitHub / GitLab (`url.<bare>.insteadOf`), and the fake host's world file (PERVIDERE_FAKE_HOST=1).
  *
  * Every commit is written with plumbing (`hash-object`, a temporary index, `commit-tree`) under fixed
  * names, emails and dates and with no user or system config, so the same call gives the same shas on
@@ -88,7 +88,7 @@ export interface GitFixture {
   url: string;
   provider: Provider;
   shas: Record<string, string>;
-  /** The fake host's world (RAE_FAKE_HOST_FILE). */
+  /** The fake host's world (PERVIDERE_FAKE_HOST_FILE). */
   worldFile: string;
   world: FakeWorld;
 }
@@ -154,7 +154,7 @@ export function makeGitFixture(dir: string, opts: GitFixtureOptions = {}): GitFi
   g(["config", "user.email", PEOPLE.alice.email]);
   g(["config", "commit.gpgsign", "false"]);
 
-  const scratch = mkdtempSync(join(tmpdir(), "rae-fixture-"));
+  const scratch = mkdtempSync(join(tmpdir(), "pv-fixture-"));
   const blobCache = new Map<string, string>();
   const blob = (content: string | Buffer): string => {
     const key = typeof content === "string" ? `s:${content}` : `b:${content.toString("base64")}`;

@@ -1,4 +1,4 @@
-import { type AppTheme, allThemes, type SelectOption, useAppThemes } from "@rae/design-system";
+import { type AppTheme, allThemes, type SelectOption, useAppThemes } from "@pervidere/design-system";
 import { type EditorLanguage, type EditorThemeChoice, FOLLOW_APP, SAME_AS_DEFAULT } from "./editorThemes.ts";
 
 /* The Editor colours settings' select options (components/settings). */

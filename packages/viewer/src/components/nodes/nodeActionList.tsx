@@ -13,7 +13,7 @@ import {
   IconRenderTree,
   IconRouteChain,
   IconUnwrap,
-} from "@rae/design-system/icons";
+} from "@pervidere/design-system/icons";
 import type { ReactNode } from "react";
 import { downKinds, INVOKES } from "../../graph/relations.ts";
 import { useExplorer } from "../../store.ts";

@@ -1,6 +1,6 @@
-import type { Edge, EdgeKind, Snapshot } from "@rae/schema";
+import type { Edge, EdgeKind, Snapshot } from "@pervidere/schema";
 import { lensSubmenu } from "./coverage/coverageMenus.tsx";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import type { ReactNode } from "react";
 import {
   IconArrowDown,
@@ -30,7 +30,7 @@ import {
   IconLayout,
   IconRelations,
   IconUnwrap,
-} from "@rae/design-system/icons";
+} from "@pervidere/design-system/icons";
 import { FOLDER_PREFIX, isFolder, routeChain, routeOf } from "../graph/drawn.ts";
 import { folderContents, folderExpansion, folderPath, foldersAbove, parentFolders } from "../graph/folder.ts";
 import { isFiltered } from "../graph/packages.ts";

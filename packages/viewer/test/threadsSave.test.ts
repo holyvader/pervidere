@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import type { Snapshot, ThreadRecord } from "@rae/schema";
+import type { Snapshot, ThreadRecord } from "@pervidere/schema";
 import { followRefresh, useAgent } from "../src/lib/agent.ts";
 import { runLoop } from "../src/lib/agentLoop.ts";
 import { claudeWorking } from "../src/lib/watch.ts";

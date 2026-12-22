@@ -1,6 +1,6 @@
 /**
  * Headless end-to-end test of side by side (F16) and Changed lines (F17) against the fake runner
- * (RAE_FAKE_TESTS=1, run A of Appendix C). Self-contained: a copy of packages/fixtures/tests-app in a
+ * (PERVIDERE_FAKE_TESTS=1, run A of Appendix C). Self-contained: a copy of packages/fixtures/tests-app in a
  * temp folder whose git history holds OLDER versions of checkout.ts, fees.ts and Badge.tsx (spec F17's
  * AC setup), the real files written over them, scanned, its own dev server on PORT (default 5351),
  * stopped at the end (its process group).
@@ -21,7 +21,7 @@ const keep = process.env.KEEP === "1";
 const t0 = Date.now();
 
 // ── Setup: the older versions committed, the real files over them ────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-covsplit-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-covsplit-e2e-")));
 const proj = join(tmp, "tests-app");
 cpSync(join(repo, "packages/fixtures/tests-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
@@ -38,7 +38,7 @@ for (const [f, t] of Object.entries(real)) writeFileSync(join(SRC, f), t);
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_TESTS: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_TESTS: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 server.stdout!.on("data", (d) => (serverLog += d));
 server.stderr!.on("data", (d) => (serverLog += d));
@@ -74,8 +74,8 @@ const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) 
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
 
-const ev = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", "C", `return ${r}`)((window as any).__raeTests, (window as any).__rae, (window as any).__raeCoverage), read) as Promise<R>;
-const waitFor = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", "C", `return ${c}`)((window as any).__raeTests, (window as any).__rae, (window as any).__raeCoverage), cond, { timeout, polling: 100 });
+const ev = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", "C", `return ${r}`)((window as any).__pvTests, (window as any).__pv, (window as any).__pvCoverage), read) as Promise<R>;
+const waitFor = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", "C", `return ${c}`)((window as any).__pvTests, (window as any).__pv, (window as any).__pvCoverage), cond, { timeout, polling: 100 });
 let endedRun = "";
 const waitRunEnd = async () => {
   await waitFor(`T.store.getState().run && T.store.getState().run.id !== ${JSON.stringify(endedRun)} && T.store.getState().run.status !== "running"`, 25000);
@@ -130,7 +130,7 @@ const gutterAt = (gutter: string, line: number) =>
     [gutter, line] as const,
   );
 const clickStrip = async (line: number) => {
-  const at = await gutterAt(".cm-raeCovGutter", line);
+  const at = await gutterAt(".cm-pvCovGutter", line);
   if (at) await page.mouse.click(at.x, at.y);
   await page.waitForTimeout(400);
   return !!at;
@@ -144,11 +144,11 @@ const lineStates = () =>
       return Number(num?.innerText);
     };
     const out: Record<string, number[]> = {};
-    for (const m of document.querySelectorAll<HTMLElement>(".cm-raeCovGutter .cm-raeCov[data-state]")) {
+    for (const m of document.querySelectorAll<HTMLElement>(".cm-pvCovGutter .cm-pvCov[data-state]")) {
       const l = lineOf(m);
       if (l) (out[m.dataset.state!] ??= []).push(l);
     }
-    out.risk = [...document.querySelectorAll<HTMLElement>(".cm-raeRiskGutter .cm-gutterElement > *")].map(lineOf).filter(Boolean);
+    out.risk = [...document.querySelectorAll<HTMLElement>(".cm-pvRiskGutter .cm-gutterElement > *")].map(lineOf).filter(Boolean);
     for (const k of Object.keys(out)) out[k]!.sort((a, b) => a - b);
     return out;
   });
@@ -158,11 +158,11 @@ const covBar = page.getByRole("region", { name: "Coverage" });
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeTests && (window as any).__raeCoverage, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvTests && (window as any).__pvCoverage, null, { timeout: 30000 });
   await waitFor("T.store.getState().info?.packages.length > 0");
   // (the right panels are kept between runs: start with them closed, the editor at full width)
   await page.evaluate(() => {
-    const e = (window as any).__rae.getState();
+    const e = (window as any).__pv.getState();
     e.setPanel("diagram", false);
     e.setPanel("preview", false);
   });
@@ -173,34 +173,34 @@ try {
   await page.locator("[data-act=run-coverage]").click();
   await waitRunEnd();
   await waitFor('C.getState().summaries["packages/shop"]?.snapshot.scope.key === "all"');
-  await page.evaluate(() => (window as any).__rae.getState().leavePluginSpace());
+  await page.evaluate(() => (window as any).__pv.getState().leavePluginSpace());
 
   // ── F16 AC 1: Side by side › Render tree from the Code view (A34: the file stays) ───────────────
-  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await page.evaluate(() => (window as any).__pv.getState().setViewMode("code"));
   await openFromTree(`${P}/Badge.tsx`);
   if ((await ev<string>("C.getState().mode")) === "off") await status.click();
   await waitFor('C.getState().mode === "all"');
-  await page.locator(".cm-raeCov").first().waitFor({ timeout: 8000 });
+  await page.locator(".cm-pvCov").first().waitFor({ timeout: 8000 });
   await page.locator(".cm-content .cm-line").nth(5).click();
   await covBar.locator("[data-act=cov-split]").click();
   const splitL = await labelsOr(false);
   check(JSON.stringify(splitL) === JSON.stringify(["Render tree", "Call tree", "Diagram", "Close the split"]), `Side by side ▾: ${splitL.join(" · ")}`);
   await pickMenu("Render tree");
   // (per-file views: the editor split, the Render tree in the focused group, Code in the other)
-  await waitFor('E.getState().viewMode === "tree" && !!window.__raeCodeStore.getState().other');
-  await page.locator(".rae-rtree__list [role=treeitem][data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
-  check((await page.locator(".rae-rtree__list [role=treeitem][data-cov]").count()) > 0 && (await page.locator(".cm-raeCov").count()) > 0, "AC 1: the Render tree with marks, Code beside with marks");
+  await waitFor('E.getState().viewMode === "tree" && !!window.__pvCodeStore.getState().other');
+  await page.locator(".pv-rtree__list [role=treeitem][data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  check((await page.locator(".pv-rtree__list [role=treeitem][data-cov]").count()) > 0 && (await page.locator(".cm-pvCov").count()) > 0, "AC 1: the Render tree with marks, Code beside with marks");
   check((await ev<string>("Object.values(E.getState().groupViews).sort().join()")) === "code,tree", "AC 1: one group in the Render tree, the other in Code");
-  check((await page.evaluate(() => document.querySelector(".cm-editor")?.closest(".rae-codev__group-pane")?.textContent?.includes("Row") ?? true)) && (await ev<string>("E.getState().selectedId ?? E.getState().inspectedId"))?.endsWith("Badge.tsx#Badge"), "A34: entering from Code kept Badge.tsx (Badge shown in the tree)");
+  check((await page.evaluate(() => document.querySelector(".cm-editor")?.closest(".pv-codev__group-pane")?.textContent?.includes("Row") ?? true)) && (await ev<string>("E.getState().selectedId ?? E.getState().inspectedId"))?.endsWith("Badge.tsx#Badge"), "A34: entering from Code kept Badge.tsx (Badge shown in the tree)");
   await shot("01-split-tree");
 
   // ── AC 2: a never-rendered row → its JSX site in Code, flashed ──────────────────────────────────
-  const rowRow = page.locator(".rae-rtree__list [role=treeitem]", { hasText: /^<Row/ }).first();
+  const rowRow = page.locator(".pv-rtree__list [role=treeitem]", { hasText: /^<Row/ }).first();
   await rowRow.waitFor({ timeout: 5000 });
   await rowRow.click();
-  await page.locator(".cm-raeCovSite").first().waitFor({ timeout: 4000 }).catch(() => {});
+  await page.locator(".cm-pvCovSite").first().waitFor({ timeout: 4000 }).catch(() => {});
   const site = await page.evaluate(() => {
-    const s = document.querySelector<HTMLElement>(".cm-raeCovSite");
+    const s = document.querySelector<HTMLElement>(".cm-pvCovSite");
     return s ? { text: s.textContent, state: s.dataset.state } : null;
   });
   check((await caretLine()) === 13, `AC 2: Code at Badge.tsx line 13 (${await caretLine()})`);
@@ -211,14 +211,14 @@ try {
   // lens off: today's pick (the declaration, line 1)
   await status.click();
   await waitFor('C.getState().mode === "off"');
-  await page.locator(".rae-rtree__list [role=treeitem]", { hasText: /^<Badge/ }).first().click();
+  await page.locator(".pv-rtree__list [role=treeitem]", { hasText: /^<Badge/ }).first().click();
   await page.waitForTimeout(300);
-  await page.locator(".rae-rtree__list [role=treeitem]", { hasText: /^<Row/ }).first().click();
+  await page.locator(".pv-rtree__list [role=treeitem]", { hasText: /^<Row/ }).first().click();
   await page.waitForTimeout(500);
   check((await caretLine()) === 1, `AC 2: lens off, the Row row opens its declaration (line ${await caretLine()})`);
   await status.click();
   await waitFor('C.getState().mode === "all"');
-  await page.locator(".cm-raeCov").first().waitFor({ timeout: 8000 });
+  await page.locator(".cm-pvCov").first().waitFor({ timeout: 8000 });
 
   // ── AC 3: strip at line 13 → the Row row marked, selection and Code unchanged; line 9 → Badge ───
   const selBefore = await ev<string>("E.getState().selectedId");
@@ -256,7 +256,7 @@ try {
   check((await follow.getAttribute("aria-pressed")) === "true", "Follow on again");
 
   // ── AC 7: a line whose element isn't in the tree → the chip; a click moves the tree ─────────────
-  await page.evaluate((f) => (window as any).__raeCode.openCode({ file: f, line: 2 }), `${P}/fees.ts`);
+  await page.evaluate((f) => (window as any).__pvCode.openCode({ file: f, line: 2 }), `${P}/fees.ts`);
   await page.waitForTimeout(600);
   await clickStrip(2);
   const away = covBar.locator("[data-act=cov-away]");
@@ -271,19 +271,19 @@ try {
 
   // ── AC 4: Call tree beside Code, on checkout: audit → the arm flashed; the underline → audit ───
   // (per-file views: the trees show the open file, so checkout.ts is opened first)
-  await page.evaluate((f) => (window as any).__raeCode.openCode({ file: f, line: 1 }), `${P}/checkout.ts`);
-  await page.evaluate((id) => { const s = (window as any).__rae.getState(); s.inspect(undefined); s.select(id); }, `${P}/checkout.ts#checkout`);
+  await page.evaluate((f) => (window as any).__pvCode.openCode({ file: f, line: 1 }), `${P}/checkout.ts`);
+  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.select(id); }, `${P}/checkout.ts#checkout`);
   await covBar.locator("[data-act=cov-split]").click();
   await pickMenu("Call tree");
   await waitFor('E.getState().viewMode === "calls"');
-  const auditRow = page.locator(".rae-calls [role=treeitem]", { hasText: "audit(msg)" }).first();
-  await page.locator('.rae-calls [role=treeitem][data-cov="missed"]', { hasText: "audit(msg)" }).first().waitFor({ timeout: 8000 }).catch(() => {});
+  const auditRow = page.locator(".pv-calls [role=treeitem]", { hasText: "audit(msg)" }).first();
+  await page.locator('.pv-calls [role=treeitem][data-cov="missed"]', { hasText: "audit(msg)" }).first().waitFor({ timeout: 8000 }).catch(() => {});
   await auditRow.click();
-  await page.locator(".cm-raeCovSite").first().waitFor({ timeout: 4000 }).catch(() => {});
-  const arm = await page.evaluate(() => [...document.querySelectorAll(".cm-raeCovSite")].map((s) => s.textContent).join(""));
+  await page.locator(".cm-pvCovSite").first().waitFor({ timeout: 4000 }).catch(() => {});
+  const arm = await page.evaluate(() => [...document.querySelectorAll(".cm-pvCovSite")].map((s) => s.textContent).join(""));
   check((await caretLine()) === 3 && arm === 'audit("bulk") + net', `AC 4: Code at checkout.ts line 3 with audit("bulk") + net flashed (${await caretLine()}: ${arm})`);
   await page.waitForTimeout(1400);
-  const under = page.locator(".cm-raeCovMiss", { hasText: "audit" }).first();
+  const under = page.locator(".cm-pvCovMiss", { hasText: "audit" }).first();
   if (await under.count()) await under.click();
   await page.waitForTimeout(400);
   const f4 = await focusedRows();
@@ -297,7 +297,7 @@ try {
   await page.waitForTimeout(1200);
   await clickStrip(3);
   await page.waitForTimeout(300);
-  const diagFocus = await page.evaluate(() => document.querySelectorAll(".rae-canvas [data-cov-focus]").length);
+  const diagFocus = await page.evaluate(() => document.querySelectorAll(".pv-canvas [data-cov-focus]").length);
   const diagAway = await covBar.locator("[data-act=cov-away]").count();
   check(diagFocus > 0 || diagAway > 0, `Diagram beside Code: the strip on line 3 outlines checkout's card (${diagFocus}) or names it (${diagAway})`);
 
@@ -307,19 +307,19 @@ try {
   check(has(barL, "Coverage", "Side by side with", "Follow between the panes", "Run again with coverage", "Run tests for my changes", "Copy summary", "Clear coverage"), `the bar's menu (${barL.join(" · ")})`);
   const barK = await shiftF10(covBar);
   check(has(barK, "Side by side with", "Follow between the panes"), `⇧F10 on the bar (${barK.join(" · ")})`);
-  const s3 = await gutterAt(".cm-raeCovGutter", 3);
+  const s3 = await gutterAt(".cm-pvCovGutter", 3);
   if (s3) await page.mouse.click(s3.x, s3.y, { button: "right" });
   check(has(await labelsOr(), "Show this in"), "the strip's menu: Show this in ▸");
 
   // ── AC 9: Close the split: one pane, the lens on ────────────────────────────────────────────────
   await covBar.locator("[data-act=cov-split]").click();
   await pickMenu("Close the split");
-  check(!(await ev<unknown>("window.__raeCodeStore.getState().other")) && (await ev<string>("C.getState().mode")) === "all", "AC 9: one group again, the lens stays on");
+  check(!(await ev<unknown>("window.__pvCodeStore.getState().other")) && (await ev<string>("C.getState().mode")) === "all", "AC 9: one group again, the lens stays on");
 
   // ── F17 AC 3: All code with the file's diff shown: the merge view's background wins on line 5 ───
-  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await page.evaluate(() => (window as any).__pv.getState().setViewMode("code"));
   await openFromTree(`${P}/fees.ts`);
-  await page.locator(".rae-codev__diff-toggle").first().click();
+  await page.locator(".pv-codev__diff-toggle").first().click();
   await page.locator(".cm-changedLine").first().waitFor({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(500);
   const merge = await page.evaluate(() => {
@@ -333,16 +333,16 @@ try {
       l5Cov: l5?.dataset.state ?? null,
       l5Bg: bg(l5),
       l1Bg: bg(l1),
-      deletedMarked: document.querySelectorAll(".cm-deletedChunk .cm-raeCovLine, .cm-deletedChunk .cm-raeCovMiss").length,
+      deletedMarked: document.querySelectorAll(".cm-deletedChunk .cm-pvCovLine, .cm-deletedChunk .cm-pvCovMiss").length,
       tint,
     };
   });
   const st5 = await lineStates();
   check(merge.l5Changed && merge.l5Cov === "missed" && merge.l5Bg !== merge.l1Bg && merge.deletedMarked === 0 && (st5.missed ?? []).includes(5), `F17 AC 3: line 5 keeps the merge view's background (no tint), its strip says missed; the deleted chunk has no mark (${JSON.stringify(merge)})`);
-  await page.locator(".rae-codev__diff-toggle").first().click();
+  await page.locator(".pv-codev__diff-toggle").first().click();
 
   // ── F17 AC 2: Changed lines ─────────────────────────────────────────────────────────────────────
-  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await page.evaluate(() => (window as any).__pv.getState().setViewMode("code"));
   await covBar.getByRole("radio", { name: "Changed lines" }).click();
   await waitFor('C.getState().mode === "changed"');
   const patch = covBar.locator("[data-act=cov-patch]");
@@ -359,7 +359,7 @@ check(patchText === "8 changed lines · 2 never ran · 3 partly · 2 ran", `AC 2
   const marked = [...new Set(["covered", "partial", "missed"].flatMap((k) => feesSt[k] ?? []))].sort((a, b) => a - b);
   check(JSON.stringify(marked) === "[2,3,4,5]" && JSON.stringify(feesSt.risk) === "[2,4,5]" && (feesSt.covered ?? []).join() === "3", `AC 2: fees.ts strips on its changed lines 2–5 only, ⚠ on 2, 4, 5; line 1 and 6 none (${JSON.stringify(feesSt)})`);
   await shot("05-changed-fees");
-  const r5 = await gutterAt(".cm-raeRiskGutter", 5);
+  const r5 = await gutterAt(".cm-pvRiskGutter", 5);
   if (r5) await page.mouse.click(r5.x, r5.y, { button: "right" });
   check(has(await labelsOr(), "Run the tests for this change"), "the ⚠ mark's menu: Run the tests for this change");
   await openFromTree(`${P}/Badge.tsx`);
@@ -382,25 +382,25 @@ check(patchText === "8 changed lines · 2 never ran · 3 partly · 2 ran", `AC 2
   check(has(await labelsOr(), "Changed files only", "Sort by"), "the Changed files only toggle's menu");
 
   // ── F17 AC 4: the diagram in Changed lines ──────────────────────────────────────────────────────
-  await page.evaluate(() => (window as any).__rae.getState().leavePluginSpace());
-  await page.evaluate((ids) => { const s = (window as any).__rae.getState(); s.setViewMode("diagram"); s.addNodes(ids, { focus: ids[0] }); }, [`${P}/fees.ts#audit`, `${P}/Badge.tsx#Row`]);
+  await page.evaluate(() => (window as any).__pv.getState().leavePluginSpace());
+  await page.evaluate((ids) => { const s = (window as any).__pv.getState(); s.setViewMode("diagram"); s.addNodes(ids, { focus: ids[0] }); }, [`${P}/fees.ts#audit`, `${P}/Badge.tsx#Row`]);
   await page.waitForTimeout(1500);
   const cards = await page.evaluate(() => {
-    const row = (name: string) => [...document.querySelectorAll<HTMLElement>(".rae-canvas .rae-row, .rae-canvas .rae-card")].find((r) => (r.textContent ?? "").replace(/\s+/g, "").startsWith(name));
+    const row = (name: string) => [...document.querySelectorAll<HTMLElement>(".pv-canvas .pv-row, .pv-canvas .pv-card")].find((r) => (r.textContent ?? "").replace(/\s+/g, "").startsWith(name));
     const a = row("audit");
     const r = row("<Row");
-    return { audit: a?.dataset.cov ?? null, chip: a?.querySelector(".rae-cov")?.textContent ?? null, row: r ? (r.dataset.cov ?? null) : "absent" };
+    return { audit: a?.dataset.cov ?? null, chip: a?.querySelector(".pv-cov")?.textContent ?? null, row: r ? (r.dataset.cov ?? null) : "absent" };
   });
   check(cards.audit === "missed" && (cards.chip ?? "").includes("2 of 2 never ran") && cards.row === null, `AC 4: audit missed with its patch chip "⚠ 2 of 2 never ran", Row (unchanged) unmarked (${JSON.stringify(cards)})`);
   await shot("06-diagram-changed");
 
   // ── F17 AC 5: the All changes window's Coverage switch ──────────────────────────────────────────
   await page.locator('[data-activity-bar] [aria-label^="Changes"]').first().click();
-  await page.locator(".rae-scm__showall").click();
+  await page.locator(".pv-scm__showall").click();
   const dlg = page.getByRole("dialog").first();
   await dlg.waitFor({ timeout: 8000 });
-  await dlg.locator(".rae-allch__patch").waitFor({ timeout: 8000 }).catch(() => {});
-  const allPatch = ((await dlg.locator(".rae-allch__patch").count()) ? await dlg.locator(".rae-allch__patch").innerText() : "").trim();
+  await dlg.locator(".pv-allch__patch").waitFor({ timeout: 8000 }).catch(() => {});
+  const allPatch = ((await dlg.locator(".pv-allch__patch").count()) ? await dlg.locator(".pv-allch__patch").innerText() : "").trim();
   check(allPatch === "8 changed lines · 2 never ran · 3 partly · 2 ran", `AC 5 (A41): the switch starts on with the lens; the header's patch line "${allPatch}"`);
   const risks = await dlg.evaluate((d) => Object.fromEntries([...d.querySelectorAll<HTMLElement>("[data-act=allch-risk]")].map((r) => [r.closest("[data-m-file]")?.getAttribute("data-m-file")?.split("/").pop() ?? r.parentElement?.textContent?.slice(0, 20), r.textContent!.replace(/\s+/g, " ").trim()])));
   check(risks["fees.ts"] === "⚠ 3" && risks["checkout.ts"] === "⚠ 2" && !risks["Badge.tsx"], `AC 5: the file list: ⚠ 3 fees.ts, ⚠ 2 checkout.ts, none Badge.tsx (${JSON.stringify(risks)})`);
@@ -425,17 +425,17 @@ check(patchText === "8 changed lines · 2 never ran · 3 partly · 2 ran", `AC 2
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   if (!(await dlg.isVisible())) {
-    await page.locator(".rae-scm__showall").click();
+    await page.locator(".pv-scm__showall").click();
     await dlg.waitFor({ timeout: 8000 });
   }
   // the window's own menu (its header's empty space): Coverage, Run tests for my changes
-  await dlg.locator(".rae-allch__bar").first().click({ button: "right", position: { x: 2, y: 2 } }).catch(() => {});
+  await dlg.locator(".pv-allch__bar").first().click({ button: "right", position: { x: 2, y: 2 } }).catch(() => {});
   const winL = await labelsOr();
   check(has(winL, "Coverage", "Run tests for my changes"), `the window's menu (${winL.join(" · ")})`);
   // its trees carry the patch marks
   await dlg.getByRole("radio", { name: "Call tree" }).click().catch(() => {});
   await page.waitForTimeout(800);
-  const tcov = await dlg.locator(".rae-allch__tcov").count();
+  const tcov = await dlg.locator(".pv-allch__tcov").count();
   check(tcov > 0, `the window's Call tree: patch marks on the changed rows (${tcov})`);
 
   // ── F17 AC 6: Run tests for my changes (the window's header) ────────────────────────────────────

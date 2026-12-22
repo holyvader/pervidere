@@ -1,4 +1,4 @@
-import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve, GitOverview, GitRequestList, GitStatus, GitSynced, GitTools, GraphNode, ProviderSetting, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@rae/schema";
+import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve, GitOverview, GitRequestList, GitStatus, GitSynced, GitTools, GraphNode, ProviderSetting, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@pervidere/schema";
 import { applyDiff } from "./diff.ts";
 import { noteAppGitWrite } from "./appGitWrites.ts";
 

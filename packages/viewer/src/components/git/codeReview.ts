@@ -1,4 +1,4 @@
-import type { ReviewThread } from "@rae/schema";
+import type { ReviewThread } from "@pervidere/schema";
 import { createContext } from "react";
 import type { DraftComment, LineComment } from "../../lib/review.ts";
 import type { ThreadActions } from "../review/ReviewThreads.tsx";

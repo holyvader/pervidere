@@ -1,6 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { type BranchIssue, hasControlChar, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, pluginBranchError } from "@rae/schema/plugins";
+import { type BranchIssue, hasControlChar, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, pluginBranchError } from "@pervidere/schema/plugins";
 import { git } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
 import { NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";

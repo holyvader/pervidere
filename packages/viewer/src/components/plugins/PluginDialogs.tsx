@@ -1,8 +1,8 @@
-import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, SegmentedControl, Text, textPx } from "@rae/design-system";
-import { IconLink } from "@rae/design-system/icons";
+import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, SegmentedControl, Text, textPx } from "@pervidere/design-system";
+import { IconLink } from "@pervidere/design-system/icons";
 import { type BranchWhere, branchMenuEntries } from "./branchMenu.tsx";
 import { onDialogMenu } from "../gitlog/gitLogMenus.tsx";
-import { allowedUrl, productOf, siteHostOf, usernameError } from "@rae/schema/plugins";
+import { allowedUrl, productOf, siteHostOf, usernameError } from "@pervidere/schema/plugins";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { type BranchAsk, createBranchNow, createWorktreeNow, type SecretAsk, saveSecret, usePluginUi } from "../../lib/pluginBridge.ts";
 import { ok } from "../../lib/pluginHost.ts";
@@ -107,16 +107,16 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
           <Flex direction="column" gap="3">
             {ask.slot && (
               <FormField label={ask.slot.label} required hint={ask.slot.hint ?? `Use your organization's own ${productOf(ask.slot.label)} address. The ${noun} is sent only there.`} error={shown("site", "host")}>
-                <Input ref={siteField} size="sm" type="text" inputMode="url" name="rae-plugin-site" placeholder={ask.slot.placeholder} autoComplete="off" spellCheck={false} autoCapitalize="off" value={site} onChange={(e) => setSite(e.target.value)} />
+                <Input ref={siteField} size="sm" type="text" inputMode="url" name="pv-plugin-site" placeholder={ask.slot.placeholder} autoComplete="off" spellCheck={false} autoCapitalize="off" value={site} onChange={(e) => setSite(e.target.value)} />
               </FormField>
             )}
             {basic && (
               <FormField label={userLabel} required hint={ask.decl.username?.hint} error={shown("user", "username")}>
-                <Input ref={userField} size="sm" type="text" inputMode="email" name="rae-plugin-username" autoComplete="off" spellCheck={false} autoCapitalize="off" value={user} onChange={(e) => setUser(e.target.value)} />
+                <Input ref={userField} size="sm" type="text" inputMode="email" name="pv-plugin-username" autoComplete="off" spellCheck={false} autoCapitalize="off" value={user} onChange={(e) => setUser(e.target.value)} />
               </FormField>
             )}
             <FormField label={basic ? "API token" : "API key"} required hint={ask.decl.hint} error={tried ? errors.value : undefined}>
-              <Input ref={field} size="sm" type="password" name="rae-plugin-secret" autoComplete="off" spellCheck={false} autoCapitalize="off" value={value} onChange={(e) => setValue(e.target.value)} />
+              <Input ref={field} size="sm" type="password" name="pv-plugin-secret" autoComplete="off" spellCheck={false} autoCapitalize="off" value={value} onChange={(e) => setValue(e.target.value)} />
             </FormField>
           </Flex>
         </form>

@@ -44,7 +44,7 @@ export interface Span {
 export function unusedSpans(state: EditorState): Span[] {
   const out: Span[] = [];
   forEachDiagnostic(state, (d, from, to) => {
-    if (d.severity === "hint" && d.markClass === "cm-raeUnused") out.push({ from, to });
+    if (d.severity === "hint" && d.markClass === "cm-pvUnused") out.push({ from, to });
   });
   return out;
 }
@@ -240,7 +240,7 @@ const menuField = StateField.define<Menu | null>({
 
 function menuDom(view: EditorView) {
   const dom = document.createElement("div");
-  dom.className = "rae-ctx";
+  dom.className = "pv-ctx";
   dom.setAttribute("role", "listbox");
   dom.setAttribute("aria-label", "Context actions");
   const render = () => {
@@ -249,19 +249,19 @@ function menuDom(view: EditorView) {
     dom.replaceChildren();
     if (!m.actions.length) {
       const empty = document.createElement("div");
-      empty.className = "rae-ctx__empty";
+      empty.className = "pv-ctx__empty";
       empty.textContent = "No context actions here";
       dom.append(empty);
       return;
     }
     m.actions.forEach((a, i) => {
       const row = document.createElement("div");
-      row.className = "rae-ctx__row";
+      row.className = "pv-ctx__row";
       row.setAttribute("role", "option");
       row.dataset.kind = a.kind;
       if (i === m.selected) row.setAttribute("aria-selected", "true");
       const icon = document.createElement("span");
-      icon.className = "rae-ctx__icon";
+      icon.className = "pv-ctx__icon";
       icon.textContent = a.kind === "fix" ? "●" : "◆";
       row.append(icon, a.label);
       row.addEventListener("mousedown", (e) => {
@@ -310,13 +310,13 @@ export function contextActionsMenu(provide: (view: EditorView) => ContextAction[
     ),
     Prec.high(keymap.of([{ key: "Alt-Enter", run: open }, { key: "Mod-.", run: open }])),
     EditorView.baseTheme({
-      ".rae-ctx": { padding: "4px 0", minWidth: "240px", maxWidth: "520px", font: "inherit", fontFamily: "var(--chakra-fonts-body, system-ui)", fontSize: "13px" },
-      ".rae-ctx__row": { display: "flex", alignItems: "center", gap: "8px", padding: "3px 12px 3px 8px", cursor: "pointer", whiteSpace: "nowrap" },
-      ".rae-ctx__row[aria-selected]": { background: "var(--chakra-colors-accent-subtle, rgba(59,130,246,.2))", color: "var(--chakra-colors-fg)" },
-      ".rae-ctx__icon": { width: "12px", fontSize: "9px", textAlign: "center", color: "var(--chakra-colors-fg-subtle)" },
-      ".rae-ctx__row[data-kind=fix] .rae-ctx__icon": { color: "var(--chakra-colors-red-fg, #ef4444)" },
-      ".rae-ctx__row[data-kind=intention] .rae-ctx__icon": { color: "var(--chakra-colors-yellow-fg, #eab308)" },
-      ".rae-ctx__empty": { padding: "4px 12px", color: "var(--chakra-colors-fg-muted)", fontStyle: "italic" },
+      ".pv-ctx": { padding: "4px 0", minWidth: "240px", maxWidth: "520px", font: "inherit", fontFamily: "var(--chakra-fonts-body, system-ui)", fontSize: "13px" },
+      ".pv-ctx__row": { display: "flex", alignItems: "center", gap: "8px", padding: "3px 12px 3px 8px", cursor: "pointer", whiteSpace: "nowrap" },
+      ".pv-ctx__row[aria-selected]": { background: "var(--chakra-colors-accent-subtle, rgba(59,130,246,.2))", color: "var(--chakra-colors-fg)" },
+      ".pv-ctx__icon": { width: "12px", fontSize: "9px", textAlign: "center", color: "var(--chakra-colors-fg-subtle)" },
+      ".pv-ctx__row[data-kind=fix] .pv-ctx__icon": { color: "var(--chakra-colors-red-fg, #ef4444)" },
+      ".pv-ctx__row[data-kind=intention] .pv-ctx__icon": { color: "var(--chakra-colors-yellow-fg, #eab308)" },
+      ".pv-ctx__empty": { padding: "4px 12px", color: "var(--chakra-colors-fg-muted)", fontStyle: "italic" },
     }),
   ];
 }

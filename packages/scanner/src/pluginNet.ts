@@ -3,12 +3,12 @@ import { request as httpsRequest } from "node:https";
 import type { LookupFunction } from "node:net";
 import { getCACertificates, rootCertificates } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
-import { anyHost, hasControlChar, type PluginManifest, type PluginSecretDecl, secretHostsOf } from "@rae/schema/plugins";
+import { anyHost, hasControlChar, type PluginManifest, type PluginSecretDecl, secretHostsOf } from "@pervidere/schema/plugins";
 
 /*
  * Plugin network requests (spec F2, §7.3, review A3–A6): `rae.net.fetch` reaches the server, which
  * runs `pluginFetch`. All policy lives here; the outside world is two injected functions (`resolve`,
- * `transport`), real ones below and a fake world in fakeNet.ts (RAE_FAKE_NET=1). Order, first
+ * `transport`), real ones below and a fake world in fakeNet.ts (PERVIDERE_FAKE_NET=1). Order, first
  * failure answers: arguments → URL + allow-list → headers → secret → DNS + IP ranges (every
  * address) → one transport hop to the checked address (no redirect is followed, A3) → content
  * type → a capped, streamed read → the secret scrubbed (best effort, A5).

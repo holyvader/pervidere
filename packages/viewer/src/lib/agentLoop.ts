@@ -1,4 +1,4 @@
-import type { LibraryScope, LoopGraph, LoopNode } from "@rae/schema";
+import type { LibraryScope, LoopGraph, LoopNode } from "@pervidere/schema";
 import { readSetting, writeSetting } from "./settings.ts";
 import { type AgentItem, drainQueue, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";

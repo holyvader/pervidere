@@ -1,11 +1,11 @@
-import { Box, Button, Flex, Modal, Text } from "@rae/design-system";
+import { Box, Button, Flex, Modal, Text } from "@pervidere/design-system";
 import { useMemo, useRef, useState } from "react";
 import { saveCode } from "../../lib/api.ts";
 import { closeProject, unsavedTexts } from "../../lib/openProjects.ts";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { textHash } from "../../lib/textHash.ts";
 import { useExplorer } from "../../store.ts";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { onDialogMenu } from "../gitlog/gitLogMenus.tsx";
 import { unsavedOf, useProjectDialogs } from "./projectActions.ts";

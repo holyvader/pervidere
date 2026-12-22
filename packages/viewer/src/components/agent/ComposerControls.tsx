@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, Button, Flex, Input, Popover, Select, type SelectOption, SwitchField, Text, textPx } from "@rae/design-system";
-import { IconInProgress, IconMore, IconRepeat } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Button, Flex, Input, Popover, Select, type SelectOption, SwitchField, Text, textPx } from "@pervidere/design-system";
+import { IconInProgress, IconMore, IconRepeat } from "@pervidere/design-system/icons";
 import { useEffect, useMemo, useState } from "react";
 import { type AgentItem, MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
 import { agentOptions, useLibrary } from "../../lib/agentLibrary.ts";

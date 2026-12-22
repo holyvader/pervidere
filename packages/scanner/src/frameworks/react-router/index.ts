@@ -1,5 +1,5 @@
 import { basename, join, relative } from "node:path";
-import type { FileRole, NodeId, RouteInfo, SegmentKind } from "@rae/schema";
+import type { FileRole, NodeId, RouteInfo, SegmentKind } from "@pervidere/schema";
 import type { FileExtract, RouteConfigEntry } from "../../extract/types.ts";
 import { clientAppBoundaries } from "../boundary.ts";
 import type { FrameworkAdapter, GraphContext, ProjectProbe } from "../types.ts";

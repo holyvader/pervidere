@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GitStatusFile, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GitStatusFile, Snapshot } from "@pervidere/schema";
 import { needsReveal } from "../src/lib/treeReveal.ts";
 import { CHANGE_GROUPS, fileExpandable, filesWithDeclarations } from "../src/lib/changesList.ts";
 import { limitTone, limitsText, usedPercent, usedText } from "../src/lib/planLimits.ts";

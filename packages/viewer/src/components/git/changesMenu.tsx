@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconBack, IconCode, IconCodeDiff, IconComment, IconCopy, IconCoverage, IconForward, IconPlay, IconSelect, IconViewOptions } from "@rae/design-system/icons";
-import type { Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconBack, IconCode, IconCodeDiff, IconComment, IconCopy, IconCoverage, IconForward, IconPlay, IconSelect, IconViewOptions } from "@pervidere/design-system/icons";
+import type { Snapshot } from "@pervidere/schema";
 import type { ReactNode } from "react";
 import { CALLERS } from "../../graph/callTree.ts";
 import type { ChangesScope, ChangesViewKind } from "../../lib/allChanges.ts";
@@ -186,7 +186,7 @@ export function windowEntries(ctx: ChangesMenuContext): MenuEntry[] {
 export function lineCoverageEntries(ctx: ChangesMenuContext, row: HTMLElement, path: string): MenuEntry[] {
   if (!row.dataset.cov) return [];
   const b = Number(row.dataset.b) || 1;
-  const words = (row.querySelector<HTMLElement>(".rae-cdiff__cov")?.title || row.title || "").replace(/^⚠ /, "").replace(/: changed and not fully run$/, "");
+  const words = (row.querySelector<HTMLElement>(".pv-cdiff__cov")?.title || row.title || "").replace(/^⚠ /, "").replace(/: changed and not fully run$/, "");
   const risky = [...(row.closest("section[data-path]")?.querySelectorAll<HTMLElement>("tr[data-risk]") ?? [])].map((r) => Number(r.dataset.b)).filter(Boolean);
   const entries: MenuEntry[] = [
     ...(ctx.worktree
@@ -228,10 +228,10 @@ function lineEntries(ctx: ChangesMenuContext, row: HTMLElement, path: string): M
   const b = Number(row.dataset.b) || undefined;
   const a = Number(row.dataset.a) || undefined;
   const line = b ?? a;
-  const text = row.querySelector(".rae-cdiff__code")?.textContent ?? "";
-  const comment = row.querySelector<HTMLButtonElement>(".rae-cdiff__add");
+  const text = row.querySelector(".pv-cdiff__code")?.textContent ?? "";
+  const comment = row.querySelector<HTMLButtonElement>(".pv-cdiff__add");
   const section = row.closest("section[data-path]");
-  const fold = section?.querySelector<HTMLButtonElement>(".rae-cdiff__fold button");
+  const fold = section?.querySelector<HTMLButtonElement>(".pv-cdiff__fold button");
   return groups(
     comment ? [{ type: "item", value: "comment", label: "Comment on this line", icon: <IconComment size={I} />, onSelect: () => comment.click() }] : [],
     [
@@ -261,7 +261,7 @@ export function changesMenuAt(target: EventTarget | null, ctx: ChangesMenuContex
   }
   if (m?.dataset.mFile !== undefined && m.dataset.mFile) {
     const head = m.closest("section[data-path]");
-    const fold = head?.querySelector<HTMLButtonElement>(".rae-cdiff__fold button");
+    const fold = head?.querySelector<HTMLButtonElement>(".pv-cdiff__fold button");
     const extra: MenuEntry[] = fold ? [{ type: "item", value: "whole", label: "Show every line", onSelect: () => fold.click() }] : [];
     return { entries: groups(sel, fileEntries(ctx, m.dataset.mFile, extra)), title: baseName(m.dataset.mFile) };
   }

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PreviewSite } from "@rae/schema";
+import type { PreviewSite } from "@pervidere/schema";
 import { dataMap, decodeMap, generatedFor, ignoreRanges, lookup, mapUrlOf, type RawMap, sourcesIn, type SourceMap } from "./sourceMap.ts";
 
 /*

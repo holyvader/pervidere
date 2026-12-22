@@ -1,7 +1,7 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCheck, IconCode, IconCopy, IconCoverage, IconDebug, IconOpen, IconPlay, IconTests, IconTrash } from "@rae/design-system/icons";
-import { type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, lineRanges, type MissingBranch, missingWords, pctText } from "@rae/schema/coverage";
-import type { TestFile } from "@rae/schema/tests";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCheck, IconCode, IconCopy, IconCoverage, IconDebug, IconOpen, IconPlay, IconTests, IconTrash } from "@pervidere/design-system/icons";
+import { type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, lineRanges, type MissingBranch, missingWords, pctText } from "@pervidere/schema/coverage";
+import type { TestFile } from "@pervidere/schema/tests";
 import { nodePos, openCode } from "../../lib/codeEditor.ts";
 import { againScope, clearCoverage, elementCoverageNow, deleteSnapshot, pinSnapshot, type ProviderCallout, rowFor, setCoverageMode, showSnapshot, shownSummaries, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
 import { coverageLine, type ElementCov } from "../../lib/coverageLens.ts";

@@ -1,4 +1,4 @@
-import type { ChangeKind, Edge, GraphNode, NodeId, Snapshot, SnapshotDiff } from "@rae/schema";
+import type { ChangeKind, Edge, GraphNode, NodeId, Snapshot, SnapshotDiff } from "@pervidere/schema";
 
 type Files = SnapshotDiff["files"];
 

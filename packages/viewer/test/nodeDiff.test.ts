@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 import { diffOf } from "../src/lib/nodeDiff.ts";
 
 const decl = (line: number, endLine: number): GraphNode => ({ id: "f.ts#X", kind: "type", name: "X", filePath: "f.ts", loc: { line, col: 1 }, endLine });

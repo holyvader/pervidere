@@ -22,7 +22,7 @@ const fonts = [
   font("JetBrains Mono Variable", "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2"),
 ].join("\n");
 
-const tmp = mkdtempSync(join(tmpdir(), "rae-dmg-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-dmg-"));
 const page = join(tmp, "background.html");
 writeFileSync(page, readFileSync(join(here, "background.html"), "utf8").replace("/*FONTS*/", fonts));
 

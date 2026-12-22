@@ -72,7 +72,7 @@ describe("F0 the skeleton", () => {
     }
   });
 
-  test("F0.5 RAE_SIDECAR_URL: loopback http only, never when packaged", () => {
+  test("F0.5 PERVIDERE_SIDECAR_URL: loopback http only, never when packaged", () => {
     expect(sidecarUrlFrom("http://127.0.0.1:5288", false)).toBe("http://127.0.0.1:5288/");
     expect(sidecarUrlFrom("http://localhost:5288/x", false)).toBe("http://localhost:5288/");
     expect(sidecarUrlFrom("http://127.0.0.1:5288", true)).toBeNull();

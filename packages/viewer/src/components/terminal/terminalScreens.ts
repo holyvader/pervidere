@@ -74,7 +74,7 @@ export function screenOf(id: string, host: HTMLElement): Screen {
   const known = screens.get(id);
   if (known) return known;
   const el = document.createElement("div");
-  el.className = "rae-term__screen";
+  el.className = "pv-term__screen";
   host.append(el);
   const term = new Terminal({ ...terminalLook(host), lineHeight: 1.25, scrollback: 10_000, cursorBlink: true, minimumContrastRatio: 4.5, macOptionClickForcesSelection: true, rightClickSelectsWord: false, allowProposedApi: false });
   const fitAddon = new FitAddon();

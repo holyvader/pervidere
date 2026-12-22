@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { readNdjson, type ScanSettings } from "./api.ts";
 import { diffRequestOf, read } from "./projects.ts";
 import { isScanning } from "./scanJob.ts";

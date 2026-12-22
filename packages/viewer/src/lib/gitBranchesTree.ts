@@ -1,4 +1,4 @@
-import type { GitRefBranch, GitRefs, GitRequest, GitTag } from "@rae/schema";
+import type { GitRefBranch, GitRefs, GitRequest, GitTag } from "@pervidere/schema";
 import { branchPrefix } from "./branches.ts";
 import { baseWords, dayMonth, shortSha, upstreamWords } from "./gitLogModel.ts";
 

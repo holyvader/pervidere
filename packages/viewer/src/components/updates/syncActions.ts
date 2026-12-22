@@ -1,4 +1,4 @@
-import type { GitSyncedCommit } from "@rae/schema";
+import type { GitSyncedCommit } from "@pervidere/schema";
 import { openCompare } from "../../lib/compareDialog.ts";
 import { commitLabel, commitRequest } from "../../lib/gitCompare.ts";
 import { goToCommit, openGitLog } from "../../lib/gitLog.ts";

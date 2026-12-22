@@ -22,7 +22,7 @@ class C { run(p = 1, ...rest: number[]) {} }`;
 const tree = javascript({ typescript: true }).language.parser.parse(SRC);
 const marks = () => structureMarks(tree).map((m) => `${m.kind}:${SRC.slice(m.from, m.to)}`);
 
-/** Each run of the source with its `rae-hl-*` class. */
+/** Each run of the source with its `pv-hl-*` class. */
 function classes(): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   let pos = 0;
@@ -42,13 +42,13 @@ function classes(): Map<string, Set<string>> {
 describe("richer code colours", () => {
   test("the parser's own groups: true / null / this apart from keywords, operators apart from punctuation, numbers and functions their own", () => {
     const c = classes();
-    expect([...c.get("rae-hl-constant")!]).toEqual(expect.arrayContaining(["null", "this", "true"]));
-    expect(c.get("rae-hl-keyword")!.has("null")).toBe(false);
-    expect([...c.get("rae-hl-operator")!]).toEqual(expect.arrayContaining(["=", "!", "||", "===", "+", "=>"]));
-    expect(c.get("rae-hl-operator")!.has(".")).toBe(false);
-    expect(c.get("rae-hl-punct")!.has(".")).toBe(true);
-    expect([...c.get("rae-hl-number")!]).toEqual(expect.arrayContaining(["2", "0", "1"]));
-    expect(c.get("rae-hl-function")!.has("slice")).toBe(true);
+    expect([...c.get("pv-hl-constant")!]).toEqual(expect.arrayContaining(["null", "this", "true"]));
+    expect(c.get("pv-hl-keyword")!.has("null")).toBe(false);
+    expect([...c.get("pv-hl-operator")!]).toEqual(expect.arrayContaining(["=", "!", "||", "===", "+", "=>"]));
+    expect(c.get("pv-hl-operator")!.has(".")).toBe(false);
+    expect(c.get("pv-hl-punct")!.has(".")).toBe(true);
+    expect([...c.get("pv-hl-number")!]).toEqual(expect.arrayContaining(["2", "0", "1"]));
+    expect(c.get("pv-hl-function")!.has("slice")).toBe(true);
     // each group reads its own theme token
     for (const k of ["function", "property", "number", "constant", "operator"]) expect(highlightClassesCss).toContain(`--chakra-colors-syntax-${k}`);
     // HighlightStyle accepts the groups (tags are valid)
@@ -71,10 +71,10 @@ describe("richer code colours", () => {
 
   test("their CSS: colour and face from the language's pick, else the theme's token, over any tag span inside", () => {
     expect(Object.keys(STRUCTURE_CLASSES).sort()).toEqual(["def", "global", "param", "tparam"]);
-    expect(structureCss).toContain(".rae-sx-param, .rae-sx-param span {");
-    expect(structureCss).toContain("var(--rae-ed-parameter, var(--chakra-colors-syntax-parameter");
-    expect(structureCss).toContain("var(--rae-ed-global, var(--chakra-colors-syntax-global");
-    expect(STRUCTURE_CLASSES.def).toContain("var(--rae-ed-function-weight, 700)");
+    expect(structureCss).toContain(".pv-sx-param, .pv-sx-param span {");
+    expect(structureCss).toContain("var(--pv-ed-parameter, var(--chakra-colors-syntax-parameter");
+    expect(structureCss).toContain("var(--pv-ed-global, var(--chakra-colors-syntax-global");
+    expect(STRUCTURE_CLASSES.def).toContain("var(--pv-ed-function-weight, 700)");
     expect(highlightClassesCss).toContain(structureCss);
   });
 
@@ -90,6 +90,6 @@ describe("richer code colours", () => {
     set.between(0, doc.length, (from, to, d) => {
       got.push(`${d.spec.class}:${doc.sliceString(from, to)}`);
     });
-    expect(got).toEqual(["rae-sx-global:a", "rae-sx-param:a"]);
+    expect(got).toEqual(["pv-sx-global:a", "pv-sx-param:a"]);
   });
 });

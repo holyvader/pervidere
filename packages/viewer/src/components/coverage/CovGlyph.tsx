@@ -1,4 +1,4 @@
-import type { CoverageState } from "@rae/schema/coverage";
+import type { CoverageState } from "@pervidere/schema/coverage";
 import "./coverage.css";
 
 /*
@@ -9,7 +9,7 @@ import "./coverage.css";
 
 export function CovGlyph({ state, size = 12 }: { state: CoverageState; size?: number }) {
   return (
-    <svg className="rae-cov-glyph" data-cov={state} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
+    <svg className="pv-cov-glyph" data-cov={state} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
       {state === "covered" ? (
         <circle cx="6" cy="6" r="4.5" fill="var(--cov-covered)" />
       ) : state === "partial" ? (
@@ -29,7 +29,7 @@ export function CovGlyph({ state, size = 12 }: { state: CoverageState; size?: nu
 /** A coverage chip: the glyph and its words ("60%", "0×", "0 of 1"). */
 export function CovChip({ state, text, title, className = "", derived }: { state: CoverageState; text: string; title?: string; className?: string; derived?: boolean }) {
   return (
-    <span className={`rae-cov ${className}`} data-cov={state} data-derived={derived || undefined} title={title}>
+    <span className={`pv-cov ${className}`} data-cov={state} data-derived={derived || undefined} title={title}>
       <CovGlyph state={state} size={10} />
       {text}
     </span>

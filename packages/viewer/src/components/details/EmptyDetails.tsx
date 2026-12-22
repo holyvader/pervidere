@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, Flex, KindTile, PanelBar, Text, textPx } from "@rae/design-system";
-import { IconDetailsClose, IconSelect } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Flex, KindTile, PanelBar, Text, textPx } from "@pervidere/design-system";
+import { IconDetailsClose, IconSelect } from "@pervidere/design-system/icons";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { displayName } from "../../lib/displayName.ts";
 import { useExplorer } from "../../store.ts";

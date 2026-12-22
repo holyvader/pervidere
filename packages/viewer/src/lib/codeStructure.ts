@@ -6,7 +6,7 @@ import type { StructureKind } from "./codeHighlight.ts";
 /*
  * What the highlighting tags can't tell, read from the syntax tree of a script: a function or
  * method's name where it's defined (object methods, class methods, `const f = () => …`), the
- * parameters where they're declared, and type parameters (`<T>`). Drawn as `rae-sx-*` marks
+ * parameters where they're declared, and type parameters (`<T>`). Drawn as `pv-sx-*` marks
  * (codeHighlight.ts `STRUCTURE_CLASSES`) in the editor and in the settings' previews. The checker
  * adds where parameters and module-level variables are used (codeMirror.ts `semanticField`).
  */
@@ -74,10 +74,10 @@ export function structureMarks(tree: Tree, from = 0, to = tree.length): Structur
 }
 
 const marks: Record<StructureKind, Decoration> = {
-  def: Decoration.mark({ class: "rae-sx-def" }),
-  param: Decoration.mark({ class: "rae-sx-param" }),
-  tparam: Decoration.mark({ class: "rae-sx-tparam" }),
-  global: Decoration.mark({ class: "rae-sx-global" }),
+  def: Decoration.mark({ class: "pv-sx-def" }),
+  param: Decoration.mark({ class: "pv-sx-param" }),
+  tparam: Decoration.mark({ class: "pv-sx-tparam" }),
+  global: Decoration.mark({ class: "pv-sx-global" }),
 };
 
 function build(view: EditorView): DecorationSet {

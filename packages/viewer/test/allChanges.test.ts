@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GitStatusFile } from "@rae/schema";
+import type { GitStatusFile } from "@pervidere/schema";
 import type { StackNode } from "../src/graph/renderStack.ts";
 import { type ChangesHistory, goBackIn, goForwardIn, groupSharedLayouts, pickOrder, pushPlace, stepPick, wasRenderedIn, wasUsedIn } from "../src/lib/allChanges.ts";
 import type { ChangedElement } from "../src/lib/changedElements.ts";

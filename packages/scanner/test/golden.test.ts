@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 import { REACT_ROUTER_PROJECTS } from "./reactRouterFixtures.ts";
 import { TANSTACK_FILES } from "./tanstack.test.ts";
@@ -12,12 +12,12 @@ import { TANSTACK_FILES } from "./tanstack.test.ts";
  * (React, the Next.js App and Pages Routers, middleware, rendering, Cache Components, TanStack Router,
  * React Query / tRPC / HTTP clients), compared to the JSON kept in test/golden. Any change to what a
  * scan holds fails here. Moving framework rules into adapters must keep these byte-identical.
- * After an intended change: `RAE_UPDATE_GOLDEN=1 bun test packages/scanner/test/golden.test.ts`.
+ * After an intended change: `PERVIDERE_UPDATE_GOLDEN=1 bun test packages/scanner/test/golden.test.ts`.
  */
 
 const fixture = (name: string) => new URL(`../../fixtures/${name}/`, import.meta.url).pathname;
 const goldenDir = new URL("./golden/", import.meta.url).pathname;
-const UPDATE = process.env.RAE_UPDATE_GOLDEN === "1";
+const UPDATE = process.env.PERVIDERE_UPDATE_GOLDEN === "1";
 
 const LAYOUT = `export default function L({ children }: { children: unknown }) { return <html>{children as never}</html>; }`;
 const ALIAS = `{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["./*"] } } }`;
@@ -115,7 +115,7 @@ export function normalize(s: Snapshot): unknown {
 }
 
 function writeProject(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), "rae-golden-"));
+  const dir = mkdtempSync(join(tmpdir(), "pv-golden-"));
   for (const [p, t] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, p)), { recursive: true });
     writeFileSync(join(dir, p), t);

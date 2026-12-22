@@ -1,6 +1,6 @@
-import { ActionIconButton, PanelBar, Popover, SearchInput, TagChip } from "@rae/design-system";
-import { IconCollapseAll, IconDebug, IconPanelClose, IconPlay, IconRescan, IconStop } from "@rae/design-system/icons";
-import type { TestFile, TestNode, TestPackage } from "@rae/schema/tests";
+import { ActionIconButton, PanelBar, Popover, SearchInput, TagChip } from "@pervidere/design-system";
+import { IconCollapseAll, IconDebug, IconPanelClose, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
+import type { TestFile, TestNode, TestPackage } from "@pervidere/schema/tests";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
 import { rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
@@ -119,38 +119,38 @@ export function TestsSidePanel() {
       </PanelBar>
       </div>
       {info?.fake && (
-        <div className="rae-tests__banner" role="note" onContextMenu={menuOn(bannerMenu)}>
+        <div className="pv-tests__banner" role="note" onContextMenu={menuOn(bannerMenu)}>
           Test runner: fake
         </div>
       )}
-      <div className="rae-tests__toolbar" role="toolbar" aria-label="Tests" onContextMenu={menuOn(treeAreaMenu)}>
-        <button type="button" className="rae-tests__btn" data-act="run-all" disabled={busy || !ready.length} title={busy ? "A run is in progress" : "Run all"} onClick={() => void runAll()}>
+      <div className="pv-tests__toolbar" role="toolbar" aria-label="Tests" onContextMenu={menuOn(treeAreaMenu)}>
+        <button type="button" className="pv-tests__btn" data-act="run-all" disabled={busy || !ready.length} title={busy ? "A run is in progress" : "Run all"} onClick={() => void runAll()}>
           <IconPlay size={13} /> Run all
         </button>
-        <button type="button" className="rae-tests__btn" data-act="run-failed" disabled={busy || !anyFailed} title={busy ? "A run is in progress" : "Run failed"} onClick={() => void runFailed()}>
+        <button type="button" className="pv-tests__btn" data-act="run-failed" disabled={busy || !anyFailed} title={busy ? "A run is in progress" : "Run failed"} onClick={() => void runFailed()}>
           Run failed
         </button>
-        <button type="button" className="rae-tests__btn" data-act="run-coverage" disabled={busy || !ready.some((p) => p.can.coverage)} title={busy ? "A run is in progress" : "Run all with coverage"} onClick={() => void runAll("coverage")}>
+        <button type="button" className="pv-tests__btn" data-act="run-coverage" disabled={busy || !ready.some((p) => p.can.coverage)} title={busy ? "A run is in progress" : "Run all with coverage"} onClick={() => void runAll("coverage")}>
           Run with coverage
         </button>
-        <span className="rae-tests__spacer" />
+        <span className="pv-tests__spacer" />
         <ActionIconButton label="Stop" icon={<IconStop />} size="2xs" color={busy ? "tests.failed.fg" : "fg.subtle"} disabled={c.run?.status !== "running"} onClick={() => void stopTests()} />
         <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="2xs" color="fg.subtle" onClick={collapseAll} />
       </div>
       {/* watch mode (spec test-watch F3): the toggle, its ▾ and the state line next to it; the row's menu is the chip's */}
-      <div className="rae-tests__watchrow" onContextMenu={(e) => openMenu(e, watchChipMenu, "Watch")}>
+      <div className="pv-tests__watchrow" onContextMenu={(e) => openMenu(e, watchChipMenu, "Watch")}>
         <WatchToggle />
         <WatchLine />
       </div>
-      <div className="rae-tests__filter" onContextMenu={(e) => !(e.target as HTMLElement).closest("input, button") && openMenu(e, treeAreaMenu)}>
+      <div className="pv-tests__filter" onContextMenu={(e) => !(e.target as HTMLElement).closest("input, button") && openMenu(e, treeAreaMenu)}>
         <SearchInput size="xs" placeholder="Filter tests and files" value={filter.text} onValueChange={(text) => setTestsFilter({ ...filter, text })} aria-label="Filter tests and files" />
-        <div className="rae-tests__chips">
+        <div className="pv-tests__chips">
           {(["failed", "passed", "skipped", "notrun"] as StatusFilter[]).map((st) => (
             <button
               key={st}
               type="button"
-              className="rae-tests__chip"
+              className="pv-tests__chip"
               data-st={st}
               data-menu=""
               aria-pressed={filter.status === st}
@@ -162,12 +162,12 @@ export function TestsSidePanel() {
           ))}
         </div>
       </div>
-      <div className="rae-tests__summary" aria-live="polite" data-st={c.run?.status} data-menu="" tabIndex={-1} onContextMenu={menuOn(treeAreaMenu)}>
+      <div className="pv-tests__summary" aria-live="polite" data-st={c.run?.status} data-menu="" tabIndex={-1} onContextMenu={menuOn(treeAreaMenu)}>
         {summary}
       </div>
       <ChangedNote />
       <div
-        className="rae-tests__tree"
+        className="pv-tests__tree"
         role="tree"
         aria-label="Tests"
         onKeyDown={onTreeKey}
@@ -176,14 +176,14 @@ export function TestsSidePanel() {
           openMenu(e, treeAreaMenu);
         }}
       >
-        {error && <div className="rae-tests__empty">Couldn't read the tests: {error}</div>}
+        {error && <div className="pv-tests__empty">Couldn't read the tests: {error}</div>}
         {!error && info && !allFiles.length && (
-          <div className="rae-tests__empty">
+          <div className="pv-tests__empty">
             <b>No test files yet</b>
             <span>Looked for *.test.* / *.spec.* / __tests__/</span>
           </div>
         )}
-        {!info && !error && <div className="rae-tests__empty">Looking for tests…</div>}
+        {!info && !error && <div className="pv-tests__empty">Looking for tests…</div>}
         {rows.map((r) => r.el(r.key === tabKey))}
       </div>
       {setupPkg && <SetupPopover p={setupPkg} onClose={() => useTests.setState({ setupFor: undefined })} />}
@@ -212,11 +212,11 @@ function PackageRow({ p, status, open, picked, tab, count }: { p: TestPackage; s
   const name = p.name ?? (p.dir || "project");
   if (p.state !== "ready")
     return (
-      <div className="rae-tests__row" data-key={key} data-dim="" role="treeitem" aria-level={1} aria-selected={picked} tabIndex={tab ? 0 : -1} data-menu="" style={{ paddingLeft: 6 }} onClick={() => pickRow(key)} onContextMenu={(e) => openMenu(e, () => packageMenu(p), name)}>
-        <span className="rae-tests__name">{name}</span>
-        <span className="rae-tests__why">{p.why}</span>
+      <div className="pv-tests__row" data-key={key} data-dim="" role="treeitem" aria-level={1} aria-selected={picked} tabIndex={tab ? 0 : -1} data-menu="" style={{ paddingLeft: 6 }} onClick={() => pickRow(key)} onContextMenu={(e) => openMenu(e, () => packageMenu(p), name)}>
+        <span className="pv-tests__name">{name}</span>
+        <span className="pv-tests__why">{p.why}</span>
         {p.state === "notInstalled" && (
-          <button type="button" className="rae-tests__link" data-act="row-install" onClick={(e) => (e.stopPropagation(), installRunner())}>
+          <button type="button" className="pv-tests__link" data-act="row-install" onClick={(e) => (e.stopPropagation(), installRunner())}>
             Install
           </button>
         )}
@@ -224,7 +224,7 @@ function PackageRow({ p, status, open, picked, tab, count }: { p: TestPackage; s
     );
   return (
     <div
-      className="rae-tests__row"
+      className="pv-tests__row"
       data-key={key}
       data-kind="package"
       role="treeitem"
@@ -241,8 +241,8 @@ function PackageRow({ p, status, open, picked, tab, count }: { p: TestPackage; s
     >
       <Twisty open={open} onClick={() => toggleRow(key)} />
       <StatusIcon status={status} />
-      <span className="rae-tests__name rae-tests__pkg">{name}</span>
-      <span className="rae-tests__dim">{count} {count === 1 ? "file" : "files"}</span>
+      <span className="pv-tests__name pv-tests__pkg">{name}</span>
+      <span className="pv-tests__dim">{count} {count === 1 ? "file" : "files"}</span>
       <RowActions run={() => void runAll("run", p.dir)} debug={p.can.debug ? () => void runAll("debug", p.dir) : undefined} what={name} />
     </div>
   );
@@ -255,7 +255,7 @@ function FileRow({ f, pkg, level, status, open, picked, tab, stale, paused }: { 
   const fr = useTests((s) => s.fileResults[f.file]);
   return (
     <div
-      className="rae-tests__row"
+      className="pv-tests__row"
       data-key={key}
       data-kind="file"
       data-file={f.file}
@@ -272,14 +272,14 @@ function FileRow({ f, pkg, level, status, open, picked, tab, stale, paused }: { 
       onKeyDown={(e) => rowKeys(e, key, { run: () => void runFiles([f.file]), open: () => openInCode(f.file), toggle: (o) => toggleRow(key, o) })}
       onContextMenu={(e) => openMenu(e, () => fileMenu(f), f.file)}
     >
-      {f.nodes.length ? <Twisty open={open} onClick={() => toggleRow(key)} /> : <span className="rae-tests__twisty" />}
+      {f.nodes.length ? <Twisty open={open} onClick={() => toggleRow(key)} /> : <span className="pv-tests__twisty" />}
       <StatusIcon status={status} stale={stale} paused={paused} />
-      <span className="rae-tests__name">
-        {cut >= 0 && <span className="rae-tests__dim">{rel.slice(0, cut + 1)}</span>}
+      <span className="pv-tests__name">
+        {cut >= 0 && <span className="pv-tests__dim">{rel.slice(0, cut + 1)}</span>}
         {rel.slice(cut + 1)}
       </span>
-      {f.parseError && <span className="rae-tests__why" title={f.parseError}>can't be read</span>}
-      <span className="rae-tests__dur">{fr?.durationMs !== undefined ? dur(fr.durationMs) : ""}</span>
+      {f.parseError && <span className="pv-tests__why" title={f.parseError}>can't be read</span>}
+      <span className="pv-tests__dur">{fr?.durationMs !== undefined ? dur(fr.durationMs) : ""}</span>
       <RowActions run={() => void runFiles([f.file])} debug={pkg.can.debug ? () => void runFiles([f.file], "debug") : undefined} what={rel} />
     </div>
   );
@@ -292,7 +292,7 @@ function NodeRow({ f, n, level, c, open, picked, tab, stale, paused }: { f: Test
   const label = `${n.title}, ${STATUS_WORD[status]}${r?.durationMs !== undefined ? `, ${dur(r.durationMs)}` : ""}`;
   return (
     <div
-      className="rae-tests__row"
+      className="pv-tests__row"
       data-key={n.id}
       data-kind={n.kind}
       role="treeitem"
@@ -308,12 +308,12 @@ function NodeRow({ f, n, level, c, open, picked, tab, stale, paused }: { f: Test
       onKeyDown={(e) => rowKeys(e, n.id, { run: () => void runNodes([n.id]), open: () => openInCode(f.file, n.line), ...(n.children?.length ? { toggle: (o?: boolean) => toggleRow(n.id, o) } : {}) })}
       onContextMenu={(e) => openMenu(e, () => nodeMenu(f, n, r), n.title)}
     >
-      {n.children?.length ? <Twisty open={open} onClick={() => toggleRow(n.id)} /> : <span className="rae-tests__twisty" />}
+      {n.children?.length ? <Twisty open={open} onClick={() => toggleRow(n.id)} /> : <span className="pv-tests__twisty" />}
       <StatusIcon status={status} stale={stale} paused={paused} />
-      <span className="rae-tests__name" data-mode={n.mode}>
+      <span className="pv-tests__name" data-mode={n.mode}>
         {n.title}
       </span>
-      <span className="rae-tests__dur" data-slow={(r?.durationMs ?? 0) >= 300 || undefined}>
+      <span className="pv-tests__dur" data-slow={(r?.durationMs ?? 0) >= 300 || undefined}>
         {r?.durationMs !== undefined ? dur(r.durationMs) : ""}
       </span>
       <RowActions run={() => void runNodes([n.id])} debug={pkg?.can.debug ? () => void runNodes([n.id], "debug") : undefined} what={n.title} />
@@ -324,7 +324,7 @@ function NodeRow({ f, n, level, c, open, picked, tab, stale, paused }: { f: Test
 function Twisty({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
     <span
-      className="rae-tests__twisty"
+      className="pv-tests__twisty"
       data-open={open || undefined}
       aria-hidden
       onClick={(e) => {
@@ -340,7 +340,7 @@ function Twisty({ open, onClick }: { open: boolean; onClick: () => void }) {
 function RowActions({ run, debug, what }: { run: () => void; debug?: () => void; what: string }) {
   const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
   return (
-    <span className="rae-tests__acts" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+    <span className="pv-tests__acts" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <ActionIconButton label={busy ? "A run is in progress" : `Run ${what}`} tooltip="native" icon={<IconPlay />} size="2xs" color="tests.passed.fg" disabled={busy} onClick={run} />
       {debug && <ActionIconButton label={busy ? "A run is in progress" : `Debug ${what}`} tooltip="native" icon={<IconDebug />} size="2xs" color="fg.subtle" disabled={busy} onClick={debug} />}
     </span>
@@ -352,32 +352,32 @@ function SetupPopover({ p, onClose }: { p: TestPackage; onClose: () => void }) {
   const name = p.name ?? (p.dir || "project");
   return (
     <Popover open onOpenChange={(o) => !o && onClose()} at={{ x: 260, y: 90 }} label={`Test setup of ${name}`} width="380px">
-      <div className="rae-tests__setup" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => evidenceMenu(p))}>
-        <div className="rae-tests__setup-title">
+      <div className="pv-tests__setup" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => evidenceMenu(p))}>
+        <div className="pv-tests__setup-title">
           {name} · {runnerLabel(p)}
         </div>
-        {p.why && <div className="rae-tests__why">{p.why}</div>}
-        <div className="rae-tests__setup-h">Found by</div>
+        {p.why && <div className="pv-tests__why">{p.why}</div>}
+        <div className="pv-tests__setup-h">Found by</div>
         {p.evidence.map((line) => (
-          <div key={line} className="rae-tests__setup-line" onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => evidenceMenu(p, line)))}>
+          <div key={line} className="pv-tests__setup-line" onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => evidenceMenu(p, line)))}>
             {line}
           </div>
         ))}
         {p.config && (
           <>
-            <div className="rae-tests__setup-h">Config</div>
-            <div className="rae-tests__setup-line">{p.config}</div>
+            <div className="pv-tests__setup-h">Config</div>
+            <div className="pv-tests__setup-line">{p.config}</div>
           </>
         )}
         {p.notCarried?.length ? (
           <>
-            <div className="rae-tests__setup-h">Not carried from the script</div>
-            <div className="rae-tests__setup-line">{p.notCarried.join(" ")}</div>
+            <div className="pv-tests__setup-h">Not carried from the script</div>
+            <div className="pv-tests__setup-line">{p.notCarried.join(" ")}</div>
           </>
         ) : null}
         {p.state === "notInstalled" && (
-          <div className="rae-tests__setup-line">
-            <button type="button" className="rae-tests__btn" data-act="setup-install" onClick={() => installRunner()}>
+          <div className="pv-tests__setup-line">
+            <button type="button" className="pv-tests__btn" data-act="setup-install" onClick={() => installRunner()}>
               Install
             </button>{" "}
             runs the folder's install in the Scripts console; the tests are read again when it ends.
@@ -399,22 +399,22 @@ function ChangedNote() {
   if (!note || (!note.more.length && !note.unlinked.length)) return null;
   const n = note.unlinked.length;
   return (
-    <div className="rae-tests__changed">
+    <div className="pv-tests__changed">
       {note.more.map((pkg) => (
-        <span key={pkg} className="rae-tests__changed-row" data-menu="" tabIndex={-1} data-act="also-changed" onContextMenu={menuOn(() => alsoChangedMenu(pkg))}>
+        <span key={pkg} className="pv-tests__changed-row" data-menu="" tabIndex={-1} data-act="also-changed" onContextMenu={menuOn(() => alsoChangedMenu(pkg))}>
           Also changed: <code>{pkg.split("/").pop() || pkg}</code> ·{" "}
-          <button type="button" className="rae-tests__link" disabled={busy} onClick={() => void runAll("run", pkg)}>
+          <button type="button" className="pv-tests__link" disabled={busy} onClick={() => void runAll("run", pkg)}>
             Run
           </button>
         </span>
       ))}
       {n > 0 && (
-        <span className="rae-tests__changed-row" data-menu="" tabIndex={-1} data-act="no-linked" onContextMenu={menuOn(() => unlinkedMenu(note.unlinked))}>
+        <span className="pv-tests__changed-row" data-menu="" tabIndex={-1} data-act="no-linked" onContextMenu={menuOn(() => unlinkedMenu(note.unlinked))}>
           {n} changed {n === 1 ? "file has" : "files have"} no linked test:{" "}
           {note.unlinked.map((f, i) => (
             <span key={f}>
               {i > 0 && ", "}
-              <button type="button" className="rae-tests__link" title={`Open ${f} in Code`} onClick={() => openInCode(f)}>
+              <button type="button" className="pv-tests__link" title={`Open ${f} in Code`} onClick={() => openInCode(f)}>
                 {f.split("/").pop()}
               </button>
             </span>

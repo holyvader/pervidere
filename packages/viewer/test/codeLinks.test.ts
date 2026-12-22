@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Edge, GraphNode, Snapshot } from "@rae/schema";
+import type { Edge, GraphNode, Snapshot } from "@pervidere/schema";
 import { buildIndex } from "../src/graph/relations.ts";
 import { codeLinks, isDeclarationSite } from "../src/lib/codeLinks.ts";
 import { lexSource } from "../src/lib/syntax.ts";

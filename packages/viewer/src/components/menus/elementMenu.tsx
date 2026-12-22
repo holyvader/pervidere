@@ -1,7 +1,7 @@
 import { elementTestsGroup } from "../tests/testsMenu.tsx";
 import { elementCoverageGroup } from "../coverage/coverageMenus.tsx";
 import { editPropsEntries } from "../debug/editProps.tsx";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import {
   IconAgent,
   IconCode,
@@ -15,8 +15,8 @@ import {
   IconSelect,
   IconTrash,
   IconViewOptions,
-} from "@rae/design-system/icons";
-import type { GraphNode, Snapshot } from "@rae/schema";
+} from "@pervidere/design-system/icons";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { isFolder } from "../../graph/drawn.ts";
 import { folderPath } from "../../graph/folder.ts";
 import { askDelete, canDelete } from "../../lib/deleteFile.ts";

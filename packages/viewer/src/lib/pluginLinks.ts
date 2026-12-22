@@ -13,7 +13,7 @@ export const openInBrowser = (url: string) => void openRequestPage(url).catch((e
 export function focusTicketTitle() {
   let tries = 0;
   const go = () => {
-    const h = document.querySelector<HTMLElement>(".rae-pspace .rae-pdoc__title");
+    const h = document.querySelector<HTMLElement>(".pv-pspace .pv-pdoc__title");
     if (h) return h.focus();
     if (++tries < 30) requestAnimationFrame(go);
   };

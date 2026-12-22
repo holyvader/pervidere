@@ -2,7 +2,7 @@ import { execFile, execFileSync, spawn, type ChildProcess } from "node:child_pro
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
-import { INSTALL_SCRIPT, type PackageManager, type RunEvent, type RunSummary, type ScriptsInfo } from "@rae/schema";
+import { INSTALL_SCRIPT, type PackageManager, type RunEvent, type RunSummary, type ScriptsInfo } from "@pervidere/schema";
 
 export type { PackageManager, RunEvent, RunSummary, ScriptsInfo };
 
@@ -67,7 +67,7 @@ export function userPath(): Promise<string> {
     const withUsual = (path: string) => [...new Set([...path.split(delimiter).filter(Boolean), ...(process.platform === "win32" ? [] : usual)])].join(delimiter);
     if (process.platform === "win32") return done(withUsual(process.env.PATH ?? ""));
     const shell = process.env.SHELL || (process.platform === "darwin" ? "/bin/zsh" : "/bin/sh");
-    const mark = "__RAE_PATH__";
+    const mark = "__PERVIDERE_PATH__";
     execFile(shell, ["-ilc", `printf '${mark}%s${mark}' "$PATH"`], { timeout: 5000, env: process.env }, (err, stdout) => {
       const found = !err ? String(stdout).split(mark)[1] : undefined;
       done(withUsual(found || process.env.PATH || ""));
@@ -110,7 +110,7 @@ interface Shared {
   /** Stopping everything on exit is set up (once per process). */
   cleanup: boolean;
 }
-const shared: Shared = ((globalThis as { __raeScriptRuns?: Shared }).__raeScriptRuns ??= { runs: new Map(), starting: new Map(), nextId: 0, cleanup: false });
+const shared: Shared = ((globalThis as { __pvScriptRuns?: Shared }).__pvScriptRuns ??= { runs: new Map(), starting: new Map(), nextId: 0, cleanup: false });
 const runs = shared.runs;
 const starting = shared.starting;
 
@@ -135,9 +135,9 @@ export interface InspectorOptions {
 }
 type InspectorHooks = { add: (url: string, dir: string, opts?: InspectorOptions) => void; remove: (url: string) => void };
 export function onInspector(add: InspectorHooks["add"], remove: InspectorHooks["remove"]) {
-  (globalThis as { __raeInspectorHooks?: InspectorHooks }).__raeInspectorHooks = { add, remove };
+  (globalThis as { __pvInspectorHooks?: InspectorHooks }).__pvInspectorHooks = { add, remove };
 }
-export const inspectorHooks = () => (globalThis as { __raeInspectorHooks?: InspectorHooks }).__raeInspectorHooks;
+export const inspectorHooks = () => (globalThis as { __pvInspectorHooks?: InspectorHooks }).__pvInspectorHooks;
 
 /** Node's line once the program is done while a debugger is attached: it holds until we detach (A1). */
 export const INSPECTOR_ENDING = /^Waiting for the debugger to disconnect\.\.\.\r?$/m;
@@ -348,17 +348,17 @@ const ROWS = 40;
  * pipes then) on Windows or without `script`.
  */
 function inTerminal(bin: string, args: string[], path: string): [string, string[]] | null {
-  if (process.platform === "win32" || process.env.RAE_SCRIPTS_NO_TTY) return null;
+  if (process.platform === "win32" || process.env.PERVIDERE_SCRIPTS_NO_TTY) return null;
   const script = which("script", path) ?? (existsSync("/usr/bin/script") ? "/usr/bin/script" : null);
   if (!script) return null;
   const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
   // the program, then (macOS' `script` waits for its stdin to end, not for the program) the sleep
   // feeding it ended, so `script` ends too; the program's status is the run's
-  const inner = `stty cols ${COLS} rows ${ROWS} 2>/dev/null; ${[bin, ...args].map(q).join(" ")}; s=$?; pkill -g "$RAE_PGID" -x sleep 2>/dev/null; exit $s`;
+  const inner = `stty cols ${COLS} rows ${ROWS} 2>/dev/null; ${[bin, ...args].map(q).join(" ")}; s=$?; pkill -g "$PERVIDERE_PGID" -x sleep 2>/dev/null; exit $s`;
   const run = process.platform === "darwin" ? `${q(script)} -q /dev/null /bin/sh -c ${q(inner)}` : `${q(script)} -qfec ${q(inner)} /dev/null`;
   // the sleep keeps nothing of ours open (its stderr away): the run's output ends with the program.
   // `$$` is the run's process group (it starts detached): the program, in the terminal's own session, is told it
-  return ["/bin/sh", ["-c", `RAE_PGID=$$; export RAE_PGID; sleep 2147483647 2>/dev/null | ${run} & wait $!`]];
+  return ["/bin/sh", ["-c", `PERVIDERE_PGID=$$; export PERVIDERE_PGID; sleep 2147483647 2>/dev/null | ${run} & wait $!`]];
 }
 
 /**
@@ -485,7 +485,7 @@ export async function stopAllRuns(graceMs = 150): Promise<void> {
 }
 
 /** Other runs that stop with this process (test runs, A13): each called with the grace, at once on exit. */
-const stoppers = ((globalThis as { __raeStopAll?: Set<(graceMs: number) => Promise<void>> }).__raeStopAll ??= new Set());
+const stoppers = ((globalThis as { __pvStopAll?: Set<(graceMs: number) => Promise<void>> }).__pvStopAll ??= new Set());
 export function onStopAll(fn: (graceMs: number) => Promise<void>) {
   stoppers.add(fn);
 }

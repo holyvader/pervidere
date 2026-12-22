@@ -7,7 +7,7 @@ import { pluginsApi, pluginsContext } from "../src/plugins.ts";
 
 /* Plugin secrets (spec F3.1–F3.10, review A2, A10, A15). */
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-keychain-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-keychain-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const repo = join(import.meta.dir, "../../..");
 let n = 0;
@@ -18,7 +18,7 @@ function setup() {
   mkdirSync(plugins, { recursive: true });
   cpSync(join(repo, "plugins/linear"), join(plugins, "linear"), { recursive: true });
   cpSync(join(repo, "packages/fixtures/plugins-net/net-hostile"), join(plugins, "net-hostile"), { recursive: true });
-  const ctx = pluginsContext(plugins, root, { RAE_FAKE_KEYCHAIN: "1", RAE_FAKE_NET: "1" });
+  const ctx = pluginsContext(plugins, root, { PERVIDERE_FAKE_KEYCHAIN: "1", PERVIDERE_FAKE_NET: "1" });
   return { root, plugins, ctx };
 }
 const q = (s: string) => new URLSearchParams(s);
@@ -27,7 +27,7 @@ const post = (ctx: ReturnType<typeof setup>["ctx"], sub: string, body: unknown) 
 
 describe("backends (F3.10, A10, A15)", () => {
   test("the flag → fake; Bun.secrets → os; none (Node) → session", () => {
-    expect(selectStore({ RAE_FAKE_KEYCHAIN: "1" }, undefined).backend).toBe("fake");
+    expect(selectStore({ PERVIDERE_FAKE_KEYCHAIN: "1" }, undefined).backend).toBe("fake");
     const api: BunSecretsApi = { get: async () => null, set: async () => {}, delete: async () => true };
     expect(selectStore({}, { secrets: api }).backend).toBe("os");
     expect(selectStore({}, {}).backend).toBe("session");
@@ -136,7 +136,7 @@ describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
     const plugins = join(root, "plugins");
     mkdirSync(plugins, { recursive: true });
     const builtin = join(repo, "plugins");
-    const ctx = pluginsContext(plugins, root, { RAE_FAKE_KEYCHAIN: "1", RAE_FAKE_NET: "1" }, builtin);
+    const ctx = pluginsContext(plugins, root, { PERVIDERE_FAKE_KEYCHAIN: "1", PERVIDERE_FAKE_NET: "1" }, builtin);
     // the built-in one, no user folder: set works with its integrity, under the same id
     expect((await post(ctx, "/secrets/set", { id: "linear", integrity: await integrity(ctx, "linear"), name: "api-key", value: "lin_api_test" })).status).toBe(200);
     expect(await ctx.secrets.store.get("linear/api-key")).toBe("lin_api_test");

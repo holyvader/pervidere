@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconClear, IconClose, IconCopy, IconExternal, IconOpen, IconPaste, IconPlus } from "@rae/design-system/icons";
-import type { TerminalInfo } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconClear, IconClose, IconCopy, IconExternal, IconOpen, IconPaste, IconPlus } from "@pervidere/design-system/icons";
+import type { TerminalInfo } from "@pervidere/schema";
 import { keyHint } from "../../lib/keymap.ts";
 import type { TerminalLink } from "../../lib/terminalView.ts";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";

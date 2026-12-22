@@ -1,6 +1,6 @@
-import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, SegmentedControl, Select, SwitchField, Text, Textarea, textPx, Tooltip } from "@rae/design-system";
-import { IconEdit, IconForward, IconParallel, IconPlus, IconRelations, IconRemove, IconWarning } from "@rae/design-system/icons";
-import type { LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
+import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, SegmentedControl, Select, SwitchField, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
+import { IconEdit, IconForward, IconParallel, IconPlus, IconRelations, IconRemove, IconWarning } from "@pervidere/design-system/icons";
+import type { LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
 import { useRef, useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { agentOptions, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";

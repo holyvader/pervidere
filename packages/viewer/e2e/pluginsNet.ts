@@ -1,7 +1,7 @@
 /**
  * Plugins that talk to issue trackers, end to end (spec F0–F7 with review A1–A16, design §1–§18),
- * driven by the harness: RAE_FAKE_NET=1 (a fake Linear world behind the real proxy and its checks),
- * RAE_FAKE_KEYCHAIN=1 (an in-memory keychain), RAE_FAKE_AGENT=1. It sets everything up itself: a copy
+ * driven by the harness: PERVIDERE_FAKE_NET=1 (a fake Linear world behind the real proxy and its checks),
+ * PERVIDERE_FAKE_KEYCHAIN=1 (an in-memory keychain), PERVIDERE_FAKE_AGENT=1. It sets everything up itself: a copy
  * of packages/fixtures/next-app in a temp folder made a git repo, the fixtures in
  * packages/fixtures/plugins-net copied to `<tmp>/plugins` (__ORIGIN__ filled in), Linear and Jira as the app's
  * built-in plugins (the repo's plugins/, as `bun run dev` finds them: not copied),
@@ -23,7 +23,7 @@ const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
 // ── Setup ────────────────────────────────────────────────────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-plugins-net-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-plugins-net-e2e-")));
 const proj = join(tmp, "next-app");
 cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 writeFileSync(join(proj, ".gitignore"), ".explorer\n");
@@ -48,7 +48,7 @@ execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merg
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, RAE_SNAPSHOTS: snapshots, RAE_PLUGINS_DIR: pluginsDir, RAE_FAKE_NET: "1", RAE_FAKE_KEYCHAIN: "1", RAE_FAKE_AGENT: "1" },
+  env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_PLUGINS_DIR: pluginsDir, PERVIDERE_FAKE_NET: "1", PERVIDERE_FAKE_KEYCHAIN: "1", PERVIDERE_FAKE_AGENT: "1" },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -127,10 +127,10 @@ await page.addInitScript((consents) => {
   }
 }, seeded);
 
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 async function open() {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
   await page.waitForTimeout(1200);
 }
 const until = async (fn: () => Promise<unknown>, ms = 8000) => {
@@ -146,22 +146,22 @@ const row = (name: string) => dialog().getByRole("listitem", { name });
 async function palette(text: string) {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+Shift+P");
-  const input = page.locator(".rae-codev__palette-input");
+  const input = page.locator(".pv-codev__palette-input");
   await input.waitFor({ timeout: 5000 });
   await input.fill(`>${text}`);
-  return page.locator(".rae-codev__palette-item");
+  return page.locator(".pv-codev__palette-item");
 }
 const linearItem = () => page.getByRole("tab", { name: "Linear · Linear" });
-const space = () => page.locator("section.rae-pspace");
+const space = () => page.locator("section.pv-pspace");
 const tree = () => page.getByRole("tree", { name: "Linear" });
-const treeRow = (text: string) => tree().locator(".rae-pview__row", { hasText: text });
-const chip = (label: string) => page.getByRole("group", { name: "Linear filters" }).locator(".rae-pview__chip", { hasText: `${label}:` });
-const tab = (kicker: string) => space().locator(".rae-pspace__tab", { hasText: kicker });
-const title = () => space().locator(".rae-pdoc__title");
+const treeRow = (text: string) => tree().locator(".pv-pview__row", { hasText: text });
+const chip = (label: string) => page.getByRole("group", { name: "Linear filters" }).locator(".pv-pview__chip", { hasText: `${label}:` });
+const tab = (kicker: string) => space().locator(".pv-pspace__tab", { hasText: kicker });
+const title = () => space().locator(".pv-pdoc__title");
 
 await open();
 // the main view as it was before the workspace: Code with a file, to check it comes back exactly
-await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+await page.evaluate(() => (window as any).__pv.getState().setViewMode("code"));
 
 // ── Settings › Plugins (design §2) ───────────────────────────────────────────────────────────────
 const items = await palette("Manage Plugins");
@@ -189,7 +189,7 @@ check(await until(() => page.getByRole("tab", { name: "Probes · Net Hostile" })
 const before = await store<{ viewMode: string; treeView: string; tabs: number }>("({ viewMode: s.viewMode, treeView: s.treeView })");
 await linearItem().click();
 check(await until(() => space().isVisible()), "F7.18 the Linear item enters the workspace over the main area");
-check(await page.evaluate(() => !!document.querySelector("section.rae-pspace")?.parentElement?.parentElement?.querySelector("[inert]")), "F7.18 the main column under it is inert (kept mounted)");
+check(await page.evaluate(() => !!document.querySelector("section.pv-pspace")?.parentElement?.parentElement?.querySelector("[inert]")), "F7.18 the main column under it is inert (kept mounted)");
 check(await until(() => page.getByText("Connect Linear").isVisible()), "F3 no key: the view says Connect Linear");
 check((await linearLog()).length === 0, "F3 no request without a key");
 
@@ -208,8 +208,8 @@ check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "F7.
 let log = await linearLog();
 check(log.length >= 1 && log.every((e) => e.key === "test" && e.headers.includes("authorization") && e.userAgent === "react-app-explorer-plugin/linear"), "F3.4 the server added the key (Authorization) and the plugin user agent");
 check(!requests.some((r) => r.includes("linear.app")), "F2 the page itself never contacts linear.app");
-check(await tree().locator(".rae-pview__row", { hasText: "In Progress · 2" }).isVisible(), "design §1 group row In Progress · 2");
-const chipNames = () => page.getByRole("group", { name: "Linear filters" }).locator(".rae-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
+check(await tree().locator(".pv-pview__row", { hasText: "In Progress · 2" }).isVisible(), "design §1 group row In Progress · 2");
+const chipNames = () => page.getByRole("group", { name: "Linear filters" }).locator(".pv-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
 const chipsText = await chipNames();
 check(chipsText === "Assignee: Me|Author: Anyone|Status: Open", "F7.8 the filter strip: Assignee: Me, Author: Anyone, Status: Open");
 await shot("list");
@@ -243,11 +243,11 @@ check(chipsAfter === "Assignee: Me|Author: Anyone|Status: Open" && (await linear
 await chip("Assignee").focus();
 await page.keyboard.press("Enter");
 // (five options: no type-to-filter row; typing jumps to the first match, the listbox's type-ahead)
-await until(() => page.evaluate(() => !!document.activeElement?.closest(".rae-pfilter__list, .rae-pfilter__input")));
+await until(() => page.evaluate(() => !!document.activeElement?.closest(".pv-pfilter__list, .pv-pfilter__input")));
 await page.keyboard.type("uns");
 await page.keyboard.press("Enter");
 check(await until(async () => (await chip("Assignee").getAttribute("aria-label"))?.startsWith("Assignee: Unassigned")), "F7.10 keyboard: Assignee → Unassigned");
-check(await until(() => page.evaluate(() => document.activeElement?.classList.contains("rae-pview__chip"))), "F7.10 focus is back on the chip");
+check(await until(() => page.evaluate(() => document.activeElement?.classList.contains("pv-pview__chip"))), "F7.10 focus is back on the chip");
 await page.getByRole("group", { name: "Linear filters" }).waitFor();
 await chip("Assignee").click();
 await page.getByRole("option", { name: "Me", exact: true }).click();
@@ -265,44 +265,44 @@ const missing = ["In Progress", "Assignee", "Bart", "Steps", "sub-issues · 2", 
 check(!missing.length, `F7.11${missing.length ? ` (missing ${missing.join(", ")})` : ""} status, assignee, the description's heading, sub-issues and comments show`);
 // Bart (2026-12-15): a picture on Linear's uploads shows in place, loaded through the app with the key; the page never contacts the host
 {
-  const pic = space().locator(".rae-pdoc__md .rae-pmd__pic img");
+  const pic = space().locator(".pv-pdoc__md .pv-pmd__pic img");
   const loaded = await until(() => pic.evaluate((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth === 480).catch(() => false));
   const src = (await pic.getAttribute("src")) ?? "";
   check(loaded && src.startsWith("/api/plugins/media?") && !requests.some((r) => r.startsWith("https://uploads.linear.app")) && (await netLog()).some((e) => e.host === "uploads.linear.app" && e.key === "test"), `F4.12 Linear's picture shows (480px wide), through the app with the key (${src.slice(0, 40)}…)`);
 }
-check((await space().locator('.rae-pdoc__md a[href="https://linear.app/acme/doc/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[data-plugin-link][href*="evil.test"]').count()) >= 1, "F4.12 every web link is a link badge (Bart: ticket text is trusted), linear.app and evil.test alike");
-check((await space().locator(".rae-pdoc__md b").count()) === 0 && doc.includes("<b>raw html stays text</b>"), "F4.12 raw HTML stays text");
+check((await space().locator('.pv-pdoc__md a[href="https://linear.app/acme/doc/auth"]').count()) === 1 && (await space().locator('.pv-pdoc__md a[data-plugin-link][href*="evil.test"]').count()) >= 1, "F4.12 every web link is a link badge (Bart: ticket text is trusted), linear.app and evil.test alike");
+check((await space().locator(".pv-pdoc__md b").count()) === 0 && doc.includes("<b>raw html stays text</b>"), "F4.12 raw HTML stays text");
 {
   // Bart 2026-12-16: Linear's mentions (a profile link, a bare @name of a listed person) are pills; you twice (description + comment)
-  const names = await space().locator(".rae-pdoc__md .rae-pmd__mention").evaluateAll((els) => els.map((e) => `${e.textContent}${e.hasAttribute("data-you") ? "*" : ""}`));
-  check(names.join("|") === "@Bart Kowalski*|@dana|@bart*" && (await space().locator(".rae-pdoc__youchip").innerText()).includes("Mentions you · 2"), `Linear mentions: ${names.join(", ")}; Mentions you · 2`);
-  await space().locator(".rae-pdoc__md .rae-pmd__mention[data-you]").first().click({ button: "right" });
+  const names = await space().locator(".pv-pdoc__md .pv-pmd__mention").evaluateAll((els) => els.map((e) => `${e.textContent}${e.hasAttribute("data-you") ? "*" : ""}`));
+  check(names.join("|") === "@Bart Kowalski*|@dana|@bart*" && (await space().locator(".pv-pdoc__youchip").innerText()).includes("Mentions you · 2"), `Linear mentions: ${names.join(", ")}; Mentions you · 2`);
+  await space().locator(".pv-pdoc__md .pv-pmd__mention[data-you]").first().click({ button: "right" });
   const t = (await page.locator("[role=menu]").last().innerText()).replace(/\s+/g, " ");
   check(t.includes("Next mention of you") && t.includes("Previous mention of you") && t.includes("Copy name"), `Linear mentions: right-click with two of you: Next and Previous (${t.slice(0, 120)})`);
   await page.keyboard.press("Escape");
 }
 
 check(await tab("ENG-101").isVisible(), "F7.11 the strip has a tab ENG-101");
-check((await page.locator(".rae-viewswitch").filter({ visible: true }).count()) === 0, "F7.18 no view switch is visible in the workspace");
+check((await page.locator(".pv-viewswitch").filter({ visible: true }).count()) === 0, "F7.18 no view switch is visible in the workspace");
 n0 = (await linearLog()).length;
 await treeRow("ENG-101 Fix login redirect").click();
 await page.waitForTimeout(500);
 check((await linearLog()).length === n0, "F7.11 clicking it again: no request");
 // the link line and the stuck bar (owner binding 3, 4)
-const link = space().locator("a.rae-pdoc__link").first();
+const link = space().locator("a.pv-pdoc__link").first();
 check((await link.innerText()).includes("Open in browser") && (await link.innerText()).includes("linear.app"), "F7.15 the link line reads Open in browser + linear.app");
 await link.click();
 check((await page.evaluate(() => (window as any).__opened as string[])).some((u) => u.startsWith("https://linear.app/acme/issue/ENG-101")), "F7.15 the link opens the ticket in a new browser tab (window.open), the app stays");
 // (a short window, so the fake ticket is taller than its scroll area)
 await page.setViewportSize({ width: 1500, height: 560 });
 await page.waitForTimeout(300);
-await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 400));
-const stuckShown = await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 1));
+await space().locator(".pv-pdoc__scroll").evaluate((el) => el.scrollTo(0, 400));
+const stuckShown = await until(() => space().locator(".pv-pdoc__scroll[data-stuck]").count().then((c) => c === 1));
 check(stuckShown, "F7.15 scrolled: the compact bar shows");
-const stuck = await space().locator(".rae-pdoc__stuck").innerText();
+const stuck = await space().locator(".pv-pdoc__stuck").innerText();
 check(["Status", "In Progress", "Assignee", "Bart", "Priority", "High", "Author", "Dana Kim"].every((t) => stuck.includes(t)) && !stuck.includes("Labels") && !stuck.includes("Fix login redirect"), "F7.15 it holds Status, Assignee, Priority, Author only");
-await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
-check(await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 0)), "F7.15 back at the top: it's gone");
+await space().locator(".pv-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
+check(await until(() => space().locator(".pv-pdoc__scroll[data-stuck]").count().then((c) => c === 0)), "F7.15 back at the top: it's gone");
 await page.setViewportSize({ width: 1500, height: 920 });
 await shot("ticket");
 
@@ -312,10 +312,10 @@ await until(() => title().innerText().then((t) => t === "Cache the session list"
 await treeRow("ENG-112").click();
 await until(() => title().innerText().then((t) => t === "Empty state for search"));
 await tab("ENG-107").click({ button: "middle" });
-check(await until(async () => (await space().locator(".rae-pspace__tab").count()) === 2), "F7.14 middle click closes ENG-107: 2 tabs");
+check(await until(async () => (await space().locator(".pv-pspace__tab").count()) === 2), "F7.14 middle click closes ENG-107: 2 tabs");
 await open();
 check(await until(() => space().isVisible()), "F7.14 after a reload the workspace is back");
-await until(async () => (await space().locator(".rae-pspace__tab").count()) === 2);
+await until(async () => (await space().locator(".pv-pspace__tab").count()) === 2);
 n0 = (await linearLog()).filter((e) => e.query === "issue").length;
 check(await until(() => title().innerText().then((t) => t === "Empty state for search")), "F7.14 the shown tab ENG-112 loads");
 const issueAfter = (await linearLog()).filter((e) => e.query === "issue");
@@ -334,13 +334,13 @@ check(!/\d files · [\d,]+ elements/.test(await statusText()), "D54 inside the w
 // the ticket keeps its scroll across leave / enter (D58: the workspace stays mounted, hidden)
 await page.setViewportSize({ width: 1500, height: 560 });
 await page.waitForTimeout(300);
-await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 300));
+await space().locator(".pv-pdoc__scroll").evaluate((el) => el.scrollTo(0, 300));
 // focus in the main view before entering: leaving by the item puts it back (design §18)
 await linearItem().click();
 await until(async () => !(await space().isVisible()));
 await page.evaluate(() => {
   // the main column: the first child of the box the (now hidden) workspace layer sits in
-  const main = document.querySelector("section.rae-pspace")?.closest("[aria-hidden]")?.parentElement?.firstElementChild;
+  const main = document.querySelector("section.pv-pspace")?.closest("[aria-hidden]")?.parentElement?.firstElementChild;
   const b = [...(main?.querySelectorAll<HTMLElement>("button, [tabindex='0'], input") ?? [])].find((e) => e.offsetParent && !e.closest("[inert]"));
   b?.setAttribute("data-e2e-focus", "");
   b?.focus();
@@ -348,7 +348,7 @@ await page.evaluate(() => {
 check(/\d files · [\d,]+ elements/.test(await statusText()), "D54 out of the workspace the counts are back");
 await linearItem().click();
 check(await until(() => title().isVisible()), "D58 entered again");
-check(await until(() => space().locator(".rae-pdoc__scroll").evaluate((el) => Math.abs(el.scrollTop - 300) < 2)), "D58 the ticket kept its scroll position across leave / enter (fix round 2)");
+check(await until(() => space().locator(".pv-pdoc__scroll").evaluate((el) => Math.abs(el.scrollTop - 300) < 2)), "D58 the ticket kept its scroll position across leave / enter (fix round 2)");
 await linearItem().click();
 check(await until(() => page.evaluate(() => !!document.activeElement?.hasAttribute("data-e2e-focus"))), "design §18 leaving by the item: focus goes back to the main view's last focused element (fix round 2)");
 await page.setViewportSize({ width: 1500, height: 920 });
@@ -361,7 +361,7 @@ check(await until(async () => !(await space().isVisible())), "F7.18 Ctrl+1 leave
 const after = await store<{ viewMode: string; treeView: string }>("({ viewMode: s.viewMode, treeView: s.treeView })");
 // (⌘1 is the file's Code view: per-file views)
 check(after.viewMode === "code" && after.treeView === before.treeView, `F7.18 leaving restores the side panel (${after.treeView}) and the key's view`);
-await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+await page.evaluate(() => (window as any).__pv.getState().setViewMode("code"));
 await linearItem().click();
 check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "F7.18 coming back shows the last tab");
 check((await linearLog()).filter((e) => e.query === "issue").length === issuesBefore + 1, "F7.18 coming back: no request");
@@ -386,7 +386,7 @@ check(JSON.parse(git("config", "--get", "branch.bartek/eng-101-fix-login-redirec
 check(await until(() => page.locator("[data-ticket-chip]").isVisible()), "F7.17 the toolbar shows the ticket chip");
 check((await page.locator("[data-ticket-chip]").innerText()).includes("ENG-101"), "F7.17 the chip reads ENG-101");
 check(await until(() => space().getByText("created from this ticket.").isVisible()), "F7.17 the header: You're on branch …, created from this ticket.");
-check((await space().locator(".rae-pdoc__branch").innerText()).includes("You're on branch bartek/eng-101-fix-login-redirect"), "F7.17 the branch line names the branch");
+check((await space().locator(".pv-pdoc__branch").innerText()).includes("You're on branch bartek/eng-101-fix-login-redirect"), "F7.17 the branch line names the branch");
 await page.keyboard.press("Control+1");
 await until(async () => !(await space().isVisible()));
 n0 = (await linearLog()).filter((e) => e.query === "issue").length;
@@ -408,7 +408,7 @@ const chipCount = () => page.locator("[data-ticket-chip]").count();
 git("switch", "-q", "main");
 await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 check(await until(async () => (await chipCount()) === 0, 5000), "F7.17 git switch main in a terminal + focus: the ticket chip goes");
-check(await until(async () => (await space().locator(".rae-pdoc__branch[data-current]").count()) === 0 && (await space().locator(".rae-pdoc__branch").innerText()).includes("was created from this ticket"), 3000), "F7.17 … and the ticket's line says Branch … was created from this ticket (not You're on branch)");
+check(await until(async () => (await space().locator(".pv-pdoc__branch[data-current]").count()) === 0 && (await space().locator(".pv-pdoc__branch").innerText()).includes("was created from this ticket"), 3000), "F7.17 … and the ticket's line says Branch … was created from this ticket (not You're on branch)");
 git("switch", "-q", "bartek/eng-101-fix-login-redirect");
 await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 check(await until(async () => (await chipCount()) === 1, 5000), "F7.17 switched back outside the app: the chip comes back");
@@ -441,7 +441,7 @@ check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "bac
 check((await saveKey("lin_api_slow")) === 200, "harness: the key is now lin_api_slow");
 const t0 = Date.now();
 await refreshList();
-await space().locator(".rae-pdoc__toolbar").getByRole("button", { name: "Refresh" }).click();
+await space().locator(".pv-pdoc__toolbar").getByRole("button", { name: "Refresh" }).click();
 check(await until(async () => (await page.getByText("Couldn't reach Linear").count()) > 0, 16000), "D5 Linear never answers: after the request's 10 s the list says Couldn't reach Linear");
 check(Date.now() - t0 >= 9000 && (await linearLog()).slice(-2).every((e) => e.key === "slow"), "harness: it took the proxy's timeout and both requests reached the fake as slow");
 check(await until(() => space().getByText(/Couldn't refresh: Couldn't reach Linear\. Showing what was loaded at/).isVisible(), 6000), "D35 the loaded ticket keeps its content with Couldn't refresh: Couldn't reach Linear. Showing what was loaded at …");
@@ -452,7 +452,7 @@ check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "the
 
 // ── A key changed in Settings › Plugins refreshes the view, as the view's own Set does (fix round 1) ─
 const settingsKey = async (button: "Forget" | "Set…" | "Replace…", value?: string) => {
-  await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
   await row("Linear").waitFor({ timeout: 5000 });
   await row("Linear").getByRole("button", { name: button }).click();
   if (value !== undefined) {
@@ -494,8 +494,8 @@ check(noNet.net === "denied" && noNet.has === "denied" && noNet.git === "denied"
 // the fixture's side view: HTML in a label stays text, a bad icon falls back, a url off its sites is dropped
 await page.getByRole("tab", { name: "Probes · Net Hostile" }).click();
 const probes = page.getByRole("tree", { name: "Probes" });
-check(await until(() => probes.locator(".rae-pview__row", { hasText: "<img src=x onerror=alert(1)>" }).isVisible()), "F4.1 HTML in a label stays text");
-await probes.locator(".rae-pview__row", { hasText: "Second probe" }).click();
+check(await until(() => probes.locator(".pv-pview__row", { hasText: "<img src=x onerror=alert(1)>" }).isVisible()), "F4.1 HTML in a label stays text");
+await probes.locator(".pv-pview__row", { hasText: "Second probe" }).click();
 check(await until(async () => (await notices()).some((t) => t.includes("ran row-b b"))), "F4 a row's command runs with {view, row}");
 
 await jiraSection();
@@ -503,7 +503,7 @@ await jiraSection();
 // ── Turned off (F4.6) ────────────────────────────────────────────────────────────────────────────
 await linearItem().click();
 await until(() => space().isVisible());
-await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
 await row("Linear").waitFor({ timeout: 5000 });
 check((await row("Linear").innerText()).includes("Saved"), "design §2 the secret line says Saved");
 await row("Linear").getByRole("switch", { name: "Turn Linear on" }).or(row("Linear").getByRole("checkbox", { name: "Turn Linear on" })).dispatchEvent("click");
@@ -524,8 +524,8 @@ async function jiraSection() {
   const jiraItem = () => page.getByRole("tab", { name: "Jira · Jira" });
   const jtree = () => page.getByRole("tree", { name: "Jira" });
   // design B rows: key + status on one line and the title under it, so match the row's accessible name
-  const jrow = (text: string) => jtree().locator(`.rae-pview__row[aria-label*=${JSON.stringify(text)}]`);
-  const jchip = (label: string) => page.getByRole("group", { name: "Jira filters" }).locator(".rae-pview__chip", { hasText: `${label}:` });
+  const jrow = (text: string) => jtree().locator(`.pv-pview__row[aria-label*=${JSON.stringify(text)}]`);
+  const jchip = (label: string) => page.getByRole("group", { name: "Jira filters" }).locator(".pv-pview__chip", { hasText: `${label}:` });
   const saveJira = (value: string, host = "acme.atlassian.net", username = "bart@acme.test") =>
     page.evaluate(async ([integrity, v, h, u]) => (await fetch("/api/plugins/secrets/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "jira", integrity, name: "api-token", value: v, host: h, username: u }) })).status, [jira.integrity, value, host, username] as const);
   const refreshJira = async () => {
@@ -534,7 +534,7 @@ async function jiraSection() {
   };
 
   // Settings › Plugins and the consent (J5, J6, A3)
-  await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
   await row("Jira").waitFor({ timeout: 8000 });
   const jiraRow = await row("Jira").innerText();
   check(["Network: 2 sites", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Jira API token", "Not set"].every((t) => jiraRow.includes(t)), "J6 Jira's row: Network: 2 sites (yours and Jira's media service), its secret line Not set");
@@ -564,26 +564,26 @@ async function jiraSection() {
   const kd = page.getByRole("dialog", { name: "Jira API token" });
   await kd.waitFor({ timeout: 5000 });
   const names = await kd.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).name));
-  check(names.join(",") === "rae-plugin-site,rae-plugin-username,rae-plugin-secret", `AC 16 / A14 fields in order: site, email, token (${names.join(",")})`);
+  check(names.join(",") === "pv-plugin-site,pv-plugin-username,pv-plugin-secret", `AC 16 / A14 fields in order: site, email, token (${names.join(",")})`);
   const kdText = await kd.innerText();
   check(["Asked by Jira 0.1.0", "Jira site", "Email", "API token", "Use your organization's own Jira address. The token is sent only there.", "The email of your Atlassian account.", "Where do I find this?", "Sent only to the Jira site you enter, in the Authorization header.", "The token is kept in memory."].every((t) => kdText.includes(t)), "J1 / J2 labels, hints, help link and the destination before a site");
-  check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "rae-plugin-site")), "A14 focus starts on the site");
+  check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "pv-plugin-site")), "A14 focus starts on the site");
   await kd.getByRole("button", { name: "Save" }).click();
   const kdErr = await kd.innerText();
   check(["Enter your Jira site first.", "Enter your Atlassian email first.", "Paste the token first."].every((t) => kdErr.includes(t)), "AC 18 empty: one error per field");
-  await kd.locator('input[name="rae-plugin-site"]').fill("https://Acme.atlassian.net/jira/software/projects");
+  await kd.locator('input[name="pv-plugin-site"]').fill("https://Acme.atlassian.net/jira/software/projects");
   check(await until(() => kd.getByText("Sent only to acme.atlassian.net, in the Authorization header.").isVisible()), "AC 17 / J2 the destination follows the normalised site");
-  check((await kd.locator('input[name="rae-plugin-site"]').inputValue()) === "https://Acme.atlassian.net/jira/software/projects", "J2 the typed text isn't rewritten");
+  check((await kd.locator('input[name="pv-plugin-site"]').inputValue()) === "https://Acme.atlassian.net/jira/software/projects", "J2 the typed text isn't rewritten");
   await shot("jira-key-dialog");
-  await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net.evil.com");
+  await kd.locator('input[name="pv-plugin-site"]').fill("acme.atlassian.net.evil.com");
   check(await until(() => kd.getByText("The address must end in .atlassian.net. Jira Server and Data Center aren't supported yet.").isVisible()), "J3 a look-alike site: must end in .atlassian.net + Server/DC aren't supported");
-  await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net:8443");
+  await kd.locator('input[name="pv-plugin-site"]').fill("acme.atlassian.net:8443");
   check(await until(() => kd.getByText("Leave out the port. Jira Cloud sites don't use one.").isVisible()), "J3 a port: Leave out the port. Jira Cloud sites don't use one.");
-  await kd.locator('input[name="rae-plugin-site"]').fill("acme.atlassian.net");
-  await kd.locator('input[name="rae-plugin-username"]').fill("bart@acme.test");
-  await kd.locator('input[name="rae-plugin-secret"]').fill("jira_tok_test");
+  await kd.locator('input[name="pv-plugin-site"]').fill("acme.atlassian.net");
+  await kd.locator('input[name="pv-plugin-username"]').fill("bart@acme.test");
+  await kd.locator('input[name="pv-plugin-secret"]').fill("jira_tok_test");
   check((await jiraLog()).length === 0, "AC 18 nothing was sent while the fields were wrong");
-  await kd.locator('input[name="rae-plugin-secret"]').press("Enter");
+  await kd.locator('input[name="pv-plugin-secret"]').press("Enter");
   check(await until(() => jrow("ACME-101 Fix login redirect").isVisible()), "AC 23 Enter saves; the list shows ACME-101 Fix login redirect");
 
   // the list (AC 23–24, J7–J9)
@@ -594,12 +594,12 @@ async function jiraSection() {
   check(!requests.some((r) => r.includes("atlassian.net")), "the page itself never contacts atlassian.net");
   check((await jrow("ACME · Acme Web, 4").getAttribute("data-section")) === "true", "design B no project: one section ACME · Acme Web with 4");
   {
-    const line = jrow("ACME-101 Fix login redirect").locator(".rae-pview__line");
-    const [statusColor, iconColor] = await Promise.all([line.locator(".rae-pview__status").evaluate((e) => getComputedStyle(e).color), line.locator("svg").first().evaluate((e) => getComputedStyle(e).color)]);
-    check(statusColor === iconColor && (await jrow("ACME-101 Fix login redirect").locator(".rae-pview__title2").innerText()) === "Fix login redirect", `design B two lines; the status takes the icon's colour (${statusColor} / ${iconColor})`);
+    const line = jrow("ACME-101 Fix login redirect").locator(".pv-pview__line");
+    const [statusColor, iconColor] = await Promise.all([line.locator(".pv-pview__status").evaluate((e) => getComputedStyle(e).color), line.locator("svg").first().evaluate((e) => getComputedStyle(e).color)]);
+    check(statusColor === iconColor && (await jrow("ACME-101 Fix login redirect").locator(".pv-pview__title2").innerText()) === "Fix login redirect", `design B two lines; the status takes the icon's colour (${statusColor} / ${iconColor})`);
   }
   check((await jrow("ACME-101 Fix login redirect").innerText()).includes("In Review"), "J8 the row's description is the status name (In Review)");
-  const jchips = await page.getByRole("group", { name: "Jira filters" }).locator(".rae-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
+  const jchips = await page.getByRole("group", { name: "Jira filters" }).locator(".pv-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
   check(jchips === "Project: Any project|Assignee: Me|Author: Anyone|Status: Open", `AC 25 the filter strip: ${jchips}`);
   let n0 = (await jiraLog()).length;
   await jchip("Status").click();
@@ -609,10 +609,10 @@ async function jiraSection() {
   const stOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
   // a long name never wraps onto the next option (Bart's screenshot): every option is one 24px line
   const heights = await page.getByRole("listbox", { name: "Status" }).getByRole("option").evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetHeight));
-  const nowrap = await page.locator(".rae-pfilter__label").first().evaluate((e) => getComputedStyle(e).whiteSpace + "/" + getComputedStyle(e).textOverflow);
+  const nowrap = await page.locator(".pv-pfilter__label").first().evaluate((e) => getComputedStyle(e).whiteSpace + "/" + getComputedStyle(e).textOverflow);
   check(heights.every((h) => h === 24) && nowrap === "nowrap/ellipsis", `filters: one line per option, long names end in … (${nowrap})`);
   check(["Open", "All To Do", "All In Progress", "All Done", "Any status", "Code Review", "QA", "In Review", "Selected for Development"].every((t) => stOpts.includes(t)) && stOpts.filter((t) => t === "In Progress").length === 2, `statuses: the fixed choices and each project's statuses, In Progress once per project (${stOpts.join(", ")})`);
-  check((await page.locator(".rae-pfilter__group", { hasText: "Acme Web" }).isVisible()) && (await page.locator(".rae-pfilter__group", { hasText: "Mobile" }).isVisible()), "statuses: grouped under Acme Web and Mobile");
+  check((await page.locator(".pv-pfilter__group", { hasText: "Acme Web" }).isVisible()) && (await page.locator(".pv-pfilter__group", { hasText: "Mobile" }).isVisible()), "statuses: grouped under Acme Web and Mobile");
   await page.getByRole("option", { name: "Code Review", exact: true }).click();
   check(await until(async () => (await jrow("ACME-107 Cache the session list").isVisible()) && !(await jrow("ACME-101").isVisible())), "statuses: Status → Code Review lists ACME-107 only");
   log = (await jiraLog()).slice(n0);
@@ -621,7 +621,7 @@ async function jiraSection() {
   check((await jchip("Project").getAttribute("aria-label")) === "Project: Acme Web, changed", "projects: picking a project's status picks the project (Project: Acme Web)");
   await jchip("Status").click();
   const ownOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
-  check(ownOpts.filter((t) => t === "In Progress").length === 1 && (await page.locator(".rae-pfilter__group", { hasText: "In Progress" }).isVisible()) && !(await page.locator(".rae-pfilter__group", { hasText: "Mobile" }).count()), "projects: with a project, its statuses under their category");
+  check(ownOpts.filter((t) => t === "In Progress").length === 1 && (await page.locator(".pv-pfilter__group", { hasText: "In Progress" }).isVisible()) && !(await page.locator(".pv-pfilter__group", { hasText: "Mobile" }).count()), "projects: with a project, its statuses under their category");
   await page.keyboard.press("Escape");
   n0 = (await jiraLog()).length;
   await jchip("Project").click();
@@ -670,25 +670,25 @@ async function jiraSection() {
   const gone = want.filter((t) => !jdoc.toLowerCase().includes(t.toLowerCase()));
   check(!gone.length, `AC 30 / J13 / J14 fields, description, sub-tasks and comments${gone.length ? ` (missing ${gone.join(", ")})` : ""}`);
   // the labels show in capitals (design D), so read their text rather than what the page shows
-  const dts = (await space().locator(".rae-pdoc__fields dt").allTextContents()).slice(0, 5);
+  const dts = (await space().locator(".pv-pdoc__fields dt").allTextContents()).slice(0, 5);
   check(dts.join(",") === "Status,Assignee,Priority,Author,Type", `AC 30 Status, Assignee, Priority, Author, then Type (${dts.join(", ")})`);
-  check((await space().locator('.rae-pdoc__md a[href="https://acme.atlassian.net/wiki/auth"]').count()) === 1 && (await space().locator('.rae-pdoc__md a[data-plugin-link][href="https://evil.test/cdn"]').count()) === 1, "AC 34 every web link in the ticket is a link badge, the site's and evil.test/cdn");
+  check((await space().locator('.pv-pdoc__md a[href="https://acme.atlassian.net/wiki/auth"]').count()) === 1 && (await space().locator('.pv-pdoc__md a[data-plugin-link][href="https://evil.test/cdn"]').count()) === 1, "AC 34 every web link in the ticket is a link badge, the site's and evil.test/cdn");
   {
     const before = (await page.evaluate(() => (window as any).__opened as string[])).length;
-    await space().locator('.rae-pdoc__md a[href="https://evil.test/cdn"]').click();
+    await space().locator('.pv-pdoc__md a[href="https://evil.test/cdn"]').click();
     const opened = (await page.evaluate(() => (window as any).__opened as string[])).slice(before);
     check(opened.includes("https://evil.test/cdn"), `AC 34 another site's link opens in the browser too (${opened.join(", ")})`);
   }
   // Bart 2026-12-16 (design D): @mentions are pills, you in amber; the header chip steps to them; menus on both
   {
-    const others = space().locator(".rae-pdoc__md .rae-pmd__mention:not([data-you])");
-    const you = space().locator(".rae-pdoc__md .rae-pmd__mention[data-you]");
+    const others = space().locator(".pv-pdoc__md .pv-pmd__mention:not([data-you])");
+    const you = space().locator(".pv-pdoc__md .pv-pmd__mention[data-you]");
     check((await others.first().innerText()) === "@Dana Kim" && (await you.count()) === 1 && (await you.innerText()) === "@Bart Kowalski", "mentions: @Dana Kim in the description, @Bart Kowalski (you) in a comment");
     const [bgOther, bgYou] = await Promise.all([others.first().evaluate((e) => getComputedStyle(e).backgroundColor), you.evaluate((e) => getComputedStyle(e).backgroundColor)]);
     check(bgOther !== bgYou && bgOther !== "rgba(0, 0, 0, 0)", `mentions: you stand out from others (${bgOther} / ${bgYou})`);
-    const chip = space().locator(".rae-pdoc__youchip");
+    const chip = space().locator(".pv-pdoc__youchip");
     check((await chip.innerText()).includes("Mentions you · 1"), "mentions: the header says Mentions you · 1");
-    check((await space().locator(".rae-pdoc__comment[data-you] .rae-pdoc__youtag").innerText()) === "Mentions you", "mentions: the comment that mentions you is marked");
+    check((await space().locator(".pv-pdoc__comment[data-you] .pv-pdoc__youtag").innerText()) === "Mentions you", "mentions: the comment that mentions you is marked");
     await chip.click();
     check(await until(() => you.evaluate((e) => e === document.activeElement)), "mentions: the chip moves to the mention of you");
     const menu = page.locator("[role=menu]").last();
@@ -709,18 +709,18 @@ async function jiraSection() {
   }
   // Bart: the attached picture shows in place; the Attachments tiles preview pictures, videos and recordings in a dialog
   {
-    const pic = space().locator(".rae-pdoc__md .rae-pmd__pic img");
+    const pic = space().locator(".pv-pdoc__md .pv-pmd__pic img");
     check(await until(() => pic.evaluate((e) => (e as HTMLImageElement).naturalWidth === 480).catch(() => false)), "attachments: screenshot.png shows in the description (480px wide)");
-    const tiles = space().locator(".rae-pdoc__file");
-    const names = await tiles.locator(".rae-pdoc__fname").allInnerTexts();
+    const tiles = space().locator(".pv-pdoc__file");
+    const names = await tiles.locator(".pv-pdoc__fname").allInnerTexts();
     check(names.join("|") === "screenshot.png|flow.png|repro.mp4|call.m4a|server.log", `attachments: five tiles (${names.join(", ")})`);
-    const thumbs = await space().locator(".rae-pdoc__thumb img").evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth));
+    const thumbs = await space().locator(".pv-pdoc__thumb img").evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth));
     check(thumbs.length === 2, `attachments: two picture thumbnails (${thumbs.join(", ")})`);
     await tiles.first().scrollIntoViewIfNeeded();
     await shot("jira-attachments");
     await pic.click();
     const dlg = page.getByRole("dialog", { name: "screenshot.png" });
-    check(await until(() => dlg.locator(".rae-pmedia img").evaluate((e) => (e as HTMLImageElement).naturalWidth === 480).catch(() => false)), "attachments: a click on the picture previews it in a dialog");
+    check(await until(() => dlg.locator(".pv-pmedia img").evaluate((e) => (e as HTMLImageElement).naturalWidth === 480).catch(() => false)), "attachments: a click on the picture previews it in a dialog");
     await page.waitForTimeout(500); // the dialog's open animation
     await shot("jira-media-preview");
     await page.keyboard.press("ArrowRight");
@@ -749,43 +749,43 @@ async function jiraSection() {
     }, src);
     check(JSON.stringify(refused) === "[403,409]", `attachments: another site 403, a stale integrity 409 (${JSON.stringify(refused)})`);
   }
-  const jlink = space().locator("a.rae-pdoc__link").first();
+  const jlink = space().locator("a.pv-pdoc__link").first();
   check((await jlink.innerText()).includes("Open in browser") && (await jlink.innerText()).includes("acme.atlassian.net"), "AC 32 the link line: Open in browser + acme.atlassian.net");
   await jlink.click();
   check((await page.evaluate(() => (window as any).__opened as string[])).includes("https://acme.atlassian.net/browse/ACME-101"), "AC 32 Open in browser targets https://acme.atlassian.net/browse/ACME-101");
   await page.setViewportSize({ width: 1500, height: 560 });
   await page.waitForTimeout(300);
-  await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 500));
-  check(await until(() => space().locator(".rae-pdoc__scroll[data-stuck]").count().then((c) => c === 1)), "AC 31 scrolled: the compact bar shows");
-  const jstuck = await space().locator(".rae-pdoc__stuck").innerText();
+  await space().locator(".pv-pdoc__scroll").evaluate((el) => el.scrollTo(0, 500));
+  check(await until(() => space().locator(".pv-pdoc__scroll[data-stuck]").count().then((c) => c === 1)), "AC 31 scrolled: the compact bar shows");
+  const jstuck = await space().locator(".pv-pdoc__stuck").innerText();
   check(["Status", "In Review", "Assignee", "Bart Kowalski", "Priority", "High", "Author", "Dana Kim"].every((t) => jstuck.includes(t)) && !jstuck.includes("Labels"), "AC 31 it holds Status, Assignee, Priority, Author only");
-  await space().locator(".rae-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
+  await space().locator(".pv-pdoc__scroll").evaluate((el) => el.scrollTo(0, 0));
   await page.setViewportSize({ width: 1500, height: 920 });
   await shot("jira-ticket");
   // design D (Bart): title and fields in one tinted band; the priority a pill in its tone; Sub-tasks under the description after a divider
   {
-    const band = space().locator("header.rae-pdoc__band");
-    const inBand = (await band.locator(".rae-pdoc__title").count()) === 1 && (await band.locator(".rae-pdoc__fields").count()) === 1;
+    const band = space().locator("header.pv-pdoc__band");
+    const inBand = (await band.locator(".pv-pdoc__title").count()) === 1 && (await band.locator(".pv-pdoc__fields").count()) === 1;
     const bandBg = await band.evaluate((e) => getComputedStyle(e).borderImageSource);
-    const prio = band.locator(".rae-pdoc__field", { hasText: "Priority" }).locator(".rae-pdoc__badge");
+    const prio = band.locator(".pv-pdoc__field", { hasText: "Priority" }).locator(".pv-pdoc__badge");
     const [prioText, prioTone] = [await prio.innerText(), await prio.getAttribute("data-tone")];
     check(inBand && bandBg.includes("gradient") && prioText === "High" && prioTone === "danger", `design D: the band holds title and fields; Priority is a danger pill (${prioText}/${prioTone})`);
-    const order = await space().locator(".rae-pdoc__grid > .rae-pdoc__section").evaluateAll((els) => els.map((e) => [e.textContent!.trim().slice(0, 12).toLowerCase(), getComputedStyle(e).borderTopWidth]));
-    check(order[0]![0]!.startsWith("description") && order[1]![0]!.startsWith("attachments") && order[2]![0]!.startsWith("sub-tasks") && order.slice(1).every((o) => o[1] === "1px") && !(await space().locator(".rae-pdoc__aside").count()), `design D: Attachments, then Sub-tasks under the description, each after a divider (${order.map((o) => o.join(" ")).join(" | ")})`);
+    const order = await space().locator(".pv-pdoc__grid > .pv-pdoc__section").evaluateAll((els) => els.map((e) => [e.textContent!.trim().slice(0, 12).toLowerCase(), getComputedStyle(e).borderTopWidth]));
+    check(order[0]![0]!.startsWith("description") && order[1]![0]!.startsWith("attachments") && order[2]![0]!.startsWith("sub-tasks") && order.slice(1).every((o) => o[1] === "1px") && !(await space().locator(".pv-pdoc__aside").count()), `design D: Attachments, then Sub-tasks under the description, each after a divider (${order.map((o) => o.join(" ")).join(" | ")})`);
   }
   // themes restyle the plugin views (Bart 2026-12-15): a custom theme's issue colours reach link badges,
   // the header band, the status badge and the pills; unset ones keep the default look
   {
-    const pill = space().locator('.rae-pdoc__md a[data-plugin-link]').first();
-    const band = space().locator("header.rae-pdoc__band");
-    const urgent = band.locator('.rae-pdoc__badge[data-tone="danger"]').first();
+    const pill = space().locator('.pv-pdoc__md a[data-plugin-link]').first();
+    const band = space().locator("header.pv-pdoc__band");
+    const urgent = band.locator('.pv-pdoc__badge[data-tone="danger"]').first();
     const look = async () => ({
       link: await pill.evaluate((e) => getComputedStyle(e).color),
       band: await band.evaluate((e) => getComputedStyle(e).borderImageSource),
       urgent: await urgent.evaluate((e) => getComputedStyle(e).color),
     });
     const before = await look();
-    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Appearance"));
+    await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Appearance"));
     await dialog().getByRole("button", { name: /New theme/ }).click();
     const set = async (label: string, hex: string) => {
       const input = dialog().getByRole("textbox", { name: label, exact: true });
@@ -797,8 +797,8 @@ async function jiraSection() {
     await set("Ticket header", "#203040");
     await set("Urgent & blocked", "#ff5577");
     await set("Status badge", "#c9a227");
-    const sample = await dialog().locator(".rae-theme-issue a[data-plugin-link]").evaluate((e) => getComputedStyle(e).color);
-    await dialog().locator(".rae-theme-issue").scrollIntoViewIfNeeded();
+    const sample = await dialog().locator(".pv-theme-issue a[data-plugin-link]").evaluate((e) => getComputedStyle(e).color);
+    await dialog().locator(".pv-theme-issue").scrollIntoViewIfNeeded();
     await shot("theme-editor");
     await page.waitForTimeout(600);
     await page.keyboard.press("Escape");
@@ -811,7 +811,7 @@ async function jiraSection() {
     check(stored.issueLink === "#1f9d8b" && stored.issueHeader === "#203040" && !("issueDone" in stored), "themes: stored with the theme; unset ones stay unset");
     await shot("jira-themed");
     // back to the default theme for the rest
-    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Appearance"));
+    await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Appearance"));
     // Settings opens on the theme still being edited: Done goes back to the tiles
     const done = dialog().getByRole("button", { name: "Done", exact: true });
     if (await done.isVisible().catch(() => false)) await done.click();
@@ -822,8 +822,8 @@ async function jiraSection() {
   }
   // the epic is a link that opens it in a new ticket tab here, not in the browser (owner feedback)
   const opened0 = (await page.evaluate(() => (window as any).__opened as string[])).length;
-  const epicLink = space().locator(".rae-pdoc__fields").getByRole("link", { name: "ACME-90 Sign-in rework" });
-  check((await epicLink.count()) === 1 && (await space().locator(".rae-pdoc__fields dt", { hasText: "Epic" }).count()) === 1, "parent: Epic ACME-90 Sign-in rework is a link in the header fields");
+  const epicLink = space().locator(".pv-pdoc__fields").getByRole("link", { name: "ACME-90 Sign-in rework" });
+  check((await epicLink.count()) === 1 && (await space().locator(".pv-pdoc__fields dt", { hasText: "Epic" }).count()) === 1, "parent: Epic ACME-90 Sign-in rework is a link in the header fields");
   await epicLink.click();
   check(await until(() => title().innerText().then((t) => t === "Sign-in rework")), "parent: clicking it shows ACME-90 Sign-in rework");
   check((await tab("ACME-90").count()) === 1 && (await tab("ACME-101").count()) === 1, "parent: in a new tab, ACME-101's tab kept");
@@ -868,14 +868,14 @@ async function jiraSection() {
   await jthread.waitFor({ state: "hidden" }).catch(() => {});
 
   // Settings line and Replace (J6, J4, AC 19)
-  await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
   await row("Jira").waitFor({ timeout: 5000 });
   check(await until(async () => /Saved\s*·\s*bart@acme\.test at acme\.atlassian\.net/.test(await row("Jira").innerText())), "J6 the secret line: Saved · bart@acme.test at acme.atlassian.net");
   await row("Jira").getByRole("button", { name: "Replace…" }).click();
   const rd = page.getByRole("dialog", { name: "Jira API token" });
   await rd.waitFor({ timeout: 5000 });
-  check((await rd.locator('input[name="rae-plugin-site"]').inputValue()) === "acme.atlassian.net" && (await rd.locator('input[name="rae-plugin-username"]').inputValue()) === "bart@acme.test" && (await rd.locator('input[name="rae-plugin-secret"]').inputValue()) === "", "AC 19 Replace prefills site and email, the token stays empty");
-  check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "rae-plugin-secret")), "A14 Replace: focus on the token");
+  check((await rd.locator('input[name="pv-plugin-site"]').inputValue()) === "acme.atlassian.net" && (await rd.locator('input[name="pv-plugin-username"]').inputValue()) === "bart@acme.test" && (await rd.locator('input[name="pv-plugin-secret"]').inputValue()) === "", "AC 19 Replace prefills site and email, the token stays empty");
+  check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "pv-plugin-secret")), "A14 Replace: focus on the token");
   check(await rd.getByRole("button", { name: "Replace" }).isVisible(), "Replace: the button says Replace");
   await rd.getByRole("button", { name: "Cancel" }).click();
   await page.keyboard.press("Escape");
@@ -896,13 +896,13 @@ async function jiraSection() {
   check(await says("jira_tok_test", "ACME-101 Fix login redirect"), "back to the working token: the list is back");
   // another site goes through the dialog (the page learns the new site from the save, as a user does it)
   const viaDialog = async (siteText: string, text: string) => {
-    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+    await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
     await row("Jira").waitFor({ timeout: 5000 });
     await row("Jira").getByRole("button", { name: "Replace…" }).click();
     const d = page.getByRole("dialog", { name: "Jira API token" });
     await d.waitFor({ timeout: 5000 });
-    await d.locator('input[name="rae-plugin-site"]').fill(siteText);
-    await d.locator('input[name="rae-plugin-secret"]').fill("jira_tok_test");
+    await d.locator('input[name="pv-plugin-site"]').fill(siteText);
+    await d.locator('input[name="pv-plugin-secret"]').fill("jira_tok_test");
     await d.getByRole("button", { name: "Replace" }).click();
     await d.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
     await page.keyboard.press("Escape");
@@ -912,14 +912,14 @@ async function jiraSection() {
     return until(() => page.getByText(text, { exact: false }).first().isVisible());
   };
   const viaSet = async (siteText: string, text: string) => {
-    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+    await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
     await row("Jira").waitFor({ timeout: 5000 });
     await row("Jira").getByRole("button", { name: "Set…" }).click();
     const d = page.getByRole("dialog", { name: "Jira API token" });
     await d.waitFor({ timeout: 5000 });
-    await d.locator('input[name="rae-plugin-site"]').fill(siteText);
-    await d.locator('input[name="rae-plugin-username"]').fill("bart@acme.test");
-    await d.locator('input[name="rae-plugin-secret"]').fill("jira_tok_test");
+    await d.locator('input[name="pv-plugin-site"]').fill(siteText);
+    await d.locator('input[name="pv-plugin-username"]').fill("bart@acme.test");
+    await d.locator('input[name="pv-plugin-secret"]').fill("jira_tok_test");
     await d.getByRole("button", { name: "Save" }).click();
     await d.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
     await page.keyboard.press("Escape");
@@ -939,7 +939,7 @@ async function jiraSection() {
   check(!(await jiraLog()).some((e) => e.host === "inside.atlassian.net"), "AC 12 … the fake never saw it");
   check(await viaDialog("acme.atlassian.net", "Fix login redirect"), "back on acme.atlassian.net: the list is back");
   // Forget, then Set… in Settings: the view follows without a Refresh (fix round 1)
-  await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Plugins"));
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
   await row("Jira").waitFor({ timeout: 5000 });
   await row("Jira").getByRole("button", { name: "Forget" }).click();
   await page.keyboard.press("Escape");
@@ -951,8 +951,8 @@ async function jiraSection() {
   // Linear beside it (J20, D61)
   await linearItem().click();
   check(await until(() => title().innerText().then((t) => t === "Fix login redirect" || t === "Empty state for search")), "D61 Linear's workspace still opens its own ticket next to Jira");
-  check(await until(() => page.getByRole("tree", { name: "Linear" }).locator(".rae-pview__row", { hasText: "ENG-101" }).isVisible()), "J20 Linear's list still works next to Jira");
-  check((await space().locator(".rae-pspace__tab", { hasText: "ENG-" }).count()) > 0 && (await space().locator(".rae-pspace__tab", { hasText: "ACME-" }).count()) === 0, "D61 each plugin keeps its own tabs");
+  check(await until(() => page.getByRole("tree", { name: "Linear" }).locator(".pv-pview__row", { hasText: "ENG-101" }).isVisible()), "J20 Linear's list still works next to Jira");
+  check((await space().locator(".pv-pspace__tab", { hasText: "ENG-" }).count()) > 0 && (await space().locator(".pv-pspace__tab", { hasText: "ACME-" }).count()) === 0, "D61 each plugin keeps its own tabs");
   await page.keyboard.press("Control+1");
   await until(async () => !(await space().isVisible()));
 }

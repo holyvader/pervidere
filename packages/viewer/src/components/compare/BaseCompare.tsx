@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconArrowDown, IconArrowUp, IconChevronLeft, IconChevronRight, IconClose, IconCodeDiff, IconDiff, IconSplit, IconUndo } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconArrowDown, IconArrowUp, IconChevronLeft, IconChevronRight, IconClose, IconCodeDiff, IconDiff, IconSplit, IconUndo } from "@pervidere/design-system/icons";
 import { Fragment, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   type BaseWhere,
@@ -47,7 +47,7 @@ export function BaseLetter({ id, where, variant = "inline", row }: { id: string;
   return (
     <button
       type="button"
-      className={`rae-base-letter nodrag nopan rae-base-letter--${variant}`}
+      className={`pv-base-letter nodrag nopan pv-base-letter--${variant}`}
       data-change={change}
       aria-pressed={open}
       aria-label={label}
@@ -70,7 +70,7 @@ export function BaseChip({ short }: { short?: boolean }) {
   const sha = useBaseCompare((s) => s.sha);
   if (!base) return null;
   return (
-    <span className="rae-base-chip" title={`Compared with ${base} where this branch left it (the merge-base ${sha?.slice(0, 7)}), uncommitted changes included`}>
+    <span className="pv-base-chip" title={`Compared with ${base} where this branch left it (the merge-base ${sha?.slice(0, 7)}), uncommitted changes included`}>
       vs {base}
       {!short && sha && <code>{sha.slice(0, 7)}</code>}
     </span>
@@ -80,7 +80,7 @@ export function BaseChip({ short }: { short?: boolean }) {
 /** "+3 −1": the element's lines added and removed since the base. */
 export function DeltaStat({ delta }: { delta: ElementDelta }) {
   return (
-    <span className="rae-base-stat" aria-label={`${delta.added} lines added, ${delta.removed} removed`}>
+    <span className="pv-base-stat" aria-label={`${delta.added} lines added, ${delta.removed} removed`}>
       <span data-sign="+">+{delta.added}</span> <span data-sign="-">−{delta.removed}</span>
     </span>
   );
@@ -91,13 +91,13 @@ const SIGN_WORD = { "+": "added", "-": "removed", "~": "changed" } as const;
 /** One row of what changed: `+ compact?: boolean`, `~ formatTitle(…)` with what it was under it. */
 function DeltaLine({ row, inline }: { row: DeltaRow; inline?: boolean }) {
   return (
-    <div className="rae-base-row" data-sign={row.sign} title={`${row.group}: ${row.text} ${SIGN_WORD[row.sign]}${row.was ? ` (was ${row.was})` : ""}`}>
-      <span className="rae-base-row__sign" aria-label={SIGN_WORD[row.sign]}>
+    <div className="pv-base-row" data-sign={row.sign} title={`${row.group}: ${row.text} ${SIGN_WORD[row.sign]}${row.was ? ` (was ${row.was})` : ""}`}>
+      <span className="pv-base-row__sign" aria-label={SIGN_WORD[row.sign]}>
         {row.sign === "-" ? "−" : row.sign}
       </span>
-      <code className="rae-base-row__text">{row.text}</code>
+      <code className="pv-base-row__text">{row.text}</code>
       {row.was && (
-        <span className={inline ? "rae-base-row__was rae-base-row__was--inline" : "rae-base-row__was"}>
+        <span className={inline ? "pv-base-row__was pv-base-row__was--inline" : "pv-base-row__was"}>
           was <code>{row.was}</code>
         </span>
       )}
@@ -107,17 +107,17 @@ function DeltaLine({ row, inline }: { row: DeltaRow; inline?: boolean }) {
 
 /** What changed, by kind (Props, Hooks, Renders, Calls); a body-only change says so. */
 export function DeltaRows({ delta, inline }: { delta: ElementDelta; inline?: boolean }) {
-  if (delta.change === "added" && !delta.rows.length) return <p className="rae-base-note">New since the base: {delta.added} lines.</p>;
-  if (!delta.rows.length) return <p className="rae-base-note">Only its body changed: +{delta.added} −{delta.removed} lines (no props, hooks, renders or calls).</p>;
+  if (delta.change === "added" && !delta.rows.length) return <p className="pv-base-note">New since the base: {delta.added} lines.</p>;
+  if (!delta.rows.length) return <p className="pv-base-note">Only its body changed: +{delta.added} −{delta.removed} lines (no props, hooks, renders or calls).</p>;
   return (
-    <div className={inline ? "rae-base-rows rae-base-rows--inline" : "rae-base-rows"}>
+    <div className={inline ? "pv-base-rows pv-base-rows--inline" : "pv-base-rows"}>
       {DELTA_GROUPS.map((g) => {
         const rows = delta.rows.filter((r) => r.group === g);
         if (!rows.length) return null;
         return (
-          <div key={g} className="rae-base-group">
-            <span className="rae-base-group__name">{g}</span>
-            <div className="rae-base-group__rows">
+          <div key={g} className="pv-base-group">
+            <span className="pv-base-group__name">{g}</span>
+            <div className="pv-base-group__rows">
               {rows.map((r, i) => (
                 <DeltaLine key={`${r.sign}${r.name}${i}`} row={r} inline={inline} />
               ))}
@@ -136,14 +136,14 @@ function Stepper({ id }: { id: string }) {
   const order = changedOrder();
   if (order.length < 2) return null;
   return (
-    <span className="rae-base-step">
-      <button type="button" className="rae-base-icon" aria-label="Previous change (⇧F7)" title="Previous change (⇧F7)" onClick={() => goToChange(-1)}>
+    <span className="pv-base-step">
+      <button type="button" className="pv-base-icon" aria-label="Previous change (⇧F7)" title="Previous change (⇧F7)" onClick={() => goToChange(-1)}>
         <IconChevronLeft size={13} />
       </button>
-      <span className="rae-base-step__at">
+      <span className="pv-base-step__at">
         {order.indexOf(id) + 1} / {order.length}
       </span>
-      <button type="button" className="rae-base-icon" aria-label="Next change (F7)" title="Next change (F7)" onClick={() => goToChange(1)}>
+      <button type="button" className="pv-base-icon" aria-label="Next change (F7)" title="Next change (F7)" onClick={() => goToChange(1)}>
         <IconChevronRight size={13} />
       </button>
     </span>
@@ -153,22 +153,22 @@ function Stepper({ id }: { id: string }) {
 /** The buttons under a comparison. */
 function Actions({ id, where, close = true }: { id: string; where: BaseWhere; close?: boolean }) {
   return (
-    <div className="rae-base-actions">
+    <div className="pv-base-actions">
       {where !== "code" && (
-        <button type="button" className="rae-base-btn" onClick={() => diffInCode(id)}>
+        <button type="button" className="pv-base-btn" onClick={() => diffInCode(id)}>
           <IconCodeDiff size={12} /> Diff in Code
         </button>
       )}
-      <button type="button" className="rae-base-btn" onClick={() => fileDiffWithBase(id)}>
+      <button type="button" className="pv-base-btn" onClick={() => fileDiffWithBase(id)}>
         <IconSplit size={12} /> File diff
       </button>
-      <button type="button" className="rae-base-btn" onClick={allChangesSinceBase}>
+      <button type="button" className="pv-base-btn" onClick={allChangesSinceBase}>
         <IconDiff size={12} /> All changes
       </button>
-      <span className="rae-base-gap" />
+      <span className="pv-base-gap" />
       <Stepper id={id} />
       {close && (
-        <button type="button" className="rae-base-icon" aria-label="Close (Esc)" title="Close (Esc)" onClick={closeBaseCompare}>
+        <button type="button" className="pv-base-icon" aria-label="Close (Esc)" title="Close (Esc)" onClick={closeBaseCompare}>
           <IconClose size={13} />
         </button>
       )}
@@ -180,13 +180,13 @@ function Actions({ id, where, close = true }: { id: string; where: BaseWhere; cl
 function Head({ id, delta }: { id: string; delta: ElementDelta }) {
   const n = useExplorer((s) => s.snapshot?.nodes[id]);
   return (
-    <div className="rae-base-head">
-      <span className="rae-base-letter rae-base-letter--inline" data-change={delta.change} aria-hidden>
+    <div className="pv-base-head">
+      <span className="pv-base-letter pv-base-letter--inline" data-change={delta.change} aria-hidden>
         {CHANGE_LETTER[delta.change]}
       </span>
-      <b className="rae-base-head__name">{n?.kind === "component" ? `<${n.name} />` : (n?.name ?? id)}</b>
+      <b className="pv-base-head__name">{n?.kind === "component" ? `<${n.name} />` : (n?.name ?? id)}</b>
       <BaseChip />
-      <span className="rae-base-gap" />
+      <span className="pv-base-gap" />
       <DeltaStat delta={delta} />
     </div>
   );
@@ -220,7 +220,7 @@ function DiagramPopover({ id, at }: { id: string; at?: { x: number; y: number } 
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
-      if (!t || box.current?.contains(t) || t.closest(".rae-base-letter, [role=menu]")) return;
+      if (!t || box.current?.contains(t) || t.closest(".pv-base-letter, [role=menu]")) return;
       closeBaseCompare();
     };
     window.addEventListener("pointerdown", down, true);
@@ -228,7 +228,7 @@ function DiagramPopover({ id, at }: { id: string; at?: { x: number; y: number } 
   }, []);
   if (!delta || !pos) return null;
   return (
-    <div ref={box} className="rae-base-pop" role="dialog" aria-label="Compare with master" style={{ left: pos.x, top: pos.y }} onContextMenu={menuFor(id, "diagram")} data-menu>
+    <div ref={box} className="pv-base-pop" role="dialog" aria-label="Compare with master" style={{ left: pos.x, top: pos.y }} onContextMenu={menuFor(id, "diagram")} data-menu>
       <Head id={id} delta={delta} />
       <DeltaRows delta={delta} />
       <Actions id={id} where="diagram" />
@@ -241,7 +241,7 @@ export function BaseStrip({ id, indent = 0 }: { id: string; indent?: number }) {
   const delta = useBaseDelta(id);
   if (!delta) return null;
   return (
-    <div className="rae-base-strip" role="group" aria-label="Compared with master" style={{ marginLeft: indent }} onContextMenu={menuFor(id, "tree")} onClick={(e) => e.stopPropagation()} data-menu tabIndex={-1}>
+    <div className="pv-base-strip" role="group" aria-label="Compared with master" style={{ marginLeft: indent }} onContextMenu={menuFor(id, "tree")} onClick={(e) => e.stopPropagation()} data-menu tabIndex={-1}>
       <Head id={id} delta={delta} />
       <DeltaRows delta={delta} inline />
       <Actions id={id} where="tree" />
@@ -254,10 +254,10 @@ export function BaseSectionBody({ id }: { id: string }) {
   const delta = useBaseDelta(id);
   if (!delta) return null;
   return (
-    <div className="rae-base-section" onContextMenu={menuFor(id, "details")} data-menu tabIndex={-1}>
-      <div className="rae-base-head">
+    <div className="pv-base-section" onContextMenu={menuFor(id, "details")} data-menu tabIndex={-1}>
+      <div className="pv-base-head">
         <BaseChip />
-        <span className="rae-base-gap" />
+        <span className="pv-base-gap" />
         <DeltaStat delta={delta} />
       </div>
       <DeltaRows delta={delta} />
@@ -274,14 +274,14 @@ export function BaseHeaderChip({ id }: { id: string }) {
   return (
     <button
       type="button"
-      className="rae-base-hchip"
+      className="pv-base-hchip"
       data-change={change}
       title={`${change === "added" ? "Added" : "Changed"} since ${base}: see what changed (${keyHint("compareBase")})`}
       onClick={() => useBaseCompare.setState({ open: { id, where: "details" } })}
       onContextMenu={menuFor(id, "details")}
       data-menu
     >
-      <span className="rae-base-letter" data-change={change} aria-hidden>
+      <span className="pv-base-letter" data-change={change} aria-hidden>
         {CHANGE_LETTER[change]}
       </span>
       vs {base}
@@ -300,7 +300,7 @@ export function BaseDetailsSection({ id }: { id: string }) {
   }, [asked]);
   if (!change || !base) return null;
   return (
-    <div ref={ref} className="rae-base-dsection" data-asked={asked || undefined}>
+    <div ref={ref} className="pv-base-dsection" data-asked={asked || undefined}>
       <Section id="Changed since base" title={`Changed since ${base}`}>
         <BaseSectionBody id={id} />
       </Section>
@@ -320,12 +320,12 @@ export function BaseCallsStrip({ id }: { id: string }) {
     count("~") > 0 && <span key="~" data-sign="~">~{count("~")} changed</span>,
   ].filter(Boolean);
   return (
-    <div className="rae-base-callstrip" role="status" onContextMenu={menuFor(id, "calls")} data-menu tabIndex={-1}>
-      <span className="rae-base-letter rae-base-letter--inline" data-change={delta.change} aria-hidden>
+    <div className="pv-base-callstrip" role="status" onContextMenu={menuFor(id, "calls")} data-menu tabIndex={-1}>
+      <span className="pv-base-letter pv-base-letter--inline" data-change={delta.change} aria-hidden>
         {CHANGE_LETTER[delta.change]}
       </span>
       <BaseChip short />
-      <span className="rae-base-callstrip__counts">
+      <span className="pv-base-callstrip__counts">
         {parts.length
           ? parts.map((p, i) => (
               <Fragment key={i}>
@@ -335,12 +335,12 @@ export function BaseCallsStrip({ id }: { id: string }) {
             ))
           : "no call changed"}
       </span>
-      <span className="rae-base-gap" />
+      <span className="pv-base-gap" />
       <Stepper id={id} />
-      <button type="button" className="rae-base-btn" onClick={() => diffInCode(id)}>
+      <button type="button" className="pv-base-btn" onClick={() => diffInCode(id)}>
         <IconCodeDiff size={12} /> Diff in Code
       </button>
-      <button type="button" className="rae-base-btn" onClick={closeBaseCompare}>
+      <button type="button" className="pv-base-btn" onClick={closeBaseCompare}>
         Done
       </button>
     </div>
@@ -350,9 +350,9 @@ export function BaseCallsStrip({ id }: { id: string }) {
 function CodeText({ text }: { text: string }) {
   const toks = lexSource(text)[0] ?? [];
   return (
-    <span className="rae-base-peek__text rae-code">
+    <span className="pv-base-peek__text pv-code">
       {toks.map((t, j) => (
-        <span key={j} className={`rae-tok--${t.k}`}>
+        <span key={j} className={`pv-tok--${t.k}`}>
           {t.t}
         </span>
       ))}
@@ -378,44 +378,44 @@ export function BasePeek({ id, hunks, at, onRevert, width }: { id: string; hunks
     ...(onRevert ? [{ type: "item" as const, value: "base-revert", label: "Revert these lines to master", icon: <IconUndo size={I} />, onSelect: () => onRevert(hunk) }] : []),
   ];
   return (
-    <div className="rae-base-peek" style={width ? { width } : undefined} onContextMenu={menuFor(id, "code", extra)} data-menu tabIndex={-1}>
-      <div className="rae-base-peek__bar">
+    <div className="pv-base-peek" style={width ? { width } : undefined} onContextMenu={menuFor(id, "code", extra)} data-menu tabIndex={-1}>
+      <div className="pv-base-peek__bar">
         <b>{n?.name ?? id}</b>
         <BaseChip />
         {hunks.length > 1 && (
-          <span className="rae-base-step">
-            <button type="button" className="rae-base-icon" aria-label="Previous changed lines" title="Previous changed lines" onClick={() => stepHunk(-1, hunks.length)}>
+          <span className="pv-base-step">
+            <button type="button" className="pv-base-icon" aria-label="Previous changed lines" title="Previous changed lines" onClick={() => stepHunk(-1, hunks.length)}>
               <IconArrowUp size={13} />
             </button>
-            <span className="rae-base-step__at">
+            <span className="pv-base-step__at">
               {at + 1} / {hunks.length}
             </span>
-            <button type="button" className="rae-base-icon" aria-label="Next changed lines" title="Next changed lines" onClick={() => stepHunk(1, hunks.length)}>
+            <button type="button" className="pv-base-icon" aria-label="Next changed lines" title="Next changed lines" onClick={() => stepHunk(1, hunks.length)}>
               <IconArrowDown size={13} />
             </button>
           </span>
         )}
-        <span className="rae-base-gap" />
+        <span className="pv-base-gap" />
         {onRevert && (
-          <button type="button" className="rae-base-btn" onClick={() => onRevert(hunk)} title="Put these lines back as master has them (⌘Z undoes it)">
+          <button type="button" className="pv-base-btn" onClick={() => onRevert(hunk)} title="Put these lines back as master has them (⌘Z undoes it)">
             <IconUndo size={12} /> Revert to master
           </button>
         )}
-        <button type="button" className="rae-base-btn" onClick={() => fileDiffWithBase(id)}>
+        <button type="button" className="pv-base-btn" onClick={() => fileDiffWithBase(id)}>
           <IconSplit size={12} /> File diff
         </button>
         <Stepper id={id} />
-        <button type="button" className="rae-base-icon" aria-label="Close (Esc)" title="Close (Esc)" onClick={closeBaseCompare}>
+        <button type="button" className="pv-base-icon" aria-label="Close (Esc)" title="Close (Esc)" onClick={closeBaseCompare}>
           <IconClose size={13} />
         </button>
       </div>
-      <div className="rae-base-peek__code">
+      <div className="pv-base-peek__code">
         {hunk.map((l, i) => (
-          <div key={i} className="rae-base-peek__line" data-sign={l.type === "add" ? "+" : l.type === "del" ? "-" : undefined}>
-            <span className="rae-base-peek__no" aria-hidden>
+          <div key={i} className="pv-base-peek__line" data-sign={l.type === "add" ? "+" : l.type === "del" ? "-" : undefined}>
+            <span className="pv-base-peek__no" aria-hidden>
               {l.type === "del" ? l.a : l.b}
             </span>
-            <span className="rae-base-peek__sign" aria-label={l.type === "add" ? "added" : l.type === "del" ? "removed" : undefined}>
+            <span className="pv-base-peek__sign" aria-label={l.type === "add" ? "added" : l.type === "del" ? "removed" : undefined}>
               {l.type === "add" ? "+" : l.type === "del" ? "−" : " "}
             </span>
             <CodeText text={l.text} />

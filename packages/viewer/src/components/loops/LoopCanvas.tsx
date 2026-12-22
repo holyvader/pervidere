@@ -1,5 +1,5 @@
-import { EmptyState, useColorMode } from "@rae/design-system";
-import type { LoopGraph } from "@rae/schema";
+import { EmptyState, useColorMode } from "@pervidere/design-system";
+import type { LoopGraph } from "@pervidere/schema";
 import { applyNodeChanges, Background, BackgroundVariant, type Connection, MarkerType, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { useEffect, useMemo, useState } from "react";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
@@ -11,7 +11,7 @@ import { openMenu } from "../menus/menuHost.ts";
 import { edgeEntries, paneEntries, stepEntries } from "./loopMenu.tsx";
 
 /*
- * The loop editor's canvas: its own React Flow instance (own provider, root class rae-loop-flow).
+ * The loop editor's canvas: its own React Flow instance (own provider, root class pv-loop-flow).
  * Selection belongs to the editor store (A13): select changes become store actions and nodes are
  * rebuilt with `selected` from it; local node state only keeps drag positions and measurements.
  */
@@ -96,7 +96,7 @@ function Canvas({ graph, info }: { graph: LoopGraph; info: CanvasInfo }) {
     );
   return (
     <ReactFlow<FlowNode, LoopFlowEdge>
-      className="rae-loop-flow"
+      className="pv-loop-flow"
       colorMode={colorMode}
       proOptions={{ hideAttribution: true }}
       nodes={nodes}

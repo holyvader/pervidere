@@ -3,14 +3,14 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { GitBlame, GitBlameOrigin } from "@rae/schema";
+import type { GitBlame, GitBlameOrigin } from "@pervidere/schema";
 import { clearBlameCache, mentionRequest, mergeMention, parseBlamePorcelain, subjectMention } from "../src/gitBlame.ts";
 import { readOnlyRefusal } from "../src/git.ts";
 import { gitLogRequest } from "../src/gitLog.ts";
 import { CLEAN_ENV, makeGitFixture } from "./gitFixture.ts";
 
 /* Git blame in the Code view (GT2): the porcelain parser, the routes, the request a commit came with. */
-const tmp = mkdtempSync(join(tmpdir(), "rae-blame-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-blame-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const fx = makeGitFixture(join(tmp, "a"), { bulk: false, provider: "none" });
 const S = fx.shas;

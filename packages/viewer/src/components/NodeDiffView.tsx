@@ -1,6 +1,6 @@
-import { Alert, Button, Flex, SegmentedControl, Spinner, Text, textPx } from "@rae/design-system";
-import { IconInline, IconSplit } from "@rae/design-system/icons";
-import type { GraphNode, ReviewThread, Snapshot } from "@rae/schema";
+import { Alert, Button, Flex, SegmentedControl, Spinner, Text, textPx } from "@pervidere/design-system";
+import { IconInline, IconSplit } from "@pervidere/design-system/icons";
+import type { GraphNode, ReviewThread, Snapshot } from "@pervidere/schema";
 import { Fragment, useMemo, useState } from "react";
 import { type DiffLine, foldUnchanged, splitRows } from "../lib/lineDiff.ts";
 import { type Coloured, isWholeFile, sidesOf, useColoured, useNodeDiff } from "../lib/nodeDiff.ts";
@@ -33,7 +33,7 @@ function ThreadRows({ threads, cols, split }: { threads: ReviewThread[]; cols: n
   if (!threads.length) return null;
   if (!split)
     return (
-      <tr className="rae-cdiff__thread">
+      <tr className="pv-cdiff__thread">
         <td colSpan={cols}>
           <ThreadList threads={threads} />
         </td>
@@ -42,7 +42,7 @@ function ThreadRows({ threads, cols, split }: { threads: ReviewThread[]; cols: n
   const left = threads.filter((t) => t.side === "old");
   const right = threads.filter((t) => t.side === "new");
   return (
-    <tr className="rae-cdiff__thread" data-split="">
+    <tr className="pv-cdiff__thread" data-split="">
       <td colSpan={2}>{left.length > 0 && <ThreadList threads={left} />}</td>
       <td colSpan={2}>{right.length > 0 && <ThreadList threads={right} />}</td>
     </tr>
@@ -147,7 +147,7 @@ export function NodeDiffView({ node, snapshot }: NodeDiffViewProps) {
         </Flex>
       )}
       {review.elsewhere.length > 0 && (
-        <div className="rae-cdiff-elsewhere" aria-label="Review comments not on these lines">
+        <div className="pv-cdiff-elsewhere" aria-label="Review comments not on these lines">
           <Text fontSize="xs" color="fg.muted">
             Review comments not on these lines
           </Text>
@@ -165,7 +165,7 @@ export function NodeDiffView({ node, snapshot }: NodeDiffViewProps) {
 /** One option of a few side by side (Split / Inline): the chosen one filled in the accent colour. */
 function Fold({ count, cols, onExpand }: { count: number; cols: number; onExpand: () => void }) {
   return (
-    <tr className="rae-cdiff__fold">
+    <tr className="pv-cdiff__fold">
       <td colSpan={cols}>
         <button type="button" onClick={onExpand}>
           ⋯ {count} unchanged {plural(count, "line", { word: true })}
@@ -179,7 +179,7 @@ function InlineView({ lines, coloured, showAll, onExpand, threadsAt }: { lines: 
   // lines with a review thread stay in sight, like changed ones
   const parts = showAll ? [{ type: "rows" as const, rows: lines }] : foldUnchanged(lines, (l) => l.type !== "same" || threadsAt(keysOf(l)).length > 0);
   return (
-    <div className="rae-cdiff" data-mode="inline">
+    <div className="pv-cdiff" data-mode="inline">
       <table>
         <tbody>
           {parts.map((p, i) =>
@@ -207,12 +207,12 @@ function SplitView({ lines, coloured, showAll, onExpand, threadsAt }: { lines: D
   const at = (r: (typeof rows)[number]) => threadsAt([...keysOf(r.right), ...keysOf(r.left)]);
   const parts = showAll ? [{ type: "rows" as const, rows }] : foldUnchanged(rows, (r) => r.left?.type === "del" || r.right?.type === "add" || at(r).length > 0);
   return (
-    <div className="rae-cdiff" data-mode="split">
+    <div className="pv-cdiff" data-mode="split">
       <table>
         <colgroup>
-          <col className="rae-cdiff__numcol" />
+          <col className="pv-cdiff__numcol" />
           <col />
-          <col className="rae-cdiff__numcol" />
+          <col className="pv-cdiff__numcol" />
           <col />
         </colgroup>
         <tbody>
@@ -224,16 +224,16 @@ function SplitView({ lines, coloured, showAll, onExpand, threadsAt }: { lines: D
                 {p.rows.map((r, k) => (
                   <Fragment key={k}>
                   <tr>
-                    <td className="rae-cdiff__num" data-type={r.left?.type ?? "empty"}>
+                    <td className="pv-cdiff__num" data-type={r.left?.type ?? "empty"}>
                       {r.left?.a ?? ""}
                     </td>
-                    <td className="rae-cdiff__code" data-type={r.left?.type ?? "empty"}>
+                    <td className="pv-cdiff__code" data-type={r.left?.type ?? "empty"}>
                       {r.left ? <DiffCode tokens={coloured.before?.[r.left.a - 1]} text={(r.left.type === "same" && r.left.was) || r.left.text} /> : ""}
                     </td>
-                    <td className="rae-cdiff__num" data-type={r.right?.type ?? "empty"}>
+                    <td className="pv-cdiff__num" data-type={r.right?.type ?? "empty"}>
                       {r.right?.b ?? ""}
                     </td>
-                    <td className="rae-cdiff__code" data-type={r.right?.type ?? "empty"}>
+                    <td className="pv-cdiff__code" data-type={r.right?.type ?? "empty"}>
                       {r.right ? <DiffCode tokens={coloured.after?.[r.right.b - 1]} text={r.right.text} /> : ""}
                     </td>
                   </tr>

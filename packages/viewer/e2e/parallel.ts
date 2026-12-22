@@ -1,6 +1,6 @@
 /**
  * Headless end-to-end test of parallel groups in loop graphs (F3, F4, the A8 line) against the fake agent
- * (RAE_FAKE_AGENT=1): no login. Self-contained like e2e/loops.ts: a copy of packages/fixtures/next-app in
+ * (PERVIDERE_FAKE_AGENT=1): no login. Self-contained like e2e/loops.ts: a copy of packages/fixtures/next-app in
  * a temp folder (git repo), scanned, and its own dev server on PORT (default 5241), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/parallel.ts [outDir]
  * Overlap is proved with the fake's [[barrier]]: turns that run one after another can never meet one.
@@ -21,7 +21,7 @@ const keep = process.env.KEEP === "1";
 const t0 = Date.now();
 
 // ── Setup: the fixture copy, its scan, the server ────────────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-parallel-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-parallel-e2e-")));
 const proj = join(tmp, "next-app");
 cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
@@ -32,7 +32,7 @@ git("commit", "-qm", "init");
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 server.stdout!.on("data", (d) => (serverLog += d));
 server.stderr!.on("data", (d) => (serverLog += d));
@@ -67,7 +67,7 @@ const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) 
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
 
-const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__raeLoops), read) as Promise<T>;
+const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__pvLoops), read) as Promise<T>;
 const api = async (path: string, body?: unknown) => {
   const res = await fetch(`${url}api/${path}`, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
@@ -87,9 +87,9 @@ const putLoop = async (name: string, nodes: N[], edges: N[], extra: N = {}) => {
 
 async function open() {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeLoops, null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvLoops, null, { timeout: 20000 });
   for (let t = 0, seen = false; t < 60; t++) {
-    const phase = await page.evaluate(() => (window as any).__rae.getState().scan?.phase);
+    const phase = await page.evaluate(() => (window as any).__pv.getState().scan?.phase);
     if (phase) seen = true;
     if ((seen && ["typed", "failed", "cancelled"].includes(phase)) || (!seen && t >= 6)) break;
     await page.waitForTimeout(500);
@@ -125,7 +125,7 @@ async function start(name: string, task: string): Promise<number> {
   await box().waitFor();
   const from = await L<number>("L.agent.getState().items.length");
   await type(task);
-  await page.waitForFunction(() => (window as any).__raeLoops.loop.getState().running, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => (window as any).__pvLoops.loop.getState().running, null, { timeout: 10000 }).catch(() => {});
   return from;
 }
 async function finish(from: number, timeout = 60000) {

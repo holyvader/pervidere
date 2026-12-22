@@ -1,8 +1,8 @@
 /**
  * Screenshots of every screen and state of the viewer, for a redesign brief (docs/redesign).
- * Runs against a dev server (window.__rae) with the next-shop-demo snapshot:
+ * Runs against a dev server (window.__pv) with the next-shop-demo snapshot:
  *
- *   RAE_SNAPSHOTS=<next-shop-demo>/.explorer/snapshots node_modules/.bin/vite --port 5199 --strictPort
+ *   PERVIDERE_SNAPSHOTS=<next-shop-demo>/.explorer/snapshots node_modules/.bin/vite --port 5199 --strictPort
  *   PW_CHROMIUM_PATH=… bun e2e/capture-states.ts [outDir]
  */
 import { chromium, type Page } from "playwright-core";
@@ -15,7 +15,7 @@ const errors: string[] = [];
 p.on("pageerror", (e) => errors.push(e.message));
 
 type Store = { getState: () => Record<string, any>; setState: (s: Record<string, unknown>) => void };
-const st = <T,>(fn: (s: Store) => T) => p.evaluate(`(${fn.toString()})(window.__rae)`) as Promise<T>;
+const st = <T,>(fn: (s: Store) => T) => p.evaluate(`(${fn.toString()})(window.__pv)`) as Promise<T>;
 const wait = (ms = 700) => p.waitForTimeout(ms);
 const shot = async (name: string) => {
   await p.screenshot({ path: `${out}/${name}.png` });

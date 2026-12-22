@@ -1,7 +1,7 @@
-import type { ReviewThread, Snapshot } from "@rae/schema";
+import type { ReviewThread, Snapshot } from "@pervidere/schema";
 import { type RefObject, useState } from "react";
-import { Popover } from "@rae/design-system";
-import { IconComment } from "@rae/design-system/icons";
+import { Popover } from "@pervidere/design-system";
+import { IconComment } from "@pervidere/design-system/icons";
 import { openRequestPage } from "../../lib/openPage.ts";
 import { ago, useReview } from "../../lib/review.ts";
 import { useExplorer } from "../../store.ts";
@@ -45,7 +45,7 @@ export function ReviewThreadView({ thread: t, where, actions, flash }: { thread:
   };
   return (
     <article
-      className="rae-thread"
+      className="pv-thread"
       data-resolved={t.resolved || undefined}
       data-flash={flash || undefined}
       data-thread={t.id}
@@ -70,35 +70,35 @@ export function ReviewThreadView({ thread: t, where, actions, flash }: { thread:
         );
       }}
     >
-      <header className="rae-thread__head">
+      <header className="pv-thread__head">
         {where && (
-          <span className="rae-thread__where">
+          <span className="pv-thread__where">
             {t.path}
             {t.line ? `:${t.line}` : ""}
             {t.side === "old" ? " (base)" : ""}
           </span>
         )}
-        <span className="rae-thread__state" data-state={t.resolved ? "resolved" : "open"}>
+        <span className="pv-thread__state" data-state={t.resolved ? "resolved" : "open"}>
           {t.resolved ? "Resolved" : "Unresolved"}
         </span>
-        {t.outdated && <span className="rae-thread__state" data-state="outdated">Outdated</span>}
+        {t.outdated && <span className="pv-thread__state" data-state="outdated">Outdated</span>}
       </header>
       {t.comments.map((c, i) => (
-        <div key={i} className="rae-thread__comment">
-          <div className="rae-thread__meta">
-            <span className="rae-thread__avatar" aria-hidden>
+        <div key={i} className="pv-thread__comment">
+          <div className="pv-thread__meta">
+            <span className="pv-thread__avatar" aria-hidden>
               {(c.author ?? "?").slice(0, 2).toUpperCase()}
             </span>
             <b>{c.author ?? "someone"}</b>
             <span>{ago(c.createdAt)}</span>
           </div>
-          <div className="rae-thread__body">{c.body.length > BODY_MAX ? `${c.body.slice(0, BODY_MAX)}…` : c.body}</div>
+          <div className="pv-thread__body">{c.body.length > BODY_MAX ? `${c.body.slice(0, BODY_MAX)}…` : c.body}</div>
         </div>
       ))}
       {actions && replying && (
-        <div className="rae-thread__compose">
+        <div className="pv-thread__compose">
           <textarea
-            className="rae-thread__input"
+            className="pv-thread__input"
             aria-label="Reply"
             placeholder="Reply…"
             rows={3}
@@ -113,36 +113,36 @@ export function ReviewThreadView({ thread: t, where, actions, flash }: { thread:
               }
             }}
           />
-          <div className="rae-thread__actions">
-            <button type="button" className="rae-thread__btn" data-primary="" disabled={!text.trim() || !!busy} onClick={() => void act("reply", () => actions.reply(t, text))}>
+          <div className="pv-thread__actions">
+            <button type="button" className="pv-thread__btn" data-primary="" disabled={!text.trim() || !!busy} onClick={() => void act("reply", () => actions.reply(t, text))}>
               {busy === "reply" ? "Posting…" : "Reply"}
             </button>
-            <button type="button" className="rae-thread__btn" onClick={() => setReplying(false)}>
+            <button type="button" className="pv-thread__btn" onClick={() => setReplying(false)}>
               Cancel
             </button>
           </div>
         </div>
       )}
       {error && (
-        <div className="rae-thread__error" role="alert">
+        <div className="pv-thread__error" role="alert">
           {error}
         </div>
       )}
-      <div className="rae-thread__actions">
+      <div className="pv-thread__actions">
         {actions && !replying && (
-          <button type="button" className="rae-thread__btn" onClick={() => setReplying(true)}>
+          <button type="button" className="pv-thread__btn" onClick={() => setReplying(true)}>
             Reply
           </button>
         )}
         {actions && (
-          <button type="button" className="rae-thread__btn" disabled={!!busy} onClick={() => void act("resolve", () => actions.resolve(t, !t.resolved))}>
+          <button type="button" className="pv-thread__btn" disabled={!!busy} onClick={() => void act("resolve", () => actions.resolve(t, !t.resolved))}>
             {busy === "resolve" ? "…" : t.resolved ? "Unresolve" : "Resolve"}
           </button>
         )}
         {link && (
           <button
             type="button"
-            className="rae-thread__link"
+            className="pv-thread__link"
             onClick={() => void openRequestPage(link).catch((e: Error) => useExplorer.getState().notify(e.message))}
           >
             Open on {hostName(link)} ↗
@@ -163,14 +163,14 @@ export function ReviewBadge({ id, count, open }: { id: string; count: number; op
   return (
     <button
       type="button"
-      className="rae-review-badge nodrag nopan"
+      className="pv-review-badge nodrag nopan"
       data-open={open > 0 || undefined}
       aria-label={label}
       title={label}
       onClick={(e) => {
         e.stopPropagation();
         const r = e.currentTarget.getBoundingClientRect();
-        useReview.getState().setOpen({ id, x: r.left, y: r.bottom + 4, dialog: !!e.currentTarget.closest(".rae-allch") });
+        useReview.getState().setOpen({ id, x: r.left, y: r.bottom + 4, dialog: !!e.currentTarget.closest(".pv-allch") });
       }}
     >
       <IconComment size={11} />
@@ -186,8 +186,8 @@ export function ReviewPopover({ snapshot, dialog, actions, container }: { snapsh
   const name = open ? snapshot?.nodes[open.id]?.name : undefined;
   return (
     <Popover open={!!open && !!threads} onOpenChange={(o) => !o && useReview.getState().setOpen(undefined)} at={open} placement="bottom-start" label={`Review comments on ${name ?? "this element"}`} container={container} width="420px" height="min(480px, calc(100dvh - 120px))">
-      <div className="rae-threads">
-        <div className="rae-threads__title">
+      <div className="pv-threads">
+        <div className="pv-threads__title">
           Review comments on <b>{name}</b>
         </div>
         {threads?.map((t) => <ReviewThreadView key={t.id} thread={t} where actions={actions} />)}

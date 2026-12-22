@@ -7,16 +7,16 @@ import { echoOptions, echoPrompt, fakeAgentOn, parseDirectives, promptTurn, safe
 
 let dir: string;
 beforeAll(() => {
-  dir = realpathSync(mkdtempSync(join(tmpdir(), "rae-fake-")));
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "pv-fake-")));
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 afterEach(() => {
-  delete process.env.RAE_FAKE_AGENT;
+  delete process.env.PERVIDERE_FAKE_AGENT;
   findClaude(true);
 });
 
 async function turn(prompt: string, extra: Record<string, unknown> = {}, onEvent?: (e: AgentEvent) => void) {
-  process.env.RAE_FAKE_AGENT = "1";
+  process.env.PERVIDERE_FAKE_AGENT = "1";
   const events: AgentEvent[] = [];
   await runAgent({ path: dir, prompt, ...extra }, (e) => (events.push(e), onEvent?.(e)), { watch: false });
   return events;
@@ -25,27 +25,27 @@ const texts = (events: AgentEvent[]) => events.flatMap((e) => (e.type === "text"
 const options = (events: AgentEvent[]) => JSON.parse(texts(events)[0]!.replace(/^fake-options /, "")) as Record<string, unknown>;
 
 describe("the switch", () => {
-  test("only RAE_FAKE_AGENT=1 turns it on", () => {
-    expect(fakeAgentOn({ RAE_FAKE_AGENT: "1" })).toBe(true);
-    for (const v of [undefined, "", "0", "true", "yes", "1 "]) expect(fakeAgentOn({ RAE_FAKE_AGENT: v })).toBe(false);
+  test("only PERVIDERE_FAKE_AGENT=1 turns it on", () => {
+    expect(fakeAgentOn({ PERVIDERE_FAKE_AGENT: "1" })).toBe(true);
+    for (const v of [undefined, "", "0", "true", "yes", "1 "]) expect(fakeAgentOn({ PERVIDERE_FAKE_AGENT: v })).toBe(false);
   });
   test("status says fake; without it, nothing changes", () => {
-    process.env.RAE_FAKE_AGENT = "1";
+    process.env.PERVIDERE_FAKE_AGENT = "1";
     expect(agentStatus()).toMatchObject({ claude: "fake", fake: true });
-    process.env.RAE_FAKE_AGENT = "true";
+    process.env.PERVIDERE_FAKE_AGENT = "true";
     expect(agentStatus().fake).toBeUndefined();
     expect(agentStatus().claude).not.toBe("fake");
   });
 });
 
 describe("the fake agent needs the switch", () => {
-  test("RAE_CLAUDE_PATH=fake (an executable called fake in the cwd) runs that executable, not the fake", async () => {
+  test("PERVIDERE_CLAUDE_PATH=fake (an executable called fake in the cwd) runs that executable, not the fake", async () => {
     const { chmodSync, writeFileSync } = await import("node:fs");
     const cwd = process.cwd();
     writeFileSync(join(dir, "fake"), "#!/bin/sh\nexit 3\n");
     chmodSync(join(dir, "fake"), 0o755);
     process.chdir(dir);
-    process.env.RAE_CLAUDE_PATH = "fake";
+    process.env.PERVIDERE_CLAUDE_PATH = "fake";
     try {
       findClaude(true);
       const events: AgentEvent[] = [];
@@ -54,7 +54,7 @@ describe("the fake agent needs the switch", () => {
       expect(events.at(-1)).toEqual({ type: "done" });
     } finally {
       process.chdir(cwd);
-      delete process.env.RAE_CLAUDE_PATH;
+      delete process.env.PERVIDERE_CLAUDE_PATH;
       rmSync(join(dir, "fake"), { force: true });
     }
   }, 30000);
@@ -90,13 +90,13 @@ describe("directives", () => {
   });
 
   test("write: an Edit between tool and result, the file appended, the hook run; bad paths refused", async () => {
-    const outside = join(dirname(dir), `rae-fake-abs-${Date.now()}.txt`);
+    const outside = join(dirname(dir), `pv-fake-abs-${Date.now()}.txt`);
     const events = await turn(`[[write src/x.tsx]] [[write ../out.txt]] [[write /tmp/../etc/x]] [[write ${outside}]]`);
     expect(events.map((e) => e.type)).toEqual(["session", "text", "tool", "file", "tool_result", "text", "text", "tool", "tool_result", "text", "limits", "limits", "result", "done"]);
     expect(events.find((e) => e.type === "tool")).toMatchObject({ name: "Edit", summary: "src/x.tsx" });
     expect(events.find((e) => e.type === "file")).toMatchObject({ path: "src/x.tsx", tool: "Edit" });
     expect(readFileSync(join(dir, "src/x.tsx"), "utf8")).toMatch(/^\/\/ fake edit \d+\n$/);
-    // an absolute path is read (RAE_FAKE_AGENT=1), goes through the hooks, but the fake never writes outside its folder
+    // an absolute path is read (PERVIDERE_FAKE_AGENT=1), goes through the hooks, but the fake never writes outside its folder
     expect(texts(events).slice(1)).toEqual(["fake-error bad path", "fake-error bad path", "fake-edit denied: outside the folder"]);
     expect(existsSync(join(dir, "../out.txt"))).toBe(false);
     expect(existsSync(outside)).toBe(false);

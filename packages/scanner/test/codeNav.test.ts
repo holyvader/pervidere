@@ -54,7 +54,7 @@ describe("code navigation (tsgo)", () => {
   }, 60_000);
 
   test("problems: TypeScript's errors with their places", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-problems-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-problems-"));
     writeFileSync(join(dir, "tsconfig.json"), `{ "compilerOptions": { "strict": true, "noEmit": true } }`);
     writeFileSync(join(dir, "bad.ts"), `const a: number = "x";\nexport const b = a;\n`);
     const r = await fileProblems(dir, "bad.ts", "p1");
@@ -64,7 +64,7 @@ describe("code navigation (tsgo)", () => {
   }, 60_000);
 
   test("semantic colours: parameters, type parameters and module-level variables, declared and used", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-semantic-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-semantic-"));
     writeFileSync(join(dir, "tsconfig.json"), `{ "compilerOptions": { "strict": true, "noEmit": true, "jsx": "preserve" } }`);
     const code = [
       "export const LIMIT = 2;",
@@ -107,7 +107,7 @@ describe("code navigation (tsgo)", () => {
   });
 
   const shapes = () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-rename-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-rename-"));
     writeFileSync(join(dir, "tsconfig.json"), `{ "compilerOptions": { "strict": true, "noEmit": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022" } }`);
     writeFileSync(
       join(dir, "shape.ts"),
@@ -150,7 +150,7 @@ describe("code navigation (tsgo)", () => {
   }, 60_000);
 
   test("editing: problems and completions answer on the unsaved text; save checks the disk first", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-edit-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-edit-"));
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true }, include: ["*.ts"] }));
     writeFileSync(join(dir, "a.ts"), "export interface Shape { area: number; label: string }\nexport const s: Shape = { area: 1, label: \"x\" };\n");
     expect((await fileProblems(dir, "a.ts", "e")).problems).toEqual([]);
@@ -184,7 +184,7 @@ describe("code navigation (tsgo)", () => {
   }, 60_000);
 
   test("inside quotes: the strings the contextual type allows (typed message keys, unions, JSX attributes)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-strings-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-strings-"));
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, jsx: "preserve" }, include: ["*.ts", "*.tsx"] }));
     writeFileSync(
       join(dir, "a.tsx"),
@@ -210,7 +210,7 @@ describe("code navigation (tsgo)", () => {
   }, 60_000);
 
   test("module paths list folders and files by their last part; a default export imports as default; an overtaken request isn't run", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-paths-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-paths-"));
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "esnext", moduleResolution: "bundler" }, include: ["**/*.ts"] }));
     mkdirSync(join(dir, "components"));
     writeFileSync(join(dir, "components", "btn.ts"), "export default function FancyButton() { return 1; }\nexport const named = 2;\n");
@@ -231,7 +231,7 @@ describe("code navigation (tsgo)", () => {
   }, 60_000);
 
   test("parameter hints: the call around the caret, its overloads, the argument, optional and rest parameters, @param docs", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-sig-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-sig-"));
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, lib: ["es2022"] }, include: ["*.ts"] }));
     writeFileSync(
       join(dir, "a.ts"),
@@ -263,7 +263,7 @@ describe("code navigation (tsgo)", () => {
   }, 60_000);
 
   test("parameter hints while typing: after `, `, not inside a callback's body (unless asked), no error candidate, patterns as written; props written by their type", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-sig2-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-sig2-"));
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, jsx: "preserve", lib: ["es2022"] }, include: ["*.tsx"] }));
     writeFileSync(
       join(dir, "a.tsx"),

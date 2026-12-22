@@ -1,4 +1,4 @@
-import type { ApiCall, GraphNode, Snapshot } from "@rae/schema";
+import type { ApiCall, GraphNode, Snapshot } from "@pervidere/schema";
 import { displayName } from "../lib/displayName.ts";
 import { type CallRow, callTree } from "./callTree.ts";
 import type { LibraryFilter } from "./packages.ts";

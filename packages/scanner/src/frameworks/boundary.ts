@@ -1,4 +1,4 @@
-import type { ModuleType } from "@rae/schema";
+import type { ModuleType } from "@pervidere/schema";
 import type { FileExtract } from "../extract/types.ts";
 import type { GraphContext } from "./types.ts";
 

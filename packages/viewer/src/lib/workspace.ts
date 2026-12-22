@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { isComparison, sideLabel } from "./diff.ts";
 import { setTabsPersisted, useCodeEditor } from "./codeEditor.ts";

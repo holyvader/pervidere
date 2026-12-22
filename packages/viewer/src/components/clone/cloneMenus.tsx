@@ -1,6 +1,6 @@
-import type { CloneHost, CloneRepo } from "@rae/schema";
-import type { MenuEntry } from "@rae/design-system";
-import { IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconLink, IconRescan } from "@rae/design-system/icons";
+import type { CloneHost, CloneRepo } from "@pervidere/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconLink, IconRescan } from "@pervidere/design-system/icons";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
 
 /*

@@ -1,5 +1,5 @@
-import type { GraphNode, Snapshot } from "@rae/schema";
-import { IconCodeDiff } from "@rae/design-system/icons";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
+import { IconCodeDiff } from "@pervidere/design-system/icons";
 import { Fragment, type ReactNode, useMemo } from "react";
 import { CHANGE_WORD } from "../lib/diff.ts";
 import type { DiffLine } from "../lib/lineDiff.ts";
@@ -43,33 +43,33 @@ export function TipDiff({ node, snapshot, onOpenDiff, head, signature }: { node:
   const hunks = all && diff ? [diff.lines] : changed;
   const coloured = useColoured(diff);
   return (
-    <div className="rae-tip__diff">
-      <div className="rae-diffcard__head">
+    <div className="pv-tip__diff">
+      <div className="pv-diffcard__head">
         {head}
-        <span className="rae-diffcard__change" data-change={change}>
+        <span className="pv-diffcard__change" data-change={change}>
           {CHANGE_WORD[change]}
         </span>
         {diff && (
-          <span className="rae-diffcard__counts" title={`${plural(diff.removed, "line")} removed, ${diff.added} added`}>
+          <span className="pv-diffcard__counts" title={`${plural(diff.removed, "line")} removed, ${diff.added} added`}>
             <span data-type="del">−{diff.removed}</span> <span data-type="add">+{diff.added}</span>
           </span>
         )}
-        <button type="button" className="rae-diffcard__open" aria-label="Show the code diff" title="Show the code diff" onClick={() => onOpenDiff(node)}>
+        <button type="button" className="pv-diffcard__open" aria-label="Show the code diff" title="Show the code diff" onClick={() => onOpenDiff(node)}>
           <IconCodeDiff size={14} />
         </button>
       </div>
-      {signature && <div className="rae-diffcard__sig">{signature}</div>}
-      {error && <div className="rae-diffcard__note">Couldn't read the code: {error}</div>}
-      {!diff && !error && <div className="rae-diffcard__note">Reading both versions from git…</div>}
-      {diff && !changed.length && <div className="rae-diffcard__note">No lines changed in its code.</div>}
+      {signature && <div className="pv-diffcard__sig">{signature}</div>}
+      {error && <div className="pv-diffcard__note">Couldn't read the code: {error}</div>}
+      {!diff && !error && <div className="pv-diffcard__note">Reading both versions from git…</div>}
+      {diff && !changed.length && <div className="pv-diffcard__note">No lines changed in its code.</div>}
       {diff && changed.length > 0 && (
-        <div className="rae-cdiff rae-diffcard__code" data-mode="inline">
+        <div className="pv-cdiff pv-diffcard__code" data-mode="inline">
           <table>
             <tbody>
               {hunks.map((h, i) => (
                 <Fragment key={i}>
                   {i > 0 && (
-                    <tr className="rae-diffcard__gap">
+                    <tr className="pv-diffcard__gap">
                       <td colSpan={4} />
                     </tr>
                   )}
@@ -83,9 +83,9 @@ export function TipDiff({ node, snapshot, onOpenDiff, head, signature }: { node:
         </div>
       )}
       {diff && changed.length > 0 && (
-        <div className="rae-diffcard__foot">
+        <div className="pv-diffcard__foot">
           <span>{all ? "All lines" : "Changed lines only"}</span>
-          <button type="button" className="rae-diffcard__toggle" aria-pressed={all} onClick={toggleAll}>
+          <button type="button" className="pv-diffcard__toggle" aria-pressed={all} onClick={toggleAll}>
             {all ? "Changed lines only" : "Show all lines"}
           </button>
         </div>

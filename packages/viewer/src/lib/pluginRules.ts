@@ -1,5 +1,5 @@
-import { type AppTheme, fromVsCodeTheme, OPTIONAL_COLOR_KEYS, parseThemeFile, stripJsonc, THEME_COLOR_KEYS } from "@rae/design-system";
-import type { PluginHostSlot, PluginInfo, PluginManifest, PluginPermission, PluginSecretDecl } from "@rae/schema/plugins";
+import { type AppTheme, fromVsCodeTheme, OPTIONAL_COLOR_KEYS, parseThemeFile, stripJsonc, THEME_COLOR_KEYS } from "@pervidere/design-system";
+import type { PluginHostSlot, PluginInfo, PluginManifest, PluginPermission, PluginSecretDecl } from "@pervidere/schema/plugins";
 import { type LanguageInput, validateGrammar } from "./pluginLanguages.ts";
 
 /*

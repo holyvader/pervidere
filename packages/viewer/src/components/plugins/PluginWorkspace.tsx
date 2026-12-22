@@ -1,6 +1,6 @@
-import { ActionIconButton, Alert, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, Modal, ProgressBar, TagChip } from "@rae/design-system";
-import { IconAt, IconAttachment, IconAudio, IconBranch, IconChevronLeft, IconChevronRight, IconOpen, IconRescan, IconUser, IconVideo } from "@rae/design-system/icons";
-import type { BranchIssue } from "@rae/schema/plugins";
+import { ActionIconButton, Alert, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, Modal, ProgressBar, TagChip } from "@pervidere/design-system";
+import { IconAt, IconAttachment, IconAudio, IconBranch, IconChevronLeft, IconChevronRight, IconOpen, IconRescan, IconUser, IconVideo } from "@pervidere/design-system/icons";
+import type { BranchIssue } from "@pervidere/schema/plugins";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage, usePlugins } from "../../lib/plugins.ts";
 import { branchIssue, closeTickets, fetchDoc, linkHostsFor, mediaSrcFor, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
@@ -78,9 +78,9 @@ function Workspace({ viewKey, item }: { viewKey: string; item: SideViewItem }) {
     return out;
   };
   return (
-    <section className="rae-pspace" aria-label={item.decl.title}>
+    <section className="pv-pspace" aria-label={item.decl.title}>
       {tabs && tabs.tabs.length > 0 && (
-        <div className="rae-pspace__strip rae-rtree__tablist" role="tablist" aria-label={`${item.decl.title} tickets`}>
+        <div className="pv-pspace__strip pv-rtree__tablist" role="tablist" aria-label={`${item.decl.title} tickets`}>
           {tabs.tabs.map((t) => {
             const onBranch = currentIssue && currentIssue.plugin === plugin && currentIssue.view === view && currentIssue.row === t.row;
             const tip = `${t.kicker ? `${t.kicker} ` : ""}${t.title} · ${name}${onBranch ? ` · on branch ${current}` : ""} — middle click closes`;
@@ -89,7 +89,7 @@ function Workspace({ viewKey, item }: { viewKey: string; item: SideViewItem }) {
                 key={t.row}
                 role="tab"
                 aria-selected={t.row === tabs.shown}
-                className="rae-rtree__tab rae-pspace__tab"
+                className="pv-rtree__tab pv-pspace__tab"
                 data-row={t.row}
                 onMouseDown={(e) => e.button === 1 && e.preventDefault()}
                 onAuxClick={(e) => e.button === 1 && closeTickets(viewKey, [t.row])}
@@ -98,19 +98,19 @@ function Workspace({ viewKey, item }: { viewKey: string; item: SideViewItem }) {
                   setMenu({ at: { x: e.clientX, y: e.clientY }, tab: t });
                 }}
               >
-                <button type="button" className="rae-rtree__tab-open" title={tip} onClick={() => showTicket(viewKey, t.row)}>
+                <button type="button" className="pv-rtree__tab-open" title={tip} onClick={() => showTicket(viewKey, t.row)}>
                   <PluginIcon name={t.icon} tone={t.tone} />
-                  <span className="rae-rtree__tab-name">
-                    {t.kicker && <span className="rae-pspace__kicker">{t.kicker}</span>}
+                  <span className="pv-rtree__tab-name">
+                    {t.kicker && <span className="pv-pspace__kicker">{t.kicker}</span>}
                     {onBranch && (
                       <span aria-label="on this branch" style={{ display: "inline-flex", margin: "0 4px", verticalAlign: "-2px" }}>
                         <IconBranch size={12} />
                       </span>
                     )}{" "}
-                    <span className="rae-pspace__tabtitle">{t.kicker && t.title.startsWith(t.kicker) ? t.title.slice(t.kicker.length).trim() : t.title}</span>
+                    <span className="pv-pspace__tabtitle">{t.kicker && t.title.startsWith(t.kicker) ? t.title.slice(t.kicker.length).trim() : t.title}</span>
                   </span>
                 </button>
-                <button type="button" className="rae-rtree__tab-close" aria-label={`Close ${t.kicker ?? t.title}`} title="Close" onClick={() => closeTickets(viewKey, [t.row])}>
+                <button type="button" className="pv-rtree__tab-close" aria-label={`Close ${t.kicker ?? t.title}`} title="Close" onClick={() => closeTickets(viewKey, [t.row])}>
                   ✕
                 </button>
               </span>
@@ -119,7 +119,7 @@ function Workspace({ viewKey, item }: { viewKey: string; item: SideViewItem }) {
         </div>
       )}
       {!shown ? (
-        <div className="rae-pspace__empty">
+        <div className="pv-pspace__empty">
           <EmptyState icon={<PluginIcon name={item.decl.icon} size={22} />} title={`No ${item.decl.title} issues open`} description={`Click an issue in the ${item.decl.title} side view to open it here.`}>
             {!treeOpen && (
               <Button size="xs" variant="outline" onClick={() => useExplorer.getState().setTreeOpen(true)}>
@@ -163,7 +163,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
   const youCount = useMemo(() => (doc && !doc.message ? mentionsOfYou(doc.body ?? "") + doc.sections.reduce((n, s) => n + (s.comments ?? []).reduce((k, c) => k + mentionsOfYou(c.body), 0), 0) : 0), [doc]);
   const youAt = useRef(-1);
   const jumpToYou = (step: 1 | -1) => {
-    const all = [...(scroll.current?.querySelectorAll<HTMLElement>(".rae-pmd__mention[data-you]") ?? [])];
+    const all = [...(scroll.current?.querySelectorAll<HTMLElement>(".pv-pmd__mention[data-you]") ?? [])];
     if (!all.length) return;
     youAt.current = (youAt.current + step + all.length) % all.length;
     const el = all[youAt.current]!;
@@ -186,7 +186,7 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
     return () => io.disconnect();
   }, [loaded]);
   const renderSection = (s: Detail["sections"][number]) => (
-    <div key={s.title} className="rae-pdoc__section">
+    <div key={s.title} className="pv-pdoc__section">
       <h2>
         <Eyebrow>
           {s.title}
@@ -195,26 +195,26 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
         </Eyebrow>
       </h2>
       {s.rows && (
-        <div className="rae-pview__tree rae-pdoc__rows" role="list">
+        <div className="pv-pview__tree pv-pdoc__rows" role="list">
           {s.rows.map((r) => (
-            <div key={r.id} role="listitem" className="rae-pview__row" data-row-id={r.id} data-row-label={r.label} tabIndex={0} onClick={() => openTicket(viewKey, { row: r.id, title: r.label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}) })} onKeyDown={(e) => e.key === "Enter" && openTicket(viewKey, { row: r.id, title: r.label })}>
+            <div key={r.id} role="listitem" className="pv-pview__row" data-row-id={r.id} data-row-label={r.label} tabIndex={0} onClick={() => openTicket(viewKey, { row: r.id, title: r.label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}) })} onKeyDown={(e) => e.key === "Enter" && openTicket(viewKey, { row: r.id, title: r.label })}>
               <PluginIcon name={r.icon} tone={r.tone} />
-              <span className="rae-pview__label">{r.label}</span>
-              {r.description && <span className="rae-pview__desc">{r.description}</span>}
+              <span className="pv-pview__label">{r.label}</span>
+              {r.description && <span className="pv-pview__desc">{r.description}</span>}
             </div>
           ))}
         </div>
       )}
       {s.attachments && (
-        <ul className="rae-pdoc__files">
+        <ul className="pv-pdoc__files">
           {s.attachments.map((a) => (
             <li key={a.url}>
-              <button type="button" className="rae-pdoc__file" data-att={a.url} data-kind={a.kind} title={a.kind === "file" ? `Open ${a.name} in your browser` : `Preview ${a.name}`} onClick={() => showMedia(a)}>
-                <span className="rae-pdoc__thumb" aria-hidden="true">
+              <button type="button" className="pv-pdoc__file" data-att={a.url} data-kind={a.kind} title={a.kind === "file" ? `Open ${a.name} in your browser` : `Preview ${a.name}`} onClick={() => showMedia(a)}>
+                <span className="pv-pdoc__thumb" aria-hidden="true">
                   {a.kind === "image" && media(a.url) ? <img src={media(a.url)} alt="" loading="lazy" decoding="async" /> : a.kind === "video" ? <IconVideo size={22} /> : a.kind === "audio" ? <IconAudio size={22} /> : <IconAttachment size={20} />}
                 </span>
-                <span className="rae-pdoc__fname">{a.name}</span>
-                <span className="rae-pdoc__fmeta">
+                <span className="pv-pdoc__fname">{a.name}</span>
+                <span className="pv-pdoc__fmeta">
                   {a.kind === "file" ? "Opens in browser" : a.kind === "image" ? "Picture" : a.kind === "video" ? "Video" : "Recording"}
                   {a.size !== undefined ? ` · ${fileSize(a.size)}` : ""}
                 </span>
@@ -224,21 +224,21 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
         </ul>
       )}
       {s.comments?.map((c, i) => (
-        <div key={i} className="rae-pdoc__comment" data-you={mentionsOfYou(c.body) > 0 || undefined}>
-          <h3 className="rae-pdoc__author">
+        <div key={i} className="pv-pdoc__comment" data-you={mentionsOfYou(c.body) > 0 || undefined}>
+          <h3 className="pv-pdoc__author">
             <IconUser size={13} /> <strong>{c.author}</strong>
             {c.time && (
-              <span className="rae-pdoc__muted" title={new Date(c.time).toLocaleString()}>
+              <span className="pv-pdoc__muted" title={new Date(c.time).toLocaleString()}>
                 · {relTime(c.time)}
               </span>
             )}
-            {mentionsOfYou(c.body) > 0 && <span className="rae-pdoc__youtag">Mentions you</span>}
+            {mentionsOfYou(c.body) > 0 && <span className="pv-pdoc__youtag">Mentions you</span>}
           </h3>
           <Markdown text={c.body} links={links} media={media} onPreview={(u, name) => showMedia(previewable.find((a) => a.url === u) ?? { name, url: u, kind: "image" })} />
         </div>
       ))}
       {s.more && (
-        <a className="rae-pdoc__link" href={s.more.url} title={s.more.url} onClick={(e) => (e.preventDefault(), openInBrowser(s.more!.url))}>
+        <a className="pv-pdoc__link" href={s.more.url} title={s.more.url} onClick={(e) => (e.preventDefault(), openInBrowser(s.more!.url))}>
           {s.more.label} <IconOpen size={12} />
         </a>
       )}
@@ -299,9 +299,9 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
     openMenu(e, groups(sel, youGroup(), ticket), kicker);
   };
   return (
-    <div className="rae-pdoc" onContextMenu={onMenu}>
-      <div className="rae-pdoc__toolbar">
-        <span className="rae-pdoc__crumbs">{crumbs}</span>
+    <div className="pv-pdoc" onContextMenu={onMenu}>
+      <div className="pv-pdoc__toolbar">
+        <span className="pv-pdoc__crumbs">{crumbs}</span>
         {item.running &&
           loaded &&
           doc!.actions.map((a) => (
@@ -313,16 +313,16 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
         <ActionIconButton label="Refresh" icon={<IconRescan />} size="xs" color="fg.subtle" disabled={loading || !item.running} onClick={() => fetchDoc(viewKey, tab.row)} />
       </div>
       {loading && doc && <ProgressBar value={null} size="xs" label={`Loading ${kicker}`} />}
-      <div ref={scroll} className="rae-pdoc__scroll" data-stuck={(loaded && stuck) || undefined}>
+      <div ref={scroll} className="pv-pdoc__scroll" data-stuck={(loaded && stuck) || undefined}>
         {loaded && (
-          <div className="rae-pdoc__stuckwrap" aria-hidden="true">
-            <div className="rae-pdoc__stuck">
+          <div className="pv-pdoc__stuckwrap" aria-hidden="true">
+            <div className="pv-pdoc__stuck">
               <PluginIcon name={doc!.icon ?? doc!.state?.icon} tone={doc!.tone ?? doc!.state?.tone} />
-              <span className="rae-pspace__kicker">{kicker}</span>
-              <span className="rae-pdoc__stuck-divider" />
+              <span className="pv-pspace__kicker">{kicker}</span>
+              <span className="pv-pdoc__stuck-divider" />
               {pinned.length ? pinned.map((f) => (
                 <span key={f.label} style={{ display: "inline-flex", gap: 4, alignItems: "center" }} title={`${f.label}: ${f.value ?? ""}`}>
-                  <span className="rae-pdoc__stuck-label">{f.label}</span>
+                  <span className="pv-pdoc__stuck-label">{f.label}</span>
                   <FieldValue field={f} max={18} />
                 </span>
               )) : <span>{heading.slice(0, 60)}</span>}
@@ -336,10 +336,10 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
             </div>
           </div>
         )}
-        <article className="rae-pdoc__col" aria-labelledby={`rae-pdoc-title-${tab.row}`} aria-busy={loading || undefined}>
+        <article className="pv-pdoc__col" aria-labelledby={`pv-pdoc-title-${tab.row}`} aria-busy={loading || undefined}>
           {/* Bart (design D): title and fields in a tinted band across the page, apart from the description */}
-          <header className="rae-pdoc__band">
-          <div className="rae-pdoc__kicker">
+          <header className="pv-pdoc__band">
+          <div className="pv-pdoc__kicker">
             <span>{kicker}</span>
             {doc?.state && (
               <TagChip color={STATUS_CHIP_COLOR}>
@@ -347,24 +347,24 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
               </TagChip>
             )}
           </div>
-          <h1 id={`rae-pdoc-title-${tab.row}`} className="rae-pdoc__title" tabIndex={-1}>
+          <h1 id={`pv-pdoc-title-${tab.row}`} className="pv-pdoc__title" tabIndex={-1}>
             {heading}
           </h1>
           {url && (
-            <a className="rae-pdoc__link" href={url} title={url} target="_blank" rel="noopener noreferrer" onClick={(e) => (e.preventDefault(), openInBrowser(url))}>
-              <IconOpen size={12} /> Open in browser <span className="rae-pdoc__host">{hostOf(url)}</span>
+            <a className="pv-pdoc__link" href={url} title={url} target="_blank" rel="noopener noreferrer" onClick={(e) => (e.preventDefault(), openInBrowser(url))}>
+              <IconOpen size={12} /> Open in browser <span className="pv-pdoc__host">{hostOf(url)}</span>
             </a>
           )}
           {item.running && loading && !doc && <FieldsSkeleton />}
           {ready && doc!.fields.length > 0 && (
-            <dl className="rae-pdoc__fields">
+            <dl className="pv-pdoc__fields">
               {doc!.fields.map((f) => (
                 <FieldRow key={f.label} field={f} onOpen={item.running ? (row) => openTicket(viewKey, { row, title: f.value ?? row }) : undefined} />
               ))}
             </dl>
           )}
           {ready && youCount > 0 && (
-            <button type="button" className="rae-pdoc__youchip" data-you-chip="" data-menu="" title={youCount > 1 ? "Go to the next mention of you" : "Go to the mention of you"} onClick={() => jumpToYou(1)}>
+            <button type="button" className="pv-pdoc__youchip" data-you-chip="" data-menu="" title={youCount > 1 ? "Go to the next mention of you" : "Go to the mention of you"} onClick={() => jumpToYou(1)}>
               <IconAt size={12} /> Mentions you · {youCount}
             </button>
           )}
@@ -407,11 +407,11 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                 </div>
               )}
               {branches.current ? (
-                <div className="rae-pdoc__branch" data-current="">
+                <div className="pv-pdoc__branch" data-current="">
                   <IconBranch size={13} /> <span>You're on branch <code>{branches.current}</code>, created from this ticket.</span>
                 </div>
               ) : branches.others.length > 0 ? (
-                <div className="rae-pdoc__branch">
+                <div className="pv-pdoc__branch">
                   <IconBranch size={13} />
                   <span>
                     Branch <code>{branches.others.slice(0, 2).join(", ")}</code>
@@ -420,12 +420,12 @@ function PluginDetail({ viewKey, item, tab }: { viewKey: string; item: SideViewI
                 </div>
               ) : null}
               {/* the description, then the ticket lists (Sub-tasks, linked issues) and comments under it, each after a divider (Bart) */}
-              <div className="rae-pdoc__grid">
-                <div className="rae-pdoc__section">
+              <div className="pv-pdoc__grid">
+                <div className="pv-pdoc__section">
                   <h2>
                     <Eyebrow>Description</Eyebrow>
                   </h2>
-                  {doc.body ? <Markdown text={doc.body} links={links} media={media} onPreview={(u, name) => showMedia(previewable.find((a) => a.url === u) ?? { name, url: u, kind: "image" })} /> : <p className="rae-pdoc__muted">No description.</p>}
+                  {doc.body ? <Markdown text={doc.body} links={links} media={media} onPreview={(u, name) => showMedia(previewable.find((a) => a.url === u) ?? { name, url: u, kind: "image" })} /> : <p className="pv-pdoc__muted">No description.</p>}
                 </div>
                 {doc.sections.map(renderSection)}
               </div>
@@ -460,7 +460,7 @@ function FieldValue({ field: f, max }: { field: DetailField; max?: number }) {
   if (f.kind === "time") return <span title={new Date(v).toLocaleString()}>{relTime(v)}</span>;
   if (f.badge)
     return (
-      <span className="rae-pdoc__badge" data-tone={f.tone ?? "default"}>
+      <span className="pv-pdoc__badge" data-tone={f.tone ?? "default"}>
         {f.icon && <PluginIcon name={f.icon} tone={null} size={11} />}
         {text}
       </span>
@@ -486,12 +486,12 @@ function FieldValue({ field: f, max }: { field: DetailField; max?: number }) {
 /** A field; one that names another ticket (`open`: a parent, an epic) is a link opening it in a new tab of this workspace. */
 function FieldRow({ field, onOpen }: { field: DetailField; onOpen?: (row: string) => void }) {
   return (
-    <div className="rae-pdoc__field">
+    <div className="pv-pdoc__field">
       <dt>{field.label}</dt>
       <dd>
         {field.open && onOpen ? (
           <a
-            className="rae-pdoc__fieldlink"
+            className="pv-pdoc__fieldlink"
             href="#"
             title={`Open ${field.open} in a new tab`}
             onClick={(e) => {
@@ -513,7 +513,7 @@ function Markdown({ text, links, media, onPreview }: { text: string; links: read
   const html = useMemo(() => renderPluginMarkdown(text, links, media), [text, links, media]);
   return (
     <div
-      className="rae-mdprev__body rae-pdoc__md"
+      className="pv-mdprev__body pv-pdoc__md"
       // plugin-mode markdown: no raw HTML, no images, links only to the plugin's own sites (lib/pluginMarkdown.ts)
       dangerouslySetInnerHTML={{ __html: html }}
       onClick={(e) => {
@@ -583,7 +583,7 @@ function MediaPreview({ item, list, media, onPick, onClose }: { item: DetailAtta
         </>
       }
     >
-      <div className="rae-pmedia">
+      <div className="pv-pmedia">
         {!src || failed ? (
           <EmptyState icon={<IconAttachment size={22} />} title="This file can't be shown here" description="The site didn't send it, or the app can't play this format. Open it in your browser instead." />
         ) : item.kind === "image" ? (

@@ -11,7 +11,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd,
 // re-checks such entries only while the index's mtime is not newer than the file's, so the index copy
 // worktreeCommit takes must keep the original's mtime, or the edit is missed.
 test("worktreeCommit sees a same-size edit made in the second the index was written", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "rae-racy-"));
+  const dir = mkdtempSync(join(tmpdir(), "pv-racy-"));
   try {
     git(dir, "init", "-q");
     git(dir, "config", "user.email", "t@t");

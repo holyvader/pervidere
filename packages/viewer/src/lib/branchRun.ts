@@ -1,4 +1,4 @@
-import { INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo, type Snapshot } from "@rae/schema";
+import { INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo, type Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { sourceOf } from "./diff.ts";
 import { LOCAL_URL } from "./scripts.ts";

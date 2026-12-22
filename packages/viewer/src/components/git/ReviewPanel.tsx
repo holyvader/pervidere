@@ -1,6 +1,6 @@
-import { ContextMenu, type MenuEntry, Spinner } from "@rae/design-system";
-import { IconAgent, IconChevronDown, IconComment, IconPlay } from "@rae/design-system/icons";
-import type { ReviewThread, Snapshot } from "@rae/schema";
+import { ContextMenu, type MenuEntry, Spinner } from "@pervidere/design-system";
+import { IconAgent, IconChevronDown, IconComment, IconPlay } from "@pervidere/design-system/icons";
+import type { ReviewThread, Snapshot } from "@pervidere/schema";
 import { type RefObject, useMemo, useState } from "react";
 import type { Comparison } from "../../lib/compareDialog.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
@@ -47,50 +47,50 @@ export function ReviewPanel({
   const open = threads.filter((t) => !t.resolved);
   const shown = useMemo(() => [...threads].filter((t) => !onlyOpen || !t.resolved).sort((a, b) => Number(a.resolved) - Number(b.resolved) || a.path.localeCompare(b.path) || (a.line ?? 0) - (b.line ?? 0)), [threads, onlyOpen]);
   return (
-    <details className="rae-allch__review" open>
-      <summary className="rae-allch__review-head">
+    <details className="pv-allch__review" open>
+      <summary className="pv-allch__review-head">
         <IconComment size={13} /> {req ? "Review" : "Claude"}
         {req && (
-          <span className="rae-allch__dim">
+          <span className="pv-allch__dim">
             {loading ? <Spinner size="xs" /> : `${open.length} open`}
             {drafts.length ? ` · ${drafts.length} pending` : ""}
           </span>
         )}
       </summary>
-      <div className="rae-allch__review-body">
+      <div className="pv-allch__review-body">
         {req && (
           <>
-            {error && <div className="rae-thread__error">{error}</div>}
-            <label className="rae-allch__check">
+            {error && <div className="pv-thread__error">{error}</div>}
+            <label className="pv-allch__check">
               <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> Unresolved only
             </label>
-            <div className="rae-allch__comments" role="list" aria-label="Review comments">
+            <div className="pv-allch__comments" role="list" aria-label="Review comments">
               {drafts.map((d) => (
-                <button key={d.id} type="button" role="listitem" className="rae-allch__comment" data-draft="" onClick={() => onPick(d.file, d.id)} title="Pending: Submit review sends it">
-                  <span className="rae-allch__comment-where">
+                <button key={d.id} type="button" role="listitem" className="pv-allch__comment" data-draft="" onClick={() => onPick(d.file, d.id)} title="Pending: Submit review sends it">
+                  <span className="pv-allch__comment-where">
                     {d.file.split("/").pop()}:{d.line}
                   </span>
-                  <span className="rae-thread__state" data-state={d.fromClaude ? "claude" : "draft"}>
+                  <span className="pv-thread__state" data-state={d.fromClaude ? "claude" : "draft"}>
                     {d.fromClaude ? "Claude" : "Pending"}
                   </span>
-                  <span className="rae-allch__comment-body">{d.body}</span>
+                  <span className="pv-allch__comment-body">{d.body}</span>
                 </button>
               ))}
               {shown.map((t) => (
-                <button key={t.id} type="button" role="listitem" className="rae-allch__comment" data-resolved={t.resolved || undefined} onClick={() => onPick(t.path, t.id)} title={`${t.path}${t.line ? `:${t.line}` : ""}`}>
-                  <span className="rae-allch__comment-where">
+                <button key={t.id} type="button" role="listitem" className="pv-allch__comment" data-resolved={t.resolved || undefined} onClick={() => onPick(t.path, t.id)} title={`${t.path}${t.line ? `:${t.line}` : ""}`}>
+                  <span className="pv-allch__comment-where">
                     {t.path.split("/").pop()}
                     {t.line ? `:${t.line}` : ""}
                   </span>
-                  <span className="rae-thread__state" data-state={t.resolved ? "resolved" : t.outdated ? "outdated" : "open"}>
+                  <span className="pv-thread__state" data-state={t.resolved ? "resolved" : t.outdated ? "outdated" : "open"}>
                     {t.resolved ? "Resolved" : t.outdated ? "Outdated" : "Open"}
                   </span>
-                  <span className="rae-allch__comment-body">
+                  <span className="pv-allch__comment-body">
                     <b>{t.comments[0]?.author ?? "someone"}</b> {t.comments[0]?.body}
                   </span>
                 </button>
               ))}
-              {!drafts.length && !shown.length && !loading && <div className="rae-allch__dim rae-allch__comments-none">{threads.length ? "No unresolved comments." : "No comments yet: + on a line in Code writes one."}</div>}
+              {!drafts.length && !shown.length && !loading && <div className="pv-allch__dim pv-allch__comments-none">{threads.length ? "No unresolved comments." : "No comments yet: + on a line in Code writes one."}</div>}
             </div>
             <SubmitReview snapshot={snapshot} drafts={drafts} github={req.provider === "github"} />
           </>
@@ -125,22 +125,22 @@ function SubmitReview({ snapshot, drafts, github }: { snapshot: Snapshot; drafts
     }
   };
   return (
-    <div className="rae-allch__submit">
-      <textarea className="rae-thread__input" aria-label="Review summary" placeholder={drafts.length ? "Summary (optional)" : "Leave a comment on the request"} rows={2} value={body} onChange={(e) => setBody(e.target.value)} />
-      <div className="rae-thread__actions">
-        <select className="rae-allch__select" aria-label="Review outcome" value={event} onChange={(e) => setEvent(e.target.value as ReviewEvent)}>
+    <div className="pv-allch__submit">
+      <textarea className="pv-thread__input" aria-label="Review summary" placeholder={drafts.length ? "Summary (optional)" : "Leave a comment on the request"} rows={2} value={body} onChange={(e) => setBody(e.target.value)} />
+      <div className="pv-thread__actions">
+        <select className="pv-allch__select" aria-label="Review outcome" value={event} onChange={(e) => setEvent(e.target.value as ReviewEvent)}>
           {EVENTS.filter((x) => github || !x.github).map((x) => (
             <option key={x.value} value={x.value}>
               {x.label}
             </option>
           ))}
         </select>
-        <button type="button" className="rae-thread__btn" data-primary="" disabled={!can || busy} onClick={() => void submit()} title="Posted on the request as you (through gh / glab)">
+        <button type="button" className="pv-thread__btn" data-primary="" disabled={!can || busy} onClick={() => void submit()} title="Posted on the request as you (through gh / glab)">
           {busy ? "Submitting…" : drafts.length ? `Submit review (${drafts.length})` : event === "comment" ? "Comment" : "Submit review"}
         </button>
       </div>
       {note && (
-        <div className={note.bad ? "rae-thread__error" : "rae-allch__dim"} role="status">
+        <div className={note.bad ? "pv-thread__error" : "pv-allch__dim"} role="status">
           {note.text}
         </div>
       )}
@@ -169,12 +169,12 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
     setNote({ text: list.length ? `${list.length} ${list.length === 1 ? "suggestion" : "suggestions"} added as pending comments: edit, then Submit review.` : "No suggestions from Claude yet (a Review MR run, or an answer with a review-comments block)." });
   };
   return (
-    <div className="rae-allch__claude">
-      <div className="rae-allch__review-sub">
+    <div className="pv-allch__claude">
+      <div className="pv-allch__review-sub">
         <IconAgent size={12} /> Claude
       </div>
       <textarea
-        className="rae-thread__input"
+        className="pv-thread__input"
         aria-label="Ask Claude about this change"
         placeholder="Ask Claude about this change…"
         rows={2}
@@ -184,13 +184,13 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && question.trim()) void askClaude(comparison, question, threads).catch(fail);
         }}
       />
-      <div className="rae-thread__actions">
-        <button type="button" className="rae-thread__btn" data-primary="" disabled={!question.trim()} onClick={() => void askClaude(comparison, question, threads).catch(fail)} title="A new Claude thread, Read only: it reads the change with git, nothing is checked out (⌘Enter)">
+      <div className="pv-thread__actions">
+        <button type="button" className="pv-thread__btn" data-primary="" disabled={!question.trim()} onClick={() => void askClaude(comparison, question, threads).catch(fail)} title="A new Claude thread, Read only: it reads the change with git, nothing is checked out (⌘Enter)">
           Ask
         </button>
         <button
           type="button"
-          className="rae-thread__btn"
+          className="pv-thread__btn"
           aria-haspopup="menu"
           onClick={(e) => {
             void useLoopFiles.getState().load(snapshot.rootDir);
@@ -202,13 +202,13 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
           <IconPlay size={11} /> Run flow <IconChevronDown size={11} />
         </button>
         {req && (
-          <button type="button" className="rae-thread__btn" onClick={() => void importSuggestions().catch(fail)} title="Claude's line comments (Review MR, or an answer here) as pending comments to edit and submit">
+          <button type="button" className="pv-thread__btn" onClick={() => void importSuggestions().catch(fail)} title="Claude's line comments (Review MR, or an answer here) as pending comments to edit and submit">
             Add Claude's suggestions
           </button>
         )}
       </div>
       {note && (
-        <div className={note.bad ? "rae-thread__error" : "rae-allch__dim"} role="status">
+        <div className={note.bad ? "pv-thread__error" : "pv-allch__dim"} role="status">
           {note.text}
         </div>
       )}

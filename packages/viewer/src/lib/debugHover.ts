@@ -1,6 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
-import type { DebugFrame, DebugPaused, LiveValue } from "@rae/schema";
+import type { DebugFrame, DebugPaused, LiveValue } from "@pervidere/schema";
 
 /*
  * Values on hover while paused (D1): the Code view's hover also shows what a name holds when the

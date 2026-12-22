@@ -1,4 +1,4 @@
-import type { Condition, GraphNode, JsxNode, Snapshot } from "@rae/schema";
+import type { Condition, GraphNode, JsxNode, Snapshot } from "@pervidere/schema";
 import {
   addTotals,
   BRANCH_LABEL,
@@ -19,7 +19,7 @@ import {
   pctText,
   rollup,
   worstState,
-} from "@rae/schema/coverage";
+} from "@pervidere/schema/coverage";
 import type { CallSite } from "../graph/callTree.ts";
 import type { StackNode } from "../graph/renderStack.ts";
 

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import type { Framework } from "@rae/schema";
+import type { Framework } from "@pervidere/schema";
 import { detectFrameworks, frameworkLabel, type DetectedFramework } from "./frameworks/index.ts";
 
 export interface ProjectInfo {

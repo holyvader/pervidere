@@ -8,7 +8,7 @@ import { fakeAgentOn, fakeQuery, parseDirectives, promptStep } from "../src/fake
 /** F0 (parallel agents): step=, [[barrier]], [[stamp]], PreToolUse hooks before [[write]]. */
 let tmp: string;
 beforeAll(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-f0l-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-f0l-")));
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -23,9 +23,9 @@ async function texts(prompt: string, o: Options = {}): Promise<string[]> {
 const marker = (label: string) => `Round 1 of 5 · step "${label}" of the flow "t".\n\n`;
 
 describe("F0 parallel directives", () => {
-  test("F0.1 only RAE_FAKE_AGENT=1 turns the fake on", () => {
-    expect(fakeAgentOn({ RAE_FAKE_AGENT: "1" })).toBe(true);
-    for (const v of [undefined, "", "0", "true", " 1"]) expect(fakeAgentOn({ RAE_FAKE_AGENT: v })).toBe(false);
+  test("F0.1 only PERVIDERE_FAKE_AGENT=1 turns the fake on", () => {
+    expect(fakeAgentOn({ PERVIDERE_FAKE_AGENT: "1" })).toBe(true);
+    for (const v of [undefined, "", "0", "true", " 1"]) expect(fakeAgentOn({ PERVIDERE_FAKE_AGENT: v })).toBe(false);
   });
 
   test("F0.2 step= is parsed beside turn=", () => {

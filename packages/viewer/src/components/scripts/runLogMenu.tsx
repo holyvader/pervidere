@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconClear } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconClear } from "@pervidere/design-system/icons";
 import { keyHint } from "../../lib/keymap.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { selectionGroup } from "../menus/textMenu.tsx";

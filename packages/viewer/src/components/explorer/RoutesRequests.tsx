@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { type MouseEvent, useMemo, useState } from "react";
 import { allRouteEndpoints, type RequestSort, routeRequestRows, summaryLine } from "../../graph/routeEndpoints.ts";
 import { showEndpoints } from "../../lib/showEndpoints.ts";
@@ -23,9 +23,9 @@ export function RoutesRequests({ snapshot }: { snapshot: Snapshot }) {
   const sortBy = (by: RequestSort) => setSort((cur) => (cur.by === by ? { by, desc: !cur.desc } : { by, desc: by !== "url" }));
   const areaMenu = (e: MouseEvent) => openMenu(e, requestsAreaEntries(rows, sortBy, sort.by), "Requests per route");
   return (
-    <div className="rae-reqs" onContextMenu={areaMenu}>
-      <input className="rae-reqs__filter" aria-label="Filter routes" placeholder="Filter routes or endpoints…" value={query} onChange={(e) => setQuery(e.target.value)} onContextMenu={(e) => e.stopPropagation()} />
-      <table className="rae-reqs__table" aria-label="Requests per route">
+    <div className="pv-reqs" onContextMenu={areaMenu}>
+      <input className="pv-reqs__filter" aria-label="Filter routes" placeholder="Filter routes or endpoints…" value={query} onChange={(e) => setQuery(e.target.value)} onContextMenu={(e) => e.stopPropagation()} />
+      <table className="pv-reqs__table" aria-label="Requests per route">
         <thead>
           <tr>
             {REQUEST_COLUMNS.map((c) => (
@@ -50,17 +50,17 @@ export function RoutesRequests({ snapshot }: { snapshot: Snapshot }) {
               onKeyDown={(e) => e.key === "Enter" && showEndpoints(r.route)}
               onContextMenu={(e) => openMenu(e, viewMenuEntries(r.route), <ElementMenuTitle id={r.route} />)}
             >
-              <td className="rae-reqs__url">{r.url}</td>
-              <td className="rae-reqs__n">{r.requests}</td>
-              <td className="rae-reqs__n">{r.load}</td>
-              <td className="rae-reqs__n">{r.event}</td>
-              <td className="rae-reqs__n">{r.server}</td>
-              <td className="rae-reqs__n">{r.client}</td>
+              <td className="pv-reqs__url">{r.url}</td>
+              <td className="pv-reqs__n">{r.requests}</td>
+              <td className="pv-reqs__n">{r.load}</td>
+              <td className="pv-reqs__n">{r.event}</td>
+              <td className="pv-reqs__n">{r.server}</td>
+              <td className="pv-reqs__n">{r.client}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {!rows.length && <div className="rae-reqs__empty">{query ? "No route matches." : "No routes."}</div>}
+      {!rows.length && <div className="pv-reqs__empty">{query ? "No route matches." : "No routes."}</div>}
     </div>
   );
 }

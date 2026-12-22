@@ -1,5 +1,5 @@
-import { Box, Button, chakra, Flex, Text, textPx } from "@rae/design-system";
-import { IconPlan } from "@rae/design-system/icons";
+import { Box, Button, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import { IconPlan } from "@pervidere/design-system/icons";
 import { useState } from "react";
 import { type AgentItem, implementPlan, useAgent } from "../../lib/agent.ts";
 import { type LinkOf, Markdown } from "./Markdown.tsx";

@@ -1,5 +1,5 @@
-import { ActionIconButton, Button, ContextMenu, Flex, Kbd, PanelBar, Text, textPx } from "@rae/design-system";
-import { IconFilter, IconFolderTree, IconList, IconLocate, IconPanelClose } from "@rae/design-system/icons";
+import { ActionIconButton, Button, ContextMenu, Flex, Kbd, PanelBar, Text, textPx } from "@pervidere/design-system";
+import { IconFilter, IconFolderTree, IconList, IconLocate, IconPanelClose } from "@pervidere/design-system/icons";
 import { RoutesRequests } from "./RoutesRequests.tsx";
 import { usePersistentState } from "../../lib/settings.ts";
 import { isComparison } from "../../lib/diff.ts";
@@ -183,7 +183,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
         direction="column"
         flex="1"
         minH="0"
-        className="rae-filetree"
+        className="pv-filetree"
         onContextMenu={(e) => {
           // off the rows (they open their own): the Files section → the project's root folder; the
           // Routes section and the changes → the routes, on the diagram only
@@ -222,7 +222,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
           <ChangesView />
         ) : (
           // the Explorer: its sections (VS Code's), the project's files first
-          <div className="rae-xsections">
+          <div className="pv-xsections">
             <ExplorerSection id="files" title={projectName} grow={3} menu={() => plainRowMenu(ROOT)}>
               <ElementTree mode="browse" section="files" onRowKey={onRowKey} onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Filter files…" hideFilter={!filtering} />
             </ExplorerSection>

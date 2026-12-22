@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import type { Snapshot, SnapshotDiff } from "@rae/schema";
+import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { diffSnapshots } from "./diff.ts";
 import { changedFiles, commitInfo, exportCommit, fetchRequest, GitError, mergeBase, readOnlyGit, repoOf, resolveRef } from "./git.ts";
 import { addTypes, type ScanOptions, scanStructure } from "./scan.ts";

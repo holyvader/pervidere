@@ -1,7 +1,7 @@
-import { ActionIconButton, type MenuEntry, SegmentedControl, Spinner } from "@rae/design-system";
+import { ActionIconButton, type MenuEntry, SegmentedControl, Spinner } from "@pervidere/design-system";
 import { InitRepoButton, NoRepoState } from "./NoRepoState.tsx";
-import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCommit, IconCopy, IconFile, IconOpen, IconPlay, IconPush, IconRescan, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
-import type { GitStatusFile, Snapshot } from "@rae/schema";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCommit, IconCopy, IconFile, IconOpen, IconPlay, IconPush, IconRescan, IconUndo, IconViewDiagram } from "@pervidere/design-system/icons";
+import type { GitStatusFile, Snapshot } from "@pervidere/schema";
 import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { revertFile, revertFiles } from "../../lib/api.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, fileNodeOf, loadFileLines } from "../../lib/changedElements.ts";
@@ -63,7 +63,7 @@ export function ChangesView() {
   const declaring = useMemo(() => (snapshot ? filesWithDeclarations(snapshot) : new Set<string>()), [snapshot]);
   const toggle = (path: string) => setPicked((p) => (p.has(path) ? new Set([...p].filter((x) => x !== path)) : new Set([...p, path])));
   return (
-    <div className="rae-xsections">
+    <div className="pv-xsections">
       <ExplorerSection
         id="changes"
         title={files.length ? `Changes · ${files.length}` : "Changes"}
@@ -84,35 +84,35 @@ export function ChangesView() {
           </>
         }
       >
-        <div className="rae-scm">
-          <div className="rae-scm__against">
-            <span className="rae-scm__against-label">Against</span>
+        <div className="pv-scm">
+          <div className="pv-scm__against">
+            <span className="pv-scm__against-label">Against</span>
             <SegmentedControl
               label="Compare the files with"
               value={against}
               onValueChange={(v) => v !== against && setAgainst(v as Against)}
               options={[
-                { value: "head", label: <span className="rae-scm__ref">HEAD</span>, title: status?.compared?.unborn ? "No commit yet: every file is new (commit them to start the history)" : "The last commit: your uncommitted changes" },
-                { value: "base", label: <span className="rae-scm__ref">{status?.repo?.defaultBranch ?? "base branch"}</span>, title: "The base branch from where yours started (as a pull request shows it): your branch's commits and uncommitted changes" },
+                { value: "head", label: <span className="pv-scm__ref">HEAD</span>, title: status?.compared?.unborn ? "No commit yet: every file is new (commit them to start the history)" : "The last commit: your uncommitted changes" },
+                { value: "base", label: <span className="pv-scm__ref">{status?.repo?.defaultBranch ?? "base branch"}</span>, title: "The base branch from where yours started (as a pull request shows it): your branch's commits and uncommitted changes" },
               ]}
             />
             {loading && !status && <Spinner size="xs" />}
           </div>
           {!mine || (!status && !error) ? (
-            <div className="rae-scm__note">{loading ? "Reading git…" : ""}</div>
+            <div className="pv-scm__note">{loading ? "Reading git…" : ""}</div>
           ) : !status?.repo && !error ? (
-            <NoRepoState className="rae-scm__note" place="changes" refresh={() => void refreshGitStatus()}>
+            <NoRepoState className="pv-scm__note" place="changes" refresh={() => void refreshGitStatus()}>
               <div>Not a git repository: there's nothing to compare the files with.</div>
               <InitRepoButton mt="2" />
             </NoRepoState>
           ) : error ? (
-            <div className="rae-scm__note">{error}</div>
+            <div className="pv-scm__note">{error}</div>
           ) : !files.length ? (
-            <div className="rae-scm__note">{status?.compared?.unborn ? "No commit yet, and no files to commit." : `No changes against ${ref === "HEAD" ? "the last commit" : ref}.`}</div>
+            <div className="pv-scm__note">{status?.compared?.unborn ? "No commit yet, and no files to commit." : `No changes against ${ref === "HEAD" ? "the last commit" : ref}.`}</div>
           ) : (
             <>
             <CommitButtons word={commitWord} commit={commit} />
-            <button type="button" className="rae-scm__showall" title="Every change in one read-only window: the changed files, and the Diagram, Render tree and Call tree of what they touch" onClick={openAllChanges}>
+            <button type="button" className="pv-scm__showall" title="Every change in one read-only window: the changed files, and the Diagram, Render tree and Call tree of what they touch" onClick={openAllChanges}>
               <IconViewDiagram size={13} /> Show all changes
             </button>
             <RevertBar
@@ -121,14 +121,14 @@ export function ChangesView() {
               onAll={(all) => setPicked(all ? new Set(files.map((f) => f.path)) : new Set())}
               onDone={() => setPicked(new Set())}
             />
-            <div className="rae-tree" role="tree" aria-label="Changed files">
+            <div className="pv-tree" role="tree" aria-label="Changed files">
               {CHANGE_GROUPS.map((g) => {
                 const of = files.filter(g.of);
                 if (!of.length) return null;
                 return (
                   <div key={g.title} role="group" aria-label={g.title}>
                     <div
-                      className="rae-scm__group"
+                      className="pv-scm__group"
                       onContextMenu={(e) =>
                         openMenu(e, [
                           { type: "item", value: "tick", label: `Tick these ${of.length}`, onSelect: () => setPicked((p) => new Set([...p, ...of.map((f) => f.path)])) },
@@ -138,7 +138,7 @@ export function ChangesView() {
                         ], g.title)
                       }
                     >
-                      {g.title} <span className="rae-scm__group-n">{of.length}</span>
+                      {g.title} <span className="pv-scm__group-n">{of.length}</span>
                     </div>
                     {of.map((f) => (
                       <FileRow key={f.path} snapshot={snapshot!} file={f} sha={status!.compared!.sha} initiallyOpen={files.length <= OPEN_UP_TO} declares={declaring.has(f.path)} picked={picked.has(f.path)} onPick={() => toggle(f.path)} />
@@ -172,11 +172,11 @@ function CommitButtons({ word, commit }: { word: string; commit: (push?: boolean
       { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges },
     ], "Commit");
   return (
-    <div className="rae-scm__commit" onContextMenu={menu}>
-      <button type="button" className="rae-scm__commit-btn" data-primary="" data-action="scm-commit" data-menu="" title={word === "Commit" ? "Pick files, write a message and commit them" : "Commit the ticked files"} onClick={() => commit()}>
+    <div className="pv-scm__commit" onContextMenu={menu}>
+      <button type="button" className="pv-scm__commit-btn" data-primary="" data-action="scm-commit" data-menu="" title={word === "Commit" ? "Pick files, write a message and commit them" : "Commit the ticked files"} onClick={() => commit()}>
         <IconCommit size={13} /> {word}
       </button>
-      <button type="button" className="rae-scm__commit-btn" data-action="scm-commit-push" data-menu="" title="Commit, then push the branch" onClick={() => commit(true)}>
+      <button type="button" className="pv-scm__commit-btn" data-action="scm-commit-push" data-menu="" title="Commit, then push the branch" onClick={() => commit(true)}>
         <IconPush size={13} /> Commit and push
       </button>
     </div>
@@ -243,15 +243,15 @@ function RevertBar({ files, chosen, onAll, onDone }: { files: GitStatusFile[]; c
   }, [state]);
   const busy = some.busy || all.busy;
   return (
-    <div className="rae-scm__bar">
-      <label className="rae-scm__pick-all" title={state === "all" ? "Untick all" : "Tick every file"}>
-        <input ref={box} type="checkbox" className="rae-scm__check" checked={state === "all"} onChange={() => onAll(state !== "all")} aria-label="Select all changed files" />
+    <div className="pv-scm__bar">
+      <label className="pv-scm__pick-all" title={state === "all" ? "Untick all" : "Tick every file"}>
+        <input ref={box} type="checkbox" className="pv-scm__check" checked={state === "all"} onChange={() => onAll(state !== "all")} aria-label="Select all changed files" />
         {chosen.length > 0 && <span title={`${chosen.length} of ${files.length} files selected`}>{chosen.length}</span>}
       </label>
       {busy && <Spinner size="xs" />}
       <button
         type="button"
-        className="rae-scm__bar-btn"
+        className="pv-scm__bar-btn"
         data-confirm={some.confirm || undefined}
         disabled={!chosen.length || busy}
         title={chosen.length ? "Put the ticked files back as committed (new ones deleted; one backup commit is kept)" : "Tick files to revert them"}
@@ -261,7 +261,7 @@ function RevertBar({ files, chosen, onAll, onDone }: { files: GitStatusFile[]; c
       </button>
       <button
         type="button"
-        className="rae-scm__bar-btn"
+        className="pv-scm__bar-btn"
         data-confirm={all.confirm || undefined}
         disabled={busy}
         title="Put every listed file back as committed (new ones deleted; one backup commit is kept)"
@@ -285,19 +285,19 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
   return (
     <>
       <div
-        className="rae-scm__row-wrap"
+        className="pv-scm__row-wrap"
         data-picked={picked || undefined}
         onContextMenu={(e) => {
           if ((e.target as HTMLElement).closest("input")) return;
           openMenu(e, () => fileRowMenu(snapshot, f, { open, setOpen, expandable, first, picked, onPick, revert: () => void revert(), confirm }), baseName(f.path));
         }}
       >
-        <input type="checkbox" className="rae-scm__check rae-scm__row-check" checked={picked} onChange={onPick} aria-label={`Select ${baseName(f.path)}`} />
+        <input type="checkbox" className="pv-scm__check pv-scm__row-check" checked={picked} onChange={onPick} aria-label={`Select ${baseName(f.path)}`} />
         <button
           type="button"
           role="treeitem"
           aria-expanded={expandable ? open : undefined}
-          className="rae-tree__row rae-scm__row"
+          className="pv-tree__row pv-scm__row"
           data-gone={gone || undefined}
           title={`${f.path} · ${WORD[f.status]}${f.from ? ` from ${f.from}` : ""}${gone ? " · Revert brings it back" : " · open the diff"}`}
           onClick={() => !gone && openDiff(f.path, first ?? 1)}
@@ -308,7 +308,7 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
         >
           <span
             aria-hidden
-            className="rae-tree__chev"
+            className="pv-tree__chev"
             onClick={(e) => {
               if (!expandable) return;
               e.stopPropagation();
@@ -317,23 +317,23 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
           >
             {!expandable ? null : open ? <IconChevronDown size={11} /> : <IconChevronRight size={11} />}
           </span>
-          <span className="rae-tree__icon">
+          <span className="pv-tree__icon">
             <IconFile size={14} />
           </span>
-          <span className="rae-tree__name" data-change={TONE[f.status]}>
+          <span className="pv-tree__name" data-change={TONE[f.status]}>
             {baseName(f.path)}
           </span>
           {/* the name is never cut; the folder takes what's left, cut in the middle (AC2; the tooltip has it all) */}
-          <span className="rae-scm__dir">{f.from && f.status === "renamed" ? <FolderLabel dir={`← ${f.from}`} /> : dirName(f.path) && <FolderLabel dir={dirName(f.path)} />}</span>
-          <span className="rae-scm__counts">
-            {f.additions > 0 && <span className="rae-scm__add">+{f.additions}</span>}
-            {f.deletions > 0 && <span className="rae-scm__del">−{f.deletions}</span>}
+          <span className="pv-scm__dir">{f.from && f.status === "renamed" ? <FolderLabel dir={`← ${f.from}`} /> : dirName(f.path) && <FolderLabel dir={dirName(f.path)} />}</span>
+          <span className="pv-scm__counts">
+            {f.additions > 0 && <span className="pv-scm__add">+{f.additions}</span>}
+            {f.deletions > 0 && <span className="pv-scm__del">−{f.deletions}</span>}
           </span>
-          <span className="rae-tree__change rae-scm__letter" data-change={TONE[f.status]} title={WORD[f.status]}>
+          <span className="pv-tree__change pv-scm__letter" data-change={TONE[f.status]} title={WORD[f.status]}>
             {LETTER[f.status]}
           </span>
         </button>
-        <span className="rae-scm__acts">
+        <span className="pv-scm__acts">
           {busy ? (
             <Spinner size="xs" />
           ) : (
@@ -350,7 +350,7 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
                   }}
                 />
               )}
-              <button type="button" className="rae-scm__revert" data-confirm={confirm || undefined} title={confirm ? "Click again to revert (a backup commit is kept)" : f.status === "untracked" || f.status === "added" ? "Revert: delete this new file (a backup commit is kept)" : "Revert: back as committed (a backup commit is kept)"} aria-label={confirm ? `Confirm revert ${baseName(f.path)}` : `Revert ${baseName(f.path)}`} onClick={() => void revert()}>
+              <button type="button" className="pv-scm__revert" data-confirm={confirm || undefined} title={confirm ? "Click again to revert (a backup commit is kept)" : f.status === "untracked" || f.status === "added" ? "Revert: delete this new file (a backup commit is kept)" : "Revert: back as committed (a backup commit is kept)"} aria-label={confirm ? `Confirm revert ${baseName(f.path)}` : `Revert ${baseName(f.path)}`} onClick={() => void revert()}>
                 {confirm ? "Revert?" : <IconUndo size={13} />}
               </button>
             </>
@@ -360,15 +360,15 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
       {open &&
         expandable &&
         (elements === undefined ? (
-          <div className="rae-scm__el-note">…</div>
+          <div className="pv-scm__el-note">…</div>
         ) : (
           elements.map((e) => (
-            <button key={e.node.id} type="button" role="treeitem" className="rae-tree__row rae-scm__el" title={`${e.node.name} · ${e.change === "added" ? "added" : "changed"} · line ${e.line}`} onClick={() => openDiff(f.path, e.line)} onContextMenu={(ev) => openMenu(ev, () => elementMenu(e.node.id, { own: [{ type: "item", value: "diff-here", label: "Open diff here", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path, e.line) }] }), e.node.name)}>
-              <span className="rae-tree__icon" data-kind={e.node.kind}>
+            <button key={e.node.id} type="button" role="treeitem" className="pv-tree__row pv-scm__el" title={`${e.node.name} · ${e.change === "added" ? "added" : "changed"} · line ${e.line}`} onClick={() => openDiff(f.path, e.line)} onContextMenu={(ev) => openMenu(ev, () => elementMenu(e.node.id, { own: [{ type: "item", value: "diff-here", label: "Open diff here", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path, e.line) }] }), e.node.name)}>
+              <span className="pv-tree__icon" data-kind={e.node.kind}>
                 <NodeIcon node={e.node} size={13} />
               </span>
-              <span className="rae-tree__name">{e.node.name}</span>
-              <span className="rae-tree__change" data-change={e.change}>
+              <span className="pv-tree__name">{e.node.name}</span>
+              <span className="pv-tree__change" data-change={e.change}>
                 {e.change === "added" ? "+" : "~"}
               </span>
             </button>

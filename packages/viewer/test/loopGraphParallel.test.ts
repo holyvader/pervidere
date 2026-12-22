@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { LoopEdge, LoopGraph, LoopNode } from "@rae/schema";
+import type { LoopEdge, LoopGraph, LoopNode } from "@pervidere/schema";
 import { advance, armedChip, arrangeLoop, asksVerdict, CARD, endText, graphNext, graphStart, groupSize, joinChip, LOOP_STEPS_MAX, loopVersion, nodeAria, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsOf, validateLoop } from "../src/lib/loopGraph.ts";
 
 /** F1: parallel groups in the pure engine, prompts, validation and layout. */

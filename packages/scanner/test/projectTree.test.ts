@@ -32,7 +32,7 @@ const tree = async (path: string, rev?: string) => (await codeRequest("tree", ne
 const dir = async (path: string, d: string) => (await codeRequest("dir", new URLSearchParams({ path, dir: d }))) as { status: number; body: { files?: string[]; dirs?: string[]; error?: string } };
 
 beforeAll(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tree-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-tree-")));
   repo = join(tmp, "repo");
   plain = join(tmp, "plain");
   put(repo, FILES);

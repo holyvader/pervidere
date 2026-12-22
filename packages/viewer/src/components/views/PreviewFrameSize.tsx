@@ -1,5 +1,5 @@
-import { ActionIconButton, SegmentedControl } from "@rae/design-system";
-import { IconChevronDown, IconMonitor, IconPhone, IconResponsive, IconRotate } from "@rae/design-system/icons";
+import { ActionIconButton, SegmentedControl } from "@pervidere/design-system";
+import { IconChevronDown, IconMonitor, IconPhone, IconResponsive, IconRotate } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { clampSize, type FrameSize, phoneById } from "../../lib/previewAddress.ts";
 import { type FrameMenuContext, phonePickerMenu, responsiveMenu, sizeEntries } from "../menus/previewAddressMenu.tsx";
@@ -15,7 +15,7 @@ import { openMenu, openMenuBelow } from "../menus/menuHost.ts";
 export function FrameSizeControls({ frame, dims, scale = 1 }: { frame: FrameMenuContext; dims?: { width: number; height: number }; scale?: number }) {
   const phone = phoneById(frame.phone);
   const zoom = scale < 1 && (
-    <span className="rae-addr__zoom" title="Drawn smaller to fit the pane: the page still lays out at its full width">
+    <span className="pv-addr__zoom" title="Drawn smaller to fit the pane: the page still lays out at its full width">
       {Math.round(scale * 100)}%
     </span>
   );
@@ -37,15 +37,15 @@ export function FrameSizeControls({ frame, dims, scale = 1 }: { frame: FrameMenu
         <>
           <button
             type="button"
-            className="rae-addr__device"
+            className="pv-addr__device"
             data-menu=""
             title={`${phone.name}: ${dims ? `${dims.width} × ${dims.height}` : ""} CSS px, ${phone.dpr}× pixels. Pick another phone`}
             onClick={(e) => openMenuBelow(e.currentTarget, phonePickerMenu(frame), "Phone")}
             onContextMenu={(e) => openMenu(e, () => phonePickerMenu(frame), "Phone")}
           >
-            <span className="rae-addr__device-name">{phone.name}</span>
+            <span className="pv-addr__device-name">{phone.name}</span>
             {dims && (
-              <span className="rae-addr__dims">
+              <span className="pv-addr__dims">
                 {dims.width} × {dims.height}
               </span>
             )}
@@ -63,7 +63,7 @@ export function FrameSizeControls({ frame, dims, scale = 1 }: { frame: FrameMenu
         </>
       )}
       {frame.size === "fit" && dims && (
-        <span className="rae-addr__dims" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => sizeEntries(frame), "Size")}>
+        <span className="pv-addr__dims" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => sizeEntries(frame), "Size")}>
           {Math.round(dims.width)} × {Math.round(dims.height)}
         </span>
       )}
@@ -82,7 +82,7 @@ function ResponsiveFields({ frame }: { frame: FrameMenuContext }) {
     return (
       <input
         key={`${key}${value}`}
-        className="rae-addr__num"
+        className="pv-addr__num"
         aria-label={key === "width" ? "Width" : "Height"}
         inputMode="numeric"
         defaultValue={value}
@@ -99,7 +99,7 @@ function ResponsiveFields({ frame }: { frame: FrameMenuContext }) {
     );
   };
   return (
-    <span className="rae-addr__resp" data-menu="" tabIndex={-1} title="The frame's size in CSS px" onContextMenu={(e) => !(e.target instanceof HTMLInputElement) && openMenu(e, () => responsiveMenu(frame), "Responsive")}>
+    <span className="pv-addr__resp" data-menu="" tabIndex={-1} title="The frame's size in CSS px" onContextMenu={(e) => !(e.target instanceof HTMLInputElement) && openMenu(e, () => responsiveMenu(frame), "Responsive")}>
       {field("width")}
       <span aria-hidden>×</span>
       {field("height")}
@@ -145,10 +145,10 @@ export function ResponsiveHandles({ frame, pane, scale = 1 }: { frame: FrameMenu
   const menu = (e: ReactMouseEvent) => openMenu(e, () => responsiveMenu(frame), "Responsive");
   return (
     <>
-      <div className="rae-resize rae-resize--x" role="separator" aria-orientation="vertical" aria-label="Frame width: drag to resize" onPointerDown={start("x")} onDoubleClick={fill("x")} onContextMenu={menu} />
-      <div className="rae-resize rae-resize--y" role="separator" aria-orientation="horizontal" aria-label="Frame height: drag to resize" onPointerDown={start("y")} onDoubleClick={fill("y")} onContextMenu={menu} />
-      <div className="rae-resize rae-resize--xy" aria-label="Frame size: drag to resize" onPointerDown={start("xy")} onContextMenu={menu} />
-      {drag && <div className="rae-resize__cover" style={{ cursor: drag.axis === "x" ? "ew-resize" : drag.axis === "y" ? "ns-resize" : "nwse-resize" }} />}
+      <div className="pv-resize pv-resize--x" role="separator" aria-orientation="vertical" aria-label="Frame width: drag to resize" onPointerDown={start("x")} onDoubleClick={fill("x")} onContextMenu={menu} />
+      <div className="pv-resize pv-resize--y" role="separator" aria-orientation="horizontal" aria-label="Frame height: drag to resize" onPointerDown={start("y")} onDoubleClick={fill("y")} onContextMenu={menu} />
+      <div className="pv-resize pv-resize--xy" aria-label="Frame size: drag to resize" onPointerDown={start("xy")} onContextMenu={menu} />
+      {drag && <div className="pv-resize__cover" style={{ cursor: drag.axis === "x" ? "ew-resize" : drag.axis === "y" ? "ns-resize" : "nwse-resize" }} />}
     </>
   );
 }

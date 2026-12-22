@@ -1,4 +1,4 @@
-import type { HostCiState, HostRequestCheck, HostRequestComment, HostRequestDetail, HostRequestFile, HostRequestRow, HostRequestRows } from "@rae/schema";
+import type { HostCiState, HostRequestCheck, HostRequestComment, HostRequestDetail, HostRequestFile, HostRequestRow, HostRequestRows } from "@pervidere/schema";
 import { fakeHostOn } from "./fakeHost.ts";
 import { folderOf, gitTools, PROVIDER_NONE, unknownHostMessage } from "./gitApi.ts";
 import { repoOf } from "./git.ts";

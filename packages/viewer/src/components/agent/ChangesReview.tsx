@@ -1,12 +1,12 @@
-import { ActionIconButton, Box, chakra, Flex, Text, textPx } from "@rae/design-system";
-import { IconCheck, IconChevronDown, IconChevronRight } from "@rae/design-system/icons";
-import type { SnapshotDiff } from "@rae/schema";
+import { ActionIconButton, Box, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import { IconCheck, IconChevronDown, IconChevronRight } from "@pervidere/design-system/icons";
+import type { SnapshotDiff } from "@pervidere/schema";
 import { type KeyboardEvent, useMemo } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer } from "../../store.ts";
-import { IconCode, IconCodeDiff } from "@rae/design-system/icons";
+import { IconCode, IconCodeDiff } from "@pervidere/design-system/icons";
 import { fileNodeOf } from "../../lib/changedElements.ts";
 import { openDiff } from "../../lib/gitStatus.ts";
 import { groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
@@ -90,7 +90,7 @@ export function ChangesReview() {
                 <Flex
                   key={r.path}
                   role="listitem"
-                  className="rae-ai-change"
+                  className="pv-ai-change"
                   data-change={KIND[r.status]}
                   data-reviewed={done || undefined}
                   align="center"

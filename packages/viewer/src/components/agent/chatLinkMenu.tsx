@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCopy, IconOpen, IconPullRequest } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCopy, IconOpen, IconPullRequest } from "@pervidere/design-system/icons";
 import { type ChatRequest, requestMark } from "../../lib/chatLinks.ts";
 import { openChatRequest } from "../../lib/chatRemote.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";

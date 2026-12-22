@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTerminal, IconTicket, IconTrash, IconWorktree } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTerminal, IconTicket, IconTrash, IconWorktree } from "@pervidere/design-system/icons";
 import { issueUrl, unlinkBranch } from "../../lib/pluginBridge.ts";
 import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { copyText, groups, I, later } from "../menus/elementMenu.tsx";

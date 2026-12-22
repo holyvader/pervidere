@@ -1,4 +1,4 @@
-import { IconArrowUp } from "@rae/design-system/icons";
+import { IconArrowUp } from "@pervidere/design-system/icons";
 import { chipLabel, dismissSync, openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
 import { useUpdatesSettings } from "../../lib/updatesSettings.ts";
 import { openMenu } from "../menus/menuHost.ts";
@@ -16,7 +16,7 @@ export function SyncChip() {
   return (
     <button
       type="button"
-      className="rae-status__sync"
+      className="pv-status__sync"
       data-menu
       data-testid="sync-chip"
       title={`What changed: ${record.count} ${record.count === 1 ? "commit" : "commits"} from ${record.target}`}

@@ -1,6 +1,6 @@
 import { type Extension, Facet, MapMode, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import type { DebugBreakpoint } from "@rae/schema";
+import type { DebugBreakpoint } from "@pervidere/schema";
 import { moveBreakpoints, toggleBreakpoint, useDebugger } from "./debugger.ts";
 
 /*
@@ -30,7 +30,7 @@ class BpMarker extends GutterMarker {
   }
   toDOM() {
     const el = document.createElement("div");
-    el.className = "cm-raeBp";
+    el.className = "cm-pvBp";
     el.dataset.kind = this.m.kind;
     if (this.m.off) el.dataset.off = "";
     if (this.m.unbound) el.dataset.unbound = "";
@@ -43,7 +43,7 @@ class BpMarker extends GutterMarker {
 class GhostMarker extends GutterMarker {
   toDOM() {
     const el = document.createElement("div");
-    el.className = "cm-raeBp";
+    el.className = "cm-pvBp";
     el.dataset.kind = "ghost";
     return el;
   }
@@ -63,7 +63,7 @@ const marksField = StateField.define<{ gutter: RangeSet<GutterMarker>; lines: De
       const here = ms.filter((m) => m.kind === "here");
       next = {
         gutter: RangeSet.of(ms.map((m) => new BpMarker(m).range(doc.line(m.line).from))),
-        lines: Decoration.set(here.map((m) => Decoration.line({ class: "cm-raePausedLine" }).range(doc.line(m.line).from))),
+        lines: Decoration.set(here.map((m) => Decoration.line({ class: "cm-pvPausedLine" }).range(doc.line(m.line).from))),
         set: new Set(ms.map((m) => m.line)),
       };
     }
@@ -159,7 +159,7 @@ export function breakpointGutter(file: string): Extension {
     marksField,
     sync,
     gutter({
-      class: "cm-raeBpGutter",
+      class: "cm-pvBpGutter",
       markers: (view) => view.state.field(marksField).gutter,
       lineMarker: (view, line, others) => (others.length ? null : view.state.field(marksField).set.has(view.state.doc.lineAt(line.from).number) ? null : GHOST),
       lineMarkerChange: (u) => u.transactions.some((t) => t.effects.some((e) => e.is(setMarks))),
@@ -183,23 +183,23 @@ export function breakpointGutter(file: string): Extension {
 
 /** Styles (the editor's theme picks the colours of a breakpoint from DevTools' and VS Code's). */
 export const breakpointTheme = EditorView.baseTheme({
-  ".cm-raeBpGutter": { cursor: "pointer" },
-  ".cm-raeBpGutter .cm-gutterElement": { width: "14px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 0 0 4px" },
-  ".cm-raeBp": { width: "9px", height: "9px", borderRadius: "50%", boxSizing: "border-box" },
-  ".cm-raeBp[data-kind=bp], .cm-raeBp[data-kind=cond]": { background: "#e5484d" },
-  ".cm-raeBp[data-kind=cond]": { background: "linear-gradient(#e5484d 0 36%, #fff 36% 64%, #e5484d 64%)" },
-  ".cm-raeBp[data-kind=log]": { background: "#d6409f", borderRadius: "1px", transform: "rotate(45deg) scale(0.85)" },
-  ".cm-raeBp[data-off]": { background: "transparent", border: "1.5px solid #8b8d98" },
-  ".cm-raeBp[data-unbound]": { opacity: "0.45" },
-  ".cm-raeBp[data-kind=ghost]": { opacity: "0", background: "#e5484d" },
-  ".cm-raeBpGutter .cm-gutterElement:hover .cm-raeBp[data-kind=ghost]": { opacity: "0.35" },
-  ".cm-raeBp[data-kind=here]": {
+  ".cm-pvBpGutter": { cursor: "pointer" },
+  ".cm-pvBpGutter .cm-gutterElement": { width: "14px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 0 0 4px" },
+  ".cm-pvBp": { width: "9px", height: "9px", borderRadius: "50%", boxSizing: "border-box" },
+  ".cm-pvBp[data-kind=bp], .cm-pvBp[data-kind=cond]": { background: "#e5484d" },
+  ".cm-pvBp[data-kind=cond]": { background: "linear-gradient(#e5484d 0 36%, #fff 36% 64%, #e5484d 64%)" },
+  ".cm-pvBp[data-kind=log]": { background: "#d6409f", borderRadius: "1px", transform: "rotate(45deg) scale(0.85)" },
+  ".cm-pvBp[data-off]": { background: "transparent", border: "1.5px solid #8b8d98" },
+  ".cm-pvBp[data-unbound]": { opacity: "0.45" },
+  ".cm-pvBp[data-kind=ghost]": { opacity: "0", background: "#e5484d" },
+  ".cm-pvBpGutter .cm-gutterElement:hover .cm-pvBp[data-kind=ghost]": { opacity: "0.35" },
+  ".cm-pvBp[data-kind=here]": {
     borderRadius: "0",
     width: "11px",
     height: "10px",
     background: "#f5a623",
     clipPath: "polygon(0 15%, 55% 15%, 55% 0, 100% 50%, 55% 100%, 55% 85%, 0 85%)",
   },
-  ".cm-raeBp[data-kind=here][data-with-bp]": { boxShadow: "inset 0 0 0 20px #f5a623", outline: "2px solid #e5484d", outlineOffset: "-1px" },
-  ".cm-raePausedLine": { backgroundColor: "rgba(245, 166, 35, 0.18) !important", boxShadow: "inset 2px 0 0 #f5a623" },
+  ".cm-pvBp[data-kind=here][data-with-bp]": { boxShadow: "inset 0 0 0 20px #f5a623", outline: "2px solid #e5484d", outlineOffset: "-1px" },
+  ".cm-pvPausedLine": { backgroundColor: "rgba(245, 166, 35, 0.18) !important", boxShadow: "inset 2px 0 0 #f5a623" },
 });

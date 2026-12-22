@@ -12,9 +12,9 @@ import { realTransport } from "../src/pluginNet.ts";
  * Bun, and as a plain script under Node (the dev server's runtime): `node test/tlsProbe.ts`.
  */
 export async function probeTransport(): Promise<Record<string, unknown>> {
-  const dir = mkdtempSync(join(tmpdir(), "rae-tls-"));
+  const dir = mkdtempSync(join(tmpdir(), "pv-tls-"));
   const ssl = (args: string[]) => execFileSync("openssl", args, { cwd: dir, stdio: "ignore" });
-  ssl(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "1", "-subj", "/CN=rae test ca"]);
+  ssl(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "1", "-subj", "/CN=pv test ca"]);
   ssl(["req", "-newkey", "rsa:2048", "-nodes", "-keyout", "srv.key", "-out", "srv.csr", "-subj", "/CN=example.test"]);
   writeFileSync(join(dir, "ext.cnf"), "subjectAltName=DNS:example.test\n");
   ssl(["x509", "-req", "-in", "srv.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", "srv.pem", "-days", "1", "-extfile", "ext.cnf"]);

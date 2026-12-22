@@ -1,4 +1,4 @@
-import { allowedUrl, hasControlChar, PLUGIN_ICONS, PLUGIN_TONES, type PluginIcon, type PluginTone } from "@rae/schema/plugins";
+import { allowedUrl, hasControlChar, PLUGIN_ICONS, PLUGIN_TONES, type PluginIcon, type PluginTone } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 
 /*

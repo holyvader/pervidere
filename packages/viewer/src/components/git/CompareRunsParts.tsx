@@ -1,6 +1,6 @@
-import { Popover, SegmentedControl } from "@rae/design-system";
-import { IconChevronDown, IconChevronRight } from "@rae/design-system/icons";
-import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
+import { Popover, SegmentedControl } from "@pervidere/design-system";
+import { IconChevronDown, IconChevronRight } from "@pervidere/design-system/icons";
+import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import { type RefObject, useState } from "react";
 import type { ChangesScope } from "../../lib/allChanges.ts";
 import { ago, gitLabel } from "../../lib/coverage.ts";
@@ -21,12 +21,12 @@ function Arrow({ dir }: { dir: TotalDelta["dir"] | ElementRow["delta"] }) {
   if (!dir || dir === "same") return null;
   if (dir === "mixed")
     return (
-      <span className="rae-cdelta" data-delta="mixed" aria-label="gained and lost">
+      <span className="pv-cdelta" data-delta="mixed" aria-label="gained and lost">
         ▲▼
       </span>
     );
   return (
-    <span className="rae-cdelta" data-delta={dir} aria-label={dir}>
+    <span className="pv-cdelta" data-delta={dir} aria-label={dir}>
       {ARROW[dir]}
     </span>
   );
@@ -55,14 +55,14 @@ function RunButton({ ctx, side, run, others, onPick, container }: { ctx: Compare
         </button>
       }
     >
-      <div className="rae-ccmp-chooser" role="list" onContextMenu={(e) => openMenu(e, () => compareWindowMenu(ctx))}>
-        {!others.length && <div className="rae-covmiss__empty">No other run of this package is kept.</div>}
+      <div className="pv-ccmp-chooser" role="list" onContextMenu={(e) => openMenu(e, () => compareWindowMenu(ctx))}>
+        {!others.length && <div className="pv-covmiss__empty">No other run of this package is kept.</div>}
         {others.map((s) => (
           <button
             key={s.id}
             type="button"
             role="listitem"
-            className="rae-covpick__row"
+            className="pv-covpick__row"
             data-menu=""
             onClick={() => {
               close();
@@ -102,18 +102,18 @@ export function CompareHeader({
   container: RefObject<HTMLElement | null>;
 }) {
   return (
-    <div className="rae-ccmp-headwrap">
-      <div className="rae-ccmp-head">
-        <span className="rae-ccmp-runs" aria-label="The two runs">
+    <div className="pv-ccmp-headwrap">
+      <div className="pv-ccmp-head">
+        <span className="pv-ccmp-runs" aria-label="The two runs">
           <RunButton ctx={ctx} side="base" run={ctx.base} others={others} onPick={onPick} container={container} />→
           <RunButton ctx={ctx} side="head" run={ctx.head} others={others} onPick={onPick} container={container} />
         </span>
-        <button type="button" className="rae-covbar__btn" data-act="cmp-swap" title="Swap the two runs' sides" onClick={ctx.swap}>
+        <button type="button" className="pv-covbar__btn" data-act="cmp-swap" title="Swap the two runs' sides" onClick={ctx.swap}>
           Swap sides
         </button>
       </div>
-      <div className="rae-ccmp-head">
-        <span className="rae-ccmp-head__totals" data-act="cmp-totals" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => compareTotalsMenu(ctx), "Totals")}>
+      <div className="pv-ccmp-head">
+        <span className="pv-ccmp-head__totals" data-act="cmp-totals" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => compareTotalsMenu(ctx), "Totals")}>
           {totals.map((t) => (
             <span key={t.label} data-total={t.label} data-dir={t.dir}>
               {t.label}{" "}
@@ -124,17 +124,17 @@ export function CompareHeader({
             </span>
           ))}
         </span>
-        <span className="rae-ccmp-head__count" data-act="cmp-count">
+        <span className="pv-ccmp-head__count" data-act="cmp-count">
           {counts.gained} {counts.gained === 1 ? "file" : "files"} gained · {counts.lost} lost
         </span>
       </div>
       {banners.scopes && (
-        <div className="rae-ccmp-banner" role="note" data-act="cmp-banner-scopes" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => compareBannerMenu(ctx, banners.scopes!))}>
+        <div className="pv-ccmp-banner" role="note" data-act="cmp-banner-scopes" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => compareBannerMenu(ctx, banners.scopes!))}>
           {banners.scopes}
         </div>
       )}
       {banners.texts && (
-        <div className="rae-ccmp-banner" role="note" data-act="cmp-banner-texts" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => compareBannerMenu(ctx, banners.texts!))}>
+        <div className="pv-ccmp-banner" role="note" data-act="cmp-banner-texts" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => compareBannerMenu(ctx, banners.texts!))}>
           {banners.texts}
         </div>
       )}
@@ -155,7 +155,7 @@ export function CompareFileList({ ctx, files, elements }: { ctx: CompareMenuCont
     <button
       key={f.file}
       type="button"
-      className="rae-ccmp-list__row"
+      className="pv-ccmp-list__row"
       data-m-cmpfile={f.file}
       data-flag={f.flag}
       data-menu=""
@@ -165,20 +165,20 @@ export function CompareFileList({ ctx, files, elements }: { ctx: CompareMenuCont
       onContextMenu={(e) => openMenu(e, () => compareFileMenu(ctx, f), baseName(f.file))}
     >
       <Arrow dir={f.flag === "mixed" ? "mixed" : f.flag === "gained" || f.flag === "lost" ? f.flag : undefined} />
-      <span className="rae-ccmp-list__name">{baseName(f.file)}</span>
+      <span className="pv-ccmp-list__name">{baseName(f.file)}</span>
       {f.flag === "only-old" || f.flag === "only-new" ? (
-        <span className="rae-ccmp-list__note">{FLAG_WORD[f.flag]}</span>
+        <span className="pv-ccmp-list__note">{FLAG_WORD[f.flag]}</span>
       ) : (
-        <span className="rae-ccmp-list__pct">
+        <span className="pv-ccmp-list__pct">
           {f.from} → {f.to}
         </span>
       )}
-      {f.flag === "text" && <span className="rae-ccmp-list__note">text changed</span>}
+      {f.flag === "text" && <span className="pv-ccmp-list__note">text changed</span>}
     </button>
   );
   return (
     <>
-      <div className="rae-ccmp-filters" onContextMenu={(e) => openMenu(e, () => compareWindowMenu(ctx))}>
+      <div className="pv-ccmp-filters" onContextMenu={(e) => openMenu(e, () => compareWindowMenu(ctx))}>
         <SegmentedControl
           label="Files listed"
           value={ctx.filter}
@@ -186,14 +186,14 @@ export function CompareFileList({ ctx, files, elements }: { ctx: CompareMenuCont
           options={(Object.keys(FILTER_LABEL) as CompareFilter[]).map((k) => ({ value: k, label: count(k) === undefined ? FILTER_LABEL[k] : `${FILTER_LABEL[k]} ${count(k)}` }))}
         />
       </div>
-      <div className="rae-ccmp-list" role="list" aria-label="Files compared" onContextMenu={(e) => openMenu(e, () => compareWindowMenu(ctx))}>
+      <div className="pv-ccmp-list" role="list" aria-label="Files compared" onContextMenu={(e) => openMenu(e, () => compareWindowMenu(ctx))}>
         {ctx.filter === "elements" ? (
           elements.length ? (
             elements.map((el) => (
               <button
                 key={el.id}
                 type="button"
-                className="rae-ccmp-list__row"
+                className="pv-ccmp-list__row"
                 data-m-el={el.id}
                 data-menu=""
                 aria-current={pickedEl === el.id}
@@ -202,21 +202,21 @@ export function CompareFileList({ ctx, files, elements }: { ctx: CompareMenuCont
                 onContextMenu={(e) => openMenu(e, () => compareElementMenu(ctx, el.id, `${el.name}  ${el.text}`), el.name)}
               >
                 <Arrow dir={el.delta} />
-                <span className="rae-ccmp-list__name">
-                  <b>{el.name}</b> <span className="rae-ccmp-list__sub">{el.text}</span>
+                <span className="pv-ccmp-list__name">
+                  <b>{el.name}</b> <span className="pv-ccmp-list__sub">{el.text}</span>
                 </span>
               </button>
             ))
           ) : (
-            <div className="rae-covmiss__empty">No element's numbers changed.</div>
+            <div className="pv-covmiss__empty">No element's numbers changed.</div>
           )
         ) : (
           <>
             {listed.map(fileRow)}
-            {!listed.length && <div className="rae-covmiss__empty">{ctx.filter === "all" ? "No file's coverage changed." : `No file ${ctx.filter === "gained" ? "gained" : "lost"} coverage.`}</div>}
+            {!listed.length && <div className="pv-covmiss__empty">{ctx.filter === "all" ? "No file's coverage changed." : `No file ${ctx.filter === "gained" ? "gained" : "lost"} coverage.`}</div>}
             {ctx.filter === "all" && same.length > 0 && (
               <>
-                <button type="button" className="rae-ccmp-list__group" data-act="cmp-nochange" data-menu="" aria-expanded={openSame} onClick={() => setOpenSame(!openSame)} onContextMenu={(e) => openMenu(e, () => noChangeMenu(openSame, () => setOpenSame(!openSame), same))}>
+                <button type="button" className="pv-ccmp-list__group" data-act="cmp-nochange" data-menu="" aria-expanded={openSame} onClick={() => setOpenSame(!openSame)} onContextMenu={(e) => openMenu(e, () => noChangeMenu(openSame, () => setOpenSame(!openSame), same))}>
                   {openSame ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />} No change ({same.length})
                 </button>
                 {openSame && same.map(fileRow)}

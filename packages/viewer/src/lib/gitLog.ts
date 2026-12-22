@@ -1,4 +1,4 @@
-import type { GitBranchFlow, GitCommit, GitCommitDetails, GitLogPage, GitRefs, GitRequest, GitRequestList, GitResolve, GitTools, ProviderSetting } from "@rae/schema";
+import type { GitBranchFlow, GitCommit, GitCommitDetails, GitLogPage, GitRefs, GitRequest, GitRequestList, GitResolve, GitTools, ProviderSetting } from "@pervidere/schema";
 import { create } from "zustand";
 import { fetchBranchFlow, fetchGitCommit, fetchGitCommitRequests, fetchGitLocate, fetchGitLog, fetchGitRefs, fetchGitRequests, fetchGitResolve, fetchGitTools, gitAction, ServerUnreachable, setGitProvider } from "./api.ts";
 import { EMPTY_GRAPH, extendGraph, dotRows, type GraphRow, type GraphState } from "./gitGraph.ts";
@@ -702,11 +702,11 @@ export function resetGitLog() {
   set({ ...initial(), dir: undefined, filters: NO_FILTERS, before: undefined });
 }
 
-/** Tests and the e2e (the store, as window.__rae is the explorer's). */
-if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as { __raeGitLog?: typeof useGitLog }).__raeGitLog = useGitLog;
+/** Tests and the e2e (the store, as window.__pv is the explorer's). */
+if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as { __pvGitLog?: typeof useGitLog }).__pvGitLog = useGitLog;
 
 /** Focus in the log (⌘9, F3): the grid, once the panel has rendered. */
 export function focusGitLog() {
   if (typeof document === "undefined") return;
-  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(".rae-gitlog__grid")?.focus()));
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(".pv-gitlog__grid")?.focus()));
 }

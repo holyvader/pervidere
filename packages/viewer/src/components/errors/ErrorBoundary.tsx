@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     this.setState({ componentStack: info.componentStack ?? undefined });
-    console.error(`[rae] ${this.props.area} crashed`, error, info.componentStack);
+    console.error(`[pervidere] ${this.props.area} crashed`, error, info.componentStack);
   }
 
   retry = () => this.setState((s) => ({ error: undefined, componentStack: undefined, tries: s.tries + 1 }));

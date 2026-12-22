@@ -2,11 +2,11 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LoopGraph } from "@rae/schema";
+import type { LoopGraph } from "@pervidere/schema";
 import { agentFromText } from "../src/agentLibrary.ts";
 import { LOOP_FILE_MAX, loopsRequest, parseLoop } from "../src/agentLoops.ts";
 
-const base = realpathSync(mkdtempSync(join(tmpdir(), "rae-loops-")));
+const base = realpathSync(mkdtempSync(join(tmpdir(), "pv-loops-")));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 let proj: string;
 let home: string;

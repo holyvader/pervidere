@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { DebugEvent } from "@rae/schema";
+import type { DebugEvent } from "@pervidere/schema";
 import type { CdpMessage, Transport } from "../src/debugger/cdp.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,21 +28,21 @@ describe("breakpoint conditions", () => {
     const c = conditionOf({ id: "lp1", file: "f", line: 1, enabled: true, log: '"user", user.name, n' })!;
     const { result, logged } = run(c, { user: { name: "Ada" }, n: 2 });
     expect(result).toBe(false);
-    expect(logged).toEqual([["⁣rae-lp:lp1", "user", "Ada", 2]]);
+    expect(logged).toEqual([["⁣pv-lp:lp1", "user", "Ada", 2]]);
   });
 
   test("a logpoint whose expression throws logs the error as its own (marked !), still not pausing", () => {
     const c = conditionOf({ id: "lp2", file: "f", line: 1, enabled: true, log: "missing.name" })!;
     const { result, logged } = run(c, {});
     expect(result).toBe(false);
-    expect(logged[0]![0]).toBe("⁣rae-lp:lp2!");
+    expect(logged[0]![0]).toBe("⁣pv-lp:lp2!");
     expect(String(logged[0]![1])).toContain("ReferenceError");
   });
 
   test("a logpoint with a condition logs only when it holds", () => {
     const c = conditionOf({ id: "lp3", file: "f", line: 1, enabled: true, log: "n", condition: "n > 1" })!;
     expect(run(c, { n: 1 }).logged).toEqual([]);
-    expect(run(c, { n: 2 }).logged).toEqual([["⁣rae-lp:lp3", 2]]);
+    expect(run(c, { n: 2 }).logged).toEqual([["⁣pv-lp:lp3", 2]]);
   });
 });
 
@@ -190,7 +190,7 @@ describe("a debugging session on the preview's frame", () => {
     const set = b.sent.filter((m) => m.method === "Debugger.setBreakpoint");
     // line 7 → generated 16 (0-based); the disabled one isn't set; the logpoint carries its condition
     expect(set.map((m) => (m.params!.location as { lineNumber: number }).lineNumber).sort()).toEqual([16, 18]);
-    expect(String(set.find((m) => (m.params!.location as { lineNumber: number }).lineNumber === 18)!.params!.condition)).toContain("rae-lp:lp");
+    expect(String(set.find((m) => (m.params!.location as { lineNumber: number }).lineNumber === 18)!.params!.condition)).toContain("pv-lp:lp");
     const status = (await debugRequest({ op: "status" })).body as { bindings: { id: string; bound: boolean }[] };
     expect(status.bindings.find((x) => x.id === "b1")?.bound).toBe(true);
     expect(status.bindings.find((x) => x.id === "off")?.bound).toBe(false);
@@ -217,7 +217,7 @@ describe("a debugging session on the preview's frame", () => {
 
     // the page's own log, and the logpoint's (badge: `logpoint`, at its line)
     b.event("Runtime.consoleAPICalled", { type: "log", args: [{ type: "string", value: "hello" }] }, "S1");
-    b.event("Runtime.consoleAPICalled", { type: "log", args: [{ type: "string", value: "⁣rae-lp:lp" }, { type: "number", value: 5 }] }, "S1");
+    b.event("Runtime.consoleAPICalled", { type: "log", args: [{ type: "string", value: "⁣pv-lp:lp" }, { type: "number", value: 5 }] }, "S1");
     await tick();
     const logs = events.flatMap((e) => (e.type === "console" ? [e.entry] : []));
     expect(logs.find((l) => !l.logpoint)?.args).toEqual([{ t: "string", v: "hello" }]);
@@ -231,7 +231,7 @@ describe("a debugging session on the preview's frame", () => {
     // a resume lets go of what the pause handed out
     b.event("Debugger.resumed", {}, "S1");
     await tick();
-    expect(b.sent.some((m) => m.method === "Runtime.releaseObjectGroup" && m.params?.objectGroup === "rae-pause")).toBe(true);
+    expect(b.sent.some((m) => m.method === "Runtime.releaseObjectGroup" && m.params?.objectGroup === "pv-pause")).toBe(true);
 
     // HMR: the module saved again is bound again, its old version forgotten
     const before = b.sent.filter((m) => m.method === "Debugger.setBreakpoint").length;
@@ -299,14 +299,14 @@ describe("the dev server's Node processes (option C)", () => {
   }
 
   test("each process a Debug run starts is attached; breakpoints bind in the project's scripts, pauses and console are the server's", async () => {
-    const root = mkdtempSync(join(tmpdir(), "rae-node-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-node-"));
     mkdirSync(join(root, "lib"));
     writeFileSync(join(root, "lib", "users.js"), "export function getUser(id) {\n  return USERS.find((u) => u.id === id);\n}\n");
     const fileUrl = pathToFileURL(join(root, "lib", "users.js")).href;
     const node = fakeNode();
     setServerTransport(async () => node.transport);
     // the debugger's hooks, as scripts.ts calls them for a Debug run (another test may have swapped them)
-    const hooks = (globalThis as { __raeInspectorHooks?: { add: (u: string, d: string) => void; remove: (u: string) => void } }).__raeInspectorHooks!;
+    const hooks = (globalThis as { __pvInspectorHooks?: { add: (u: string, d: string) => void; remove: (u: string) => void } }).__pvInspectorHooks!;
     const events: DebugEvent[] = [];
     const stop = followDebug((e) => events.push(e));
     try {
@@ -386,13 +386,13 @@ describe("the dev server's Node processes (option C)", () => {
   });
 
   test("light until needed: no console or async stacks in a process without the project's code; rebuilt chunks read again; steps skip sourceless glue", async () => {
-    const root = mkdtempSync(join(tmpdir(), "rae-node-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-node-"));
     mkdirSync(join(root, "lib"));
     writeFileSync(join(root, "lib", "a.js"), "export function a() {\n  return 1;\n}\n");
     const fileUrl = pathToFileURL(join(root, "lib", "a.js")).href;
     const node = fakeNode();
     setServerTransport(async () => node.transport);
-    const hooks = (globalThis as { __raeInspectorHooks?: { add: (u: string, d: string) => void; remove: (u: string) => void } }).__raeInspectorHooks!;
+    const hooks = (globalThis as { __pvInspectorHooks?: { add: (u: string, d: string) => void; remove: (u: string) => void } }).__pvInspectorHooks!;
     const depth = () => node.sent.filter((m) => m.method === "Debugger.setAsyncCallStackDepth").map((m) => m.params!.maxDepth);
     try {
       await debugRequest({ op: "breakpoints", root, list: [] });

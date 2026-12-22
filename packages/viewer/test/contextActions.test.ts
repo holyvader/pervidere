@@ -9,7 +9,7 @@ const lang = javascript({ typescript: true, jsx: true });
 function make(doc: string, unused: [number, number][] = []) {
   let state = EditorState.create({ doc, extensions: lang });
   ensureSyntaxTree(state, doc.length, 5000);
-  const diags: Diagnostic[] = unused.map(([from, to]) => ({ from, to, severity: "hint", markClass: "cm-raeUnused", message: "unused" }));
+  const diags: Diagnostic[] = unused.map(([from, to]) => ({ from, to, severity: "hint", markClass: "cm-pvUnused", message: "unused" }));
   state = state.update(setDiagnostics(state, diags)).state;
   return state;
 }

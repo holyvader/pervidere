@@ -1,5 +1,5 @@
-import type { GraphNode, Snapshot } from "@rae/schema";
-import { ContextMenu, type MenuEntry } from "@rae/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
+import { ContextMenu, type MenuEntry } from "@pervidere/design-system";
 import { type ReactNode, useState } from "react";
 import { copySubmenu, groups, showInSubmenu } from "../menus/elementMenu.tsx";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
@@ -35,7 +35,7 @@ export function StartTabs({ snapshot, pins, active, allLabel = "All", tools }: {
     );
   return (
     <ViewStrip label="Starts" tools={tools}>
-        <button type="button" role="tab" aria-selected={!active} className="rae-rtree__tab" onClick={() => useExplorer.getState().setTreeTab(undefined)}>
+        <button type="button" role="tab" aria-selected={!active} className="pv-rtree__tab" onClick={() => useExplorer.getState().setTreeTab(undefined)}>
           {allLabel}
         </button>
         {pins.map((id) => {
@@ -48,7 +48,7 @@ export function StartTabs({ snapshot, pins, active, allLabel = "All", tools }: {
               key={id}
               role="tab"
               aria-selected={active === id}
-              className="rae-rtree__tab"
+              className="pv-rtree__tab"
               data-change={change}
               onMouseDown={(e) => e.button === 1 && e.preventDefault()}
               onAuxClick={(e) => e.button === 1 && close()}
@@ -57,15 +57,15 @@ export function StartTabs({ snapshot, pins, active, allLabel = "All", tools }: {
                 setMenu({ at: { x: e.clientX, y: e.clientY }, id });
               }}
             >
-              <button type="button" className="rae-rtree__tab-open" title={`${label} — middle click closes`} onClick={() => useExplorer.getState().setTreeTab(id)}>
-                <span className="rae-rtree__tab-name">{label}</span>
+              <button type="button" className="pv-rtree__tab-open" title={`${label} — middle click closes`} onClick={() => useExplorer.getState().setTreeTab(id)}>
+                <span className="pv-rtree__tab-name">{label}</span>
                 {change && (
-                  <span className="rae-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
+                  <span className="pv-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
                     {CHANGE_LETTER[change]}
                   </span>
                 )}
               </button>
-              <button type="button" className="rae-rtree__tab-close" aria-label={`Close ${label}`} title="Close" onClick={close}>
+              <button type="button" className="pv-rtree__tab-close" aria-label={`Close ${label}`} title="Close" onClick={close}>
                 ✕
               </button>
             </span>

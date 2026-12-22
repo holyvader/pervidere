@@ -1,6 +1,6 @@
 import { CovMark, NodeCovChip } from "../coverage/diagramCovStore.tsx";
-import { motionMs } from "@rae/design-system/motion";
-import { IconFile, IconFolder, IconLock } from "@rae/design-system/icons";
+import { motionMs } from "@pervidere/design-system/motion";
+import { IconFile, IconFolder, IconLock } from "@pervidere/design-system/icons";
 import { Handle, type NodeProps, Position, useReactFlow, useStoreApi } from "@xyflow/react";
 import { memo, type MouseEvent, type PointerEvent } from "react";
 import { CHANGE_LETTER, CHANGE_WORD } from "../../lib/diff.ts";
@@ -94,23 +94,23 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
   // a double-click zooms in until it opens
   if (data.collapsed) {
     return (
-      <div className="rae-frame" data-kind={folder ? "folder" : route ? "route" : "module"} data-collapsed="" data-change={data.change} data-ai={data.ai}>
+      <div className="pv-frame" data-kind={folder ? "folder" : route ? "route" : "module"} data-collapsed="" data-change={data.change} data-ai={data.ai}>
         <CovMark id={id} from={data.cov} />
         <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
         <div
-          className={`rae-frame__block ${FRAME_HANDLE}`}
+          className={`pv-frame__block ${FRAME_HANDLE}`}
           title={`${title}\n${data.collapsed} inside · double-click to zoom in`}
           onDoubleClick={(e) => {
             e.stopPropagation();
             void fitView({ nodes: [{ id }], minZoom: COMPACT_BELOW, maxZoom: 1, padding: 0.1, duration: motionMs("relayout") });
           }}
         >
-          <div className="rae-frame__block-title">{title}</div>
-          <div className="rae-frame__block-count">
+          <div className="pv-frame__block-title">{title}</div>
+          <div className="pv-frame__block-count">
             {data.collapsed} inside
             {/* N1 (fix round 2): zoomed out, the block still carries its coverage (D6's chip, sized to the
                 block); far out the count line is hidden (canvas.css), so the fill and bar say it alone */}
-            {lod !== "far" && <NodeCovChip id={id} from={data.cov} className="rae-cov--card rae-cov--block" />}
+            {lod !== "far" && <NodeCovChip id={id} from={data.cov} className="pv-cov--card pv-cov--block" />}
           </div>
         </div>
         <Handle type="source" position={Position.Bottom} isConnectable={false} style={HIDDEN_HANDLE} />
@@ -118,85 +118,85 @@ function FrameNodeImpl({ id, data }: NodeProps<FrameFlowNode>) {
     );
   }
   return (
-    <div className="rae-frame" data-kind={folder ? "folder" : route ? "route" : "module"} data-refused={refused || undefined} data-change={data.change} data-ai={data.ai}>
+    <div className="pv-frame" data-kind={folder ? "folder" : route ? "route" : "module"} data-refused={refused || undefined} data-change={data.change} data-ai={data.ai}>
       <CovMark id={id} from={data.cov} />
       {data.change && (
-        <span className="rae-change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
+        <span className="pv-change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
           {CHANGE_LETTER[data.change]}
         </span>
       )}
       <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
       {element.kind === "module" && node ? (
         // a file: its name, its folder dimmed below; its declarations are the rows under it
-        <div className={`rae-frame__header rae-file__header ${FRAME_HANDLE}`}>
-          <span className="rae-icon">
+        <div className={`pv-frame__header pv-file__header ${FRAME_HANDLE}`}>
+          <span className="pv-icon">
             <IconFile size={16} />
           </span>
-          <div className="rae-file__titles">
-            <div className="rae-file__name" title={node.filePath}>
+          <div className="pv-file__titles">
+            <div className="pv-file__name" title={node.filePath}>
               {element.name}
             </div>
-            <div className="rae-file__path">{node.filePath.includes("/") ? node.filePath.slice(0, node.filePath.lastIndexOf("/") + 1) : "./"}</div>
+            <div className="pv-file__path">{node.filePath.includes("/") ? node.filePath.slice(0, node.filePath.lastIndexOf("/") + 1) : "./"}</div>
           </div>
           {/* D6: the file's coverage chip right after its name block */}
-          <NodeCovChip id={id} from={data.cov} className="rae-cov--card" />
+          <NodeCovChip id={id} from={data.cov} className="pv-cov--card" />
           {data.review && <ReviewBadge id={element.id} {...data.review} />}
           {data.big && (
-            <span className="rae-chip rae-chip--big" title={data.big.title}>
+            <span className="pv-chip pv-chip--big" title={data.big.title}>
               {data.big.label}
             </span>
           )}
-          {detailed && indexFolderOf(node) && <span className="rae-chip rae-chip--props">index</span>}
-          {detailed && node.role && <span className="rae-badge rae-badge--role">{node.role}</span>}
-          {detailed && node.moduleType && <span className="rae-chip" data-boundary={node.moduleType}>{node.moduleType}</span>}
-          <span className="rae-file__lock" title="Its declarations keep their order: drag the file to move them">
+          {detailed && indexFolderOf(node) && <span className="pv-chip pv-chip--props">index</span>}
+          {detailed && node.role && <span className="pv-badge pv-badge--role">{node.role}</span>}
+          {detailed && node.moduleType && <span className="pv-chip" data-boundary={node.moduleType}>{node.moduleType}</span>}
+          <span className="pv-file__lock" title="Its declarations keep their order: drag the file to move them">
             <IconLock size={13} />
           </span>
         </div>
       ) : route && node ? (
         // a route: its URL in bold, its folder and what it serves dimmed below
-        <div className={`rae-frame__header rae-route__header ${FRAME_HANDLE}`}>
-          <span className="rae-icon">
+        <div className={`pv-frame__header pv-route__header ${FRAME_HANDLE}`}>
+          <span className="pv-icon">
             {Icon ? <Icon size={15} /> : <NodeIcon node={node} size={15} />}
           </span>
-          <div className="rae-file__titles">
-            <div className="rae-route__name" title={route.url}>
+          <div className="pv-file__titles">
+            <div className="pv-route__name" title={route.url}>
               {element.name}
             </div>
-            <div className="rae-file__path" title={node.filePath}>
+            <div className="pv-file__path" title={node.filePath}>
               {node.filePath === "." ? "./" : `${node.filePath}/`} · {routeCaption(route)}
             </div>
           </div>
           {detailed && route.next?.rendering && (
-            <span className="rae-chip" data-render={renderingKey(route.next?.rendering)} title={route.next?.rendering.reasons.join("\n")}>
+            <span className="pv-chip" data-render={renderingKey(route.next?.rendering)} title={route.next?.rendering.reasons.join("\n")}>
               {renderingLabel(route.next?.rendering)}
             </span>
           )}
         </div>
       ) : (
-      <div className={`rae-frame__header ${FRAME_HANDLE}`}>
-        <span className="rae-icon">
+      <div className={`pv-frame__header ${FRAME_HANDLE}`}>
+        <span className="pv-icon">
           {Icon ? <Icon size={13} /> : <NodeIcon node={node} size={13} />}
         </span>
-        <div className="rae-frame__title">
+        <div className="pv-frame__title">
           {/* a folder by its name: one mono line */}
-          <div className="rae-name" title={data.path ?? node?.filePath}>
+          <div className="pv-name" title={data.path ?? node?.filePath}>
             {title}
-            <NodeCovChip id={id} from={data.cov} className="rae-cov--card" />
+            <NodeCovChip id={id} from={data.cov} className="pv-cov--card" />
           </div>
-          {route && <div className="rae-sub">{routeCaption(route)}</div>}
-          {folder && data.scannedCount !== undefined && <div className="rae-sub">{data.scannedCount} elements</div>}
+          {route && <div className="pv-sub">{routeCaption(route)}</div>}
+          {folder && data.scannedCount !== undefined && <div className="pv-sub">{data.scannedCount} elements</div>}
         </div>
         {detailed && route?.next?.rendering && (
-          <span className="rae-chip" data-render={renderingKey(route.next?.rendering)} title={route.next?.rendering.reasons.join("\n")}>
+          <span className="pv-chip" data-render={renderingKey(route.next?.rendering)} title={route.next?.rendering.reasons.join("\n")}>
             {renderingLabel(route.next?.rendering)}
           </span>
         )}
-        {detailed && node?.role && <span className="rae-badge rae-badge--role">{node.role}</span>}
-        {detailed && node?.moduleType && <span className="rae-chip" data-boundary={node.moduleType}>{node.moduleType}</span>}
+        {detailed && node?.role && <span className="pv-badge pv-badge--role">{node.role}</span>}
+        {detailed && node?.moduleType && <span className="pv-chip" data-boundary={node.moduleType}>{node.moduleType}</span>}
       </div>
       )}
-      <div className="rae-frame__room nopan" {...room} />
+      <div className="pv-frame__room nopan" {...room} />
       {detailed && <ContainsButton data={data} />}
       {detailed && <NodeTab data={data} frame />}
       <Handle type="source" position={Position.Bottom} isConnectable={false} style={HIDDEN_HANDLE} />

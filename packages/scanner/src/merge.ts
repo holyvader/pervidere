@@ -1,4 +1,4 @@
-import type { Edge, GraphNode, JsxNode, NextNodeInfo, NodeId } from "@rae/schema";
+import type { Edge, GraphNode, JsxNode, NextNodeInfo, NodeId } from "@pervidere/schema";
 
 /**
  * Files that declare exactly one thing, and export it, collapse into that declaration: the module node

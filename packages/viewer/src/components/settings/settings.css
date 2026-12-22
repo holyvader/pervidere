@@ -1,52 +1,52 @@
 /* Settings → Appearance (theme tiles) and Editor colours (previews): ThemeSettings.tsx, EditorColours.tsx */
-.rae-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
-.rae-theme-tile { position: relative; display: flex; flex-direction: column; border-radius: 8px; }
-.rae-theme-tile__pick { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 8px; cursor: pointer; border: 1.5px solid transparent; }
-.rae-theme-tile__pick:hover { background: var(--chakra-colors-bg-muted); }
-.rae-theme-tile__pick:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
-.rae-theme-tile[data-chosen] .rae-theme-tile__pick { border-color: var(--chakra-colors-selection-solid); }
-.rae-theme-tile__name { font-size: calc(12px * var(--rae-text-scale, 1)); line-height: 1.3; color: var(--chakra-colors-fg); padding: 0 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
-.rae-theme-tile[data-chosen] .rae-theme-tile__name { font-weight: 600; }
-.rae-theme-tile__slot { color: var(--chakra-colors-fg-subtle); font-weight: 400; }
-.rae-theme-tile__art { height: 62px; border-radius: 5px; border: 1px solid; overflow: hidden; display: flex; flex-direction: column; }
-.rae-theme-tile__bar { height: 9px; border-bottom: 1px solid; flex-shrink: 0; }
-.rae-theme-tile__body { flex: 1; display: flex; min-height: 0; }
-.rae-theme-tile__side { width: 30%; border-right: 1px solid; padding: 6px 5px; display: flex; flex-direction: column; gap: 4px; }
-.rae-theme-tile__side i { display: block; height: 3px; border-radius: 2px; }
-.rae-theme-tile__side i:nth-child(2) { width: 80%; }
-.rae-theme-tile__side i:nth-child(3) { width: 60%; }
-.rae-theme-tile__code { flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
-.rae-theme-tile__code span { display: flex; gap: 3px; }
-.rae-theme-tile__code i { display: block; height: 3px; border-radius: 2px; }
-.rae-theme-tile__edit { all: unset; position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg); background: color-mix(in srgb, var(--chakra-colors-bg) 85%, transparent); border: 1px solid var(--chakra-colors-border-emphasized); }
-.rae-theme-tile__edit:hover { background: var(--chakra-colors-bg-emphasized); }
-.rae-theme-tile__edit:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
-.rae-theme-tile--new { all: unset; box-sizing: border-box; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 8px; border: 1.5px dashed var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg-muted); cursor: pointer; font-size: calc(12px * var(--rae-text-scale, 1)); margin-top: 4px; }
-.rae-theme-tile--new:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
-.rae-theme-tile--new:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
-.rae-theme-tile__hint { font-size: calc(10.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.pv-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.pv-theme-tile { position: relative; display: flex; flex-direction: column; border-radius: 8px; }
+.pv-theme-tile__pick { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 8px; cursor: pointer; border: 1.5px solid transparent; }
+.pv-theme-tile__pick:hover { background: var(--chakra-colors-bg-muted); }
+.pv-theme-tile__pick:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-theme-tile[data-chosen] .pv-theme-tile__pick { border-color: var(--chakra-colors-selection-solid); }
+.pv-theme-tile__name { font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 1.3; color: var(--chakra-colors-fg); padding: 0 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.pv-theme-tile[data-chosen] .pv-theme-tile__name { font-weight: 600; }
+.pv-theme-tile__slot { color: var(--chakra-colors-fg-subtle); font-weight: 400; }
+.pv-theme-tile__art { height: 62px; border-radius: 5px; border: 1px solid; overflow: hidden; display: flex; flex-direction: column; }
+.pv-theme-tile__bar { height: 9px; border-bottom: 1px solid; flex-shrink: 0; }
+.pv-theme-tile__body { flex: 1; display: flex; min-height: 0; }
+.pv-theme-tile__side { width: 30%; border-right: 1px solid; padding: 6px 5px; display: flex; flex-direction: column; gap: 4px; }
+.pv-theme-tile__side i { display: block; height: 3px; border-radius: 2px; }
+.pv-theme-tile__side i:nth-child(2) { width: 80%; }
+.pv-theme-tile__side i:nth-child(3) { width: 60%; }
+.pv-theme-tile__code { flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.pv-theme-tile__code span { display: flex; gap: 3px; }
+.pv-theme-tile__code i { display: block; height: 3px; border-radius: 2px; }
+.pv-theme-tile__edit { all: unset; position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg); background: color-mix(in srgb, var(--chakra-colors-bg) 85%, transparent); border: 1px solid var(--chakra-colors-border-emphasized); }
+.pv-theme-tile__edit:hover { background: var(--chakra-colors-bg-emphasized); }
+.pv-theme-tile__edit:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.pv-theme-tile--new { all: unset; box-sizing: border-box; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 8px; border: 1.5px dashed var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg-muted); cursor: pointer; font-size: calc(12px * var(--pv-text-scale, 1)); margin-top: 4px; }
+.pv-theme-tile--new:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+.pv-theme-tile--new:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-theme-tile__hint { font-size: calc(10.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
 
-/* a language's preview, in its editor colours (lib/editorThemes.ts sets --rae-ed-* by data-rae-lang) */
-.rae-editor-preview { margin: 0 20px 6px; padding: 8px 0; border-radius: 6px; border: 1px solid var(--chakra-colors-border); background: var(--rae-ed-bg, var(--chakra-colors-syntax-bg)); color: var(--rae-ed-fg, var(--chakra-colors-fg)); font: calc(11.5px * var(--rae-text-scale, 1)) / 1.6 var(--chakra-fonts-mono); overflow-x: auto; white-space: pre; min-height: 5em; }
-.rae-editor-preview__line { display: flex; }
-.rae-editor-preview__no { width: 28px; padding-right: 10px; text-align: right; flex-shrink: 0; color: var(--rae-ed-gutter, var(--chakra-colors-fg-subtle)); user-select: none; }
-.rae-theme-note__close { all: unset; cursor: pointer; color: var(--chakra-colors-fg-subtle); padding: 0 4px; line-height: 1; font-size: 14px; }
-.rae-theme-note__close:hover { color: var(--chakra-colors-fg); }
-.rae-theme-note__close:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); border-radius: 3px; }
-.rae-theme-tile__plugin { display: block; font-size: calc(11px * var(--rae-text-scale, 1)); }
+/* a language's preview, in its editor colours (lib/editorThemes.ts sets --pv-ed-* by data-pv-lang) */
+.pv-editor-preview { margin: 0 20px 6px; padding: 8px 0; border-radius: 6px; border: 1px solid var(--chakra-colors-border); background: var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); color: var(--pv-ed-fg, var(--chakra-colors-fg)); font: calc(11.5px * var(--pv-text-scale, 1)) / 1.6 var(--chakra-fonts-mono); overflow-x: auto; white-space: pre; min-height: 5em; }
+.pv-editor-preview__line { display: flex; }
+.pv-editor-preview__no { width: 28px; padding-right: 10px; text-align: right; flex-shrink: 0; color: var(--pv-ed-gutter, var(--chakra-colors-fg-subtle)); user-select: none; }
+.pv-theme-note__close { all: unset; cursor: pointer; color: var(--chakra-colors-fg-subtle); padding: 0 4px; line-height: 1; font-size: 14px; }
+.pv-theme-note__close:hover { color: var(--chakra-colors-fg); }
+.pv-theme-note__close:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); border-radius: 3px; }
+.pv-theme-tile__plugin { display: block; font-size: calc(11px * var(--pv-text-scale, 1)); }
 
 /* the theme editor's issue tracker sample (plugin-view classes, clipped to the box) */
-.rae-theme-issue { margin-top: 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
-.rae-theme-issue .rae-theme-issue__band { margin: 0; padding: 10px 12px 12px; }
-.rae-theme-issue__title { margin: 4px 0 8px; font-size: calc(13.5px * var(--rae-text-scale, 1)); font-weight: 600; }
-.rae-theme-issue__pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.rae-theme-issue .rae-theme-issue__body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: calc(12.5px * var(--rae-text-scale, 1)); }
-.rae-theme-issue__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--chakra-colors-fg-muted); }
-.rae-theme-issue__row > span { display: inline-flex; align-items: center; gap: 4px; }
+.pv-theme-issue { margin-top: 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
+.pv-theme-issue .pv-theme-issue__band { margin: 0; padding: 10px 12px 12px; }
+.pv-theme-issue__title { margin: 4px 0 8px; font-size: calc(13.5px * var(--pv-text-scale, 1)); font-weight: 600; }
+.pv-theme-issue__pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pv-theme-issue .pv-theme-issue__body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-theme-issue__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--chakra-colors-fg-muted); }
+.pv-theme-issue__row > span { display: inline-flex; align-items: center; gap: 4px; }
 /* the theme editor's Tests sample: real Tests rows and badges (tests.css) in a small frame */
-.rae-theme-changes { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
-.rae-theme-tests { margin-top: 10px; padding: 4px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
-.rae-theme-tests .rae-tests__row { padding-left: 10px; padding-right: 10px; }
-.rae-theme-tests .rae-tests__row:hover { background: none; }
-.rae-theme-tests__badges { display: flex; gap: 6px; padding: 6px 10px 4px; }
-.rae-theme-preview { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); display: flex; flex-direction: column; gap: 6px; outline: none; }
+.pv-theme-changes { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
+.pv-theme-tests { margin-top: 10px; padding: 4px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
+.pv-theme-tests .pv-tests__row { padding-left: 10px; padding-right: 10px; }
+.pv-theme-tests .pv-tests__row:hover { background: none; }
+.pv-theme-tests__badges { display: flex; gap: 6px; padding: 6px 10px 4px; }
+.pv-theme-preview { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); display: flex; flex-direction: column; gap: 6px; outline: none; }

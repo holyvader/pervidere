@@ -1,5 +1,5 @@
-import { Button, Modal, Tooltip } from "@rae/design-system";
-import type { GitCommitFile } from "@rae/schema";
+import { Button, Modal, Tooltip } from "@pervidere/design-system";
+import type { GitCommitFile } from "@pervidere/schema";
 import { type MouseEvent, useMemo, useRef, useState } from "react";
 import { fileNodeOf } from "../../lib/changedElements.ts";
 import { ROOT_REASON } from "../../lib/gitCompare.ts";
@@ -63,7 +63,7 @@ export function CommitChangesModal({
   const title = `${shortSha(sha)} ${subject || "(no subject)"}`;
   // the dialog opens with the focus on the files list (↑ ↓ at once), not its first button
   const filesBox = useRef<HTMLDivElement>(null);
-  const listFocus = useMemo(() => ({ get current() { return filesBox.current?.querySelector<HTMLElement>(".rae-gitlog__flist") ?? null; } }), []);
+  const listFocus = useMemo(() => ({ get current() { return filesBox.current?.querySelector<HTMLElement>(".pv-gitlog__flist") ?? null; } }), []);
 
   return (
     <Modal
@@ -74,8 +74,8 @@ export function CommitChangesModal({
       flush
       compactHeader
       title={
-        <span className="rae-gitlog-cm__title" data-commit-title={sha} title={subject}>
-          <span className="rae-gitlog-cm__sha">{shortSha(sha)}</span> {subject || "(no subject)"}
+        <span className="pv-gitlog-cm__title" data-commit-title={sha} title={subject}>
+          <span className="pv-gitlog-cm__sha">{shortSha(sha)}</span> {subject || "(no subject)"}
         </span>
       }
       description={`${byline}${root ? " · the first commit" : ""}`}
@@ -92,12 +92,12 @@ export function CommitChangesModal({
       finalFocusEl={returnFocus}
       onContextMenu={ownMenu}
     >
-      <div className="rae-gitlog-cm" data-commit-changes={sha} aria-label={`Changes of ${title}`} onContextMenu={ownMenu}>
-        <div ref={filesBox} className="rae-gitlog-cm__files">
+      <div className="pv-gitlog-cm" data-commit-changes={sha} aria-label={`Changes of ${title}`} onContextMenu={ownMenu}>
+        <div ref={filesBox} className="pv-gitlog-cm__files">
           <CommitFiles sha={sha} files={files} total={total} picked={picked} onOpen={(p) => setPicked(p)} follow autoFocus />
         </div>
         <div
-          className="rae-gitlog-cm__diff"
+          className="pv-gitlog-cm__diff"
           data-diff={file?.path ?? ""}
           tabIndex={-1}
           data-menu=""
@@ -111,7 +111,7 @@ export function CommitChangesModal({
           {file && dir ? (
             <ChangesCode key={`${sha}:${base}:${file.path}`} rootDir={dir} sha={base} head={sha} files={[file]} focus={{ kind: "file", path: file.path }} onPickFile={() => {}} />
           ) : (
-            <p className="rae-gitlog__empty">{files.length ? "Pick a file to see its diff." : "No files changed (an empty commit)."}</p>
+            <p className="pv-gitlog__empty">{files.length ? "Pick a file to see its diff." : "No files changed (an empty commit)."}</p>
           )}
         </div>
       </div>

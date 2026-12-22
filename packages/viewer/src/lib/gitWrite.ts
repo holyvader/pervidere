@@ -1,5 +1,5 @@
-import type { GitSwitchCheck } from "@rae/schema";
-import { branchNameProblem } from "@rae/schema/plugins";
+import type { GitSwitchCheck } from "@pervidere/schema";
+import { branchNameProblem } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { useCodeEditor } from "./codeEditor.ts";
@@ -97,7 +97,7 @@ export function closeGitWrite() {
   if (typeof document === "undefined") return;
   setTimeout(() => {
     if (to?.isConnected) to.focus();
-    else document.querySelector<HTMLElement>(".rae-gitlog__grid")?.focus();
+    else document.querySelector<HTMLElement>(".pv-gitlog__grid")?.focus();
   }, 0);
 }
 

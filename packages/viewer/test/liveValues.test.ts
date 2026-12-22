@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { HookUsage, LiveHook, LiveValue } from "@rae/schema";
+import type { HookUsage, LiveHook, LiveValue } from "@pervidere/schema";
 import { childrenOf, fieldFor, hiddenCount, initialText, isWhole, labelHooks, parseField, preview, toPlain } from "../src/lib/liveValues.ts";
 import { rendersByNode } from "../src/lib/previewDebug.ts";
 

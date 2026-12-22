@@ -1,6 +1,6 @@
 import type { EditorState } from "@codemirror/state";
-import type { MenuEntry } from "@rae/design-system";
-import type { LiveValue } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { LiveValue } from "@pervidere/schema";
 import { addWatch, hoverValue, loadRef } from "../../lib/debugger.ts";
 import { hoverExpression, hoverShows } from "../../lib/debugHover.ts";
 import { childrenOf, copyText, hiddenCount, preview } from "../../lib/liveValues.ts";
@@ -32,7 +32,7 @@ const childExpr = (expr: string, key: string | number) => (typeof key === "numbe
 
 function row(label: string, expr: string, given: LiveValue, depth: number): HTMLElement[] {
   const el = document.createElement("div");
-  el.className = "rae-live__row";
+  el.className = "pv-live__row";
   el.setAttribute("role", "treeitem");
   el.setAttribute("aria-level", String(depth + 1));
   el.tabIndex = 0;
@@ -43,17 +43,17 @@ function row(label: string, expr: string, given: LiveValue, depth: number): HTML
   const kids = () => childrenOf(value);
   const opens = value.t === "more" || ((kids()?.length ?? 0) > 0 || hiddenCount(value) > 0);
   const caret = document.createElement("span");
-  caret.className = "rae-live__caret";
+  caret.className = "pv-live__caret";
   caret.textContent = opens ? "›" : "";
   const k = document.createElement("span");
-  k.className = "rae-live__k";
+  k.className = "pv-live__k";
   k.textContent = label;
   const colon = document.createElement("span");
-  colon.className = "rae-live__colon";
+  colon.className = "pv-live__colon";
   colon.textContent = ":";
   const v = document.createElement("span");
   const paint = () => {
-    v.className = `rae-live__v rae-live__v--${KIND[value.t] ?? "obj"}`;
+    v.className = `pv-live__v pv-live__v--${KIND[value.t] ?? "obj"}`;
     v.textContent = preview(value);
   };
   paint();
@@ -81,7 +81,7 @@ function row(label: string, expr: string, given: LiveValue, depth: number): HTML
     const hidden = hiddenCount(value);
     if (hidden > 0) {
       const more = document.createElement("div");
-      more.className = "rae-live__row rae-live__row--note";
+      more.className = "pv-live__row pv-live__row--note";
       more.dataset.depth = String(depth + 1);
       more.style.paddingLeft = `${20 + depth * 12}px`;
       more.textContent = `… ${hidden} more not shown`;
@@ -104,20 +104,20 @@ function row(label: string, expr: string, given: LiveValue, depth: number): HTML
 /** The value block for the hover: a head ("value · paused"), then the expression's row. */
 export function valueHoverDom(expr: string, shows: { value: LiveValue } | { note: string }): HTMLElement {
   const box = document.createElement("div");
-  box.className = "rae-codev__hover-value";
+  box.className = "pv-codev__hover-value";
   const head = document.createElement("div");
-  head.className = "rae-codev__hover-kind";
+  head.className = "pv-codev__hover-kind";
   head.textContent = "value · paused";
   box.append(head);
   if ("note" in shows) {
     const n = document.createElement("div");
-    n.className = "rae-live__row rae-live__row--note";
+    n.className = "pv-live__row pv-live__row--note";
     n.textContent = shows.note;
     box.append(n);
     return box;
   }
   const tree = document.createElement("div");
-  tree.className = "rae-live";
+  tree.className = "pv-live";
   tree.setAttribute("role", "tree");
   tree.setAttribute("aria-label", `Value of ${expr}`);
   tree.append(...row(expr, expr, shows.value, 0));

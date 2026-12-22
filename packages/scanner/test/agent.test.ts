@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { agentRunning, answerPermission, appendPrompt, MODE_RULES, createFollower, findClaude, modeOptions, parseAgentRequest, PLAN_DENY, PLAN_FALLBACK, plansDirectoryFor, resolvePlanText, runAgent, stopAgent, summarize, toEvents, type AgentEvent } from "../src/agent.ts";
-import { AGENT_MODES } from "@rae/schema";
+import { AGENT_MODES } from "@pervidere/schema";
 
 // A stand-in for the SDK's query(): plays a scripted session against the options runAgent passes.
 type Script = (options: Options) => AsyncGenerator<SDKMessage>;
@@ -16,13 +16,13 @@ const result = msg({ type: "result", subtype: "success", result: "Done.", is_err
 
 let dir: string;
 beforeAll(() => {
-  dir = realpathSync(mkdtempSync(join(tmpdir(), "rae-agent-")));
-  process.env.RAE_CLAUDE_PATH = "/bin/sh"; // any executable: the fake query never starts it
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "pv-agent-")));
+  process.env.PERVIDERE_CLAUDE_PATH = "/bin/sh"; // any executable: the fake query never starts it
   findClaude(true);
 });
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
-  delete process.env.RAE_CLAUDE_PATH;
+  delete process.env.PERVIDERE_CLAUDE_PATH;
   findClaude(true);
 });
 

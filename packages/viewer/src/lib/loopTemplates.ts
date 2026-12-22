@@ -1,4 +1,4 @@
-import type { LoopEdge, LoopGraph, LoopNode } from "@rae/schema";
+import type { LoopEdge, LoopGraph, LoopNode } from "@pervidere/schema";
 import type { EntryForm } from "./agentLibrary.ts";
 import { arrangeLoop, newLoop } from "./loopGraph.ts";
 

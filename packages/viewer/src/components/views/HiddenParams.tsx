@@ -1,6 +1,6 @@
-import { ActionIconButton, Popover } from "@rae/design-system";
-import { IconHide, IconPlus, IconTrash } from "@rae/design-system/icons";
-import type { Snapshot } from "@rae/schema";
+import { ActionIconButton, Popover } from "@pervidere/design-system";
+import { IconHide, IconPlus, IconTrash } from "@pervidere/design-system/icons";
+import type { Snapshot } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isLocaleParam, routeParamNames } from "../../lib/preview.ts";
 import { copyText } from "../menus/elementMenu.tsx";
@@ -58,7 +58,7 @@ export function HiddenParams({
   const trigger = (
     <button
       type="button"
-      className="rae-crumbs__item rae-hidden__trigger"
+      className="pv-crumbs__item pv-hidden__trigger"
       onContextMenu={(e) =>
         openMenu(e, [
           { type: "item", value: "edit", label: "Edit hidden segments", onSelect: () => onOpenChange(true) },
@@ -75,13 +75,13 @@ export function HiddenParams({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange} trigger={trigger} label="Hidden segments" placement="bottom-start" width="360px" initialFocusEl={focus ? undefined : firstInput}>
-      <div className="rae-hidden" ref={body}>
-        <div className="rae-hidden__title">Hidden segments</div>
-        <p className="rae-hidden__hint">
+      <div className="pv-hidden" ref={body}>
+        <div className="pv-hidden__title">Hidden segments</div>
+        <p className="pv-hidden__hint">
           Route parameters a proxy or middleware fills in, so the URL doesn't show them: <code>/something/test</code> is served by <code>/[var1]/[lang]/test</code>. They're left out when matching the path. The value is optional.
         </p>
         {declared.length > 0 && (
-          <ul className="rae-hidden__rows">
+          <ul className="pv-hidden__rows">
             {declared.map((n) => (
               <li
                 key={n}
@@ -93,9 +93,9 @@ export function HiddenParams({
                   ])
                 }
               >
-                <code className="rae-hidden__name">[{n}]</code>
+                <code className="pv-hidden__name">[{n}]</code>
                 <input
-                  className="rae-preview__path rae-hidden__value"
+                  className="pv-preview__path pv-hidden__value"
                   data-param={n}
                   aria-label={`${n}'s value`}
                   placeholder={lang && isLocaleParam(n) ? `${lang} (the page's language)` : "value (optional)"}
@@ -108,7 +108,7 @@ export function HiddenParams({
           </ul>
         )}
         <form
-          className="rae-hidden__add"
+          className="pv-hidden__add"
           onSubmit={(e) => {
             e.preventDefault();
             add();
@@ -116,14 +116,14 @@ export function HiddenParams({
         >
           <input
             ref={firstInput}
-            className="rae-preview__path rae-hidden__value"
+            className="pv-preview__path pv-hidden__value"
             aria-label="Parameter name"
             placeholder="parameter, e.g. lang"
-            list="rae-hidden-names"
+            list="pv-hidden-names"
             value={adding}
             onChange={(e) => setAdding(e.currentTarget.value)}
           />
-          <datalist id="rae-hidden-names">
+          <datalist id="pv-hidden-names">
             {names
               .filter((n) => !(n in hidden))
               .map((n) => (

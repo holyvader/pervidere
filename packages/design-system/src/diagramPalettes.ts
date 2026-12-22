@@ -166,7 +166,7 @@ const GRAPHITE_CARDS = (side: 0 | 1): Record<string, string> => {
     [cssVar("fg")]: text.fg,
     [cssVar("fg.muted")]: text.muted,
     [cssVar("fg.subtle")]: text.subtle,
-    // the canvas's own aliases (resolved on .rae-canvas) follow
+    // the canvas's own aliases (resolved on .pv-canvas) follow
     "--fg": text.fg,
     "--fg-muted": text.muted,
     "--fg-subtle": text.subtle,
@@ -290,8 +290,8 @@ export const diagramPaletteCss: Record<string, Record<string, string>> = (() => 
     css[`html[data-palette="${id}"]`] = variablesOf(p, 0);
     css[`html.dark[data-palette="${id}"]`] = variablesOf(p, 1);
   }
-  css[`html[data-palette="graphite"] .rae-card`] = GRAPHITE_CARDS(0);
-  css[`html.dark[data-palette="graphite"] .rae-card`] = GRAPHITE_CARDS(1);
+  css[`html[data-palette="graphite"] .pv-card`] = GRAPHITE_CARDS(0);
+  css[`html.dark[data-palette="graphite"] .pv-card`] = GRAPHITE_CARDS(1);
   return css;
 })();
 
@@ -310,7 +310,7 @@ function read(): DiagramPaletteId {
   }
 }
 
-const STYLE_ID = "rae-diagram-palettes";
+const STYLE_ID = "pv-diagram-palettes";
 
 /**
  * The palettes' style sheet: the <html> rules declared again in every nested Chakra token scope

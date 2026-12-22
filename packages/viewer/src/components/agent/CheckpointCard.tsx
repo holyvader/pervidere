@@ -1,5 +1,5 @@
-import { Box, Button, Flex, FormField, Text, Textarea, textPx } from "@rae/design-system";
-import { IconCheck, IconCheckpoint, IconUndo } from "@rae/design-system/icons";
+import { Box, Button, Flex, FormField, Text, Textarea, textPx } from "@pervidere/design-system";
+import { IconCheck, IconCheckpoint, IconUndo } from "@pervidere/design-system/icons";
 import { useEffect, useRef, useState } from "react";
 import type { AgentItem } from "../../lib/agent.ts";
 import { answerCheckpoint } from "../../lib/agentLoop.ts";

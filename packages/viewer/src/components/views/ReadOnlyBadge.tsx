@@ -1,4 +1,4 @@
-import { Tooltip } from "@rae/design-system";
+import { Tooltip } from "@pervidere/design-system";
 
 /** Why a file can't be edited, and what to do to edit it. */
 export interface ReadOnlyWhy {
@@ -18,7 +18,7 @@ export function ReadOnlyBadge({ why, text = "read only" }: { why: ReadOnlyWhy; t
         </>
       }
     >
-      <span className="rae-codev__readonly" tabIndex={0} aria-label={`${text}. ${why.why} ${why.fix}`}>
+      <span className="pv-codev__readonly" tabIndex={0} aria-label={`${text}. ${why.why} ${why.fix}`}>
         ⚠ {text}
       </span>
     </Tooltip>

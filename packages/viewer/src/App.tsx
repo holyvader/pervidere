@@ -3,8 +3,8 @@ import { setMenuSnapshotList } from "./lib/appMenu.ts";
 import { QuickOpen } from "./components/views/QuickOpen.tsx";
 import { LoopEditorDialog } from "./components/loops/LoopEditorDialog.tsx";
 import { CANVAS_ADD } from "./lib/features.ts";
-import { Box, Button, EmptyState, Flex, Spinner, Text } from "@rae/design-system";
-import { IconPlus, IconSelect } from "@rae/design-system/icons";
+import { Box, Button, EmptyState, Flex, Spinner, Text } from "@pervidere/design-system";
+import { IconPlus, IconSelect } from "@pervidere/design-system/icons";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RightSidebar } from "./components/containers/RightSidebar.tsx";
@@ -388,7 +388,7 @@ export function App() {
         e.preventDefault();
         if (!useExplorer.getState().snapshot) return;
         if (e.shiftKey) void newTerminal();
-        else if (document.activeElement?.closest(".rae-term")) hidePanel();
+        else if (document.activeElement?.closest(".pv-term")) hidePanel();
         else showTerminal();
         return;
       }
@@ -396,7 +396,7 @@ export function App() {
       if (e.code === "Digit9" && !e.shiftKey && !e.ctrlKey && (isMac ? e.metaKey && !e.altKey : e.altKey && !e.metaKey)) {
         e.preventDefault();
         if (!useExplorer.getState().snapshot) return;
-        if (gitShown() && document.activeElement?.closest(".rae-gitlog")) leaveGitSpace();
+        if (gitShown() && document.activeElement?.closest(".pv-gitlog")) leaveGitSpace();
         else {
           showGitSpace();
           focusGitLog();
@@ -454,10 +454,10 @@ export function App() {
             ) : (
               <>
                 {/* the editor and, on its right, the Diagram and the Live preview as panels (design: per-file views and side panels) */}
-                <div className="rae-workbench" ref={measureRoom} data-max={dockMax || undefined}>
-                  <div className="rae-workbench__editor" onPointerDownCapture={() => useExplorer.getState().setArea("editor")} onFocusCapture={(e) => keyboardFocus(e.target) && useExplorer.getState().setArea("editor")}>
+                <div className="pv-workbench" ref={measureRoom} data-max={dockMax || undefined}>
+                  <div className="pv-workbench__editor" onPointerDownCapture={() => useExplorer.getState().setArea("editor")} onFocusCapture={(e) => keyboardFocus(e.target) && useExplorer.getState().setArea("editor")}>
                     {/* the editor: file tabs, each file in Code, Render tree or Call tree */}
-                    <div className="rae-pane">
+                    <div className="pv-pane">
                       <ErrorBoundary area="Editor" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.code}>
                         <CodeView />
                       </ErrorBoundary>
@@ -470,7 +470,7 @@ export function App() {
                     diagram={
                       <>
                         <DiagramHeader />
-                        <div className="rae-dock__body">
+                        <div className="pv-dock__body">
                           <ErrorBoundary area="Diagram" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.diagram}>
                             <Canvas />
                           </ErrorBoundary>
@@ -525,7 +525,7 @@ export function App() {
                       </>
                     }
                     preview={
-                      <div className="rae-dock__body">
+                      <div className="pv-dock__body">
                         {/* once opened, the live preview stays mounted (hidden) so its page keeps its state */}
                         <ErrorBoundary area="Live preview" kind="view" resetKeys={[previewRoot]} recovery={RECOVERY.preview}>
                           <PreviewView active={previewShown} />
@@ -568,7 +568,7 @@ export function App() {
           )}
           {snapshot && !loading && gitMounted && (
             // the Git workspace (GT1): over the main column like Tests, kept once shown (its scroll, panes, selection)
-            <Box className="rae-gitws" style={inGit ? undefined : { visibility: "hidden" }} inert={!inGit || undefined} aria-hidden={inGit ? undefined : true} data-testid="git-workspace">
+            <Box className="pv-gitws" style={inGit ? undefined : { visibility: "hidden" }} inert={!inGit || undefined} aria-hidden={inGit ? undefined : true} data-testid="git-workspace">
               <ErrorBoundary area="Git" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.gitlog}>
                 <GitPanel active={inGit} />
               </ErrorBoundary>

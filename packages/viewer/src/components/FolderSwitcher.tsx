@@ -1,9 +1,9 @@
-import { Box, Button, chakra, Flex, Kbd, type MenuEntry, Popover, Text, textPx } from "@rae/design-system";
+import { Box, Button, chakra, Flex, Kbd, type MenuEntry, Popover, Text, textPx } from "@pervidere/design-system";
 import { menuHooks } from "../lib/menuHooks.ts";
-import { IconChevronDown, IconBranch, IconFolder, IconFolderOpen, IconRescan, IconSearch, IconSettings } from "@rae/design-system/icons";
+import { IconChevronDown, IconBranch, IconFolder, IconFolderOpen, IconRescan, IconSearch, IconSettings } from "@pervidere/design-system/icons";
 import { diffRequestOf, read } from "../lib/projects.ts";
 import { switchTo, workspaceLabels } from "../lib/openProjects.ts";
-import { frameworkName, type Framework } from "@rae/schema";
+import { frameworkName, type Framework } from "@pervidere/schema";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { SnapshotList } from "../lib/api.ts";
 import { expandHome, looksLikePath, scannedFolders } from "../lib/folders.ts";

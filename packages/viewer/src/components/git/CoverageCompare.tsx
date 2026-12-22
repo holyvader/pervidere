@@ -1,4 +1,4 @@
-import { Spinner } from "@rae/design-system";
+import { Spinner } from "@pervidere/design-system";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { type CmpFile, type CmpRow, type CmpSide, type CompareFile, compareRows, FLAG_WORD, rowChanged, type CoverageSource } from "../../lib/coverageCompare.ts";
 import { foldUnchanged } from "../../lib/lineDiff.ts";
@@ -22,19 +22,19 @@ function Cells({ side, type }: { side?: CmpSide; type: CmpRow["type"] }) {
   if (!side)
     return (
       <>
-        <td className="rae-cdiff__num" data-type="empty" />
-        <td className="rae-ccmp__strip" data-type="empty" />
-        <td className="rae-cdiff__code" data-type="empty" />
+        <td className="pv-cdiff__num" data-type="empty" />
+        <td className="pv-ccmp__strip" data-type="empty" />
+        <td className="pv-cdiff__code" data-type="empty" />
       </>
     );
   const t = type === "change" || type === "same" ? undefined : type;
   return (
     <>
-      <td className="rae-cdiff__num" data-type={t}>
+      <td className="pv-cdiff__num" data-type={t}>
         {side.line}
       </td>
-      <td className="rae-ccmp__strip">{side.state && <span className="rae-cov-strip" data-cov={side.state} aria-hidden />}</td>
-      <td className="rae-cdiff__code" data-cov-row={side.state} data-cov={side.state ?? "none"} title={side.state ? `${WORD[side.state]}${side.hits !== undefined ? ` · ran ${side.hits}×` : ""}` : undefined}>
+      <td className="pv-ccmp__strip">{side.state && <span className="pv-cov-strip" data-cov={side.state} aria-hidden />}</td>
+      <td className="pv-cdiff__code" data-cov-row={side.state} data-cov={side.state ?? "none"} title={side.state ? `${WORD[side.state]}${side.hits !== undefined ? ` · ran ${side.hits}×` : ""}` : undefined}>
         {side.text}
       </td>
     </>
@@ -55,8 +55,8 @@ function Row({ file, row, showInTree }: { file: string; row: CmpRow; showInTree?
       onContextMenu={(e) => openMenu(e, () => compareRowMenu(file, row, { showInTree: showInTree && row.right ? () => showInTree(row.right!.line) : undefined }), `Line ${line} · ${row.delta === "gained" || row.delta === "lost" ? row.delta : row.delta === "new" ? "new" : row.delta === "gone" ? "removed" : "no change"}`)}
     >
       <Cells side={row.left} type={row.type} />
-      <td className="rae-ccmp__delta" aria-label={row.delta}>
-        <span className="rae-cdelta" data-delta={row.delta}>
+      <td className="pv-ccmp__delta" aria-label={row.delta}>
+        <span className="pv-cdelta" data-delta={row.delta}>
           {row.delta === "new" && row.right?.state ? (
             <>
               +<CovGlyph state={row.right.state} />
@@ -93,8 +93,8 @@ function FileTable({ source, f, ctx, showInTree }: { source: CoverageSource; f: 
   const cmp = got?.key === key ? got.cmp : undefined;
   const folded = useMemo(() => (cmp ? (whole ? [{ type: "rows" as const, rows: cmp.rows }] : foldUnchanged(cmp.rows, rowChanged, 3)) : []), [cmp, whole]);
   return (
-    <section className="rae-ccmp-file" data-path={f.file} data-cmp-file={f.file}>
-      <div className="rae-ccmp-file__head" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => compareFileMenu(ctx, f), f.file.slice(f.file.lastIndexOf("/") + 1))}>
+    <section className="pv-ccmp-file" data-path={f.file} data-cmp-file={f.file}>
+      <div className="pv-ccmp-file__head" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => compareFileMenu(ctx, f), f.file.slice(f.file.lastIndexOf("/") + 1))}>
         <b>{f.file}</b>
         <span>{FLAG_WORD[f.flag]}</span>
         {cmp && (
@@ -104,34 +104,34 @@ function FileTable({ source, f, ctx, showInTree }: { source: CoverageSource; f: 
         )}
       </div>
       {got?.key === key && got.error ? (
-        <div className="rae-ccmp__note">{got.error}</div>
+        <div className="pv-ccmp__note">{got.error}</div>
       ) : !cmp ? (
-        <div className="rae-ccmp__note">
+        <div className="pv-ccmp__note">
           <Spinner size="xs" /> Reading both runs…
         </div>
       ) : (
         <>
-          {!cmp.byText && <div className="rae-ccmp__note" role="note">The sources of a run were not kept: lines are paired by number.</div>}
-          <div className="rae-ccmp__cols" aria-hidden>
+          {!cmp.byText && <div className="pv-ccmp__note" role="note">The sources of a run were not kept: lines are paired by number.</div>}
+          <div className="pv-ccmp__cols" aria-hidden>
             <span>Older run</span>
             <span />
             <span>Newer run</span>
           </div>
-          <div className="rae-cdiff rae-allch__file-code rae-ccmp" data-mode="split">
+          <div className="pv-cdiff pv-allch__file-code pv-ccmp" data-mode="split">
             <table>
               <colgroup>
-                <col className="rae-cdiff__numcol" />
+                <col className="pv-cdiff__numcol" />
                 <col style={{ width: 12 }} />
                 <col />
                 <col style={{ width: 18 }} />
-                <col className="rae-cdiff__numcol" />
+                <col className="pv-cdiff__numcol" />
                 <col style={{ width: 12 }} />
                 <col />
               </colgroup>
               <tbody>
                 {folded.map((part, i) =>
                   part.type === "fold" ? (
-                    <tr key={`f${i}`} className="rae-cdiff__fold" onContextMenu={(e) => openMenu(e, () => compareFoldMenu(() => setWhole(true)))}>
+                    <tr key={`f${i}`} className="pv-cdiff__fold" onContextMenu={(e) => openMenu(e, () => compareFoldMenu(() => setWhole(true)))}>
                       <td colSpan={7}>
                         <button type="button" data-menu="" onClick={() => setWhole(true)}>
                           {part.count} unchanged lines
@@ -157,9 +157,9 @@ function FileTable({ source, f, ctx, showInTree }: { source: CoverageSource; f: 
 
 /** The Code tab: the files' split tables, one after another (the pick's file only, when one is picked). */
 export function CoverageCompare({ source, files, ctx, showInTree }: { source: CoverageSource; files: readonly CompareFile[]; ctx: CompareMenuContext; showInTree?: (file: string, line: number) => void }) {
-  if (!files.length) return <div className="rae-allch__note">No coverage changed between these runs.</div>;
+  if (!files.length) return <div className="pv-allch__note">No coverage changed between these runs.</div>;
   return (
-    <div className="rae-allch__scroll" data-act="cmp-code">
+    <div className="pv-allch__scroll" data-act="cmp-code">
       {files.map((f) => (
         <FileTable key={f.file} source={source} f={f} ctx={ctx} showInTree={showInTree} />
       ))}

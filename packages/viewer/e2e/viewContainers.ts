@@ -3,7 +3,7 @@
  * sash (remembered over a reload), moving views (menu and drag), the folded sidebar's icon rail, every
  * new place's right-click menu, and Back in the Code view showing the previous file's details again.
  * Prereq: a dev server on the next-app snapshots:
- *   RAE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5603
+ *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5603
  * Run: VIEWER_URL=http://localhost:5603/ PW_CHROMIUM_PATH=… bun packages/viewer/e2e/viewContainers.ts [outDir]
  */
 import { chromium, type Locator } from "playwright-core";
@@ -33,7 +33,7 @@ await page.addInitScript((file) => {
   if (!localStorage.getItem("rae.lastSnapshot")) localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
 await page.goto(url);
-await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
 await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
 await page.waitForTimeout(1500);
 
@@ -80,7 +80,7 @@ await expectMenu("R1 the split's sash", sash, ["Swap top and bottom", "Reset the
 await expectMenu("R1 a split half's title", right.locator('[data-half="bottom"] [data-view-title]').first(), ["Details ✓", "Claude ✓", "Unsplit", "Swap top and bottom", "Move to"]);
 // remembered over a reload
 await page.reload();
-await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
 await page.locator("[data-split]").waitFor({ timeout: 5000 }).catch(() => {});
 check(await page.locator("[data-split]").isVisible(), "R1 the split is remembered after a reload");
 check(Math.abs((await sashAt()) - ratio) < 0.011, "R1 …with its heights");
@@ -92,13 +92,13 @@ await sidebarTabs.locator('[data-view="details"]').click();
 await sidebarTabs.locator('[data-view="details"]').click({ button: "right" });
 await menu.getByText("Move to", { exact: true }).hover();
 await page.getByRole("menuitem", { name: "Bottom panel" }).click();
-const bottomTab = page.locator('.rae-bpanel [role=tab][data-view="details"]');
+const bottomTab = page.locator('.pv-bpanel [role=tab][data-view="details"]');
 await bottomTab.waitFor({ timeout: 3000 }).catch(() => {});
 check((await bottomTab.getAttribute("aria-selected")) === "true", "R5 Move to ▸ Bottom panel: Details is the panel's tab, shown");
 check((await sidebarTabs.locator('[data-view="details"]').count()) === 0, "R5 …and left the right sidebar");
 await shot("r5-details-in-panel");
 await expectMenu("R5 a moved view's panel tab", bottomTab, ["Details ✓", "Move to", "Reset all view locations", "Close the panel"]);
-await expectMenu("R5 a built-in panel tab says it stays", page.locator(".rae-bpanel [role=tab]", { hasText: "Problems" }), ["Move to"]);
+await expectMenu("R5 a built-in panel tab says it stays", page.locator(".pv-bpanel [role=tab]", { hasText: "Problems" }), ["Move to"]);
 // drag: the Explorer's activity item onto the right edge's drop zone
 const explorer = page.locator('[data-activity-bar] [data-view="project"]');
 const from = (await explorer.boundingBox())!;
@@ -114,7 +114,7 @@ await shot("r5-drop-zones");
 await page.mouse.up();
 await page.waitForTimeout(300);
 check((await sidebarTabs.locator('[data-view="project"]').count()) === 1, "R5 the Explorer dropped on the right sidebar is its tab");
-check(await right.locator(".rae-xsections").isVisible().catch(() => false), "R5 …and shows its tree there");
+check(await right.locator(".pv-xsections").isVisible().catch(() => false), "R5 …and shows its tree there");
 check((await page.locator('[data-activity-bar] [data-view="project"]').count()) === 0, "R5 …and its activity item left");
 await shot("r5-explorer-right");
 await expectMenu("R5 an activity item of a movable view", page.locator('[data-activity-bar] [data-view="search"]'), ["Move to", "Hide the side panel"]);
@@ -143,7 +143,7 @@ await sidebarTabs.locator('[data-view="details"]').click();
 await page.evaluate(async () => {
   const path = "/src/lib/codeEditor.ts";
   const ce = await import(path);
-  const st = (window as any).__rae.getState();
+  const st = (window as any).__pv.getState();
   st.setFileView?.("code");
   ce.openCode({ file: "components/TodoItem.tsx", line: 1 });
   st.select(undefined);
@@ -154,12 +154,12 @@ await page.waitForTimeout(300);
 await page.evaluate(async () => {
   const path = "/src/lib/codeEditor.ts";
   const ce = await import(path);
-  const st = (window as any).__rae.getState();
+  const st = (window as any).__pv.getState();
   st.inspect("app/page.tsx#HomePage");
   ce.openCode({ file: "app/page.tsx", line: 1 });
 });
 await page.waitForTimeout(300);
-const shown = () => page.evaluate(() => (window as any).__rae.getState().inspectedId ?? (window as any).__rae.getState().selectedId);
+const shown = () => page.evaluate(() => (window as any).__pv.getState().inspectedId ?? (window as any).__pv.getState().selectedId);
 check((await shown()) === "app/page.tsx#HomePage", "R2 the details show HomePage after the jump");
 await page.getByRole("button", { name: /^Back \(/ }).first().click();
 await page.waitForTimeout(300);

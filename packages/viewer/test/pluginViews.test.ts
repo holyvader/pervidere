@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { consentHosts, pluginState } from "../src/lib/pluginRules.ts";
 import { mentionsOfYou, renderPluginMarkdown } from "../src/lib/pluginMarkdown.ts";
 import { closeTabs, filterValues, NO_TABS, normalizeDetail, normalizeView, openTab, pickedValues, putCapped, readTabs, savedTabs, VIEW_LIMITS, viewDelay, type ViewFilter } from "../src/lib/pluginViews.ts";
-import type { PluginInfo } from "@rae/schema/plugins";
+import type { PluginInfo } from "@pervidere/schema/plugins";
 
 const ctx = { commands: new Set(["branch", "thread", "refresh", "connect"]), links: ["linear.app", "api.linear.app"], name: "Linear" };
 const bad = (v: unknown) => {
@@ -191,7 +191,7 @@ describe("plugin-mode markdown (F4.12)", () => {
   test("a picture loads only where the app gives it an address (the plugin's sites), as a button that previews it", () => {
     const media = (u: string) => (u.startsWith("https://linear.app/") ? `/api/plugins/media?url=${encodeURIComponent(u)}` : undefined);
     const out = renderPluginMarkdown("![shot](https://linear.app/i.png) ![x](https://evil.test/p.png)", ["linear.app"], media);
-    expect(out).toContain('<button type="button" class="rae-pmd__pic" data-plugin-media="https://linear.app/i.png" data-name="shot"');
+    expect(out).toContain('<button type="button" class="pv-pmd__pic" data-plugin-media="https://linear.app/i.png" data-name="shot"');
     expect(out).toContain('<img src="/api/plugins/media?url=https%3A%2F%2Flinear.app%2Fi.png" alt="shot" loading="lazy"');
     expect(out).not.toContain('src="https://evil.test');
     expect(out).toContain("Image: x");
@@ -199,17 +199,17 @@ describe("plugin-mode markdown (F4.12)", () => {
   test("images never load", () => {
     expect(html).not.toContain("<img");
     expect(html).toContain("Image: x");
-    expect(html).toContain('<a class="rae-pmd__img" href="https://linear.app/i.png"');
+    expect(html).toContain('<a class="pv-pmd__img" href="https://linear.app/i.png"');
   });
   test("every http(s) link opens (Bart: ticket text is trusted); other schemes and user names stay text + URL", () => {
     expect(html).toContain('<a href="https://linear.app/x" data-plugin-link=""');
     expect(html).toContain('<a href="https://other.test/" data-plugin-link=""');
     expect(html).toContain('<a href="http://intranet.local/wiki" data-plugin-link=""');
-    expect(html).toContain('<a class="rae-pmd__img" href="https://evil.test/p.png"');
+    expect(html).toContain('<a class="pv-pmd__img" href="https://evil.test/p.png"');
     expect(html).not.toContain('href="mailto:');
     expect(html).not.toContain('href="https://u:p@');
     expect(html).not.toContain('href="file:');
-    expect(html).toContain('<span class="rae-pmd__url">mailto:dana@acme.test</span>');
+    expect(html).toContain('<span class="pv-pmd__url">mailto:dana@acme.test</span>');
     expect(html).not.toContain("javascript:alert(1)\"");
     expect(html).toContain("&lt;b&gt;raw&lt;/b&gt;");
   });
@@ -232,14 +232,14 @@ describe("@mentions in plugin-mode markdown (Bart 2026-12-16)", () => {
   const md = "[@Bart K](mention:you) ask [@Dana \\*Kim](mention:acc-dana) and [@Eve](mention:557058:f5-81.x_y), not [x](mention:<b>) or [y](mention:a b) `[@z](mention:you)`";
   const out = renderPluginMarkdown(md, []);
   test("a mention is a focusable highlighted name with a menu, never a link; you are marked", () => {
-    expect(out).toContain('<span class="rae-pmd__mention" data-mention="" data-you="" tabindex="0" data-menu="" title="Mentions you">@Bart K</span>');
-    expect(out).toContain('<span class="rae-pmd__mention" data-mention="" tabindex="0" data-menu="">@Dana *Kim</span>');
-    expect(out).toContain('<span class="rae-pmd__mention" data-mention="" tabindex="0" data-menu="">@Eve</span>');
+    expect(out).toContain('<span class="pv-pmd__mention" data-mention="" data-you="" tabindex="0" data-menu="" title="Mentions you">@Bart K</span>');
+    expect(out).toContain('<span class="pv-pmd__mention" data-mention="" tabindex="0" data-menu="">@Dana *Kim</span>');
+    expect(out).toContain('<span class="pv-pmd__mention" data-mention="" tabindex="0" data-menu="">@Eve</span>');
     expect(out).not.toContain('href="mention:');
   });
   test("an id with other characters is no mention (text and its address, as any other non-web link)", () => {
-    expect(out.match(/rae-pmd__mention/g)?.length).toBe(3);
-    expect(out).toContain('<span class="rae-pmd__url">mention:%3Cb%3E</span>');
+    expect(out.match(/pv-pmd__mention/g)?.length).toBe(3);
+    expect(out).toContain('<span class="pv-pmd__url">mention:%3Cb%3E</span>');
   });
   test("mentionsOfYou counts mentions of you only, never inside code", () => {
     expect(mentionsOfYou(md)).toBe(1);

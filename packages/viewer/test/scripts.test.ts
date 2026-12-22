@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { RunSummary } from "@rae/schema";
-import type { MenuEntry } from "@rae/design-system";
+import type { RunSummary } from "@pervidere/schema";
+import type { MenuEntry } from "@pervidere/design-system";
 import { runWords, scriptLinkFile, scriptPort, useScripts, type RunView } from "../src/lib/scripts.ts";
 import { linkPieces } from "../src/lib/testsView.ts";
 import { scriptRowMenu } from "../src/components/scripts/scriptsMenu.tsx";

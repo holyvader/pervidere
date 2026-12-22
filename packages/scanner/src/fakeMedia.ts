@@ -1,5 +1,5 @@
 /**
- * Small real files for the fake sites (RAE_FAKE_NET=1): a PNG of one colour, made here so no binary sits
+ * Small real files for the fake sites (PERVIDERE_FAKE_NET=1): a PNG of one colour, made here so no binary sits
  * in the repo, and some bytes standing in for a video, served by range like a real site.
  */
 import { deflateSync } from "node:zlib";

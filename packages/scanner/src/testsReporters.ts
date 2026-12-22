@@ -1,20 +1,20 @@
 import { isAbsolute, join, relative } from "node:path";
-import type { TestAttachment, TestError, TestFrame, TestStatus } from "@rae/schema/tests";
+import type { TestAttachment, TestError, TestFrame, TestStatus } from "@pervidere/schema/tests";
 
 /*
  * Where results come from (F3): a reporter module of ours for vitest ≥ 3 (live, one JSON line per
- * test into RAE_TESTS_PROGRESS; the fake writes the same lines), jest's `--json --outputFile`, bun's
+ * test into PERVIDERE_TESTS_PROGRESS; the fake writes the same lines), jest's `--json --outputFile`, bun's
  * junit XML. Each is read into the same raw shape; the run engine (testsRun.ts) scopes and stores it.
  */
 
 /**
- * The vitest reporter (written to the run folder as rae-vitest-reporter.mjs). Titles are built by
+ * The vitest reporter (written to the run folder as pv-vitest-reporter.mjs). Titles are built by
  * walking `parent` up to the module (A7: never by splitting fullName on " > "); status from
  * `options.mode` first (A8: vitest reports a todo as skipped). Imports only node:fs.
  */
 export const VITEST_REPORTER_SOURCE = String.raw`
 import { appendFileSync } from "node:fs";
-const out = process.env.RAE_TESTS_PROGRESS;
+const out = process.env.PERVIDERE_TESTS_PROGRESS;
 const w = (o) => { if (out) try { appendFileSync(out, JSON.stringify(o) + "\n"); } catch {} };
 const str = (v) => (typeof v === "string" ? v : undefined);
 const errs = (list) => (Array.isArray(list) ? list : []).slice(0, 20).map((e) => ({
@@ -24,7 +24,7 @@ const errs = (list) => (Array.isArray(list) ? list : []).slice(0, 20).map((e) =>
   stack: str(e?.stack)?.slice(0, 4000),
 }));
 const titlesOf = (c) => { const t = [c.name]; for (let p = c.parent; p && p.type !== "module"; p = p.parent) t.unshift(p.name); return t; };
-export default class RaeReporter {
+export default class PvReporter {
   onTestModuleStart(m) { w({ t: "module-start", file: m.moduleId }); }
   onTestCaseResult(c) {
     const r = c.result();
@@ -42,20 +42,20 @@ export default class RaeReporter {
 `;
 
 /**
- * The Playwright reporter (F2; written to the run folder as rae-playwright-reporter.cjs, CommonJS so
- * any project loads it). Public Reporter API only: one line per test into RAE_TESTS_PROGRESS in the
+ * The Playwright reporter (F2; written to the run folder as pv-playwright-reporter.cjs, CommonJS so
+ * any project loads it). Public Reporter API only: one line per test into PERVIDERE_TESTS_PROGRESS in the
  * vitest reporter's shape, plus `flaky`, `project`, `retry` and `attachments`. Titles: the describe
  * path and the title (project and file left out). Errors: ANSI stripped, the code frame kept in `snippet`.
  */
 export const PLAYWRIGHT_REPORTER_SOURCE = String.raw`
 "use strict";
 const { appendFileSync } = require("node:fs");
-const out = process.env.RAE_TESTS_PROGRESS;
+const out = process.env.PERVIDERE_TESTS_PROGRESS;
 const w = (o) => { if (out) try { appendFileSync(out, JSON.stringify(o) + "\n"); } catch {} };
 const ansi = (s) => (typeof s === "string" ? s.replace(/\u001b\[[0-9;]*m/g, "") : undefined);
 const titlesOf = (t) => { const p = t.titlePath(); return p.slice(3); };
 const kind = (a) => (/^image\//.test(a.contentType || "") ? "image" : /trace/.test(a.name || "") ? "trace" : /^video\//.test(a.contentType || "") ? "video" : "file");
-class RaeReporter {
+class PvReporter {
   printsToStdio() { return false; }
   onBegin(config, suite) { w({ t: "begin", file: config.rootDir || "", total: suite.allTests().length, projects: config.projects.map((p) => p.name) }); }
   onTestBegin(test) { w({ t: "test-start", file: test.location.file, titles: titlesOf(test), line: test.location.line }); }
@@ -73,7 +73,7 @@ class RaeReporter {
   onError(error) { process.stderr.write((ansi(error.message) || "Error") + "\n"); }
   onEnd(result) { w({ t: "end", file: "", status: result.status }); }
 }
-module.exports = RaeReporter;
+module.exports = PvReporter;
 `;
 
 /** A test as a runner reported it (absolute file). */

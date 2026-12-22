@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CoverageSnapshotInfo, type CoverageSummary, type FileCoverage, summaryOf } from "@rae/schema/coverage";
-import type { TestRunEvent, TestRunSummary, TestsState } from "@rae/schema/tests";
+import { type CoverageSnapshotInfo, type CoverageSummary, type FileCoverage, summaryOf } from "@pervidere/schema/coverage";
+import type { TestRunEvent, TestRunSummary, TestsState } from "@pervidere/schema/tests";
 import { testsRequest } from "../src/tests.ts";
 import { hashOf, hashStats, parseLcov, readCoverageDir } from "../src/testsCoverage.ts";
 import { clearAllCoverage, coverageDir, coverageSummary, deleteCoverage, fileCoverage, forgetCoverageMemory, listCoverage, loadCoverage, pinCoverage, saveCoverage } from "../src/testsCoverageStore.ts";
@@ -14,10 +14,10 @@ import { followTestRun, stopAllTestRuns } from "../src/testsRun.ts";
  * modes, coverage runs of the fake runner, and the /api/tests/coverage* routes.
  */
 const fixture = join(import.meta.dir, "../../fixtures/tests-app");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-cov-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-tests-cov-")));
 const root = join(tmp, "proj");
 const dataDir = join(tmp, "data");
-const env = { ...process.env, RAE_FAKE_TESTS: "1" };
+const env = { ...process.env, PERVIDERE_FAKE_TESTS: "1" };
 const ctx = { knownRoot: (d: string) => d === root, env, dataDir };
 
 beforeAll(() => cpSync(fixture, root, { recursive: true }));

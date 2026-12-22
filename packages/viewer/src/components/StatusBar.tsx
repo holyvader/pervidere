@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, Flex, Popover, type Shortcut, ShortcutList, Text } from "@rae/design-system";
-import { IconBranch, IconClose, IconError, IconKeyboard, IconWarning } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Flex, Popover, type Shortcut, ShortcutList, Text } from "@pervidere/design-system";
+import { IconBranch, IconClose, IconError, IconKeyboard, IconWarning } from "@pervidere/design-system/icons";
 import { dropParked, FLIP_KEY, flipWorkspace, useWorkspace } from "../lib/workspace.ts";
 import { useCodeEditor } from "../lib/codeEditor.ts";
 import { countProblems, openProblems, showProblems } from "../lib/problems.ts";
@@ -35,7 +35,7 @@ const useSlots = create<{ left: HTMLElement | null; right: HTMLElement | null; t
  * `DiagramHeader`): the strip draws `ToolsBox`, the view portals into it with `ToolsSlot`.
  */
 export function ToolsBox() {
-  return <div className="rae-rtree__tools" ref={(el) => void useSlots.setState({ tools: el })} />;
+  return <div className="pv-rtree__tools" ref={(el) => void useSlots.setState({ tools: el })} />;
 }
 export function ToolsSlot({ children }: { children: ReactNode }) {
   const el = useSlots((s) => s.tools);
@@ -63,7 +63,7 @@ export function StatusBar() {
   // in a plugin workspace (design D54) the hidden view's items go: its slots stay mounted, not shown
   const inSpace = useExplorer((s) => !!s.pluginSpace);
   return (
-    <Flex role="toolbar" aria-label="Status bar" className="rae-status" align="center" gap="1" h="24px" px="1.5" flexShrink={0} bg="panel.bg" borderTopWidth="1px" borderColor="border">
+    <Flex role="toolbar" aria-label="Status bar" className="pv-status" align="center" gap="1" h="24px" px="1.5" flexShrink={0} bg="panel.bg" borderTopWidth="1px" borderColor="border">
       <ScriptsChips />
       <TestsStatusItem />
       <CoverageStatusItem />
@@ -72,9 +72,9 @@ export function StatusBar() {
       <SyncChip />
       <ClaudeActivity />
       <ParkedChip />
-      {!inSpace && <Box className="rae-status__divider" />}
-      <div className="rae-status__left" hidden={inSpace} ref={(el) => void useSlots.setState({ left: el })} />
-      <div className="rae-status__right" hidden={inSpace} ref={(el) => void useSlots.setState({ right: el })} />
+      {!inSpace && <Box className="pv-status__divider" />}
+      <div className="pv-status__left" hidden={inSpace} ref={(el) => void useSlots.setState({ left: el })} />
+      <div className="pv-status__right" hidden={inSpace} ref={(el) => void useSlots.setState({ right: el })} />
       <PluginStatusItems />
       {!inSpace && <ProjectStats />}
     </Flex>
@@ -90,15 +90,15 @@ export function StatusSlot({ side, children }: { side: "left" | "right"; childre
 /** A line of help or information in the bar (an icon, then text that's cut short when it must). */
 export function StatusText({ icon, children, title }: { icon?: ReactNode; children: ReactNode; title?: string }) {
   return (
-    <span className="rae-status__text" title={title}>
+    <span className="pv-status__text" title={title}>
       {icon}
-      <span className="rae-status__clip">{children}</span>
+      <span className="pv-status__clip">{children}</span>
     </span>
   );
 }
 
 export function StatusDivider() {
-  return <span className="rae-status__divider" />;
+  return <span className="pv-status__divider" />;
 }
 
 /**
@@ -161,11 +161,11 @@ function ProjectStats() {
   if (!stats) return null;
   return (
     <>
-      <span className="rae-status__divider" />
-      <span className="rae-status__text" title={`Read in ${Math.round(stats.durationMs)} ms`}>
+      <span className="pv-status__divider" />
+      <span className="pv-status__text" title={`Read in ${Math.round(stats.durationMs)} ms`}>
         {stats.files.toLocaleString()} files · {elements.toLocaleString()} elements
       </span>
-      <span className="rae-status__text" title={stats.types ? "Types are read: props, signatures and type relations" : "Types weren't read for this project"}>
+      <span className="pv-status__text" title={stats.types ? "Types are read: props, signatures and type relations" : "Types weren't read for this project"}>
         types {stats.types ? "✓" : "–"}
       </span>
     </>
@@ -180,9 +180,9 @@ function ParkedChip() {
   const parked = useWorkspace((s) => s.parked);
   if (!parked) return null;
   return (
-    <span className="rae-status__parked">
+    <span className="pv-status__parked">
       <button type="button" title={`Back to the ${parked.compare ? "comparison" : "branch view"} as you left it (${FLIP_KEY})`} onClick={() => void flipWorkspace()}>
-        <IconBranch size={12} aria-hidden /> {parked.label} <span className="rae-status__mono">{FLIP_KEY}</span>
+        <IconBranch size={12} aria-hidden /> {parked.label} <span className="pv-status__mono">{FLIP_KEY}</span>
       </button>
       <button type="button" aria-label={`Close the kept ${parked.compare ? "comparison" : "branch view"}`} title="Close it" onClick={dropParked}>
         <IconClose size={11} aria-hidden />
@@ -203,7 +203,7 @@ function ProblemsChip() {
   const [errors, warnings] = counts.split(",").map(Number) as [number, number];
   if (!errors && !warnings) return null;
   return (
-    <button type="button" className="rae-status__problems" title="Problems in the open files (the panel's Problems)" onClick={() => showProblems()}>
+    <button type="button" className="pv-status__problems" title="Problems in the open files (the panel's Problems)" onClick={() => showProblems()}>
       <IconError size={13} aria-hidden /> {errors}
       <IconWarning size={13} aria-hidden /> {warnings}
     </button>

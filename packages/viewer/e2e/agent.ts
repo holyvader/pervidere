@@ -1,8 +1,8 @@
 /**
- * Headless end-to-end test of the Claude panel against the fake agent (RAE_FAKE_AGENT=1): no login.
+ * Headless end-to-end test of the Claude panel against the fake agent (PERVIDERE_FAKE_AGENT=1): no login.
  * It sets everything up itself: a copy of packages/fixtures/next-app in a temp folder (git repo, a
- * `rae-check` script, `packageManager: bun@1`), scanned with --no-merge, and a dev server on PORT
- * (default 5199) with RAE_FAKE_AGENT=1 — stopped at the end (its process group).
+ * `pv-check` script, `packageManager: bun@1`), scanned with --no-merge, and a dev server on PORT
+ * (default 5199) with PERVIDERE_FAKE_AGENT=1 — stopped at the end (its process group).
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/agent.ts [outDir]
  * It walks the acceptance steps of F0–F9 (spec-v2) by role and label, with real keystrokes, and fails
  * on any console error. KEEP=1 leaves the server and the folder for a look afterwards.
@@ -20,11 +20,11 @@ const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
 // ── Setup: the fixture copy, its scan, the server ────────────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-agent-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-agent-e2e-")));
 const proj = join(tmp, "next-app");
 cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 const pkg = JSON.parse(readFileSync(join(proj, "package.json"), "utf8"));
-writeFileSync(join(proj, "package.json"), JSON.stringify({ ...pkg, packageManager: "bun@1", scripts: { ...pkg.scripts, "rae-check": "test -f rae-fixed.txt" } }, null, 2) + "\n");
+writeFileSync(join(proj, "package.json"), JSON.stringify({ ...pkg, packageManager: "bun@1", scripts: { ...pkg.scripts, "pv-check": "test -f pv-fixed.txt" } }, null, 2) + "\n");
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 writeFileSync(join(proj, ".gitignore"), ".explorer/\n");
 git("init", "-q");
@@ -35,7 +35,7 @@ execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merg
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots },
+  env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -96,10 +96,10 @@ await page.addInitScript(() => {
   if (!localStorage.getItem("rae.agentChangesOpen")) localStorage.setItem("rae.agentChangesOpen", "true");
 });
 
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 async function open() {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
   // the start's quiet refresh: let it finish so the snapshot isn't swapped mid-step
   for (let t = 0, seen = false; t < 60; t++) {
     const phase = await store<string | undefined>("s.scan?.phase");
@@ -167,7 +167,7 @@ async function loopOptions() {
   return pop;
 }
 const pill = () => page.getByRole("group", { name: "Claude activity" });
-const setView = (v: string) => page.evaluate((m) => (window as any).__rae.getState().setViewMode(m), v);
+const setView = (v: string) => page.evaluate((m) => (window as any).__pv.getState().setViewMode(m), v);
 
 try {
   await open();
@@ -407,7 +407,7 @@ try {
   }
 
   // ── F1: follow Claude (Diagram, Code, Render tree) ─────────────────────────────────────────────
-  const activeTab = () => page.locator('[role="tab"][aria-selected="true"] .rae-codev__tab-name').first().textContent().catch(() => null);
+  const activeTab = () => page.locator('[role="tab"][aria-selected="true"] .pv-codev__tab-name').first().textContent().catch(() => null);
   const until = async (fn: () => Promise<boolean>, ms: number) => {
     for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await fn()) return true;
     return false;
@@ -416,7 +416,7 @@ try {
     await newConversation();
     await pickMode("Edit");
     await setView("diagram");
-    await page.evaluate(() => (window as any).__rae.getState().addNodes(["components/TodoItem.tsx#TodoItem"], { fit: true }));
+    await page.evaluate(() => (window as any).__pv.getState().addNodes(["components/TodoItem.tsx#TodoItem"], { fit: true }));
     await page.waitForTimeout(800);
     await type("[[write components/TodoItem.tsx]] [[sleep 2500]]");
     let pillText = "";
@@ -439,7 +439,7 @@ try {
     const followed = await until(async () => (await activeTab()) === "Header.tsx", 3500);
     check(followed, `F1.3 Code follows Claude to Header.tsx (${await activeTab()})`);
     await idle();
-    const marks = await until(async () => (await page.locator('.cm-raeDiff[data-diff="added"]').count()) > 0, 3000);
+    const marks = await until(async () => (await page.locator('.cm-pvDiff[data-diff="added"]').count()) > 0, 3000);
     check(marks, "F1.3 …with the added line marked");
     await shot("f1-code");
 
@@ -463,11 +463,11 @@ try {
     await setView("tree");
     await page.waitForTimeout(500);
     await type("[[write components/TodoList.tsx]] [[sleep 1500]]");
-    const tinted = await until(async () => (await page.locator('.rae-rtree [data-ai="fresh"]').count()) > 0, 4000);
+    const tinted = await until(async () => (await page.locator('.pv-rtree [data-ai="fresh"]').count()) > 0, 4000);
     check(tinted, "F1.6 the Render tree tints the changed component (data-ai=fresh)");
     const tintedAt = Date.now();
     await shot("f1-tree");
-    const gone = await until(async () => (await page.locator('.rae-rtree [data-ai="fresh"]').count()) === 0, 5000);
+    const gone = await until(async () => (await page.locator('.pv-rtree [data-ai="fresh"]').count()) === 0, 5000);
     check(gone, "F1.6 …and the tint fades");
     // D5: held 2.5 s, even though the turn's last refresh (nothing new in it) comes meanwhile
     check(Date.now() - tintedAt >= 2000, `F1.6 …after being held about 2.5 s (${Date.now() - tintedAt} ms)`);
@@ -480,7 +480,7 @@ try {
     await page.waitForTimeout(500);
     const openBefore = await store<string>("s.snapshotName");
     await type("[[write components/AddTodoForm.tsx]] [[sleep 1500]]");
-    const tintedAfterReload = await until(async () => (await page.locator('.rae-rtree [data-ai="fresh"]').count()) > 0, 4000);
+    const tintedAfterReload = await until(async () => (await page.locator('.pv-rtree [data-ai="fresh"]').count()) > 0, 4000);
     check(tintedAfterReload, `F1 after a reload the first turn follows too: the Render tree tints (open snapshot ${openBefore})`);
     await idle();
     check(await store<boolean>("!!s.snapshot.diff?.session"), "F1 …and Claude's changes are on screen after it");
@@ -492,7 +492,7 @@ try {
     await setView("diagram");
     await page.evaluate(async () => {
       (window as any).__ag = (await import("/src/lib/agent.ts" as string)).useAgent;
-      const st = (window as any).__rae.getState();
+      const st = (window as any).__pv.getState();
       st.addNodes(Object.values(st.snapshot.nodes as Record<string, { id: string; kind: string }>).filter((n) => n.kind === "module").map((n) => n.id), { fit: true });
     });
     await page.waitForTimeout(1500);
@@ -536,7 +536,7 @@ try {
             push(`tick files=${tick.files.length} burst=${tick.burst}`);
             w.__tickN = tick.n;
           }
-          const n = w.__rae.getState().notice;
+          const n = w.__pv.getState().notice;
           if (n !== notice) {
             if (n) push(`notice ${n}`);
             notice = n;
@@ -555,7 +555,7 @@ try {
     check(moves.some((t) => t >= end), `§3 …the camera fits once at the turn's end (panned to ${panned}; ${JSON.stringify(ev)}; ${await store<string>("JSON.stringify({ focusId: s.focusId, fitIds: s.fitIds, visible: s.visible.length, view: s.viewMode })")})`);
 
     // D9: the elements the diagram left out are said once, at the turn's end, whatever the counts per refresh
-    await page.evaluate(() => (window as any).__rae.setState({ confirmAbove: 2 }));
+    await page.evaluate(() => (window as any).__pv.setState({ confirmAbove: 2 }));
     await record();
     const batch = (ns: number[]) => ns.map((n) => `[[write components/Fresh${n}.tsx]]`).join(" ");
     await send(`${batch([1, 2, 3])} [[sleep 2500]] ${batch([4, 5, 6, 7])} [[sleep 2500]]`);
@@ -564,9 +564,9 @@ try {
     const turnEnd = ev.find(([, e]) => e === "end")?.[0] ?? Infinity;
     const notices = ev.filter(([, e]) => e.startsWith("notice Claude added"));
     check(notices.length === 1 && notices[0]![0] >= turnEnd, `D9 "Claude added N elements…" once per turn, at its end (${JSON.stringify(notices)})`);
-    await page.evaluate(() => (window as any).__rae.setState({ confirmAbove: 25 }));
+    await page.evaluate(() => (window as any).__pv.setState({ confirmAbove: 25 }));
     // (no Discard all in the panel since 2026-12-18: the store's discard puts the fixture back)
-    await page.evaluate(() => (window as any).__raeAgent.getState().discard());
+    await page.evaluate(() => (window as any).__pvAgent.getState().discard());
     await until(async () => !existsSync(join(proj, "components", "Fresh1.tsx")), 5000);
     await page.waitForTimeout(1500);
   }
@@ -595,7 +595,7 @@ try {
     check((await mark.getAttribute("aria-pressed")) === "true", "F2.4 Mark reviewed is pressed");
     await shot("f2-review");
     check((await panel().getByRole("button", { name: /^Keep all|^Discard all|^Discard \d+ unreviewed/ }).count()) === 0, "F2.5 no Keep all / Discard all: Claude's edits stay in the working tree");
-    await page.evaluate(() => (window as any).__raeAgent.getState().keep());
+    await page.evaluate(() => (window as any).__pvAgent.getState().keep());
     check(await until(async () => (await list.count()) === 0, 3000), "F2.5 …(the store's keep still clears the list)");
   }
 
@@ -619,7 +619,7 @@ try {
     await send("[[write components/Chart.tsx]]");
     const nodes = await store<Record<string, string>>("s.snapshot.diff?.nodes ?? {}");
     check(!!nodes["components/Chart.tsx"] && !Object.keys(nodes).some((k) => k.startsWith("components/Header.tsx")), `N1 a new conversation doesn't take the user's edit for Claude's (${JSON.stringify(nodes)})`);
-    await page.evaluate(() => (window as any).__raeAgent.getState().keep());
+    await page.evaluate(() => (window as any).__pvAgent.getState().keep());
     git("checkout", "-q", "--", "components");
     await until(() => store<boolean>(`!(${userFn})`), 10000);
   }
@@ -639,7 +639,7 @@ try {
     await page.getByRole("menuitem", { name: "Hide the steps" }).waitFor({ timeout: 3000 }).catch(() => {});
     check(await page.getByRole("menuitem", { name: "Hide the steps" }).isVisible().catch(() => false), "C1.3 right-click on the activity row: Hide the steps");
     await page.keyboard.press("Escape");
-    const badges = log().locator(".rae-ai-badge");
+    const badges = log().locator(".pv-ai-badge");
     check((await badges.count()) === 3, `C1.4 the changed files are badges (${await badges.count()})`);
     const added = log().getByRole("button", { name: "Added lib/c1-new.ts" });
     check(await added.isVisible().catch(() => false), "C1.4 …the new file's badge says A");
@@ -699,7 +699,7 @@ try {
     await newConversation();
     await send("[[say Widths: | Language | Bar | |---|--:| | PL | 390 px |]]");
     // (the fake joins its arguments with spaces: the table comes from the store instead)
-    await page.evaluate(() => (window as any).__raeAgent.setState((s: any) => ({ items: [...s.items, { kind: "text", text: "| Language | Bar width |\n|---|--:|\n| PL | 390 px |\n| EN | 390 px |" }] })));
+    await page.evaluate(() => (window as any).__pvAgent.setState((s: any) => ({ items: [...s.items, { kind: "text", text: "| Language | Bar width |\n|---|--:|\n| PL | 390 px |\n| EN | 390 px |" }] })));
     const table = log().locator('[data-md="table"] table').last();
     check(await table.isVisible().catch(() => false), "C2.1 a Markdown table in Claude's reply is drawn as a table");
     check((await table.locator("tbody tr").count()) === 2 && (await table.locator("th").first().innerText()) === "Language", "C2.1 …with its head and 2 rows");
@@ -725,9 +725,9 @@ try {
     mkdirSync(join(proj, ".claude", "skills", "c3-deploy"), { recursive: true });
     writeFileSync(join(proj, ".claude", "skills", "c3-deploy", "SKILL.md"), "---\nname: c3-deploy\ndescription: Deploys the app (e2e)\n---\nDeploy.\n");
     // the Library reads the skills again when it opens
-    await page.evaluate(() => (window as any).__raeAgent.getState().showLibrary(true, "skills"));
+    await page.evaluate(() => (window as any).__pvAgent.getState().showLibrary(true, "skills"));
     await page.waitForTimeout(800);
-    await page.evaluate(() => (window as any).__raeAgent.getState().showLibrary(false));
+    await page.evaluate(() => (window as any).__pvAgent.getState().showLibrary(false));
     await box().click();
     await page.keyboard.type("/c3", { delay: 5 });
     const list = panel().getByRole("listbox", { name: "Skills" });
@@ -779,7 +779,7 @@ try {
     await zone.dispatchEvent("dragenter", { dataTransfer: dt });
     check(await panel().getByTestId("attach-drop").isVisible().catch(() => false), "A1.3 dragging files over the panel shows the drop target");
     await zone.dispatchEvent("drop", { dataTransfer: dt });
-    await page.waitForFunction(() => (window as any).__raeAgent.getState().files.length === 2, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => (window as any).__pvAgent.getState().files.length === 2, null, { timeout: 5000 }).catch(() => {});
     check((await chips.locator("[data-attachment]").count()) === 2 && !(await panel().getByTestId("attach-drop").isVisible().catch(() => false)), "A1.4 a dropped file is attached; the drop target goes");
     // a paste into the message box
     await box().click();
@@ -788,7 +788,7 @@ try {
       d.items.add(new File(["%PDF-1.4 fake"], "spec.pdf", { type: "application/pdf" }));
       el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
     });
-    await page.waitForFunction(() => (window as any).__raeAgent.getState().files.length === 3, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => (window as any).__pvAgent.getState().files.length === 3, null, { timeout: 5000 }).catch(() => {});
     check((await chips.locator("[data-attachment]").count()) === 3, "A1.5 a pasted file is attached");
     await shot("a1-composer");
     // right-click a chip: its menu; Don't attach removes it
@@ -829,7 +829,7 @@ try {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
     // the server's copy is served sandboxed
-    const id = await page.evaluate(() => ((window as any).__raeAgent.getState().items.find((i: any) => i.kind === "user")?.files ?? [])[0]?.id);
+    const id = await page.evaluate(() => ((window as any).__pvAgent.getState().items.find((i: any) => i.kind === "user")?.files ?? [])[0]?.id);
     const res = await fetch(`${url}api/agent/attachment?id=${id}`);
     check(res.ok && (res.headers.get("content-security-policy") ?? "").includes("sandbox") && res.headers.get("content-type") === "image/png", "A1.15 the saved copy is served as an image, sandboxed");
   }
@@ -868,21 +868,21 @@ try {
     await pickMode("Edit");
     let pop = await loopOptions();
     await pop.getByText("Repeat until a check passes").click();
-    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:rae-check");
+    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:pv-check");
     await pop.getByRole("combobox", { name: "Max iterations" }).selectOption("3");
     await closeMore();
     check(await panel().getByRole("group", { name: "Repeat armed" }).isVisible(), "F9 the loop chip shows when armed");
     check((await panel().getByRole("button", { name: /^Repeat until…/ }).getAttribute("aria-pressed")) === "true", "F9 the loop button (beside …) shows it's on");
-    await type("fix it [[write rae-fixed.txt turn=2]]");
+    await type("fix it [[write pv-fixed.txt turn=2]]");
     await divider(/^Passed after 2 iterations/).waitFor({ timeout: 30000 }).catch(() => {});
-    check(await divider(/rae-check failed \(exit/).first().isVisible().catch(() => false), "F9.1 the first check fails (a divider says so)");
+    check(await divider(/pv-check failed \(exit/).first().isVisible().catch(() => false), "F9.1 the first check fails (a divider says so)");
     check(await divider(/^Passed after 2 iterations/).isVisible().catch(() => false), "F9.1 …and the loop passes after 2 iterations");
     await idle();
 
-    rmSync(join(proj, "rae-fixed.txt"), { force: true });
+    rmSync(join(proj, "pv-fixed.txt"), { force: true });
     pop = await loopOptions();
     if (!(await pop.getByRole("combobox", { name: "Until" }).isVisible().catch(() => false))) await pop.getByText("Repeat until a check passes").click();
-    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:rae-check");
+    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:pv-check");
     await pop.getByRole("combobox", { name: "Max iterations" }).selectOption("2");
     await pop.getByRole("button", { name: "Save as scenario…" }).click();
     await pop.getByRole("textbox", { name: "Scenario name" }).fill("tc");
@@ -907,10 +907,10 @@ try {
     await idle();
 
     // stop a loop mid-turn
-    rmSync(join(proj, "rae-fixed.txt"), { force: true });
+    rmSync(join(proj, "pv-fixed.txt"), { force: true });
     pop = await loopOptions();
     if (!(await pop.getByRole("combobox", { name: "Until" }).isVisible().catch(() => false))) await pop.getByText("Repeat until a check passes").click();
-    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:rae-check");
+    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:pv-check");
     await closeMore();
     await type("slow [[sleep 5000]]");
     const stopBtn = panel().getByRole("button", { name: "Stop flow" });

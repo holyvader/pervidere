@@ -1,4 +1,4 @@
-import type { LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
+import type { LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
 import { plural } from "./text.ts";
 
 /*

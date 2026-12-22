@@ -1,6 +1,6 @@
-import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@rae/design-system";
-import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconKey, IconLink, IconPlugin, IconRescan, IconServer, IconWarning } from "@rae/design-system/icons";
-import { type PluginInfo, type PluginManifest, type PluginPermission, slotOf } from "@rae/schema/plugins";
+import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@pervidere/design-system";
+import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconKey, IconLink, IconPlugin, IconRescan, IconServer, IconWarning } from "@pervidere/design-system/icons";
+import { type PluginInfo, type PluginManifest, type PluginPermission, slotOf } from "@pervidere/schema/plugins";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
 import { PLUGIN_CHIP_COLOR, secretKey, slotKey } from "../../lib/pluginRules.ts";
@@ -355,7 +355,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
   const warnings = [...info.warnings, ...(found ?? []), ...(slow ? [slow] : []), ...(dropped?.messages ? [`${plural(dropped.messages, "message")} dropped (over 256 KB)`] : []), ...(dropped?.notices ? [`${plural(dropped.notices, "notice")} not shown`] : [])];
   const shownWarnings = more ? warnings : warnings.slice(0, 2);
   const perms = m?.permissions ?? [];
-  const id = `rae-plugin-${info.id}`;
+  const id = `pv-plugin-${info.id}`;
   return (
     <Box
       role="listitem"

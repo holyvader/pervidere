@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { runnableSha, stopBranchRun, useBranchRun } from "./branchRun.ts";
 import { isAway } from "./workspace.ts";
 

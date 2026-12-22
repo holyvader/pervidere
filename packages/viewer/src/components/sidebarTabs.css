@@ -1,11 +1,11 @@
 /* SidebarTabs: Details · Claude, in the secondary sidebar's bar (PanelBar's label style). */
 /* R3: no negative left margin. PanelBar's label box truncates (overflow: hidden), so pulling the tabs 14px
    left past it clipped the first 2px of "Details"; the first tab starts at the label's own edge instead. */
-.rae-sidetabs { display: inline-flex; align-items: stretch; height: calc(34px * var(--rae-text-scale, 1)); margin: -1px 0; vertical-align: middle; }
+.pv-sidetabs { display: inline-flex; align-items: stretch; height: calc(34px * var(--pv-text-scale, 1)); margin: -1px 0; vertical-align: middle; }
 /* the tabs start at the panel's edge, the first one's name where a plain title would be */
-:has(> p > .rae-sidetabs) { padding-left: 0; }
-.rae-sidetabs > .rae-sidetabs__tab:first-child { padding-left: 14px; clip-path: inset(0 0 0 1px); }
-.rae-sidetabs__tab {
+:has(> p > .pv-sidetabs) { padding-left: 0; }
+.pv-sidetabs > .pv-sidetabs__tab:first-child { padding-left: 14px; clip-path: inset(0 0 0 1px); }
+.pv-sidetabs__tab {
   all: unset;
   position: relative;
   display: inline-flex;
@@ -15,24 +15,24 @@
   border-right: 1px solid var(--chakra-colors-border);
   cursor: pointer;
   color: var(--chakra-colors-fg-subtle);
-  transition: color var(--rae-dur-hover) var(--rae-ease);
+  transition: color var(--pv-dur-hover) var(--pv-ease);
 }
-.rae-sidetabs__tab:hover { color: var(--chakra-colors-fg); }
-.rae-sidetabs__tab[aria-selected="true"] { color: var(--chakra-colors-fg); }
-.rae-sidetabs__tab:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
-.rae-sidetabs__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); }
+.pv-sidetabs__tab:hover { color: var(--chakra-colors-fg); }
+.pv-sidetabs__tab[aria-selected="true"] { color: var(--chakra-colors-fg); }
+.pv-sidetabs__tab:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+.pv-sidetabs__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); }
 /* R1: the Split button after the tabs (stack two views), and a tab being dragged to another container */
-.rae-sidetabs__split {
+.pv-sidetabs__split {
   all: unset;
   display: inline-flex;
   align-items: center;
   padding: 0 8px;
   cursor: pointer;
   color: var(--chakra-colors-fg-subtle);
-  transition: color var(--rae-dur-hover) var(--rae-ease);
+  transition: color var(--pv-dur-hover) var(--pv-ease);
 }
-.rae-sidetabs__split:hover, .rae-sidetabs__split[aria-pressed="true"] { color: var(--chakra-colors-fg); }
-.rae-sidetabs__split:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
-.rae-sidetabs__title { cursor: default; color: var(--chakra-colors-fg-subtle); }
-.rae-sidetabs__title[aria-current="true"] { color: var(--chakra-colors-fg); }
-.rae-sidetabs__title:empty { display: none; }
+.pv-sidetabs__split:hover, .pv-sidetabs__split[aria-pressed="true"] { color: var(--chakra-colors-fg); }
+.pv-sidetabs__split:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+.pv-sidetabs__title { cursor: default; color: var(--chakra-colors-fg-subtle); }
+.pv-sidetabs__title[aria-current="true"] { color: var(--chakra-colors-fg); }
+.pv-sidetabs__title:empty { display: none; }

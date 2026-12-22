@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Chunk } from "@codemirror/merge";
 import { EditorState, Text } from "@codemirror/state";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { quickDiffEntries } from "../src/components/views/quickDiffMenu.tsx";
 import { isOldText } from "../src/lib/codeMirror.ts";
 import { hunkAtLine, quickHunks, revertChange, stepHunk } from "../src/lib/quickDiff.ts";

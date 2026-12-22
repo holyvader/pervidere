@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { LoopGraph } from "@rae/schema";
+import type { LoopGraph } from "@pervidere/schema";
 import { BUILTIN_AGENTS, parseSave } from "../../scanner/src/agentLibrary.ts";
 import { parseLoop } from "../../scanner/src/agentLoops.ts";
 import { advance, branchesOf, graphNext, graphStart, type RunAction, type RunState, type StepResult, stepPrompt, stepsOf, validateLoop } from "../src/lib/loopGraph.ts";

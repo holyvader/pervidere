@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../../scanner/src/scan.ts";
 import { type DrawnElement, type DrawnGraph, drawnGraph } from "../src/graph/drawn.ts";
 import { CARD_HEIGHT, FILE_PADDING, fileListOf, GROUP_GAP, type PlacedElement, ROW_HEIGHT } from "../src/graph/layout.ts";

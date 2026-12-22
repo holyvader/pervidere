@@ -1,4 +1,4 @@
-import type { GraphNode, NodeKind } from "@rae/schema";
+import type { GraphNode, NodeKind } from "@pervidere/schema";
 import {
   IconComponent,
   IconConfigFile,
@@ -17,8 +17,8 @@ import {
   IconRoute,
   IconType,
   type Icon,
-} from "@rae/design-system/icons";
-import { isTestFile } from "@rae/schema/tests";
+} from "@pervidere/design-system/icons";
+import { isTestFile } from "@pervidere/schema/tests";
 import { isJsonFile, isRasterImage, isScriptFile, isStyleFile, isSvgFile } from "./codeFiles.ts";
 
 /** A file's icon, by its type: a test, a file with JSX, other code, JSON, a stylesheet, an image, settings, anything else a page of text. */

@@ -1,6 +1,6 @@
-import { Box, Button, Flex, Modal, Spinner, Text, textPx } from "@rae/design-system";
-import { IconCopy, IconWarning } from "@rae/design-system/icons";
-import type { ProjectChange } from "@rae/schema";
+import { Box, Button, Flex, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
+import { IconCopy, IconWarning } from "@pervidere/design-system/icons";
+import type { ProjectChange } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { fetchProjectChanges, revertProject } from "../../lib/api.ts";
 

@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /*
- * The fake test runner (F0): behind RAE_FAKE_TESTS=1 (exactly "1", the fakeAgent.ts rule), a package
- * holding a `rae-fake.json` is runner `fake`. It is a real child process (`node rae-fake-runner.mjs
+ * The fake test runner (F0): behind PERVIDERE_FAKE_TESTS=1 (exactly "1", the fakeAgent.ts rule), a package
+ * holding a `pv-fake.json` is runner `fake`. It is a real child process (`node pv-fake-runner.mjs
  * --plan=<run>/plan.json`) started through the same spawn, stop, output, inspector and progress-file
  * code as vitest; it runs no project test code. It walks the plan (the in-scope tests discovery found)
- * and appends one line per test to RAE_TESTS_PROGRESS in the vitest reporter's format
+ * and appends one line per test to PERVIDERE_TESTS_PROGRESS in the vitest reporter's format
  * (testsReporters.ts), driven by markers in each test's title:
  *   (none) passed 2 ms · [fail] failed with an expected / actual · [slow:N] N ms · [stderr] a stderr line
  *   [crash] "fake runner: out of memory" + exit 7 at once · [dynamic:N] N cases named as vitest names
@@ -18,9 +18,9 @@ import { join } from "node:path";
  * a plain .mjs of the package the fake imports and calls once per test (a breakpoint there pauses).
  */
 
-export const fakeTestsOn = (env: Record<string, string | undefined> = process.env) => env.RAE_FAKE_TESTS === "1";
+export const fakeTestsOn = (env: Record<string, string | undefined> = process.env) => env.PERVIDERE_FAKE_TESTS === "1";
 
-/** A package's `rae-fake.json`, when the flag is on and it parses. */
+/** A package's `pv-fake.json`, when the flag is on and it parses. */
 export interface FakeConfig {
   coverage?: string;
   debugEntry?: string;
@@ -29,7 +29,7 @@ export interface FakeConfig {
 }
 export function fakeConfig(pkgDir: string, env: Record<string, string | undefined> = process.env): FakeConfig | undefined {
   if (!fakeTestsOn(env)) return undefined;
-  const file = join(pkgDir, "rae-fake.json");
+  const file = join(pkgDir, "pv-fake.json");
   if (!existsSync(file)) return undefined;
   try {
     const v = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
@@ -53,20 +53,20 @@ export interface FakePlan {
   tests: FakePlanTest[];
   /** Absolute: a plain JS file the fake imports and calls per test (debug pauses there). */
   debugEntry?: string;
-  /** A coverage run: what the package's rae-fake.json says, resolved. */
+  /** A coverage run: what the package's pv-fake.json says, resolved. */
   coverage?: { kind: "json" | "missing" | "lcov"; source?: string; pkgDir: string; dir?: string };
   /** Unit tests only (F0 AC 7): the env's keys on stdout. */
   printEnv?: true;
 }
 
-/** The fake runner's source (written into the run folder as rae-fake-runner.mjs). Node only, no imports from the project. */
+/** The fake runner's source (written into the run folder as pv-fake-runner.mjs). Node only, no imports from the project. */
 export const FAKE_RUNNER_SOURCE = String.raw`
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { relative } from "node:path";
 const planArg = process.argv.find((a) => a.startsWith("--plan="));
 const plan = JSON.parse(readFileSync(planArg.slice(7), "utf8"));
-const out = process.env.RAE_TESTS_PROGRESS;
+const out = process.env.PERVIDERE_TESTS_PROGRESS;
 // F0: playing a runner (--as=node | playwright | bun), with that runner's real argv after "--"
 const as = (process.argv.find((a) => a.startsWith("--as=")) ?? "").slice(5);
 const real = process.argv.includes("--") ? process.argv.slice(process.argv.indexOf("--") + 1) : [];

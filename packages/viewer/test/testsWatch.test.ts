@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { Snapshot } from "@rae/schema";
-import type { TestFile, TestRunSummary, TestsInfo, TestsWatchEvent } from "@rae/schema/tests";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { Snapshot } from "@pervidere/schema";
+import type { TestFile, TestRunSummary, TestsInfo, TestsWatchEvent } from "@pervidere/schema/tests";
 import { createWatch, LOOP_LIMIT, RETRY_MAX_MS, WATCH_OFF, type WatchDeps, type WatchStart, type WatchView, watchLine, watchTargets, watchWhy } from "../src/lib/testsWatch.ts";
 import { readTestsWatch, writeTestsWatch, type TestsWatchSetting } from "../src/lib/settings.ts";
 import { barMenu, statusItemMenu, treeAreaMenu, watchChipMenu, watchItems } from "../src/components/tests/testsMenu.tsx";

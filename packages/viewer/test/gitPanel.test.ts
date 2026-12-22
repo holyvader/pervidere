@@ -6,7 +6,7 @@ import { keyHint } from "../src/lib/keymap.ts";
 import { hidePanel, showPanel, usePanel } from "../src/lib/panel.ts";
 import { gitShown, leaveGitSpace, showGitLog, showGitSpace, toggleGitSpace, useGitTab } from "../src/lib/gitSpace.ts";
 import { useExplorer } from "../src/store.ts";
-import type { GitRefs, GitTools } from "@rae/schema";
+import type { GitRefs, GitTools } from "@pervidere/schema";
 
 describe("the Git workspace (GT1: its own view, not the bottom panel)", () => {
   const snap = { rootDir: "/p", nodes: {}, edges: [] } as never;

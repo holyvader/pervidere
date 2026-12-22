@@ -1,5 +1,5 @@
 {
-  "name": "@rae/server",
+  "name": "@pervidere/server",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -9,7 +9,7 @@
     "build": "bun build.ts"
   },
   "dependencies": {
-    "@rae/scanner": "workspace:*",
-    "@rae/schema": "workspace:*"
+    "@pervidere/scanner": "workspace:*",
+    "@pervidere/schema": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-import type { TestRunMode } from "@rae/schema/tests";
+import type { TestRunMode } from "@pervidere/schema/tests";
 import { useExplorer } from "../store.ts";
 import { covDiffSource } from "./coverageChanged.ts";
 import { runChangedFiles } from "./tests.ts";

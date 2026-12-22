@@ -1,4 +1,4 @@
-import type { CloneEvent, CloneHost, CloneListing, CloneProtocol, CloneRepo } from "@rae/schema";
+import type { CloneEvent, CloneHost, CloneListing, CloneProtocol, CloneRepo } from "@pervidere/schema";
 import { create } from "zustand";
 import { readNdjson } from "./api.ts";
 import { read } from "./projects.ts";

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { accessSync, constants, lstatSync, mkdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, sep } from "node:path";
-import type { CloneEvent, CloneHost, CloneListing, CloneProtocol, CloneProvider, CloneRepo } from "@rae/schema";
+import type { CloneEvent, CloneHost, CloneListing, CloneProtocol, CloneProvider, CloneRepo } from "@pervidere/schema";
 import { fakeHostOn } from "./fakeHost.ts";
 import { GIT_MISSING, gitPath } from "./git.ts";
 import { type HostTool, run, runOutput, toolPath } from "./hostCli.ts";
@@ -286,9 +286,9 @@ export function folderNameProblem(name: unknown): string | undefined {
   return undefined;
 }
 
-/** The places clones may go into: home, the temp folder, external volumes on macOS, and `RAE_CLONE_ROOTS` (path list). */
+/** The places clones may go into: home, the temp folder, external volumes on macOS, and `PERVIDERE_CLONE_ROOTS` (path list). */
 export function cloneRoots(env: NodeJS.ProcessEnv = process.env): string[] {
-  const roots = [homedir(), tmpdir(), ...(process.platform === "darwin" ? ["/Volumes"] : []), ...(env.RAE_CLONE_ROOTS ?? "").split(delimiter).filter(Boolean)];
+  const roots = [homedir(), tmpdir(), ...(process.platform === "darwin" ? ["/Volumes"] : []), ...(env.PERVIDERE_CLONE_ROOTS ?? "").split(delimiter).filter(Boolean)];
   return roots.flatMap((r) => {
     try {
       return [realpathSync(r)];

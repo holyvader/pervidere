@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { beforeChanges, ownDevServer, staticPageOf } from "../src/lib/comparePreview.ts";
 import type { RunView } from "../src/lib/scripts.ts";
 

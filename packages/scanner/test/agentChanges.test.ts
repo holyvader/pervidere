@@ -30,14 +30,14 @@ function repo(): { dir: string; snaps: string } {
 }
 
 beforeAll(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-changes-")));
-  process.env.RAE_FAKE_AGENT = "1";
-  process.env.RAE_CLAUDE_PATH = "/bin/sh";
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-changes-")));
+  process.env.PERVIDERE_FAKE_AGENT = "1";
+  process.env.PERVIDERE_CLAUDE_PATH = "/bin/sh";
 });
 afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
-  delete process.env.RAE_FAKE_AGENT;
-  delete process.env.RAE_CLAUDE_PATH;
+  delete process.env.PERVIDERE_FAKE_AGENT;
+  delete process.env.PERVIDERE_CLAUDE_PATH;
 });
 
 describe("sessionFiles", () => {

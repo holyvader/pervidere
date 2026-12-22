@@ -1,6 +1,6 @@
-import { Button, Modal, Spinner, Textarea } from "@rae/design-system";
-import { IconAgent, IconCommit, IconFile, IconFiles, IconPush } from "@rae/design-system/icons";
-import type { GitStatusFile } from "@rae/schema";
+import { Button, Modal, Spinner, Textarea } from "@pervidere/design-system";
+import { IconAgent, IconCommit, IconFile, IconFiles, IconPush } from "@pervidere/design-system/icons";
+import type { GitStatusFile } from "@pervidere/schema";
 import { type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, useEffect, useMemo, useRef } from "react";
 import { filesByFolder } from "../../lib/allChanges.ts";
 import { openCode, setTabDiff } from "../../lib/codeEditor.ts";
@@ -102,19 +102,19 @@ function CommitWindow() {
       flush
       compactHeader
       title={
-        <span className="rae-commit__title">
-          <IconCommit size={15} /> Commit{s.branch ? <> to <span className="rae-commit__branch">{s.branch}</span></> : null}
+        <span className="pv-commit__title">
+          <IconCommit size={15} /> Commit{s.branch ? <> to <span className="pv-commit__branch">{s.branch}</span></> : null}
         </span>
       }
       description={s.files.length ? `${ticked.length} of ${s.files.length} changed files ticked · ${s.first ? "the first commit" : "against HEAD"}` : undefined}
       onContextMenu={ownMenu}
     >
-      <div className="rae-commit" data-commit-dialog="" onKeyDown={onKeyDown} onContextMenu={ownMenu}>
-        <div className="rae-commit__side">
+      <div className="pv-commit" data-commit-dialog="" onKeyDown={onKeyDown} onContextMenu={ownMenu}>
+        <div className="pv-commit__side">
           <FileList files={s.files} unticked={s.unticked} picked={s.picked} loading={s.phase === "loading"} busy={busy} rootDir={rootDir} />
-          <div className="rae-commit__form" onContextMenu={ownMenu}>
-            <div className="rae-commit__msg-head">
-              <label htmlFor="rae-commit-message" className="rae-commit__label">
+          <div className="pv-commit__form" onContextMenu={ownMenu}>
+            <div className="pv-commit__msg-head">
+              <label htmlFor="pv-commit-message" className="pv-commit__label">
                 Commit message
               </label>
               <Button size="2xs" variant="ghost" data-action="commit-generate" disabled={busy || !ticked.length} onClick={() => void generateMessage()} title="Claude reads the ticked files' changes and writes the message (it replaces what's typed)">
@@ -123,33 +123,33 @@ function CommitWindow() {
             </div>
             <Textarea
               ref={message}
-              id="rae-commit-message"
+              id="pv-commit-message"
               data-commit-message=""
-              className="rae-commit__message"
+              className="pv-commit__message"
               value={s.message}
               placeholder={"Summary of the change\n\nWhat changed and why (optional)"}
               rows={6}
               disabled={s.phase === "generating" || s.phase === "committing"}
               onChange={(e) => setMessage(e.target.value)}
             />
-            <label className="rae-commit__hooks" title="Run the repository's pre-commit, commit-msg and pre-push hooks (husky, lint-staged…)">
-              <input type="checkbox" className="rae-scm__check" checked={s.hooks} onChange={(e) => setHooks(e.target.checked)} /> Run git hooks
+            <label className="pv-commit__hooks" title="Run the repository's pre-commit, commit-msg and pre-push hooks (husky, lint-staged…)">
+              <input type="checkbox" className="pv-scm__check" checked={s.hooks} onChange={(e) => setHooks(e.target.checked)} /> Run git hooks
             </label>
-            <div className="rae-commit__foot">
-              <div className="rae-commit__status" role="status" aria-live="polite" data-commit-status={s.phase}>
+            <div className="pv-commit__foot">
+              <div className="pv-commit__status" role="status" aria-live="polite" data-commit-status={s.phase}>
                 {busy ? (
                   <>
                     <Spinner size="xs" /> {status}
                   </>
                 ) : s.error ? (
-                  <span className="rae-commit__error" data-commit-error="">
+                  <span className="pv-commit__error" data-commit-error="">
                     {s.error}
                   </span>
                 ) : why && s.files.length ? (
-                  <span className="rae-commit__hint">{why}</span>
+                  <span className="pv-commit__hint">{why}</span>
                 ) : null}
               </div>
-              <div className="rae-commit__buttons">
+              <div className="pv-commit__buttons">
                 <Button
                   size="sm"
                   variant={primary ? "outline" : "solid"}
@@ -177,7 +177,7 @@ function CommitWindow() {
           </div>
         </div>
         <div
-          className="rae-commit__diff"
+          className="pv-commit__diff"
           data-diff={s.picked ?? ""}
           onContextMenu={(e) => {
             const row = (e.target as HTMLElement).closest<HTMLElement>("tr[data-a], tr[data-b], tr[data-type]");
@@ -192,7 +192,7 @@ function CommitWindow() {
           {rootDir && s.base && s.files.length ? (
             <ChangesCode key={s.base} rootDir={rootDir} sha={s.base} head="worktree" files={s.files} focus={s.picked ? { kind: "file", path: s.picked } : { kind: "all" }} onPickFile={pickFile} />
           ) : (
-            <p className="rae-commit__empty">{s.phase === "loading" ? "Reading the changes…" : s.error && !s.files.length ? "" : "Nothing to commit: the working tree matches the last commit."}</p>
+            <p className="pv-commit__empty">{s.phase === "loading" ? "Reading the changes…" : s.error && !s.files.length ? "" : "Nothing to commit: the working tree matches the last commit."}</p>
           )}
         </div>
       </div>
@@ -250,38 +250,38 @@ function FileList({ files, unticked, picked, loading, busy, rootDir }: { files: 
   };
   if (loading && !files.length)
     return (
-      <div className="rae-commit__files rae-commit__loading">
+      <div className="pv-commit__files pv-commit__loading">
         <Spinner size="xs" /> Reading the changes…
       </div>
     );
   return (
-    <div className="rae-commit__files">
-      <div className="rae-commit__bar" onContextMenu={(e) => openMenu(e, commitFolderMenu("", files.map((f) => f.path), { tickAll }), "Changed files")}>
-        <label className="rae-commit__all" title={state === "all" ? "Untick all" : "Tick every file"}>
-          <input ref={all} type="checkbox" className="rae-scm__check" checked={state === "all"} disabled={busy || !files.length} onChange={() => tickAll(state !== "all")} aria-label="Tick every changed file" data-menu="" />
+    <div className="pv-commit__files">
+      <div className="pv-commit__bar" onContextMenu={(e) => openMenu(e, commitFolderMenu("", files.map((f) => f.path), { tickAll }), "Changed files")}>
+        <label className="pv-commit__all" title={state === "all" ? "Untick all" : "Tick every file"}>
+          <input ref={all} type="checkbox" className="pv-scm__check" checked={state === "all"} disabled={busy || !files.length} onChange={() => tickAll(state !== "all")} aria-label="Tick every changed file" data-menu="" />
           <IconFiles size={14} />
-          <span className="rae-commit__all-label">Changes</span>
+          <span className="pv-commit__all-label">Changes</span>
         </label>
-        <span className="rae-scm__counts">
-          <span className="rae-allch__dim">
+        <span className="pv-scm__counts">
+          <span className="pv-allch__dim">
             {count}/{files.length}
           </span>
-          {totals.add > 0 && <span className="rae-scm__add">+{totals.add}</span>}
-          {totals.del > 0 && <span className="rae-scm__del">−{totals.del}</span>}
+          {totals.add > 0 && <span className="pv-scm__add">+{totals.add}</span>}
+          {totals.del > 0 && <span className="pv-scm__del">−{totals.del}</span>}
         </span>
       </div>
-      <div className="rae-tree rae-allch__tree rae-commit__tree" role="tree" aria-label="Changed files to commit" ref={list} onKeyDown={onKeyDown}>
+      <div className="pv-tree pv-allch__tree pv-commit__tree" role="tree" aria-label="Changed files to commit" ref={list} onKeyDown={onKeyDown}>
         {folders.map(([dir, of]) => (
           <div key={dir} role="group" aria-label={dir || "project root"}>
-            <div className="rae-scm__group rae-allch__folder" title={dir || "The project's root folder"} onContextMenu={(e) => openMenu(e, commitFolderMenu(dir, of.map((f) => f.path), { tickAll }), dir || "/")}>
-              <span className="rae-allch__folder-tail">{dir || "/"}</span>
+            <div className="pv-scm__group pv-allch__folder" title={dir || "The project's root folder"} onContextMenu={(e) => openMenu(e, commitFolderMenu(dir, of.map((f) => f.path), { tickAll }), dir || "/")}>
+              <span className="pv-allch__folder-tail">{dir || "/"}</span>
             </div>
             {of.map((f) => {
               const on = picked === f.path;
               const isTicked = !unticked.has(f.path);
               return (
-                <div key={f.path} className="rae-commit__row" data-ticked={isTicked || undefined} onContextMenu={(e) => openMenu(e, fileMenuFor(f, unticked, rootDir), baseName(f.path))}>
-                  <input type="checkbox" className="rae-scm__check" checked={isTicked} disabled={busy} onChange={() => toggleFile(f.path)} aria-label={`Commit ${baseName(f.path)}`} />
+                <div key={f.path} className="pv-commit__row" data-ticked={isTicked || undefined} onContextMenu={(e) => openMenu(e, fileMenuFor(f, unticked, rootDir), baseName(f.path))}>
+                  <input type="checkbox" className="pv-scm__check" checked={isTicked} disabled={busy} onChange={() => toggleFile(f.path)} aria-label={`Commit ${baseName(f.path)}`} />
                   <button
                     type="button"
                     role="treeitem"
@@ -290,21 +290,21 @@ function FileList({ files, unticked, picked, loading, busy, rootDir }: { files: 
                     data-menu=""
                     data-commit-file={f.path}
                     data-gone={f.status === "deleted" || undefined}
-                    className="rae-tree__row rae-allch__row"
+                    className="pv-tree__row pv-allch__row"
                     title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · ${WORD[f.status]} · Space ticks it`}
                     onClick={() => pickFile(f.path)}
                   >
-                    <span className="rae-tree__icon">
+                    <span className="pv-tree__icon">
                       <IconFile size={14} />
                     </span>
-                    <span className="rae-tree__name" data-change={TONE[f.status]}>
+                    <span className="pv-tree__name" data-change={TONE[f.status]}>
                       {baseName(f.path)}
                     </span>
-                    <span className="rae-scm__counts">
-                      {f.additions > 0 && <span className="rae-scm__add">+{f.additions}</span>}
-                      {f.deletions > 0 && <span className="rae-scm__del">−{f.deletions}</span>}
+                    <span className="pv-scm__counts">
+                      {f.additions > 0 && <span className="pv-scm__add">+{f.additions}</span>}
+                      {f.deletions > 0 && <span className="pv-scm__del">−{f.deletions}</span>}
                     </span>
-                    <span className="rae-tree__change rae-scm__letter" data-change={TONE[f.status]}>
+                    <span className="pv-tree__change pv-scm__letter" data-change={TONE[f.status]}>
                       {LETTER[f.status]}
                     </span>
                   </button>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { LoopEdge, LoopGraph, LoopNode } from "@rae/schema";
+import type { LoopEdge, LoopGraph, LoopNode } from "@pervidere/schema";
 import { threadHooks, useAgent } from "../src/lib/agent.ts";
 import { laneActivity, laneStatus, runGraph, useLoop } from "../src/lib/agentLoop.ts";
 import { discardText, mergeClause, mergeWord } from "../src/lib/forks.ts";

@@ -1,5 +1,5 @@
 /**
- * PR 3 of Bart's feedback (2026-12-21), end to end against the fake agent (RAE_FAKE_AGENT=1):
+ * PR 3 of Bart's feedback (2026-12-21), end to end against the fake agent (PERVIDERE_FAKE_AGENT=1):
  *  AI1  a file a Bash command changed is in Claude's changed-files list (git since the baseline);
  *  AI5  links in Claude's replies: a bare URL is a link (trailing punctuation left out), the project's own
  *       pull request link opens in the Compare dialog, the right-click menus (web link and request link).
@@ -18,7 +18,7 @@ const port = Number(process.env.PORT ?? 5399);
 const url = `http://localhost:${port}/`;
 const outDir = process.argv[2];
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-chatlinks-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-chatlinks-e2e-")));
 const proj = join(tmp, "next-app");
 cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
@@ -32,7 +32,7 @@ execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merg
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots },
+  env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -107,7 +107,7 @@ async function send(text: string) {
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
   await page.waitForTimeout(2500);
   if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
   await box().waitFor({ timeout: 10000 });

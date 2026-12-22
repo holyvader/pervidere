@@ -1,4 +1,4 @@
-import type { ChangeKind, Condition, GraphNode, JsxNode, Snapshot } from "@rae/schema";
+import type { ChangeKind, Condition, GraphNode, JsxNode, Snapshot } from "@pervidere/schema";
 import { displayName } from "../lib/displayName.ts";
 import { isFiltered, type LibraryFilter } from "./packages.ts";
 import type { GraphIndex } from "./relations.ts";

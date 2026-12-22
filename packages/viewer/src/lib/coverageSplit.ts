@@ -1,5 +1,5 @@
-import type { CoverageFileData, CoverageState } from "@rae/schema/coverage";
-import { holds } from "@rae/schema/coverage";
+import type { CoverageFileData, CoverageState } from "@pervidere/schema/coverage";
+import { holds } from "@pervidere/schema/coverage";
 import { diagramShown, showCode, useExplorer } from "../store.ts";
 import { closeGroup, codeBeside, codeGroupBeside, elementAtLine, focusGroup, here, inCodeBeside, nodePos, openCode, openInCodeBeside, splitEditor, useCodeEditor, withoutFollow } from "./codeEditor.ts";
 import { type CovFocus, fileCoverageOf, setCoverageMode, useCoverage } from "./coverage.ts";

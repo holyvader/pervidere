@@ -118,13 +118,13 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *                    (parallel writers' copies: scanner/src/forks.ts, through the same handler)
  *   GET /api/plugins → PluginList; GET /api/plugins/code?id= → {code, integrity}; POST /install {id, replace?, files}
  *                    / remove {id} (bodies capped at 2 MB) (scanner/src/plugins.ts;
- *                    the folder is RAE_PLUGINS_DIR, else `plugins` beside the snapshots folder; the
- *                    built-in ones are RAE_BUILTIN_PLUGINS_DIR, else the repo's plugins/)
- * Directory comes from RAE_SNAPSHOTS (absolute, or relative to the repo root).
+ *                    the folder is PERVIDERE_PLUGINS_DIR, else `plugins` beside the snapshots folder; the
+ *                    built-in ones are PERVIDERE_BUILTIN_PLUGINS_DIR, else the repo's plugins/)
+ * Directory comes from PERVIDERE_SNAPSHOTS (absolute, or relative to the repo root).
  * Dev-only and local: it exposes the filesystem to the page, so never deploy this server.
  */
 export function snapshotsPlugin(repoRoot: string): Plugin {
-  const raw = process.env.RAE_SNAPSHOTS ?? ".explorer/snapshots";
+  const raw = process.env.PERVIDERE_SNAPSHOTS ?? ".explorer/snapshots";
   const dir = isAbsolute(raw) ? raw : resolve(repoRoot, raw);
 
   const listIndex = () => {
@@ -143,13 +143,13 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   };
 
-  // Claude threads: worktrees in this data folder's own temp folder (or RAE_THREADS_DIR), records beside the snapshots
+  // Claude threads: worktrees in this data folder's own temp folder (or PERVIDERE_THREADS_DIR), records beside the snapshots
   const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(dir), false), worktreesRoot: worktreesRootFor(dirname(dir), false), dataDir: dirname(dir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
   void sweepForks(threadsCtx).catch(() => {});
   void sweepThreads(threadsCtx).catch(() => {});
   const pluginsDir = resolve(repoRoot, pluginsDirFor(dirname(dir)));
-  // network (RAE_FAKE_NET=1: the fake world) and secrets (no Bun.secrets under Node: kept for this run, A15)
-  // the built-in plugins (Linear, Jira): RAE_BUILTIN_PLUGINS_DIR, else the repo's plugins/
+  // network (PERVIDERE_FAKE_NET=1: the fake world) and secrets (no Bun.secrets under Node: kept for this run, A15)
+  // the built-in plugins (Linear, Jira): PERVIDERE_BUILTIN_PLUGINS_DIR, else the repo's plugins/
   const builtin = builtinPluginsDirFor(undefined, join(repoRoot, "plugins"));
   const pluginsCtx = pluginsContext(pluginsDir, dirname(dir), process.env, builtin && resolve(repoRoot, builtin));
   const libraryBusy = (body: unknown) => {
@@ -158,7 +158,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
   };
 
   const cli = join(repoRoot, "packages/scanner/src/cli.ts");
-  const bun = process.env.RAE_BUN ?? "bun";
+  const bun = process.env.PERVIDERE_BUN ?? "bun";
   let running = false;
   /** The running scan's snapshot file, once written (it can't be deleted until the scan ends). */
   let runningFile: string | undefined;
@@ -172,7 +172,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       let err = "";
       child.stdout.on("data", (d: Buffer) => (out += d));
       child.stderr.on("data", (d: Buffer) => (err += d));
-      child.on("error", (e) => fail(new Error(`${e.message} (is bun on PATH? set RAE_BUN)`)));
+      child.on("error", (e) => fail(new Error(`${e.message} (is bun on PATH? set PERVIDERE_BUN)`)));
       child.on("close", () => {
         try {
           const r = JSON.parse(out.trim().split("\n").at(-1) ?? "") as RefreshResult | { error: string };
@@ -222,7 +222,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
   };
 
   return {
-    name: "rae-snapshots",
+    name: "pv-snapshots",
     configureServer(server) {
       server.config.logger.info(`  ➜  Snapshots: ${dir}`);
 
@@ -916,7 +916,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
 
       server.middlewares.use("/api/fs", (req, res) => {
         const q = new URL(req.url ?? "/", "http://x").searchParams.get("path");
-        const path = q ? resolve(q) : (process.env.RAE_BROWSE_ROOT ?? dirname(repoRoot));
+        const path = q ? resolve(q) : (process.env.PERVIDERE_BROWSE_ROOT ?? dirname(repoRoot));
         try {
           if (!statSync(path).isDirectory()) return json(res, 400, { error: `Not a directory: ${path}` });
           json(res, 200, listDir(path));
@@ -981,7 +981,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           if (!finished) send(JSON.stringify({ type: "error", message: error ?? (stderr.trim() || "scanner exited without finishing") }));
           if (!res.writableEnded) res.end();
         };
-        child.on("error", (e) => end(`${e.message} (is bun on PATH? set RAE_BUN)`));
+        child.on("error", (e) => end(`${e.message} (is bun on PATH? set PERVIDERE_BUN)`));
         child.on("close", () => end());
       });
 

@@ -1,5 +1,5 @@
-import { ContextMenu, SegmentedControl } from "@rae/design-system";
-import { IconViewDiagram, IconViewPreview } from "@rae/design-system/icons";
+import { ContextMenu, SegmentedControl } from "@pervidere/design-system";
+import { IconViewDiagram, IconViewPreview } from "@pervidere/design-system/icons";
 import { useState } from "react";
 import { focusGroup } from "../../lib/codeEditor.ts";
 import { fileCan, noViewWhy } from "../../lib/fileViews.ts";
@@ -32,12 +32,12 @@ export function FileViewSwitch({ side, file }: { side: GroupSide; file?: string 
     setMenu({ x: e.clientX, y: e.clientY });
   };
   return (
-    <span className="rae-fileview-switch" data-menu="" onContextMenu={open}>
+    <span className="pv-fileview-switch" data-menu="" onContextMenu={open}>
       <SegmentedControl
         label="View of this file"
-        className="rae-viewswitch"
+        className="pv-viewswitch"
         compact
-        labelClassName="rae-narrow-hide"
+        labelClassName="pv-narrow-hide"
         value={shown}
         onValueChange={(v) => pick(v as FileView)}
         onSegmentContextMenu={(_v, e) => open(e)}

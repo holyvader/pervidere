@@ -34,11 +34,11 @@ export function DropZones() {
   if (!dragging || !box || !view) return null;
   const from = whereIs(dragging);
   return (
-    <div className="rae-dropzones" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} aria-hidden>
+    <div className="pv-dropzones" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} aria-hidden>
       {CONTAINERS.map((c) => (
         <div
           key={c}
-          className={`rae-dropzone rae-dropzone--${c}`}
+          className={`pv-dropzone pv-dropzone--${c}`}
           data-dropzone={c}
           data-over={over === c || undefined}
           data-here={from === c || undefined}

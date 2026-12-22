@@ -19,9 +19,9 @@ export function DiagramHeader() {
   // (the Diagram is a right panel: its name first, its close last)
   return (
     <>
-      <div className="rae-rtree__tabs">
+      <div className="pv-rtree__tabs">
         <PanelLead />
-        <span className="rae-rtree__tools-gap" />
+        <span className="pv-rtree__tools-gap" />
         <ToolsBox />
         <PanelEnd wrap />
       </div>
@@ -47,13 +47,13 @@ function DiagramCrumbs() {
     return ids.size;
   });
   return (
-    <nav className="rae-crumbs" aria-label="Where the element shown is">
-      <span className="rae-crumbs__seg" onContextMenu={(e) => { const dir = useExplorer.getState().snapshot?.rootDir; if (dir) openMenu(e, [pathCopySubmenu(dir), ...revealEntries(dir)], root); }}>{root}</span>
+    <nav className="pv-crumbs" aria-label="Where the element shown is">
+      <span className="pv-crumbs__seg" onContextMenu={(e) => { const dir = useExplorer.getState().snapshot?.rootDir; if (dir) openMenu(e, [pathCopySubmenu(dir), ...revealEntries(dir)], root); }}>{root}</span>
       {parts.map((p, i) => (
         <Fragment key={i}>
-          <span className="rae-crumbs__sep">›</span>
+          <span className="pv-crumbs__sep">›</span>
           <span
-            className="rae-crumbs__seg"
+            className="pv-crumbs__seg"
             data-last={(node?.kind === "module" && i === parts.length - 1) || undefined}
             onContextMenu={(e) => {
               const file = i === parts.length - 1 ? (node?.kind === "module" ? node.id : node?.moduleId) : `dir:${parts.slice(0, i + 1).join("/")}`;
@@ -66,15 +66,15 @@ function DiagramCrumbs() {
       ))}
       {node && node.kind !== "module" && Icon && (
         <>
-          <span className="rae-crumbs__sep">›</span>
-          <button type="button" className="rae-crumbs__seg" data-last="" onClick={() => showDetails(node.id)} onContextMenu={(e) => openElementMenu(e, node.id)} title="Show its details">
+          <span className="pv-crumbs__sep">›</span>
+          <button type="button" className="pv-crumbs__seg" data-last="" onClick={() => showDetails(node.id)} onContextMenu={(e) => openElementMenu(e, node.id)} title="Show its details">
             <Icon size={12} aria-hidden />
             {displayName(node)}
           </button>
         </>
       )}
-      <span className="rae-crumbs__gap" />
-      {many ? <span className="rae-crumbs__note">{many} selected</span> : !node ? <span className="rae-crumbs__note">Nothing selected</span> : <span className="rae-crumbs__note">{related ? `${related} related` : "nothing related"}</span>}
+      <span className="pv-crumbs__gap" />
+      {many ? <span className="pv-crumbs__note">{many} selected</span> : !node ? <span className="pv-crumbs__note">Nothing selected</span> : <span className="pv-crumbs__note">{related ? `${related} related` : "nothing related"}</span>}
     </nav>
   );
 }

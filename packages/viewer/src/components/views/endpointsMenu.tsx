@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCollapseAll, IconCopy, IconExpandAll, IconFile, IconList, IconRoute, IconSearch } from "@rae/design-system/icons";
-import type { Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCollapseAll, IconCopy, IconExpandAll, IconFile, IconList, IconRoute, IconSearch } from "@pervidere/design-system/icons";
+import type { Snapshot } from "@pervidere/schema";
 import { type Endpoint, type PathStep, type RouteEndpoints, curlTemplate, pathText, sideWord, stepLabel, summaryMarkdown, summaryText, whenWord } from "../../graph/routeEndpoints.ts";
 import { I, copyText } from "../menus/elementMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";

@@ -1,5 +1,5 @@
-import type { GraphNode, Snapshot } from "@rae/schema";
-import type { ConditionCoverage, FileCoverage } from "@rae/schema/coverage";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
+import type { ConditionCoverage, FileCoverage } from "@pervidere/schema/coverage";
 import { type KeyboardEvent, useMemo } from "react";
 import type { CallSite } from "../../graph/callTree.ts";
 import type { StackNode } from "../../graph/renderStack.ts";

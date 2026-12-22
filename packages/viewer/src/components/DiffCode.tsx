@@ -25,24 +25,24 @@ export function DiffCode({ tokens, text }: { tokens?: TokLine; text: string }) {
   );
 }
 
-/** One line of an inline diff (inside `.rae-cdiff[data-mode="inline"]`): base and head line numbers, the sign, the code. */
+/** One line of an inline diff (inside `.pv-cdiff[data-mode="inline"]`): base and head line numbers, the sign, the code. */
 export function InlineRow({ line: l, coloured, mark, gutter, cov }: { line: DiffLine; coloured: Coloured; mark?: boolean; gutter?: ReactNode; cov?: { state: string; risk: boolean; title?: string } }) {
   // the coverage lens (F17, the All changes window): new-side rows only; a removed line never ran in the file that ran
   const c = l.type !== "del" ? cov : undefined;
   return (
     <tr data-type={l.type} data-mark={mark || undefined} data-a={l.type !== "add" ? l.a : undefined} data-b={l.type !== "del" ? l.b : undefined} data-cov={c?.state} data-risk={c?.risk || undefined}>
-      <td className="rae-cdiff__num">{l.type !== "add" ? l.a : ""}</td>
-      <td className="rae-cdiff__num">{l.type !== "del" ? l.b : ""}</td>
-      <td className="rae-cdiff__sign">
+      <td className="pv-cdiff__num">{l.type !== "add" ? l.a : ""}</td>
+      <td className="pv-cdiff__num">{l.type !== "del" ? l.b : ""}</td>
+      <td className="pv-cdiff__sign">
         {c && (
-          <span className="rae-cdiff__cov" data-cov={c.state} title={c.title} aria-hidden>
+          <span className="pv-cdiff__cov" data-cov={c.state} title={c.title} aria-hidden>
             {c.risk ? "⚠" : ""}
           </span>
         )}
         {gutter}
         {l.type === "add" ? "+" : l.type === "del" ? "−" : ""}
       </td>
-      <td className="rae-cdiff__code">
+      <td className="pv-cdiff__code">
         <DiffCode tokens={l.type === "del" ? coloured.before?.[l.a - 1] : coloured.after?.[l.b - 1]} text={l.text} />
       </td>
     </tr>

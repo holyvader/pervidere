@@ -19,14 +19,14 @@ const keep = process.env.KEEP === "1";
 const t0 = Date.now();
 
 // ── Setup: the fixture copy, its scan, the server ────────────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-scope-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-scope-e2e-")));
 const proj = join(tmp, "next-app");
 // the server's home: user agents and loops go to its .claude, never the real one
 const home = join(tmp, "home");
 mkdirSync(home);
 cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 const pkg = JSON.parse(readFileSync(join(proj, "package.json"), "utf8"));
-writeFileSync(join(proj, "package.json"), JSON.stringify({ ...pkg, packageManager: "bun@1", scripts: { ...pkg.scripts, "rae-check": "test -f rae-fixed.txt", test: "true" } }, null, 2) + "\n");
+writeFileSync(join(proj, "package.json"), JSON.stringify({ ...pkg, packageManager: "bun@1", scripts: { ...pkg.scripts, "pv-check": "test -f pv-fixed.txt", test: "true" } }, null, 2) + "\n");
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 writeFileSync(join(proj, ".gitignore"), ".explorer/\n");
 git("init", "-q");
@@ -35,7 +35,7 @@ git("commit", "-qm", "init");
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads"), HOME: home }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads"), HOME: home }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 server.stdout!.on("data", (d) => (serverLog += d));
 server.stderr!.on("data", (d) => (serverLog += d));
@@ -73,9 +73,9 @@ await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localSto
 
 async function open() {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeLoops, null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvLoops, null, { timeout: 20000 });
   for (let t = 0, seen = false; t < 60; t++) {
-    const phase = await page.evaluate(() => (window as any).__rae.getState().scan?.phase);
+    const phase = await page.evaluate(() => (window as any).__pv.getState().scan?.phase);
     if (phase) seen = true;
     if ((seen && ["typed", "failed", "cancelled"].includes(phase)) || (!seen && t >= 6)) break;
     await page.waitForTimeout(500);

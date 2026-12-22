@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { localTwin, pickerAreaMenu, pickerChipMenu, pickerRowMenu } from "../src/components/git/branchPickerMenus.tsx";
 
 /* The top bar's branch picker: a pick checks out (Bart, 2026-12-17); viewing read only is in the menu. */

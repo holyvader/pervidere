@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Modal, Text, VStack } from "@rae/design-system";
+import { Box, Button, HStack, Modal, Text, VStack } from "@pervidere/design-system";
 import { useMemo } from "react";
 import { cancelDelete, confirmDelete, useDeleteAsk } from "../lib/deleteFile.ts";
 import { usersOfFile } from "../lib/fileUsers.ts";

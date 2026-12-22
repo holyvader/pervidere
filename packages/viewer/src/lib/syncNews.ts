@@ -1,4 +1,4 @@
-import type { GitSynced, GitSyncedCommit } from "@rae/schema";
+import type { GitSynced, GitSyncedCommit } from "@pervidere/schema";
 import { create } from "zustand";
 import { fetchGitSynced } from "./api.ts";
 import { appGitWriteSince } from "./appGitWrites.ts";

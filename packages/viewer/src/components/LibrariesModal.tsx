@@ -1,4 +1,4 @@
-import { Box, Button, Checkbox, Flex, HStack, Modal, SearchInput, Stack, Switch, Text } from "@rae/design-system";
+import { Box, Button, Checkbox, Flex, HStack, Modal, SearchInput, Stack, Switch, Text } from "@pervidere/design-system";
 import { useMemo, useState } from "react";
 import { DEFAULT_EXCLUDED, packageOf } from "../graph/packages.ts";
 import { useExplorer } from "../store.ts";

@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCheck } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCheck } from "@pervidere/design-system/icons";
 import { I, copyText, groups } from "../menus/elementMenu.tsx";
 
 /** Where Start work puts the ticket's branch: a new worktree (the open checkout stays as it is) or this checkout. */

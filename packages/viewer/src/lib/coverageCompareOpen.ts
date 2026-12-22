@@ -1,4 +1,4 @@
-import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
+import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import { useExplorer } from "../store.ts";
 import { refreshSnapshots, shownSummaries, useCoverage } from "./coverage.ts";
 import { beforeClaudeRun, inOrder, keptRuns, previousRun } from "./coverageCompare.ts";

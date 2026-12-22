@@ -1,5 +1,5 @@
-import type { GraphNode, Snapshot } from "@rae/schema";
-import { addPatches, type CoverageState, EMPTY_PATCH, type FileCoverage, type LineState, type Patch } from "@rae/schema/coverage";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
+import { addPatches, type CoverageState, EMPTY_PATCH, type FileCoverage, type LineState, type Patch } from "@pervidere/schema/coverage";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { fetchSource } from "../../lib/api.ts";
 import type { ChangedLines } from "../../lib/changedElements.ts";

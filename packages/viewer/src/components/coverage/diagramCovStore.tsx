@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useExplorer, diagramOpen } from "../../store.ts";
 import { focusElement, noteAway, useFocusFor } from "../../lib/coverageSplit.ts";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import type { ElementCov } from "../../lib/coverageLens.ts";
 import { CovContext, type CovStore, createCovStore, useNodeCov } from "./diagramCovContext.ts";
 import { CovChip } from "./CovGlyph.tsx";
@@ -50,7 +50,7 @@ export function CovMark({ id, from, bar = true }: { id: string; from?: ElementCo
     if (state) host.setAttribute("data-cov", state);
     else host.removeAttribute("data-cov");
   }, [state]);
-  return <span ref={ref} className={bar && cov ? "rae-cov-cardbar" : undefined} hidden={!bar || !cov} aria-hidden />;
+  return <span ref={ref} className={bar && cov ? "pv-cov-cardbar" : undefined} hidden={!bar || !cov} aria-hidden />;
 }
 
 /** A node's coverage chip, when it has a mark. */
@@ -73,12 +73,12 @@ export function DiagramFocus() {
     const id = focusElement(focus);
     const s = useExplorer.getState();
     const drawn = id ? (s.graph.elements.some((e) => e.id === id) ? id : s.snapshot?.nodes[id]?.moduleId) : undefined;
-    const node = drawn ? document.querySelector<HTMLElement>(`.rae-canvas .react-flow__node[data-id="${CSS.escape(drawn)}"]`) : null;
-    const box = document.querySelector(".rae-canvas .react-flow")?.getBoundingClientRect();
+    const node = drawn ? document.querySelector<HTMLElement>(`.pv-canvas .react-flow__node[data-id="${CSS.escape(drawn)}"]`) : null;
+    const box = document.querySelector(".pv-canvas .react-flow")?.getBoundingClientRect();
     const r = node?.getBoundingClientRect();
     const onScreen = !!r && !!box && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom;
     if (!node || !onScreen) return noteAway(id, "diagram", focus.seq);
-    const card = node.querySelector<HTMLElement>(".rae-card, .rae-frame") ?? node;
+    const card = node.querySelector<HTMLElement>(".pv-card, .pv-frame") ?? node;
     card.setAttribute("data-cov-focus", focus.seq % 2 ? "a" : "b");
     return () => card.removeAttribute("data-cov-focus");
   }, [focus, shown]);

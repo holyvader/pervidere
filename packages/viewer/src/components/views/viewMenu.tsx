@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconNewTab } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconNewTab } from "@pervidere/design-system/icons";
 import { nodeIcon } from "../../lib/kinds.tsx";
 import { useExplorer } from "../../store.ts";
 import { isFileView } from "../../lib/viewModel.ts";

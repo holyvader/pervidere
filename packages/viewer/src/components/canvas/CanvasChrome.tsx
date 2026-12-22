@@ -1,6 +1,6 @@
 import { CANVAS_ADD } from "../../lib/features.ts";
-import { Box, Flex, motionMs, Popover, SegmentedToggles, type Shortcut, Text, textPx, tokenVar, type ToggleItem } from "@rae/design-system";
-import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@rae/design-system/icons";
+import { Box, Flex, motionMs, Popover, SegmentedToggles, type Shortcut, Text, textPx, tokenVar, type ToggleItem } from "@pervidere/design-system";
+import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@pervidere/design-system/icons";
 import { type FitViewOptions, useReactFlow, useStore } from "@xyflow/react";
 import { useEffect, useState } from "react";
 import { menuHooks } from "../../lib/menuHooks.ts";
@@ -159,12 +159,12 @@ export function RelationFilters() {
           aria-label={`Relations: ${shown.length} of ${EDGE_GROUPS.length} shown`}
         >
           <IconFilter size={14} />
-          <Flex as="span" gap="3px" align="center" className="rae-narrow-hide">
+          <Flex as="span" gap="3px" align="center" className="pv-narrow-hide">
             {shown.map(({ group }) => (
               <Dot key={group} {...GROUP_LOOK[group]} />
             ))}
           </Flex>
-          <Text as="span" fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" className="rae-narrow-hide">
+          <Text as="span" fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" className="pv-narrow-hide">
             {shown.length === EDGE_GROUPS.length ? "all" : `${shown.length} of ${EDGE_GROUPS.length}`}
           </Text>
           <IconChevronDown size={13} />

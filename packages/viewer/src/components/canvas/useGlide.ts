@@ -1,4 +1,4 @@
-import { MOTION } from "@rae/design-system/motion";
+import { MOTION } from "@pervidere/design-system/motion";
 import type { Node } from "@xyflow/react";
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 

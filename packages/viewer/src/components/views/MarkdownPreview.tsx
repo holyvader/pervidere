@@ -3,7 +3,7 @@ import { useLiveText } from "../../lib/liveText.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { linkTarget, renderMarkdown } from "../../lib/markdownPreview.ts";
 import "./markdownPreview.css";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu } from "../menus/fileMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
@@ -31,7 +31,7 @@ export function MarkdownPreview({ file, root, sha }: { file: string; root: strin
   };
   return (
     <div
-      className="rae-mdprev"
+      className="pv-mdprev"
       ref={box}
       aria-label={`Preview of ${file}`}
       onClick={onClick}
@@ -52,7 +52,7 @@ export function MarkdownPreview({ file, root, sha }: { file: string; root: strin
         openMenu(e, () => groups(link, selectionGroup(selectedTextAt(e.target)), [{ type: "item", value: "copy-all", label: "Copy as Markdown", disabled: !text, onSelect: () => copyText(text ?? "", "the Markdown") }], [pathCopySubmenu(file)]));
       }}
     >
-      {html === undefined ? <p className="rae-mdprev__empty">Reading {file}…</p> : html.trim() ? <div className="rae-mdprev__body" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="rae-mdprev__empty">Nothing to preview yet.</p>}
+      {html === undefined ? <p className="pv-mdprev__empty">Reading {file}…</p> : html.trim() ? <div className="pv-mdprev__body" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="pv-mdprev__empty">Nothing to preview yet.</p>}
     </div>
   );
 }

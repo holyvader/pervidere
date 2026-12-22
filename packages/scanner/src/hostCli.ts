@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import type { GitRequest, GitToolStatus, RequestSource, ReviewThread } from "@rae/schema";
+import type { GitRequest, GitToolStatus, RequestSource, ReviewThread } from "@pervidere/schema";
 import { fakeHostOn, fakeHostRun, fakeToolPath } from "./fakeHost.ts";
 
 /*
@@ -14,12 +14,12 @@ import { fakeHostOn, fakeHostRun, fakeToolPath } from "./fakeHost.ts";
 
 export type HostTool = "gh" | "glab";
 
-const ENV_OVERRIDE: Record<HostTool, string> = { gh: "RAE_GH", glab: "RAE_GLAB" };
+const ENV_OVERRIDE: Record<HostTool, string> = { gh: "PERVIDERE_GH", glab: "PERVIDERE_GLAB" };
 const found = new Map<HostTool, string | null>();
 
-/** Where `gh` / `glab` is: `RAE_GH` / `RAE_GLAB`, Homebrew (apps from the Finder get a bare PATH), PATH. Null when missing. */
+/** Where `gh` / `glab` is: `PERVIDERE_GH` / `PERVIDERE_GLAB`, Homebrew (apps from the Finder get a bare PATH), PATH. Null when missing. */
 export function toolPath(tool: HostTool): string | null {
-  // the test world (RAE_FAKE_HOST=1): nothing is looked up on disk
+  // the test world (PERVIDERE_FAKE_HOST=1): nothing is looked up on disk
   if (fakeHostOn()) return fakeToolPath(tool);
   if (found.has(tool)) return found.get(tool)!;
   const exe = process.platform === "win32" ? `${tool}.exe` : tool;

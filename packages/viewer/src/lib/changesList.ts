@@ -1,4 +1,4 @@
-import type { GitStatusFile, Snapshot } from "@rae/schema";
+import type { GitStatusFile, Snapshot } from "@pervidere/schema";
 
 /**
  * The Changes side view's groups (AC1): what git tracks (modified, added, deleted, renamed) and what it

@@ -1,4 +1,4 @@
-import type { NodeId, Snapshot } from "@rae/schema";
+import type { NodeId, Snapshot } from "@pervidere/schema";
 import { createContext } from "react";
 
 export interface CodeNav {

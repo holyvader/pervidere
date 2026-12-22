@@ -10,7 +10,7 @@ import { join } from "node:path";
  * and the queue's 429.
  */
 const repoRoot = join(import.meta.dir, "../../..");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-lanes-parity-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-lanes-parity-")));
 const project = join(tmp, "proj");
 const procs: ChildProcess[] = [];
 const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
@@ -37,12 +37,12 @@ beforeAll(async () => {
   writeFileSync(join(project, "src/a.ts"), "a\n");
   git("add", "-A");
   git("commit", "-qm", "init");
-  const env = { ...process.env, RAE_THREADS_DIR: join(tmp, "threads"), RAE_FAKE_AGENT: "1" };
+  const env = { ...process.env, PERVIDERE_THREADS_DIR: join(tmp, "threads"), PERVIDERE_FAKE_AGENT: "1" };
   const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   // port 0: the system picks a free one (no collision with a dev server or a parallel run); its URL is parsed below
-  const vite = spawn("bunx", ["vite", "--port", "0", "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const vite = spawn("bunx", ["vite", "--port", "0", "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
-  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
+  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
 }, 40000);
 afterAll(() => {
   for (const p of procs) {

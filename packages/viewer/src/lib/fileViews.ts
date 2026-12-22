@@ -1,4 +1,4 @@
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import type { FileCan } from "./viewModel.ts";
 
 /*

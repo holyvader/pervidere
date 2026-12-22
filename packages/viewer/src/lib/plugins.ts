@@ -1,5 +1,5 @@
-import { setContributedThemes, type AppTheme } from "@rae/design-system";
-import type { PluginInfo, PluginList } from "@rae/schema/plugins";
+import { setContributedThemes, type AppTheme } from "@pervidere/design-system";
+import type { PluginInfo, PluginList } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { editorWatchers, session } from "./codeEditorSession.ts";

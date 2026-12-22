@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCode, IconCopy } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCode, IconCopy } from "@pervidere/design-system/icons";
 import { openCode } from "../../lib/codeEditor.ts";
 import { switchTo } from "../../lib/openProjects.ts";
 import { projectName } from "../../lib/paths.ts";

@@ -30,7 +30,7 @@ import { openWhatsNew } from "./whatsNew.ts";
  * skeleton is packages/desktop/menu.cjs). Each command id maps to a function the app already has
  * and to when it applies; most reuse the palette's own command (`listCommands()`), so an item is
  * enabled exactly when the palette lists it. The state is published through
- * `window.__raeMenu = { next, run }`, which the desktop app's main process calls with
+ * `window.__pvMenu = { next, run }`, which the desktop app's main process calls with
  * `executeJavaScript` on this page only: `next(v)` resolves with the state (a JSON string) once its
  * version is above `v`; `run(id)` runs a command or a list entry ("projects:<root>"), and an id it
  * doesn't know does nothing. In a browser nothing calls it: nothing shows.
@@ -367,7 +367,7 @@ export function nextMenuState(v: unknown): Promise<string> {
 }
 
 let started = false;
-/** Follows the stores the menu reads and defines `window.__raeMenu` (main.tsx, once, after the store). */
+/** Follows the stores the menu reads and defines `window.__pvMenu` (main.tsx, once, after the store). */
 export function startAppMenu() {
   if (started) return;
   started = true;
@@ -376,6 +376,6 @@ export function startAppMenu() {
   for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
   editorWatchers.add(bump);
   keymapWatchers.add(bump);
-  if (typeof window !== "undefined") (window as unknown as { __raeMenu?: unknown }).__raeMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });
+  if (typeof window !== "undefined") (window as unknown as { __pvMenu?: unknown }).__pvMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });
   publish();
 }

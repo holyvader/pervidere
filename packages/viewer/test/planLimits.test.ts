@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { AgentLimit } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { AgentLimit } from "@pervidere/schema";
 import { limitsMenu } from "../src/components/agent/conversationMenu.tsx";
 import { noteLimits, reduceAgent, useAgent } from "../src/lib/agent.ts";
 import { parseBlocks, tableCells } from "../src/lib/markdown.ts";

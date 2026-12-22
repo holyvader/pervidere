@@ -1,5 +1,5 @@
-import type { Edge } from "@rae/schema";
-import { Box, Button, Eyebrow, Flex, KindTile, Stack, TagChip, Text, dur } from "@rae/design-system";
+import type { Edge } from "@pervidere/schema";
+import { Box, Button, Eyebrow, Flex, KindTile, Stack, TagChip, Text, dur } from "@pervidere/design-system";
 import { useState } from "react";
 import { formatCondition } from "../../lib/conditions.ts";
 import { fileNote } from "../../lib/kinds.tsx";

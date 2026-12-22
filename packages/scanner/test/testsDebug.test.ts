@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DebugEvent } from "@rae/schema";
-import type { TestRunSummary } from "@rae/schema/tests";
+import type { DebugEvent } from "@pervidere/schema";
+import type { TestRunSummary } from "@pervidere/schema/tests";
 import { debugRequest, followDebug } from "../src/debugger/index.ts";
 import { testsRequest } from "../src/tests.ts";
 import { followTestRun, stopAllTestRuns } from "../src/testsRun.ts";
@@ -14,9 +14,9 @@ import { followTestRun, stopAllTestRuns } from "../src/testsRun.ts";
  * A1 at the end the run doesn't hang on "Waiting for the debugger to disconnect...".
  */
 const fixture = join(import.meta.dir, "../../fixtures/tests-app");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-debug-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-tests-debug-")));
 const root = join(tmp, "proj");
-const ctx = { knownRoot: (d: string) => d === root, env: { RAE_FAKE_TESTS: "1" } };
+const ctx = { knownRoot: (d: string) => d === root, env: { PERVIDERE_FAKE_TESTS: "1" } };
 const entry = "packages/shop/src/debug-me.mjs";
 
 beforeAll(() => cpSync(fixture, root, { recursive: true }));

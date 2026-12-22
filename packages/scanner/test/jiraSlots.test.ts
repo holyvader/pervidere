@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fitsSlot, hostPatternError, linkHostsOf, type PluginManifest, type PluginSecretDecl, secretHostsOf, siteHostOf, usernameError } from "@rae/schema/plugins";
+import { fitsSlot, hostPatternError, linkHostsOf, type PluginManifest, type PluginSecretDecl, secretHostsOf, siteHostOf, usernameError } from "@pervidere/schema/plugins";
 import { fakeJql, FAKE_JIRA_TOKENS, readBasic } from "../src/fakeJira.ts";
 import { fakeNet, fakeNetOn } from "../src/fakeNet.ts";
 import { memoryStore, PluginSecrets } from "../src/keychain.ts";
@@ -225,7 +225,7 @@ describe("validateManifest: slots and the basic scheme", () => {
 
 // ── The keychain binding (A5, A7, AC 10, 14) ─────────────────────────────────────────────────────
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-jira-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-jira-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 let n = 0;
 const dataDir = () => {
@@ -472,9 +472,9 @@ describe("pluginFetch with a slot secret", () => {
 });
 
 describe("the fake Jira (F0)", () => {
-  test("F0.1 only RAE_FAKE_NET=1 turns it on", () => {
-    expect(fakeNetOn({ RAE_FAKE_NET: "1" })).toBe(true);
-    for (const v of [undefined, "", "0", "true", " 1", "1 "]) expect(fakeNetOn({ RAE_FAKE_NET: v })).toBe(false);
+  test("F0.1 only PERVIDERE_FAKE_NET=1 turns it on", () => {
+    expect(fakeNetOn({ PERVIDERE_FAKE_NET: "1" })).toBe(true);
+    for (const v of [undefined, "", "0", "true", " 1", "1 "]) expect(fakeNetOn({ PERVIDERE_FAKE_NET: v })).toBe(false);
   });
   test("F0.4 the Basic header is read for its token and email only", () => {
     const b = (s: string) => `Basic ${Buffer.from(s).toString("base64")}`;
@@ -533,7 +533,7 @@ function setup() {
   mkdirSync(plugins, { recursive: true });
   cpSync(join(repo, "plugins/jira"), join(plugins, "jira"), { recursive: true });
   cpSync(join(repo, "plugins/linear"), join(plugins, "linear"), { recursive: true });
-  return { root, plugins, ctx: pluginsContext(plugins, root, { RAE_FAKE_KEYCHAIN: "1", RAE_FAKE_NET: "1" }) };
+  return { root, plugins, ctx: pluginsContext(plugins, root, { PERVIDERE_FAKE_KEYCHAIN: "1", PERVIDERE_FAKE_NET: "1" }) };
 }
 const q = (s: string) => new URLSearchParams(s);
 type Ctx = ReturnType<typeof setup>["ctx"];

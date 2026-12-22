@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 
 /*
  * Live preview's address bar (design D, Bart 2026-12-17): one address field (origin + path), the

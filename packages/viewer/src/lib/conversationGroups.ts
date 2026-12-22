@@ -1,4 +1,4 @@
-import type { SnapshotDiff } from "@rae/schema";
+import type { SnapshotDiff } from "@pervidere/schema";
 import type { AgentItem } from "./agent.ts";
 
 /*

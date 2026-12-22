@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { sourceOf } from "./diff.ts";

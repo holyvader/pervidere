@@ -1,13 +1,13 @@
 /* The bottom panel's Terminal tab (TerminalPanel.tsx). xterm.js draws the screen; its colours are the theme's (lib/terminalView.ts). */
-.rae-term { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--chakra-colors-border-muted); }
-.rae-term__bar { display: flex; align-items: center; gap: 4px; height: calc(26px * var(--rae-text-scale, 1)); padding-right: 6px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); }
-.rae-term__tabs { align-self: stretch; }
-.rae-term__ended { color: var(--chakra-colors-fg-subtle); text-decoration: line-through; }
-.rae-term__space { flex: 1; }
-.rae-term__box { flex: 1; min-height: 0; position: relative; margin: 6px 4px 4px 12px; overflow: hidden; }
-.rae-term__screen { position: absolute; inset: 0; }
-.rae-term__probe { font-family: var(--rae-code-font, var(--chakra-fonts-mono)); font-size: calc(var(--rae-code-size, 12.5px) * var(--rae-text-scale, 1)); }
-.rae-term__none { flex: 1; display: grid; place-items: center; }
-.rae-term__ask { display: flex; align-items: center; gap: 8px; padding: 6px 12px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-bg-subtle); font-size: calc(12.5px * var(--rae-text-scale, 1)); }
-.rae-term__ask > span { flex: 1; min-width: 0; }
-.rae-term__ask code { font-family: var(--chakra-fonts-mono); }
+.pv-term { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--chakra-colors-border-muted); }
+.pv-term__bar { display: flex; align-items: center; gap: 4px; height: calc(26px * var(--pv-text-scale, 1)); padding-right: 6px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-term__tabs { align-self: stretch; }
+.pv-term__ended { color: var(--chakra-colors-fg-subtle); text-decoration: line-through; }
+.pv-term__space { flex: 1; }
+.pv-term__box { flex: 1; min-height: 0; position: relative; margin: 6px 4px 4px 12px; overflow: hidden; }
+.pv-term__screen { position: absolute; inset: 0; }
+.pv-term__probe { font-family: var(--pv-code-font, var(--chakra-fonts-mono)); font-size: calc(var(--pv-code-size, 12.5px) * var(--pv-text-scale, 1)); }
+.pv-term__none { flex: 1; display: grid; place-items: center; }
+.pv-term__ask { display: flex; align-items: center; gap: 8px; padding: 6px 12px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-bg-subtle); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-term__ask > span { flex: 1; min-width: 0; }
+.pv-term__ask code { font-family: var(--chakra-fonts-mono); }

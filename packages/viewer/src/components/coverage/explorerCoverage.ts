@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { useMemo } from "react";
 import type { TreeNode } from "../../graph/tree.ts";
 import { rowFor, useCoverage, useFilesCoverage, useLensOn } from "../../lib/coverage.ts";

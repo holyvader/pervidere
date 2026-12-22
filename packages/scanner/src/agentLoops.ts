@@ -1,7 +1,7 @@
 import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { LoopEdge, LoopGraph, LoopList, LoopNode } from "@rae/schema";
+import type { LoopEdge, LoopGraph, LoopList, LoopNode } from "@pervidere/schema";
 import { type Answer, claudeDir, ENTRY_NAME, folders, isScope, kindAt, NAME_RE, projectRoot, publish, type Scope, scopeLabel } from "./agentLibrary.ts";
 
 /*

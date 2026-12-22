@@ -2,13 +2,13 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { testId } from "@rae/schema/tests";
+import { testId } from "@pervidere/schema/tests";
 import { buildArgv, childEnv, debugEnv, endingOf, type EndingInput, inScope, missingBrowsers, MISSING_PROVIDER, namePattern, nodeNamePattern, nodeScriptArgs, PATTERN_MAX, playwrightGrep, staleResults, stderrLine, sweepOld, tailer, titlePattern } from "../src/testsRun.ts";
 import { parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases } from "../src/testsReporters.ts";
 import { inspectorScan, INSPECTOR_ENDING } from "../src/scripts.ts";
 
 /* F3 / F7: the run engine's pure parts and the result parsers (recorded real runner output). */
-const tmp = mkdtempSync(join(tmpdir(), "rae-testsrun-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-testsrun-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 describe("name filters (AC3)", () => {
@@ -36,7 +36,7 @@ describe("name filters (AC3)", () => {
 describe("argv (no shell, --name=value)", () => {
   const base = { mode: "run" as const, runDir: "/r", files: ["/p/a.test.ts"], cwd: "/p" };
   test("vitest: our reporter beside default, locations, positionals; debug adds one fork, no timeout", () => {
-    expect(buildArgv({ ...base, runner: "vitest", entry: "/p/node_modules/vitest/vitest.mjs", pattern: "^a$", config: "/p/v.config.ts" })).toEqual({ exe: "node", args: ["/p/node_modules/vitest/vitest.mjs", "run", "--reporter=default", "--reporter=/r/rae-vitest-reporter.mjs", "--includeTaskLocation", "--config=/p/v.config.ts", "--testNamePattern=^a$", "/p/a.test.ts"] });
+    expect(buildArgv({ ...base, runner: "vitest", entry: "/p/node_modules/vitest/vitest.mjs", pattern: "^a$", config: "/p/v.config.ts" })).toEqual({ exe: "node", args: ["/p/node_modules/vitest/vitest.mjs", "run", "--reporter=default", "--reporter=/r/pv-vitest-reporter.mjs", "--includeTaskLocation", "--config=/p/v.config.ts", "--testNamePattern=^a$", "/p/a.test.ts"] });
     expect(buildArgv({ ...base, runner: "vitest", entry: "v", mode: "debug", all: true }).args.slice(-3)).toEqual(["--no-file-parallelism", "--pool=forks", "--testTimeout=0"]);
   });
   test("jest: JSON to the run folder, by path; debug in band", () => {
@@ -47,7 +47,7 @@ describe("argv (no shell, --name=value)", () => {
     expect(buildArgv({ ...base, runner: "bun", pattern: "^x$" })).toEqual({ exe: "bun", args: ["test", "--reporter=junit", "--reporter-outfile=/r/result.xml", "--test-name-pattern=^x$", "./a.test.ts"] });
   });
   test("fake: the runner and its plan", () => {
-    expect(buildArgv({ ...base, runner: "fake" }).args).toEqual(["/r/rae-fake-runner.mjs", "--plan=/r/plan.json"]);
+    expect(buildArgv({ ...base, runner: "fake" }).args).toEqual(["/r/pv-fake-runner.mjs", "--plan=/r/plan.json"]);
   });
   test("cypress can't be run", () => {
     expect(() => buildArgv({ ...base, runner: "cypress" })).toThrow();
@@ -60,14 +60,14 @@ describe("argv (no shell, --name=value)", () => {
     expect(buildArgv({ ...base, runner: "node", mode: "debug", nodeVersion: "24.1.0" }).args[1]).toBe("--test-isolation=none");
   });
   test("playwright: our reporter, projects, grep, one worker for one test (F2)", () => {
-    expect(buildArgv({ ...base, runner: "playwright", entry: "/p/node_modules/playwright/cli.js", projects: ["chromium", "firefox"], pattern: "(?:^| )cart adds$", one: true })).toEqual({ exe: "node", args: ["/p/node_modules/playwright/cli.js", "test", "--reporter=/r/rae-playwright-reporter.cjs", "--project=chromium", "--project=firefox", "--grep=(?:^| )cart adds$", "--workers=1", "/p/a.test.ts"] });
+    expect(buildArgv({ ...base, runner: "playwright", entry: "/p/node_modules/playwright/cli.js", projects: ["chromium", "firefox"], pattern: "(?:^| )cart adds$", one: true })).toEqual({ exe: "node", args: ["/p/node_modules/playwright/cli.js", "test", "--reporter=/r/pv-playwright-reporter.cjs", "--project=chromium", "--project=firefox", "--grep=(?:^| )cart adds$", "--workers=1", "/p/a.test.ts"] });
   });
   test("bun debug (F3, experimental): its inspector waits, no orphans, no timeout", () => {
     expect(buildArgv({ ...base, runner: "bun", mode: "debug" }).args.slice(0, 4)).toEqual(["--inspect-wait=127.0.0.1:0", "--no-orphans", "test", "--timeout=0"]);
   });
   test("a fake playing a runner gets that runner's real argv after -- (F0, AC0.1)", () => {
     const a = buildArgv({ ...base, runner: "node", fakeAs: "node", pattern: "^x$" });
-    expect(a.args.slice(0, 4)).toEqual(["/r/rae-fake-runner.mjs", "--plan=/r/plan.json", "--as=node", "--"]);
+    expect(a.args.slice(0, 4)).toEqual(["/r/pv-fake-runner.mjs", "--plan=/r/plan.json", "--as=node", "--"]);
     expect(a.args).toContain("--test-name-pattern=^x$");
   });
   test("name patterns: node joins with a space, playwright greps the tail; specials escaped (AC1.3, AC2.3)", () => {
@@ -93,8 +93,8 @@ describe("debug env (F7, A3)", () => {
     expect(debugEnv(undefined, "20.15.0").value).toBe("--inspect-wait=127.0.0.1:0");
     expect(debugEnv("", "20.10.0")).toEqual({ value: "--inspect=127.0.0.1:0", note: "Breakpoints may be missed on this Node version" });
   });
-  test("the child env drops RAE_*, adds no-colour", () => {
-    expect(childEnv({ RAE_SNAPSHOTS: "x", HOME: "/h", PATH: "/old" }, "/new", { A: "1" })).toEqual({ HOME: "/h", PATH: "/new", NO_COLOR: "1", FORCE_COLOR: "0", CI: "", A: "1" });
+  test("the child env drops PERVIDERE_*, adds no-colour", () => {
+    expect(childEnv({ PERVIDERE_SNAPSHOTS: "x", HOME: "/h", PATH: "/old" }, "/new", { A: "1" })).toEqual({ HOME: "/h", PATH: "/new", NO_COLOR: "1", FORCE_COLOR: "0", CI: "", A: "1" });
   });
 });
 
@@ -151,15 +151,15 @@ describe("the progress file tail (A14)", () => {
 });
 
 describe("old run folders (A12)", () => {
-  test("only rae-tests-* folders older than a day go", () => {
+  test("only pv-tests-* folders older than a day go", () => {
     const d = join(tmp, "sweep");
-    mkdirSync(join(d, "rae-tests-old"), { recursive: true });
-    mkdirSync(join(d, "rae-tests-new"));
+    mkdirSync(join(d, "pv-tests-old"), { recursive: true });
+    mkdirSync(join(d, "pv-tests-new"));
     mkdirSync(join(d, "other-old"));
     const old = new Date(Date.now() - 2 * 86400_000);
-    utimesSync(join(d, "rae-tests-old"), old, old);
+    utimesSync(join(d, "pv-tests-old"), old, old);
     utimesSync(join(d, "other-old"), old, old);
-    expect(sweepOld(d)).toEqual([join(d, "rae-tests-old")]);
+    expect(sweepOld(d)).toEqual([join(d, "pv-tests-old")]);
   });
 });
 

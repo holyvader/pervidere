@@ -1,7 +1,7 @@
 import { Compartment, type Extension, Facet, StateEffect, StateField, type Text } from "@codemirror/state";
 import { Chunk } from "@codemirror/merge";
 import { EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
-import type { GitBlame, GitBlameCommit } from "@rae/schema";
+import type { GitBlame, GitBlameCommit } from "@pervidere/schema";
 import { ageSteps, blameLabel, blameOn, blameOf, blameTooltip, useBlame } from "./blameCore.ts";
 import { isComparison } from "./diff.ts";
 import { useExplorer } from "../store.ts";
@@ -10,7 +10,7 @@ import { useExplorer } from "../store.ts";
 const actions = () => import("./blame.ts");
 const menus = () => Promise.all([import("../components/blame/blameMenus.tsx"), import("../components/menus/menuHost.ts")]);
 /** Opens a menu after its builders have loaded (the event's point and target are kept). */
-function lazyMenu(e: MouseEvent, build: (m: typeof import("../components/blame/blameMenus.tsx")) => import("@rae/design-system").MenuEntry[], title?: string) {
+function lazyMenu(e: MouseEvent, build: (m: typeof import("../components/blame/blameMenus.tsx")) => import("@pervidere/design-system").MenuEntry[], title?: string) {
   e.preventDefault();
   e.stopPropagation();
   void menus().then(([m, host]) => host.openMenu(e, () => build(m), title));
@@ -96,19 +96,19 @@ class BlameMarker extends GutterMarker {
   }
   toDOM() {
     const el = document.createElement("div");
-    el.className = "cm-raeBlame";
+    el.className = "cm-pvBlame";
     el.dataset.age = String(this.step);
     if (this.c) el.dataset.sha = this.c.sha;
     if (this.first) {
       el.dataset.first = "";
       const { who, when } = blameLabel(this.c, this.now);
       const w = document.createElement("span");
-      w.className = "cm-raeBlame__who";
+      w.className = "cm-pvBlame__who";
       w.textContent = who;
       el.append(w);
       if (when) {
         const t = document.createElement("span");
-        t.className = "cm-raeBlame__when";
+        t.className = "cm-pvBlame__when";
         t.textContent = when;
         el.append(t);
       }
@@ -132,7 +132,7 @@ function markerFor(s: Shown, idx: number, first: boolean): BlameMarker {
 const lineCommit = (s: Shown, line: number) => s.lines[line - 1] ?? -1;
 
 const blameGutterExt = gutter({
-  class: "cm-raeBlameGutter",
+  class: "cm-pvBlameGutter",
   lineMarker(view, line) {
     const s = view.state.field(blameField, false);
     if (!s) return null;
@@ -169,7 +169,7 @@ const blameGutterExt = gutter({
       const root = useExplorer.getState().snapshot?.rootDir;
       if (!hit?.commit || hit.commit.uncommitted || !root) return false;
       // the full message in the hover once read (asked once per commit)
-      const el = (event.target as HTMLElement).closest<HTMLElement>(".cm-raeBlame");
+      const el = (event.target as HTMLElement).closest<HTMLElement>(".cm-pvBlame");
       const d = useBlame.getState().details[`${root}|${hit.sha}`];
       if (d && "commit" in d && d.commit && el) el.title = blameTooltip(hit.commit, d.commit.body);
       else if (!d) void actions().then((a) => a.loadCommitDetails(root, hit.sha));
@@ -257,11 +257,11 @@ const AGE = [
   "var(--chakra-colors-blame-old)",
 ];
 const blameTheme = EditorView.baseTheme({
-  ".cm-raeBlameGutter .cm-gutterElement": { padding: "0", cursor: "pointer" },
-  ".cm-raeBlame": {
+  ".cm-pvBlameGutter .cm-gutterElement": { padding: "0", cursor: "pointer" },
+  ".cm-pvBlame": {
     "--age": "transparent",
     boxSizing: "border-box",
-    width: "calc(160px * var(--rae-text-scale, 1))",
+    width: "calc(160px * var(--pv-text-scale, 1))",
     height: "100%",
     display: "flex",
     alignItems: "center",
@@ -270,16 +270,16 @@ const blameTheme = EditorView.baseTheme({
     borderLeft: "3px solid var(--age)",
     background: "color-mix(in oklab, var(--age) 14%, transparent)",
     fontFamily: "var(--chakra-fonts-body)",
-    fontSize: "calc(11px * var(--rae-text-scale, 1))",
+    fontSize: "calc(11px * var(--pv-text-scale, 1))",
     color: "var(--chakra-colors-fg-muted)",
     whiteSpace: "nowrap",
     overflow: "hidden",
-    transition: "background var(--rae-dur-hover, 100ms)",
+    transition: "background var(--pv-dur-hover, 100ms)",
   },
-  ".cm-raeBlame[data-first]": { boxShadow: "inset 0 1px 0 var(--chakra-colors-border-muted)" },
-  ".cm-raeBlame:hover": { background: "color-mix(in oklab, var(--age) 28%, transparent)", color: "var(--chakra-colors-fg)" },
-  ".cm-raeBlame__who": { flex: "1 1 auto", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis" },
-  ".cm-raeBlame__when": { flex: "none", color: "var(--chakra-colors-fg-subtle)", fontVariantNumeric: "tabular-nums" },
-  ".cm-raeBlame[data-age='-1']": { fontStyle: "italic", color: "var(--chakra-colors-fg-subtle)" },
-  ...Object.fromEntries(AGE.map((c, i) => [`.cm-raeBlame[data-age='${i}']`, { "--age": c }])),
+  ".cm-pvBlame[data-first]": { boxShadow: "inset 0 1px 0 var(--chakra-colors-border-muted)" },
+  ".cm-pvBlame:hover": { background: "color-mix(in oklab, var(--age) 28%, transparent)", color: "var(--chakra-colors-fg)" },
+  ".cm-pvBlame__who": { flex: "1 1 auto", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis" },
+  ".cm-pvBlame__when": { flex: "none", color: "var(--chakra-colors-fg-subtle)", fontVariantNumeric: "tabular-nums" },
+  ".cm-pvBlame[data-age='-1']": { fontStyle: "italic", color: "var(--chakra-colors-fg-subtle)" },
+  ...Object.fromEntries(AGE.map((c, i) => [`.cm-pvBlame[data-age='${i}']`, { "--age": c }])),
 });

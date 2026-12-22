@@ -1,4 +1,4 @@
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 
 /** A sash's width, kept between `min` and `max` (and whole pixels). */
 export function clampWidth(w: number, min: number, max: number): number {

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 
 /** API calls (the call graph's leaves: the API may be another repo or language) and React Query data. */
@@ -26,7 +26,7 @@ const FILES: Record<string, string> = {
 let dir: string;
 let s: Snapshot;
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "rae-api-"));
+  dir = mkdtempSync(join(tmpdir(), "pv-api-"));
   for (const [p, text] of Object.entries(FILES)) {
     mkdirSync(dirname(join(dir, p)), { recursive: true });
     writeFileSync(join(dir, p), text);

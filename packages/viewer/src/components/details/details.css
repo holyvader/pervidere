@@ -1,22 +1,22 @@
 /* The details header's path breadcrumb and Show in row (DetailsPanel, DetailsViewActions). */
-.rae-dcrumbs { display: flex; align-items: center; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font: calc(11.5px * var(--rae-text-scale, 1))/1.4 var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); mask-image: linear-gradient(to left, transparent 0, #000 12px); }
-.rae-dcrumbs__item { display: inline-flex; align-items: center; flex-shrink: 0; }
-.rae-dcrumbs__item:last-child { flex-shrink: 1; min-width: 0; }
-.rae-dcrumbs__sep { padding: 0 3px; color: var(--chakra-colors-fg-subtle); }
-.rae-dcrumbs__seg { all: unset; cursor: pointer; border-radius: 3px; padding: 0 1px; transition: color var(--rae-dur-hover) var(--rae-ease); }
-.rae-dcrumbs__seg:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
-.rae-dcrumbs__seg:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-dcrumbs__file { color: var(--chakra-colors-fg); overflow: hidden; text-overflow: ellipsis; }
-.rae-dcrumbs__line { color: var(--chakra-colors-fg-subtle); }
-.rae-showin { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-top: 8px; font-size: calc(12px * var(--rae-text-scale, 1)); }
-.rae-showin__label { margin-right: 6px; color: var(--chakra-colors-fg-subtle); }
-.rae-showin__item { display: inline-flex; align-items: center; gap: 2px; }
-.rae-showin__sep { color: var(--chakra-colors-fg-subtle); }
-.rae-showin__btn { all: unset; padding: 1px 5px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); transition: background var(--rae-dur-hover) var(--rae-ease), color var(--rae-dur-hover) var(--rae-ease); }
-.rae-showin__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
-.rae-showin__btn[aria-current] { color: var(--chakra-colors-fg); font-weight: 600; }
-.rae-showin__btn:disabled { opacity: 0.4; cursor: default; }
-.rae-showin__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-dcrumbs { display: flex; align-items: center; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font: calc(11.5px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); mask-image: linear-gradient(to left, transparent 0, #000 12px); }
+.pv-dcrumbs__item { display: inline-flex; align-items: center; flex-shrink: 0; }
+.pv-dcrumbs__item:last-child { flex-shrink: 1; min-width: 0; }
+.pv-dcrumbs__sep { padding: 0 3px; color: var(--chakra-colors-fg-subtle); }
+.pv-dcrumbs__seg { all: unset; cursor: pointer; border-radius: 3px; padding: 0 1px; transition: color var(--pv-dur-hover) var(--pv-ease); }
+.pv-dcrumbs__seg:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
+.pv-dcrumbs__seg:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-dcrumbs__file { color: var(--chakra-colors-fg); overflow: hidden; text-overflow: ellipsis; }
+.pv-dcrumbs__line { color: var(--chakra-colors-fg-subtle); }
+.pv-showin { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-top: 8px; font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-showin__label { margin-right: 6px; color: var(--chakra-colors-fg-subtle); }
+.pv-showin__item { display: inline-flex; align-items: center; gap: 2px; }
+.pv-showin__sep { color: var(--chakra-colors-fg-subtle); }
+.pv-showin__btn { all: unset; padding: 1px 5px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); transition: background var(--pv-dur-hover) var(--pv-ease), color var(--pv-dur-hover) var(--pv-ease); }
+.pv-showin__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-showin__btn[aria-current] { color: var(--chakra-colors-fg); font-weight: 600; }
+.pv-showin__btn:disabled { opacity: 0.4; cursor: default; }
+.pv-showin__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 /* a route's backend requests (CT1): its headline, a click shows the endpoints */
-.rae-route-reqs { display: block; margin-top: 6px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
-.rae-route-reqs:hover { color: var(--chakra-colors-fg-muted); }
+.pv-route-reqs { display: block; margin-top: 6px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
+.pv-route-reqs:hover { color: var(--chakra-colors-fg-muted); }

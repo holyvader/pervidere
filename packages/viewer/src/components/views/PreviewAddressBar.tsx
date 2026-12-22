@@ -1,6 +1,6 @@
-import { ActionIconButton, Button, FormField, Input, Popover } from "@rae/design-system";
-import { IconCheck, IconHistory, IconMore, IconPlay, IconPlus, IconRoute, IconTag, IconTrash } from "@rae/design-system/icons";
-import type { Snapshot } from "@rae/schema";
+import { ActionIconButton, Button, FormField, Input, Popover } from "@pervidere/design-system";
+import { IconCheck, IconHistory, IconMore, IconPlay, IconPlus, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
+import type { Snapshot } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type AddressMenuContext, addressChipMenu, addressFieldMenu, type FrameMenuContext, moreMenu, suggestionMenu } from "../menus/previewAddressMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
@@ -167,7 +167,7 @@ export function PreviewAddressBar(p: AddressBarProps) {
     <button
       key={a.id}
       type="button"
-      className="rae-addr__chip"
+      className="pv-addr__chip"
       data-tag={a.tag}
       data-on={on || undefined}
       data-menu=""
@@ -183,12 +183,12 @@ export function PreviewAddressBar(p: AddressBarProps) {
 
   return (
     <>
-      <div ref={setField} className="rae-addr" data-focus={editing || undefined} onContextMenu={(e) => openMenu(e, () => addressFieldMenu(ctx), "Address")}>
+      <div ref={setField} className="pv-addr" data-focus={editing || undefined} onContextMenu={(e) => openMenu(e, () => addressFieldMenu(ctx), "Address")}>
         {address && chip(address, false, () => openEditor(address))}
         {editing ? (
           <input
             ref={input}
-            className="rae-addr__input"
+            className="pv-addr__input"
             aria-label="Address"
             data-menu=""
             value={text}
@@ -202,18 +202,18 @@ export function PreviewAddressBar(p: AddressBarProps) {
             onContextMenu={(e) => e.stopPropagation()}
           />
         ) : (
-          <button type="button" className="rae-addr__show" data-menu="" aria-label={`Address: ${fullUrl}. Click to edit`} onClick={startEdit}>
-            <span className="rae-addr__host">{target ? shown.host : "No dev server: type its address"}</span>
-            {target && <span className="rae-addr__path">{shown.path}</span>}
+          <button type="button" className="pv-addr__show" data-menu="" aria-label={`Address: ${fullUrl}. Click to edit`} onClick={startEdit}>
+            <span className="pv-addr__host">{target ? shown.host : "No dev server: type its address"}</span>
+            {target && <span className="pv-addr__path">{shown.path}</span>}
           </button>
         )}
-        <span className="rae-addr__dot" data-state={state} title={dotTitle} role="img" aria-label={dotTitle} />
+        <span className="pv-addr__dot" data-state={state} title={dotTitle} role="img" aria-label={dotTitle} />
         {editing && (
-          <div className="rae-addr__drop" role="listbox" aria-label="Suggestions" onMouseDown={(e) => e.preventDefault()}>
-            <div className="rae-addr__row-addresses">
-              <span className="rae-addr__sub">Address</span>
+          <div className="pv-addr__drop" role="listbox" aria-label="Suggestions" onMouseDown={(e) => e.preventDefault()}>
+            <div className="pv-addr__row-addresses">
+              <span className="pv-addr__sub">Address</span>
               {addresses.map((a) => chip(a, a.id === address?.id, () => (setEditing(false), ctx.pick(a))))}
-              <button type="button" className="rae-addr__chip rae-addr__chip--new" data-menu="" onClick={() => openEditor()} onContextMenu={(e) => openMenu(e, () => addressFieldMenu(ctx), "Address")}>
+              <button type="button" className="pv-addr__chip pv-addr__chip--new" data-menu="" onClick={() => openEditor()} onContextMenu={(e) => openMenu(e, () => addressFieldMenu(ctx), "Address")}>
                 <IconPlus size={11} aria-hidden /> New
               </button>
             </div>
@@ -221,9 +221,9 @@ export function PreviewAddressBar(p: AddressBarProps) {
               const sectionStart = i === 0 || rows[i - 1]!.icon !== r.icon;
               return (
                 <div key={r.key}>
-                  {sectionStart && <div className="rae-addr__sec">{r.icon === "route" ? "Pages in this app" : r.icon === "clock" ? "Recent" : "Running dev servers"}</div>}
+                  {sectionStart && <div className="pv-addr__sec">{r.icon === "route" ? "Pages in this app" : r.icon === "clock" ? "Recent" : "Running dev servers"}</div>}
                   <div
-                    className="rae-addr__row"
+                    className="pv-addr__row"
                     role="option"
                     aria-selected={i === hl}
                     data-menu=""
@@ -232,9 +232,9 @@ export function PreviewAddressBar(p: AddressBarProps) {
                     onClick={() => (r.go(), setEditing(false))}
                     onContextMenu={(e) => openMenu(e, () => suggestionMenu(ctx, { label: r.label, url: r.url, go: () => (r.go(), setEditing(false)), forget: r.forget }), r.label)}
                   >
-                    <span className="rae-addr__ic">{r.icon === "route" ? <IconRoute size={13} /> : r.icon === "clock" ? <IconHistory size={13} /> : <IconPlay size={12} />}</span>
-                    <span className="rae-addr__mono">{r.label}</span>
-                    {r.sub && <span className="rae-addr__sub">{r.sub}</span>}
+                    <span className="pv-addr__ic">{r.icon === "route" ? <IconRoute size={13} /> : r.icon === "clock" ? <IconHistory size={13} /> : <IconPlay size={12} />}</span>
+                    <span className="pv-addr__mono">{r.label}</span>
+                    {r.sub && <span className="pv-addr__sub">{r.sub}</span>}
                   </div>
                 </div>
               );
@@ -310,15 +310,15 @@ function AddressEditor({ at, address, target, addresses, onClose, onSave }: { at
   return (
     <Popover open onOpenChange={(o) => !o && onClose()} at={at} placement="bottom-start" label={address ? `Address ${address.name}` : "New address"} width="400px" initialFocusEl={first}>
       <form
-        className="rae-addr-edit"
+        className="pv-addr-edit"
         onContextMenu={menu}
         onSubmit={(e) => {
           e.preventDefault();
           save();
         }}
       >
-        <div className="rae-addr-edit__title">{address ? `Address “${address.name}”` : "New address"}</div>
-        <div className="rae-addr-edit__grid">
+        <div className="pv-addr-edit__title">{address ? `Address “${address.name}”` : "New address"}</div>
+        <div className="pv-addr-edit__grid">
           <FormField label="Name">
             <Input ref={first} size="sm" value={name} onChange={(e) => setName(e.target.value)} />
           </FormField>
@@ -327,14 +327,14 @@ function AddressEditor({ at, address, target, addresses, onClose, onSave }: { at
           </FormField>
         </div>
         {check && (
-          <div className="rae-addr-edit__check" data-state={"error" in check ? "failed" : check.answers ? "connected" : "starting"} role="status">
+          <div className="pv-addr-edit__check" data-state={"error" in check ? "failed" : check.answers ? "connected" : "starting"} role="status">
             ● {"error" in check ? check.error : `${check.host} → ${check.address}${check.kind === "private" ? " (private network)" : ""} · ${check.answers ? "a server answers" : "nothing answers on that port yet"}`}
           </div>
         )}
         <FormField label="Connect to (optional)" hint="Set it to http://localhost:3000 to open the app as the address's name without an /etc/hosts entry: the name goes in the Host header." error={!connectOk ? "http(s)://host:port" : undefined}>
           <Input size="sm" fontFamily="mono" value={connect} placeholder="same as the address" onChange={(e) => setConnect(e.target.value)} />
         </FormField>
-        <div className="rae-addr-edit__foot">
+        <div className="pv-addr-edit__foot">
           {address && (
             <Button size="xs" variant="ghost" colorPalette="red" onClick={() => (onSave(addresses.filter((x) => x.id !== address.id)), onClose())}>
               <IconTrash size={13} /> Delete

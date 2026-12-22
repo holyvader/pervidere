@@ -1,4 +1,4 @@
-import { Button, HStack, Modal, Text } from "@rae/design-system";
+import { Button, HStack, Modal, Text } from "@pervidere/design-system";
 import { useExplorer } from "../store.ts";
 
 export function ConfirmExpansion() {

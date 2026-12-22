@@ -3,7 +3,7 @@
  * and back, logging each frame with the zoom it was drawn at, plus a CPU profile of the run (Chromium)
  * summarised by self time, and the long frames with the level-of-detail change they fall on.
  * Prereq: a snapshot (e2e/benchSnapshot.ts) and a dev server on it:
- *   RAE_SNAPSHOTS=<out dir> node_modules/.bin/vite --port 5199 --strictPort
+ *   PERVIDERE_SNAPSHOTS=<out dir> node_modules/.bin/vite --port 5199 --strictPort
  * Run: PW_CHROMIUM_PATH=<chromium> bun packages/viewer/e2e/zoomProfile.ts [snapshot file] [steps]
  * ENGINE=webkit: frame times in WebKit (the desktop app's engine), no CPU profile.
  */
@@ -25,7 +25,7 @@ await page.addInitScript(() => {
   let canvas: Element | null = null;
   const tick = (t: number) => {
     if (!vp?.isConnected) vp = document.querySelector(".react-flow__viewport");
-    if (!canvas?.isConnected) canvas = document.querySelector(".rae-canvas");
+    if (!canvas?.isConnected) canvas = document.querySelector(".pv-canvas");
     const z = vp ? +(vp.style.transform.match(/scale\(([^)]+)\)/)?.[1] ?? 1) : 1;
     w.__frames.push([t, z, canvas?.getAttribute("data-lod") ?? ""]);
     requestAnimationFrame(tick);
@@ -33,19 +33,19 @@ await page.addInitScript(() => {
   requestAnimationFrame(tick);
 });
 await page.goto(url);
-await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 60000 });
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 60000 });
 await page.waitForTimeout(3000);
 await page.evaluate(() => {
-  const s = (window as any).__rae.getState();
+  const s = (window as any).__pv.getState();
   s.clear();
   s.addNodes(Object.keys(s.snapshot.nodes), { fit: true });
 });
-await page.waitForFunction(() => (window as any).__rae.getState().placed.length > 0, null, { timeout: 120000 });
+await page.waitForFunction(() => (window as any).__pv.getState().placed.length > 0, null, { timeout: 120000 });
 await page.waitForTimeout(3000);
 const counts = await page.evaluate(() => ({
   zoom: +(+(document.querySelector<HTMLElement>(".react-flow__viewport")!.style.transform.match(/scale\(([^)]+)\)/)?.[1] ?? 1)).toFixed(3),
-  lod: document.querySelector(".rae-canvas")?.getAttribute("data-lod"),
-  placed: (window as any).__rae.getState().placed.length,
+  lod: document.querySelector(".pv-canvas")?.getAttribute("data-lod"),
+  placed: (window as any).__pv.getState().placed.length,
   nodes: document.querySelectorAll(".react-flow__node").length,
   edges: document.querySelectorAll(".react-flow__edge").length,
 }));

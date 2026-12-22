@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { DebugFrame, DebugPaused } from "@rae/schema";
+import type { DebugFrame, DebugPaused } from "@pervidere/schema";
 import { firstOwnFrame, moveBreakpoints, pausedReason, setBreakpoint, shortSite, toggleBreakpoint, useDebugger } from "../src/lib/debugger.ts";
 
 const frame = (name: string, extra: Partial<DebugFrame> = {}): DebugFrame => ({ id: name, name, url: "http://x/" + name, scopes: [], ...extra });

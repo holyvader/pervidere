@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hostPatternError, isHostPattern, matchHost, pluginBranchError, gitBranchName, allowedUrl, webUrl } from "@rae/schema/plugins";
+import { hostPatternError, isHostPattern, matchHost, pluginBranchError, gitBranchName, allowedUrl, webUrl } from "@pervidere/schema/plugins";
 import { fakeNet, fakeNetOn } from "../src/fakeNet.ts";
 import { fakeKeychainOn } from "../src/keychain.ts";
 import { isBranchName } from "../src/git.ts";
@@ -32,11 +32,11 @@ function world() {
 describe("flags (F0.1)", () => {
   test("exactly '1'", () => {
     for (const v of [undefined, "0", "true", "1 ", " 1", "yes"]) {
-      expect(fakeNetOn({ RAE_FAKE_NET: v })).toBe(false);
-      expect(fakeKeychainOn({ RAE_FAKE_KEYCHAIN: v })).toBe(false);
+      expect(fakeNetOn({ PERVIDERE_FAKE_NET: v })).toBe(false);
+      expect(fakeKeychainOn({ PERVIDERE_FAKE_KEYCHAIN: v })).toBe(false);
     }
-    expect(fakeNetOn({ RAE_FAKE_NET: "1" })).toBe(true);
-    expect(fakeKeychainOn({ RAE_FAKE_KEYCHAIN: "1" })).toBe(true);
+    expect(fakeNetOn({ PERVIDERE_FAKE_NET: "1" })).toBe(true);
+    expect(fakeKeychainOn({ PERVIDERE_FAKE_KEYCHAIN: "1" })).toBe(true);
   });
 });
 

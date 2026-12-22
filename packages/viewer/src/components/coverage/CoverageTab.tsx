@@ -1,7 +1,7 @@
-import { EmptyState, ProgressBar, SearchInput, Tooltip } from "@rae/design-system";
-import { IconCode, IconCoverage, IconPlay } from "@rae/design-system/icons";
-import { addTotals, type CoverageCounts, type CoverageSummaryRow, missingOf, missingWords, pct, pctText } from "@rae/schema/coverage";
-import { isTestFile } from "@rae/schema/tests";
+import { EmptyState, ProgressBar, SearchInput, Tooltip } from "@pervidere/design-system";
+import { IconCode, IconCoverage, IconPlay } from "@pervidere/design-system/icons";
+import { addTotals, type CoverageCounts, type CoverageSummaryRow, missingOf, missingWords, pct, pctText } from "@pervidere/schema/coverage";
+import { isTestFile } from "@pervidere/schema/tests";
 import { Fragment, type KeyboardEvent, useMemo, useState } from "react";
 import { fileCoverageOf, shownSummaries, useCoverage, useFileCoverage } from "../../lib/coverage.ts";
 import { filePatch, useChangedFiles } from "../../lib/coverageChanged.ts";
@@ -32,8 +32,8 @@ const cell = (c: CoverageCounts | null) => (c ? pctText(c) : "–");
 
 function Meter({ label, c }: { label: string; c: CoverageCounts | null }) {
   return (
-    <div className="rae-covtab__meter" data-meter={label}>
-      <div className="rae-covtab__meter-row">
+    <div className="pv-covtab__meter" data-meter={label}>
+      <div className="pv-covtab__meter-row">
         <span>{label}</span>
         <span>{c ? `${c.covered} / ${c.total} · ${pctText(c)}%` : "not reported"}</span>
       </div>
@@ -45,16 +45,16 @@ function Meter({ label, c }: { label: string; c: CoverageCounts | null }) {
 function Expanded({ row }: { row: CoverageSummaryRow }) {
   const fc = useFileCoverage(row.file);
   return (
-    <tr className="rae-covtab__expand">
+    <tr className="pv-covtab__expand">
       <td colSpan={7}>
         {fc ? (
-          <div className="rae-covtab__expand-grid">
+          <div className="pv-covtab__expand-grid">
             <MissingList file={row.file} fc={fc} go={(line) => openInCode(row.file, line)} inline />
           </div>
         ) : (
-          <span className="rae-covmiss__empty">{fc === null ? "Not in this run." : "Reading…"}</span>
+          <span className="pv-covmiss__empty">{fc === null ? "Not in this run." : "Reading…"}</span>
         )}
-        <button type="button" className="rae-covbar__btn" data-outline="" onClick={() => openWithLens(row.file)}>
+        <button type="button" className="pv-covbar__btn" data-outline="" onClick={() => openWithLens(row.file)}>
           <IconCode size={12} /> Open with the lens
         </button>
       </td>
@@ -108,15 +108,15 @@ export function CoverageTab() {
       .sort((a, b) => baseName(a).localeCompare(baseName(b)) || a.localeCompare(b));
   }, [snapshot, rows, list]);
   const runButton = (
-    <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-tab-run" disabled={running || !canCover} onClick={() => void runAll("coverage")}>
+    <button type="button" className="pv-covbar__btn" data-outline="" data-act="cov-tab-run" disabled={running || !canCover} onClick={() => void runAll("coverage")}>
       <IconPlay size={12} /> Run all with coverage
     </button>
   );
   if (!total)
     return (
-      <div className="rae-covtab" data-testid="coverage-tab" onContextMenu={(e) => openMenu(e, coverageAreaMenu)}>
+      <div className="pv-covtab" data-testid="coverage-tab" onContextMenu={(e) => openMenu(e, coverageAreaMenu)}>
         {callout && <ProviderCallout c={callout} />}
-        <div className="rae-covtab__empty" data-menu="" tabIndex={-1}>
+        <div className="pv-covtab__empty" data-menu="" tabIndex={-1}>
           <EmptyState icon={<IconCoverage />} title="No coverage yet" description="Run the tests with coverage: statements, branches, functions and lines per file, and the lens in every view.">
             {runButton}
           </EmptyState>
@@ -136,24 +136,24 @@ export function CoverageTab() {
     e.preventDefault();
   };
   return (
-    <div className="rae-covtab" data-testid="coverage-tab" onContextMenu={(e) => openMenu(e, coverageAreaMenu)}>
+    <div className="pv-covtab" data-testid="coverage-tab" onContextMenu={(e) => openMenu(e, coverageAreaMenu)}>
       {callout && <ProviderCallout c={callout} />}
-      <div className="rae-covtab__head">
+      <div className="pv-covtab__head">
         <RunPicker variant="tab" />
         {/* F18: compare the shown run with another (a dropdown: Compare with ▸'s entries) */}
-        <button type="button" className="rae-covbar__btn" data-outline="" data-act="cov-tab-compare" aria-haspopup="menu" title="Compare this run with another: gained ▲ and lost ▼" onClick={(e) => openMenuBelow(e.currentTarget, compareWithEntries(), "Compare with")}>
+        <button type="button" className="pv-covbar__btn" data-outline="" data-act="cov-tab-compare" aria-haspopup="menu" title="Compare this run with another: gained ▲ and lost ▼" onClick={(e) => openMenuBelow(e.currentTarget, compareWithEntries(), "Compare with")}>
           Compare ▾
         </button>
         <SearchInput size="xs" placeholder="Filter by path" value={filter} onValueChange={setFilter} aria-label="Filter files by path" />
         {toggleChangedOnly && (
-          <label className="rae-covtab__changed" data-act="cov-changed-only" data-menu="" onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort, { on: changedOnly, toggle: toggleChangedOnly }))}>
+          <label className="pv-covtab__changed" data-act="cov-changed-only" data-menu="" onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort, { on: changedOnly, toggle: toggleChangedOnly }))}>
             <input type="checkbox" checked={changedOnly} onChange={toggleChangedOnly} /> Changed files only
           </label>
         )}
-        <span className="rae-tests__spacer" />
+        <span className="pv-tests__spacer" />
         {runButton}
       </div>
-      <div className="rae-covtab__meters" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => metersMenu(list[0]!))}>
+      <div className="pv-covtab__meters" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => metersMenu(list[0]!))}>
         <Meter label="Statements" c={total.statements} />
         <Meter label="Branches" c={total.branches} />
         <Meter label="Functions" c={total.functions} />
@@ -174,9 +174,9 @@ export function CoverageTab() {
             {/* a button per header: Tab reaches it, Enter / Space sorts, ⇧F10 opens Sort by (m1) */}
             {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
               <th key={k} aria-sort={sort.key === k ? (sort.desc ? "descending" : "ascending") : "none"}>
-                <button type="button" className="rae-covtab__sort" data-menu="" data-sort={k} onClick={() => sortBy(k)}>
+                <button type="button" className="pv-covtab__sort" data-menu="" data-sort={k} onClick={() => sortBy(k)}>
                   {SORT_LABEL[k]}
-                  <span aria-hidden className="rae-covtab__sortmark">{sort.key === k ? (sort.desc ? " ▼" : " ▲") : ""}</span>
+                  <span aria-hidden className="pv-covtab__sortmark">{sort.key === k ? (sort.desc ? " ▼" : " ▲") : ""}</span>
                 </button>
               </th>
             ))}
@@ -202,13 +202,13 @@ export function CoverageTab() {
                   onContextMenu={(e) => openMenu(e, () => coverageRowMenu(r, missingLinesOf(r), () => openWithLens(r.file)), r.file.split("/").pop())}
                 >
                   <td title={r.file}>
-                    <span className="rae-covtab__file">
-                      <button type="button" className="rae-tests__twisty" aria-label={expanded ? "Hide what's missing" : "Show what's missing"} onClick={(e) => (e.stopPropagation(), setOpen(expanded ? (Object.fromEntries(Object.entries(open).filter(([k]) => k !== r.file)) as Record<string, true>) : { ...open, [r.file]: true }))} style={{ all: "unset", cursor: "pointer", width: 12 }}>
+                    <span className="pv-covtab__file">
+                      <button type="button" className="pv-tests__twisty" aria-label={expanded ? "Hide what's missing" : "Show what's missing"} onClick={(e) => (e.stopPropagation(), setOpen(expanded ? (Object.fromEntries(Object.entries(open).filter(([k]) => k !== r.file)) as Record<string, true>) : { ...open, [r.file]: true }))} style={{ all: "unset", cursor: "pointer", width: 12 }}>
                         {expanded ? "▾" : "▸"}
                       </button>
                       <CovGlyph state={st} />
                       {r.file}
-                      {r.stale ? <span className="rae-covdetails__dim"> · from before your edits</span> : null}
+                      {r.stale ? <span className="pv-covdetails__dim"> · from before your edits</span> : null}
                     </span>
                   </td>
                   <td className="num">{cell(r.statements)}</td>
@@ -240,19 +240,19 @@ const TIP_MAX = 60;
 function NotMeasured({ paths }: { paths: string[] }) {
   const { top, rest } = topAndRest(paths, 5);
   const tip = rest.length ? (
-    <span className="rae-covtab__tiplist">
+    <span className="pv-covtab__tiplist">
       {rest.slice(0, TIP_MAX).map((p) => (
         <span key={p}>{baseName(p)}</span>
       ))}
-      {rest.length > TIP_MAX && <span className="rae-covtab__tipmore">…and {rest.length - TIP_MAX} more (right-click: Copy list)</span>}
+      {rest.length > TIP_MAX && <span className="pv-covtab__tipmore">…and {rest.length - TIP_MAX} more (right-click: Copy list)</span>}
     </span>
   ) : null;
   return (
-    <div className="rae-covtab__foot" data-act="cov-notmeasured" data-menu="" tabIndex={-1} title={rest.length ? undefined : paths.join("\n")} onContextMenu={(e) => openMenu(e, () => notMeasuredMenu(paths), `Not measured · ${paths.length}`)}>
+    <div className="pv-covtab__foot" data-act="cov-notmeasured" data-menu="" tabIndex={-1} title={rest.length ? undefined : paths.join("\n")} onContextMenu={(e) => openMenu(e, () => notMeasuredMenu(paths), `Not measured · ${paths.length}`)}>
       Not measured in this run ({paths.length}, no test loaded them): {top.map(baseName).join(", ")}
       {rest.length > 0 && (
         <Tooltip content={tip} placement="top">
-          <span className="rae-covtab__more" tabIndex={0}>
+          <span className="pv-covtab__more" tabIndex={0}>
             {" "}+{rest.length} more
           </span>
         </Tooltip>

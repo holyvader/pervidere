@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AgentMode } from "@rae/schema";
+import type { AgentMode } from "@pervidere/schema";
 import { MODEL_CHOICES, MODES, threadHooks, useAgent } from "./agent.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 

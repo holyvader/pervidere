@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { PackageLabel, WorktreeInfo, WorktreeList, WorktreeRepo } from "@rae/schema";
-import { pluginBranchError } from "@rae/schema/plugins";
+import type { PackageLabel, WorktreeInfo, WorktreeList, WorktreeRepo } from "@pervidere/schema";
+import { pluginBranchError } from "@pervidere/schema/plugins";
 import { git, gitPath, GIT_MISSING, repoOf, resolveRef } from "./git.ts";
 import { branchIssueOf, err, isAnswer, operationIn, readBranchIssues, repoFor, type Answer } from "./gitBranch.ts";
 import { withRepoLock } from "./repoLock.ts";
@@ -27,8 +27,8 @@ import { findThread, hash20, isInside, NOHOOKS, real, relInside, resolveLaneTree
 export const MAX_LIST_PATHS = 64;
 export const MAX_TREES = 40;
 
-/** Where the app's worktrees go: RAE_WORKTREES_DIR, else the servers' choice, else beside the threads' folder. */
-export const worktreesRootOf = (ctx: ThreadsCtx & { worktreesRoot?: string }, env = process.env) => env.RAE_WORKTREES_DIR || ctx.worktreesRoot || join(resolve(ctx.threadsRoot, ".."), "worktrees");
+/** Where the app's worktrees go: PERVIDERE_WORKTREES_DIR, else the servers' choice, else beside the threads' folder. */
+export const worktreesRootOf = (ctx: ThreadsCtx & { worktreesRoot?: string }, env = process.env) => env.PERVIDERE_WORKTREES_DIR || ctx.worktreesRoot || join(resolve(ctx.threadsRoot, ".."), "worktrees");
 
 const isDir = (p: string) => {
   try {

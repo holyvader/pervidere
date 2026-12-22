@@ -1,4 +1,4 @@
-import { Button, Checkbox, FormField, HStack, Input, Modal, Text, VStack } from "@rae/design-system";
+import { Button, Checkbox, FormField, HStack, Input, Modal, Text, VStack } from "@pervidere/design-system";
 import { useEffect, useRef, useState } from "react";
 import { checkRefusal, clientRefusal, closeGitWrite, confirmNewBranch, loadSwitchCheck, nameProblem, useGitWrite } from "../../lib/gitWrite.ts";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
@@ -37,7 +37,7 @@ export function NewBranchDialog({ sha, label }: { sha: string; label: string }) 
       title="New branch"
       description={
         <span>
-          From <span className="rae-gitlog__mono">{space > 0 ? label.slice(0, space) : label}</span>
+          From <span className="pv-gitlog__mono">{space > 0 ? label.slice(0, space) : label}</span>
           {space > 0 ? label.slice(space) : ""}
         </span>
       }

@@ -8,17 +8,17 @@ import { fakeHostOn } from "../src/fakeHost.ts";
 import { makeGitFixture } from "./gitFixture.ts";
 
 /* The fake gh / glab (spec F0.4–F0.6, F0.9; A15). */
-const tmp = mkdtempSync(join(tmpdir(), "rae-fakehost-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-fakehost-"));
 const fx = makeGitFixture(join(tmp, "fx"), { bulk: false });
 const gl = makeGitFixture(join(tmp, "gl"), { provider: "gitlab", bulk: false });
 const none = makeGitFixture(join(tmp, "none"), { provider: "none", bulk: false });
 const logFile = join(tmp, "calls.log");
-const saved = { on: process.env.RAE_FAKE_HOST, file: process.env.RAE_FAKE_HOST_FILE };
+const saved = { on: process.env.PERVIDERE_FAKE_HOST, file: process.env.PERVIDERE_FAKE_HOST_FILE };
 afterAll(() => {
-  process.env.RAE_FAKE_HOST = saved.on;
-  process.env.RAE_FAKE_HOST_FILE = saved.file;
-  if (saved.on === undefined) delete process.env.RAE_FAKE_HOST;
-  if (saved.file === undefined) delete process.env.RAE_FAKE_HOST_FILE;
+  process.env.PERVIDERE_FAKE_HOST = saved.on;
+  process.env.PERVIDERE_FAKE_HOST_FILE = saved.file;
+  if (saved.on === undefined) delete process.env.PERVIDERE_FAKE_HOST;
+  if (saved.file === undefined) delete process.env.PERVIDERE_FAKE_HOST_FILE;
   refreshTools();
   rmSync(tmp, { recursive: true, force: true });
 });
@@ -27,8 +27,8 @@ afterEach(() => refreshTools());
 function world(file: string, patch: Record<string, unknown>) {
   const w = JSON.parse(readFileSync(file, "utf8"));
   writeFileSync(file, JSON.stringify({ ...w, ...patch }));
-  process.env.RAE_FAKE_HOST = "1";
-  process.env.RAE_FAKE_HOST_FILE = file;
+  process.env.PERVIDERE_FAKE_HOST = "1";
+  process.env.PERVIDERE_FAKE_HOST_FILE = file;
   refreshTools();
 }
 const calls = () => readFileSync(logFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as string[]);
@@ -81,20 +81,20 @@ describe("the fake host CLIs", () => {
   });
   test("F0.6 only exactly \"1\" turns it on", () => {
     for (const v of ["true", "0", " 1 ", "", undefined]) {
-      if (v === undefined) delete process.env.RAE_FAKE_HOST;
-      else process.env.RAE_FAKE_HOST = v;
+      if (v === undefined) delete process.env.PERVIDERE_FAKE_HOST;
+      else process.env.PERVIDERE_FAKE_HOST = v;
       expect(fakeHostOn()).toBe(false);
       refreshTools();
       expect(toolPath("gh") ?? "").not.toStartWith("(fake)");
     }
-    process.env.RAE_FAKE_HOST = "1";
+    process.env.PERVIDERE_FAKE_HOST = "1";
     expect(fakeHostOn()).toBe(true);
   });
-  test("A15 RAE_FAKE_HOST_FILE missing or unreadable: every tool missing, no throw", async () => {
-    process.env.RAE_FAKE_HOST = "1";
+  test("A15 PERVIDERE_FAKE_HOST_FILE missing or unreadable: every tool missing, no throw", async () => {
+    process.env.PERVIDERE_FAKE_HOST = "1";
     for (const f of [undefined, join(tmp, "nope.json")]) {
-      if (f) process.env.RAE_FAKE_HOST_FILE = f;
-      else delete process.env.RAE_FAKE_HOST_FILE;
+      if (f) process.env.PERVIDERE_FAKE_HOST_FILE = f;
+      else delete process.env.PERVIDERE_FAKE_HOST_FILE;
       refreshTools();
       expect([toolPath("gh"), toolPath("glab")]).toEqual([null, null]);
       const t = await gitTools(fx.root);

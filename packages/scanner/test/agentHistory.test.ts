@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { historyFile, parseHistory, readHistory, writeHistory } from "../src/agentHistory.ts";
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "rae-history-")));
+const root = realpathSync(mkdtempSync(join(tmpdir(), "pv-history-")));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const conv = (id: string, text = "hi") => ({ id, startedAt: "2026-11-29T10:00:00.000Z", title: text, items: [{ kind: "user", text }] });
 

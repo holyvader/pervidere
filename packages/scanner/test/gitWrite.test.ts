@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { branchNameProblem } from "@rae/schema/plugins";
+import { branchNameProblem } from "@pervidere/schema/plugins";
 import { readOnlyRefusal } from "../src/git.ts";
 import { gitBranchAt, gitSwitch, gitSwitchCheck, gitWriteRequest, switchDiff, type GitWriteCtx } from "../src/gitWrite.ts";
 import { withRepoLock } from "../src/repoLock.ts";
@@ -12,7 +12,7 @@ import { CLEAN_ENV, makeGitFixture } from "./gitFixture.ts";
 
 /* The Git panel's safe writes (spec F11, review A21–A23): new branch at a commit, switch branch. */
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-gitwrite-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-gitwrite-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const fx = makeGitFixture(join(tmp, "fx"), { bulk: false });
 const S = fx.shas;

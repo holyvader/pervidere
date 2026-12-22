@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, chakra, Flex, Link, Text, textPx } from "@rae/design-system";
-import { IconClear, IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@rae/design-system/icons";
+import { ActionIconButton, Box, chakra, Flex, Link, Text, textPx } from "@pervidere/design-system";
+import { IconClear, IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@pervidere/design-system/icons";
 import { useEffect, useRef, useState } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type OutputView, OutputToolbar, StructuredLog } from "../output/StructuredLog.tsx";
@@ -72,7 +72,7 @@ export function ScriptsConsole() {
       ref={sheet}
       tabIndex={-1}
       aria-label="Scripts"
-      className="rae-scripts"
+      className="pv-scripts"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
@@ -84,7 +84,7 @@ export function ScriptsConsole() {
         }
       }}
     >
-      <nav className="rae-scripts__list" aria-label="package.json scripts">
+      <nav className="pv-scripts__list" aria-label="package.json scripts">
         <Flex align="center" justify="space-between" px="3" pt="1" pb="2">
           <Text textStyle="panelLabel" color="fg.subtle">
             Scripts
@@ -107,7 +107,7 @@ export function ScriptsConsole() {
           return (
             <div
               key={name}
-              className="rae-scripts__row"
+              className="pv-scripts__row"
               data-on={on || undefined}
               data-install={install || undefined}
               onContextMenu={(e) =>
@@ -116,15 +116,15 @@ export function ScriptsConsole() {
             >
               <button
                 type="button"
-                className="rae-scripts__pick"
+                className="pv-scripts__pick"
                 aria-current={on || undefined}
                 title={install ? `Install the dependencies: ${info!.scripts[name]}` : info!.scripts[name]}
                 onClick={() => show(name)}
               >
                 <RunMark run={r} />
-                <span className="rae-scripts__name">{scriptLabel(name)}</span>
-                {install && <span className="rae-scripts__port">deps</span>}
-                {r?.summary.status === "running" && r.summary.url && <span className="rae-scripts__port">{portOf(r.summary.url)}</span>}
+                <span className="pv-scripts__name">{scriptLabel(name)}</span>
+                {install && <span className="pv-scripts__port">deps</span>}
+                {r?.summary.status === "running" && r.summary.url && <span className="pv-scripts__port">{portOf(r.summary.url)}</span>}
               </button>
               {r?.summary.status === "running" ? (
                 <ActionIconButton size="2xs" label={`Stop ${scriptLabel(name)}`} icon={<IconStop />} onClick={() => void stop(name)} />

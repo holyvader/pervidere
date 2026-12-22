@@ -1,4 +1,4 @@
-import type { JsxNode } from "@rae/schema";
+import type { JsxNode } from "@pervidere/schema";
 
 /** Elements in a render tree (each element and everything under it). */
 export function countElements(nodes: readonly JsxNode[]): number {

@@ -1,4 +1,4 @@
-import { Box, chakra, Flex, Popover, Text, textPx } from "@rae/design-system";
+import { Box, chakra, Flex, Popover, Text, textPx } from "@pervidere/design-system";
 import { useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { headlineLimit, limitGroups, limitsText, limitTone as toneOf, resetText, usedPercent, usedText } from "../../lib/planLimits.ts";

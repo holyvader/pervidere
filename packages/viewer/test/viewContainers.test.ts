@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, moveView, normalizeLayout, putInHalf, ratioAt, resetLocations, rightShown, splitPair, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
 import { isSplit, isViewShown, moveViewTo, panelTabOf, resetAllLocations, revealView, rightContent, setSplit, useViewLayout, whereIs } from "../src/lib/viewContainers.ts";
 import { moveToEntries, railMenu, sashMenu, type ViewMenuActions, viewTabMenu } from "../src/components/containers/viewMenus.tsx";

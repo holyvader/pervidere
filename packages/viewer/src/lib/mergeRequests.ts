@@ -1,4 +1,4 @@
-import type { GitRefs, HostCiState, HostRequestDetail, HostRequestRow, HostRequestRows } from "@rae/schema";
+import type { GitRefs, HostCiState, HostRequestDetail, HostRequestRow, HostRequestRows } from "@pervidere/schema";
 import { create } from "zustand";
 import { readSetting, writeSetting } from "./settings.ts";
 
@@ -163,4 +163,4 @@ export function setMrFilter(filter: MrFilter) {
 export const rowOf = (n: number | undefined): HostRequestRow | undefined => (n === undefined ? undefined : get().list?.requests.find((r) => r.number === n));
 
 /** Tests and the e2e. */
-if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as { __raeMrs?: typeof useMergeRequests }).__raeMrs = useMergeRequests;
+if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as { __pvMrs?: typeof useMergeRequests }).__pvMrs = useMergeRequests;

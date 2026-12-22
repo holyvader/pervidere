@@ -1,4 +1,4 @@
-import type { ImportType, ParamDef, PropDef, TypeParam, Navigation } from "@rae/schema";
+import type { ImportType, ParamDef, PropDef, TypeParam, Navigation } from "@pervidere/schema";
 import { parseSync } from "oxc-parser";
 import { COMPONENT_MODEL, type DeclCandidate, EXTRACT_HOOKS, type ExtractTools } from "../frameworks/extract.ts";
 import type {

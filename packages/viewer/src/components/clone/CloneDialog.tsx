@@ -1,6 +1,6 @@
-import { Box, Button, Flex, HStack, Input, Modal, ProgressBar, SearchInput, SegmentedControl, Select, Spinner, Stack, Text, textPx } from "@rae/design-system";
-import { IconChevronRight, IconDownload, IconFolder, IconLock, IconParentDir, IconServer } from "@rae/design-system/icons";
-import type { CloneRepo } from "@rae/schema";
+import { Box, Button, Flex, HStack, Input, Modal, ProgressBar, SearchInput, SegmentedControl, Select, Spinner, Stack, Text, textPx } from "@pervidere/design-system";
+import { IconChevronRight, IconDownload, IconFolder, IconLock, IconParentDir, IconServer } from "@pervidere/design-system/icons";
+import type { CloneRepo } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type FsListing, listDir } from "../../lib/api.ts";
 import { cancelClone, closeCloneDialog, cloneSource, cloneUrlOf, loadCloneRepos, repoKey, selectRepo, setPastedUrl, startCloneNow, updatedLabel, useClone, visibleRepos } from "../../lib/cloneRepo.ts";
@@ -173,7 +173,7 @@ function CloneDialogBody() {
         </Stack>
       }
     >
-      <Stack gap="3" className="rae-clone" onContextMenu={(e) => !(e.target as HTMLElement).closest("[data-menu], input") && areaMenu(e)}>
+      <Stack gap="3" className="pv-clone" onContextMenu={(e) => !(e.target as HTMLElement).closest("[data-menu], input") && areaMenu(e)}>
         <SegmentedControl
           value={source}
           label="Clone from"
@@ -188,9 +188,9 @@ function CloneDialogBody() {
         />
         {source === "list" ? (
           <>
-            <div className="rae-clone__hosts" role="radiogroup" aria-label="Host">
-              <button type="button" role="radio" aria-checked={host === "all"} className="rae-clone__host" data-menu="" onClick={() => useClone.setState({ host: "all" })} onContextMenu={(e) => openMenu(e, () => hostMenuEntries(undefined, host, hostActions()), "All hosts")}>
-                All <span className="rae-clone__count">{total}</span>
+            <div className="pv-clone__hosts" role="radiogroup" aria-label="Host">
+              <button type="button" role="radio" aria-checked={host === "all"} className="pv-clone__host" data-menu="" onClick={() => useClone.setState({ host: "all" })} onContextMenu={(e) => openMenu(e, () => hostMenuEntries(undefined, host, hostActions()), "All hosts")}>
+                All <span className="pv-clone__count">{total}</span>
               </button>
               {hosts.map((h) => (
                 <button
@@ -198,7 +198,7 @@ function CloneDialogBody() {
                   type="button"
                   role="radio"
                   aria-checked={host === h.host}
-                  className="rae-clone__host"
+                  className="pv-clone__host"
                   data-state={h.state}
                   data-host={h.host}
                   data-menu=""
@@ -208,25 +208,25 @@ function CloneDialogBody() {
                 >
                   {h.state === "ok" ? <IconServer size={12} /> : <IconLock size={12} />}
                   {h.host}
-                  {h.state === "ok" ? <span className="rae-clone__count">{h.count ?? 0}</span> : <span className="rae-clone__count">{h.state === "signed-out" ? "signed out" : "error"}</span>}
+                  {h.state === "ok" ? <span className="pv-clone__count">{h.count ?? 0}</span> : <span className="pv-clone__count">{h.state === "signed-out" ? "signed out" : "error"}</span>}
                 </button>
               ))}
               {loading && <Spinner size="xs" color="fg.subtle" />}
             </div>
             {notes.length > 0 && (
-              <div className="rae-clone__notes">
+              <div className="pv-clone__notes">
                 {notes.map((n) => (
-                  <div key={n.key} className="rae-clone__note" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, () => hostMenuEntries(hosts.find((h) => h.host === n.key), host, hostActions(n.key)), n.key)}>
-                    {n.text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i} className="rae-clone__cmd">{part}</code> : part))}
+                  <div key={n.key} className="pv-clone__note" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, () => hostMenuEntries(hosts.find((h) => h.host === n.key), host, hostActions(n.key)), n.key)}>
+                    {n.text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i} className="pv-clone__cmd">{part}</code> : part))}
                   </div>
                 ))}
               </div>
             )}
             <SearchInput ref={searchRef} size="sm" value={query} onValueChange={(v) => useClone.setState({ query: v })} placeholder="Search by name, path or description" aria-label="Search repositories" onKeyDown={onListKeys} data-clone-search="" />
-            <div className="rae-clone__list" ref={listRef} role="listbox" aria-label="Repositories" onKeyDown={onListKeys}>
-              {error && <div className="rae-clone__empty">Couldn&apos;t list repositories: {error}</div>}
-              {!error && listing && !repos.length && <div className="rae-clone__empty">{total ? "Nothing matches." : "No repositories: sign in with gh or glab, or paste a URL."}</div>}
-              {!listing && loading && <div className="rae-clone__empty">Asking your hosts…</div>}
+            <div className="pv-clone__list" ref={listRef} role="listbox" aria-label="Repositories" onKeyDown={onListKeys}>
+              {error && <div className="pv-clone__empty">Couldn&apos;t list repositories: {error}</div>}
+              {!error && listing && !repos.length && <div className="pv-clone__empty">{total ? "Nothing matches." : "No repositories: sign in with gh or glab, or paste a URL."}</div>}
+              {!listing && loading && <div className="pv-clone__empty">Asking your hosts…</div>}
               {repos.map((r) => {
                 const key = repoKey(r);
                 const on = key === selected;
@@ -236,24 +236,24 @@ function CloneDialogBody() {
                     role="option"
                     aria-selected={on}
                     tabIndex={on || (!selected && r === repos[0]) ? 0 : -1}
-                    className="rae-clone__row"
+                    className="pv-clone__row"
                     data-repo={key}
                     data-menu=""
                     onClick={() => selectRepo(r)}
                     onDoubleClick={() => (selectRepo(r), void startCloneNow())}
                     onContextMenu={(e) => rowMenu(e, r)}
                   >
-                    <div className="rae-clone__l1">
-                      <span className="rae-clone__name">{r.name}</span>
-                      <span className="rae-clone__path">{r.fullPath}</span>
-                      {r.visibility !== "public" && <span className="rae-clone__badge">{r.visibility === "private" ? "Private" : "Internal"}</span>}
-                      {r.archived && <span className="rae-clone__badge">Archived</span>}
-                      {r.fork && <span className="rae-clone__badge">Fork</span>}
-                      <span className="rae-clone__when">{updatedLabel(r.updatedAt)}</span>
+                    <div className="pv-clone__l1">
+                      <span className="pv-clone__name">{r.name}</span>
+                      <span className="pv-clone__path">{r.fullPath}</span>
+                      {r.visibility !== "public" && <span className="pv-clone__badge">{r.visibility === "private" ? "Private" : "Internal"}</span>}
+                      {r.archived && <span className="pv-clone__badge">Archived</span>}
+                      {r.fork && <span className="pv-clone__badge">Fork</span>}
+                      <span className="pv-clone__when">{updatedLabel(r.updatedAt)}</span>
                     </div>
-                    <div className="rae-clone__l2">
-                      {host === "all" && <span className="rae-clone__on">{r.host}</span>}
-                      {r.description && <span className="rae-clone__desc">{r.description}</span>}
+                    <div className="pv-clone__l2">
+                      {host === "all" && <span className="pv-clone__on">{r.host}</span>}
+                      {r.description && <span className="pv-clone__desc">{r.description}</span>}
                     </div>
                   </div>
                 );
@@ -337,7 +337,7 @@ function FolderChooser({ start, onPick, onClose }: { start: string; onPick: (dir
       tilde(dir),
     );
   return (
-    <div className="rae-clone__chooser" data-clone-chooser="">
+    <div className="pv-clone__chooser" data-clone-chooser="">
       <Flex align="center" gap="2" px="2" py="1.5" borderBottomWidth="1px" borderColor="border" bg="bg.subtle">
         <Text flex="1" minW="0" truncate fontFamily="mono" fontSize={textPx(12)} title={listing?.path}>
           {listing ? tilde(listing.path) : "…"}
@@ -349,17 +349,17 @@ function FolderChooser({ start, onPick, onClose }: { start: string; onPick: (dir
           Close
         </Button>
       </Flex>
-      <div className="rae-clone__dirs">
-        {err && <div className="rae-clone__empty">{err}</div>}
+      <div className="pv-clone__dirs">
+        {err && <div className="pv-clone__empty">{err}</div>}
         {listing?.parent && (
-          <button type="button" className="rae-clone__dir" data-menu="" onClick={() => void go(listing.parent!)} onContextMenu={(e) => folderMenu(e, listing.parent!)}>
+          <button type="button" className="pv-clone__dir" data-menu="" onClick={() => void go(listing.parent!)} onContextMenu={(e) => folderMenu(e, listing.parent!)}>
             <IconParentDir size={13} /> ..
           </button>
         )}
         {listing?.entries
           .filter((x) => x.kind === "dir")
           .map((x) => (
-            <button key={x.path} type="button" className="rae-clone__dir" data-menu="" onClick={() => void go(x.path)} onContextMenu={(e) => folderMenu(e, x.path)}>
+            <button key={x.path} type="button" className="pv-clone__dir" data-menu="" onClick={() => void go(x.path)} onContextMenu={(e) => folderMenu(e, x.path)}>
               <IconFolder size={13} /> {x.name}
               <IconChevronRight size={12} />
             </button>

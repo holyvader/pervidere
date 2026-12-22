@@ -2,10 +2,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { INSTALL_SCRIPT } from "@rae/schema";
+import { INSTALL_SCRIPT } from "@pervidere/schema";
 import { dismissRun, followRun, LOCAL_URL, listRuns, listScripts, onInspector, runScript, stopRun, type RunEvent, type RunSummary } from "../src/scripts.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "rae-scripts-"));
+const dir = mkdtempSync(join(tmpdir(), "pv-scripts-"));
 writeFileSync(
   join(dir, "package.json"),
   JSON.stringify({
@@ -46,7 +46,7 @@ describe("package.json scripts", () => {
   });
 
   test("gives package.json's name and version when they are non-empty strings (the Projects panel)", () => {
-    const other = mkdtempSync(join(tmpdir(), "rae-pkg-"));
+    const other = mkdtempSync(join(tmpdir(), "pv-pkg-"));
     try {
       writeFileSync(join(other, "package.json"), JSON.stringify({ name: " my-app ", version: "1.2.0" }));
       expect(listScripts(other)).toMatchObject({ name: "my-app", version: "1.2.0" });
@@ -73,7 +73,7 @@ describe("package.json scripts", () => {
 
   test("Debug: the inspector on in NODE_OPTIONS, each address it prints handed to the debugger, Node's notes left out", async () => {
     const seen: string[] = [];
-    const before = (globalThis as { __raeInspectorHooks?: unknown }).__raeInspectorHooks;
+    const before = (globalThis as { __pvInspectorHooks?: unknown }).__pvInspectorHooks;
     onInspector(
       (url, at) => seen.push(`+${url} ${at}`),
       (url) => seen.push(`-${url}`),
@@ -97,7 +97,7 @@ describe("package.json scripts", () => {
       expect(p.out).not.toContain("--inspect");
       expect(p.run.debug).toBeUndefined();
     } finally {
-      (globalThis as { __raeInspectorHooks?: unknown }).__raeInspectorHooks = before;
+      (globalThis as { __pvInspectorHooks?: unknown }).__pvInspectorHooks = before;
     }
   }, 20000);
 

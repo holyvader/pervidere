@@ -1,5 +1,5 @@
 /**
- * Snapshot format produced by @rae/scanner and consumed by @rae/viewer.
+ * Snapshot format produced by @pervidere/scanner and consumed by @pervidere/viewer.
  * The app is stored as a normalized graph (id-keyed nodes + edges); trees are derived on demand.
  */
 export const SCHEMA_VERSION = 4;
@@ -826,7 +826,7 @@ export interface AgentStatus {
   running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string; /** A writer lane's fork. */ fork?: string }[];
   /** The most turns that may run at once. */
   limit?: number;
-  /** The fake agent answers (RAE_FAKE_AGENT=1, for tests): no Claude Code is started. */
+  /** The fake agent answers (PERVIDERE_FAKE_AGENT=1, for tests): no Claude Code is started. */
   fake?: boolean;
 }
 
@@ -1021,7 +1021,7 @@ export interface GitTools {
   gh: GitToolStatus;
   glab: GitToolStatus;
   auto: Exclude<RequestSource, "auto">;
-  /** The fake CLIs answer (RAE_FAKE_HOST=1): the UI shows "Test data". */
+  /** The fake CLIs answer (PERVIDERE_FAKE_HOST=1): the UI shows "Test data". */
   fake?: true;
 }
 
@@ -1062,7 +1062,7 @@ export interface HostRequestRows {
   error?: string;
   /** No CLI can be asked (missing, not logged in, no remote, provider None): why, and what to run. */
   unavailable?: string;
-  /** The fake CLIs answered (RAE_FAKE_HOST=1). */
+  /** The fake CLIs answered (PERVIDERE_FAKE_HOST=1). */
   fake?: true;
 }
 
@@ -1456,31 +1456,31 @@ export interface PreviewMark {
 }
 
 export type PreviewFromPage =
-  | { rae: "preview"; type: "ready"; href: string }
+  | { pv: "preview"; type: "ready"; href: string }
   /**
    * `react`: React's build in the page (`prod` has no names or call sites to match), `none` when no React reported in.
    * `lang`: the page's `<html lang>` (a locale a proxy filled in may show only there).
    */
-  | { rae: "preview"; type: "tree"; href: string; items: PreviewItem[]; react: "dev" | "prod" | "none"; lang?: string }
-  | { rae: "preview"; type: "pick"; id: number }
+  | { pv: "preview"; type: "tree"; href: string; items: PreviewItem[]; react: "dev" | "prod" | "none"; lang?: string }
+  | { pv: "preview"; type: "pick"; id: number }
   /** A right-click on a component: the viewer's menu for it, at that point in the frame. */
-  | { rae: "preview"; type: "menu"; id: number; x: number; y: number }
+  | { pv: "preview"; type: "menu"; id: number; x: number; y: number }
   /** The component under the pointer while picking, its box in the frame (none: left): the viewer's tooltip. */
-  | { rae: "preview"; type: "hover"; id?: number; rect?: { left: number; top: number; width: number; bottom: number } }
+  | { pv: "preview"; type: "hover"; id?: number; rect?: { left: number; top: number; width: number; bottom: number } }
   /**
    * A screenshot step done (`PreviewShotStep`). `begin`: the region to capture in page coordinates
    * (none: nothing of it on the page), the page's scroll and its viewport (CSS px). `scroll`: where the
    * page really is now (it can't scroll past its end). `end`: put back.
    */
-  | { rae: "preview"; type: "shot"; req: number; region?: PreviewBox; scroll: { x: number; y: number }; view: { w: number; h: number } }
+  | { pv: "preview"; type: "shot"; req: number; region?: PreviewBox; scroll: { x: number; y: number }; view: { w: number; h: number } }
   /** Debug on: the live values of the watched instances, after each commit that rendered them (and once when watched). */
-  | { rae: "preview"; type: "values"; items: LiveInstance[] }
+  | { pv: "preview"; type: "values"; items: LiveInstance[] }
   /** Debug on: how many times each instance on screen has rendered since it mounted (only the ones that changed). */
-  | { rae: "preview"; type: "renders"; counts: [id: number, renders: number][] }
+  | { pv: "preview"; type: "renders"; counts: [id: number, renders: number][] }
   /** The answer to an `expand` (`value` none: the instance or the path is gone). */
-  | { rae: "preview"; type: "expanded"; req: number; value?: LiveValue }
+  | { pv: "preview"; type: "expanded"; req: number; value?: LiveValue }
   /** The answer to a `setProps` / `setState`: `error` when React refused (production build, gone, not editable). */
-  | { rae: "preview"; type: "applied"; req: number; error?: string };
+  | { pv: "preview"; type: "applied"; req: number; error?: string };
 
 /*
  * Debug values (the live preview with Debug on). The page turns a value into this tree with caps
@@ -1601,7 +1601,7 @@ export interface DebugServer {
 }
 
 export interface DebugStatus {
-  /** A browser to debug through: the desktop app, or RAE_CDP. Else why not. */
+  /** A browser to debug through: the desktop app, or PERVIDERE_CDP. Else why not. */
   available: boolean;
   why?: string;
   /** Attached to the preview's page. */
@@ -1684,28 +1684,28 @@ export type PreviewShotStep =
 
 export type PreviewToPage =
   /** `labels`: names on changed components only, on every one, or on none (hover still names one). */
-  | { rae: "preview"; type: "marks"; marks: PreviewMark[]; inspect: boolean; labels: "changed" | "all" | "none" }
+  | { pv: "preview"; type: "marks"; marks: PreviewMark[]; inspect: boolean; labels: "changed" | "all" | "none" }
   /** The address bar's Back / Forward: the page's own history. */
-  | { rae: "preview"; type: "history"; go: -1 | 1 }
+  | { pv: "preview"; type: "history"; go: -1 | 1 }
   /** The ⋯ menu's "Clear cookies and storage": the page's cookies (HttpOnly too, through the proxy), localStorage and sessionStorage, then a reload. */
-  | { rae: "preview"; type: "clear" }
+  | { pv: "preview"; type: "clear" }
   /** Flashes instances: `tone: "change"` in the diff colour (Claude's edits), `scroll: false` leaves the page where it is. */
-  | { rae: "preview"; type: "highlight"; ids: number[]; tone?: "change"; scroll?: boolean }
+  | { pv: "preview"; type: "highlight"; ids: number[]; tone?: "change"; scroll?: boolean }
   /** The element shown in the details: its instances outlined until another (none: `[]`). */
-  | { rae: "preview"; type: "select"; ids: number[] }
+  | { pv: "preview"; type: "select"; ids: number[] }
   /** A screenshot's step (answered by a `shot` with the same `req`). */
-  | ({ rae: "preview"; type: "shot"; req: number } & PreviewShotStep)
+  | ({ pv: "preview"; type: "shot"; req: number } & PreviewShotStep)
   /** Debug on / off; `watch`: the instances whose values are sent after each commit (the one shown in the details). */
-  | { rae: "preview"; type: "debug"; on: boolean; watch: number[] }
+  | { pv: "preview"; type: "debug"; on: boolean; watch: number[] }
   /** A value cut short (`more`): sent whole from its path down (answered by `expanded`). */
-  | { rae: "preview"; type: "expand"; req: number; id: number; path: LivePath }
+  | { pv: "preview"; type: "expand"; req: number; id: number; path: LivePath }
   /**
    * Edit props (applied on Save): each prop set to its new value or (`remove`) taken out, through React's
    * DevTools overrides; it lasts until the parent renders the component again. Answered by `applied`.
    */
-  | { rae: "preview"; type: "setProps"; req: number; id: number; props: Record<string, unknown>; remove?: string[] }
+  | { pv: "preview"; type: "setProps"; req: number; id: number; props: Record<string, unknown>; remove?: string[] }
   /** A useState / useReducer hook's (by index) or a class's state set. Answered by `applied`. */
-  | { rae: "preview"; type: "setState"; req: number; id: number; hook?: number; value: unknown };
+  | { pv: "preview"; type: "setState"; req: number; id: number; hook?: number; value: unknown };
 
 /** A Claude thread's state, as the panel's tabs and the status bar's summary show it. */
 export type ThreadState = "idle" | "working" | "needs-input" | "done" | "failed";
@@ -1785,7 +1785,7 @@ export interface CloneListing {
   missing: ("gh" | "glab")[];
   /** Where clones go unless the user picked a folder: ~/Projects when it exists, else home. */
   defaultParent: string;
-  /** The fake CLIs answered (RAE_FAKE_HOST=1). */
+  /** The fake CLIs answered (PERVIDERE_FAKE_HOST=1). */
   fake?: true;
 }
 

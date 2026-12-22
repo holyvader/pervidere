@@ -12,7 +12,7 @@ const MONEY = "export class Money {\n  constructor(public n: number) {}\n}\n";
 
 /** A project with `files` (path → text; objects are written as JSON). */
 function project(files: Record<string, string | object>): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "rae-alias-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "pv-alias-")));
   for (const [p, t] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, p)), { recursive: true });
     writeFileSync(join(dir, p), typeof t === "string" ? t : JSON.stringify(t));

@@ -1,4 +1,4 @@
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { useEffect, useMemo, useState } from "react";
 import { fetchSource } from "./api.ts";
 import { sideLabel } from "./diff.ts";

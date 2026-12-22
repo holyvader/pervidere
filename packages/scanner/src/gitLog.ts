@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { GitAncestor, GitBranchFlow, GitCommit, GitCommitDetails, GitCommitFile, GitLocate, GitLogPage, GitRefBranch, GitRefLabel, GitRefs, GitResolve, GitSynced, GitSyncedCommit, GitTag } from "@rae/schema";
-import { hasControlChar } from "@rae/schema/plugins";
+import type { GitAncestor, GitBranchFlow, GitCommit, GitCommitDetails, GitCommitFile, GitLocate, GitLogPage, GitRefBranch, GitRefLabel, GitRefs, GitResolve, GitSynced, GitSyncedCommit, GitTag } from "@pervidere/schema";
+import { hasControlChar } from "@pervidere/schema/plugins";
 import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, repoOf, repoRootOf, changedFiles, type FileChange } from "./git.ts";
 
 /*

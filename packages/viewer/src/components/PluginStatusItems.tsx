@@ -1,4 +1,4 @@
-import { Box, Popover, Text } from "@rae/design-system";
+import { Box, Popover, Text } from "@pervidere/design-system";
 import { useMemo, useRef, useState } from "react";
 import { userBusy } from "../lib/followClaude.ts";
 import { splitStatus } from "../lib/pluginHost.ts";
@@ -21,7 +21,7 @@ export function PluginStatusItems() {
   const { shown, more } = splitStatus(items);
   return (
     <>
-      <span className="rae-status__divider" />
+      <span className="pv-status__divider" />
       {shown.map((it) => (
         <Item key={it.key} plugin={it.plugin} text={it.text} run={it.run} />
       ))}
@@ -33,7 +33,7 @@ export function PluginStatusItems() {
           placement="top-end"
           width="280px"
           trigger={
-            <button type="button" className="rae-status__plugin" aria-label={`${more.length} more plugin items`}>
+            <button type="button" className="pv-status__plugin" aria-label={`${more.length} more plugin items`}>
               +{more.length}
             </button>
           }
@@ -41,7 +41,7 @@ export function PluginStatusItems() {
           <Box p="2">
             {more.map((it) =>
               it.run ? (
-                <button key={it.key} type="button" className="rae-status__plugin rae-status__plugin--row" onClick={() => (setOpen(false), it.run!())}>
+                <button key={it.key} type="button" className="pv-status__plugin pv-status__plugin--row" onClick={() => (setOpen(false), it.run!())}>
                   {it.plugin}: {it.text}
                 </button>
               ) : (
@@ -80,11 +80,11 @@ function Item({ plugin, text, run }: { plugin: string; text: string; run?: () =>
     if (userBusy()) el.style.minWidth = `${widest.current}px`;
   };
   return run ? (
-    <button ref={measure} type="button" className="rae-status__plugin" aria-label={label} title={label} onClick={run} onContextMenu={onMenu}>
+    <button ref={measure} type="button" className="pv-status__plugin" aria-label={label} title={label} onClick={run} onContextMenu={onMenu}>
       {text}
     </button>
   ) : (
-    <span ref={measure} className="rae-status__plugin" aria-label={label} title={label} onContextMenu={onMenu}>
+    <span ref={measure} className="pv-status__plugin" aria-label={label} title={label} onContextMenu={onMenu}>
       {text}
     </span>
   );

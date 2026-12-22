@@ -23,13 +23,13 @@ let server: ChildProcess | undefined;
 let tmp: string | undefined;
 
 if (!process.env.VIEWER_URL) {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-endpoints-e2e-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-endpoints-e2e-")));
   const project = join(tmp, "endpoints-app");
   cpSync(join(repo, "packages/fixtures/endpoints-app"), project, { recursive: true, filter: (p) => !p.includes(".explorer") });
   const snapshots = join(tmp, "snapshots");
   mkdirSync(snapshots, { recursive: true });
   execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), project, "--no-types", "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
-  server = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_SNAPSHOTS: snapshots }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  server = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   url = `http://localhost:${port}/`;
   process.on("exit", () => {
     if (keep) return console.log(`(KEEP=1: server pid ${server!.pid} on ${url}, folder ${tmp})`);
@@ -79,10 +79,10 @@ const has = (got: string[], want: string[]) => want.every((w) => got.some((g) =>
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
   // let the start-up refresh settle
   for (let t = 0, seen = false; t < 60; t++) {
-    const phase = await page.evaluate(() => (window as any).__rae.getState().scan?.phase);
+    const phase = await page.evaluate(() => (window as any).__pv.getState().scan?.phase);
     if (phase) seen = true;
     if ((seen && ["typed", "done", "failed", "cancelled"].includes(phase)) || (!seen && t >= 8)) break;
     await page.waitForTimeout(500);
@@ -95,29 +95,29 @@ try {
   await tripRow.waitFor({ timeout: 10000 }).catch(() => {});
   if (!(await tripRow.isVisible())) {
     // (routes nest under the root route: open it)
-    await routes.locator('[role=treeitem][data-id="route:/"]').locator(".rae-tree__chev").click();
+    await routes.locator('[role=treeitem][data-id="route:/"]').locator(".pv-tree__chev").click();
   }
   await tripRow.waitFor({ timeout: 5000 });
-  check((await tripRow.locator(".rae-tree__req").innerText()).trim() === "6 req", "the Routes section says 6 req for /trips/[id]", await tripRow.locator(".rae-tree__req").innerText());
+  check((await tripRow.locator(".pv-tree__req").innerText()).trim() === "6 req", "the Routes section says 6 req for /trips/[id]", await tripRow.locator(".pv-tree__req").innerText());
   // 2. right-click → Show endpoints
   const routeMenu = await menuOf(tripRow);
   check(has(routeMenu, ["Show details", "Show endpoints (6)"]), "a route's menu has Show endpoints (6)", routeMenu);
   await menu.getByRole("menuitem", { name: /Show endpoints/ }).click();
-  const section = page.locator(".rae-calls .rae-endpoints");
+  const section = page.locator(".pv-calls .pv-endpoints");
   await section.waitFor({ timeout: 8000 });
-  const head = section.locator(".rae-endpoints__head");
+  const head = section.locator(".pv-endpoints__head");
   check((await head.innerText()).includes("6 backend requests (4 on load, 2 on actions) · 3 server, 4 client"), "the Call tree's Endpoints headline", await head.innerText());
-  const rows = section.locator(".rae-endpoints__row");
+  const rows = section.locator(".pv-endpoints__row");
   check((await rows.count()) === 6, "six endpoint rows", await rows.count());
   const firstRow = await rows.nth(0).innerText();
   check(/GET\s+\/api\/session\s+×1\s+client\s+on load/.test(firstRow.replace(/\n/g, " ")), "a row: method, URL, count, client, on load", firstRow);
   await shot("endpoints-call-tree");
   // 3. unfold a row: the call paths, each step a button
-  const byId = section.locator('.rae-endpoints__row[data-key="GET /trips/{}"]');
+  const byId = section.locator('.pv-endpoints__row[data-key="GET /trips/{}"]');
   await byId.click();
-  const paths = section.locator(".rae-endpoints__path");
+  const paths = section.locator(".pv-endpoints__path");
   check((await paths.count()) === 2, "GET /trips/{id} unfolds into its two call paths", await paths.count());
-  const steps = await paths.nth(1).locator(".rae-endpoints__step").allInnerTexts();
+  const steps = await paths.nth(1).locator(".pv-endpoints__step").allInnerTexts();
   check(steps.join(" → ") === "/trips/[id] → <TripPage />:10 → <BookingPanel />:10 → TripService.get():10", "a path's steps with their lines", steps);
   await shot("endpoints-paths");
   // 4. right-clicks: headline, row (mouse, ⇧F10), step
@@ -133,28 +133,28 @@ try {
   await page.keyboard.press("Escape");
   const keyMenu = await menuOf(byId, "keyboard");
   check(has(keyMenu, ["Show call sites (2)"]), "⇧F10 on a row opens its menu", keyMenu);
-  const step = paths.nth(1).locator(".rae-endpoints__step").nth(2);
+  const step = paths.nth(1).locator(".pv-endpoints__step").nth(2);
   const stepMenu = await menuOf(step);
   check(has(stepMenu, ["Show details", "Open at this call", "Copy path", "Ask Claude"]), "a path step's menu: the element menu with Open at this call", stepMenu);
   await page.keyboard.press("Escape");
   // 5. Find usages across routes
-  const session = section.locator('.rae-endpoints__row[data-key="GET /api/session"]');
+  const session = section.locator('.pv-endpoints__row[data-key="GET /api/session"]');
   await menuOf(session);
   await menu.getByRole("menuitem", { name: /Find usages/ }).click();
-  const usages = section.locator(".rae-endpoints__usages .rae-endpoints__step");
+  const usages = section.locator(".pv-endpoints__usages .pv-endpoints__step");
   check((await usages.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()).join(", ") === "/ ×1, /trips/[id] ×1", "Find usages lists the routes calling it", await usages.allInnerTexts());
   // 6. a step opens its code
   await step.click();
   await page.waitForTimeout(600);
-  const code = await page.evaluate(() => (window as any).__rae.getState().codeView?.stack?.[0]);
+  const code = await page.evaluate(() => (window as any).__pv.getState().codeView?.stack?.[0]);
   check(code?.id === "components/BookingPanel.tsx#BookingPanel" && code?.line === 10, "a step opens its file at the line", code);
   await page.keyboard.press("Escape");
   // 7. Requests per route: sort, filter, right-click
-  await routes.locator(".rae-xsection__head").hover();
+  await routes.locator(".pv-xsection__head").hover();
   await routes.getByRole("button", { name: "Requests per route" }).click();
-  const table = routes.locator(".rae-reqs__table");
+  const table = routes.locator(".pv-reqs__table");
   await table.waitFor();
-  const firstCol = async () => (await table.locator("tbody tr td.rae-reqs__url").allInnerTexts()).map((t) => t.trim());
+  const firstCol = async () => (await table.locator("tbody tr td.pv-reqs__url").allInnerTexts()).map((t) => t.trim());
   check((await firstCol()).join(",") === "/trips/[id],/,/api/session", "Requests per route: most requests first", await firstCol());
   await table.getByRole("button", { name: /^Route/ }).click();
   check((await firstCol()).join(",") === "/,/api/session,/trips/[id]", "sorted by URL", await firstCol());
@@ -164,24 +164,24 @@ try {
   const trMenu = await menuOf(table.locator("tbody tr").first());
   check(has(trMenu, ["Show details", "Show endpoints (6)"]), "a route row's menu in Requests per route", trMenu);
   await page.keyboard.press("Escape");
-  const areaMenu = await menuOf(routes.locator(".rae-reqs__empty, .rae-reqs").first());
+  const areaMenu = await menuOf(routes.locator(".pv-reqs__empty, .pv-reqs").first());
   check(has(areaMenu, ["Sort by", "Copy as Markdown table"]), "the list's empty area menu", areaMenu);
   await page.keyboard.press("Escape");
   await routes.getByLabel("Filter routes").fill("");
   await routes.getByRole("button", { name: "Show the route tree" }).click();
   // 8. the Render tree of the page file has the section too
   await page.evaluate(() => {
-    const st = (window as any).__rae.getState();
+    const st = (window as any).__pv.getState();
     st.setFileView("tree");
     st.setViewMode("tree");
   });
-  const treeSection = page.locator(".rae-rtree .rae-endpoints, [aria-label='Render tree'] ~ .rae-endpoints, .rae-view .rae-endpoints").first();
+  const treeSection = page.locator(".pv-rtree .pv-endpoints, [aria-label='Render tree'] ~ .pv-endpoints, .pv-view .pv-endpoints").first();
   await treeSection.waitFor({ timeout: 8000 });
-  check((await treeSection.locator(".rae-endpoints__summary").innerText()).startsWith("6 backend requests"), "the Render tree of the route's page shows its endpoints");
+  check((await treeSection.locator(".pv-endpoints__summary").innerText()).startsWith("6 backend requests"), "the Render tree of the route's page shows its endpoints");
   await shot("endpoints-render-tree");
   // 9. the details' Backend requests line
-  await page.evaluate(() => (window as any).__rae.getState().inspect?.("route:/trips/[id]"));
-  const line = page.locator(".rae-route-reqs");
+  await page.evaluate(() => (window as any).__pv.getState().inspect?.("route:/trips/[id]"));
+  const line = page.locator(".pv-route-reqs");
   await line.waitFor({ timeout: 5000 }).catch(() => {});
   if (await line.isVisible()) {
     check((await line.innerText()).startsWith("6 backend requests"), "the details' Backend requests line");

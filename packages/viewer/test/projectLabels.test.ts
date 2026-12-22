@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { manageRowEntries, projectCopySubmenu, projectMenuEntries, tabMenuEntries, tabsToClose } from "../src/components/menus/projectMenu.tsx";
 import { ensureProjectLabels, isRootPackageJson, labelOf, notePackage, packageLabel, refreshProjectLabel, useProjectLabels } from "../src/lib/projectLabels.ts";
 

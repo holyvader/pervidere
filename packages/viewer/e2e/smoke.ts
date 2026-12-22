@@ -1,7 +1,7 @@
 /**
  * Headless smoke test of the viewer.
  * Prereq: `bun run scan packages/fixtures/next-app --no-merge` (it checks files holding declarations) and a running dev server:
- *   RAE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
+ *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
  * Run: bun packages/viewer/e2e/smoke.ts [outDir]
  * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
  */
@@ -23,7 +23,7 @@ const fail = (msg: string) => {
 // A server without snapshots shows the welcome screen, never the diagram: say why up front.
 const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { dir: string; snapshots: unknown[] };
 if (!list.snapshots.length)
-  throw new Error(`the server has no snapshots in ${list.dir}: RAE_SNAPSHOTS is relative to the repo root (packages/fixtures/next-app/.explorer/snapshots), and run \`bun run scan packages/fixtures/next-app --no-merge\` first`);
+  throw new Error(`the server has no snapshots in ${list.dir}: PERVIDERE_SNAPSHOTS is relative to the repo root (packages/fixtures/next-app/.explorer/snapshots), and run \`bun run scan packages/fixtures/next-app --no-merge\` first`);
 
 // The app reads the open project again on start (a quiet refresh that replaces the snapshot and
 // deletes older ones): keep it unmerged, as the test needs files holding declarations.
@@ -39,8 +39,8 @@ await page.addInitScript((file) => {
 }, nextApp.file);
 await page.goto(url);
 // It opens the last snapshot shown (set above).
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
-await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
 if (!(await store<string>("s.snapshot.rootDir")).endsWith("next-app")) throw new Error("next-app's snapshot didn't open");
 // …and lets that refresh finish (it starts within a moment of the page), so the snapshot isn't swapped mid-test
 for (let t = 0, seen = false; t < 120; t++) {
@@ -50,12 +50,12 @@ for (let t = 0, seen = false; t < 120; t++) {
   await page.waitForTimeout(500);
 }
 await page
-  .waitForFunction(() => !!(window as any).__rae.getState().snapshot?.nodes["components/TodoItem.tsx#TodoItem"], null, { timeout: 15000 })
+  .waitForFunction(() => !!(window as any).__pv.getState().snapshot?.nodes["components/TodoItem.tsx#TodoItem"], null, { timeout: 15000 })
   .catch(() => {
     throw new Error("the snapshot merged single-declaration files: scan with `--no-merge`");
   });
 // the Diagram is a right panel beside the editor: open (whatever an earlier run left)
-await page.evaluate(() => (window as any).__rae.getState().setPanel("diagram", true));
+await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
 await page.getByText("Drag from the Project tree").waitFor();
 // Adding goes through the Project tree (the canvas's own picker is off: CANVAS_ADD in lib/features.ts).
 // The left activity bar: Explorer, Search, Changes, Scripts, Settings.
@@ -67,7 +67,7 @@ const addFromTree = async (filter: string, id: string) => {
   await page.locator('input[aria-label="Filter files"]').fill(filter);
   await page.locator(`[role=treeitem][data-id="${id}"]`).dragTo(page.locator(".react-flow__pane"), { targetPosition: { x: 300, y: 200 } });
 };
-if ((await page.locator(".rae-tree__add").count()) !== 0) fail("tree rows must have no +");
+if ((await page.locator(".pv-tree__add").count()) !== 0) fail("tree rows must have no +");
 if ((await page.getByLabel("Filter elements").count()) !== 0) fail("the canvas picker must be off");
 await page.keyboard.press(" ");
 await page.waitForTimeout(200);
@@ -131,18 +131,18 @@ await page.waitForTimeout(500);
   await card.click();
   await page.getByRole("button", { name: "Fit everything" }).click();
   await page.waitForTimeout(400);
-  const room = (await page.locator('.react-flow__node[data-id="components/TodoItem.tsx"] .rae-frame__room').boundingBox())!;
+  const room = (await page.locator('.react-flow__node[data-id="components/TodoItem.tsx"] .pv-frame__room').boundingBox())!;
   await page.mouse.click(room.x + 6, room.y + room.height - 5);
   await page.waitForTimeout(200);
-  const sel = await page.evaluate(() => (window as unknown as { __rae: { getState: () => { selection: string[] } } }).__rae.getState().selection);
+  const sel = await page.evaluate(() => (window as unknown as { __pv: { getState: () => { selection: string[] } } }).__pv.getState().selection);
   if (sel.length) fail(`clicking a frame's content should clear the selection, got ${JSON.stringify(sel)}`);
 }
 
 // Selecting highlights related nodes and edges; the rest fades.
 await card.click();
 await page.waitForTimeout(200);
-if ((await page.locator(".rae-canvas[data-selection]").count()) !== 1) fail("selection should mark the canvas");
-if ((await page.locator(".react-flow__node.rae-related").count()) === 0) fail("selecting should highlight related nodes");
+if ((await page.locator(".pv-canvas[data-selection]").count()) !== 1) fail("selection should mark the canvas");
+if ((await page.locator(".react-flow__node.pv-related").count()) === 0) fail("selecting should highlight related nodes");
 
 // Right-click: actions and relations (e.g. "Components rendering it"), each listing related
 // elements, with "Show all" first (it asks before adding many).
@@ -182,7 +182,7 @@ await page.keyboard.press("Escape");
 }
 
 // Dragging inside a frame's empty room pans the diagram.
-const room = page.locator('.react-flow__node-frame[data-id="components/TodoItem.tsx"] .rae-frame__room').first();
+const room = page.locator('.react-flow__node-frame[data-id="components/TodoItem.tsx"] .pv-frame__room').first();
 const rb = await room.boundingBox();
 const viewport = () => page.evaluate(() => document.querySelector(".react-flow__viewport")!.getAttribute("style"));
 if (rb) {
@@ -217,7 +217,7 @@ const count = () => page.locator(".react-flow__node").count();
 await page.keyboard.press("Escape");
 await page.waitForTimeout(350); // let any glide settle before clicking
 await card.click();
-const selected = await page.evaluate(() => (window as unknown as { __rae: { getState: () => { selection: string[] } } }).__rae.getState().selection);
+const selected = await page.evaluate(() => (window as unknown as { __pv: { getState: () => { selection: string[] } } }).__pv.getState().selection);
 if (!selected.includes("components/TodoItem.tsx#TodoItem")) fail(`clicking the card should select it, got ${JSON.stringify(selected)}`);
 const withCard = await count();
 await page.keyboard.press("Delete");
@@ -234,7 +234,7 @@ await page.waitForTimeout(400);
 
 // The diagram is stored: a reload brings back the same elements (compared in the store, since
 // only elements in the viewport are rendered).
-const drawnIds = () => page.evaluate(() => (window as unknown as { __rae: { getState: () => { visible: string[] } } }).__rae.getState().visible.slice().sort().join(","));
+const drawnIds = () => page.evaluate(() => (window as unknown as { __pv: { getState: () => { visible: string[] } } }).__pv.getState().visible.slice().sort().join(","));
 const stored = await drawnIds();
 await page.reload();
 await page.locator(".react-flow__node").first().waitFor();
@@ -265,7 +265,7 @@ if ((await rootVar("--chakra-colors-bg")) !== "#151b27") fail(`Midnight should s
 if (outDir) await page.screenshot({ path: `${outDir}/themes.png` });
 await settings.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Editor colours", exact: true }).click();
 await settings.getByLabel("CSS colours").selectOption("sepia");
-const cssPreviewBg = await settings.locator('.rae-editor-preview[data-rae-lang="css"]').evaluate((el) => getComputedStyle(el).backgroundColor);
+const cssPreviewBg = await settings.locator('.pv-editor-preview[data-pv-lang="css"]').evaluate((el) => getComputedStyle(el).backgroundColor);
 if (cssPreviewBg !== "rgb(248, 241, 228)") fail(`CSS in Sepia should show in its preview, got ${cssPreviewBg}`);
 await settings.getByRole("button", { name: "Reset", exact: true }).click();
 await settings.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
@@ -289,7 +289,7 @@ await page.getByRole("dialog").getByRole("button", { name: "Open react-app", exa
 await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 30000 });
 await page.getByText("Opened react-app").waitFor({ timeout: 60000 });
 if (outDir) await page.screenshot({ path: `${outDir}/scan-done.png` });
-const typed = await page.evaluate(() => (window as any).__rae.getState().snapshot.stats.types);
+const typed = await page.evaluate(() => (window as any).__pv.getState().snapshot.stats.types);
 if (!typed) fail("the typed snapshot should replace the structure-only one after the type pass");
 const root = await store<string>("s.snapshot.rootDir");
 if (!root.endsWith("react-app")) fail(`expected scanned react-app snapshot to be loaded, got "${root}"`);
@@ -301,18 +301,18 @@ const pickView = async (name: string) => {
 // the call tree is a view of the open file: App's file opened (as a Project tree click would) starts it
 // there; the Callers toggle shows who calls it instead
 await page.evaluate(() => {
-  const st = (window as any).__rae.getState();
+  const st = (window as any).__pv.getState();
   const app = Object.values(st.snapshot.nodes).find((n: any) => n.kind === "component" && n.name === "App") as { filePath: string };
   st.setViewMode("code");
-  (window as any).__raeCode.openCode({ file: app.filePath, line: 1 });
+  (window as any).__pvCode.openCode({ file: app.filePath, line: 1 });
 });
 // (the project's saved tabs and workspace can come back a moment after it opens: App.tsx stays the one shown)
-const activeName = () => page.evaluate(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent);
+const activeName = () => page.evaluate(() => document.querySelector(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent);
 for (let t = 0, steady = 0; t < 20 && steady < 3; t++) {
   if ((await activeName()) === "App.tsx") steady++;
   else {
     steady = 0;
-    await page.evaluate(() => (window as any).__raeCode.openCode({ file: "src/App.tsx", line: 1 }));
+    await page.evaluate(() => (window as any).__pvCode.openCode({ file: "src/App.tsx", line: 1 }));
   }
   await page.waitForTimeout(400);
 }
@@ -320,9 +320,9 @@ if ((await activeName()) !== "App.tsx") fail("App.tsx should be the file shown")
 await pickView("Call tree");
 if ((await page.evaluate(() => localStorage.getItem("rae.viewMode"))) !== '"calls"') fail("the view should be kept in localStorage");
 await page.getByRole("tree", { name: "What App calls" }).waitFor();
-if ((await page.locator(".rae-calls__title .rae-calls__name").textContent()) !== "<App />") fail("the call tree should start from the selected component");
+if ((await page.locator(".pv-calls__title .pv-calls__name").textContent()) !== "<App />") fail("the call tree should start from the selected component");
 await page.getByText("Callers", { exact: true }).click();
-await page.locator(".rae-calls__callers").waitFor({ timeout: 3000 }).catch(() => fail("the Callers toggle should show who calls it"));
+await page.locator(".pv-calls__callers").waitFor({ timeout: 3000 }).catch(() => fail("the Callers toggle should show who calls it"));
 await page.getByText("Callees", { exact: true }).click();
 await page.getByRole("tree", { name: "What App calls" }).waitFor();
 // the render tree: the same entry points, as a tree; a row shows its details
@@ -330,28 +330,28 @@ await pickView("Render tree");
 const rtree = page.getByRole("tree", { name: "Render tree" });
 await rtree.getByRole("treeitem").first().waitFor();
 // (on its name: the row's code button opens the code instead)
-await rtree.getByRole("treeitem").nth(1).locator(".rae-rtree__name").first().click();
+await rtree.getByRole("treeitem").nth(1).locator(".pv-rtree__name").first().click();
 if (!(await store<string | undefined>("s.inspectedId ?? s.selectedId"))) fail("a render tree row should show its element's details");
 // the Code view: entered with nothing open, it opens the element shown (App) in a tab; a ⌃-click on a
 // name goes to its declaration (TypeScript's checker), ⇧F12 lists its usages, ⌃[ goes back
-await page.evaluate(() => localStorage.removeItem(`rae.codeTabs:${(window as any).__rae.getState().snapshot.rootDir}`));
+await page.evaluate(() => localStorage.removeItem(`rae.codeTabs:${(window as any).__pv.getState().snapshot.rootDir}`));
 await page.evaluate(() => {
-  const st = (window as any).__rae.getState();
+  const st = (window as any).__pv.getState();
   const app = Object.values(st.snapshot.nodes).find((n: any) => n.kind === "component" && n.name === "App") as { id: string };
   st.select(undefined);
   st.inspect(app.id);
 });
 // (the Diagram's panel closed: the editor has the width these clicks on words expect)
-await page.evaluate(() => (window as any).__rae.getState().setPanel("diagram", false));
+await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", false));
 await pickView("Code");
-const activeTab = page.locator(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name");
+const activeTab = page.locator(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name");
 await activeTab.waitFor();
 if ((await activeTab.textContent()) !== "App.tsx") fail("the Code view should open the element shown");
 // a word on a line of the code shown (CodeMirror): its middle on screen
 const wordAt = (line: number, word: string) =>
   page.evaluate(
     ([line, word]) => {
-      const el = document.querySelectorAll(".rae-codev .cm-line")[(line as number) - 1];
+      const el = document.querySelectorAll(".pv-codev .cm-line")[(line as number) - 1];
       if (!el) return undefined;
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const nodes: Text[] = [];
@@ -375,7 +375,7 @@ const wordAt = (line: number, word: string) =>
     [line, word] as const,
   );
 const clickWord = async (line: number, word: string, modifiers: ("ControlOrMeta" | "Alt")[] = []) => {
-  await page.locator(".rae-codev .cm-line").nth(line - 1).waitFor();
+  await page.locator(".pv-codev .cm-line").nth(line - 1).waitFor();
   const at = await wordAt(line, word);
   if (!at) return fail(`no "${word}" on line ${line} of the code`);
   const mod = modifiers.includes("ControlOrMeta") ? (process.platform === "darwin" ? "Meta" : "Control") : undefined;
@@ -384,10 +384,10 @@ const clickWord = async (line: number, word: string, modifiers: ("ControlOrMeta"
   if (mod) await page.keyboard.up(mod);
 };
 await clickWord(2, "Button", ["ControlOrMeta"]);
-await page.waitForFunction(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === "Button.tsx", null, { timeout: 30000 }).catch(() => fail("⌘-click should open the declaration's file"));
-await page.waitForFunction(() => document.querySelector(".rae-codev .cm-activeLine")?.textContent?.includes("Button"), null, { timeout: 10000 }).catch(() => fail("the caret should sit on the declaration's line"));
+await page.waitForFunction(() => document.querySelector(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent === "Button.tsx", null, { timeout: 30000 }).catch(() => fail("⌘-click should open the declaration's file"));
+await page.waitForFunction(() => document.querySelector(".pv-codev .cm-activeLine")?.textContent?.includes("Button"), null, { timeout: 10000 }).catch(() => fail("the caret should sit on the declaration's line"));
 await page.keyboard.press("Shift+F12");
-await page.locator(".rae-codev__results .rae-codev__hit").first().waitFor({ timeout: 30000 }).catch(() => fail("⇧F12 should list the usages"));
+await page.locator(".pv-codev__results .pv-codev__hit").first().waitFor({ timeout: 30000 }).catch(() => fail("⇧F12 should list the usages"));
 if (outDir) await page.screenshot({ path: `${outDir}/code-view.png` });
 // hover: the name's type from the checker
 {
@@ -395,40 +395,40 @@ if (outDir) await page.screenshot({ path: `${outDir}/code-view.png` });
   if (!at) fail('no "label" on line 7 of Button.tsx');
   else await page.mouse.move(at.x, at.y);
 }
-await page.locator(".cm-tooltip .rae-codev__hover").waitFor({ timeout: 15000 }).catch(() => fail("hovering a name should show its type"));
-if (!((await page.locator(".cm-tooltip .rae-codev__hover").textContent()) ?? "").includes("string")) fail("the hover should show the name's type");
+await page.locator(".cm-tooltip .pv-codev__hover").waitFor({ timeout: 15000 }).catch(() => fail("hovering a name should show its type"));
+if (!((await page.locator(".cm-tooltip .pv-codev__hover").textContent()) ?? "").includes("string")) fail("the hover should show the name's type");
 await page.mouse.move(5, 500);
 // editing: a change marks the tab unsaved (●), undo makes it clean again (nothing is saved here)
 await page.keyboard.press("End");
 await page.keyboard.type(" ");
-await page.locator(".rae-codev__tab-close[data-dirty]").waitFor({ timeout: 5000 }).catch(() => fail("an edit should mark the tab unsaved"));
+await page.locator(".pv-codev__tab-close[data-dirty]").waitFor({ timeout: 5000 }).catch(() => fail("an edit should mark the tab unsaved"));
 await page.keyboard.press("ControlOrMeta+z");
-await page.waitForFunction(() => !document.querySelector(".rae-codev__tab-close[data-dirty]"), null, { timeout: 5000 }).catch(() => fail("undo should make the tab clean again"));
+await page.waitForFunction(() => !document.querySelector(".pv-codev__tab-close[data-dirty]"), null, { timeout: 5000 }).catch(() => fail("undo should make the tab clean again"));
 await page.keyboard.press("ControlOrMeta+BracketLeft");
-await page.waitForFunction(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === "App.tsx", null, { timeout: 5000 }).catch(() => fail("⌘[ should go back to App.tsx"));
+await page.waitForFunction(() => document.querySelector(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent === "App.tsx", null, { timeout: 5000 }).catch(() => fail("⌘[ should go back to App.tsx"));
 // ⌥F12: peek the declaration under the line; ⇧⌘F: find in files, starting from the caret's name
 await clickWord(2, "Button");
 await page.keyboard.press("Alt+F12");
-await page.locator(".cm-editor .rae-codev__peek").waitFor({ timeout: 15000 }).catch(() => fail("⌥F12 should peek the declaration"));
+await page.locator(".cm-editor .pv-codev__peek").waitFor({ timeout: 15000 }).catch(() => fail("⌥F12 should peek the declaration"));
 await page.keyboard.press("Escape");
 await page.keyboard.press("ControlOrMeta+Shift+f");
-await page.locator(".rae-codev__results .rae-codev__hit").first().waitFor({ timeout: 15000 }).catch(() => fail("⇧⌘F should find the caret's name in files"));
+await page.locator(".pv-codev__results .pv-codev__hit").first().waitFor({ timeout: 15000 }).catch(() => fail("⇧⌘F should find the caret's name in files"));
 await page.keyboard.press("Escape");
 // ⌘P: a file by name; ⌃G: a line
-await page.locator(".rae-codev .cm-content").focus();
+await page.locator(".pv-codev .cm-content").focus();
 await page.keyboard.press("ControlOrMeta+p");
-await page.locator(".rae-codev__palette-input").fill("setti");
+await page.locator(".pv-codev__palette-input").fill("setti");
 await page.keyboard.press("Enter");
-await page.waitForFunction(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === "Settings.tsx", null, { timeout: 5000 }).catch(() => fail("⌘P should open the file picked"));
+await page.waitForFunction(() => document.querySelector(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent === "Settings.tsx", null, { timeout: 5000 }).catch(() => fail("⌘P should open the file picked"));
 await page.keyboard.press("Control+g");
-await page.locator(".rae-codev__palette-input").fill("2");
+await page.locator(".pv-codev__palette-input").fill("2");
 await page.keyboard.press("Enter");
-await page.waitForFunction(() => document.querySelector(".rae-codev .cm-lineNumbers .cm-activeLineGutter")?.textContent === "2", null, { timeout: 5000 }).catch(() => fail("⌃G should put the caret on the line"));
+await page.waitForFunction(() => document.querySelector(".pv-codev .cm-lineNumbers .cm-activeLineGutter")?.textContent === "2", null, { timeout: 5000 }).catch(() => fail("⌃G should put the caret on the line"));
 // JSX editing in Settings.tsx: after `<` and a letter, ⌃Space offers a component to import, its props
 // beside the list; picking it fills the required one (`label=""`); renaming a tag renames its
 // partner; typing `>` closes the tag. Then the file's text again (nothing is saved).
 {
-  const editor = "window.__raeEditor";
+  const editor = "window.__pvEditor";
   const docText = () => page.evaluate((e) => (new Function(`return ${e}`)() as any).state.doc.toString() as string, editor);
   const caret = (at: number, head = at) => page.evaluate(([e, a, h]) => { const v = new Function(`return ${e}`)() as any; v.dispatch({ selection: { anchor: a, head: h } }); v.focus(); }, [editor, at, head] as const);
   const original = await docText();
@@ -458,32 +458,32 @@ await page.waitForFunction(() => document.querySelector(".rae-codev .cm-lineNumb
     await page.keyboard.press("Escape");
     if (!(await docText()).includes("<span><b></b>")) fail("typing > should close the tag");
     await page.evaluate(([e, text]) => { const v = new Function(`return ${e}`)() as any; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } }); }, [editor, original] as const);
-    await page.waitForFunction(() => !document.querySelector(".rae-codev__tab-close[data-dirty]"), null, { timeout: 5000 }).catch(() => fail("the file's own text should make the tab clean again"));
+    await page.waitForFunction(() => !document.querySelector(".pv-codev__tab-close[data-dirty]"), null, { timeout: 5000 }).catch(() => fail("the file's own text should make the tab clean again"));
   }
 }
 // ⌥↵ in Settings.tsx: context actions at the caret (a string's quotes), Esc closes them; the
 // JetBrains keys: Ctrl+W extends the selection (⌥↑ on macOS). Then theme.css: a property picked
 // lists only its values (never property names), a digit lists units. Nothing is saved.
 {
-  const doc = () => page.evaluate(() => (window as any).__raeEditor.state.doc.toString() as string);
-  const put = (a: number, h = a) => page.evaluate(([a, h]) => { const v = (window as any).__raeEditor; v.dispatch({ selection: { anchor: a, head: h } }); v.focus(); }, [a, h] as const);
+  const doc = () => page.evaluate(() => (window as any).__pvEditor.state.doc.toString() as string);
+  const put = (a: number, h = a) => page.evaluate(([a, h]) => { const v = (window as any).__pvEditor; v.dispatch({ selection: { anchor: a, head: h } }); v.focus(); }, [a, h] as const);
   const text = await doc();
   const str = text.indexOf('"light"');
   if (str < 0) fail('Settings.tsx should hold "light"');
   else {
     await put(str + 3);
     await page.keyboard.press("Alt+Enter");
-    await page.locator(".rae-ctx", { hasText: "Replace with single-quoted string" }).waitFor({ timeout: 5000 }).catch(async () => fail(`⌥↵ should list the context actions at the caret: ${JSON.stringify(await page.locator(".cm-tooltip").allTextContents())}`));
+    await page.locator(".pv-ctx", { hasText: "Replace with single-quoted string" }).waitFor({ timeout: 5000 }).catch(async () => fail(`⌥↵ should list the context actions at the caret: ${JSON.stringify(await page.locator(".cm-tooltip").allTextContents())}`));
     await page.keyboard.press("Escape");
-    if (await page.locator(".rae-ctx").count()) fail("Esc should close the context actions");
+    if (await page.locator(".pv-ctx").count()) fail("Esc should close the context actions");
     await put(str + 3);
     await page.keyboard.press("Control+w");
-    const sel = await page.evaluate(() => { const s = (window as any).__raeEditor.state; const r = s.selection.main; return s.sliceDoc(r.from, r.to) as string; });
+    const sel = await page.evaluate(() => { const s = (window as any).__pvEditor.state; const r = s.selection.main; return s.sliceDoc(r.from, r.to) as string; });
     if (sel !== "light") fail(`Ctrl+W should extend the selection to the string's inside: "${sel}"`);
   }
   // (a file the snapshot doesn't list: opened by its path)
-  await page.evaluate(() => (window as any).__raeCode.openCode({ file: "src/theme.css", line: 1, col: 0 }));
-  await page.waitForFunction(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === "theme.css", null, { timeout: 5000 }).catch(() => fail("theme.css should open in the Code view"));
+  await page.evaluate(() => (window as any).__pvCode.openCode({ file: "src/theme.css", line: 1, col: 0 }));
+  await page.waitForFunction(() => document.querySelector(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent === "theme.css", null, { timeout: 5000 }).catch(() => fail("theme.css should open in the Code view"));
   await page.waitForTimeout(500);
   const css = await doc();
   await put(css.indexOf("gap: 8px;") + "gap: 8px;".length);
@@ -498,47 +498,47 @@ await page.waitForFunction(() => document.querySelector(".rae-codev .cm-lineNumb
   await page.keyboard.type("4", { delay: 40 });
   await page.locator(".cm-tooltip-autocomplete li", { hasText: "rem" }).first().waitFor({ timeout: 5000 }).catch(() => fail("a number should list units"));
   await page.keyboard.press("Escape");
-  await page.evaluate((t) => { const v = (window as any).__raeEditor; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); }, css);
+  await page.evaluate((t) => { const v = (window as any).__pvEditor; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); }, css);
 }
 // ⌘\: split editor — a second group with the file, closing it leaves one
-await page.locator(".rae-codev .cm-content").first().focus();
+await page.locator(".pv-codev .cm-content").first().focus();
 await page.keyboard.press("ControlOrMeta+Backslash");
-await page.waitForFunction(() => document.querySelectorAll(".rae-codev__group-pane .cm-editor").length === 2, null, { timeout: 5000 }).catch(() => fail("⌘\\ should split the editor"));
-await page.locator(".rae-codev__group-pane").nth(1).getByRole("button", { name: "Close this group" }).click();
-if ((await page.locator(".rae-codev__group-pane").count()) !== 1) fail("closing a group should leave one");
+await page.waitForFunction(() => document.querySelectorAll(".pv-codev__group-pane .cm-editor").length === 2, null, { timeout: 5000 }).catch(() => fail("⌘\\ should split the editor"));
+await page.locator(".pv-codev__group-pane").nth(1).getByRole("button", { name: "Close this group" }).click();
+if ((await page.locator(".pv-codev__group-pane").count()) !== 1) fail("closing a group should leave one");
 // Code to the side of the call tree (per-file views: the editor splits, one group in the Call tree, the
 // other in Code): a pick elsewhere opens its file in the Code group, the call tree stays
 {
-  const openFile = (file: string) => page.evaluate((f) => (window as any).__raeCode.openCode({ file: f, line: 1 }), file);
+  const openFile = (file: string) => page.evaluate((f) => (window as any).__pvCode.openCode({ file: f, line: 1 }), file);
   await openFile("src/App.tsx");
   await pickView("Call tree");
-  await page.evaluate(() => (window as any).__raeCode.openCodeToSide());
-  const panes = page.locator(".rae-codev__group-pane");
-  await page.waitForFunction(() => document.querySelectorAll(".rae-codev__group-pane").length === 2, null, { timeout: 5000 }).catch(() => fail("Code to the side should split the editor"));
-  const callsPane = panes.filter({ has: page.locator(".rae-calls") });
+  await page.evaluate(() => (window as any).__pvCode.openCodeToSide());
+  const panes = page.locator(".pv-codev__group-pane");
+  await page.waitForFunction(() => document.querySelectorAll(".pv-codev__group-pane").length === 2, null, { timeout: 5000 }).catch(() => fail("Code to the side should split the editor"));
+  const callsPane = panes.filter({ has: page.locator(".pv-calls") });
   const codePane = panes.filter({ has: page.locator(".cm-editor") });
   if ((await callsPane.count()) !== 1 || (await codePane.count()) !== 1) fail("one group should show the call tree, the other Code");
   const codeTab = (name: string, why: string) =>
     page
-      .waitForFunction((n) => [...document.querySelectorAll(".rae-codev__group-pane")].some((p) => p.querySelector(".cm-editor") && p.querySelector(".rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === n), name, { timeout: 5000 })
+      .waitForFunction((n) => [...document.querySelectorAll(".pv-codev__group-pane")].some((p) => p.querySelector(".cm-editor") && p.querySelector(".pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent === n), name, { timeout: 5000 })
       .catch(() => fail(why));
   await page.evaluate(() => {
-    const st = (window as any).__rae.getState();
+    const st = (window as any).__pv.getState();
     st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.name === "Button").id);
   });
   if (await store<unknown>("s.codeView")) fail("Show code with a Code group shouldn't open the code dialog");
   await codeTab("Button.tsx", "Show code should open in the Code group");
-  if ((await callsPane.locator(".rae-rtree__tab[aria-selected=true] .rae-codev__tab-name").textContent()) !== "App.tsx") fail("the call tree group should keep its file");
+  if ((await callsPane.locator(".pv-rtree__tab[aria-selected=true] .pv-codev__tab-name").textContent()) !== "App.tsx") fail("the call tree group should keep its file");
   await panes.nth(1).getByRole("button", { name: "Close this group" }).click();
 }
 // the Diagram is a right panel: its toggle at the editor strip's end hides and shows it, the editor stays
-const diagramPanel = page.locator('.rae-dock__panel[data-panel="diagram"]');
+const diagramPanel = page.locator('.pv-dock__panel[data-panel="diagram"]');
 if (!(await diagramPanel.isVisible())) await page.getByRole("button", { name: /^Show the Diagram/ }).first().click();
 await page.getByRole("button", { name: /^Hide the Diagram/ }).first().click();
 if (await diagramPanel.isVisible()) fail("Hide the Diagram should close its panel");
 await page.getByRole("button", { name: /^Show the Diagram/ }).first().click();
 await diagramPanel.waitFor({ timeout: 3000 }).catch(() => fail("Show the Diagram should open its panel"));
-if (!(await page.locator(".rae-codev").isVisible())) fail("the editor should stay beside the Diagram");
+if (!(await page.locator(".pv-codev").isVisible())) fail("the editor should stay beside the Diagram");
 if (errors.length) fail(`console errors:\n${errors.join("\n")}`);
 if (!process.exitCode) console.log(`✔ viewer smoke test passed (${onCanvas} nodes on canvas)`);
 await browser.close();

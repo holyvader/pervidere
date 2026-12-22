@@ -9,7 +9,7 @@ import { markFinishing } from "../src/threads.ts";
 
 /* POST /api/git/init (owner feedback OF2): a new repository in a read project that isn't in git. */
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-gitinit-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-gitinit-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 // git's own default branch for these tests (a global config of its own: never the machine's)
 const config = join(tmp, "gitconfig");

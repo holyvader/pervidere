@@ -3,7 +3,7 @@ import { findRanges, isFindKey, paintRanges, pushFindHandler } from "../lib/find
 import { FindBar } from "./FindBar.tsx";
 
 /** A line of code as the code and diff tabs draw it: what's searched (a match stays within a line). */
-const LINES = ".rae-code-view__line .rae-code, .rae-cdiff__code";
+const LINES = ".pv-code-view__line .pv-code, .pv-cdiff__code";
 
 /**
  * ⌘F in the code dialog: find in the code shown (either tab), every match marked, the current one
@@ -65,12 +65,12 @@ export function CodeFind({ area, place = "code" }: { area: RefObject<HTMLElement
     if (!open) return;
     const all = ranges.current;
     const current = all[at];
-    paintRanges("rae-find", all.filter((r) => r !== current));
-    paintRanges("rae-find-current", current ? [current] : []);
+    paintRanges("pv-find", all.filter((r) => r !== current));
+    paintRanges("pv-find-current", current ? [current] : []);
     current?.startContainer.parentElement?.scrollIntoView({ block: "center" });
     return () => {
-      paintRanges("rae-find", []);
-      paintRanges("rae-find-current", []);
+      paintRanges("pv-find", []);
+      paintRanges("pv-find-current", []);
     };
   }, [open, at, count, query]);
 

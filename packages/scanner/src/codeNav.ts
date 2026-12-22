@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { SyntaxKind } from "typescript/ast";
 import { getNameOfDeclaration } from "typescript/ast/utils";
 import { API, type Project, type Signature as TsSignature, SignatureKind, TypeFlags, type Snapshot as TsSnapshot, type Symbol as TsSymbol, SymbolFlags, type Type as TsType, TypeFormatFlags } from "typescript/async";
-import { type CompletionGroup, rankCompletions } from "@rae/schema/match";
+import { type CompletionGroup, rankCompletions } from "@pervidere/schema/match";
 import { formatterFor, formatText } from "./formatter.ts";
 import { isOpenableFile, isReadableSource } from "./gitApi.ts";
 import { legacyConfigLayer } from "./tsconfigCompat.ts";
@@ -296,8 +296,8 @@ export function saveFile(root: string, file: string, text: string, expected?: st
       }
       if (textHash(now) !== expected) return { saved: false, conflict: true };
     }
-    writeFileSync(`${path}.rae-save`, text);
-    renameSync(`${path}.rae-save`, path);
+    writeFileSync(`${path}.pv-save`, text);
+    renameSync(`${path}.pv-save`, path);
     setBuffer(root, file, null);
     return { saved: true };
   } catch (e) {
@@ -1897,8 +1897,8 @@ export function renameSymbol(root: string, file: string, line: number, col: numb
           if (out.slice(at, at + (e.endCol - e.col)) !== name) throw new Error(`${rel} changed since it was read: open it again and retry`);
           out = out.slice(0, at) + e.insert + out.slice(at + (e.endCol - e.col));
         }
-        writeFileSync(`${path}.rae-rename`, out);
-        renameSync(`${path}.rae-rename`, path);
+        writeFileSync(`${path}.pv-rename`, out);
+        renameSync(`${path}.pv-rename`, path);
       }
       // the checker reads the files again on the next question
       texts.clear();

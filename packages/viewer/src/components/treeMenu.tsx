@@ -1,9 +1,9 @@
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { historyEntries } from "./menus/historyMenu.tsx";
-import { IconFocus, IconModule, IconPlus, IconRoute } from "@rae/design-system/icons";
+import { IconFocus, IconModule, IconPlus, IconRoute } from "@pervidere/design-system/icons";
 import { isFolder } from "../graph/drawn.ts";
 import { impactOf } from "../graph/impact.ts";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import type { TreeNode } from "../graph/tree.ts";
 import { fileTargetOf } from "../lib/fileOps.ts";
 import { deletePathEntry, fileActionEntries, plainRowMenu } from "./menus/fileTreeMenu.tsx";

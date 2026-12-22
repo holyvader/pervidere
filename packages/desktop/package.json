@@ -1,8 +1,8 @@
 {
-  "name": "@rae/desktop",
+  "name": "@pervidere/desktop",
   "private": true,
   "license": "MIT",
-  "version": "0.1.66",
+  "version": "0.1.67",
   "productName": "React App Explorer",
   "description": "Desktop app (Electron): a window around the viewer, with the server + scanner as a sidecar.",
   "main": "main.cjs",

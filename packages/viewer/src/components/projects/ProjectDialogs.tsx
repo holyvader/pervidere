@@ -1,6 +1,6 @@
-import { Alert, Button, Checkbox, FormField, HStack, Input, Modal, Text, VStack } from "@rae/design-system";
-import type { MenuEntry } from "@rae/design-system";
-import { pluginBranchError } from "@rae/schema/plugins";
+import { Alert, Button, Checkbox, FormField, HStack, Input, Modal, Text, VStack } from "@pervidere/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
+import { pluginBranchError } from "@pervidere/schema/plugins";
 import { useRef, useState } from "react";
 import { createWorktree } from "../../lib/projectsPanel.ts";
 import { useAgent } from "../../lib/agent.ts";

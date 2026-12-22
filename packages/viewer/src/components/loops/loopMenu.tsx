@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCopy, IconPlus, IconTrash } from "@rae/design-system/icons";
-import type { LoopWhen } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCopy, IconPlus, IconTrash } from "@pervidere/design-system/icons";
+import type { LoopWhen } from "@pervidere/schema";
 import { type AddKind, currentGraph, useLoopEditor } from "../../lib/loopEditor.ts";
 import { groupOf } from "../../lib/loopGraph.ts";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";

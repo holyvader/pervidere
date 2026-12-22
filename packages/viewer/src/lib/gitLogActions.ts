@@ -1,4 +1,4 @@
-import type { GitAncestor, GitCommit, GitRefBranch, GitRequest } from "@rae/schema";
+import type { GitAncestor, GitCommit, GitRefBranch, GitRequest } from "@pervidere/schema";
 import { create } from "zustand";
 import type { ChangesScope } from "./allChanges.ts";
 import { openCompare } from "./compareDialog.ts";

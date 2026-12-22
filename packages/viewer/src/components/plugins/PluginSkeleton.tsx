@@ -6,7 +6,7 @@
  */
 
 const Block = ({ i, w, h, round }: { i: number; w: string; h?: number; round?: boolean }) => (
-  <span className="rae-skel__b" style={{ ["--i" as string]: i, width: w, height: h, borderRadius: round ? "50%" : undefined }} />
+  <span className="pv-skel__b" style={{ ["--i" as string]: i, width: w, height: h, borderRadius: round ? "50%" : undefined }} />
 );
 
 const LIST_WIDTHS = [78, 62, 85, 55, 70, 66, 74, 58];
@@ -15,10 +15,10 @@ const LIST_WIDTHS = [78, 62, 85, 55, 70, 66, 74, 58];
 export function ListSkeleton({ label }: { label: string }) {
   let i = 0;
   return (
-    <div className="rae-skel rae-skel--list" role="status" aria-label={`Loading ${label}`}>
+    <div className="pv-skel pv-skel--list" role="status" aria-label={`Loading ${label}`}>
       <Block i={i++} w="40%" h={8} />
       {LIST_WIDTHS.map((w, n) => (
-        <div key={n} className="rae-skel__row">
+        <div key={n} className="pv-skel__row">
           <Block i={i++} w="14px" h={14} round />
           <Block i={i++} w="38%" h={8} />
           <Block i={i++} w={`${w}%`} />
@@ -31,7 +31,7 @@ export function ListSkeleton({ label }: { label: string }) {
 /** A ticket's fields, in the header band where the real ones land. */
 export function FieldsSkeleton() {
   return (
-    <div className="rae-skel rae-skel--fields" aria-hidden="true">
+    <div className="pv-skel pv-skel--fields" aria-hidden="true">
       {[0, 1, 2, 3].map((n) => (
         <div key={n}>
           <Block i={n} w="45%" h={7} />
@@ -46,12 +46,12 @@ export function FieldsSkeleton() {
 export function TicketSkeleton({ label }: { label: string }) {
   let i = 4;
   return (
-    <div className="rae-skel rae-skel--doc" role="status" aria-label={`Loading ${label}`}>
+    <div className="pv-skel pv-skel--doc" role="status" aria-label={`Loading ${label}`}>
       <Block i={i++} w="30%" h={12} />
       {["96%", "92%", "98%", "64%"].map((w) => (
         <Block key={w} i={i++} w={w} />
       ))}
-      <span className="rae-skel__gap" />
+      <span className="pv-skel__gap" />
       <Block i={i++} w="22%" h={12} />
       {["90%", "72%"].map((w) => (
         <Block key={w} i={i++} w={w} />

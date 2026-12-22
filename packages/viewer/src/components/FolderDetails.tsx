@@ -1,4 +1,4 @@
-import type { NodeKind } from "@rae/schema";
+import type { NodeKind } from "@pervidere/schema";
 import {
   ActionIconButton,
   Box,
@@ -10,8 +10,8 @@ import {
   Stack,
   TagChip,
   Text,
-  Wrap, dur } from "@rae/design-system";
-import { IconClose, IconCopy, IconDetailsClose, IconFocus, IconFolder, IconFolderUp, IconPlus } from "@rae/design-system/icons";
+  Wrap, dur } from "@pervidere/design-system";
+import { IconClose, IconCopy, IconDetailsClose, IconFocus, IconFolder, IconFolderUp, IconPlus } from "@pervidere/design-system/icons";
 import { useMemo } from "react";
 import { FOLDER_PREFIX } from "../graph/drawn.ts";
 import { folderContents, folderPath, parentFolders } from "../graph/folder.ts";

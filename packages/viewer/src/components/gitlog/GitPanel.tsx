@@ -1,7 +1,7 @@
-import { ActionIconButton, Alert, Button, EmptyState, Flex, type MenuEntry, PANEL_STRIP, SegmentedControl, Select, TagChip, Tooltip } from "@rae/design-system";
+import { ActionIconButton, Alert, Button, EmptyState, Flex, type MenuEntry, PANEL_STRIP, SegmentedControl, Select, TagChip, Tooltip } from "@pervidere/design-system";
 import { InitRepoButton, NoRepoState } from "../git/NoRepoState.tsx";
-import type { ProviderSetting } from "@rae/schema";
-import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
+import type { ProviderSetting } from "@pervidere/schema";
+import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { checkoutMoved, remoteLabel } from "../../lib/branches.ts";
 import { cancelRefresh, clearFilters, fetchRepo, markUserInput, openGitLog, panelProvider, refresh, requestRefresh, setProvider, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
@@ -97,7 +97,7 @@ export function GitPanel({ active = true }: { active?: boolean }) {
     if (e.key === "Escape" && !e.defaultPrevented) {
       if (t.closest("[role=menu], [role=dialog], [role=listbox]")) return;
       e.stopPropagation();
-      if (inField) return void root.current?.querySelector<HTMLElement>(".rae-gitlog__grid")?.focus();
+      if (inField) return void root.current?.querySelector<HTMLElement>(".pv-gitlog__grid")?.focus();
       // Esc leaves the Git workspace (GT1), back to the view as it was
       leaveGitSpace();
     }
@@ -106,7 +106,7 @@ export function GitPanel({ active = true }: { active?: boolean }) {
   return (
     <div
       ref={root}
-      className="rae-gitlog"
+      className="pv-gitlog"
       role="region"
       aria-label="Git"
       data-own-keys=""
@@ -121,7 +121,7 @@ export function GitPanel({ active = true }: { active?: boolean }) {
       ) : phase === "idle" || phase === "loading" ? (
         <Skeleton />
       ) : phase === "norepo" ? (
-        <NoRepoState className="rae-gitlog__state" place="gitlog" state="No git repository" refresh={() => void refresh("button")}>
+        <NoRepoState className="pv-gitlog__state" place="gitlog" state="No git repository" refresh={() => void refresh("button")}>
           <EmptyState icon={<IconGitGraph />} title="No git repository" description="This folder isn't in a git repository: there is no history to show.">
             <Flex gap="2" wrap="wrap" justify="center">
               <Button size="xs" variant="outline" onClick={() => void refresh("button")}>
@@ -151,7 +151,7 @@ function ErrorState({ error }: { error: string }) {
   const filtered = useGitLog((s) => filterChips(s.filters).length > 0);
   return (
     <div
-      className="rae-gitlog__alert"
+      className="pv-gitlog__alert"
       data-state="error"
       tabIndex={0}
       data-menu=""
@@ -176,7 +176,7 @@ function ErrorState({ error }: { error: string }) {
 
 function State({ title, text, action }: { title: string; text: string; action: string }) {
   return (
-    <div className="rae-gitlog__state" data-state={title}>
+    <div className="pv-gitlog__state" data-state={title}>
       <EmptyState icon={<IconGitGraph />} title={title} description={text}>
         <Button size="xs" variant="outline" onClick={() => void refresh("button")}>
           {action}
@@ -188,8 +188,8 @@ function State({ title, text, action }: { title: string; text: string; action: s
 
 function Skeleton() {
   return (
-    <div className="rae-gitlog__skel" aria-busy="true">
-      <span className="rae-gitlog__live" role="status" aria-live="polite">
+    <div className="pv-gitlog__skel" aria-busy="true">
+      <span className="pv-gitlog__live" role="status" aria-live="polite">
         Loading the history…
       </span>
       {Array.from({ length: 12 }, (_, i) => (
@@ -231,13 +231,13 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
   const fetching = status?.text === "Fetching…";
   const mrCount = useMergeRequests((s) => (s.dir === dir ? s.list?.requests.length : undefined));
   return (
-    <div className="rae-gitlog__head" tabIndex={0} data-menu="" aria-label="Git panel header" onContextMenu={(e) => openMenu(e, headerMenu())}>
-      <span className="rae-gitlog__repo" title={repo?.root ?? dir}>
+    <div className="pv-gitlog__head" tabIndex={0} data-menu="" aria-label="Git panel header" onContextMenu={(e) => openMenu(e, headerMenu())}>
+      <span className="pv-gitlog__repo" title={repo?.root ?? dir}>
         <IconGitGraph size={13} />
         {label}
       </span>
       {/* Log · Merge requests (GT3), the count of open requests on the second */}
-      <span className="rae-gitlog__tabs" data-menu="">
+      <span className="pv-gitlog__tabs" data-menu="">
         <SegmentedControl
           label="Git view"
           value={tab}
@@ -250,7 +250,7 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
           }}
         />
       </span>
-      {away && <span className="rae-gitlog__note">· your project's history (a comparison is open)</span>}
+      {away && <span className="pv-gitlog__note">· your project's history (a comparison is open)</span>}
       {chip && chip.state !== "unknown" && (
         <Tooltip content={chip.tip}>
           <span data-host-chip="" data-host-state={chip.state} tabIndex={0} data-menu="" aria-label={`${chip.label}: ${chip.tip}`} onContextMenu={(e) => openMenu(e, hostChipMenu(chip.ok ? undefined : chip.tip, tools))}>
@@ -260,15 +260,15 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
       )}
       {chip?.state === "unknown" && (
         // an honest line, never "Couldn't ask GitLab: No GitHub or GitLab remote" (Bart, 2026-12-16)
-        <span className="rae-gitlog__hostmsg" data-host-unknown="" tabIndex={0} data-menu="" title={chip.tip} onContextMenu={(e) => openMenu(e, hostChipMenu(chip.tip, tools))}>
-          <span className="rae-gitlog__hostmsg-text">{chip.tip}</span>
-          <button type="button" className="rae-gitlog__textbtn" data-set-provider="" onClick={(e) => openBelow(e.currentTarget, providerEntries(tools))}>
+        <span className="pv-gitlog__hostmsg" data-host-unknown="" tabIndex={0} data-menu="" title={chip.tip} onContextMenu={(e) => openMenu(e, hostChipMenu(chip.tip, tools))}>
+          <span className="pv-gitlog__hostmsg-text">{chip.tip}</span>
+          <button type="button" className="pv-gitlog__textbtn" data-set-provider="" onClick={(e) => openBelow(e.currentTarget, providerEntries(tools))}>
             Set provider…
           </button>
         </span>
       )}
       {tools?.remote && (chip?.state === "unknown" || tools.setting || (tools.provider && tools.providerFrom !== "url")) && (
-        <span className="rae-gitlog__provider" data-provider-pick="" data-menu="" title="Which kind of host this remote is on: saved in the repository's git config (remote.origin.raeprovider)" onContextMenu={(e) => openMenu(e, hostChipMenu(chip && !chip.ok ? chip.tip : undefined, tools))}>
+        <span className="pv-gitlog__provider" data-provider-pick="" data-menu="" title="Which kind of host this remote is on: saved in the repository's git config (remote.origin.raeprovider)" onContextMenu={(e) => openMenu(e, hostChipMenu(chip && !chip.ok ? chip.tip : undefined, tools))}>
           <Select size="xs" label="Provider" value={providerValue(tools)} onValueChange={(v) => void setProvider(v as ProviderSetting | "auto")} options={providerOptions(tools).map((o) => ({ value: o.value, label: `Provider: ${o.label}` }))} />
         </span>
       )}
@@ -279,12 +279,12 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
           </span>
         </Tooltip>
       )}
-      <span className="rae-gitlog__status" data-tone={status?.tone} role="status" aria-live="polite">
+      <span className="pv-gitlog__status" data-tone={status?.tone} role="status" aria-live="polite">
         {status && (
           <>
             {status.text}
             {status.retry && (
-              <button type="button" className="rae-gitlog__textbtn" onClick={() => void (status.retry === "fetch" ? fetchRepo() : refresh("button"))}>
+              <button type="button" className="pv-gitlog__textbtn" onClick={() => void (status.retry === "fetch" ? fetchRepo() : refresh("button"))}>
                 Retry
               </button>
             )}
@@ -292,7 +292,7 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
           </>
         )}
       </span>
-      {!status && <span className="rae-gitlog__spacer" />}
+      {!status && <span className="pv-gitlog__spacer" />}
       {/* the log's keys (D10): in the strip, the workspace hides the status bar's slots */}
       <StatusKeys title="Git log keys" shortcuts={GIT_LOG_KEYS} />
       <ActionIconButton label="Refresh" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void refresh("button")} />
@@ -333,14 +333,14 @@ function Panes() {
   const setCommitOpen = folded ? (o: boolean) => setFold({ folded: true, open: o }) : setCommitSetting;
   const fit = fitPanes(width, { open: branchesOpen, width: branchesW }, { open: commitOpen, width: commitW, beside: !stacked }, PANEL_STRIP);
   useEffect(() => {
-    panelHooks.focusDetails = () => body.current?.querySelector<HTMLElement>(".rae-gitlog__details")?.focus();
+    panelHooks.focusDetails = () => body.current?.querySelector<HTMLElement>(".pv-gitlog__details")?.focus();
     return () => void (panelHooks.focusDetails = undefined);
   }, []);
   return (
-    <div ref={body} className="rae-gitlog__body" data-stacked={stacked || undefined} data-layout={layout} data-short={short || undefined}>
+    <div ref={body} className="pv-gitlog__body" data-stacked={stacked || undefined} data-layout={layout} data-short={short || undefined}>
       <BranchesPane width={fit.branches} max={fit.branchesMax} setW={setBranchesW} open={branchesOpen} forced={forced} setOpenSetting={setBranchesOpen} />
-      <div className="rae-gitlog__mid">
-        <div className="rae-gitlog__log">
+      <div className="pv-gitlog__mid">
+        <div className="pv-gitlog__log">
           <LogFilters />
           <LargeRepoHint />
           <NoticeRow />
@@ -358,7 +358,7 @@ function LargeRepoHint() {
   const [hidden, setHidden] = useState(false);
   if (!slow || hidden) return null;
   return (
-    <div className="rae-gitlog__hint" tabIndex={0} data-menu="" data-large-hint="" onContextMenu={(e) => openMenu(e, largeRepoMenu(() => setHidden(true)))}>
+    <div className="pv-gitlog__hint" tabIndex={0} data-menu="" data-large-hint="" onContextMenu={(e) => openMenu(e, largeRepoMenu(() => setHidden(true)))}>
       <span>
         This repository is large: <code>{LARGE_REPO_COMMAND}</code> makes the log faster.
       </span>
@@ -372,9 +372,9 @@ function NoticeRow() {
   const notice = useGitLog((s) => s.notice);
   if (!notice) return null;
   return (
-    <div className="rae-gitlog__notice" tabIndex={0} data-menu="" data-notice={notice} onContextMenu={(e) => openMenu(e, noticeMenu(notice))}>
+    <div className="pv-gitlog__notice" tabIndex={0} data-menu="" data-notice={notice} onContextMenu={(e) => openMenu(e, noticeMenu(notice))}>
       <span>
-        <span className="rae-gitlog__mono">{shortSha(notice)}</span> isn't in the list shown.
+        <span className="pv-gitlog__mono">{shortSha(notice)}</span> isn't in the list shown.
       </span>
       <Button size="2xs" variant="outline" onClick={() => showHistoryOf(notice)}>
         Show its history

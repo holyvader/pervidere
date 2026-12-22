@@ -1,4 +1,4 @@
-import type { DebugBreakpoint, DebugConsoleEntry, DebugFrame, DebugPaused, DebugStatus, LiveValue } from "@rae/schema";
+import type { DebugBreakpoint, DebugConsoleEntry, DebugFrame, DebugPaused, DebugStatus, LiveValue } from "@pervidere/schema";
 import { isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Resolver } from "../preview/frames.ts";
@@ -15,7 +15,7 @@ import type { Resolver } from "../preview/frames.ts";
  */
 
 /** A logpoint's mark, first in its console.log: the console entry is the logpoint's, not the page's. */
-export const LOGPOINT = "⁣rae-lp:";
+export const LOGPOINT = "⁣pv-lp:";
 /** Scripts stepping never stops in (regexes on their URLs). */
 export const BLACKBOX = [
   "/node_modules/",
@@ -23,7 +23,7 @@ export const BLACKBOX = [
   "/@vite/",
   "/@react-refresh",
   "/_next/static/chunks/(webpack|framework|main)",
-  "__rae_preview",
+  "__pv_preview",
   "^node:",
   "/next/dist/",
   // Turbopack's chunks of packages (`node_modules_next_dist_…js`) and its runtime
@@ -31,7 +31,7 @@ export const BLACKBOX = [
   "\\[turbopack\\]",
 ];
 /** What a pause hands out (scope objects, evaluated values): let go on resume, so the runtime can free them. */
-export const PAUSE_GROUP = "rae-pause";
+export const PAUSE_GROUP = "pv-pause";
 
 /** Await parents kept in a pause's call stack. */
 const ASYNC_DEPTH = 16;
@@ -474,7 +474,7 @@ export class ScriptSession {
     type Result = { result: RemoteObject; exceptionDetails?: { exception?: RemoteObject; text: string } };
     const r = frame
       ? await this.send<Result>("Debugger.evaluateOnCallFrame", { callFrameId: frame, expression, silent, throwOnSideEffect: pure, objectGroup: PAUSE_GROUP })
-      : await this.send<Result>("Runtime.evaluate", { expression, silent, replMode: true, userGesture: true, ...(pure ? { throwOnSideEffect: true } : {}), objectGroup: this.paused ? PAUSE_GROUP : "rae-console" });
+      : await this.send<Result>("Runtime.evaluate", { expression, silent, replMode: true, userGesture: true, ...(pure ? { throwOnSideEffect: true } : {}), objectGroup: this.paused ? PAUSE_GROUP : "pv-console" });
     if (r.exceptionDetails) {
       const ex = r.exceptionDetails.exception;
       throw new Error(ex?.description?.split("\n")[0] ?? r.exceptionDetails.text);
@@ -523,7 +523,7 @@ export class ScriptSession {
   clearConsole() {
     // the runtime lets go of what it logged and what the console evaluated
     void this.send("Runtime.discardConsoleEntries").catch(() => {});
-    void this.send("Runtime.releaseObjectGroup", { objectGroup: "rae-console" }).catch(() => {});
+    void this.send("Runtime.releaseObjectGroup", { objectGroup: "pv-console" }).catch(() => {});
   }
 }
 

@@ -1,5 +1,5 @@
-import { Box, Text, Tooltip } from "@rae/design-system";
-import type { GraphNode } from "@rae/schema";
+import { Box, Text, Tooltip } from "@pervidere/design-system";
+import type { GraphNode } from "@pervidere/schema";
 import { useMemo, useState } from "react";
 import { isPrimitiveType } from "../lib/typeText.ts";
 import { targetOf } from "../lib/typeTargets.ts";
@@ -74,7 +74,7 @@ export function TypeText({ text, owner, block, flat, optional, onLink }: { text:
       return (
         <span
           key={key}
-          className={`rae-tok--${t.k} rae-tok--fold`}
+          className={`pv-tok--${t.k} pv-tok--fold`}
           data-folded={t.fold ? "" : undefined}
           role="button"
           tabIndex={0}
@@ -95,14 +95,14 @@ export function TypeText({ text, owner, block, flat, optional, onLink }: { text:
       );
     const target = t.k === "type" ? links.get(t.t) : undefined;
     if (!target) return (
-      <span key={key} className={`rae-tok--${t.k}`}>
+      <span key={key} className={`pv-tok--${t.k}`}>
         {t.t}
       </span>
     );
     return (
       <span
         key={key}
-        className={`rae-tok--${t.k} rae-tok--link`}
+        className={`pv-tok--${t.k} pv-tok--link`}
         role="link"
         tabIndex={0}
         onClick={(e) => {

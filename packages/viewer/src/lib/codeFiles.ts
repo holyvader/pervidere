@@ -1,4 +1,4 @@
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 import { fuzzyMatches, fuzzyScore } from "./fuzzy.ts";
 import { hasCode } from "./nodeDiff.ts";
 import { pluginLanguageFor } from "./pluginLanguages.ts";

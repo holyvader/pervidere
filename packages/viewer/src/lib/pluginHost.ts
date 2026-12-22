@@ -1,4 +1,4 @@
-import { allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginViewDecl } from "@rae/schema/plugins";
+import { allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginViewDecl } from "@pervidere/schema/plugins";
 import { normalizeDetail, normalizeView, type Detail, type ViewState } from "./pluginViews.ts";
 
 /*
@@ -33,7 +33,7 @@ export const BOOTSTRAP = `<!doctype html><html><head><meta http-equiv="Content-S
 </script></head><body></body></html>`;
 
 /** The iframe's attributes (A4): no `allow`, no `src`. */
-export const frameAttributes = (id: string): Record<string, string> => ({ sandbox: "allow-scripts", hidden: "", "data-rae-plugin": id, srcdoc: BOOTSTRAP });
+export const frameAttributes = (id: string): Record<string, string> => ({ sandbox: "allow-scripts", hidden: "", "data-pv-plugin": id, srcdoc: BOOTSTRAP });
 
 /** The worker's `rae` global (host API v2, spec §7.4): promise calls over the port, its handler tables. */
 export function prelude(plugin: { id: string; version: string }): string {

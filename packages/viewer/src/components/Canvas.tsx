@@ -2,7 +2,7 @@ import { CANVAS_ADD } from "../lib/features.ts";
 import { useReview } from "../lib/review.ts";
 import { TREE_DRAG_TYPE } from "../lib/treeDrag.ts";
 import { ReviewPopover } from "./review/ReviewThreads.tsx";
-import { ContextMenu, motionMs, type Shortcut, tokenVar, useColorMode } from "@rae/design-system";
+import { ContextMenu, motionMs, type Shortcut, tokenVar, useColorMode } from "@pervidere/design-system";
 import {
   applyNodeChanges,
   Background,
@@ -85,7 +85,7 @@ const SHORTCUTS: Shortcut[] = [
 /** Fitting keeps clear of the canvas chrome: the relation filters on top, the controls and minimap below. */
 const FIT_PADDING = { top: "48px", bottom: "48px", left: "48px", right: "48px" } as const;
 /** No review comments on the project's own diagram. */
-const NO_THREADS = new Map<string, import("@rae/schema").ReviewThread[]>();
+const NO_THREADS = new Map<string, import("@pervidere/schema").ReviewThread[]>();
 const FIT = { padding: FIT_PADDING, maxZoom: 1 } as const;
 /** Flowing relations: only while at most this many edges are drawn (more costs frames). */
 const ANIMATE_ALL = 120;
@@ -368,9 +368,9 @@ export function Canvas() {
   return (
     <DiagramCovProvider snapshot={snapshot ?? undefined} placed={placed}>
     <DiagramFocus />
-    <div className="rae-canvas-shell" ref={shellRef}>
+    <div className="pv-canvas-shell" ref={shellRef}>
       <div
-        className="rae-canvas"
+        className="pv-canvas"
         ref={canvasRef}
         tabIndex={-1}
         data-selection={selection.length ? "" : undefined}
@@ -432,7 +432,7 @@ export function Canvas() {
               // Cards select anywhere; frames (files holding elements, folders) only from their header —
               // where they're dragged. Their room acts as empty canvas (FrameNode: click clears, drag pans).
               const target = e.target as HTMLElement;
-              if (target.closest(".rae-icon-btn, .rae-contains")) return;
+              if (target.closest(".pv-icon-btn, .pv-contains")) return;
               if (n.type === "frame" && !target.closest(`.${FRAME_HANDLE}`)) return;
               select(n.id, e.metaKey || e.ctrlKey || e.shiftKey);
             }}
@@ -483,7 +483,7 @@ export function Canvas() {
           <NodeTooltip tip={tip && placed.some((p) => p.element.id === tip.id) ? tip : null} snapshot={snapshot} index={index} {...tooltip.tooltipProps} />
         )}
         {codeNode && codeEntry && snapshot && <NodeCodeDialog node={codeNode} snapshot={snapshot} diff={codeEntry.diff} line={codeEntry.line} />}
-        {marquee.box && <div className="rae-marquee" style={marquee.box} />}
+        {marquee.box && <div className="pv-marquee" style={marquee.box} />}
         {CANVAS_ADD && <ExplorationPicker />}
         <ReviewPopover snapshot={snapshot} />
         <ContextMenu

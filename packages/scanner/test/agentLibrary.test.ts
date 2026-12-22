@@ -8,7 +8,7 @@ let root: string;
 let home: string;
 let n = 0;
 beforeAll(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), "rae-library-")));
+  root = realpathSync(mkdtempSync(join(tmpdir(), "pv-library-")));
   home = join(root, "home");
   mkdirSync(home);
 });

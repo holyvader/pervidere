@@ -1,5 +1,5 @@
-import type { ThreadState, WorktreeInfo, WorktreeList, WorktreeRepo } from "@rae/schema";
-import type { BranchIssue } from "@rae/schema/plugins";
+import type { ThreadState, WorktreeInfo, WorktreeList, WorktreeRepo } from "@pervidere/schema";
+import type { BranchIssue } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { lastSnapshotList, type SnapshotList } from "./api.ts";
 import { scannedFolders } from "./folders.ts";

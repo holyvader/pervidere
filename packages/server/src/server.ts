@@ -4,44 +4,44 @@
  * the Vite dev plugin — snapshots, folder browsing, scanning (in-process). Only answers requests from
  * the app itself: loopback Host, same-origin Origin.
  *
- *   rae-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>]
- * Prints `RAE_SERVER_URL=http://127.0.0.1:<port>` once listening.
+ *   pervidere-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>]
+ * Prints `PERVIDERE_SERVER_URL=http://127.0.0.1:<port>` once listening.
  */
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { arch, homedir, release, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@rae/scanner/git";
-import { closeCodeNav, codeRequest } from "@rae/scanner/code-nav";
-import { followTerminals, stopAllTerminals, terminalRequest } from "@rae/scanner/terminal";
-import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@rae/scanner/scripts";
-import { runScanJob, type ScanEvent } from "@rae/scanner/job";
-import { upgradeIndex } from "@rae/scanner/snapshot-index";
-import { followProject } from "@rae/scanner/watch";
-import { isBranchName, removeTrees } from "@rae/scanner/git";
-import { gitReviewRequest, REVIEW_BODY_MAX } from "@rae/scanner/review-write";
-import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@rae/scanner/agent";
-import { sweepForks } from "@rae/scanner/forks";
-import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@rae/scanner/threads";
-import { refreshSnapshot } from "@rae/scanner/refresh";
-import { checkTarget, startPreview } from "@rae/scanner/preview";
-import { debugRequest, followDebug, setTransport } from "@rae/scanner/debugger";
-import { pipeTransport } from "@rae/scanner/debugger/cdp";
-import { freePort, portListeners } from "@rae/scanner/ports";
-import { SCAN_VERSION } from "@rae/scanner/version";
-import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "@rae/scanner/session-diff";
-import { projectChanges, revertFile, revertFiles, revertProject } from "@rae/scanner/revert";
-import { prepareBranchRun, removeBranchRun } from "@rae/scanner/branch-run";
-import { ATTACHMENT_HEADERS, attachmentFile } from "@rae/scanner/agent-attachments";
-import { parseHistory, readHistory, writeHistory } from "@rae/scanner/agent-history";
-import { libraryRequest } from "@rae/scanner/agent-library";
-import { LOOPS_BODY_MAX, loopsRequest } from "@rae/scanner/agent-loops";
-import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@rae/scanner/tests";
-import { testsWatchStream } from "@rae/scanner/tests-watch";
-import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@rae/scanner/plugins";
-import { webUrl } from "@rae/schema/plugins";
-import { CLONE_BODY_MAX, cloneCheck, cloneReposRequest, startClone } from "@rae/scanner/clone";
-import type { CloneEvent } from "@rae/schema";
+import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPath, gitPull, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, isRequestUrl, parseDiffRequest, refreshTools } from "@pervidere/scanner/git";
+import { closeCodeNav, codeRequest } from "@pervidere/scanner/code-nav";
+import { followTerminals, stopAllTerminals, terminalRequest } from "@pervidere/scanner/terminal";
+import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@pervidere/scanner/scripts";
+import { runScanJob, type ScanEvent } from "@pervidere/scanner/job";
+import { upgradeIndex } from "@pervidere/scanner/snapshot-index";
+import { followProject } from "@pervidere/scanner/watch";
+import { isBranchName, removeTrees } from "@pervidere/scanner/git";
+import { gitReviewRequest, REVIEW_BODY_MAX } from "@pervidere/scanner/review-write";
+import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@pervidere/scanner/agent";
+import { sweepForks } from "@pervidere/scanner/forks";
+import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@pervidere/scanner/threads";
+import { refreshSnapshot } from "@pervidere/scanner/refresh";
+import { checkTarget, startPreview } from "@pervidere/scanner/preview";
+import { debugRequest, followDebug, setTransport } from "@pervidere/scanner/debugger";
+import { pipeTransport } from "@pervidere/scanner/debugger/cdp";
+import { freePort, portListeners } from "@pervidere/scanner/ports";
+import { SCAN_VERSION } from "@pervidere/scanner/version";
+import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "@pervidere/scanner/session-diff";
+import { projectChanges, revertFile, revertFiles, revertProject } from "@pervidere/scanner/revert";
+import { prepareBranchRun, removeBranchRun } from "@pervidere/scanner/branch-run";
+import { ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-attachments";
+import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
+import { libraryRequest } from "@pervidere/scanner/agent-library";
+import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
+import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
+import { testsWatchStream } from "@pervidere/scanner/tests-watch";
+import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@pervidere/scanner/plugins";
+import { webUrl } from "@pervidere/schema/plugins";
+import { CLONE_BODY_MAX, cloneCheck, cloneReposRequest, startClone } from "@pervidere/scanner/clone";
+import type { CloneEvent } from "@pervidere/schema";
 
 const { values } = parseArgs({
   options: {
@@ -55,7 +55,7 @@ const { values } = parseArgs({
 
 // The desktop app passes its window's debugger in on two pipes (we write fd 3, read fd 4): the
 // live preview's breakpoints. No port is opened for it.
-if (process.env.RAE_CDP_PIPE === "3,4") {
+if (process.env.PERVIDERE_CDP_PIPE === "3,4") {
   const transport = pipeTransport(createReadStream("", { fd: 4 }), createWriteStream("", { fd: 3 }));
   setTransport(async () => transport);
 }
@@ -96,15 +96,15 @@ const branchRunsDir = join(dirname(snapshotsDir), "branch-runs");
 // commits a comparison reads, exported (scanner/src/git.ts exportCommit): in the app's data too
 const treesDir = join(dirname(snapshotsDir), "trees");
 const STORAGE_MAX = 32 * 1024 * 1024;
-// Plugins: user-level folders next to the snapshots (RAE_PLUGINS_DIR overrides; scanner/src/plugins.ts)
+// Plugins: user-level folders next to the snapshots (PERVIDERE_PLUGINS_DIR overrides; scanner/src/plugins.ts)
 const pluginsDir = resolve(pluginsDirFor(dirname(snapshotsDir)));
 // the built-in plugins (Linear, Jira): --builtin-plugins (the desktop app's resources), else
-// RAE_BUILTIN_PLUGINS_DIR, else from source the repo's plugins/ (a compiled sidecar has no such folder)
+// PERVIDERE_BUILTIN_PLUGINS_DIR, else from source the repo's plugins/ (a compiled sidecar has no such folder)
 const compiled = import.meta.dir.includes("$bunfs") || import.meta.dir.includes("~BUN");
 const builtinFlag = values["builtin-plugins"];
 const builtinDir = builtinPluginsDirFor(builtinFlag && resolve(builtinFlag), compiled ? undefined : join(import.meta.dir, "../../../plugins"));
 const builtinPluginsDir = builtinDir && resolve(builtinDir);
-// network (RAE_FAKE_NET=1: the fake world), the keychain (Bun.secrets; RAE_FAKE_KEYCHAIN=1: memory)
+// network (PERVIDERE_FAKE_NET=1: the fake world), the keychain (Bun.secrets; PERVIDERE_FAKE_KEYCHAIN=1: memory)
 const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env, builtinPluginsDir);
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), worktreesRoot: worktreesRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
@@ -132,7 +132,7 @@ async function readCapped(req: Request, max: number): Promise<string | null> {
 }
 
 {
-  const tsgo = process.env.RAE_TSGO_PATH;
+  const tsgo = process.env.PERVIDERE_TSGO_PATH;
   log(`start: bun ${Bun.version}, ${process.platform} ${release()} ${arch()}, tmp ${tmpdir()}`);
   log(`snapshots: ${snapshotsDir}`);
   log(`tsgo: ${tsgo ? `${tsgo} (${existsSync(tsgo) ? "found" : "MISSING"}, lib.d.ts ${existsSync(join(dirname(tsgo), "lib.d.ts")) ? "found" : "MISSING"})` : "from the typescript package"}`);
@@ -1226,7 +1226,7 @@ process.stdin.on("end", () => {
   void stopAllRuns(150);
   void stopAllTestRuns(150);
 });
-console.log(`RAE_SERVER_URL=http://127.0.0.1:${server.port}`);
+console.log(`PERVIDERE_SERVER_URL=http://127.0.0.1:${server.port}`);
 
 /** A library write is refused while Claude works in that project, or reads its `.claude` from a thread (A2). */
 function libraryBusy(body: unknown): string | undefined {

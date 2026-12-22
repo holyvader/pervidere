@@ -37,7 +37,7 @@ export function showSideView(v: TreeView, query?: string) {
   if (v === "search" && !movedAway(v) && searchPlace() === "bottom") {
     showPanel("search");
     if (query || !useCodeEditor.getState().results) openSearch(query);
-    focusField(".rae-bpanel .rae-codev__search-input");
+    focusField(".pv-bpanel .pv-codev__search-input");
     return;
   }
   if (movedAway(v)) revealView(v);
@@ -51,7 +51,7 @@ export function showSideView(v: TreeView, query?: string) {
  */
 export function focusExplorer() {
   const s = useExplorer.getState();
-  const inTree = !!document.activeElement?.closest(".rae-filetree [role=tree]");
+  const inTree = !!document.activeElement?.closest(".pv-filetree [role=tree]");
   if (inTree && s.treeView === "project" && !movedAway("project")) {
     s.setTreeOpen(false);
     return focusEditor();
@@ -59,7 +59,7 @@ export function focusExplorer() {
   showSideView("project");
   let tries = 0;
   const go = () => {
-    const tree = document.querySelector<HTMLElement>(".rae-filetree [role=tree]");
+    const tree = document.querySelector<HTMLElement>(".pv-filetree [role=tree]");
     const row = tree?.querySelector<HTMLElement>("[role=treeitem][data-selected]") ?? tree?.querySelector<HTMLElement>("[role=treeitem]");
     if (row) return row.focus();
     if (++tries < 30) requestAnimationFrame(go);
@@ -69,7 +69,7 @@ export function focusExplorer() {
 
 /** The keys back in the editor shown (Esc in the tree). */
 export function focusEditor() {
-  const pane = document.querySelector<HTMLElement>(".rae-codev__group-pane[data-focused] .cm-content") ?? document.querySelector<HTMLElement>(".rae-codev__group-pane .cm-content");
+  const pane = document.querySelector<HTMLElement>(".pv-codev__group-pane[data-focused] .cm-content") ?? document.querySelector<HTMLElement>(".pv-codev__group-pane .cm-content");
   if (pane) pane.focus({ preventScroll: true });
   else restoreMainFocus();
 }
@@ -78,7 +78,7 @@ export function focusEditor() {
 /** Focuses the Search view's field (once it's mounted), its text selected. */
 export function focusSideSearch(query?: string) {
   if (query) openSearch(query);
-  focusField(".rae-sidesearch input");
+  focusField(".pv-sidesearch input");
 }
 
 function focusField(selector: string) {

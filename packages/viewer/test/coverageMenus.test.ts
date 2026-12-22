@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { CoverageSummary } from "@rae/schema/coverage";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { CoverageSummary } from "@pervidere/schema/coverage";
 import {
   calloutMenu,
   callPillMenu,
@@ -16,7 +16,7 @@ import {
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { setCoverageMode, useCoverage } from "../src/lib/coverage.ts";
 import { useExplorer } from "../src/store.ts";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 
 /*
  * The entries of every coverage menu (CLAUDE.md: a unit test for each menu's entries; impl review

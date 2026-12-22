@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { projectChanges, revertFiles, revertProject } from "../src/revert.ts";
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "rae-revert-")));
+const root = realpathSync(mkdtempSync(join(tmpdir(), "pv-revert-")));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 const put = (file: string, text: string) => {

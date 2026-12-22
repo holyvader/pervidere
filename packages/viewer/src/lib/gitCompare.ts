@@ -1,4 +1,4 @@
-import type { GitRefBranch, GitRefs, GitRequest } from "@rae/schema";
+import type { GitRefBranch, GitRefs, GitRequest } from "@pervidere/schema";
 import { baseBranchOf } from "./branches.ts";
 import type { CompareRequest } from "./compareDialog.ts";
 

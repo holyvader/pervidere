@@ -14,7 +14,7 @@ export const GraphCell = memo(function GraphCell({ row, h, width, fade, head, hl
   const x = laneX(row.col);
   const y = h / 2;
   return (
-    <svg className="rae-gitlog__graph" width={width} height={h} viewBox={`0 0 ${width} ${h}`} aria-hidden="true" data-fade={fade || undefined}>
+    <svg className="pv-gitlog__graph" width={width} height={h} viewBox={`0 0 ${width} ${h}`} aria-hidden="true" data-fade={fade || undefined}>
       {row.top.map((l, i) => (
         <path key={`t${i}`} d={linePath(l, "top", h)} stroke={laneColor(l.color)} opacity={dim(l.color)} />
       ))}
@@ -36,8 +36,8 @@ export const GraphCell = memo(function GraphCell({ row, h, width, fade, head, hl
 export function UncommittedCell({ col, h, width }: { col: number; h: number; width: number }) {
   const x = laneX(col);
   return (
-    <svg className="rae-gitlog__graph" width={width} height={h} aria-hidden="true">
-      <path className="rae-gitlog__dash" d={`M${x} ${h / 2}V${h}`} stroke="var(--chakra-colors-fg-subtle)" />
+    <svg className="pv-gitlog__graph" width={width} height={h} aria-hidden="true">
+      <path className="pv-gitlog__dash" d={`M${x} ${h / 2}V${h}`} stroke="var(--chakra-colors-fg-subtle)" />
       <circle cx={x} cy={h / 2} r={3.5} fill="var(--chakra-colors-panel-bg)" stroke="var(--chakra-colors-fg-subtle)" />
     </svg>
   );

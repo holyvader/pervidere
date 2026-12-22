@@ -1,4 +1,4 @@
-import type { GraphNode, NodeKind, Snapshot } from "@rae/schema";
+import type { GraphNode, NodeKind, Snapshot } from "@pervidere/schema";
 import type { GraphIndex } from "../graph/relations.ts";
 
 /** What counts as a "function" for the big-file limit: everything that runs (not types, not constants). */

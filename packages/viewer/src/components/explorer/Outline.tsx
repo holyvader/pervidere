@@ -1,4 +1,4 @@
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 import { useMemo } from "react";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
@@ -31,19 +31,19 @@ export function Outline({ onActivate, selectedId }: { onActivate: (id: string) =
             .sort((a, b) => a.loc!.line - b.loc!.line),
     [snapshot, file],
   );
-  if (!file) return <div className="rae-outline__empty">Open a file or select an element.</div>;
-  if (!decls.length) return <div className="rae-outline__empty">{file.split("/").pop()} declares no elements.</div>;
+  if (!file) return <div className="pv-outline__empty">Open a file or select an element.</div>;
+  if (!decls.length) return <div className="pv-outline__empty">{file.split("/").pop()} declares no elements.</div>;
   return (
-    <div className="rae-outline" role="tree" aria-label={`Outline of ${file}`}>
+    <div className="pv-outline" role="tree" aria-label={`Outline of ${file}`}>
       {decls.map((n) => {
         const Icon = KIND_META[n.kind].icon;
         return (
-          <button key={n.id} type="button" role="treeitem" className="rae-outline__row" data-selected={n.id === selectedId || undefined} title={`${KIND_META[n.kind].label} · ${file}:${n.loc!.line}`} onClick={() => onActivate(n.id)} onContextMenu={(e) => openElementMenu(e, n.id)}>
-            <span className="rae-outline__icon" data-kind={n.kind} aria-hidden>
+          <button key={n.id} type="button" role="treeitem" className="pv-outline__row" data-selected={n.id === selectedId || undefined} title={`${KIND_META[n.kind].label} · ${file}:${n.loc!.line}`} onClick={() => onActivate(n.id)} onContextMenu={(e) => openElementMenu(e, n.id)}>
+            <span className="pv-outline__icon" data-kind={n.kind} aria-hidden>
               <Icon size={14} />
             </span>
-            <span className="rae-outline__name">{n.name}</span>
-            <span className="rae-outline__line">{n.loc!.line}</span>
+            <span className="pv-outline__name">{n.name}</span>
+            <span className="pv-outline__line">{n.loc!.line}</span>
           </button>
         );
       })}

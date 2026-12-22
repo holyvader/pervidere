@@ -184,7 +184,7 @@ export const startDrag = (id: ViewId) => useViewLayout.setState({ dragging: id }
 export const endDrag = () => useViewLayout.getState().dragging !== undefined && useViewLayout.setState({ dragging: undefined });
 
 /** The drag's payload type (a view's tab, rail icon or activity item). */
-export const VIEW_DRAG_TYPE = "application/x-rae-view";
+export const VIEW_DRAG_TYPE = "application/x-pv-view";
 
 // ── Wiring ──────────────────────────────────────────────────────────────────────────────────────────
 

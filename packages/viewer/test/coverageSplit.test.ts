@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { MenuEntry } from "@rae/design-system";
-import type { Snapshot } from "@rae/schema";
-import { type CoverageFileData, type CoverageSummary, type FileCoverage, fromIstanbul, lineStates, firstColsOf } from "@rae/schema/coverage";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { Snapshot } from "@pervidere/schema";
+import { type CoverageFileData, type CoverageSummary, type FileCoverage, fromIstanbul, lineStates, firstColsOf } from "@pervidere/schema/coverage";
 import { armAround, closeCoverageSplit, focusRows, type FocusRow, inFocus, openCoverageSplit, pickSite, siteExtent, siteToOpen, writeFocus } from "../src/lib/coverageSplit.ts";
 import { addedLinesOf, diffSourceOf, elementPatch, marksFor, NO_CHANGES, NOT_WORKTREE, patchCov } from "../src/lib/coverageChanged.ts";
 import { coverageModel, restrictToChanged, riskWords } from "../src/lib/coverageGutter.ts";

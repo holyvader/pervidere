@@ -1,8 +1,8 @@
-import type { ChangeKind, Edge, GraphNode, Snapshot } from "@rae/schema";
+import type { ChangeKind, Edge, GraphNode, Snapshot } from "@pervidere/schema";
 import { typeLines } from "./syntax.ts";
 
 /*
- * A diff snapshot (`snapshot.diff`, see @rae/scanner's diffScan) is the head's graph plus what
+ * A diff snapshot (`snapshot.diff`, see @pervidere/scanner's diffScan) is the head's graph plus what
  * changed against the base. On load, what only the base had (removed nodes and edges) is put into
  * the graph as ghosts, so everything (tree, canvas, details, relations) can show it; the diff
  * overlay hides them again when it's off.

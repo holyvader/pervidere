@@ -1,5 +1,5 @@
-import { MOTION } from "@rae/design-system/motion";
-import type { Snapshot } from "@rae/schema";
+import { MOTION } from "@pervidere/design-system/motion";
+import type { Snapshot } from "@pervidere/schema";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -51,8 +51,8 @@ const followNotice = (all: number, on: number) => `Claude added ${all} elements:
  * (D9: no notices while Claude works).
  */
 let followTurnFresh: Set<string> | undefined;
-/** How long an element a Claude edit adds takes to fade in (canvas.css `rae-appear`). */
-/** An added element's fade-in (canvas.css .rae-appear): its relations fade after it. */
+/** How long an element a Claude edit adds takes to fade in (canvas.css `pv-appear`). */
+/** An added element's fade-in (canvas.css .pv-appear): its relations fade after it. */
 export const APPEAR_MS = MOTION.hover + MOTION.panel;
 /** The details sidebar's default width (px). */
 export const SIDEBAR_WIDTH = 440;
@@ -243,7 +243,7 @@ interface ExplorerState {
   pending?: PendingExpansion;
   focusId?: string;
   fitIds?: string[];
-  /** Elements a Claude edit just brought onto the diagram: they fade in (canvas.css `.rae-appear`), then this clears. */
+  /** Elements a Claude edit just brought onto the diagram: they fade in (canvas.css `.pv-appear`), then this clears. */
   appearing: string[];
 
   /** What is drawn, and where (container-relative positions, containers first). */

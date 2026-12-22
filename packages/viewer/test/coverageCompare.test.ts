@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { MenuEntry } from "@rae/design-system";
-import type { GraphNode, Snapshot } from "@rae/schema";
-import { addTotals, type CoverageFileData, type CoverageSnapshotInfo, type CoverageSummary, deltaOf, type FileCoverage, firstColsOf, fromIstanbul, lineMapOf, lineStates, placeCoverage, summaryOf } from "@rae/schema/coverage";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
+import { addTotals, type CoverageFileData, type CoverageSnapshotInfo, type CoverageSummary, deltaOf, type FileCoverage, firstColsOf, fromIstanbul, lineMapOf, lineStates, placeCoverage, summaryOf } from "@pervidere/schema/coverage";
 import type { StackNode } from "../src/graph/renderStack.ts";
 import { beforeClaudeRun, callMark, type CompareData, compareBanners, compareFiles, compareRows, coverageSource, dirOf, elementMark, elementRows, fileSummary, inOrder, keptRuns, otherRuns, previousRun, renderMark, rowChanged, rowWords, totalsDelta, totalsText } from "../src/lib/coverageCompare.ts";
 import { baselines } from "../src/lib/coverageCompareOpen.ts";

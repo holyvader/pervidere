@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { Snapshot } from "@rae/schema";
-import { type TestFile, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@rae/schema/tests";
-import { INSTALL_SCRIPT } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { Snapshot } from "@pervidere/schema";
+import { type TestFile, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@pervidere/schema/tests";
+import { INSTALL_SCRIPT } from "@pervidere/schema";
 import { useScripts } from "../src/lib/scripts.ts";
 import { usePanel } from "../src/lib/panel.ts";
 import { barMenu, chipMenu, detailTabsMenu, panelBarMenu, tableRowMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, evidenceMenu, debugRunMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
@@ -29,7 +29,7 @@ const file: TestFile = {
   mtimeMs: 1000,
   nodes: [{ ...node(["price"], "suite"), children: [node(["price", "a"]), node(["price", "b"]), node(["price", "n %i"], "test", { template: true })] }],
 };
-const pkg = { dir: "", runner: "fake" as const, evidence: ["rae-fake.json"], state: "ready" as const, can: { run: true, debug: true, coverage: true, branches: true, live: true }, manager: "bun" as const };
+const pkg = { dir: "", runner: "fake" as const, evidence: ["pv-fake.json"], state: "ready" as const, can: { run: true, debug: true, coverage: true, branches: true, live: true }, manager: "bun" as const };
 const info: TestsInfo = { root: "/p", packages: [pkg, { ...pkg, dir: "vt", runner: "vitest", state: "notInstalled", why: "vitest isn't installed here. Run install.", can: { ...pkg.can, run: false } }], files: [file], links: { "src/price.ts": [{ test: F, by: "name" }], "src/tax.ts": [{ test: F, by: "import" }] }, fake: true };
 const res = (titles: string[], status: TestResult["status"], extra: Partial<TestResult> = {}): TestResult => ({ id: testId(F, titles), file: F, titles, status, run: "r1", at: 2000, durationMs: 2, ...extra });
 const run = (o: Partial<TestRunSummary> = {}): TestRunSummary => ({ id: "r1", root: "/p", package: "", runner: "fake", mode: "run", label: "price.test.ts", status: "failed", counts: { passed: 2, failed: 1, skipped: 0, todo: 0, total: 3 }, files: [F], startedAt: 0, endedAt: 1600, exitCode: 1, command: "node x", ...o });
@@ -263,7 +263,7 @@ describe("menus (CLAUDE.md: every surface)", () => {
     // inside the setup popover (tester m6): no Show setup; an evidence line adds its copy; Install when not installed
     expect(labels(evidenceMenu(info.packages[1]!))).toEqual(["Open package.json", "|", "Install", "|", "Copy runner and version"]);
     expect(labels(evidenceMenu(info.packages[1]!, "package.json \"jest\""))).toEqual(["Open package.json", "|", "Install", "|", "Copy evidence line", "Copy runner and version"]);
-    expect(labels(evidenceMenu(info.packages[0]!, "rae-fake.json"))).toEqual(["Open package.json", "|", "Copy evidence line", "Copy runner and version"]);
+    expect(labels(evidenceMenu(info.packages[0]!, "pv-fake.json"))).toEqual(["Open package.json", "|", "Copy evidence line", "Copy runner and version"]);
     expect(labels(tabMenu("output"))).toEqual(["Show"]);
   });
   test("detail: frame, expected / received, header", () => {

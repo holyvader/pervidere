@@ -1,4 +1,4 @@
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import {
   type CoverageCounts,
   type CoverageSnapshotInfo,
@@ -16,8 +16,8 @@ import {
   rollup,
   STATE_RANK,
   toLf,
-} from "@rae/schema/coverage";
-import { isTestFile } from "@rae/schema/tests";
+} from "@pervidere/schema/coverage";
+import { isTestFile } from "@pervidere/schema/tests";
 import type { CallSite } from "../graph/callTree.ts";
 import type { StackNode } from "../graph/renderStack.ts";
 import { callRowCoverage, type ElementCov, elementCoverage, isFileLike, renderRowCoverage } from "./coverageLens.ts";

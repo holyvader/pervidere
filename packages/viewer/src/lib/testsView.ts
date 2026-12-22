@@ -1,4 +1,4 @@
-import { isE2eRunner, isTestFile, mergeResults, type TestFile, type TestFileResult, type TestNode, type TestPackage, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@rae/schema/tests";
+import { isE2eRunner, isTestFile, mergeResults, type TestFile, type TestFileResult, type TestNode, type TestPackage, type TestResult, type TestRunSummary, type TestsInfo, testId } from "@pervidere/schema/tests";
 
 /*
  * The Tests workspace's pure parts (no store, no DOM): statuses rolled up the tree, the summary line,

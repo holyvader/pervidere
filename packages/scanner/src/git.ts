@@ -3,7 +3,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, sep } from "node:path";
-import { type GitBranch, type GitRepo, type GitRequest, PROVIDER_SETTINGS, type ProviderSetting } from "@rae/schema";
+import { type GitBranch, type GitRepo, type GitRequest, PROVIDER_SETTINGS, type ProviderSetting } from "@pervidere/schema";
 
 export type RepoInfo = Omit<GitRepo, "dirty">;
 export type BranchRef = GitBranch;
@@ -30,14 +30,14 @@ let found: string | null | undefined;
  * The git to run. Apps started from the Finder get a bare PATH (/usr/bin:/bin:…), so the usual
  * install places are looked at too. On macOS, /usr/bin/git is only a shim: without the Command Line
  * Tools, running it pops up their installer, so it's used only when they (or Xcode) are there.
- * `RAE_GIT` overrides. Null when there's no git.
+ * `PERVIDERE_GIT` overrides. Null when there's no git.
  */
 export function gitPath(): string | null {
   // the "git missing" test switch (exactly "1", like the other fakes): PATH and /usr/bin can't fake it
-  if (process.env.RAE_FAKE_NO_GIT === "1") return null;
+  if (process.env.PERVIDERE_FAKE_NO_GIT === "1") return null;
   if (found !== undefined) return found;
   const exe = process.platform === "win32" ? "git.exe" : "git";
-  const fromEnv = process.env.RAE_GIT;
+  const fromEnv = process.env.PERVIDERE_GIT;
   const pathDirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
   const candidates = [
     ...(fromEnv ? [fromEnv] : []),
@@ -420,7 +420,7 @@ export function parseChanges(names: string, nums: string): FileChange[] {
 export async function exportCommit(root: string, sha: string, cacheDir = defaultTreesDir()): Promise<string> {
   if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new GitError(`Not a commit sha: ${sha}`);
   const dir = join(cacheDir, sha);
-  if (existsSync(join(dir, ".rae-tree"))) {
+  if (existsSync(join(dir, ".pv-tree"))) {
     const now = new Date();
     utimesSync(dir, now, now); // recently used: kept by pruneTrees
     return realpathSync(dir);
@@ -434,7 +434,7 @@ export async function exportCommit(root: string, sha: string, cacheDir = default
     await git(root, ["read-tree", sha], env);
     await git(root, ["checkout-index", "--all", "--force", `--prefix=${files}/`], env);
     linkNodeModules(root, files);
-    writeFileSync(join(files, ".rae-tree"), `${sha}\n`);
+    writeFileSync(join(files, ".pv-tree"), `${sha}\n`);
     rmSync(dir, { recursive: true, force: true });
     renameSync(files, dir);
   } finally {
@@ -460,7 +460,7 @@ export function removeTrees(shas: readonly string[], cacheDir = defaultTreesDir(
   for (const sha of new Set(shas)) {
     if (!/^[0-9a-f]{40,64}$/.test(sha)) continue;
     const dir = join(cacheDir, sha);
-    if (!existsSync(join(dir, ".rae-tree"))) continue;
+    if (!existsSync(join(dir, ".pv-tree"))) continue;
     rmSync(dir, { recursive: true, force: true });
     gone.push(sha);
   }
@@ -468,7 +468,7 @@ export function removeTrees(shas: readonly string[], cacheDir = defaultTreesDir(
 }
 
 /** Where commits are exported unless a host says otherwise. */
-export const defaultTreesDir = () => join(tmpdir(), "rae-trees");
+export const defaultTreesDir = () => join(tmpdir(), "pv-trees");
 
 export function pruneTrees(cacheDir: string, keep = TREES_KEPT, maxAgeMs = TREES_MAX_AGE_MS, now = Date.now()): string[] {
   let entries: string[];

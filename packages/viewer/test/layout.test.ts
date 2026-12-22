@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Edge } from "@rae/schema";
+import type { Edge } from "@pervidere/schema";
 import type { DrawnElement, DrawnGraph } from "../src/graph/drawn.ts";
 import type { PlacedElement } from "../src/graph/layout.ts";
 import { layoutAll, layoutWithin, squareLayout, tangleOf } from "../src/graph/squareLayout.ts";

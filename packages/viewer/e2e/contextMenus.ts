@@ -2,7 +2,7 @@
  * Right-click menus everywhere (CLAUDE.md's standing rule): each place opens its own menu, never
  * nothing or the browser's, and inside a dialog the menu renders in the dialog.
  * Prereq: as smoke.ts — `bun run scan packages/fixtures/next-app --no-merge` and a dev server:
- *   RAE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
+ *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
  * Run: bun packages/viewer/e2e/contextMenus.ts
  * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
  */
@@ -43,7 +43,7 @@ await page.route(/\/api\/scripts\/log\?id=e2e-run/, (route) =>
   route.fulfill({ contentType: "application/x-ndjson", body: `${JSON.stringify({ type: "out", seq: 0, stream: "stderr", text: '{"level":"error","message":"boom in json","tenant":{"id":"t1"}}\nError: boom\n    at Page (src/app/page.tsx:3:5)\n' })}\n` }),
 );
 await page.goto(url);
-await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
 await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
 await page.waitForTimeout(1500);
 
@@ -77,7 +77,7 @@ async function expectMenu(what: string, target: Locator, items: (string | RegExp
 
 // an element on the diagram, so the details and the breadcrumb show it
 // (the Diagram is a right panel: open, whatever an earlier run left)
-await page.evaluate(() => (window as any).__rae.getState().setPanel("diagram", true));
+await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
 if (!(await page.locator('input[aria-label="Filter files"]').isVisible())) await page.getByRole("button", { name: "Filter files" }).click();
 await page.locator('input[aria-label="Filter files"]').fill("HomePage");
 await page.locator('[role=treeitem][data-id="app/page.tsx#HomePage"]').dragTo(page.locator(".react-flow__pane"), { targetPosition: { x: 300, y: 200 } });
@@ -87,8 +87,8 @@ await page.locator('input[aria-label="Filter files"]').fill("");
 // details panel: anywhere in it is the element's menu
 await expectMenu("details panel (a section)", page.getByText("Render tree", { exact: true }).first(), ["Show code", "Copy", "Ask Claude about this"]);
 // the diagram's breadcrumb
-await expectMenu("diagram breadcrumb element", page.locator(".rae-crumbs button.rae-crumbs__seg"), ["Show details", "Copy"]);
-await expectMenu("diagram breadcrumb folder", page.locator(".rae-crumbs span.rae-crumbs__seg").nth(1), ["Copy"]);
+await expectMenu("diagram breadcrumb element", page.locator(".pv-crumbs button.pv-crumbs__seg"), ["Show details", "Copy"]);
+await expectMenu("diagram breadcrumb folder", page.locator(".pv-crumbs span.pv-crumbs__seg").nth(1), ["Copy"]);
 // the Projects panel (activity bar: Projects): a row, a repository's header, the empty area; then back to the files
 await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();
 await page.locator('[data-projects-panel] [data-proj-item][data-state="screen"]').waitFor({ timeout: 15000 }).catch(() => {});
@@ -115,36 +115,36 @@ await expectMenu("Manage projects row (in its dialog)", manage.locator("[data-me
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 // the Explorer's section header
-await expectMenu("Explorer section header", page.locator(".rae-xsection__head"), [/Collapse section|Expand section/]);
+await expectMenu("Explorer section header", page.locator(".pv-xsection__head"), [/Collapse section|Expand section/]);
 // the bottom panel: its tabs, the Scripts list and output
 await page.keyboard.press(process.platform === "darwin" ? "Meta+j" : "Control+j");
-await page.locator(".rae-bpanel__tab").first().waitFor({ timeout: 5000 }).catch(() => {});
-if (await page.locator(".rae-bpanel__tab").count()) {
-  await expectMenu("bottom panel tab", page.locator(".rae-bpanel__tab"), ["Close the panel"]);
-  await page.locator(".rae-bpanel__tab", { hasText: "Scripts" }).click();
-  await page.locator(".rae-scripts__row").first().waitFor({ timeout: 8000 }).catch(() => {});
-  if (await page.locator(".rae-scripts__row").count()) {
-    await expectMenu("script row", page.locator(".rae-scripts__row"), [/Run|Install|Stop/, "Copy command", "Open package.json"]);
+await page.locator(".pv-bpanel__tab").first().waitFor({ timeout: 5000 }).catch(() => {});
+if (await page.locator(".pv-bpanel__tab").count()) {
+  await expectMenu("bottom panel tab", page.locator(".pv-bpanel__tab"), ["Close the panel"]);
+  await page.locator(".pv-bpanel__tab", { hasText: "Scripts" }).click();
+  await page.locator(".pv-scripts__row").first().waitFor({ timeout: 8000 }).catch(() => {});
+  if (await page.locator(".pv-scripts__row").count()) {
+    await expectMenu("script row", page.locator(".pv-scripts__row"), [/Run|Install|Stop/, "Copy command", "Open package.json"]);
     // a run's output as events (design A): a link opens in Code, an event has its own menu, Raw shows the text
-    await page.locator(".rae-scripts__row", { hasText: "e2e-out" }).locator("button").first().click();
-    await page.locator(".rae-log .rae-log__ev").first().waitFor({ timeout: 5000 }).catch(() => {});
-    await expectMenu("script output event", page.locator(".rae-log__ev--json .rae-log__head"), ["Expand", "Hide lines like this", "Copy", "Show in Raw", "Ask Claude about this error", "Clear output"]);
-    await expectMenu("script output field chip", page.locator(".rae-log__ev--json .rae-log__rowfield"), ["Filter by tenant.id = t1"]);
-    await page.locator(".rae-log__ev--error .rae-log__head").first().click();
-    await expectMenu("script output link", page.locator(".rae-log .rae-runlog__link"), ["Open at line", "Copy path:line", "Open first app frame", "Clear output"]);
-    const logBox = await page.locator(".rae-log").boundingBox();
-    await expectMenu("script output, empty area", page.locator(".rae-log"), ["Copy all output", "Select all", "Clear output"], { position: { x: 40, y: Math.max(10, (logBox?.height ?? 40) - 8) } });
-    await page.locator(".rae-logbar__toggle", { hasText: "Raw" }).click();
-    await expectMenu("script output, raw", page.locator(".rae-scripts__log"), ["Copy all output", "Clear output"]);
-    await page.locator(".rae-logbar__toggle", { hasText: "Raw" }).click();
-    await expectMenu("script row with a run", page.locator(".rae-scripts__row", { hasText: "e2e-out" }), ["Show output", "Copy command", "Clear output", "Dismiss this run"]);
-    await page.locator(".rae-scripts__row", { hasText: "e2e-out" }).click({ button: "right" });
+    await page.locator(".pv-scripts__row", { hasText: "e2e-out" }).locator("button").first().click();
+    await page.locator(".pv-log .pv-log__ev").first().waitFor({ timeout: 5000 }).catch(() => {});
+    await expectMenu("script output event", page.locator(".pv-log__ev--json .pv-log__head"), ["Expand", "Hide lines like this", "Copy", "Show in Raw", "Ask Claude about this error", "Clear output"]);
+    await expectMenu("script output field chip", page.locator(".pv-log__ev--json .pv-log__rowfield"), ["Filter by tenant.id = t1"]);
+    await page.locator(".pv-log__ev--error .pv-log__head").first().click();
+    await expectMenu("script output link", page.locator(".pv-log .pv-runlog__link"), ["Open at line", "Copy path:line", "Open first app frame", "Clear output"]);
+    const logBox = await page.locator(".pv-log").boundingBox();
+    await expectMenu("script output, empty area", page.locator(".pv-log"), ["Copy all output", "Select all", "Clear output"], { position: { x: 40, y: Math.max(10, (logBox?.height ?? 40) - 8) } });
+    await page.locator(".pv-logbar__toggle", { hasText: "Raw" }).click();
+    await expectMenu("script output, raw", page.locator(".pv-scripts__log"), ["Copy all output", "Clear output"]);
+    await page.locator(".pv-logbar__toggle", { hasText: "Raw" }).click();
+    await expectMenu("script row with a run", page.locator(".pv-scripts__row", { hasText: "e2e-out" }), ["Show output", "Copy command", "Clear output", "Dismiss this run"]);
+    await page.locator(".pv-scripts__row", { hasText: "e2e-out" }).click({ button: "right" });
     await menu.getByText("Clear output").click();
     await page.waitForTimeout(200);
-    if ((await page.locator(".rae-scripts").innerText()).includes("boom")) fail("Clear output left the output");
+    if ((await page.locator(".pv-scripts").innerText()).includes("boom")) fail("Clear output left the output");
     else ok("Clear output empties the script output");
     // the Debug console: %c styles, a parsed stack's link has Open at line
-    await page.locator(".rae-bpanel__tab", { hasText: "Debug" }).click();
+    await page.locator(".pv-bpanel__tab", { hasText: "Debug" }).click();
     await page.evaluate(async () => {
       const path = "/src/lib/debugger.ts";
       const m = (await import(/* @vite-ignore */ path)) as { useDebugger: { setState: (s: unknown) => void } };
@@ -154,11 +154,11 @@ if (await page.locator(".rae-bpanel__tab").count()) {
         { seq: 9002, level: "error", args: [S("Error: boom\n    at Page (src/app/page.tsx:3:5)\n    at Other (src/app/b.tsx:1:1)")], time: 2 },
       ] });
     });
-    await page.locator(".rae-dbg__parsed .rae-log__head").first().click().catch(() => {});
-    const big = await page.locator(".rae-dbg__fmt .rae-dbg__str", { hasText: "STOP!" }).evaluate((el) => getComputedStyle(el).fontSize).catch(() => "");
+    await page.locator(".pv-dbg__parsed .pv-log__head").first().click().catch(() => {});
+    const big = await page.locator(".pv-dbg__fmt .pv-dbg__str", { hasText: "STOP!" }).evaluate((el) => getComputedStyle(el).fontSize).catch(() => "");
     if (big === "32px") ok("Debug console applies %c styles");
     else fail(`Debug console %c: font-size ${big || "not found"}`);
-    await expectMenu("debug console link", page.locator(".rae-dbg__log .rae-runlog__link"), ["Open at line", "Copy path:line", "Copy console", "Clear console"]);
+    await expectMenu("debug console link", page.locator(".pv-dbg__log .pv-runlog__link"), ["Open at line", "Copy path:line", "Copy console", "Clear console"]);
   } else fail("scripts list didn't load");
 } else fail("bottom panel didn't open");
 // Settings, a dialog: a theme tile's menu renders inside it; selected text gets Copy (the dialog's fallback)
@@ -166,8 +166,8 @@ await page.keyboard.press(process.platform === "darwin" ? "Meta+," : "Control+,"
 await page.getByRole("dialog").waitFor();
 const themes = page.getByRole("dialog").getByText(/^Themes?$|^Appearance$/).first();
 if (await themes.count()) await themes.click().catch(() => {});
-await page.locator(".rae-theme-tile").first().waitFor({ timeout: 5000 }).catch(() => {});
-if (await page.locator(".rae-theme-tile").count()) await expectMenu("theme tile (in the Settings dialog)", page.locator(".rae-theme-tile"), ["Apply", "Duplicate", "Export file"], { inDialog: true });
+await page.locator(".pv-theme-tile").first().waitFor({ timeout: 5000 }).catch(() => {});
+if (await page.locator(".pv-theme-tile").count()) await expectMenu("theme tile (in the Settings dialog)", page.locator(".pv-theme-tile"), ["Apply", "Duplicate", "Export file"], { inDialog: true });
 else fail("no theme tiles in Settings");
 const para = page.getByRole("dialog").locator("p, label").filter({ hasText: /\w{4,}/ }).first();
 await para.evaluate((el) => {
@@ -183,54 +183,54 @@ await page.waitForTimeout(300);
 // quick open (⌘P): a scanned file row is an element (the shared menu), a command row and the empty list have the palette's own
 const quickOpen = async (text: string) => {
   await page.keyboard.press(process.platform === "darwin" ? "Meta+p" : "Control+p");
-  await page.locator(".rae-quickopen input").waitFor({ timeout: 5000 }).catch(() => {});
-  await page.locator(".rae-quickopen input").fill(text).catch(() => {});
+  await page.locator(".pv-quickopen input").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator(".pv-quickopen input").fill(text).catch(() => {});
   await page.waitForTimeout(200);
 };
 await quickOpen("page");
-await expectMenu("quick open: file row", page.locator(".rae-quickopen .rae-codev__palette-item"), ["Show file code", "Copy"]);
+await expectMenu("quick open: file row", page.locator(".pv-quickopen .pv-codev__palette-item"), ["Show file code", "Copy"]);
 await quickOpen(">");
-await expectMenu("quick open: command row", page.locator(".rae-quickopen .rae-codev__palette-item"), ["Run command", "Copy"]);
+await expectMenu("quick open: command row", page.locator(".pv-quickopen .pv-codev__palette-item"), ["Run command", "Copy"]);
 await quickOpen("zzqqxxnomatch");
-await expectMenu("quick open: empty list", page.locator(".rae-quickopen .rae-codev__palette-empty"), ["Go to file…", "Go to line…", "Close"]);
+await expectMenu("quick open: empty list", page.locator(".pv-quickopen .pv-codev__palette-empty"), ["Go to file…", "Go to line…", "Close"]);
 await page.keyboard.press("Escape");
 // a link outside any menu of its own: Open link / Copy link (the window's fallback)
 await page.evaluate(() => {
   const a = document.createElement("a");
   a.href = "https://example.com/";
   a.textContent = "an outside link";
-  a.id = "rae-e2e-link";
+  a.id = "pv-e2e-link";
   Object.assign(a.style, { position: "fixed", left: "700px", top: "500px", zIndex: "9999", background: "white" });
   document.body.appendChild(a);
 });
-await expectMenu("a web link (fallback)", page.locator("#rae-e2e-link"), ["Open link", "Copy link"]);
+await expectMenu("a web link (fallback)", page.locator("#pv-e2e-link"), ["Open link", "Copy link"]);
 
-await page.evaluate(() => document.getElementById("rae-e2e-link")?.remove());
+await page.evaluate(() => document.getElementById("pv-e2e-link")?.remove());
 // Live preview's address bar (design D): the field, a named address's chip, a suggestion row, the frame-size switch, ⋯
 await page.evaluate(() => {
-  const st = (window as any).__rae.getState();
+  const st = (window as any).__pv.getState();
   const root = st.snapshot.rootDir;
   localStorage.setItem(`rae.previewAddresses:${root}`, JSON.stringify([{ id: "pl", name: "PL", url: "http://127.0.0.1:9", tag: 1 }, { id: "cz", name: "CZ", url: "http://127.0.0.1:8", connect: "http://localhost:8", tag: 2 }]));
   localStorage.setItem(`rae.previewAddress:${root}`, JSON.stringify("pl"));
   localStorage.setItem(`rae.previewTarget:${root}`, JSON.stringify("http://127.0.0.1:9"));
 });
 await page.reload();
-await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
-await page.evaluate(() => (window as any).__rae.getState().setViewMode("preview"));
-await page.locator(".rae-addr").waitFor({ timeout: 5000 }).catch(() => {});
-await expectMenu("live preview: address field", page.locator(".rae-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Copy", "Clear cookies and storage"]);
-await expectMenu("live preview: address chip", page.locator(".rae-addr > .rae-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+await page.evaluate(() => (window as any).__pv.getState().setViewMode("preview"));
+await page.locator(".pv-addr").waitFor({ timeout: 5000 }).catch(() => {});
+await expectMenu("live preview: address field", page.locator(".pv-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Copy", "Clear cookies and storage"]);
+await expectMenu("live preview: address chip", page.locator(".pv-addr > .pv-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);
 await expectMenu("live preview: frame size", page.locator('[aria-label="Frame size"] [role=radio]').nth(1), ["Fit the pane", "Phone", /Responsive \(\d+ × \d+\)/, "Turn to landscape"]);
 // phone: the picker (popular phones by brand) · turn · copy the size; responsive: widths · fill/swap · copy · fit
 await page.locator('[aria-label="Frame size"] [role=radio]').nth(1).click().catch(() => {});
-await expectMenu("live preview: phone picker", page.locator(".rae-addr__device"), [/Apple/i, "iPhone 16 / 15 / 15 Pro", /Google/i, /Samsung/i, "Turn to landscape", "Copy size"]);
+await expectMenu("live preview: phone picker", page.locator(".pv-addr__device"), [/Apple/i, "iPhone 16 / 15 / 15 Pro", /Google/i, /Samsung/i, "Turn to landscape", "Copy size"]);
 await page.locator('[aria-label="Frame size"] [role=radio]').nth(2).click().catch(() => {});
-await expectMenu("live preview: responsive size", page.locator(".rae-addr__resp"), ["Small phone", "Tablet", "Desktop", "Swap width and height", "Copy size", "Fit the pane"], { position: { x: 54, y: 10 } });
+await expectMenu("live preview: responsive size", page.locator(".pv-addr__resp"), ["Small phone", "Tablet", "Desktop", "Swap width and height", "Copy size", "Fit the pane"], { position: { x: 54, y: 10 } });
 await page.locator('[aria-label="Frame size"] [role=radio]').nth(0).click().catch(() => {});
-await page.locator(".rae-addr__show").click().catch(() => {});
-await expectMenu("live preview: suggestion row", page.locator(".rae-addr__row"), ["Go", "Copy address"]);
-await page.locator(".rae-addr__show, .rae-addr__input").first().click().catch(() => {});
-await expectMenu("live preview: address in the suggestions", page.locator(".rae-addr__drop .rae-addr__chip >> text=CZ"), ["Switch to CZ", "Edit…", "Delete"]);
+await page.locator(".pv-addr__show").click().catch(() => {});
+await expectMenu("live preview: suggestion row", page.locator(".pv-addr__row"), ["Go", "Copy address"]);
+await page.locator(".pv-addr__show, .pv-addr__input").first().click().catch(() => {});
+await expectMenu("live preview: address in the suggestions", page.locator(".pv-addr__drop .pv-addr__chip >> text=CZ"), ["Switch to CZ", "Edit…", "Delete"]);
 await page.keyboard.press("Escape");
 await page.getByRole("button", { name: /^More: hard reload/ }).click().catch(() => fail("live preview: ⋯ button not on screen"));
 try {
@@ -246,56 +246,56 @@ try {
 // the file view switch (Code · Render tree · Call tree of the open file) and the notice when a file has no such view
 await page.keyboard.press("Escape");
 await page.evaluate(() => {
-  const ex = (window as any).__rae.getState();
+  const ex = (window as any).__pv.getState();
   ex.setFileView("code");
   ex.setViewMode("code");
-  (window as any).__raeCode.openCode({ file: "lib/format.ts", line: 1 });
+  (window as any).__pvCode.openCode({ file: "lib/format.ts", line: 1 });
 });
-await page.locator(".rae-codev__tab-name", { hasText: "format.ts" }).first().waitFor({ timeout: 5000 }).catch(() => fail("editor: format.ts didn't open"));
+await page.locator(".pv-codev__tab-name", { hasText: "format.ts" }).first().waitFor({ timeout: 5000 }).catch(() => fail("editor: format.ts didn't open"));
 await page.waitForTimeout(300);
-await expectMenu("editor: file view switch", page.locator(".rae-fileview-switch"), ["Code", "Render tree", "Call tree", "Open App Root in the Render Tree", /Show Diagram|Hide Diagram/, /Show Live preview|Hide Live preview/]);
-await page.evaluate(() => (window as any).__rae.getState().setFileView("tree"));
-await expectMenu("editor: no render tree notice", page.locator(".rae-fileview__notice"), ["Stay on Code", "Copy message"]);
-await page.evaluate(() => (window as any).__rae.getState().setFileView("code"));
+await expectMenu("editor: file view switch", page.locator(".pv-fileview-switch"), ["Code", "Render tree", "Call tree", "Open App Root in the Render Tree", /Show Diagram|Hide Diagram/, /Show Live preview|Hide Live preview/]);
+await page.evaluate(() => (window as any).__pv.getState().setFileView("tree"));
+await expectMenu("editor: no render tree notice", page.locator(".pv-fileview__notice"), ["Stay on Code", "Copy message"]);
+await page.evaluate(() => (window as any).__pv.getState().setFileView("code"));
 
 // the right dock: a panel's name, the dock's edge, the sash between the two panels
 await page.evaluate(() => {
-  const ex = (window as any).__rae.getState();
+  const ex = (window as any).__pv.getState();
   ex.setPanel("diagram", true);
   ex.setPanel("preview", true);
 });
-await expectMenu("dock: Diagram panel name", page.locator('.rae-dock__panel[data-panel="diagram"] .rae-dock__title'), ["Hide Diagram", "Hide Live preview", "Reset the Panel Width"]);
+await expectMenu("dock: Diagram panel name", page.locator('.pv-dock__panel[data-panel="diagram"] .pv-dock__title'), ["Hide Diagram", "Hide Live preview", "Reset the Panel Width"]);
 // L2: the Live preview has no strip of its own: its menu is on the address bar row (its empty space), its close at the row's end
-check((await page.locator('.rae-dock__panel[data-panel="preview"] .rae-dock__title').count()) === 0, "dock: the Live preview has no title strip (L2)");
-await expectMenu("dock: Live preview address bar row", page.locator('.rae-dock__panel[data-panel="preview"] .rae-preview__bar'), ["Reload", "Hide Live preview", "Hide Diagram", "Reset the Panel Width"], { position: { x: 4, y: 4 } });
-check(await page.locator('.rae-dock__panel[data-panel="preview"] .rae-preview__bar').getByRole("button", { name: /^Hide Live preview/ }).isVisible(), "dock: the Live preview's close is on its address bar row (L2)");
-await expectMenu("dock: its edge", page.locator(".rae-dock__sash"), ["Reset the Panel Width", "Hide Diagram", "Hide Live preview"]);
-await expectMenu("dock: between the panels", page.locator(".rae-dock__hsash"), ["Share the Height Equally", "Hide Diagram", "Hide Live preview"]);
-await page.evaluate(() => (window as any).__rae.getState().setPanel("preview", false));
+check((await page.locator('.pv-dock__panel[data-panel="preview"] .pv-dock__title').count()) === 0, "dock: the Live preview has no title strip (L2)");
+await expectMenu("dock: Live preview address bar row", page.locator('.pv-dock__panel[data-panel="preview"] .pv-preview__bar'), ["Reload", "Hide Live preview", "Hide Diagram", "Reset the Panel Width"], { position: { x: 4, y: 4 } });
+check(await page.locator('.pv-dock__panel[data-panel="preview"] .pv-preview__bar').getByRole("button", { name: /^Hide Live preview/ }).isVisible(), "dock: the Live preview's close is on its address bar row (L2)");
+await expectMenu("dock: its edge", page.locator(".pv-dock__sash"), ["Reset the Panel Width", "Hide Diagram", "Hide Live preview"]);
+await expectMenu("dock: between the panels", page.locator(".pv-dock__hsash"), ["Share the Height Equally", "Hide Diagram", "Hide Live preview"]);
+await page.evaluate(() => (window as any).__pv.getState().setPanel("preview", false));
 
 // CM2: the Code dialog's tree sash (inside the dialog); R4: the sidebar's tabs
 await page.evaluate(() => {
-  const st = (window as any).__rae.getState();
+  const st = (window as any).__pv.getState();
   st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.loc).id);
 });
 await expectMenu("code dialog: the tree's sash", page.getByRole("separator", { name: "Resize the project tree" }), ["Reset width", "Hide the project tree"], { inDialog: true });
-await page.evaluate(() => (window as any).__rae.getState().showCode(undefined));
-await page.evaluate(() => (window as any).__rae.getState().setDetailsOpen(true));
-await expectMenu("sidebar: Details · Claude tabs", page.locator('.rae-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first(), ["Details", "Claude", "Minimize the sidebar"]);
+await page.evaluate(() => (window as any).__pv.getState().showCode(undefined));
+await page.evaluate(() => (window as any).__pv.getState().setDetailsOpen(true));
+await expectMenu("sidebar: Details · Claude tabs", page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first(), ["Details", "Claude", "Minimize the sidebar"]);
 
 // the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown
 await page.keyboard.press("Escape");
-await page.evaluate(() => (window as any).__raeWarn({ key: "format:e2e", title: "Prettier couldn't format payments.json", detail: "error: Expected \")\"", file: "app/page.tsx", source: "Prettier" }));
-await expectMenu("status bar: warnings chip", page.locator(".rae-status__warnings"), ["Show warnings", "Copy all warnings", "Clear all warnings"]);
-await page.locator(".rae-status__warnings").click().catch(() => fail("status bar: warnings chip not on screen"));
-await page.locator(".rae-warnings__row").first().waitFor({ timeout: 3000 }).catch(() => fail("status bar: warnings dropdown didn't open"));
-if (!(await page.locator(".rae-warnings__detail").first().innerText().catch(() => "")).includes("Expected")) fail("status bar: warning row lacks its details");
-await expectMenu("status bar: warning row", page.locator(".rae-warnings__row"), ["Open page.tsx", "Copy", "Ask Claude about this warning", "Dismiss"]);
+await page.evaluate(() => (window as any).__pvWarn({ key: "format:e2e", title: "Prettier couldn't format payments.json", detail: "error: Expected \")\"", file: "app/page.tsx", source: "Prettier" }));
+await expectMenu("status bar: warnings chip", page.locator(".pv-status__warnings"), ["Show warnings", "Copy all warnings", "Clear all warnings"]);
+await page.locator(".pv-status__warnings").click().catch(() => fail("status bar: warnings chip not on screen"));
+await page.locator(".pv-warnings__row").first().waitFor({ timeout: 3000 }).catch(() => fail("status bar: warnings dropdown didn't open"));
+if (!(await page.locator(".pv-warnings__detail").first().innerText().catch(() => "")).includes("Expected")) fail("status bar: warning row lacks its details");
+await expectMenu("status bar: warning row", page.locator(".pv-warnings__row"), ["Open page.tsx", "Copy", "Ask Claude about this warning", "Dismiss"]);
 await page.keyboard.press("Escape");
 
 // Settings › Updates, What's new (opened from its row), the What changed chip and dialog
 await page.keyboard.press("Escape");
-await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true, "Updates"));
+await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Updates"));
 await expectMenu("settings: Updates row", page.locator('[data-setting="whats-new"]'), ["Show What's new", "Reset to default", "Copy setting name"], { inDialog: true });
 await expectMenu("settings: Target branch row", page.locator('[data-setting="what-changed-target"]'), ["Reset to default", "Copy setting name"], { inDialog: true });
 await page.locator('[data-setting="whats-new-open"]').getByRole("button", { name: "Show now" }).click();
@@ -308,7 +308,7 @@ await page.keyboard.press("Escape");
   const branch = sh("rev-parse", "--abbrev-ref", "HEAD");
   const from = sh("rev-parse", "HEAD~2");
   const to = sh("rev-parse", "HEAD");
-  const dir = await page.evaluate(() => (window as any).__rae.getState().snapshot?.rootDir as string);
+  const dir = await page.evaluate(() => (window as any).__pv.getState().snapshot?.rootDir as string);
   await page.evaluate(
     ([dir, branch, from, to]) => {
       localStorage.setItem(`rae.syncLast:${dir}`, JSON.stringify({ dir, branch, from, to, target: branch, count: 2, at: Date.now() }));
@@ -317,7 +317,7 @@ await page.keyboard.press("Escape");
     [dir, branch, from, to],
   );
   await page.reload();
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
   const chip = page.locator('[data-testid="sync-chip"]');
   await chip.waitFor({ timeout: 15000 }).catch(() => fail("What changed: no status bar chip for the kept sync"));
   await expectMenu("status bar: What changed chip", chip, ["Show what changed", "Show all 2 on diagram", "Open in Git log", "Dismiss"]);

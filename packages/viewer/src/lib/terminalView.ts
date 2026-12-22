@@ -1,4 +1,4 @@
-import { getThemeState, tokenVar } from "@rae/design-system";
+import { getThemeState, tokenVar } from "@pervidere/design-system";
 import type { ILink, ITheme, Terminal } from "@xterm/xterm";
 import { linkPieces } from "./testsView.ts";
 
@@ -38,7 +38,7 @@ export function terminalTheme(resolve: (token: string) => string, dark: boolean)
 /** The colours and the editor's font as they are now, read from an element inside `host` (the terminal can't read CSS variables). */
 export function terminalLook(host: HTMLElement): { theme: ITheme; fontFamily: string; fontSize: number } {
   const probe = document.createElement("span");
-  probe.className = "rae-term__probe";
+  probe.className = "pv-term__probe";
   host.append(probe);
   const style = getComputedStyle(probe);
   const look = {

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 
 /** A TanStack Router app (file routes) — also used by the viewer's render-tree test. */
@@ -35,7 +35,7 @@ export async function scanTanstack(dir: string): Promise<Snapshot> {
 let dir: string;
 let s: Snapshot;
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "rae-tanstack-"));
+  dir = mkdtempSync(join(tmpdir(), "pv-tanstack-"));
   s = await scanTanstack(dir);
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

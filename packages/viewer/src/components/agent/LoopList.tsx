@@ -1,6 +1,6 @@
-import { ActionIconButton, Alert, Box, Button, Checkbox, Flex, FormField, Input, SegmentedControl, Select, TagChip, Text, textPx } from "@rae/design-system";
-import { IconPlay, IconTrash } from "@rae/design-system/icons";
-import type { LibraryScope } from "@rae/schema";
+import { ActionIconButton, Alert, Box, Button, Checkbox, Flex, FormField, Input, SegmentedControl, Select, TagChip, Text, textPx } from "@pervidere/design-system";
+import { IconPlay, IconTrash } from "@pervidere/design-system/icons";
+import type { LibraryScope } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, usableAgents } from "../../lib/agentLoop.ts";

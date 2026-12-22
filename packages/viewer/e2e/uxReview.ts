@@ -3,7 +3,7 @@
  * bar, ⌘P over every file, a maximized Diagram, the server gone, and each new place's right-click menu.
  * Starts shells: run it on a server of its own.
  * Prereq: a dev server on the next-app snapshots:
- *   RAE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5604
+ *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5604
  * Run: VIEWER_URL=http://localhost:5604/ PW_CHROMIUM_PATH=… bun packages/viewer/e2e/uxReview.ts [outDir]
  */
 import { chromium, type Locator } from "playwright-core";
@@ -31,7 +31,7 @@ await page.addInitScript((file) => {
 }, nextApp.file);
 const open = async () => {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
   await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
   await page.waitForTimeout(1500);
 };
@@ -51,8 +51,8 @@ async function expectMenu(what: string, open: () => Promise<unknown>, items: str
 const right = (l: Locator) => () => l.first().click({ button: "right", timeout: 5000 }).catch((e: Error) => console.error(e.message.slice(0, 600)));
 
 // ── The tree and the tabs: a click opens a file in the preview tab, a double-click keeps it ───────────
-const tree = page.locator(".rae-filetree [role=tree]");
-const row = (name: string) => tree.getByRole("treeitem").filter({ has: page.locator(".rae-tree__name", { hasText: new RegExp(`^${name.replace(".", "\\.")}$`) }) }).first();
+const tree = page.locator(".pv-filetree [role=tree]");
+const row = (name: string) => tree.getByRole("treeitem").filter({ has: page.locator(".pv-tree__name", { hasText: new RegExp(`^${name.replace(".", "\\.")}$`) }) }).first();
 const pick = async (query: string) => {
   await page.keyboard.press("Control+p");
   await page.waitForTimeout(300);
@@ -62,7 +62,7 @@ const pick = async (query: string) => {
 await pick("package.json");
 check((await page.locator("[role=option]").first().innerText()).includes("package.json"), "Go to File finds a file the diagram doesn't know");
 await page.keyboard.press("Enter");
-const tabs = page.locator(".rae-codev .rae-rtree__tab-open");
+const tabs = page.locator(".pv-codev .pv-rtree__tab-open");
 await tabs.filter({ hasText: "package.json" }).waitFor({ timeout: 8000 });
 await row("tsconfig.json").click();
 await tabs.filter({ hasText: "tsconfig.json" }).waitFor({ timeout: 8000 }).catch(() => {});
@@ -76,19 +76,19 @@ if (await strip.count()) await expectMenu("the open tabs list", () => strip.firs
 // ── The find bar: counts, and its menu ───────────────────────────────────────────────────────────────
 await tabs.filter({ hasText: "package.json" }).first().click();
 await page.waitForTimeout(400);
-await page.locator(".rae-codev .cm-content").first().click();
+await page.locator(".pv-codev .cm-content").first().click();
 await page.keyboard.press("Control+f");
-const bar = page.locator(".cm-panels .rae-edfind");
+const bar = page.locator(".cm-panels .pv-edfind");
 await bar.waitFor({ timeout: 3000 });
 await page.keyboard.type("name");
 await page.waitForTimeout(300);
 check(/\d+ of \d+|\d+ results?/.test(await bar.innerText()), `the find bar counts the matches (${(await bar.innerText()).replace(/\s+/g, " ")})`);
 await expectMenu("the find bar", right(bar.locator("button")), ["Next match", "Previous match", "Close"]);
-await page.locator(".cm-panels .rae-edfind input, .cm-panels .rae-edfind__input").first().focus();
+await page.locator(".cm-panels .pv-edfind input, .cm-panels .pv-edfind__input").first().focus();
 await page.keyboard.press("Escape");
 
 // ── The Terminal ─────────────────────────────────────────────────────────────────────────────────────
-const term = page.locator(".rae-term");
+const term = page.locator(".pv-term");
 const screen = async () => (await term.locator(".xterm-rows > div").allInnerTexts()).join("\n");
 const until = async (what: string, fits: (text: string) => boolean) => {
   for (let i = 0; i < 40; i++) {
@@ -114,10 +114,10 @@ const link = async () => {
 };
 const at = await link();
 await expectMenu("a file link in the terminal", () => page.mouse.click(at.x, at.y, { button: "right" }), ["Open at line", "Copy path:line", "Paste", "New terminal", "Clear", "Close terminal"]);
-await page.locator(".rae-term__box").first().hover({ position: { x: 300, y: 5 } });
+await page.locator(".pv-term__box").first().hover({ position: { x: 300, y: 5 } });
 await expectMenu("the terminal, from the keyboard", async () => (await term.locator("textarea").first().focus(), page.keyboard.press("Shift+F10")), ["Copy", "Paste", "Copy folder path"]);
 await expectMenu("a terminal's tab", right(term.locator("[data-terminal]")), ["New terminal", "Close terminal", "Close other terminals"]);
-await expectMenu("the strip beside the tabs", () => term.locator(".rae-term__bar").click({ button: "right", position: { x: 500, y: 12 } }), ["New terminal", "Close the panel"]);
+await expectMenu("the strip beside the tabs", () => term.locator(".pv-term__bar").click({ button: "right", position: { x: 500, y: 12 } }), ["New terminal", "Close the panel"]);
 const again = await link();
 await page.mouse.click(again.x, again.y);
 await tabs.filter({ hasText: "layout.tsx" }).first().waitFor({ timeout: 6000 }).catch(() => {});
@@ -164,7 +164,7 @@ check(Math.abs((await dockWidth()) - before) < 40, "Restore brings the editor ba
 
 // ── The server gone, and back ────────────────────────────────────────────────────────────────────────
 await page.route(() => true, (r) => r.abort());
-const down = page.locator(".rae-serverdown");
+const down = page.locator(".pv-serverdown");
 await down.waitFor({ timeout: 25000 }).catch(() => {});
 check(await down.isVisible(), "the server gone: said in words, the project still on screen");
 await expectMenu("the notice", right(down), ["Try again"]);

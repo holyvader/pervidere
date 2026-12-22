@@ -1,4 +1,4 @@
-import { webUrl } from "@rae/schema/plugins";
+import { webUrl } from "@pervidere/schema/plugins";
 import MarkdownIt from "markdown-it";
 
 /*
@@ -21,8 +21,8 @@ md.renderer.rules.image = (tokens, i, _opts, env) => {
   const url = webUrl(t.attrGet("src"));
   // a picture on the plugin's own site is shown, loaded through the app (Bart 2026-12-15); a click previews it
   const src = url ? (env as Env | undefined)?.media?.(url) : undefined;
-  if (url && src) return `<button type="button" class="rae-pmd__pic" data-plugin-media="${esc(url)}" data-name="${esc(alt || "Image")}" title="${esc(alt || "Image")}"><img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async"></button>`;
-  return url ? `<a class="rae-pmd__img" href="${esc(url)}" data-plugin-link="" title="${esc(url)}">${label}</a>` : `<span class="rae-pmd__img">${label}</span>`;
+  if (url && src) return `<button type="button" class="pv-pmd__pic" data-plugin-media="${esc(url)}" data-name="${esc(alt || "Image")}" title="${esc(alt || "Image")}"><img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async"></button>`;
+  return url ? `<a class="pv-pmd__img" href="${esc(url)}" data-plugin-link="" title="${esc(url)}">${label}</a>` : `<span class="pv-pmd__img">${label}</span>`;
 };
 
 md.core.ruler.push("plugin_links", (state) => {
@@ -74,12 +74,12 @@ md.renderer.rules.plugin_text = () => "";
 md.renderer.rules.plugin_mention_open = (tokens, i) => {
   const you = !!tokens[i]!.meta?.you;
   // focusable, so ⇧F10 / the Menu key open its menu (lib/menuKey.ts)
-  return `<span class="rae-pmd__mention" data-mention=""${you ? ' data-you=""' : ""} tabindex="0" data-menu=""${you ? ' title="Mentions you"' : ""}>`;
+  return `<span class="pv-pmd__mention" data-mention=""${you ? ' data-you=""' : ""} tabindex="0" data-menu=""${you ? ' title="Mentions you"' : ""}>`;
 };
 md.renderer.rules.plugin_mention_close = () => "</span>";
 md.renderer.rules.plugin_url = (tokens, i) => {
   const href = tokens[i]!.content;
-  return href ? ` <span class="rae-pmd__url">${esc(href)}</span>` : "";
+  return href ? ` <span class="pv-pmd__url">${esc(href)}</span>` : "";
 };
 
 /** `mention:you` (you) or `mention:<id>` (someone else): ids are letters, digits and `:_.-`. */

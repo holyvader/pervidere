@@ -1,4 +1,4 @@
-import { Button, Flex, Text, textPx } from "@rae/design-system";
+import { Button, Flex, Text, textPx } from "@pervidere/design-system";
 import { useRef } from "react";
 import type { TreeNode } from "../graph/tree.ts";
 import { useExplorer } from "../store.ts";

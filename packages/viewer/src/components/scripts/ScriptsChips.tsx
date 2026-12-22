@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, chakra, Flex, textPx } from "@rae/design-system";
-import { IconClose, IconScripts } from "@rae/design-system/icons";
+import { ActionIconButton, Box, chakra, Flex, textPx } from "@pervidere/design-system";
+import { IconClose, IconScripts } from "@pervidere/design-system/icons";
 import { runWords, scriptLabel, useScripts } from "../../lib/scripts.ts";
 import { RunMark } from "./ScriptsConsole.tsx";
 

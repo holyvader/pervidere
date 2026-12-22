@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { MenuEntry } from "@rae/design-system";
-import type { Snapshot } from "@rae/schema";
-import { type CoverageFileData, type CoverageSummary, type CoverageSummaryRow, type FileCoverage, fromIstanbul, missingCounts, missingOf, summaryOf } from "@rae/schema/coverage";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { Snapshot } from "@pervidere/schema";
+import { type CoverageFileData, type CoverageSummary, type CoverageSummaryRow, type FileCoverage, fromIstanbul, missingCounts, missingOf, summaryOf } from "@pervidere/schema/coverage";
 import { scan } from "../../scanner/src/scan.ts";
 import { buildTree, visibleRows } from "../src/graph/tree.ts";
 import { EditorState } from "@codemirror/state";

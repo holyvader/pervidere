@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pluginBranchError } from "@rae/schema/plugins";
+import { pluginBranchError } from "@pervidere/schema/plugins";
 import { FAKE_JIRA_ADF, fakeJira } from "../../scanner/src/fakeJira.ts";
 import { renderPluginMarkdown } from "../src/lib/pluginMarkdown.ts";
 import { normalizeDetail, normalizeView } from "../src/lib/pluginViews.ts";

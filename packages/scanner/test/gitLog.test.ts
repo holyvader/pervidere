@@ -3,13 +3,13 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve } from "@rae/schema";
+import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve } from "@pervidere/schema";
 import { gitStats, readOnlyRefusal, resetGitPath } from "../src/git.ts";
 import { clearGitLogCache, dateParam, gitLogRequest, isLogRef, LOG_PREFIX, logArgs, parseDecorations, parseFollowNames, parseLog, parseLogQuery, parseTrack, repoPath, resolveCandidates, setLogTimeout } from "../src/gitLog.ts";
 import { CLEAN_ENV, makeGitFixture } from "./gitFixture.ts";
 
 /* The Git panel's read API (spec F1, review A2–A7, A18–A20). */
-const tmp = mkdtempSync(join(tmpdir(), "rae-gitlog-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-gitlog-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const fx = makeGitFixture(join(tmp, "a"));
 const S = fx.shas;
@@ -387,13 +387,13 @@ describe("commit, resolve, locate, flow", () => {
     git(empty, "init", "-q");
     expect((await log({}, empty)).error).toBe("This repository has no commit yet");
     expect((await call<GitRefs>("/refs", {}, empty)).body.error).toBe("This repository has no commit yet");
-    process.env.RAE_FAKE_NO_GIT = "1";
+    process.env.PERVIDERE_FAKE_NO_GIT = "1";
     resetGitPath();
     try {
       expect((await log()).error).toContain("git isn't installed");
       expect((await call<GitRefs>("/refs", {})).body.error).toContain("git isn't installed");
     } finally {
-      delete process.env.RAE_FAKE_NO_GIT;
+      delete process.env.PERVIDERE_FAKE_NO_GIT;
       resetGitPath();
     }
   });

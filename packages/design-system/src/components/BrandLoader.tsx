@@ -14,9 +14,9 @@ const ROWS: [number, number, number, number][] = [
 ];
 
 const CSS = `
-.rae-brandloader rect{transform-box:fill-box;transform-origin:left center;animation:rae-brandloader-write 2.2s cubic-bezier(.3,.7,.3,1) infinite}
-@keyframes rae-brandloader-write{0%{transform:scaleX(0);opacity:1}26%{transform:scaleX(1)}72%{transform:scaleX(1);opacity:1}88%,100%{transform:scaleX(1);opacity:0}}
-@media (prefers-reduced-motion:reduce){.rae-brandloader rect{animation:none}.rae-brandloader{opacity:.75}}
+.pv-brandloader rect{transform-box:fill-box;transform-origin:left center;animation:pv-brandloader-write 2.2s cubic-bezier(.3,.7,.3,1) infinite}
+@keyframes pv-brandloader-write{0%{transform:scaleX(0);opacity:1}26%{transform:scaleX(1)}72%{transform:scaleX(1);opacity:1}88%,100%{transform:scaleX(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pv-brandloader rect{animation:none}.pv-brandloader{opacity:.75}}
 `;
 
 export function BrandLoader({ size = 48, label = "Loading", color }: { size?: number; label?: string; color?: string }) {
@@ -24,7 +24,7 @@ export function BrandLoader({ size = 48, label = "Loading", color }: { size?: nu
   const right = "var(--chakra-colors-diff-changed-solid, #E8B84E)";
   return (
     <svg
-      className="rae-brandloader"
+      className="pv-brandloader"
       width={size}
       height={size}
       viewBox="222 222 580 580"

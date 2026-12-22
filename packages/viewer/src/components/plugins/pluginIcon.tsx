@@ -1,4 +1,4 @@
-import { IconAgent, IconBranch, IconCheck, IconCircle, IconDot, IconError, IconFile, IconFolder, IconIssues, IconKanban, IconKey, IconLink, IconList, IconPlugin, IconRescan, IconTag, IconTicket, IconUser, IconWarning } from "@rae/design-system/icons";
+import { IconAgent, IconBranch, IconCheck, IconCircle, IconDot, IconError, IconFile, IconFolder, IconIssues, IconKanban, IconKey, IconLink, IconList, IconPlugin, IconRescan, IconTag, IconTicket, IconUser, IconWarning } from "@pervidere/design-system/icons";
 import type { ComponentType, ReactNode } from "react";
 import type { Icon, Tone } from "../../lib/pluginViews.ts";
 import { TONE_COLOR } from "./toneColor.ts";
@@ -30,7 +30,7 @@ const ICONS: Record<Icon, ComponentType<{ size?: number }>> = {
 export function PluginIcon({ name, tone, size = 14 }: { name?: Icon; tone?: Tone | null; size?: number }) {
   const C = ICONS[name ?? "dot"] ?? IconDot;
   return (
-    <span className="rae-picon" style={tone === null ? undefined : { color: TONE_COLOR[tone ?? "default"] }} aria-hidden>
+    <span className="pv-picon" style={tone === null ? undefined : { color: TONE_COLOR[tone ?? "default"] }} aria-hidden>
       <C size={size} />
     </span>
   );

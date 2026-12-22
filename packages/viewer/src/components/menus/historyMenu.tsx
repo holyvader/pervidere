@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconHistory } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconHistory } from "@pervidere/design-system/icons";
 import { showHistory, useGitLog } from "../../lib/gitLog.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { useExplorer } from "../../store.ts";

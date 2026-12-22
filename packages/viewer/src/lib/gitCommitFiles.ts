@@ -1,4 +1,4 @@
-import type { GitCommitFile } from "@rae/schema";
+import type { GitCommitFile } from "@pervidere/schema";
 
 /*
  * A commit's changed files as rows for the Commit pane (spec F7): a tree with single-child folder

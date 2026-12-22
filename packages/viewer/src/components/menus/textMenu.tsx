@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCopy, IconOpen, IconSearch } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCopy, IconOpen, IconSearch } from "@pervidere/design-system/icons";
 import { useAgent } from "../../lib/agent.ts";
 import { openSearch } from "../../lib/codeEditor.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";

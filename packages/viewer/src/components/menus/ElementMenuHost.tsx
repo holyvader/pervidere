@@ -1,4 +1,4 @@
-import { ContextMenu } from "@rae/design-system";
+import { ContextMenu } from "@pervidere/design-system";
 import { useMemo } from "react";
 import { elementMenuFor } from "../treeMenu.tsx";
 import { closeElementMenu, useElementMenu } from "./elementMenuHost.ts";

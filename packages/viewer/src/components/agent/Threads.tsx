@@ -1,7 +1,7 @@
-import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, SwitchField, Text, Textarea, textPx, Tooltip } from "@rae/design-system";
+import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, SwitchField, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { labelOf } from "../../lib/projectLabels.ts";
-import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@rae/design-system/icons";
-import type { ThreadRecord, ThreadState } from "@rae/schema";
+import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
+import type { ThreadRecord, ThreadState } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { MODE_LABEL, stopAgent, useAgent } from "../../lib/agent.ts";
 import { readAi } from "../../lib/aiSettings.ts";
@@ -98,7 +98,7 @@ export function ThreadStrip() {
   const menuThread = threads.find((t) => t.rec.id === menu?.id);
   return (
     <Flex h="30px" flexShrink={0} bg="shell.bg" borderBottomWidth="1px" borderColor="border" align="stretch">
-      <div ref={strip} className="rae-tabstrip" role="tablist" aria-label="Claude threads" style={{ flex: 1 }} onKeyDown={onKey}>
+      <div ref={strip} className="pv-tabstrip" role="tablist" aria-label="Claude threads" style={{ flex: 1 }} onKeyDown={onKey}>
         {order.map((id) => threads.find((t) => t.rec.id === id)!).map(({ rec, state, seen }) => {
           const lost = rec.archived === "lost";
           const selected = rec.id === key.thread;
@@ -108,7 +108,7 @@ export function ThreadStrip() {
             <Tooltip key={rec.id} content={tip}>
               <div
                 role="tab"
-                className="rae-ttab"
+                className="pv-ttab"
                 aria-selected={selected}
                 aria-label={`${rec.title}, ${word.toLowerCase()}`}
                 tabIndex={selected ? 0 : -1}
@@ -133,7 +133,7 @@ export function ThreadStrip() {
                 }}
               >
                 <StateDot state={lost ? "lost" : state} seen={seen} />
-                <span className="rae-ttab__name" style={{ maxWidth: 160 }}>
+                <span className="pv-ttab__name" style={{ maxWidth: 160 }}>
                   {rec.title.length > 18 ? `${rec.title.slice(0, 17)}…` : rec.title}
                 </span>
               </div>

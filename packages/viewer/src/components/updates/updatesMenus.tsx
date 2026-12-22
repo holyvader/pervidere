@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconClose, IconCollapseAll, IconCopy, IconExpandAll, IconGitGraph, IconList, IconSettings, IconUndo, IconViewDiagram } from "@rae/design-system/icons";
-import type { GitSyncedCommit } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconChevronDown, IconChevronRight, IconClose, IconCollapseAll, IconCopy, IconExpandAll, IconGitGraph, IconList, IconSettings, IconUndo, IconViewDiagram } from "@pervidere/design-system/icons";
+import type { GitSyncedCommit } from "@pervidere/schema";
 import { itemText, type WhatsNewItem, type WhatsNewSource } from "../../lib/whatsNew.ts";
 import { chipLabel, commitText, type SyncRecord } from "../../lib/syncNews.ts";
 import { I, copyText } from "../menus/elementMenu.tsx";

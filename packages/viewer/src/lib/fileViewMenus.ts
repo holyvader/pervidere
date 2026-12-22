@@ -1,4 +1,4 @@
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { noViewWhy } from "./fileViews.ts";
 import { MOD, VIEWS } from "./views.tsx";
 import type { FileCan, FileView, PanelId } from "./viewModel.ts";

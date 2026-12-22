@@ -1,4 +1,4 @@
-import { tokenVar, useAppThemes, useDiagramPalette } from "@rae/design-system";
+import { tokenVar, useAppThemes, useDiagramPalette } from "@pervidere/design-system";
 import { useReactFlow, useStoreApi } from "@xyflow/react";
 import { useEffect, useMemo, useRef } from "react";
 import type { PlacedElement } from "../../graph/layout.ts";
@@ -182,9 +182,9 @@ export function Minimap({ placed }: { placed: readonly PlacedElement[] }) {
   }, [flow, map]);
 
   return (
-    <div ref={rootRef} className="rae-minimap nodrag nopan nowheel" style={{ width: W, height: H }} aria-label="Minimap: drag to move the view" role="img">
+    <div ref={rootRef} className="pv-minimap nodrag nopan nowheel" style={{ width: W, height: H }} aria-label="Minimap: drag to move the view" role="img">
       <canvas ref={canvasRef} style={{ width: W, height: H }} />
-      <div ref={boxRef} className="rae-minimap__view" />
+      <div ref={boxRef} className="pv-minimap__view" />
     </div>
   );
 }

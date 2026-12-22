@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GitRefBranch, GitRefs, GitRequest } from "@rae/schema";
+import type { GitRefBranch, GitRefs, GitRequest } from "@pervidere/schema";
 import { branchAria, branchRequest, branchTip, counters, flowWords, GROUP_CAP, groupKeys, treeRows } from "../src/lib/gitBranchesTree.ts";
 
 const br = (name: string, extra: Partial<GitRefBranch> = {}): GitRefBranch => {

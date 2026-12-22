@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GraphNode, JsxNode, Snapshot } from "@rae/schema";
+import type { GraphNode, JsxNode, Snapshot } from "@pervidere/schema";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -107,7 +107,7 @@ describe("render stack", () => {
   });
 
   test("TanStack Router: one tree — the root route in <RouterProvider />, each route's routes in its <Outlet />", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-tanstack-view-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-tanstack-view-"));
     try {
       const s = await scanTanstack(dir);
       const f = renderForest(s, buildIndex(s), filter);

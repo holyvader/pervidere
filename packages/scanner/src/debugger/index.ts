@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { DebugBinding, DebugBreakpoint, DebugConsoleEntry, DebugEvent, DebugPaused, DebugServer, DebugStatus, LiveValue } from "@rae/schema";
+import type { DebugBinding, DebugBreakpoint, DebugConsoleEntry, DebugEvent, DebugPaused, DebugServer, DebugStatus, LiveValue } from "@pervidere/schema";
 import { createResolver, type Resolver } from "../preview/frames.ts";
 import { previews } from "../preview/proxy.ts";
 import { type InspectorOptions, onInspector } from "../scripts.ts";
@@ -16,7 +16,7 @@ export { BLACKBOX, conditionOf, toValue } from "./session.ts";
  *
  * - The live preview's page (option B), through the Chrome DevTools Protocol. The desktop app hands
  *   its own window's debugger in (`setTransport`, a pipe from Electron's main process); otherwise
- *   `RAE_CDP` names a browser's debugging port (a Chrome started with --remote-debugging-port, the
+ *   `PERVIDERE_CDP` names a browser's debugging port (a Chrome started with --remote-debugging-port, the
  *   headless tests). The preview runs on another site than the viewer (proxy.ts), so it's a frame
  *   target of its own: pausing it leaves the viewer running.
  * - The dev server's Node processes (option C): a script run with Debug starts with the Node
@@ -37,14 +37,14 @@ const CONSOLE_MAX = 1000;
 type Listener = (e: DebugEvent) => void;
 
 let transportFactory: (() => Promise<Transport>) | undefined;
-const fromEnv = process.env.RAE_CDP;
+const fromEnv = process.env.PERVIDERE_CDP;
 if (fromEnv) transportFactory = async () => socketTransport(await browserSocketUrl(fromEnv));
 
 /** The desktop app's window debugger (main process ↔ sidecar pipe). */
 export function setTransport(make: () => Promise<Transport>) {
   transportFactory = make;
   // a connection through the last one is let go
-  (globalThis as { __raeDebugger?: { reset?: () => void } }).__raeDebugger?.reset?.();
+  (globalThis as { __pvDebugger?: { reset?: () => void } }).__pvDebugger?.reset?.();
 }
 
 /** How servers connect (tests swap it for a fake inspector). */
@@ -116,7 +116,7 @@ class Debugger {
     const servers: DebugServer[] = [...this.servers.values()].map((s) => ({ key: s.session.key, url: s.url, scripts: s.scripts }));
     return {
       available: !!transportFactory,
-      ...(transportFactory ? (this.lastError ? { why: this.lastError } : {}) : { why: "Breakpoints in the preview need the desktop app (or a browser started with --remote-debugging-port and RAE_CDP)" }),
+      ...(transportFactory ? (this.lastError ? { why: this.lastError } : {}) : { why: "Breakpoints in the preview need the desktop app (or a browser started with --remote-debugging-port and PERVIDERE_CDP)" }),
       attached: !!this.page,
       ...(paused ? { paused } : {}),
       bindings: this.bindingList(),
@@ -282,7 +282,7 @@ class Debugger {
       key: "",
       send: (method, params) => cdp.send(method, params ?? {}, sessionId),
       resolver: () => (this.preview ? previews.get(this.preview)?.resolver : undefined),
-      wants: (url) => this.isPreviewUrl(url) && !/\/node_modules\/|\/@vite\/|\/@react-refresh|__rae_preview/.test(url),
+      wants: (url) => this.isPreviewUrl(url) && !/\/node_modules\/|\/@vite\/|\/@react-refresh|__pv_preview/.test(url),
       host: this.hostFor(),
     });
     this.bindingsChanged();
@@ -570,9 +570,9 @@ function inside(dir: string, file: string): boolean {
   return !rel.startsWith("..") && !isAbsolute(rel);
 }
 
-const g = globalThis as { __raeDebugger?: Debugger };
+const g = globalThis as { __pvDebugger?: Debugger };
 /** One per process (Vite reloading this module keeps it). */
-const dbg = (g.__raeDebugger ??= new Debugger());
+const dbg = (g.__pvDebugger ??= new Debugger());
 
 // a script run with Debug: each Node process it starts is attached as it says where its inspector is
 onInspector((url, dir, opts) => void dbg.addServer(url, dir, opts).catch(() => {}), (url) => dbg.removeServer(url));

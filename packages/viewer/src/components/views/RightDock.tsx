@@ -1,5 +1,5 @@
-import { ContextMenu } from "@rae/design-system";
-import { IconClose, IconMaximize, IconMinimize } from "@rae/design-system/icons";
+import { ContextMenu } from "@pervidere/design-system";
+import { IconClose, IconMaximize, IconMinimize } from "@pervidere/design-system/icons";
 import { useRef, useState, type ReactNode } from "react";
 import { keyOf, viewOf } from "../../lib/fileViewMenus.ts";
 import { keyboardFocus, PanelContext, readDockSplit, usePanel, writeDockSplit } from "../../lib/pane.ts";
@@ -25,7 +25,7 @@ export function PanelTitle({ id }: { id: PanelId }) {
   return (
     <>
       <span
-        className="rae-dock__title"
+        className="pv-dock__title"
         role="heading"
         aria-level={2}
         data-menu=""
@@ -66,7 +66,7 @@ export function PanelLead() {
 export function PanelEnd({ wrap }: { wrap?: boolean }) {
   const panel = usePanel();
   if (!panel) return null;
-  return wrap ? <span className="rae-dock__close"><PanelClose id={panel} /></span> : <PanelClose id={panel} />;
+  return wrap ? <span className="pv-dock__close"><PanelClose id={panel} /></span> : <PanelClose id={panel} />;
 }
 
 export function RightDock({ diagram, preview, previewMounted }: { diagram: ReactNode; preview: ReactNode; previewMounted: boolean }) {
@@ -80,14 +80,14 @@ export function RightDock({ diagram, preview, previewMounted }: { diagram: React
   const both = panels.diagram && panels.preview;
   const enter = (area: PanelId) => () => useExplorer.getState().setArea(area);
   return (
-    <aside ref={box} className="rae-dock" aria-label="Panels" hidden={!open} style={max ? { flex: "1 1 0" } : { width }}>
+    <aside ref={box} className="pv-dock" aria-label="Panels" hidden={!open} style={max ? { flex: "1 1 0" } : { width }}>
       {!max && <WidthSash width={width} />}
-      <section className="rae-dock__panel" aria-label="Diagram" data-panel="diagram" data-active={area === "diagram" || undefined} hidden={!panels.diagram} style={both ? { flex: `0 0 ${split * 100}%` } : undefined} onPointerDownCapture={enter("diagram")} onFocusCapture={(e) => keyboardFocus(e.target) && enter("diagram")()}>
+      <section className="pv-dock__panel" aria-label="Diagram" data-panel="diagram" data-active={area === "diagram" || undefined} hidden={!panels.diagram} style={both ? { flex: `0 0 ${split * 100}%` } : undefined} onPointerDownCapture={enter("diagram")} onFocusCapture={(e) => keyboardFocus(e.target) && enter("diagram")()}>
         <PanelContext.Provider value="diagram">{diagram}</PanelContext.Provider>
       </section>
       {both && <HeightSash split={split} onSplit={(r) => (setSplit(r), writeDockSplit(r))} box={box} />}
       {previewMounted && (
-        <section className="rae-dock__panel" aria-label="Live preview" data-panel="preview" data-active={area === "preview" || undefined} hidden={!panels.preview} onPointerDownCapture={enter("preview")} onFocusCapture={(e) => keyboardFocus(e.target) && enter("preview")()}>
+        <section className="pv-dock__panel" aria-label="Live preview" data-panel="preview" data-active={area === "preview" || undefined} hidden={!panels.preview} onPointerDownCapture={enter("preview")} onFocusCapture={(e) => keyboardFocus(e.target) && enter("preview")()}>
           <PanelContext.Provider value="preview">{preview}</PanelContext.Provider>
         </section>
       )}
@@ -102,10 +102,10 @@ function drag(e: React.PointerEvent<HTMLElement>, onMove: (m: PointerEvent) => v
   const el = e.currentTarget;
   el.setPointerCapture(e.pointerId);
   el.dataset.dragging = "";
-  document.body.classList.add("rae-sashing");
+  document.body.classList.add("pv-sashing");
   const up = () => {
     delete el.dataset.dragging;
-    document.body.classList.remove("rae-sashing");
+    document.body.classList.remove("pv-sashing");
     el.removeEventListener("pointermove", onMove);
     el.removeEventListener("pointerup", up);
     el.removeEventListener("pointercancel", up);
@@ -123,7 +123,7 @@ function WidthSash({ width }: { width: number }) {
   return (
     <>
       <div
-        className="rae-dock__sash"
+        className="pv-dock__sash"
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize the panels"
@@ -188,7 +188,7 @@ function HeightSash({ split, onSplit, box }: { split: number; onSplit: (r: numbe
         e.stopPropagation();
         setAt({ x: e.clientX, y: e.clientY });
       }}
-      className="rae-dock__hsash"
+      className="pv-dock__hsash"
       role="separator"
       aria-orientation="horizontal"
       aria-label="Share the height between the Diagram and the Live preview"

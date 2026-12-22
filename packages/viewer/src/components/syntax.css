@@ -1,34 +1,34 @@
 /* Code colours, shared by the details panel, tooltips and the code diff (syntax.* tokens). */
-.rae-code { font-family: var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.rae-code[data-block] { display: block; }
-.rae-tok--keyword { color: var(--chakra-colors-syntax-keyword); }
-.rae-tok--primitive { color: var(--chakra-colors-syntax-keyword); }
-.rae-tok--type, .rae-tok--tag { color: var(--chakra-colors-syntax-type); }
-.rae-tok--name, .rae-tok--attr { color: var(--chakra-colors-syntax-name); }
-.rae-tok--fn { color: var(--chakra-colors-syntax-name); font-weight: 500; }
-.rae-tok--literal, .rae-tok--value { color: var(--chakra-colors-syntax-literal); }
-.rae-tok--punct { color: var(--chakra-colors-syntax-punct); }
-.rae-tok--comment { color: var(--chakra-colors-fg-subtle); font-style: italic; }
-.rae-tok--plain { color: inherit; }
+.pv-code { font-family: var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-code[data-block] { display: block; }
+.pv-tok--keyword { color: var(--chakra-colors-syntax-keyword); }
+.pv-tok--primitive { color: var(--chakra-colors-syntax-keyword); }
+.pv-tok--type, .pv-tok--tag { color: var(--chakra-colors-syntax-type); }
+.pv-tok--name, .pv-tok--attr { color: var(--chakra-colors-syntax-name); }
+.pv-tok--fn { color: var(--chakra-colors-syntax-name); font-weight: 500; }
+.pv-tok--literal, .pv-tok--value { color: var(--chakra-colors-syntax-literal); }
+.pv-tok--punct { color: var(--chakra-colors-syntax-punct); }
+.pv-tok--comment { color: var(--chakra-colors-fg-subtle); font-style: italic; }
+.pv-tok--plain { color: inherit; }
 /* names that resolve to a project type or library: links that add it to the diagram */
-.rae-tok--link { text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
-.rae-tok--link:hover { text-decoration-style: solid; color: var(--chakra-colors-kind-type-fg); }
-.rae-tok--link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; border-radius: 2px; }
+.pv-tok--link { text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.pv-tok--link:hover { text-decoration-style: solid; color: var(--chakra-colors-kind-type-fg); }
+.pv-tok--link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; border-radius: 2px; }
 /* a folded object `{…3}` (click to open) and an open one's `{` (click to fold) */
-.rae-tok--fold { cursor: pointer; border-radius: 3px; }
-.rae-tok--fold[data-folded] { padding: 0 3px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
-.rae-tok--fold:hover { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
-.rae-tok--fold:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-tok--fold { cursor: pointer; border-radius: 3px; }
+.pv-tok--fold[data-folded] { padding: 0 3px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
+.pv-tok--fold:hover { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
+.pv-tok--fold:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 
 /* The code view (NodeCodeView, the code dialog's Code tab): line numbers, then the line; names that lead somewhere are buttons. */
-.rae-code-view { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-syntax-bg); padding: 10px 0; line-height: 1.6; font-family: var(--chakra-fonts-mono); }
-.rae-code-view__line { display: grid; grid-template-columns: 4.5em 1fr; min-width: 0; }
+.pv-code-view { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-syntax-bg); padding: 10px 0; line-height: 1.6; font-family: var(--chakra-fonts-mono); }
+.pv-code-view__line { display: grid; grid-template-columns: 4.5em 1fr; min-width: 0; }
 /* the line asked for (a call site from the call tree): marked */
-.rae-code-view__line[data-at] { background: var(--chakra-colors-selection-row-bg); box-shadow: inset 3px 0 0 var(--sel, var(--chakra-colors-accent-solid)); }
-.rae-code-view__line:hover { background: var(--chakra-colors-bg-muted); }
-.rae-code-view__no { text-align: right; padding-right: 14px; color: var(--chakra-colors-fg-subtle); user-select: none; font-variant-numeric: tabular-nums; }
-.rae-code-view .rae-code { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 14px; }
-.rae-code-view__link { all: unset; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.rae-code-view__link:hover { text-decoration-style: solid; color: var(--chakra-colors-selection-solid); }
-.rae-code-view__link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; border-radius: 2px; }
-.rae-code-view__more { padding: 8px 14px 0 calc(4.5em + 14px); color: var(--chakra-colors-fg-subtle); font-style: italic; }
+.pv-code-view__line[data-at] { background: var(--chakra-colors-selection-row-bg); box-shadow: inset 3px 0 0 var(--sel, var(--chakra-colors-accent-solid)); }
+.pv-code-view__line:hover { background: var(--chakra-colors-bg-muted); }
+.pv-code-view__no { text-align: right; padding-right: 14px; color: var(--chakra-colors-fg-subtle); user-select: none; font-variant-numeric: tabular-nums; }
+.pv-code-view .pv-code { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 14px; }
+.pv-code-view__link { all: unset; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.pv-code-view__link:hover { text-decoration-style: solid; color: var(--chakra-colors-selection-solid); }
+.pv-code-view__link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; border-radius: 2px; }
+.pv-code-view__more { padding: 8px 14px 0 calc(4.5em + 14px); color: var(--chakra-colors-fg-subtle); font-style: italic; }

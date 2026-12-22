@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import type { GitSwitchCheck } from "@rae/schema";
-import { branchNameProblem } from "@rae/schema/plugins";
+import type { GitSwitchCheck } from "@pervidere/schema";
+import { branchNameProblem } from "@pervidere/schema/plugins";
 import { git, isBranchName, readOnlyGit, repoOf } from "./git.ts";
 import { type Answer, err, isAnswer, operationIn, repoFor } from "./gitBranch.ts";
 import { withRepoLock } from "./repoLock.ts";

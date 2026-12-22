@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { fetchSnapshot, runScan, type ScanSettings, serverLogFile } from "./api.ts";
 import { type ScanState, useExplorer } from "../store.ts";
 import { readSetting } from "./settings.ts";

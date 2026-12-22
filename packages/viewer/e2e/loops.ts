@@ -1,8 +1,8 @@
 /**
  * Headless end-to-end test of loop graphs (the loop editor, the Library's Loops tab, runs in the Claude
- * panel, checkpoints, the two scenario templates) against the fake agent (RAE_FAKE_AGENT=1): no login.
+ * panel, checkpoints, the two scenario templates) against the fake agent (PERVIDERE_FAKE_AGENT=1): no login.
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
- * `rae-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
+ * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
  * It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
@@ -20,11 +20,11 @@ const keep = process.env.KEEP === "1";
 const t0 = Date.now();
 
 // ── Setup: the fixture copy, its scan, the server ────────────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-loops-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-loops-e2e-")));
 const proj = join(tmp, "next-app");
 cpSync(join(repo, "packages/fixtures/next-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 const pkg = JSON.parse(readFileSync(join(proj, "package.json"), "utf8"));
-writeFileSync(join(proj, "package.json"), JSON.stringify({ ...pkg, packageManager: "bun@1", scripts: { ...pkg.scripts, "rae-check": "test -f rae-fixed.txt", test: "true" } }, null, 2) + "\n");
+writeFileSync(join(proj, "package.json"), JSON.stringify({ ...pkg, packageManager: "bun@1", scripts: { ...pkg.scripts, "pv-check": "test -f pv-fixed.txt", test: "true" } }, null, 2) + "\n");
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 writeFileSync(join(proj, ".gitignore"), ".explorer/\n");
 git("init", "-q");
@@ -33,7 +33,7 @@ git("commit", "-qm", "init");
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 server.stdout!.on("data", (d) => (serverLog += d));
 server.stderr!.on("data", (d) => (serverLog += d));
@@ -69,8 +69,8 @@ const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) 
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
 
-/** Reads the loop handles (`__raeLoops`: editor, agent, loop stores) in the page. */
-const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__raeLoops), read) as Promise<T>;
+/** Reads the loop handles (`__pvLoops`: editor, agent, loop stores) in the page. */
+const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__pvLoops), read) as Promise<T>;
 const graph = () => L<any>("L.editor.getState().drafts[L.editor.getState().current]?.graph");
 const api = async (path: string, body?: unknown, headers: Record<string, string> = {}) => {
   const res = await fetch(`${url}api/${path}`, body === undefined ? { headers } : { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
@@ -94,9 +94,9 @@ const putLoop = async (name: string, nodes: N[], edges: N[], extra: N = {}) => {
 
 async function open() {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeLoops, null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvLoops, null, { timeout: 20000 });
   for (let t = 0, seen = false; t < 60; t++) {
-    const phase = await page.evaluate(() => (window as any).__rae.getState().scan?.phase);
+    const phase = await page.evaluate(() => (window as any).__pv.getState().scan?.phase);
     if (phase) seen = true;
     if ((seen && ["typed", "failed", "cancelled"].includes(phase)) || (!seen && t >= 6)) break;
     await page.waitForTimeout(500);
@@ -157,7 +157,7 @@ async function runLoop(name: string, task: string, answers: string[] = [], opts:
   await type(task);
   await L("1");
   const deadline = Date.now() + 120000;
-  await page.waitForFunction(() => (window as any).__raeLoops.loop.getState().running, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => (window as any).__pvLoops.loop.getState().running, null, { timeout: 10000 }).catch(() => {});
   while (Date.now() < deadline) {
     if (!(await L<boolean>("L.loop.getState().running"))) break;
     if (opts.stopAt && (await L<boolean>(`L.agent.getState().items.slice(${from}).some((i) => i.kind === "loop" && ${opts.stopAt}.test(i.step + " · round " + i.iteration))`))) return { dividers: [] as string[], end: "", turns: [] as Turn[], starts: [] as string[], from };
@@ -210,7 +210,7 @@ try {
   // ── D6: the editor's keys never reach the main diagram behind it ───────────────────────────────
   {
     const main = () => page.evaluate(() => {
-      const s = (window as any).__rae.getState();
+      const s = (window as any).__pv.getState();
       return { visible: [...s.visible] as string[], selection: [...s.selection] as string[], searchOpen: !!s.searchOpen };
     });
     await page.locator(".react-flow__pane").first().click({ position: { x: 40, y: 40 } });
@@ -218,7 +218,7 @@ try {
     await page.keyboard.type("page", { delay: 5 });
     await page.waitForTimeout(400);
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => (window as any).__rae.getState().selection.length > 0, null, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => (window as any).__pv.getState().selection.length > 0, null, { timeout: 10000 }).catch(() => {});
     const before = await main();
     check(before.selection.length > 0 && before.visible.length > 0, `D6 setup: an element is drawn and selected on the main diagram (${before.selection.join(", ")})`);
     await putLoop("keys", [A("a"), A("b"), A("c"), A("d")], C([["a", "b"], ["b", "c"], ["c", "d"]]));
@@ -258,7 +258,7 @@ try {
     const after = await main();
     check(JSON.stringify(after.visible) === JSON.stringify(before.visible) && JSON.stringify(after.selection) === JSON.stringify(before.selection), `D6 the main diagram is untouched after Delete / Backspace / ⌘A / ⌘Z / Space in the editor (visible ${before.visible.length} → ${after.visible.length}, selection ${before.selection.length} → ${after.selection.length})`);
     // drop the loop and its draft, so the rest of the run doesn't see it
-    await page.evaluate(() => (window as any).__raeLoops.editor.getState().forget((window as any).__rae.getState().snapshot.rootDir, "keys"));
+    await page.evaluate(() => (window as any).__pvLoops.editor.getState().forget((window as any).__pv.getState().snapshot.rootDir, "keys"));
     await api("agent/loops/delete", { path: proj, name: "keys" });
     await open();
   }
@@ -272,8 +272,8 @@ try {
   const cards = dialog().locator(".react-flow__node");
   await cards.nth(3).waitFor();
   check((await cards.count()) === 4 && (await dialog().getByRole("list", { name: "Steps" }).getByRole("listitem").count()) === 4, "F3.2 four cards and four rows");
-  check((await dialog().locator('.react-flow__node[data-id="step-1"] .rae-loop-step__chip').innerText()) === "Start", "F3.2 the first step has the Start badge");
-  check((await dialog().locator('.react-flow__node[data-id="checkpoint-1"] .rae-loop-step__line').innerText()) === "Waits for you", "F3.2 the checkpoint's second line");
+  check((await dialog().locator('.react-flow__node[data-id="step-1"] .pv-loop-step__chip').innerText()) === "Start", "F3.2 the first step has the Start badge");
+  check((await dialog().locator('.react-flow__node[data-id="checkpoint-1"] .pv-loop-step__line').innerText()) === "Waits for you", "F3.2 the checkpoint's second line");
   // F3.3: drag from step-1's source handle to step-2 (one retry, A22)
   for (let attempt = 0; attempt < 2 && !(await graph()).edges.length; attempt++) {
     // the cards glide into place (a transform transition): wait until step-2 stops moving
@@ -311,10 +311,10 @@ try {
   check((await dialog().locator(".react-flow__edge").first().getAttribute("aria-label")) === "step-2 to step-1, always", "F3.4 the edge's aria-label reads \"step-2 to step-1, always\"");
   await selectStep("step-2");
   await inspector().getByRole("combobox", { name: "When to step-1" }).selectOption("fail");
-  check((await graph()).edges[0].when === "fail" && (await dialog().locator(".rae-loop-chip").first().innerText()) === "asks for changes", "F3.5 When → fail: the chip says \"asks for changes\"");
+  check((await graph()).edges[0].when === "fail" && (await dialog().locator(".pv-loop-chip").first().innerText()) === "asks for changes", "F3.5 When → fail: the chip says \"asks for changes\"");
   check(await inspector().getByRole("combobox", { name: "When", exact: true }).locator('option[value="fail"]').count().then((n) => n === 0), "F3.5 a second connection can't take fail");
   await inspector().getByRole("combobox", { name: "Limit to step-1" }).selectOption("2");
-  check((await graph()).edges[0].max === 2 && (await dialog().locator(".rae-loop-chip").first().innerText()) === "asks for changes · max 2", "F4.7 Limit 2: the store and the chip \"… · max 2\"");
+  check((await graph()).edges[0].max === 2 && (await dialog().locator(".pv-loop-chip").first().innerText()) === "asks for changes · max 2", "F4.7 Limit 2: the store and the chip \"… · max 2\"");
   await inspector().getByRole("combobox", { name: "Limit to step-1" }).selectOption("");
   check(!("max" in (await graph()).edges[0]), "F4.7 No limit removes the field");
   // F3.6 layout
@@ -340,7 +340,7 @@ try {
   check((await graph()).nodes.length === 3 && /Pick another start first/.test(await dialog().getByRole("status").innerText()), "F3.7 Delete on the start shows the notice");
   // F4.4 instructions, then save
   await selectStep("step-1");
-  await inspector().getByRole("textbox", { name: "Extra instructions for this step" }).fill("[[write rae-fixed.txt turn=2]] [[say dev-out]]");
+  await inspector().getByRole("textbox", { name: "Extra instructions for this step" }).fill("[[write pv-fixed.txt turn=2]] [[say dev-out]]");
   check((await graph()).nodes[0].instructions.startsWith("[[write") && (await dialog().getByText("· unsaved").count()) > 0, "F4.4 instructions go to the store and mark the loop unsaved");
   await saveDialog();
   check(existsSync(loopFile("dev-check")), "F2.8 Save writes .claude/loops/dev-check.json");
@@ -350,10 +350,10 @@ try {
   await panel().getByRole("listitem", { name: "dev-check" }).getByRole("button", { name: "Open" }).click();
   await dialog().waitFor();
   check((await graph()).nodes[0].label === "dev" && (await dialog().getByText("· unsaved").count()) > 0, "F2.9 Esc keeps the draft: reopened with the change and \"unsaved\"");
-  // make it F6.1's loop: dev → check (rae-check); pass → end; fail → dev
+  // make it F6.1's loop: dev → check (pv-check); pass → end; fail → dev
   await dialog().getByRole("button", { name: "Add a check (a package.json script)" }).click();
   await inspector().getByRole("textbox", { name: "Name" }).fill("check");
-  await inspector().getByRole("combobox", { name: "Script" }).selectOption("rae-check");
+  await inspector().getByRole("combobox", { name: "Script" }).selectOption("pv-check");
   await selectStep("step-2");
   await inspector().getByRole("button", { name: "Remove step" }).click();
   await selectStep("step-1");
@@ -374,7 +374,7 @@ try {
 
   // ── F6: runs ────────────────────────────────────────────────────────────────────────────────────
   await panel().getByRole("button", { name: "Run dev-check" }).click();
-  check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).trim() === "Flow: dev-check · 2 steps · max 5 · runs rae-check", "F6.7 the armed chip");
+  check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).trim() === "Flow: dev-check · 2 steps · max 5 · runs pv-check", "F6.7 the armed chip");
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("ask");
   check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).includes("· edits accepted"), "F6.7 in Read only it adds \"· edits accepted\"");
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("edit");
@@ -384,9 +384,9 @@ try {
   await idle();
   check((await L<any[]>(`L.agent.getState().items.slice(${before})`)).every((i) => i.kind !== "loop"), "F6.7 Don't loop disarms: a plain Send is a single turn");
   let r = await runLoop("dev-check", "Make it pass");
-  check(JSON.stringify(r.dividers.slice(0, 4)) === JSON.stringify(["dev · round 1/5", "check · round 1/5 · checking rae-check…", "check · round 1/5 · failed (exit 1)", "dev · round 2/5"]) && r.end === "Passed after 4 steps" && existsSync(join(proj, "rae-fixed.txt")), `F6.1 dev-check passes after 4 steps (${r.dividers.join(" | ")} → ${r.end})`);
+  check(JSON.stringify(r.dividers.slice(0, 4)) === JSON.stringify(["dev · round 1/5", "check · round 1/5 · checking pv-check…", "check · round 1/5 · failed (exit 1)", "dev · round 2/5"]) && r.end === "Passed after 4 steps" && existsSync(join(proj, "pv-fixed.txt")), `F6.1 dev-check passes after 4 steps (${r.dividers.join(" | ")} → ${r.end})`);
   check((await announced()) === "Flow passed after 4 steps.", `F6.11 announced "Flow passed after 4 steps." (${await announced()})`);
-  rmSync(join(proj, "rae-fixed.txt"));
+  rmSync(join(proj, "pv-fixed.txt"));
   git("add", "-A");
   git("commit", "-qm", "loops", "--allow-empty");
 
@@ -410,7 +410,7 @@ try {
 
   // F6.3 the owner's example
   for (const n of ["developer", "code-reviewer"]) await saveAgent(n);
-  await putLoop("owner", [A("developer", "", { agent: "developer" }), A("code-reviewer", "[[verdict done]]", { agent: "code-reviewer" }), S("tester", "rae-check"), E()], C([["developer", "code-reviewer"], ["code-reviewer", "tester", "pass"], ["code-reviewer", "developer", "fail"], ["tester", "developer", "fail"], ["tester", "end", "pass"]]), { max: 2 });
+  await putLoop("owner", [A("developer", "", { agent: "developer" }), A("code-reviewer", "[[verdict done]]", { agent: "code-reviewer" }), S("tester", "pv-check"), E()], C([["developer", "code-reviewer"], ["code-reviewer", "tester", "pass"], ["code-reviewer", "developer", "fail"], ["tester", "developer", "fail"], ["tester", "end", "pass"]]), { max: 2 });
   r = await runLoop("owner", "Ship it");
   check(JSON.stringify(r.starts) === JSON.stringify(["developer", "code-reviewer", "tester", "developer", "code-reviewer", "tester"]) && r.end === 'Stopped at the maximum of 2 rounds at "developer"', `F6.3 the owner's example (${r.starts.join(", ")} → ${r.end})`);
 
@@ -428,7 +428,7 @@ try {
   check(r.end === "Flow stopped: Claude's turn didn't finish" && !r.turns.some((t) => t.step === "after"), `F6.5 a failed turn stops the loop (${r.end})`);
   await putLoop("edited", [A("one", "[[sleep 1500]]"), A("two", "[[say two]]")], C([["one", "two"]]));
   const editRun = runLoop("edited", "x");
-  await page.waitForFunction(() => (window as any).__raeLoops.loop.getState().running, null, { timeout: 10000 });
+  await page.waitForFunction(() => (window as any).__pvLoops.loop.getState().running, null, { timeout: 10000 });
   await putLoop("edited", [A("one", ""), A("renamed", "")], C([["one", "renamed"]]));
   r = await editRun;
   check(r.dividers.includes("two · round 1/5") && !r.dividers.some((d) => d.startsWith("renamed")), "F6.10 saving a change during a run doesn't change it");
@@ -450,7 +450,7 @@ try {
   const roleOptions = await inspector().getByRole("combobox", { name: "Role" }).locator("option").allTextContents();
   check(["Default", "reviewer", "explainer", "helper"].every((o) => roleOptions.includes(o)), `F4.1 the Role select lists Default, built-ins and project agents`);
   await inspector().getByRole("combobox", { name: "Role" }).selectOption("reviewer");
-  check((await graph()).nodes[1].agent === "reviewer" && (await dialog().locator('.react-flow__node[data-id="other"] .rae-loop-step__line').innerText()) === "reviewer", "F4.1 picking reviewer sets the role and the card's second line");
+  check((await graph()).nodes[1].agent === "reviewer" && (await dialog().locator('.react-flow__node[data-id="other"] .pv-loop-step__line').innerText()) === "reviewer", "F4.1 picking reviewer sets the role and the card's second line");
   await selectStep("work");
   await inspector().getByRole("button", { name: "Edit role" }).click();
   check((await dialog().getByText("Edit helper").count()) > 0 && (await page.getByRole("dialog").count()) === 1, "F4.2 Edit role shows the form in the pane, no second dialog");
@@ -512,7 +512,7 @@ try {
   await dialog().waitFor();
   await page.waitForTimeout(400);
   await selectStep("work");
-  check((await inspector().getByRole("combobox", { name: "Role" }).locator("option:checked").innerText()) === "helper (missing)" && (await dialog().locator('.react-flow__node[data-id="work"] .rae-loop-step__problem').count()) === 1, "F4.6 a deleted role: \"missing\" in the select and a problem mark");
+  check((await inspector().getByRole("combobox", { name: "Role" }).locator("option:checked").innerText()) === "helper (missing)" && (await dialog().locator('.react-flow__node[data-id="work"] .pv-loop-step__problem').count()) === 1, "F4.6 a deleted role: \"missing\" in the select and a problem mark");
   await dialog().getByRole("button", { name: "Run", exact: true }).click();
   await page.waitForTimeout(400);
   check(/Can't run: /.test(await statusText(/Can't run/)) && (await L<any[]>("L.agent.getState().items")).some((i) => i.kind === "note" && /step "work": Missing role "helper"/.test(i.text)), "F4.6 Run is refused with a note naming the step");
@@ -685,7 +685,7 @@ try {
   await dialog().waitFor({ timeout: 20000 });
   await page.waitForTimeout(500);
   check(ROLES.slice(0, 7).every((n) => existsSync(agentFile(n))) && /model: fable/.test(readFileSync(agentFile("inventor"), "utf8")), `F11.6 the 7 role files exist; inventor has model: fable (${ROLES.slice(0, 7).filter((n) => !existsSync(agentFile(n))).join(",")} missing; ${await dialog().getByRole("alert").allInnerTexts()})`);
-  check((await dialog().locator(".react-flow__node").count()) === 14 && (await dialog().locator(".rae-loop-step__problem").count()) === 0, "F11.6 14 cards and no problem mark (A25)");
+  check((await dialog().locator(".react-flow__node").count()) === 14 && (await dialog().locator(".pv-loop-step__problem").count()) === 0, "F11.6 14 cards and no problem mark (A25)");
   await saveDialog();
   await closeDialog();
   for (const n of ["developer", "tester"]) await deleteAgent(n);
@@ -701,14 +701,14 @@ try {
   await panel().getByRole("button", { name: "Create" }).click();
   await dialog().waitFor();
   await page.waitForTimeout(500);
-  check(readdirSync(join(proj, ".claude", "agents")).length === agentsBefore && (await dialog().locator(".rae-loop-step__line[data-missing]").count()) === 5, "F11.7 unchecked: no file; 5 steps show a missing role");
+  check(readdirSync(join(proj, ".claude", "agents")).length === agentsBefore && (await dialog().locator(".pv-loop-step__line[data-missing]").count()) === 5, "F11.7 unchecked: no file; 5 steps show a missing role");
   await dialog().getByRole("button", { name: "Run", exact: true }).click();
   await page.waitForTimeout(400);
   check(/Can't run/.test(await statusText(/Can't run/)), "F11.7 Run is refused");
   await dialog().getByRole("button", { name: "Create missing roles (4)" }).click();
   await dialog().getByRole("button", { name: "Create", exact: true }).click();
-  await dialog().locator(".rae-loop-step__problem").first().waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
-  check(["pm", "business-reviewer", "performance-reviewer", "tester"].every((n) => existsSync(agentFile(n))) && (await dialog().locator(".rae-loop-step__problem").count()) === 0 && readFileSync(agentFile("developer"), "utf8").includes("mine"), "F11.7 Create missing roles: files exist, marks gone, developer.md kept");
+  await dialog().locator(".pv-loop-step__problem").first().waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+  check(["pm", "business-reviewer", "performance-reviewer", "tester"].every((n) => existsSync(agentFile(n))) && (await dialog().locator(".pv-loop-step__problem").count()) === 0 && readFileSync(agentFile("developer"), "utf8").includes("mine"), "F11.7 Create missing roles: files exist, marks gone, developer.md kept");
   await saveDialog();
   await closeDialog();
 

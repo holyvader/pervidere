@@ -1,4 +1,4 @@
-import type { GitCommit, GitRefLabel } from "@rae/schema";
+import type { GitCommit, GitRefLabel } from "@pervidere/schema";
 
 /*
  * The Git panel's pure parts (no React, no store): the calm budget's constants, filters → query

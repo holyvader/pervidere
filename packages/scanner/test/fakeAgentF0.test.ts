@@ -13,7 +13,7 @@ let tree: string;
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 
 beforeAll(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-f0-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-f0-")));
   repo = join(tmp, "repo");
   mkdirSync(repo);
   git(repo, "init", "-q", "-b", "main");

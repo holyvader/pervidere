@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { consoleFormat, plainConsoleText, safeConsoleCss } from "../src/lib/consoleFormat.ts";
 import { filterEvents, logCounts, maskSecrets, parseLog, parseJsonLine, shortPath, type ErrorEvent, type JsonEvent, type RequestEvent } from "../src/lib/logParse.ts";
 import { logEventMenu } from "../src/components/output/logMenu.tsx";

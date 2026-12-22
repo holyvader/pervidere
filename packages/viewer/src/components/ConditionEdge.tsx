@@ -1,5 +1,5 @@
 import { BaseEdge, type Edge, type EdgeProps, getBezierPath, Position, useInternalNode } from "@xyflow/react";
-import type { Edge as GraphEdge } from "@rae/schema";
+import type { Edge as GraphEdge } from "@pervidere/schema";
 import { type CSSProperties, memo } from "react";
 import { type EdgeEnd, floatingEdgeParams } from "../graph/floating.ts";
 import { pairLabel, type PairRelation } from "../lib/pairLabel.ts";
@@ -27,8 +27,8 @@ const PORT = 4;
  * declaration inside the file), a square at the header for the file itself.
  */
 function Port({ x, y, end }: { x: number; y: number; end: EdgeEnd }) {
-  if (end === "row") return <circle className="rae-edge-port" cx={x} cy={y} r={PORT} />;
-  if (end === "file") return <rect className="rae-edge-port" x={x - PORT} y={y - PORT} width={2 * PORT} height={2 * PORT} rx={1} />;
+  if (end === "row") return <circle className="pv-edge-port" cx={x} cy={y} r={PORT} />;
+  if (end === "file") return <rect className="pv-edge-port" x={x - PORT} y={y - PORT} width={2 * PORT} height={2 * PORT} rx={1} />;
   return null;
 }
 /** Which way is out of a file's side: -1 left, 1 right (a row and a header are only met on their sides). */
@@ -87,14 +87,14 @@ function Label({ relations, hovered, related, x, y }: { relations: PairRelation[
   if (label.quiet && !hovered) return null;
   return (
     <EdgeLabel>
-      <div className="rae-edge-label nodrag nopan" data-related={related || undefined} data-hovered={hovered || undefined} style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }} title={label.title}>
+      <div className="pv-edge-label nodrag nopan" data-related={related || undefined} data-hovered={hovered || undefined} style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }} title={label.title}>
         {label.words.map((w, i) => (
           <span key={w.text}>
-            {i > 0 && <span className="rae-edge-label__when"> · </span>}
+            {i > 0 && <span className="pv-edge-label__when"> · </span>}
             <b data-kind={w.kind} data-change={w.change}>{w.text}</b>
           </span>
         ))}
-        {label.when && <span className="rae-edge-label__when"> when {label.when}</span>}
+        {label.when && <span className="pv-edge-label__when"> when {label.when}</span>}
       </div>
     </EdgeLabel>
   );

@@ -1,5 +1,5 @@
-import type { CoverageSummary, CoverageSummaryRow, CoverageCounts, Missing } from "@rae/schema/coverage";
-import { ANONYMOUS, lineRanges, pctText, pct } from "@rae/schema/coverage";
+import type { CoverageSummary, CoverageSummaryRow, CoverageCounts, Missing } from "@pervidere/schema/coverage";
+import { ANONYMOUS, lineRanges, pctText, pct } from "@pervidere/schema/coverage";
 import { ago } from "./coverage.ts";
 import type { SortKey } from "../components/coverage/coverageMenus.tsx";
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import type { MenuEntry } from "@rae/design-system";
-import type { GitSyncedCommit } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GitSyncedCommit } from "@pervidere/schema";
 import { syncAreaEntries, syncCommitEntries, updatesSettingEntries, whatsNewAreaEntries, whatsNewRowEntries } from "../src/components/updates/updatesMenus.tsx";
 import { chipLabel, headStep, shouldAsk, syncTotals, type SyncRecord } from "../src/lib/syncNews.ts";
 import { compareVersions, itemText, parseChangelog, shouldShowWhatsNew, whatsNewItems, type ReleaseCommit } from "../src/lib/whatsNew.ts";

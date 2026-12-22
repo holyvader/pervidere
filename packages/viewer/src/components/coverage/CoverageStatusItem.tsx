@@ -1,4 +1,4 @@
-import { pctText } from "@rae/schema/coverage";
+import { pctText } from "@pervidere/schema/coverage";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { CovGlyph } from "./CovGlyph.tsx";
@@ -20,7 +20,7 @@ export function CoverageStatusItem() {
   return (
     <button
       type="button"
-      className="rae-status__tests rae-covstatus"
+      className="pv-status__tests pv-covstatus"
       aria-pressed={on}
       data-menu=""
       title={`Coverage: ${p}% of ${what} (${shown.snapshot.scope.label}). Click: the coverage lens ${on ? "off" : "on"}`}

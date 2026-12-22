@@ -1,5 +1,5 @@
-import { ContextMenu, type MenuEntry } from "@rae/design-system";
-import { IconDebug, IconLogpoint, IconTrash } from "@rae/design-system/icons";
+import { ContextMenu, type MenuEntry } from "@pervidere/design-system";
+import { IconDebug, IconLogpoint, IconTrash } from "@pervidere/design-system/icons";
 import { useEffect, useRef, useState } from "react";
 import { breakpointAt, removeBreakpoint, setBreakpoint, toggleBreakpoint, useDebugger } from "../../lib/debugger.ts";
 import "./debug.css";
@@ -62,14 +62,14 @@ function BreakpointField() {
   const left = Math.min(edit.x, window.innerWidth - 420);
   const top = Math.min(edit.y, window.innerHeight - 90);
   return (
-    <div className="rae-bpfield" style={{ left, top }} role="dialog" aria-label={edit.kind === "log" ? "Log message" : "Breakpoint condition"}>
-      <label className="rae-bpfield__label" htmlFor="rae-bpfield-input">
+    <div className="pv-bpfield" style={{ left, top }} role="dialog" aria-label={edit.kind === "log" ? "Log message" : "Breakpoint condition"}>
+      <label className="pv-bpfield__label" htmlFor="pv-bpfield-input">
         {edit.kind === "log" ? `Logpoint on line ${edit.line}: values to log, comma-separated (as DevTools)` : `Pause on line ${edit.line} only when this is true`}
       </label>
       <input
-        id="rae-bpfield-input"
+        id="pv-bpfield-input"
         ref={input}
-        className="rae-bpfield__input"
+        className="pv-bpfield__input"
         spellCheck={false}
         value={text}
         placeholder={edit.kind === "log" ? 'e.g. "rendered", user.name, rank' : "e.g. user.id === 2"}
@@ -86,7 +86,7 @@ function BreakpointField() {
           }
         }}
       />
-      <span className="rae-bpfield__hint">Enter to save · Esc to cancel</span>
+      <span className="pv-bpfield__hint">Enter to save · Esc to cancel</span>
     </div>
   );
 }

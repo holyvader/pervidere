@@ -1,4 +1,4 @@
-import type { ImportType, Navigation } from "@rae/schema";
+import type { ImportType, Navigation } from "@pervidere/schema";
 import type { DeclExtract, DeclKind, FileExtract, RawJsxNode, RawRef } from "../extract/types.ts";
 import type { N, SourceText } from "../extract/util.ts";
 import { dataExtract } from "./data/extract.ts";

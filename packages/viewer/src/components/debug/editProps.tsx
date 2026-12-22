@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconDebug, IconEdit } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconDebug, IconEdit } from "@pervidere/design-system/icons";
 import { useAgent } from "../../lib/agent.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { useExplorer } from "../../store.ts";

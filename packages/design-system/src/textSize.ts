@@ -2,8 +2,8 @@ import { useSyncExternalStore } from "react";
 
 /**
  * The interface text size (toolbar, panels, dialogs, menus; not the diagram): a scale on every font
- * size, through the `--rae-text-scale` variable on <html>. The theme's font-size tokens and text
- * styles are `calc(… * var(--rae-text-scale))`; a fixed size written in px goes through `textPx`.
+ * size, through the `--pv-text-scale` variable on <html>. The theme's font-size tokens and text
+ * styles are `calc(… * var(--pv-text-scale))`; a fixed size written in px goes through `textPx`.
  */
 export type TextSize = "small" | "medium" | "large" | "xlarge";
 export const TEXT_SIZES: { value: TextSize; label: string; scale: number }[] = [
@@ -17,8 +17,8 @@ const KEY = "rae.textSize";
 const listeners = new Set<() => void>();
 let current: TextSize = DEFAULT;
 
-/** A font size that follows the text size: `textPx(12.5)` → `calc(12.5px * var(--rae-text-scale, 1))`. */
-export const textPx = (px: number) => `calc(${px}px * var(--rae-text-scale, 1))`;
+/** A font size that follows the text size: `textPx(12.5)` → `calc(12.5px * var(--pv-text-scale, 1))`. */
+export const textPx = (px: number) => `calc(${px}px * var(--pv-text-scale, 1))`;
 
 export const getTextSize = () => current;
 
@@ -26,7 +26,7 @@ export const getTextSize = () => current;
 export function setTextSize(size: TextSize) {
   const entry = TEXT_SIZES.find((s) => s.value === size) ?? TEXT_SIZES.find((s) => s.value === DEFAULT)!;
   current = entry.value;
-  document.documentElement.style.setProperty("--rae-text-scale", String(entry.scale));
+  document.documentElement.style.setProperty("--pv-text-scale", String(entry.scale));
   localStorage.setItem(KEY, entry.value);
   for (const l of listeners) l();
 }

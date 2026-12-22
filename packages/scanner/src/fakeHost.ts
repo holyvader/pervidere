@@ -2,21 +2,21 @@ import { appendFileSync, readFileSync } from "node:fs";
 import type { HostTool } from "./hostCli.ts";
 
 /*
- * The fake GitHub / GitLab CLIs (Git panel spec F0): on only when RAE_FAKE_HOST is exactly "1",
+ * The fake GitHub / GitLab CLIs (Git panel spec F0): on only when PERVIDERE_FAKE_HOST is exactly "1",
  * like the other test worlds (fakeNet.ts, fakeAgent.ts). `toolPath` and `run` in hostCli.ts ask
  * here instead of the disk and `execFile`: no process is started. The world is a JSON file named by
- * RAE_FAKE_HOST_FILE (read only when the fake is on), re-read on every call so a test switches modes
+ * PERVIDERE_FAKE_HOST_FILE (read only when the fake is on), re-read on every call so a test switches modes
  * by rewriting it; a missing or unreadable file reads as both tools missing. Only the calls the app
  * makes are answered; anything else rejects, so a new call site can't pass by accident. Every call
  * is appended to `world.log` (one JSON argument list per line) when it names a file, and to
  * `world.hostLog` as `{tool, host, env, args}` (the host it answered for, and GH_HOST / GITLAB_HOST).
  *
  * Hosts: a tool is logged in to its own public host (gh: github.com, glab: gitlab.com) and to the
- * hosts the world lists (`hosts: {glab: [...], gh: [...]}`) or RAE_FAKE_HOST_HOSTS names
+ * hosts the world lists (`hosts: {glab: [...], gh: [...]}`) or PERVIDERE_FAKE_HOST_HOSTS names
  * ("repo.example.test" = glab, "gh:ghe.example.test" = gh, comma-separated); `configured` hosts are
  * in its config but can't log in (an expired token). Like the real CLIs, a call is for the host its
  * `--hostname` / `-R` names, else GH_HOST / GITLAB_HOST, else the public one, and fails for a host
- * the tool isn't logged in to. With no world `hosts` and no RAE_FAKE_HOST_HOSTS, the public host only.
+ * the tool isn't logged in to. With no world `hosts` and no PERVIDERE_FAKE_HOST_HOSTS, the public host only.
  */
 
 export type FakeMode = "ok" | "missing" | "unauthed" | "offline" | "timeout" | "garbage" | "rate-limited";
@@ -70,11 +70,11 @@ interface FakeRepo {
   cloneUrl?: string;
 }
 
-export const fakeHostOn = (env: NodeJS.ProcessEnv = process.env) => env.RAE_FAKE_HOST === "1";
+export const fakeHostOn = (env: NodeJS.ProcessEnv = process.env) => env.PERVIDERE_FAKE_HOST === "1";
 
 function readWorld(env: NodeJS.ProcessEnv = process.env): World | undefined {
   if (!fakeHostOn(env)) return undefined;
-  const file = env.RAE_FAKE_HOST_FILE;
+  const file = env.PERVIDERE_FAKE_HOST_FILE;
   if (!file) return undefined;
   try {
     const w = JSON.parse(readFileSync(file, "utf8")) as World;
@@ -97,9 +97,9 @@ export function fakeToolPath(tool: HostTool): string | null {
 const HOST_OF: Record<HostTool, string> = { gh: "api.github.com", glab: "gitlab.com" };
 const PUBLIC: Record<HostTool, string> = { gh: "github.com", glab: "gitlab.com" };
 
-/** The hosts a fake tool is logged in to: its public host, the world's `hosts`, RAE_FAKE_HOST_HOSTS. */
+/** The hosts a fake tool is logged in to: its public host, the world's `hosts`, PERVIDERE_FAKE_HOST_HOSTS. */
 export function fakeLoggedIn(tool: HostTool, w: World | undefined, env: NodeJS.ProcessEnv = process.env): string[] {
-  const fromEnv = (env.RAE_FAKE_HOST_HOSTS ?? "")
+  const fromEnv = (env.PERVIDERE_FAKE_HOST_HOSTS ?? "")
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean)

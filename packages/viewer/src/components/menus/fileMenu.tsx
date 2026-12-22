@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCopy, IconRevealFile } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCopy, IconRevealFile } from "@pervidere/design-system/icons";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, I } from "./elementMenu.tsx";

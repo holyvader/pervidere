@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconHistory } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconHistory } from "@pervidere/design-system/icons";
 import { showRefHistory } from "../../lib/gitLog.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";

@@ -1,4 +1,4 @@
-import type { Loc } from "@rae/schema";
+import type { Loc } from "@pervidere/schema";
 
 // oxc returns ESTree nodes; we keep them loosely typed for speed of iteration.
 // oxlint-disable-next-line typescript/no-explicit-any

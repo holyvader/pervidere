@@ -1,4 +1,4 @@
-import type { Edge, Framework, GraphNode, FileRole, NodeId, Snapshot } from "@rae/schema";
+import type { Edge, Framework, GraphNode, FileRole, NodeId, Snapshot } from "@pervidere/schema";
 import type { DeclExtract, FileExtract } from "../extract/types.ts";
 
 /*

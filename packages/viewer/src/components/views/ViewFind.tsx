@@ -10,7 +10,7 @@ import { followInView } from "./follow.ts";
 import { showDetails } from "./showDetails.ts";
 
 /** Where each view writes an element's name: what's marked on the page. */
-const NAME_SCOPES = { diagram: ".react-flow__node .rae-name, .react-flow__node .rae-card__big", calls: ".rae-calls__name", tree: ".rae-rtree__name", code: ".rae-codev__name", preview: ".rae-preview__none" } as const;
+const NAME_SCOPES = { diagram: ".react-flow__node .pv-name, .react-flow__node .pv-card__big", calls: ".pv-calls__name", tree: ".pv-rtree__name", code: ".pv-codev__name", preview: ".pv-preview__none" } as const;
 /** The element a mark is in is the current one: the selected node, or the row / block marked as shown. */
 const CURRENT = '.react-flow__node.selected, [aria-current="true"]';
 /** Typing waits this long before going to the first match (moving a view at every key is a lot). */
@@ -145,8 +145,8 @@ export function ViewFind({ scope }: { scope: "editor" | "diagram" }) {
       frame = 0;
       const ranges = query.trim() ? findRanges(area, query.trim(), NAME_SCOPES[mode]) : [];
       const isCurrent = (r: Range) => !!r.startContainer.parentElement?.closest(CURRENT);
-      paintRanges("rae-find", ranges.filter((r) => !isCurrent(r)));
-      paintRanges("rae-find-current", ranges.filter(isCurrent));
+      paintRanges("pv-find", ranges.filter((r) => !isCurrent(r)));
+      paintRanges("pv-find-current", ranges.filter(isCurrent));
     };
     paint();
     const watch = new MutationObserver(() => (frame ||= requestAnimationFrame(paint)));
@@ -154,8 +154,8 @@ export function ViewFind({ scope }: { scope: "editor" | "diagram" }) {
     return () => {
       watch.disconnect();
       cancelAnimationFrame(frame);
-      paintRanges("rae-find", []);
-      paintRanges("rae-find-current", []);
+      paintRanges("pv-find", []);
+      paintRanges("pv-find-current", []);
     };
   }, [open, query, mode]);
 

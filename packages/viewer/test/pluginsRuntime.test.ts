@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import type { PluginInfo } from "@rae/schema/plugins";
+import type { PluginInfo } from "@pervidere/schema/plugins";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

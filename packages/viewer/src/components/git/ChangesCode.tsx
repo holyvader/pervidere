@@ -1,6 +1,6 @@
-import { Spinner } from "@rae/design-system";
-import { IconFile } from "@rae/design-system/icons";
-import type { GitStatusFile, GraphNode, ReviewThread } from "@rae/schema";
+import { Spinner } from "@pervidere/design-system";
+import { IconFile } from "@pervidere/design-system/icons";
+import type { GitStatusFile, GraphNode, ReviewThread } from "@pervidere/schema";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ReviewThreadView } from "../review/ReviewThreads.tsx";
 import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
@@ -130,7 +130,7 @@ export function ChangesCode({
   // in path order, the unchanged ones between the changed (All files)
   const rows = useMemo(() => [...files.map((f) => ({ path: f.path, f })), ...(unchanged ?? []).map((path) => ({ path, f: undefined }))].sort((a, b) => a.path.localeCompare(b.path)), [files, unchanged]);
   return (
-    <div className="rae-allch__scroll rae-allch__code" aria-label="Code of the changes" ref={box}>
+    <div className="pv-allch__scroll pv-allch__code" aria-label="Code of the changes" ref={box}>
       {rows.map(({ path, f }) =>
         !f ? (
           <PlainFile key={path} rootDir={rootDir} head={head} path={path} focused={focusPath === path} element={element?.filePath === path ? element : undefined} onPick={() => onPickFile(path)} />
@@ -183,23 +183,23 @@ function PlainFile({ rootDir, head, path, focused, element, onPick }: { rootDir:
     target?.scrollIntoView({ block: target === section.current ? "start" : "center" });
   }, [focused, state, element]);
   return (
-    <section className="rae-allch__file" aria-label={path} data-path={path} data-focus={focused || undefined} data-unchanged="" ref={section}>
-      <button type="button" className="rae-allch__file-head" title={`${path} · unchanged · pick this file`} onClick={() => (focused ? setOpened((o) => !o) : (setOpened(true), onPick()))}>
+    <section className="pv-allch__file" aria-label={path} data-path={path} data-focus={focused || undefined} data-unchanged="" ref={section}>
+      <button type="button" className="pv-allch__file-head" title={`${path} · unchanged · pick this file`} onClick={() => (focused ? setOpened((o) => !o) : (setOpened(true), onPick()))}>
         <IconFile size={14} />
-        <span className="rae-allch__file-name">{baseName(path)}</span>
-        <span className="rae-allch__file-dir">{dirName(path)}</span>
-        {element && <span className="rae-allch__file-el">· {element.name}</span>}
-        <span className="rae-scm__counts rae-allch__file-dir">unchanged</span>
+        <span className="pv-allch__file-name">{baseName(path)}</span>
+        <span className="pv-allch__file-dir">{dirName(path)}</span>
+        {element && <span className="pv-allch__file-el">· {element.name}</span>}
+        <span className="pv-scm__counts pv-allch__file-dir">unchanged</span>
       </button>
       {open &&
         (!state ? (
-          <div className="rae-allch__file-note">
+          <div className="pv-allch__file-note">
             <Spinner size="xs" /> Reading…
           </div>
         ) : state.error ? (
-          <div className="rae-allch__file-note">{state.error}</div>
+          <div className="pv-allch__file-note">{state.error}</div>
         ) : (
-          <div className="rae-cdiff rae-allch__file-code" data-mode="inline">
+          <div className="pv-cdiff pv-allch__file-code" data-mode="inline">
             <table>
               <tbody>
                 {lines.map((l, k) => (
@@ -278,54 +278,54 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
     target?.scrollIntoView({ block: target === section.current ? "start" : "center" });
   }, [focused, loaded, element, goneLine]);
   return (
-    <section className="rae-allch__file" aria-label={f.path} data-path={f.path} data-focus={focused || undefined} ref={section}>
-      <button type="button" className="rae-allch__file-head" title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · pick this file`} onClick={onPick}>
+    <section className="pv-allch__file" aria-label={f.path} data-path={f.path} data-focus={focused || undefined} ref={section}>
+      <button type="button" className="pv-allch__file-head" title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · pick this file`} onClick={onPick}>
         <IconFile size={14} />
-        <span className="rae-allch__file-name" data-change={TONE[f.status]}>
+        <span className="pv-allch__file-name" data-change={TONE[f.status]}>
           {baseName(f.path)}
         </span>
-        <span className="rae-allch__file-dir">{f.from && f.status === "renamed" ? `← ${f.from}` : dirName(f.path)}</span>
+        <span className="pv-allch__file-dir">{f.from && f.status === "renamed" ? `← ${f.from}` : dirName(f.path)}</span>
         {element && (
-          <span className="rae-allch__file-el">
+          <span className="pv-allch__file-el">
             · {element.name}
             {own && (own.add > 0 || own.del > 0) && (
               <>
                 {" "}
-                {own.add > 0 && <span className="rae-scm__add">+{own.add}</span>} {own.del > 0 && <span className="rae-scm__del">−{own.del}</span>}
+                {own.add > 0 && <span className="pv-scm__add">+{own.add}</span>} {own.del > 0 && <span className="pv-scm__del">−{own.del}</span>}
               </>
             )}
           </span>
         )}
-        <span className="rae-scm__counts">
-          {f.additions > 0 && <span className="rae-scm__add">+{f.additions}</span>}
-          {f.deletions > 0 && <span className="rae-scm__del">−{f.deletions}</span>}
+        <span className="pv-scm__counts">
+          {f.additions > 0 && <span className="pv-scm__add">+{f.additions}</span>}
+          {f.deletions > 0 && <span className="pv-scm__del">−{f.deletions}</span>}
         </span>
-        <span className="rae-tree__change rae-scm__letter" data-change={TONE[f.status]}>
+        <span className="pv-tree__change pv-scm__letter" data-change={TONE[f.status]}>
           {LETTER[f.status]}
         </span>
       </button>
       {review && loose.length > 0 && (
-        <div className="rae-allch__file-loose">
+        <div className="pv-allch__file-loose">
           {loose.map((t) => (
             <ReviewThreadView key={t.id} thread={t} where actions={review.actions} flash={review.flash === t.id} />
           ))}
         </div>
       )}
       {!state ? (
-        <div className="rae-allch__file-note">
+        <div className="pv-allch__file-note">
           <Spinner size="xs" /> Reading…
         </div>
       ) : state.error ? (
-        <div className="rae-allch__file-note">{state.error}</div>
+        <div className="pv-allch__file-note">{state.error}</div>
       ) : !lines.length ? (
-        <div className="rae-allch__file-note">{f.status === "deleted" ? "Deleted (it was empty)." : "No line changes (whitespace or mode only)."}</div>
+        <div className="pv-allch__file-note">{f.status === "deleted" ? "Deleted (it was empty)." : "No line changes (whitespace or mode only)."}</div>
       ) : (
-        <div className="rae-cdiff rae-allch__file-code" data-mode="inline">
+        <div className="pv-cdiff pv-allch__file-code" data-mode="inline">
           <table>
             <tbody>
               {parts.map((p, i) =>
                 p.type === "fold" ? (
-                  <tr key={i} className="rae-cdiff__fold">
+                  <tr key={i} className="pv-cdiff__fold">
                     <td colSpan={4}>
                       <button type="button" onClick={() => setShowAll(true)} title="Show every line of the file">
                         ⋯ {p.count} unchanged {plural(p.count, "line", { word: true })}
@@ -347,15 +347,15 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
                             mark={r.mark}
                             cov={covOf(r.line)}
                             gutter={
-                              <button type="button" className="rae-cdiff__add" aria-label={`Comment on line ${pl.line}${pl.side === "old" ? " (base)" : ""}`} title="Comment on this line" onClick={() => setComposing(key)}>
+                              <button type="button" className="pv-cdiff__add" aria-label={`Comment on line ${pl.line}${pl.side === "old" ? " (base)" : ""}`} title="Comment on this line" onClick={() => setComposing(key)}>
                                 +
                               </button>
                             }
                           />
                           {(here || composing === key) && (
-                            <tr className="rae-cdiff__thread">
+                            <tr className="pv-cdiff__thread">
                               <td colSpan={4}>
-                                <div className="rae-cdiff-elsewhere">
+                                <div className="pv-cdiff-elsewhere">
                                   {here?.threads.map((t) => <ReviewThreadView key={t.id} thread={t} actions={review.actions} flash={review.flash === t.id} />)}
                                   {here?.drafts.map((d) => <DraftView key={d.id} draft={d} review={review} flash={review.flash === d.id} />)}
                                   {composing === key && <NewComment file={f} side={pl.side} line={pl.line} review={review} onDone={() => setComposing(undefined)} />}
@@ -412,15 +412,15 @@ function NewComment({ file: f, side, line, review, onDone }: { file: GitStatusFi
     }
   };
   return (
-    <div className="rae-thread" data-draft="">
-      <div className="rae-thread__head">
-        <span className="rae-thread__where">
+    <div className="pv-thread" data-draft="">
+      <div className="pv-thread__head">
+        <span className="pv-thread__where">
           {f.path}:{line}
           {side === "old" ? " (base)" : ""}
         </span>
       </div>
       <textarea
-        className="rae-thread__input"
+        className="pv-thread__input"
         aria-label="New comment"
         placeholder="Leave a comment (⌘Enter adds it to the review)"
         rows={3}
@@ -436,18 +436,18 @@ function NewComment({ file: f, side, line, review, onDone }: { file: GitStatusFi
         }}
       />
       {error && (
-        <div className="rae-thread__error" role="alert">
+        <div className="pv-thread__error" role="alert">
           {error}
         </div>
       )}
-      <div className="rae-thread__actions">
-        <button type="button" className="rae-thread__btn" data-primary="" disabled={!text.trim() || busy} onClick={() => void go(false)} title="Kept with the review: sent together by Submit review">
+      <div className="pv-thread__actions">
+        <button type="button" className="pv-thread__btn" data-primary="" disabled={!text.trim() || busy} onClick={() => void go(false)} title="Kept with the review: sent together by Submit review">
           Add to review
         </button>
-        <button type="button" className="rae-thread__btn" disabled={!text.trim() || busy} onClick={() => void go(true)} title="Posted on the request now, on its own (⇧⌘Enter)">
+        <button type="button" className="pv-thread__btn" disabled={!text.trim() || busy} onClick={() => void go(true)} title="Posted on the request now, on its own (⇧⌘Enter)">
           {busy ? "Posting…" : "Comment now"}
         </button>
-        <button type="button" className="rae-thread__btn" onClick={onDone}>
+        <button type="button" className="pv-thread__btn" onClick={onDone}>
           Cancel
         </button>
       </div>
@@ -461,7 +461,7 @@ function DraftView({ draft: d, review, flash }: { draft: DraftComment; review: C
   const [text, setText] = useState(d.body);
   return (
     <article
-      className="rae-thread"
+      className="pv-thread"
       data-draft=""
       data-flash={flash || undefined}
       data-thread={d.id}
@@ -479,23 +479,23 @@ function DraftView({ draft: d, review, flash }: { draft: DraftComment; review: C
         );
       }}
     >
-      <header className="rae-thread__head">
-        <span className="rae-thread__state" data-state={d.fromClaude ? "claude" : "draft"}>
+      <header className="pv-thread__head">
+        <span className="pv-thread__state" data-state={d.fromClaude ? "claude" : "draft"}>
           {d.fromClaude ? "Claude's suggestion" : "Pending"}
         </span>
-        <span className="rae-thread__where">not posted yet: Submit review sends it</span>
+        <span className="pv-thread__where">not posted yet: Submit review sends it</span>
       </header>
       {editing ? (
-        <textarea className="rae-thread__input" aria-label="Edit comment" rows={3} autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea className="pv-thread__input" aria-label="Edit comment" rows={3} autoFocus value={text} onChange={(e) => setText(e.target.value)} />
       ) : (
-        <div className="rae-thread__body">{d.body}</div>
+        <div className="pv-thread__body">{d.body}</div>
       )}
-      <div className="rae-thread__actions">
+      <div className="pv-thread__actions">
         {editing ? (
           <>
             <button
               type="button"
-              className="rae-thread__btn"
+              className="pv-thread__btn"
               data-primary=""
               disabled={!text.trim()}
               onClick={() => {
@@ -505,16 +505,16 @@ function DraftView({ draft: d, review, flash }: { draft: DraftComment; review: C
             >
               Save
             </button>
-            <button type="button" className="rae-thread__btn" onClick={() => (setText(d.body), setEditing(false))}>
+            <button type="button" className="pv-thread__btn" onClick={() => (setText(d.body), setEditing(false))}>
               Cancel
             </button>
           </>
         ) : (
-          <button type="button" className="rae-thread__btn" onClick={() => setEditing(true)}>
+          <button type="button" className="pv-thread__btn" onClick={() => setEditing(true)}>
             Edit
           </button>
         )}
-        <button type="button" className="rae-thread__btn" onClick={() => review.removeDraft(d.id)}>
+        <button type="button" className="pv-thread__btn" onClick={() => review.removeDraft(d.id)}>
           Delete
         </button>
       </div>

@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCheck, IconCopy, IconCoverage, IconDebug, IconFile, IconOpen, IconPlay, IconRescan, IconStop, IconTests, IconWatch } from "@rae/design-system/icons";
-import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult, TestRunSummary } from "@rae/schema/tests";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCheck, IconCopy, IconCoverage, IconDebug, IconFile, IconOpen, IconPlay, IconRescan, IconStop, IconTests, IconWatch } from "@pervidere/design-system/icons";
+import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult, TestRunSummary } from "@pervidere/schema/tests";
 import { codeGroupBeside, inCodeBeside, openCode } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import {
@@ -303,7 +303,7 @@ export function debugRunMenu(run: TestRunSummary): MenuEntry[] {
 /** The fake runner banner. */
 export function bannerMenu(): MenuEntry[] {
   const p = useTests.getState().info?.packages.find((x) => x.runner === "fake");
-  return groups([item("copy", "Copy", () => copyText("Test runner: fake (RAE_FAKE_TESTS=1)", "the banner"))], p ? [item("setup", "Show setup", () => showSetup(p))] : []);
+  return groups([item("copy", "Copy", () => copyText("Test runner: fake (PERVIDERE_FAKE_TESTS=1)", "the banner"))], p ? [item("setup", "Show setup", () => showSetup(p))] : []);
 }
 
 /** "Also changed: lcov · Run" (F17, A42): Run · Copy package path. */

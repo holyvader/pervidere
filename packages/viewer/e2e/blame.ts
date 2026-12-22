@@ -2,7 +2,7 @@
  * Git blame in the Code view end to end (GT2), on the Git panel's fixture (scanner/test/gitFixture.ts:
  * src/App.tsx changed by Alice (A, H "Fix typo (#9)", I) and Bob (D, merged by "Merge pull request #7"),
  * an offline "GitHub" origin, the fake gh knowing #7) built in a temp folder from
- * packages/fixtures/react-app, and a dev server on PORT (default 5612) with RAE_FAKE_HOST=1. Covers:
+ * packages/fixtures/react-app, and a dev server on PORT (default 5612) with PERVIDERE_FAKE_HOST=1. Covers:
  * the line numbers' right-click → Annotate, the gutter (authors, ages), a block's menu, the commit
  * popover (message, files, the request from gh / from the squash subject), Show commit (Git log),
  * Show diff (Commit changes dialog), the request in Compare, edits and save, the split editor, the
@@ -23,14 +23,14 @@ const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-blame-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-blame-e2e-")));
 const fx = makeGitFixture(join(tmp, "fx"), { template: join(repo, "packages/fixtures/react-app"), bulk: false });
 const snapshots = join(tmp, "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), fx.root, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, RAE_FAKE_HOST: "1", RAE_FAKE_HOST_FILE: fx.worldFile, RAE_SNAPSHOTS: snapshots },
+  env: { ...process.env, PERVIDERE_FAKE_HOST: "1", PERVIDERE_FAKE_HOST_FILE: fx.worldFile, PERVIDERE_SNAPSHOTS: snapshots },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -97,11 +97,11 @@ const lineNumber = (n: number) => page.locator(".cm-lineNumbers .cm-gutterElemen
 /** The annotation of line n (the gutter element at the same height as line n's number). */
 const blameOfLine = async (n: number): Promise<Locator> => {
   const box = (await lineNumber(n).boundingBox())!;
-  const i = await page.evaluate((top) => [...document.querySelectorAll<HTMLElement>(".cm-raeBlameGutter .cm-gutterElement")].findIndex((e) => Math.abs(e.getBoundingClientRect().top - top) < 2), box.y);
-  return page.locator(".cm-raeBlameGutter .cm-gutterElement").nth(i).locator(".cm-raeBlame");
+  const i = await page.evaluate((top) => [...document.querySelectorAll<HTMLElement>(".cm-pvBlameGutter .cm-gutterElement")].findIndex((e) => Math.abs(e.getBoundingClientRect().top - top) < 2), box.y);
+  return page.locator(".cm-pvBlameGutter .cm-gutterElement").nth(i).locator(".cm-pvBlame");
 };
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
-const blameStore = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__raeBlame.getState()), read) as Promise<T>;
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
+const blameStore = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pvBlame.getState()), read) as Promise<T>;
 const app = readFileSync(join(fx.root, "src/App.tsx"), "utf8").split("\n");
 const lineOf = (text: string) => app.findIndex((l) => l.includes(text)) + 1;
 const bobLine = lineOf("LOGIN_ROUTE");
@@ -109,14 +109,14 @@ const squashLine = lineOf("TITLE");
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeCode && (window as any).__raeBlame, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvCode && (window as any).__pvBlame, null, { timeout: 30000 });
   check((await store<string>("s.snapshot?.rootDir")) === fx.root, "the fixture project is open");
   await page.evaluate(() => {
-    const e = (window as any).__rae.getState();
+    const e = (window as any).__pv.getState();
     e.setPanel("diagram", false);
     e.setPanel("preview", false);
   });
-  await page.evaluate(() => (window as any).__raeCode.openCode({ file: "src/App.tsx", line: 1 }));
+  await page.evaluate(() => (window as any).__pvCode.openCode({ file: "src/App.tsx", line: 1 }));
   await lineNumber(1).waitFor({ timeout: 15000 });
   check(bobLine > 0 && squashLine > 0, `the fixture's lines: Bob's LOGIN_ROUTE ${bobLine}, the squash's TITLE ${squashLine}`);
 
@@ -126,13 +126,13 @@ try {
   check(has(numMenu, new RegExp(`^Show commit for line ${bobLine}`)) && has(numMenu, /^Annotate with Git Blame/) && has(numMenu, /^Copy/) && has(numMenu, new RegExp(`^Ask Claude about line ${bobLine}`)), `line number menu: ${numMenu.join(" · ")}`);
   await shot("line-number-menu");
   await pickMenu(/^Annotate with Git Blame/);
-  const blocks = page.locator(".cm-raeBlame[data-first]");
+  const blocks = page.locator(".cm-pvBlame[data-first]");
   check(await until(async () => (await blocks.count()) >= 3), "annotations appear: a label per block");
   const texts = (await blocks.allInnerTexts()).filter((t) => t.trim());
   check(texts.some((t) => t.includes("Alice E.")) && texts.some((t) => t.includes("Bob B.")), `authors per block (${texts.map((t) => t.replace(/\s+/g, " ")).join(" | ")})`);
-  const ages = new Set(await page.locator(".cm-raeBlame").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.age)));
+  const ages = new Set(await page.locator(".cm-pvBlame").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.age)));
   check(ages.size >= 2 && ages.has("0") && !ages.has("-1"), `colours by age, no "not committed" line on a clean file (${[...ages].join(", ")})`);
-  const strip = await page.locator('.cm-raeBlame[data-age="0"]').first().evaluate((e) => getComputedStyle(e).borderLeftColor);
+  const strip = await page.locator('.cm-pvBlame[data-age="0"]').first().evaluate((e) => getComputedStyle(e).borderLeftColor);
   check(!!strip && strip !== "rgba(0, 0, 0, 0)", `the newest strip has a colour (${strip})`);
   const bob = await blameOfLine(bobLine);
   check((await bob.getAttribute("data-sha")) === fx.shas.D, "Bob's line is commit D");
@@ -160,12 +160,12 @@ try {
 
   // ── Show commit → the Git log on it ──
   await pop.locator('[data-action="blame-show-commit"]').click();
-  check(await until(async () => (await page.evaluate(() => (window as any).__raeGitLog.getState().shown ?? (window as any).__raeGitLog.getState().selected[0])) === fx.shas.D, 15000), "Show commit: the Git log shows commit D");
+  check(await until(async () => (await page.evaluate(() => (window as any).__pvGitLog.getState().shown ?? (window as any).__pvGitLog.getState().selected[0])) === fx.shas.D, 15000), "Show commit: the Git log shows commit D");
   await shot("show-commit");
   // it opened the Git workspace (GT1): Esc goes back to the Code view
-  check(await until(async () => (await page.evaluate(() => (window as any).__rae.getState().pluginSpace?.view)) === "git"), "Show commit: the Git workspace is shown");
+  check(await until(async () => (await page.evaluate(() => (window as any).__pv.getState().pluginSpace?.view)) === "git"), "Show commit: the Git workspace is shown");
   await page.keyboard.press("Escape");
-  check(await until(async () => !(await page.evaluate(() => (window as any).__rae.getState().pluginSpace))), "Esc leaves the Git workspace");
+  check(await until(async () => !(await page.evaluate(() => (window as any).__pv.getState().pluginSpace))), "Esc leaves the Git workspace");
   await page.locator(".cm-content .cm-line").first().click();
   await page.waitForTimeout(300);
 
@@ -193,11 +193,11 @@ try {
   await page.keyboard.press("Escape");
   // back to the working tree
   await page.evaluate(async () => {
-    const s = (window as any).__rae.getState();
-    if (s.snapshot?.diff) await (window as any).__raeProjects?.read?.(s.snapshot.rootDir);
+    const s = (window as any).__pv.getState();
+    if (s.snapshot?.diff) await (window as any).__pvProjects?.read?.(s.snapshot.rootDir);
   });
   await until(async () => !(await store<boolean>("!!s.snapshot?.diff")), 20000);
-  await page.evaluate(() => (window as any).__raeCode.openCode({ file: "src/App.tsx", line: 1 }));
+  await page.evaluate(() => (window as any).__pvCode.openCode({ file: "src/App.tsx", line: 1 }));
   await lineNumber(1).waitFor({ timeout: 15000 });
   check(await until(async () => (await blocks.count()) >= 3, 10000), "annotations back on the working tree");
 
@@ -223,7 +223,7 @@ try {
   // ── split editor: both groups annotated ──
   await page.locator(".cm-content .cm-line").first().click();
   await page.keyboard.press(`${MOD}+Backslash`);
-  check(await until(async () => (await page.locator(".cm-editor .cm-raeBlameGutter").count()) === 2), "split: both groups show the annotations");
+  check(await until(async () => (await page.locator(".cm-editor .cm-pvBlameGutter").count()) === 2), "split: both groups show the annotations");
   await shot("split");
 
   // ── the palette and the menu bar ──
@@ -231,17 +231,17 @@ try {
   await page.keyboard.type("Close Annotations");
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
-  check(await until(async () => (await page.locator(".cm-raeBlameGutter").count()) === 0), "palette: Git: Close Annotations");
-  const menuState = async () => JSON.parse(await page.evaluate(() => (window as any).__raeMenu.next(0))).commands["git.blame"] as { enabled: boolean; label?: string };
+  check(await until(async () => (await page.locator(".cm-pvBlameGutter").count()) === 0), "palette: Git: Close Annotations");
+  const menuState = async () => JSON.parse(await page.evaluate(() => (window as any).__pvMenu.next(0))).commands["git.blame"] as { enabled: boolean; label?: string };
   let m = await menuState();
   check(await until(async () => (m = await menuState()).enabled && m.label === "Annotate with Git Blame"), `menu bar: ${JSON.stringify(m)}`);
-  await page.evaluate(() => (window as any).__raeMenu.run("git.blame"));
-  check(await until(async () => (await page.locator(".cm-raeBlameGutter").count()) >= 1), "menu bar: Annotate with Git Blame");
+  await page.evaluate(() => (window as any).__pvMenu.run("git.blame"));
+  check(await until(async () => (await page.locator(".cm-pvBlameGutter").count()) >= 1), "menu bar: Annotate with Git Blame");
   check(await until(async () => (m = await menuState()).label === "Close Annotations"), `menu bar label follows (${m.label})`);
 
   // ── Show commit for line N (annotations off) ──
-  await page.evaluate(() => (window as any).__raeMenu.run("git.blame"));
-  await until(async () => (await page.locator(".cm-raeBlameGutter").count()) === 0);
+  await page.evaluate(() => (window as any).__pvMenu.run("git.blame"));
+  await until(async () => (await page.locator(".cm-pvBlameGutter").count()) === 0);
   await lineNumber(bobLine).click({ button: "right" });
   await pickMenu(new RegExp(`^Show commit for line ${bobLine}`));
   await page.waitForTimeout(800);

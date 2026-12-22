@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { EditorState, Text } from "@codemirror/state";
 import { javascript } from "@codemirror/lang-javascript";
 import { syntaxTree } from "@codemirror/language";
-import { matchName, rankCompletions } from "@rae/schema/match";
+import { matchName, rankCompletions } from "@pervidere/schema/match";
 import { attributeValue, importChange, shortSource, toOptions } from "../src/lib/completion.ts";
 import { stringAt, toDiagnostics } from "../src/lib/codeMirror.ts";
 
@@ -193,7 +193,7 @@ test("hints draw as faded / struck through; a missing name's problem offers the 
     ],
     () => {},
   );
-  expect(ds[0]).toMatchObject({ severity: "hint", markClass: "cm-raeUnused" });
+  expect(ds[0]).toMatchObject({ severity: "hint", markClass: "cm-pvUnused" });
   expect(ds[0]!.actions).toBeUndefined();
   expect(ds[1]).toMatchObject({ severity: "error" });
   expect(ds[1]!.actions?.[0]?.name).toContain("Import");

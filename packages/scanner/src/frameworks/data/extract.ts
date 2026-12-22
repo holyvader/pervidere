@@ -1,4 +1,4 @@
-import type { ApiCall, QueryUse } from "@rae/schema";
+import type { ApiCall, QueryUse } from "@pervidere/schema";
 import { isFunction, memberName, type N, runsOnEvent, type SourceText, unwrap, walk } from "../../extract/util.ts";
 import type { DeclExtract } from "../../extract/types.ts";
 import type { ExtractHooks } from "../extract.ts";

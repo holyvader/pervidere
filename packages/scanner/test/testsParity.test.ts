@@ -9,7 +9,7 @@ import { join } from "node:path";
  * /api/tests requests the same way: every gate, a body over the cap, a fake run and its events.
  */
 const repoRoot = join(import.meta.dir, "../../..");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-parity-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-tests-parity-")));
 const projects = { desktop: join(tmp, "proj-d"), vite: join(tmp, "proj-v") };
 const procs: ChildProcess[] = [];
 const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
@@ -39,12 +39,12 @@ beforeAll(async () => {
     mkdirSync(snaps);
     writeFileSync(join(snaps, "index.json"), JSON.stringify([{ kind: "full", rootDir: dir, file: "x.json", project: "tests-app" }, { kind: "full", rootDir: gone, file: "y.json", project: "gone" }]));
   }
-  const env = { ...process.env, RAE_FAKE_TESTS: "1", RAE_THREADS_DIR: join(tmp, "threads"), RAE_TESTS_WATCH_QUIET_MS: "50" };
+  const env = { ...process.env, PERVIDERE_FAKE_TESTS: "1", PERVIDERE_THREADS_DIR: join(tmp, "threads"), PERVIDERE_TESTS_WATCH_QUIET_MS: "50" };
   const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const port = 5500 + Math.floor(Math.random() * 90);
-  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, "snap-vite") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
-  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
+  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
 }, 40000);
 afterAll(() => {
   for (const p of procs) {

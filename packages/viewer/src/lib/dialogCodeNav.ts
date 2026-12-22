@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { useExplorer } from "../store.ts";
 import { fetchCodeNav } from "./api.ts";
 import { checkerAnswers, elementAtLine, linkedNode } from "./codeEditor.ts";

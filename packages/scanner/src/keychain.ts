@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, type SecretBackend, slotOf } from "@rae/schema/plugins";
+import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, type SecretBackend, slotOf } from "@pervidere/schema/plugins";
 
 /*
  * Plugin secrets (spec F3, §3.3, review A2, A10, A15). The value goes from the app's own dialog to
@@ -10,7 +10,7 @@ import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, t
  *             name "<plugin>/<secret>", allowUnrestrictedAccess false
  *   session — memory for this run of the server: no keychain (Linux without a secret service, or
  *             the dev server under Node). Only ERR_SECRETS_PLATFORM_ERROR switches os → session (A10)
- *   fake    — RAE_FAKE_KEYCHAIN=1 (exactly "1"): memory, reported as fake
+ *   fake    — PERVIDERE_FAKE_KEYCHAIN=1 (exactly "1"): memory, reported as fake
  * Next to it `<data>/plugin-secrets.json` (mode 0600) keeps, per entry, the declaration it was saved
  * for ({hosts, header, format}; a slot secret also {slot}, and its one host is the one the user typed;
  * a basic secret {scheme: "basic"} with format "basic"); a declaration that differs makes the secret
@@ -19,7 +19,7 @@ import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, t
  */
 
 export const KEYCHAIN_SERVICE = "dev.rae.explorer.plugins";
-export const fakeKeychainOn = (env: Record<string, string | undefined> = process.env) => env.RAE_FAKE_KEYCHAIN === "1";
+export const fakeKeychainOn = (env: Record<string, string | undefined> = process.env) => env.PERVIDERE_FAKE_KEYCHAIN === "1";
 export const SECRET_MAX = 4096;
 
 export interface SecretStore {

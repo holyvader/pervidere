@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.6.2
+- Better: Pervidere has a new green P icon
+  Look for the same mark in the IDE, browser tab, Dock and macOS installer.
+
 ## 0.6.1
 - Fixed: Saving and switching files keeps your edits with the right document
   Review disk changes before overwriting, recover local drafts and choose what to save when closing.

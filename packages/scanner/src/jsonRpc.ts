@@ -24,8 +24,10 @@ export interface RpcOptions {
   cwd: string;
   env: NodeJS.ProcessEnv;
   onNotification: (method: string, params: Params) => void;
+  /** Only short RPC acknowledgements should set this. Gemini's session/prompt spans a whole turn. */
+  requestTimeoutMs?: number;
   /** A request from the tool: its result (a throw answers with an error). */
-  onRequest: (method: string, params: Params) => Promise<unknown>;
+  onRequest: (method: string, params: Params, id: number | string) => Promise<unknown>;
   onStderr?: (line: string) => void;
   /** The process ended by itself (never after `close`). */
   onExit: (reason: string) => void;
@@ -77,7 +79,8 @@ export class RpcProcess {
     if (typeof m.method === "string") {
       if (m.id === undefined) return this.o.onNotification(m.method, record(m.params));
       const id = m.id;
-      void this.o.onRequest(m.method, record(m.params)).then(
+      if (typeof id !== "number" && typeof id !== "string") return;
+      void this.o.onRequest(m.method, record(m.params), id).then(
         (result) => this.write({ id, result: result ?? {} }),
         (e: unknown) => this.write({ id, error: { code: -32601, message: e instanceof Error ? e.message : String(e) } }),
       );
@@ -95,10 +98,16 @@ export class RpcProcess {
   request(method: string, params: Params): Promise<Params> {
     if (this.closed) return Promise.reject(new Error("It isn't running"));
     const id = this.next++;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     return new Promise<unknown>((ok, fail) => {
       this.waiting.set(id, { ok, fail });
+      if (this.o.requestTimeoutMs) {
+        timer = setTimeout(() => {
+          if (this.waiting.delete(id)) fail(new RpcError(`${method} timed out after ${this.o.requestTimeoutMs} ms`));
+        }, this.o.requestTimeoutMs);
+      }
       this.write({ id, method, params });
-    }).then(record);
+    }).finally(() => clearTimeout(timer)).then(record);
   }
 
   notify(method: string, params?: Params) {

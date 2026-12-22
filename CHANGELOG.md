@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.7.1
+- Fixed: Codex follows the selected mode when you continue a conversation
+  Review the latest file changes and the working directory of commands before approving them.
+  Answer Codex questions in the conversation. PDF attachments are identified by their saved path.
+  The model picker loads all pages, interrupted turns show as stopped and unresponsive sessions time out.
+
 ## 0.7.0
 - New: Tabs, buttons and messages take the shape of the Pervidere logo, in every theme
   The selected tab has one corner cut at the logo's angle. Switches, dialogs, message bubbles and the Claude box match it.

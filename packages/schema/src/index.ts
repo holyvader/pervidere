@@ -578,6 +578,16 @@ export interface AgentLimit {
   active?: boolean;
 }
 
+/** A question from an assistant. Answers travel back directly and never enter chat history. */
+export interface AgentQuestion {
+  id: string;
+  header: string;
+  question: string;
+  isSecret: boolean;
+  isOther: boolean;
+  options: { label: string; description: string }[];
+}
+
 export type AgentEvent =
   /** The session started (or resumed): its id continues it later (`resume`). */
   | { type: "session"; sessionId: string; model: string; cwd: string; permissionMode: string; agent?: string }
@@ -593,7 +603,7 @@ export type AgentEvent =
    * /api/agent/permission. `input` is the whole call (a Bash command as is, else its JSON) so the user
    * sees everything they allow; `truncated`: chars left out past `PERMISSION_INPUT_MAX` (very rare).
    */
-  | { type: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string }
+  | { type: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; questions?: AgentQuestion[] }
   /** The permission was answered (here or elsewhere), or the session ended while it was waiting. */
   | { type: "permission_done"; id: string; allowed: boolean }
   /**

@@ -3,7 +3,7 @@ import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { HookCallback, Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import type { AgentEngine, AgentMode, EngineStatus } from "@pervidere/schema";
+import type { AgentEngine, AgentMode, AgentQuestion, EngineStatus } from "@pervidere/schema";
 import { fakeAgentOn } from "./fakeAgent.ts";
 import { userPath } from "./scripts.ts";
 
@@ -62,6 +62,7 @@ export interface EngineTurn {
   path: string;
   mode: AgentMode;
   log: (line: string) => void;
+  askQuestions?: (questions: AgentQuestion[], signal: AbortSignal) => Promise<string | undefined>;
 }
 
 /** How each mode is put to an assistant that isn't Claude Code (its tools have other names, and commands run where it reads files with them). */
@@ -144,10 +145,11 @@ export class SdkVoice {
   }
 
   /** The user's answer to a question (`canUseTool`); without anyone to ask, no. */
-  async allowed(tool: string, input: Record<string, unknown>, id: string, title?: string): Promise<boolean> {
+  async allowed(tool: string, input: Record<string, unknown>, id: string, title?: string, requestSignal?: AbortSignal): Promise<boolean> {
     // what was said before the question is on its way (a queue): it's read first
     await new Promise((ok) => setImmediate(ok));
-    const signal = this.o.abortController?.signal ?? new AbortController().signal;
+    const signal = requestSignal ?? this.o.abortController?.signal ?? new AbortController().signal;
+    if (signal.aborted) return false;
     const r = await this.o.canUseTool?.(tool, input, { signal, toolUseID: id, ...(title ? { title } : {}) } as never);
     return r?.behavior === "allow";
   }

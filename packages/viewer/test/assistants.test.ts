@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { PluginInfo } from "@pervidere/schema/plugins";
-import { EMPTY_CONVERSATION, engineOf, fromRecord, modeFor, modesOffered, claudeSession, toRecord, useAgent } from "../src/lib/agent.ts";
+import { type AgentItem, EMPTY_CONVERSATION, engineOf, fromRecord, modeFor, modesOffered, claudeSession, toRecord, useAgent } from "../src/lib/agent.ts";
 import { aiCommands } from "../src/lib/commands.ts";
 import { menuFor } from "../src/lib/assistantMenus.ts";
 import { assistantsOn, chooseAssistant, sayAs, setAssistants, toolStatus, useAssistants } from "../src/lib/assistants.ts";
 import { pluginState } from "../src/lib/pluginRules.ts";
 import { allViews, rightContent } from "../src/lib/viewContainers.ts";
+import { itemEntries } from "../src/components/agent/conversationMenu.tsx";
 import { liteMenu } from "../src/components/agent/liteMenu.tsx";
 
 afterEach(() => {
@@ -98,4 +99,14 @@ describe("what the app says", () => {
     const st = { claude: null, error: "none", running: [], limit: 4, engines: { codex: { path: "/bin/codex" } } };
     expect([toolStatus(st, "claude"), toolStatus(st, "codex"), toolStatus(st, "gemini"), toolStatus(undefined, "claude")]).toEqual([{ path: null, error: "none" }, { path: "/bin/codex" }, undefined, undefined]);
   });
+});
+
+test("Codex questions have answer actions, never blind tool approval", () => {
+  const item: AgentItem = {
+    kind: "permission", state: "waiting", tool: "AskUserQuestion", id: "q", summary: "Which?", input: "Which?",
+    questions: [{ id: "q", header: "Language", question: "Which?", isOther: true, isSecret: false, options: [] }],
+  };
+  const entries = (readOnly: boolean) => itemEntries(item, readOnly).flatMap((e) => e.type === "item" ? [e.value] : []);
+  expect(entries(false)).toEqual(["send-answers", "skip", "copy-item"]);
+  expect(entries(true)).toEqual(["copy-item"]);
 });

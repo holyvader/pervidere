@@ -1,6 +1,7 @@
+import { createHash, randomUUID } from "node:crypto";
 import { isAbsolute, relative } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import type { AgentMode } from "@pervidere/schema";
+import type { AgentMode, AgentQuestion } from "@pervidere/schema";
 import { appendedPrompt, engineEnv, type EngineTurn, inFolder, readPrompt, SdkVoice, type TurnUsage } from "./engines.ts";
 import { Feed, RpcProcess } from "./jsonRpc.ts";
 
@@ -40,7 +41,37 @@ export function plainCommand(item: Obj): string {
   return /^\S*sh -l?c '([^']*)'$/.exec(command)?.[1] ?? command;
 }
 
+const RPC_TIMEOUT = 60_000;
+const IDLE_TIMEOUT = 10 * 60_000;
+
+// thread/resume updates permissions but does not rewrite the model's earlier developer message.
+// Remember only a digest. After an app restart we resend once, even for an unchanged mode.
+const instructions = new Map<string, string>();
+
+function questionsOf(p: Obj): AgentQuestion[] {
+  return (Array.isArray(p.questions) ? p.questions : []).map(obj).map((q) => ({
+    id: str(q.id), header: str(q.header), question: str(q.question),
+    isSecret: q.isSecret === true, isOther: q.isOther === true,
+    options: (Array.isArray(q.options) ? q.options : []).map(obj).map((option) => ({
+      label: str(option.label), description: str(option.description),
+    })).filter((option) => option.label),
+  })).filter((q) => q.id && q.question);
+}
+
+function userAnswers(questions: AgentQuestion[], message?: string) {
+  if (!message) return { answers: {} };
+  const values: unknown = JSON.parse(message);
+  if (!Array.isArray(values) || values.length !== questions.length) throw new Error("Missing answers");
+  const answers = questions.map((q, i) => {
+    const value = str(values[i]);
+    if (!value.trim() || (q.options.length && !q.isOther && !q.options.some((option) => option.label === value))) throw new Error("Invalid answer");
+    return [q.id, { answers: [value] }];
+  });
+  return { answers: Object.fromEntries(answers) };
+}
+
 interface Change {
+  kind: string;
   path: string;
   diff: string;
   moved?: string;
@@ -48,7 +79,7 @@ interface Change {
 const changesOf = (item: Obj): Change[] =>
   (Array.isArray(item.changes) ? item.changes : []).map(obj).map((c) => {
     const moved = str(obj(c.kind).move_path);
-    return { path: str(c.path), diff: str(c.diff), ...(moved ? { moved } : {}) };
+    return { kind: moved ? "move" : str(obj(c.kind).type), path: str(c.path), diff: str(c.diff), ...(moved ? { moved } : {}) };
   });
 const pathsOf = (changes: Change[]) => changes.flatMap((c) => [c.path, ...(c.moved ? [c.moved] : [])]);
 
@@ -69,6 +100,19 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
   /** Patches by item id: an approval names only the item. */
   const patches = new Map<string, Change[]>();
   const shown = new Set<string>();
+  const commands = new Map<string, { command: string; cwd: string }>();
+  const pending = new Map<string | number, AbortController>();
+  const reviews = new Map<string, AbortController>();
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  let streaming = false;
+  const activity = () => {
+    clearTimeout(idle);
+    // No deadline while the person is reading a diff or answering questions.
+    if (streaming && !over && !pending.size) idle = setTimeout(() => feed.fail(new Error("Codex stopped responding for 10 minutes.")), IDLE_TIMEOUT);
+  };
+  const stopRequests = () => {
+    for (const controller of pending.values()) controller.abort();
+  };
 
   const show = (item: Obj) => {
     const id = str(item.id);
@@ -77,13 +121,6 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
     if (item.type === "commandExecution") say("Bash", { command: plainCommand(item) });
     else if (item.type === "mcpToolCall") say(`mcp__${str(item.server)}__${str(item.tool)}`, obj(item.arguments));
     else if (item.type === "webSearch") say("WebSearch", { query: str(item.query) });
-    else if (item.type === "fileChange") {
-      const changes = changesOf(item);
-      patches.set(id, changes);
-      if (!changes.length) return;
-      shown.add(id);
-      changes.forEach((c, i) => feed.push(voice.tool(`${id}:${i}`, "Edit", { file_path: c.moved ?? c.path })));
-    }
   };
   const finish = async (item: Obj) => {
     const id = str(item.id);
@@ -94,22 +131,44 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
       feed.push(voice.text(text));
       return;
     }
-    show(item);
-    const failed = item.status === "failed" || item.status === "declined";
     if (item.type === "fileChange") {
-      const changes = changesOf(item);
+      const current = changesOf(item);
+      const changes = current.length ? current : patches.get(id) ?? [];
+      changes.forEach((c, i) => feed.push(voice.tool(`${id}:${i}`, "Edit", { file_path: c.moved ?? c.path })));
+      const failed = item.status !== "completed";
       changes.forEach((_, i) => feed.push(voice.toolResult(`${id}:${i}`, failed)));
       if (!failed) for (const p of pathsOf(changes)) await voice.edited(p, id);
-    } else if (shown.has(id)) feed.push(voice.toolResult(id, failed));
+      return;
+    }
+    show(item);
+    const failed = item.status === "failed" || item.status === "declined";
+    if (shown.has(id)) feed.push(voice.toolResult(id, failed));
   };
 
   const onNotification = (method: string, p: Obj) => {
     // a helper agent's own thread: its commands and words aren't this conversation's
     if (over || (typeof p.threadId === "string" && threadId && p.threadId !== threadId)) return;
-    if (method === "item/agentMessage/delta") feed.push(voice.delta(str(p.delta)));
+    activity();
+    if (method === "serverRequest/resolved") {
+      const id = p.requestId;
+      if (typeof id === "number" || typeof id === "string") pending.get(id)?.abort();
+    } else if (method === "item/agentMessage/delta") feed.push(voice.delta(str(p.delta)));
     else if (method === "turn/started") turnId = str(obj(p.turn).id);
-    else if (method === "item/started") show(obj(p.item));
-    else if (method === "item/completed") noting.push(finish(obj(p.item)).catch((e: Error) => turn.log(`codex: ${e.message}`)));
+    else if (method === "item/started") {
+      const item = obj(p.item);
+      if (item.type === "fileChange") patches.set(str(item.id), changesOf(item));
+      else {
+        if (item.type === "commandExecution") commands.set(str(item.id), { command: str(item.command), cwd: str(item.cwd) });
+        show(item);
+      }
+    } else if (method === "item/fileChange/patchUpdated") {
+      const id = str(p.itemId);
+      const changes = changesOf(p);
+      if (JSON.stringify(patches.get(id)) !== JSON.stringify(changes)) {
+        patches.set(id, changes);
+        reviews.get(id)?.abort();
+      }
+    } else if (method === "item/completed") noting.push(finish(obj(p.item)).catch((e: Error) => turn.log(`codex: ${e.message}`)));
     else if (method === "turn/plan/updated") {
       const todos = (Array.isArray(p.plan) ? p.plan : []).map(obj).map((s) => ({ content: str(s.step), status: s.status === "inProgress" ? "in_progress" : str(s.status) }));
       feed.push(voice.tool(`plan-${turnId}`, "TodoWrite", { todos }));
@@ -124,52 +183,99 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
     } else if (method === "error") turn.log(`codex: ${str(obj(p.error).message)}`);
     else if (method === "turn/completed") {
       over = true;
+      clearTimeout(idle);
+      stopRequests();
       const t = obj(p.turn);
       void (async () => {
         await Promise.all(noting);
         if (t.status === "failed") {
           const error = obj(t.error);
           feed.push(voice.failed(error.codexErrorInfo === "unauthorized" ? CODEX_SIGN_IN : str(error.message) || "Codex stopped with an error", usage));
+        } else if (t.status === "interrupted") {
+          // A server-side interrupt must also reach runAgent's normal cancellation path.
+          o.abortController?.abort();
         } else if (t.status === "completed") {
           if (mode === "plan" && lastText) await voice.plan(lastText);
           feed.push(voice.result(lastText, usage));
         }
         feed.end();
-      })();
+      })().catch((e: Error) => feed.fail(e));
     }
   };
 
   const decide = (yes: boolean) => ({ decision: yes ? "accept" : "decline" });
-  const onRequest = async (method: string, p: Obj): Promise<unknown> => {
+  const handle = async (method: string, p: Obj, request: AbortSignal): Promise<unknown> => {
     const readOnly = mode === "ask" || mode === "plan";
-    const id = str(p.approvalId) || str(p.itemId);
+    const itemId = str(p.itemId);
+    const id = str(p.approvalId) || itemId || randomUUID();
     if (method === "item/fileChange/requestApproval") {
-      if (readOnly) return decide(false);
-      const changes = patches.get(str(p.itemId)) ?? [];
-      const paths = pathsOf(changes);
-      if (mode === "bypass" || (mode === "edit" && !p.grantRoot && paths.length > 0 && paths.every((f) => inFolder(cwd, f)))) return decide(true);
-      const named = paths.map((f) => (isAbsolute(f) && inFolder(cwd, f) ? relative(cwd, f) : f)).join(", ");
-      return decide(await voice.allowed("Edit", { file_path: paths[0] ?? str(p.grantRoot), ...(p.reason ? { reason: p.reason } : {}), changes: changes.map((c) => ({ file: c.path, diff: c.diff })) }, id, named || undefined));
+      if (readOnly || request.aborted) return decide(false);
+      if (mode === "bypass") return decide(true);
+      // An answer applies only to the exact revision the reviewer saw.
+      while (!request.aborted) {
+        const changes = patches.get(itemId) ?? [];
+        if (!changes.length || changes.some((c) => !c.path || !c.kind)) return decide(false);
+        const paths = pathsOf(changes);
+        if (mode === "edit" && !p.grantRoot && paths.every((f) => inFolder(cwd, f))) return decide(true);
+        const label = (f: string) => isAbsolute(f) && inFolder(cwd, f) ? relative(cwd, f) : f;
+        const named = changes.map((c) => `${c.kind} ${label(c.path)}${c.moved ? " → " + label(c.moved) : ""}`).join(", ");
+        const review = new AbortController();
+        reviews.set(itemId, review);
+        const input = {
+          file_path: paths[0], ...(p.reason ? { reason: p.reason } : {}), ...(p.grantRoot ? { grantRoot: p.grantRoot } : {}),
+          changes: changes.map((c) => ({ operation: c.kind, file: c.path, ...(c.moved ? { destination: c.moved } : {}), diff: c.diff })),
+        };
+        try {
+          const yes = await voice.allowed("Edit", input, randomUUID(), named, AbortSignal.any([request, review.signal]));
+          if (!review.signal.aborted) return decide(yes && !request.aborted);
+        } finally {
+          reviews.delete(itemId);
+        }
+      }
+      return decide(false);
     }
     if (method === "item/commandExecution/requestApproval") {
       if (readOnly) return decide(false);
       if (mode === "bypass") return decide(true);
+      const started = commands.get(itemId);
+      const directory = str(p.cwd) || started?.cwd || cwd;
       const net = obj(p.networkApprovalContext);
-      if (net.host) return decide(await voice.allowed("Network", { host: net.host, command: p.command }, id, `Connect to ${str(net.host)}`));
+      if (net.host) return decide(await voice.allowed("Network", { ...net, command: p.command, cwd: directory }, id, `Connect to ${str(net.host)}`, request));
       // the command as Codex will run it: what's allowed is what's shown
-      const command = str(p.command);
-      return decide(await voice.allowed("Bash", { command }, id, p.reason ? str(p.reason) : undefined));
+      const command = str(p.command) || (!p.approvalId && p.kind !== "writeStdin" ? started?.command : "");
+      if (!command?.trim()) return decide(false);
+      const title = [str(p.reason), `Working directory: ${directory}`].filter(Boolean).join(" · ");
+      return decide(await voice.allowed("Bash", { command }, id, title, request));
     }
-    // more rights for the whole turn, forms and questions of its own: nothing here shows them, so no
+    // more rights for the whole turn and MCP forms: nothing here shows them, so no
     if (method === "item/permissions/requestApproval") return { permissions: {}, scope: "turn" };
     if (method === "mcpServer/elicitation/request") return { action: "decline", content: null, _meta: null };
-    if (method === "item/tool/requestUserInput") return { answers: {} };
+    if (method === "item/tool/requestUserInput") {
+      const questions = questionsOf(p);
+      if (!questions.length || !turn.askQuestions) return { answers: {} };
+      const deadline = num(p.autoResolutionMs);
+      const wait = deadline > 0 && p.isBlocking !== true ? AbortSignal.any([request, AbortSignal.timeout(deadline)]) : request;
+      return userAnswers(questions, await turn.askQuestions(questions, wait));
+    }
     throw new Error(`${method} isn't supported by Pervidere`);
+  };
+
+  const onRequest = async (method: string, p: Obj, id: number | string) => {
+    const controller = new AbortController();
+    pending.set(id, controller);
+    activity();
+    try {
+      return await handle(method, p, signal ? AbortSignal.any([signal, controller.signal]) : controller.signal);
+    } finally {
+      pending.delete(id);
+      activity();
+    }
   };
 
   if (signal?.aborted) return;
   const rpc = new RpcProcess({
     command: turn.path,
+    requestTimeoutMs: RPC_TIMEOUT,
     args: ["app-server"],
     cwd,
     env: await engineEnv(turn.path),
@@ -180,6 +286,7 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
   });
   let force: ReturnType<typeof setTimeout> | undefined;
   const onAbort = () => {
+    if (over) return;
     if (!turnId) return rpc.close(), feed.end();
     void rpc.request("turn/interrupt", { threadId, turnId }).catch(() => {});
     force = setTimeout(() => feed.end(), 2000);
@@ -193,16 +300,30 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
     const setup = { cwd, ...CODEX_MODE[mode], approvalsReviewer: "user", developerInstructions: appendedPrompt(o), ...(o.model ? { model: o.model } : {}) };
     const started = await (o.resume ? rpc.request("thread/resume", { threadId: o.resume, excludeTurns: true, ...setup }) : rpc.request("thread/start", { ...setup, ...(o.persistSession === false ? { ephemeral: true } : {}) }));
     threadId = str(obj(started.thread).id);
+    const digest = createHash("sha256").update(setup.developerInstructions).digest("hex");
+    if (o.resume && setup.developerInstructions && instructions.get(threadId) !== digest) {
+      await rpc.request("thread/inject_items", {
+        threadId,
+        items: [{ type: "message", role: "developer", content: [{ type: "input_text", text: "These Pervidere instructions replace previous Pervidere instructions until updated.\n" + setup.developerInstructions }] }],
+      });
+    }
+    instructions.set(threadId, digest);
+    if (instructions.size > 256) instructions.delete(instructions.keys().next().value!);
     yield voice.init(threadId, str(started.model));
     const { text, images } = await readPrompt(prompt);
     const input = [...images.map((i) => ({ type: "image", url: `data:${i.type};base64,${i.data}` })), { type: "text", text, text_elements: [] }];
     const t = await rpc.request("turn/start", { threadId, input, ...(o.effort ? { effort: o.effort } : {}) });
     turnId = str(obj(t.turn).id);
+    streaming = true;
+    activity();
     if (signal?.aborted) onAbort();
     yield* feed;
   } catch (e) {
     if (!signal?.aborted) throw e;
   } finally {
+    over = true;
+    clearTimeout(idle);
+    stopRequests();
     clearTimeout(force);
     signal?.removeEventListener("abort", onAbort);
     rpc.close();
@@ -211,12 +332,24 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
 
 /** The models Codex offers this account. */
 export async function codexModels(path: string): Promise<{ id: string; label: string }[]> {
-  const rpc = new RpcProcess({ command: path, args: ["app-server"], cwd: process.cwd(), env: await engineEnv(path), onNotification: () => {}, onRequest: () => Promise.reject(new Error("Not now")), onExit: () => {} });
+  const rpc = new RpcProcess({ requestTimeoutMs: RPC_TIMEOUT, command: path, args: ["app-server"], cwd: process.cwd(), env: await engineEnv(path), onNotification: () => {}, onRequest: () => Promise.reject(new Error("Not now")), onExit: () => {} });
   try {
     await rpc.request("initialize", { clientInfo: { name: "pervidere", title: "Pervidere", version: "1" }, capabilities: null });
     rpc.notify("initialized");
-    const r = await rpc.request("model/list", {});
-    return (Array.isArray(r.data) ? r.data : []).map(obj).filter((m) => !m.hidden && str(m.id)).map((m) => ({ id: str(m.id), label: str(m.displayName) || str(m.id) }));
+    const models = new Map<string, string>();
+    const seen = new Set<string>();
+    let cursor = "";
+    do {
+      const r = await rpc.request("model/list", cursor ? { cursor } : {});
+      for (const m of (Array.isArray(r.data) ? r.data : []).map(obj)) {
+        const id = str(m.id);
+        if (!m.hidden && id) models.set(id, str(m.displayName) || id);
+      }
+      cursor = str(r.nextCursor);
+      if (cursor && seen.has(cursor)) throw new Error("Codex repeated a model list cursor");
+      seen.add(cursor);
+    } while (cursor);
+    return Array.from(models, ([id, label]) => ({ id, label }));
   } finally {
     rpc.close();
   }

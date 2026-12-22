@@ -713,7 +713,7 @@ export const BUILT_IN_THEMES: readonly AppTheme[] = [
     mode: "dark",
     hint: "The default dark",
     exact: true,
-    colors: { background: "#18191d", sidebar: "#141518", text: "#e6e7ea", border: "#26282d", canvas: "#121316", code: "#121316", ...DARK_SYNTAX, name: "#e6e7ea", punctuation: "#6e727a", comment: "#9a9da4" },
+    colors: { background: "#18191d", sidebar: "#141518", text: "#e6e7ea", border: "#26282d", canvas: "#121316", code: "#121316", ...DARK_SYNTAX, name: "#e6e7ea", punctuation: "#828895", comment: "#9a9da4" },
   },
   {
     id: "midnight",
@@ -777,7 +777,7 @@ export const BUILT_IN_THEMES: readonly AppTheme[] = [
     label: "Pervidere light",
     mode: "light",
     hint: "The logo's greens on white",
-    colors: { background: "#ffffff", sidebar: "#e8f1ec", text: "#053936", border: "#d2e0d9", canvas: "#f2f6f2", code: "#fcfefc", accent: "#00836f", keyword: "#00836f", type: oklch(0.47, 0.1, 240), name: "#053936", string: oklch(0.48, 0.13, 138), punctuation: "#7f9c95", comment: "#56756f" },
+    colors: { background: "#ffffff", sidebar: "#e8f1ec", text: "#053936", border: "#d2e0d9", canvas: "#f2f6f2", code: "#fcfefc", accent: "#00836f", keyword: "#00836f", type: oklch(0.47, 0.1, 240), name: "#053936", string: oklch(0.48, 0.13, 138), punctuation: "#5c716c", comment: "#56756f" },
   },
 ];
 

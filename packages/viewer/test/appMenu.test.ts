@@ -290,3 +290,24 @@ describe("OF2 the Git menu", () => {
     expect(projectRepoState()).toBe("none");
   });
 });
+
+test("the desktop close prompt can distinguish background edits and assistant work", () => {
+  const agent = useAgent.getState().running;
+  const projects = useOpenProjects.getState().unsaved;
+  const dirty = useCodeEditor.getState().dirty;
+  try {
+    useCodeEditor.setState({ dirty: {} });
+    useOpenProjects.setState({ unsaved: { "/background-edit": ["file.ts"] } });
+    useAgent.setState({ running: true });
+    const parsed = () => desktopMenu.sanitizeState(JSON.stringify(menuState()));
+    expect(parsed()).toMatchObject({ unsaved: true, assistantRunning: true });
+    useOpenProjects.setState({ unsaved: {} });
+    expect(parsed()?.unsaved).toBeUndefined();
+    useCodeEditor.setState({ dirty: { "active.ts": true } });
+    expect(parsed()?.unsaved).toBe(true);
+  } finally {
+    useAgent.setState({ running: agent });
+    useOpenProjects.setState({ unsaved: projects });
+    useCodeEditor.setState({ dirty });
+  }
+});

@@ -1,3 +1,4 @@
+import { draftFiles, keepDraft, readDraft, serialize } from "./editorDrafts.ts";
 import type { Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
@@ -48,7 +49,7 @@ export const useOpenProjects = create<OpenProjectsState>(() => ({
   order: Array.isArray(saved.order) ? saved.order.filter((x) => typeof x === "string") : [],
   active: saved.active,
   mru: saved.active ? [saved.active] : [],
-  unsaved: {},
+  unsaved: Object.fromEntries((Array.isArray(saved.order) ? saved.order : []).filter((root) => typeof root === "string").map((root) => [root, draftFiles(root)])),
 }));
 useOpenProjects.subscribe((s, p) => {
   if (s.order !== p.order || s.active !== p.active) writeSetting(KEY, s.order.length ? { order: s.order, active: s.active } : undefined);
@@ -189,6 +190,7 @@ export async function switchTo(rootDir: string) {
 /** Closes a project's tab (its scripts and threads keep running on the server). */
 export async function closeProject(rootDir: string) {
   const st = useOpenProjects.getState();
+  for (const file of draftFiles(rootDir)) keepDraft(rootDir, file, null);
   const order = st.order.filter((r) => r !== rootDir);
   slots.delete(rootDir);
   useOpenProjects.setState((s) => {
@@ -233,7 +235,7 @@ useExplorer.subscribe((s, p) => {
   if (!root || root === p.snapshot?.rootDir) return;
   // its name from package.json, read again on the way in (lib/projectLabels.ts)
   void refreshProjectLabel(root);
-  useOpenProjects.setState((st) => ({ active: root, order: st.order.includes(root) ? st.order : [...st.order, root], mru: [root, ...st.mru.filter((r) => r !== root)] }));
+  useOpenProjects.setState((st) => ({ unsaved: { ...st.unsaved, [root]: [] }, active: root, order: st.order.includes(root) ? st.order : [...st.order, root], mru: [root, ...st.mru.filter((r) => r !== root)] }));
 });
 
 /** How a thread's workspace tab is named (lib/threads.ts sets it: tree folder → project and thread title). */
@@ -246,11 +248,19 @@ export const useClaudeTabStates = create<Record<string, "needs-input" | "working
 export function unsavedTexts(rootDir: string): { file: string; text: string; base: string }[] {
   const slot = slots.get(rootDir);
   const onScreen = useExplorer.getState().snapshot?.rootDir === rootDir;
-  const dirty = onScreen ? useCodeEditor.getState().dirty : (slot?.shown.code.dirty ?? {});
+  const dirty = onScreen ? useCodeEditor.getState().dirty : (slot?.shown.code.dirty ?? Object.fromEntries(draftFiles(rootDir).map((file) => [file, true])));
   const files = onScreen ? [...session.files.values()] : (slot?.editors.files.map(([, f]) => f) ?? []);
   const bases = onScreen ? session.bases : new Map(slot?.editors.bases ?? []);
   return Object.keys(dirty).flatMap((file) => {
-    const f = files.find((x) => x.file === file);
-    return f ? [{ file, text: f.state.doc.toString(), base: bases.get(f.key)?.base ?? "" }] : [];
+    const f = files.find((x) => x.root === rootDir && x.file === file && !x.state.readOnly);
+    const draft = f ? { text: f.state.doc.toString(), base: bases.get(f.key)?.base ?? "" } : readDraft(rootDir, file);
+    return draft ? [{ file, text: serialize(draft.text, draft.base), base: draft.base }] : [];
   });
+}
+
+
+export function hasUnsavedDocuments() {
+  const { unsaved } = useOpenProjects.getState();
+  const { root, dirty } = useCodeEditor.getState();
+  return Object.keys(dirty).length > 0 || Object.entries(unsaved).some(([dir, files]) => dir !== root && files.length > 0);
 }

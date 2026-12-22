@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, keptHistory, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
-import { busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
+import { hasUnsavedDocuments, busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
 
 /*
@@ -406,7 +406,7 @@ workspaceLabels.of = (dir) => {
 
 if (typeof window !== "undefined")
   window.addEventListener("beforeunload", (e) => {
-    if (!anyRunning()) return;
+    if (!anyRunning() && !hasUnsavedDocuments()) return;
     e.preventDefault();
     e.returnValue = "";
   });

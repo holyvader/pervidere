@@ -472,5 +472,5 @@ export function gitLabel(info: CoverageSnapshotInfo): string {
 
 /** The e2e's handle. */
 export function exposeCoverage() {
-  if (import.meta.env.DEV) (window as unknown as { __pvCoverage: unknown }).__pvCoverage = useCoverage;
+  if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __pvCoverage: unknown }).__pvCoverage = useCoverage;
 }

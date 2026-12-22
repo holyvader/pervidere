@@ -483,7 +483,7 @@ export function startTests() {
   if (started) return;
   started = true;
   // the e2e's handle (e2e/tests.ts), as `__pv` is the store's
-  if (import.meta.env.DEV) (window as unknown as { __pvTests: unknown }).__pvTests = { store: useTests, setBreakpoint, debugCommand, debugger: useDebugger };
+  if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __pvTests: unknown }).__pvTests = { store: useTests, setBreakpoint, debugCommand, debugger: useDebugger };
   let root = rootNow();
   const w = watchController();
   // the controller follows the store: a run ended (the queue, a restart), the tests read again (the stream)

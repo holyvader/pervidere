@@ -1,3 +1,4 @@
+import { anyRunning, useThreads } from "./threads.ts";
 import type { SnapshotList } from "./api.ts";
 import { currentEngine, toggleClaude, useAgent } from "./agent.ts";
 import { nameOf, sayAs, useAssistants } from "./assistants.ts";
@@ -15,7 +16,7 @@ import { useGitStatus } from "./gitStatus.ts";
 import { keyHint, keymapWatchers } from "./keymap.ts";
 import { menuHooks } from "./menuHooks.ts";
 import { openFolderDialog } from "./openFolder.ts";
-import { nextProject, switchTo, useOpenProjects } from "./openProjects.ts";
+import { hasUnsavedDocuments, nextProject, switchTo, useOpenProjects } from "./openProjects.ts";
 import { usePanel } from "./panel.ts";
 import { usePluginUi } from "./pluginBridge.ts";
 import { labelOf } from "./projectLabels.ts";
@@ -51,6 +52,8 @@ export interface MenuListEntry {
 }
 export interface MenuState {
   v: 1;
+  unsaved: boolean;
+  assistantRunning: boolean;
   version: number;
   commands: Record<string, MenuCommandState>;
   lists: { recent: MenuListEntry[]; projects: MenuListEntry[]; scripts: MenuListEntry[]; running: MenuListEntry[] };
@@ -295,7 +298,7 @@ export function menuState(): Omit<MenuState, "version"> {
     const caretKeys = new Set(["go.declaration", "go.typeDefinition", "go.implementation", "go.usages", "go.callHierarchy", "edit.rename", "edit.format"].map((id) => commands[id]?.keys).filter(Boolean));
     for (const [id, s] of Object.entries(commands)) if (s.keys && caretKeys.has(s.keys) && !(id.startsWith("go.") || id.startsWith("edit."))) delete s.keys;
   }
-  return { v: 1, commands, lists: menuLists() };
+  return { v: 1, unsaved: hasUnsavedDocuments(), assistantRunning: anyRunning(), commands, lists: menuLists() };
 }
 
 /** Runs a menu command or list entry; anything else does nothing (and never throws). */
@@ -374,7 +377,7 @@ export function startAppMenu() {
   started = true;
   const bump = () => scheduleMenuUpdate();
   menuHooks.changed = bump;
-  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
+  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
   editorWatchers.add(bump);
   keymapWatchers.add(bump);
   if (typeof window !== "undefined") (window as unknown as { __pvMenu?: unknown }).__pvMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });

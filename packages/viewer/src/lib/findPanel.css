@@ -20,3 +20,12 @@
 .pv-edfind__gap { width: 20px; flex-shrink: 0; }
 .pv-edfind__count { min-width: 76px; padding: 0 4px; color: var(--chakra-colors-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pv-edfind__count[data-none="true"] { color: var(--chakra-colors-diff-removed-fg); }
+
+/* Each split group owns its own width, regardless of the window size. */
+.cm-editor .pv-edfind { container: editor-find / inline-size; }
+@container editor-find (max-width: 410px) {
+  .pv-edfind__row { flex-wrap: wrap; justify-content: flex-end; }
+  .pv-edfind__row .pv-edfind__field,
+  .pv-edfind__row > .pv-edfind__input { flex: 1 1 calc(100% - 24px); min-width: 0; }
+  .pv-edfind__count { min-width: 0; margin-right: auto; }
+}

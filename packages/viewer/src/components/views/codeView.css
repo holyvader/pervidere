@@ -182,3 +182,15 @@
 /* the Code dialog's Code tab: the read-only editor (DialogCodeEditor.tsx) */
 .pv-codedlg__code { --pv-codev-text: calc(var(--pv-code-size, 12.5px) * var(--pv-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; }
 .pv-codedlg__code[hidden] { display: none; }
+
+.pv-codev__compact { display: none; }
+.pv-codev__actions { display: contents; }
+@container (max-width: 470px) {
+  .pv-codev__compact { display: inline-flex; align-items: center; }
+  .pv-codev__actions, .pv-codev__group-pane .pv-fileview-switch { display: none; }
+  .pv-codev__group-pane .pv-rtree__tab { max-width: 100%; padding-inline: 5px; flex-shrink: 0; }
+  .pv-codev__group-pane .pv-rtree__tab-open { min-width: 0; }
+  .pv-codev__group-pane .pv-codev__tab-name { overflow: hidden; text-overflow: ellipsis; }
+  .pv-codev__group-pane .pv-codev__tab-close { flex-shrink: 0; }
+  .pv-codev__tab-dir, .pv-codev__tab-diff { display: none; }
+}

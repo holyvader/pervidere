@@ -1,3 +1,4 @@
+import { draftFiles, keepDraft, readDraft } from "./editorDrafts.ts";
 import { opensInCode, projectFile } from "./codeFiles.ts";
 import type { GraphNode, NodeId, Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
@@ -26,6 +27,7 @@ export interface CodePos {
   line: number;
   col?: number;
   endCol?: number;
+  symbolCol?: number;
   /** The name there, when the caret is on one. */
   name?: string;
   /** Back / Forward steps only (R2): the element the details showed at that step, shown again on the way back. */
@@ -64,6 +66,7 @@ interface CodeEditorState {
   caret: Record<string, CodePos>;
   /** Bumped on each jump: the editor scrolls the caret's line into view. */
   reveal: number;
+  eol?: "LF" | "CRLF";
   /** Which group a jump was for, when it was made there with the focus handed back after (`inCodeBeside`). */
   revealIn?: { side: GroupSide; n: number };
   /** The jump (`reveal`) that leaves the focus where it is: a click in the tree or a result list. */
@@ -86,9 +89,9 @@ interface CodeEditorState {
   written: number;
   /** Files with unsaved changes (● on their tab). */
   dirty: Record<string, true>;
-  /** A save refused: the file changed on disk since it was opened (⌘S again overwrites it). */
+  /** Disk revision must be reviewed before replacing it. */
   conflict?: string;
-  /** A dirty tab closed once: closing it again discards its changes. */
+  /** Explicit close decision pending for the focused group. */
   closing?: string;
   /**
    * Split editor (⌘\): the other group's tabs. `tabs` / `active` are always the focused group's
@@ -133,13 +136,15 @@ let syncTimer: ReturnType<typeof setTimeout> | undefined;
 let syncing: Promise<unknown> = Promise.resolve();
 
 /** A file's text now differs from the disk's (`text`), or matches it again (`null`). */
-export function markBuffer(file: string, text: string | null) {
+export function markBuffer(file: string, text: string | null, base?: string) {
   const s = useCodeEditor.getState();
   const dirty = text !== null;
+  if (s.root && (!dirty || base !== undefined)) keepDraft(s.root, file, dirty ? { text, base: base! } : null);
+  if (s.closing === file || (!dirty && s.conflict === file)) useCodeEditor.setState({ closing: undefined, ...(!dirty && s.conflict === file ? { conflict: undefined } : {}) });
   if (!!s.dirty[file] !== dirty) {
     const { [file]: _, ...rest } = s.dirty;
     if (dirty) keepTab(file);
-    useCodeEditor.setState({ dirty: dirty ? { ...rest, [file]: true } : rest, ...(s.closing === file ? { closing: undefined } : {}) });
+    useCodeEditor.setState({ dirty: dirty ? { ...rest, [file]: true } : rest });
   }
   if (!dirty && !s.dirty[file] && !pending.has(file)) return;
   pending.set(file, text);
@@ -167,10 +172,6 @@ function discardBuffer(file: string) {
   if (useCodeEditor.getState().dirty[file]) markBuffer(file, null);
 }
 
-/**
- * ⌘S: writes `text`, unless the file changed on disk since it was opened with `base` (then says so;
- * ⌘S again overwrites). After a save the project is read again (the file watcher, else here).
- */
 /** Told of each file saved here (⌘S): the Tests workspace reads its tests again (D13: results from before the save are stale). */
 export const saveWatchers = new Set<(file: string) => void>();
 
@@ -178,12 +179,11 @@ export async function saveBuffer(file: string, text: string, base: string): Prom
   const st = useExplorer.getState();
   const s = useCodeEditor.getState();
   if (!st.snapshot || !s.root) return false;
-  const force = s.conflict === file;
-  pending.delete(file);
-  const r = await saveCode(s.root, file, text, force ? undefined : textHash(base)).catch((e: Error) => ({ saved: false, error: e.message, conflict: false }));
+
+  const r = await saveCode(s.root, file, text, textHash(base)).catch((e: Error) => ({ saved: false, error: e.message, conflict: false }));
+  if (useCodeEditor.getState().root !== s.root) return r.saved;
   if (r.conflict) {
     useCodeEditor.setState({ conflict: file });
-    st.notify(`${baseName(file)} changed on disk since it was opened: ${MOD_KEY}S again overwrites it`);
     return false;
   }
   if (!r.saved) {
@@ -240,14 +240,21 @@ function loadProject(root: string | undefined) {
     for (const id of pins) ex.unpinTreeStart(root, id);
   }
   const otherTabs = strings(saved.other?.tabs);
+  const drafts = root && ex.snapshot && checkerAnswers(ex.snapshot) ? strings(draftFiles(root)) : [];
+  for (const file of drafts) if (!tabs.includes(file) && !otherTabs.includes(file)) tabs.push(file);
   const other = tabs.length && otherTabs.length ? { tabs: otherTabs, active: otherTabs.includes(saved.other?.active ?? "") ? saved.other!.active : otherTabs[0] } : undefined;
-  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", caret: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: {}, conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
+  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", caret: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: Object.fromEntries(drafts.map((file) => [file, true as const])), conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
+  if (root) for (const file of drafts) {
+    keepTab(file);
+    markBuffer(file, readDraft(root, file)!.text);
+  }
 }
 
 const recentKey = (root: string) => `pervidere.recentFiles:${root}`;
 const RECENT_MAX = 50;
 // every file shown goes first in the recent ones (⌘E); a comparison's tabs aren't the project's
 useCodeEditor.subscribe((s, prev) => {
+  if (s.closing && (s.side !== prev.side || s.active !== prev.active)) useCodeEditor.setState({ closing: undefined });
   if (!s.active || !s.root || (s.active === prev.active && s.root === prev.root) || s.recent[0] === s.active) return;
   const recent = [s.active, ...s.recent.filter((f) => f !== s.active)].slice(0, RECENT_MAX);
   useCodeEditor.setState({ recent });
@@ -383,19 +390,27 @@ export function showTab(file: string) {
 }
 
 export function closeTab(file: string) {
+  finishClose(file, false);
+}
+
+export function discardTab(file: string) {
+  if (useCodeEditor.getState().closing === file) finishClose(file, true);
+}
+
+function finishClose(file: string, discard: boolean) {
   const s = useCodeEditor.getState();
   const at = s.tabs.indexOf(file);
   if (at < 0) return;
   const elsewhere = !!s.other?.tabs.includes(file);
-  if (s.dirty[file] && s.closing !== file && !elsewhere) {
-    // Settings → Editor → Auto save: written, then closed (a save refused says so; closing again discards)
+  if (s.dirty[file] && !discard && !elsewhere) {
     if (editorPrefs().autoSave !== "off" && autoSaver.save) {
-      useCodeEditor.setState({ closing: file });
-      void autoSaver.save(file).then((saved) => saved && useCodeEditor.getState().tabs.includes(file) && closeTab(file));
-      return;
-    }
-    useCodeEditor.setState({ closing: file });
-    useExplorer.getState().notify(`${baseName(file)} has unsaved changes: ${MOD_KEY}S saves them, closing it again discards them`);
+      void autoSaver.save(file).then((saved) => {
+        const now = useCodeEditor.getState();
+        if (now.root !== s.root || now.side !== s.side || !now.tabs.includes(file)) return;
+        if (saved && !now.dirty[file]) closeTab(file);
+        else if (!now.conflict) useCodeEditor.setState({ closing: file });
+      });
+    } else useCodeEditor.setState({ closing: file });
     return;
   }
   if (!elsewhere) discardBuffer(file);
@@ -406,7 +421,7 @@ export function closeTab(file: string) {
   const pinned = elsewhere ? s.pinned : s.pinned.filter((t) => t !== file);
   const { [file]: _d, ...undiffed } = s.diff;
   const diff = elsewhere ? s.diff : undiffed;
-  useCodeEditor.setState({ tabs, active, caret, pinned, diff, reveal: s.reveal + 1, closed: [...s.closed.filter((c) => c !== file), file].slice(-HISTORY_MAX) });
+  useCodeEditor.setState({ tabs, active, caret, pinned, diff, closing: undefined, reveal: s.reveal + 1, closed: [...s.closed.filter((c) => c !== file), file].slice(-HISTORY_MAX) });
   if (!tabs.length && s.other) closeGroup();
   persist();
 }
@@ -428,8 +443,9 @@ export function splitEditor(file = useCodeEditor.getState().active) {
   if (!file) return;
   if (s.other) {
     focusGroup(s.side === "left" ? "right" : "left");
-    const caret = useCodeEditor.getState().caret[file];
-    openCode(caret ?? { file, line: 1 }, false);
+    const target = useCodeEditor.getState();
+    useCodeEditor.setState({ tabs: target.tabs.includes(file) ? target.tabs : [...target.tabs, file], active: file, reveal: target.reveal + 1 });
+    persist();
     return;
   }
   // the new group starts in the view of the group it split from (each remembers its own from then on)

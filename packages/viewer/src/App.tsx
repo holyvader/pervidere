@@ -1,3 +1,4 @@
+import { DocumentDialogs } from "./components/views/DocumentDialogs.tsx";
 import { DiagramHeader } from "./components/canvas/DiagramHeader.tsx";
 import { setMenuSnapshotList } from "./lib/appMenu.ts";
 import { QuickOpen } from "./components/views/QuickOpen.tsx";
@@ -641,6 +642,7 @@ export function App() {
       <DeleteFileDialog />
       <FileActionDialog />
       <RenameRunDialog />
+      <DocumentDialogs />
       {/* the Git panel's write dialogs and the top bar's branch checkout (lib/gitWrite.ts), mounted with or without the panel */}
       <GitWriteDialogs />
       <PluginDialogs />

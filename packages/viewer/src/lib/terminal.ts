@@ -106,6 +106,7 @@ export function onTerminalEvent(e: TerminalEvent) {
     print(e.terminal.id, `\r\n\x1b[2m${endedText(e.terminal.exitCode)} Press Enter for a new shell.\x1b[0m\r\n`, false);
   } else if (e.type === "gone") {
     const t = terminals.find((x) => x.id === e.id);
+    const hadFocus = terminalFocused();
     forget(e.id);
     if (!t) return;
     const left = terminals.filter((x) => x.id !== e.id);
@@ -117,7 +118,12 @@ export function onTerminalEvent(e: TerminalEvent) {
     const shown = activeOf({ terminals, active }, t.project)?.id === e.id;
     useTerminals.setState({ terminals: left, ...(closing?.id === e.id ? { closing: undefined } : {}), ...(shown && next ? { active: { ...active, [t.project]: next.id } } : {}) });
     const p = usePanel.getState();
-    if (!next && t.project === currentRoot() && p.open && p.tab === "terminal") hidePanel();
+    if (t.project === currentRoot() && p.open && p.tab === "terminal") {
+      if (!next) {
+        hidePanel();
+        if (hadFocus) returnFocus();
+      } else if (hadFocus) wishFocus();
+    }
   }
 }
 
@@ -235,9 +241,26 @@ export async function closeTerminal(id: string, force = false): Promise<void> {
   try {
     const r = await post<{ ok?: true; busy?: string }>("close", { id, force });
     useTerminals.setState({ closing: r.busy ? { id, program: r.busy } : undefined });
-    // the one that takes its place on screen takes the keyboard too
-    if (!r.busy && usePanel.getState().open && usePanel.getState().tab === "terminal") wishFocus();
   } catch (e) {
     notify((e as Error).message);
   }
+}
+
+// Capture focus before xterm disposes its textarea. A background exit never steals it.
+let previous: HTMLElement | undefined;
+const terminalFocused = () => typeof document !== "undefined" && !!document.activeElement?.closest(".pv-term");
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    if (e.target instanceof HTMLElement && e.target.closest(".pv-codev__cm .cm-content")) previous = e.target;
+  });
+  usePanel.subscribe((next, prev) => {
+    if (prev.open && prev.tab === "terminal" && !next.open && terminalFocused()) returnFocus();
+  });
+}
+function returnFocus() {
+  const target = previous;
+  requestAnimationFrame(() => {
+    if (usePanel.getState().open || (document.activeElement !== document.body && !terminalFocused())) return;
+    if (target?.isConnected && target.getClientRects().length) target.focus({ preventScroll: true });
+  });
 }

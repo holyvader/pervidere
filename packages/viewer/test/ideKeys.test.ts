@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { javascript } from "@codemirror/lang-javascript";
-import { ensureSyntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
-import { declarationStarts, growRange, statementSwap } from "../src/lib/ideKeys.ts";
+import { declarationStarts, growRange, moveStatement, statementSwap } from "../src/lib/ideKeys.ts";
 import { css } from "@codemirror/lang-css";
 
 const make = (doc: string) => {
@@ -98,4 +98,21 @@ test("move statement: a one-line object's property moves its statement (here: st
   expect(statementSwap(s, doc.indexOf("b: 2"), -1)).toBe("edge");
   const down = statementSwap(s, doc.indexOf("b: 2"), 1) as { b: { from: number; to: number } };
   expect(doc.slice(down.b.from, down.b.to)).toBe("  g();");
+});
+
+test("statement moves keep list commas in place and preserve trailing comments in both directions", () => {
+  for (const [open, a, b, close] of [["{", "a: 1", "b: 2", "}"], ["[", "one(\n    1\n  )", "two()", "]"]] as const) {
+    for (const trailing of ["", ","]) {
+      const before = `const value = ${open}\n  ${a}, // first\n  ${b}${trailing} // second\n${close};`;
+      const after = `const value = ${open}\n  ${b}, // second\n  ${a}${trailing} // first\n${close};`;
+      for (const dir of [-1, 1] as const) {
+        let state = make(before);
+        state = state.update({ selection: { anchor: before.indexOf(dir === 1 ? a : b) } }).state;
+        moveStatement(dir)({ state, dispatch: (spec: Parameters<EditorState["update"]>[0]) => { state = state.update(spec).state; } } as unknown as import("@codemirror/view").EditorView);
+        expect(state.doc.toString()).toBe(after);
+        ensureSyntaxTree(state, after.length, 5000);
+        expect(syntaxTree(state).toString()).not.toContain("⚠");
+      }
+    }
+  }
 });

@@ -3,7 +3,7 @@ import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { ActionIconButton, ContextMenu, type MenuEntry, Spinner } from "@pervidere/design-system";
 import { IconAgent, IconCallHierarchy, IconClose, IconCopy, IconCut, IconFormat, IconPaste, IconPlugin, IconRelations, IconSearch, IconType } from "@pervidere/design-system/icons";
-import { selectAll } from "@codemirror/commands";
+import { historyField, selectAll } from "@codemirror/commands";
 import type { Snapshot } from "@pervidere/schema";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -30,7 +30,8 @@ import {
  elementAtLine,
 } from "../../lib/codeEditor.ts";
 import { currentFileGroup } from "../menus/diffTabMenu.tsx";
-import { docWatchers, editorHooks, FROM_DISK, keyOf, minimalChange, reformatCurrent, session, stateKey } from "../../lib/codeEditorSession.ts";
+import { readDraft } from "../../lib/editorDrafts.ts";
+import { sharedHistory, reportCaret, docWatchers, editorHooks, FROM_DISK, keyOf, minimalChange, reformatCurrent, session, stateKey } from "../../lib/codeEditorSession.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { useCodeFollow } from "../../lib/codeFollow.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -141,6 +142,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const [barMenu, setBarMenu] = useState<{ at: { x: number; y: number }; index: number }>();
   const barPress = useRef<(line: number, at: { x: number; y: number }, menu: boolean) => boolean>(() => false);
   const reveal = useCodeEditor((s) => s.reveal);
+  const handled = useRef<number | undefined>(undefined);
   const peek = useCodeEditor((s) => (s.peek?.file === file ? s.peek : undefined));
   const diffOn = useCodeEditor((s) => !!s.diff[file]) && !isComparison(snapshot);
   const original = useOriginal(snapshot, file, loaded?.text);
@@ -170,15 +172,25 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   useEffect(() => {
     const view = viewRef.current!;
     const entry = session.views.get(view)!;
+    if (entry.skey && entry.skey !== skey) {
+      const previous = session.files.get(entry.skey);
+      if (previous && previous.state === view.state) previous.scroll = view.scrollSnapshot();
+    }
     let f = session.files.get(skey);
     const text = loaded?.text;
     const twin = session.files.get(stateKey(side === "left" ? "right" : "left", key));
-    if (!f && !loaded?.binary && (text !== undefined || twin)) {
+    const draft = !f && !twin && editable ? readDraft(snapshot.rootDir, file) : undefined;
+    if (!f && (draft || (!loaded?.binary && (text !== undefined || twin)))) {
       // (stylesheets: read only for now)
       const readOnly = !editable || !!loaded?.truncated;
       // indentation: the project formatter's when known, else asked and set when it answers
       const fmt = formatterKnown(snapshot.rootDir, file);
-      const state = EditorState.create({ doc: twin?.state.doc ?? text, selection: twin?.state.selection, extensions: codeExtensions(file, readOnly, editorHooks, (fmt ?? DEFAULT_FORMATTER).indent) });
+      const history = twin?.state.field(historyField);
+      const state = EditorState.create({
+        doc: twin?.state.doc ?? draft?.text ?? text,
+        selection: twin?.state.selection,
+        extensions: [codeExtensions(file, readOnly, editorHooks, (fmt ?? DEFAULT_FORMATTER).indent), sharedHistory.of(history ? historyField.init(() => history) : [])],
+      });
       f = { root: snapshot.rootDir, file, key, side, state };
       session.files.set(skey, f);
       if (!fmt)
@@ -190,7 +202,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
           if (shown) shown.dispatch({ effects });
           else now.state = now.state.update({ effects }).state;
         });
-      if (!session.bases.has(key)) session.bases.set(key, { base: text ?? state.doc.toString(), baseDoc: state.doc });
+      if (!session.bases.has(key)) session.bases.set(key, { base: draft?.base ?? text ?? state.doc.toString(), baseDoc: draft ? state.toText(draft.base) : state.doc });
     }
     if (!f) {
       // reading it (or it can't be read): an empty page meanwhile
@@ -199,17 +211,17 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
       return;
     }
     entry.skey = skey;
-    if (view.state !== f.state) view.setState(f.state);
+    if (view.state !== f.state) {
+      view.setState(f.state);
+      if (f.scroll) view.dispatch({ effects: f.scroll });
+    }
     // the disk's text changed (saved elsewhere, a rename, git): taken unless there are unsaved changes
     // (the other group's editor follows: the change is mirrored)
     const b = session.bases.get(key)!;
-    if (text !== undefined && text !== b.base && !loaded?.cached) {
-      const clean = f.state.doc.eq(b.baseDoc);
+    if (text !== undefined && text !== b.base && !loaded?.cached && !loaded?.truncated && !loaded?.missing && !b.saving && f.state.doc.eq(b.baseDoc)) {
       b.base = text;
-      if (clean) {
-        view.dispatch({ changes: minimalChange(f.state.doc.toString(), text), annotations: [Transaction.userEvent.of(FROM_DISK), Transaction.addToHistory.of(false)] });
-        b.baseDoc = view.state.doc;
-      }
+      view.dispatch({ changes: minimalChange(f.state.doc.toString(), text.replace(/\r\n/g, "\n")), annotations: [Transaction.userEvent.of(FROM_DISK), Transaction.addToHistory.of(false)] });
+      b.baseDoc = view.state.doc;
     }
   }, [skey, key, side, loaded, editable, file, snapshot.rootDir]);
   const shown = () => !!viewRef.current && session.views.get(viewRef.current)?.skey === skey;
@@ -219,6 +231,9 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     const view = viewRef.current;
     if (!view || !focused || !shown()) return;
     session.current = { view, key: skey };
+    const f = session.files.get(skey);
+    if (f && handled.current === reveal) reportCaret(f);
+    if (f) useCodeEditor.setState({ eol: session.bases.get(key)?.base.includes("\r\n") ? "CRLF" : "LF" });
     if (import.meta.env.DEV) (window as unknown as { __pvEditor?: EditorView }).__pvEditor = view;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` reads the session
   }, [focused, skey, loaded]);
@@ -265,14 +280,16 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` reads the session
   }, [diffShown, original, loaded, skey, focused]);
 
-  // a jump (or the tab shown again) in this group: the caret there, its line in view (in the middle when out of sight)
+  // Only an explicit navigation target replaces the selection. Re-reads must not replay it.
   useEffect(() => {
     const view = viewRef.current;
     // (the other group's jump too: a tree pick opens the site in the Code beside it, the focus staying on the tree)
     const r = useCodeEditor.getState().revealIn;
     const theirs = !focused && r?.side === side && r.n === reveal;
     if (!view || !shown() || (!focused && !theirs)) return;
-    const caret = useCodeEditor.getState().caret[file];
+    if (handled.current === reveal) return;
+    handled.current = reveal;
+    const caret = r?.side === side && r.n === reveal ? useCodeEditor.getState().caret[file] : undefined;
     if (caret) {
       const pos = offsetOf(view.state.doc, caret.line, caret.col ?? 0);
       const coords = view.coordsAtPos(pos);
@@ -284,6 +301,8 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
         effects: visible ? [] : EditorView.scrollIntoView(pos, { y: "center" }),
       });
     }
+    const f = session.files.get(skey);
+    if (f && focused) reportCaret(f);
     if (theirs) return;
     // (a click in the tree or a result list shows the file and keeps the keys there: Enter moves here)
     if (useCodeEditor.getState().quietReveal === reveal) return;
@@ -528,7 +547,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     );
   };
 
-  const note = !session.files.has(skey) && !session.files.has(stateKey(side === "left" ? "right" : "left", key))
+  const note = !(editable && useCodeEditor.getState().dirty[file]) && !session.files.has(skey) && !session.files.has(stateKey(side === "left" ? "right" : "left", key))
     ? !loaded
       ? <><Spinner size="xs" /> Reading {file}…</>
       : loaded.error

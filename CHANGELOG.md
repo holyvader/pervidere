@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.6.1
+- Fixed: Saving and switching files keeps your edits with the right document
+  Review disk changes before overwriting, recover local drafts and choose what to save when closing.
+  Moving tabs keeps undo history, selections and scroll positions. Saves preserve CRLF line endings.
+  Move Statement keeps commas in place. Narrow editor groups, terminal focus and shortcuts are easier to use.
+
 ## 0.6.0
 - New: Claude, Codex and Gemini work to your contracts
   Your message takes along the contract of the folder it's about, and only that one. After a turn that changed files, the app checks the import rules and runs the linked tests. What the turn broke goes back to the assistant, up to three times.

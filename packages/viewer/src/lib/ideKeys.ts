@@ -105,7 +105,8 @@ const PUNCT = new Set(["{", "}", "(", ")", "[", "]", ",", ";", "JSXStartTag", "J
  * whole lines, and its neighbour that way; `edge`: the first / last of its list (IntelliJ stays put);
  * none: not in such a list, or the two share a line (a line move then).
  */
-export function statementSwap(state: EditorState, pos: number, dir: -1 | 1): { a: { from: number; to: number }; b: { from: number; to: number } } | "edge" | undefined {
+interface StatementLines { from: number; to: number; end?: number; comma?: number }
+export function statementSwap(state: EditorState, pos: number, dir: -1 | 1): { a: StatementLines; b: StatementLines } | "edge" | undefined {
   let node = syntaxTree(state).resolveInner(pos, 1) as unknown as Node | null;
   // (a caret at a line's indent: the line's first node)
   const line = state.doc.lineAt(pos);
@@ -127,24 +128,52 @@ export function statementSwap(state: EditorState, pos: number, dir: -1 | 1): { a
     if (siblings.some((s, j) => j !== i && lines(s).from <= a.to && lines(s).to >= a.from)) continue;
     const other = siblings[i + dir];
     if (!other) return "edge";
-    return { a, b: lines(other) };
+    if (node.parent.name !== "ArrayExpression" && node.parent.name !== "ObjectExpression") return { a, b: lines(other) };
+    // Only exchange complete items. Delimiters belonging to the enclosing list must stay put.
+    const list = node.parent;
+    const item = (n: Node): StatementLines | undefined => {
+      const range = lines(n);
+      if (range.from <= list.from || range.to >= list.to || siblings.some((x) => x !== n && x.from <= range.to && x.to >= range.from)) return;
+      const result: StatementLines = { ...range, end: n.to };
+      for (let c = list.firstChild; c; c = (c as Node & { nextSibling: Node | null }).nextSibling) {
+        if (c.name === "," && c.from >= n.to && c.from < range.to) {
+          if (result.comma !== undefined) return;
+          result.comma = c.from;
+        }
+      }
+      return result;
+    };
+    const left = item(siblings[i]!);
+    const right = item(other);
+    if (!left || !right) return "edge";
+    const [first, second] = dir === 1 ? [left, right] : [right, left];
+    if (first.comma === undefined || state.sliceDoc(first.to, second.from).includes(",")) return "edge";
+    return { a: left, b: right };
   }
   return undefined;
 }
 
-const moveStatement = (dir: -1 | 1): Command => (view) => {
+/** Keep the comma at its list position, before any trailing comment. */
+function atPosition(state: EditorState, item: StatementLines, dest: StatementLines) {
+  const text = state.sliceDoc(item.from, item.to);
+  if (item.end === undefined || (item.comma === undefined) === (dest.comma === undefined)) return text;
+  const at = (item.comma ?? item.end) - item.from;
+  return text.slice(0, at) + (item.comma === undefined ? "," : "") + text.slice(at + (item.comma === undefined ? 0 : 1));
+}
+
+export const moveStatement = (dir: -1 | 1): Command => (view) => {
   const { state } = view;
   const head = state.selection.main.head;
   const swap = statementSwap(state, head, dir);
   if (swap === "edge") return true;
   if (!swap) return (dir < 0 ? moveLineUp : moveLineDown)(view);
   const { a, b } = swap;
-  const ta = state.sliceDoc(a.from, a.to);
-  const tb = state.sliceDoc(b.from, b.to);
+  const ta = atPosition(state, a, b);
+  const tb = atPosition(state, b, a);
   const [first, second] = dir < 0 ? [b, a] : [a, b];
   const between = state.sliceDoc(first.to, second.from);
   const text = dir < 0 ? ta + between + tb : tb + between + ta;
-  const offset = head - a.from;
+  const offset = Math.min(ta.length, head - a.from);
   const at = dir < 0 ? first.from + offset : first.from + tb.length + between.length + offset;
   view.dispatch({ changes: { from: first.from, to: second.to, insert: text }, selection: { anchor: at }, scrollIntoView: true, userEvent: "move.line" });
   return true;

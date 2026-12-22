@@ -183,10 +183,16 @@ function createWindow() {
   win.once("ready-to-show", () => win.show());
   watchMenu(win);
   win.webContents.on("context-menu", (_e, params) => nativeContextMenu(win, params));
-  // the page asks before going away while Claude threads are working (beforeunload): Electron
+  // the page asks before going away with unsaved files or running assistants (beforeunload): Electron
   // doesn't show the browser's prompt, so the app asks
   win.webContents.on("will-prevent-unload", (e) => {
-    const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message: "An assistant is still working", detail: "Leaving stops the turns that are running. Their conversations are kept." });
+    const { unsaved, assistantRunning } = menuBarState.state ?? {};
+    const message = unsaved && assistantRunning ? "Unsaved files and a running assistant" : unsaved ? "There are unsaved files" : assistantRunning ? "An assistant is still working" : "Leave Pervidere?";
+    const detail = [
+      unsaved || !assistantRunning ? "Stay to save your edits to disk." : "",
+      assistantRunning || !unsaved ? "Leaving stops running assistant turns. Conversations are kept." : "",
+    ].filter(Boolean).join(" ");
+    const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message, detail });
     if (choice === 0) e.preventDefault();
   });
   // links to other sites open in the browser, not in the app — web links only: the page shows

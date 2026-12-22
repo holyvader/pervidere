@@ -143,6 +143,8 @@ await until("the one left has the keyboard", (t) => /^still-here/m.test(t));
 await page.keyboard.press("Control+Backquote");
 await term.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
 check(!(await term.isVisible()), "⌃` in the terminal hides it");
+await page.waitForFunction(() => !!document.activeElement?.closest(".pv-codev__cm")).catch(() => {});
+check(await page.evaluate(() => !!document.activeElement?.closest(".pv-codev__cm")), "hiding the terminal returns the keyboard to the editor");
 await open();
 await page.keyboard.press("Control+Backquote");
 await until("a reload keeps the shell and what it printed", (t) => /^still-here/m.test(t));
@@ -150,6 +152,8 @@ await page.waitForTimeout(300);
 await page.keyboard.type("exit\n");
 await term.waitFor({ state: "hidden", timeout: 5000 }).catch((e: Error) => console.error(e.message.slice(0, 600)));
 check(!(await term.isVisible()), "exit in the last one closes the panel");
+await page.waitForFunction(() => !!document.activeElement?.closest(".pv-codev__cm")).catch(() => {});
+check(await page.evaluate(() => !!document.activeElement?.closest(".pv-codev__cm")), "exit returns the keyboard to the editor");
 await expectMenu("a folder in the tree", right(row("app")), ["Open in Terminal"]);
 
 // ── The Diagram maximized and back ───────────────────────────────────────────────────────────────────

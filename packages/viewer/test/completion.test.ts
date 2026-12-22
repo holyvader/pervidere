@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EditorState, Text } from "@codemirror/state";
 import { javascript } from "@codemirror/lang-javascript";
-import { syntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree } from "@codemirror/language";
 import { matchName, rankCompletions } from "@pervidere/schema/match";
 import { attributeValue, importChange, shortSource, toOptions } from "../src/lib/completion.ts";
 import { stringAt, toDiagnostics } from "../src/lib/codeMirror.ts";
@@ -92,7 +92,7 @@ describe("string values (inside quotes)", () => {
       const pos = src.indexOf("|");
       const doc = src.replace("|", "");
       const state = EditorState.create({ doc, extensions: [javascript({ jsx: true, typescript: true })] });
-      const node = syntaxTree(state).resolveInner(pos, -1);
+      const node = ensureSyntaxTree(state, state.doc.length, 5000)!.resolveInner(pos, -1);
       return stringAt(state, node, pos)?.text;
     };
     expect(at('t("home.ti|tle");')).toBe("home.ti");
@@ -116,7 +116,7 @@ describe("iteration 2: paths, escaping, default imports, the matcher's worst cas
     const pos = src.indexOf("|");
     const doc = src.replace("|", "");
     const state = EditorState.create({ doc, extensions: [javascript({ jsx: true, typescript: true })] });
-    const r = stringAt(state, syntaxTree(state).resolveInner(pos, -1), pos);
+    const r = stringAt(state, ensureSyntaxTree(state, state.doc.length, 5000)!.resolveInner(pos, -1), pos);
     return r && { text: r.text, path: r.path, from: r.from - doc.indexOf(r.quote) - 1 };
   };
   test("a module path's word is its last part", () => {

@@ -2,9 +2,9 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type CheckedLine, type ContractsInfo, idsOfTitle, inheritedLines, parseContract, proofOf } from "@pervidere/schema/contracts";
+import { type CheckedLine, contractFolderOf, contractText, type ContractsInfo, idsOfTitle, inheritedLines, parseContract, proofOf } from "@pervidere/schema/contracts";
 import type { TestResult } from "@pervidere/schema/tests";
-import { contractsInfo, contractsRequest, importsOf } from "../src/contracts.ts";
+import { contractsCheck, contractsInfo, contractsRequest, importsOf } from "../src/contracts.ts";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-contracts-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -313,5 +313,82 @@ describe("/api/contracts", () => {
     writeFileSync(file, "# Mine\n");
     expect((await ask("/create", "POST", { path: root, dir: "src/ui" })).status).toBe(200);
     expect(readFileSync(file, "utf8")).toBe("# Mine\n");
+  });
+});
+
+describe("a check of an AI's turn", () => {
+  const post = (root: string, sub: string, body: Record<string, unknown>) => contractsRequest(sub, "POST", new URLSearchParams(), "application/json", { path: root, ...body }, { knownRoot: (d) => d === root });
+  const RULES = "src/payments/.contracts/rules.md";
+
+  test("held texts count, not the ones on disk: a rule taken out still breaks", async () => {
+    const root = shop();
+    const before = await contractsCheck(root);
+    expect(Object.keys(before.texts)).toContain(RULES);
+    expect(Object.keys(before.texts).some((f) => f.includes("/concepts/"))).toBe(false);
+    edit(root, RULES, () => "# Nothing to see\n");
+    edit(root, "src/ui/PayButton.tsx", (t) => `import { Ledger } from "../payments/ledger.ts";\n${t}`);
+    expect(lineOf((await contractsCheck(root)).info, "PAY-R1")).toBeUndefined();
+    const r = await post(root, "/check", { texts: before.texts });
+    const after = r.body as Awaited<ReturnType<typeof contractsCheck>>;
+    expect(broken(lineOf(after.info, "PAY-R1"))).toEqual(["src/ui/PayButton.tsx:1 -> src/payments/ledger.ts"]);
+    expect(after.texts[RULES]).toBe("# Nothing to see\n");
+    expect(after.stamp).not.toBe(before.stamp);
+  });
+
+  test("a new contract doesn't count, a deleted one still does", async () => {
+    const root = shop();
+    const { texts } = await contractsCheck(root);
+    edit(root, "src/ui/.contracts/new.md", () => "# UI\n\n## Exempt\nAPP-R1 because I say so\n");
+    rmSync(join(root, "src/payments/.contracts"), { recursive: true });
+    const { info } = await contractsCheck(root, undefined, texts);
+    expect(info.folders.map((f) => f.dir)).not.toContain("src/ui");
+    expect(lineOf(info, "PAY-11")).toBeDefined();
+  });
+
+  test("the stamp and the tests' own times move with the files", async () => {
+    const root = shop();
+    const a = await contractsCheck(root);
+    expect((await contractsCheck(root)).stamp).toBe(a.stamp);
+    utimesSync(join(root, "src/payments/ledger.ts"), new Date(), new Date(Date.now() + 5000));
+    const b = await contractsCheck(root);
+    expect(b.stamp).not.toBe(a.stamp);
+    expect(b.testsAt).toEqual(a.testsAt);
+    expect(b.info.changedAt["src/payments/payment-service.test.ts"]).not.toBe(a.info.changedAt["src/payments/payment-service.test.ts"]);
+  });
+
+  test("restore: puts it back, deletes a new one, leaves one changed since", async () => {
+    const root = shop();
+    const was = readFileSync(join(root, RULES), "utf8");
+    edit(root, RULES, () => "x");
+    expect((await post(root, "/restore", { file: RULES, text: was, now: "y" })).status).toBe(409);
+    expect((await post(root, "/restore", { file: RULES, text: was, now: "x" })).status).toBe(200);
+    expect(readFileSync(join(root, RULES), "utf8")).toBe(was);
+    rmSync(join(root, "src/payments/.contracts"), { recursive: true });
+    expect((await post(root, "/restore", { file: RULES, text: was, now: null })).status).toBe(200);
+    expect(readFileSync(join(root, RULES), "utf8")).toBe(was);
+    expect((await post(root, "/restore", { file: RULES, text: null, now: was })).status).toBe(200);
+    expect(() => readFileSync(join(root, RULES))).toThrow();
+  });
+
+  test("only contract files of the project are written or taken", async () => {
+    const root = shop();
+    const out = realpathSync(mkdtempSync(join(tmp, "out-")));
+    mkdirSync(join(root, "src/link"));
+    symlinkSync(out, join(root, "src/link/.contracts"));
+    for (const file of ["src/money.ts", "../.contracts/a.md", "/tmp/.contracts/a.md", ".contracts/concepts/left-to-pay.md", "src/link/.contracts/a.md", 3]) expect([file, (await post(root, "/restore", { file, text: "x", now: null })).status]).toEqual([file, 400]);
+    for (const texts of [[], { "src/money.ts": "x" }, { "a/.contracts/b.md": 1 }]) expect((await post(root, "/check", { texts })).status).toBe(400);
+  });
+
+  test("what an AI reads: the folder's lines and the rules from above, nothing of its neighbours", async () => {
+    const { folders } = await contractsInfo(shop());
+    const { text, lines } = contractText(folders, "src/payments");
+    expect(text).toContain("Scenario PAY-11 The customer clicks Pay twice\n  Given order");
+    expect(text).toContain("- PAY-R1 the rest of the app uses only the payment service\n  Other folders import only payment-service.ts");
+    expect(text).toContain("APP-R1");
+    expect(text).not.toContain("ORD-1 ");
+    expect(text).not.toContain("known:");
+    expect(lines).toBe(text.match(/^(?:- [A-Z]+-|Scenario )/gm)!.length);
+    expect(contractFolderOf(folders, "src/payments/deep/x.ts")?.dir).toBe("src/payments");
+    expect(contractFolderOf(folders, "src/money.ts")?.dir).toBe("");
   });
 });

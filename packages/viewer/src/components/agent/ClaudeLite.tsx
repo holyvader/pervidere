@@ -16,6 +16,7 @@ import { useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { Composer, PermissionCard } from "./AgentPanel.tsx";
 import { FilePreviewHost } from "./Attachments.tsx";
+import { ContractsCard } from "./ContractsCard.tsx";
 import { CheckpointCard } from "./CheckpointCard.tsx";
 import { queuedMenu } from "./conversationMenu.tsx";
 import { liteBubbleMenu, liteMenu } from "./liteMenu.tsx";
@@ -51,6 +52,7 @@ function Lite() {
   const lanes = useAgent((s) => s.lanes);
   const running = useAgent((s) => s.running);
   const queue = useAgent((s) => s.queue);
+  const checking = useAgent((s) => s.checking);
   const conv = useAgent((s) => s.conversationId);
   const status = useAgent((s) => s.status);
   const engine = useEngine() ?? "claude";
@@ -87,7 +89,7 @@ function Lite() {
           <Chip role="status" onContextMenu={menu}>
             <Spinner size="xs" />
             <Text as="span" truncate>
-              {step ? stepText(step, true) : "Working…"}
+              {checking ?? (step ? stepText(step, true) : "Working…")}
             </Text>
           </Chip>
         )}
@@ -200,6 +202,7 @@ function Said({ it, index, items, last }: { it: AgentItem; index: number; items:
     return end?.type === "files" ? end.paths : [];
   }, [items, index, last]);
   const pending = useGitStatus((s) => !!s.status?.files.some((g) => paths.includes(g.path)));
+  if (it.kind === "contracts") return <ContractsCard item={it} plain />;
   if (!short) {
     const text = it.kind === "end" ? (it.stopped ? "Stopped" : it.ok ? "Done" : `Didn't finish: ${it.text ?? "unknown error"}`) : "text" in it ? it.text : "";
     return (

@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
-import { CONTRACTS_DIR, type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsInfo, type ImportCheck, inDir, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { CONTRACTS_DIR, type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsCheck, type ContractsInfo, type ContractTexts, type ImportCheck, inDir, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
 import { isTestFile } from "@pervidere/schema/tests";
 import { parseSync } from "oxc-parser";
 import type { Answer } from "./agentLibrary.ts";
@@ -18,9 +19,14 @@ import { relPathOk, testsInfo } from "./tests.ts";
  *   GET  /api/contracts?path=              → ContractsInfo
  *   POST /api/contracts/known {path, file, id} → ContractsInfo: the rule's violations written down as known
  *   POST /api/contracts/create {path, dir} → { file }: a starter contract for a folder (an existing one is left as it is)
+ *   POST /api/contracts/check {path, texts?} → ContractsCheck: with `texts`, the project checked against those contract
+ *     texts instead of the ones on disk (an AI's turn can't pass by editing the contract)
+ *   POST /api/contracts/restore {path, file, text, now} → {}: a contract file put back (`null`: it wasn't there), unless
+ *     it no longer reads `now`
  */
 
-export const CONTRACTS_BODY_MAX = 16 * 1024;
+/** The most a request's body may be: a check and a restore carry contract texts. */
+export const contractsBodyMax = (sub: string) => (sub === "/check" || sub === "/restore" ? 2 * 1024 * 1024 : 16 * 1024);
 const MAX_FILE = 2_000_000;
 
 export interface ContractsContext {
@@ -241,14 +247,29 @@ function declaredPackages(root: string, files: readonly string[]): Set<string> {
 }
 
 /** Everything the project's contracts say, checked against the files on disk. */
-export async function contractsInfo(root: string, env?: Record<string, string | undefined>): Promise<ContractsInfo> {
-  const files = await projectFiles(root);
+export const contractsInfo = async (root: string, env?: Record<string, string | undefined>): Promise<ContractsInfo> => (await contractsCheck(root, env)).info;
+
+/** A contract itself (not a concept or a skill beside it). */
+const isContract = (file: string) => {
+  const place = placeOf(file);
+  return !!place && file.endsWith(".md") && !place.rest.includes("/");
+};
+
+/** The same, with what a turn's check compares; `held`: these contracts instead of the ones on disk. */
+export async function contractsCheck(root: string, env?: Record<string, string | undefined>, held?: ContractTexts): Promise<ContractsCheck> {
+  const onDisk = await projectFiles(root);
+  const texts: ContractTexts = {};
+  for (const f of onDisk) {
+    const t = isContract(f) ? read(root, f) : undefined;
+    if (t !== undefined) texts[f] = t;
+  }
+  const files = held ? [...onDisk.filter((f) => !isContract(f)), ...Object.keys(held)] : onDisk;
   const problems: ContractProblem[] = [];
   const folders = new Map<string, ContractFolder & { raw: { file: string; title: string; intro?: string; lines: ContractLine[] }[] }>();
   for (const file of files) {
     const place = placeOf(file);
     if (!place || !file.endsWith(".md")) continue;
-    const text = read(root, file);
+    const text = isContract(file) ? (held ?? texts)[file] : read(root, file);
     if (text === undefined) continue;
     let folder = folders.get(place.dir);
     if (!folder) folders.set(place.dir, (folder = { dir: place.dir, files: [], raw: [], concepts: [], skills: [], exempt: [] }));
@@ -268,7 +289,7 @@ export async function contractsInfo(root: string, env?: Record<string, string | 
     }
   }
   const info: ContractsInfo = { root, folders: [], problems, changedAt: {}, scanned: 0 };
-  if (!folders.size) return info;
+  if (!folders.size) return { info, texts, stamp: "", testsAt: {} };
 
   const sorted = [...folders.values()].sort((a, b) => a.dir.localeCompare(b.dir));
   const all = sorted.flatMap((f) => f.raw.flatMap((c) => c.lines.map((l) => ({ folder: f, file: c.file, line: l }))));
@@ -328,6 +349,7 @@ export async function contractsInfo(root: string, env?: Record<string, string | 
   info.scanned = scanned;
 
   // the newest change behind each linked test: itself, or any project file it reaches
+  const testsAt: Record<string, number> = {};
   const next = new Map<string, string[]>();
   for (const e of edges) if (e.to !== undefined) next.set(e.from, [...(next.get(e.from) ?? []), e.to]);
   for (const file of new Set(info.folders.flatMap((f) => f.files.flatMap((c) => c.lines.flatMap((l) => l.tests.map((t) => t.file)))))) {
@@ -338,9 +360,11 @@ export async function contractsInfo(root: string, env?: Record<string, string | 
       for (const to of next.get(f) ?? []) reached.add(to);
     }
     info.changedAt[file] = newest;
+    testsAt[file] = mtimes.get(file) ?? 0;
   }
   problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-  return info;
+  const stamp = createHash("sha1").update([...mtimes].sort(([a], [b]) => (a < b ? -1 : 1)).map(([f, t]) => `${f}\0${t}`).join("\n")).digest("hex");
+  return { info, texts, stamp, testsAt };
 }
 
 // ── writing ─────────────────────────────────────────────────────────────────────────────────────
@@ -425,12 +449,36 @@ function create(root: string, dir: unknown): Answer {
   return { status: 200, body: { file } };
 }
 
+/** A contract file inside the project (it may be gone: then the nearest folder that is there decides). */
+function contractPath(root: string, file: unknown): file is string {
+  if (typeof file !== "string" || !isContract(file) || /^[/\\]|^[a-zA-Z]:|\0/.test(file) || file.split(/[\\/]/).includes("..")) return false;
+  let at = file;
+  while (at !== "." && !existsSync(join(root, at))) at = dirname(at);
+  return at === "." || relPathOk(root, at);
+}
+const areTexts = (root: string, v: unknown): v is ContractTexts => !!v && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([f, t]) => typeof t === "string" && contractPath(root, f));
+
+/** Puts a contract file back as it was before an AI's turn, when nobody changed it since. */
+function restore(root: string, file: unknown, text: unknown, now: unknown): Answer {
+  if (!contractPath(root, file)) return fail(400, "Not a contract of this project");
+  if ((typeof text !== "string" && text !== null) || (typeof now !== "string" && now !== null)) return fail(400, "text and now are required");
+  if ((read(root, file) ?? null) !== now) return fail(409, `${file} changed since then, so it was left as it is`);
+  const abs = join(root, file);
+  if (text === null) {
+    if (existsSync(abs)) unlinkSync(abs);
+  } else {
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, text);
+  }
+  return { status: 200, body: {} };
+}
+
 // ── the API ─────────────────────────────────────────────────────────────────────────────────────
 
 /** 404 · 405 · 415, before a body is read (both servers call it first, as for /api/tests). */
 export function contractsGate(sub: string, method: string | undefined, contentType: string): Answer | undefined {
   if (sub === "" || sub === "/") return method !== "GET" ? fail(405, "GET only") : undefined;
-  if (sub !== "/known" && sub !== "/create") return fail(404, "not found");
+  if (!["/known", "/create", "/check", "/restore"].includes(sub)) return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
   if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
   return undefined;
@@ -446,5 +494,10 @@ export async function contractsRequest(sub: string, method: string | undefined, 
   if (!ctx.knownRoot(root)) return fail(403, "Not a project open in the app");
   if (sub === "/known") return recordKnown(root, b.file, b.id, ctx.env);
   if (sub === "/create") return create(root, b.dir);
+  if (sub === "/restore") return restore(root, b.file, b.text, b.now);
+  if (sub === "/check") {
+    if (b.texts !== undefined && !areTexts(root, b.texts)) return fail(400, "texts: contract files of this project with their text");
+    return { status: 200, body: await contractsCheck(root, ctx.env, b.texts) };
+  }
   return { status: 200, body: await contractsInfo(root, ctx.env) };
 }

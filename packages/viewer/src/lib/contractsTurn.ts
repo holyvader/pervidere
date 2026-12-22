@@ -1,0 +1,237 @@
+import { type CheckedLine, checkText, type ContractFolder, contractFolderOf, contractText, type ContractsCheck, type ContractTexts, type LinkedTest, type Proof, proofOf, type ProofResults, resultsByFile } from "@pervidere/schema/contracts";
+import type { TestsState } from "@pervidere/schema/tests";
+
+/*
+ * Contracts around an AI's turn, the pure parts (no store, no DOM; test/contractsTurn.test.ts): which
+ * contracts go with a message, what a turn broke compared with before it, and what is sent back. The
+ * same for every assistant: it is only text and the code on disk. lib/contractsGuard.ts runs it.
+ */
+
+/** Times a turn's failures are sent back before it stops and shows what is left. */
+export const MAX_ROUNDS = 3;
+
+/** A contract line the turn broke, and how. */
+export interface TurnFinding {
+  id: string;
+  text: string;
+  /** The contract file and the line in it. */
+  file: string;
+  line: number;
+  steps?: string[];
+  why: string[];
+}
+/** A contract file the turn changed. The check goes on with `before` until it's accepted. */
+export interface ContractEdit {
+  file: string;
+  /** null: it wasn't there. */
+  before: string | null;
+  /** null: deleted. */
+  after: string | null;
+  state: "waiting" | "accepted" | "undone";
+}
+/** A check after a turn, as the conversation keeps it. */
+export interface ContractsItem {
+  kind: "contracts";
+  id: string;
+  /** Which check of the message's this is, from 1. */
+  round: number;
+  broken: TurnFinding[];
+  /** The failures went back to the AI. */
+  sent?: true;
+  /** IDs that were broken before the turn too. */
+  earlier: string[];
+  /** Rules whose imports were checked, tests that passed. */
+  rules: number;
+  tests: number;
+  /** Linked tests with no result, and why. */
+  unrun?: { tests: number; why: string };
+  /** IDs nothing proves, in the folders worked in. */
+  open: string[];
+  /** Test files the turn changed that prove something: worth a look. */
+  testFiles?: { file: string; ids: string[] }[];
+  edits?: ContractEdit[];
+}
+
+/** What went with a message: shown under it. */
+export interface SentContracts {
+  folders: string[];
+  lines: number;
+  tokens: number;
+}
+
+const linesOf = (folders: readonly ContractFolder[]) => folders.flatMap((f) => f.files.flatMap((file) => file.lines.map((line) => ({ folder: f.dir, file: file.file, line }))));
+const ID = /\b[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-[A-Z]?\d+\b/g;
+/** Contract IDs a message names. */
+export const idsIn = (text: string): Set<string> => new Set(text.match(ID) ?? []);
+
+/** The folders whose contracts matter for a message: where the paths given lie, and what its words name (a path, a folder, an ID). */
+export function foldersFor(folders: readonly ContractFolder[], text: string, paths: readonly string[]): string[] {
+  const out = new Set<string>();
+  const named = text.match(/[\w@.()[\]-]+(?:\/[\w@.()[\]-]+)+/g) ?? [];
+  for (const p of [...paths, ...named]) {
+    const f = contractFolderOf(folders, p.replace(/^\.\//, "").replace(/\/$/, ""));
+    if (f?.dir) out.add(f.dir);
+  }
+  const words = new Set(text.toLowerCase().match(/[\w-]+/g) ?? []);
+  for (const f of folders) {
+    const name = f.dir.split("/").at(-1)!.toLowerCase();
+    if (name.length > 3 && words.has(name)) out.add(f.dir);
+  }
+  const ids = idsIn(text);
+  if (ids.size) for (const l of linesOf(folders)) if (l.folder && ids.has(l.line.id)) out.add(l.folder);
+  // nothing in particular: the project's own
+  if (!out.size && folders.some((f) => !f.dir)) out.add("");
+  return [...out].sort();
+}
+
+/** What is put after a message: the folders' contracts the session doesn't have yet (`has`: by folder, what it was sent). */
+export function briefing(folders: readonly ContractFolder[], dirs: readonly string[], has: ReadonlyMap<string, string>): { text: string; sent: SentContracts; now: Map<string, string> } | undefined {
+  const now = new Map(has);
+  const parts: string[] = [];
+  const sent: SentContracts = { folders: [], lines: 0, tokens: 0 };
+  for (const dir of dirs) {
+    const c = contractText(folders, dir);
+    if (!c.lines || has.get(dir) === c.text) continue;
+    now.set(dir, c.text);
+    parts.push(c.text);
+    sent.folders.push(dir);
+    sent.lines += c.lines;
+  }
+  const others = folders.map((f) => f.dir).filter((d) => d && !now.has(d));
+  const hint = others.length ? `Other folders have a contract of their own: ${others.join(", ")}. Before you change code in one, read the files in its .contracts folder.` : "";
+  if (!parts.length && (!hint || has.has("\0hint"))) return undefined;
+  if (hint) now.set("\0hint", hint);
+  const text = [
+    "<project-contracts>",
+    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. Don't edit a contract, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
+    ...parts,
+    ...(hint ? [hint] : []),
+    "</project-contracts>",
+  ].join("\n\n");
+  sent.tokens = Math.ceil(text.length / 4);
+  return { text, sent, now };
+}
+
+/** The server's stored results, as proofs are worked out from. */
+export function resultsOf(s: Pick<TestsState, "results" | "fileResults">): ProofResults {
+  return { results: Object.fromEntries(s.results.map((r) => [r.id, r])), fileResults: Object.fromEntries(s.fileResults.map((f) => [f.file, f])) };
+}
+
+const live = (tests: readonly LinkedTest[]) => tests.filter((t) => t.mode !== "skip" && t.mode !== "todo");
+
+/** A test's message without its empty lines and the diff's position and legend lines. */
+const compact = (message: string) => message.split("\n").filter((l) => l.trim() && !/^(@@ .* @@|[-+] (Expected|Received)\s+[-+] \d+)$/.test(l.trim())).join("\n").slice(0, 1500);
+
+/** Lines whose proof a turn may have changed: a file one of their tests reaches changed, or the message names them. */
+export function affectedLines(before: ContractsCheck, now: ContractsCheck, wanted: ReadonlySet<string>): { folder: string; file: string; line: CheckedLine }[] {
+  return linesOf(now.info.folders).filter(({ line }) => wanted.has(line.id) || line.tests.some((t) => now.info.changedAt[t.file] !== before.info.changedAt[t.file]));
+}
+
+/** Their tests that have no result for the code as it is now. */
+export function testsToRun(lines: readonly { line: CheckedLine }[], now: ContractsCheck, results: ProofResults): LinkedTest[] {
+  const byFile = resultsByFile(results);
+  const out = new Map<string, LinkedTest>();
+  for (const { line } of lines) for (const t of proofOf(line, now.info, results, byFile).tests) if (t.state === "notrun" || t.state === "outdated" || (t.state === "failed" && t.old)) out.set(t.test.id, t.test);
+  return [...out.values()];
+}
+
+const brokenTests = (p: Proof) => p.tests.filter((t) => t.state === "failed" && !t.old);
+
+/** What the turn broke, what was broken already, and what is left without proof. */
+export function compareChecks(before: ContractsCheck, was: ProofResults, now: ContractsCheck, is: ProofResults, wanted: ReadonlySet<string>, dirs: readonly string[]): Pick<ContractsItem, "broken" | "earlier" | "rules" | "tests" | "open" | "testFiles"> & { missing: number } {
+  const old = new Map(linesOf(before.info.folders).map((l) => [`${l.file}#${l.line.id}`, l.line]));
+  const wasBy = resultsByFile(was);
+  const isBy = resultsByFile(is);
+  const affected = new Set(affectedLines(before, now, wanted).map((l) => l.line));
+  const broken: TurnFinding[] = [];
+  const earlier: string[] = [];
+  const open: string[] = [];
+  const passed = new Set<string>();
+  const missing = new Set<string>();
+  const changed = new Map<string, Set<string>>();
+  const places = new Set(dirs);
+  let rules = 0;
+  for (const { folder, line } of linesOf(now.info.folders)) if (affected.has(line)) places.add(folder);
+  for (const { folder, file, line } of linesOf(now.info.folders)) {
+    const prev = old.get(`${file}#${line.id}`);
+    const proof = proofOf(line, now.info, is, isBy);
+    const why: string[] = [];
+    let known = false;
+    if (line.imports && !line.unchecked) rules++;
+    const had = new Set((prev?.imports?.violations ?? []).filter((v) => !v.known).map((v) => `${v.from}\0${v.to}`));
+    for (const v of proof.violations) {
+      if (v.known) continue;
+      if (had.has(`${v.from}\0${v.to}`) && !wanted.has(line.id)) known = true;
+      else why.push(`${v.from}:${v.line} imports ${v.to}`);
+    }
+    // the check itself stopped working: the file it names was renamed or removed
+    if (line.unchecked && prev && !prev.unchecked) why.push(`Its import check can't run any more: ${line.unchecked}`);
+    if (prev && live(prev.tests).length && !live(line.tests).length) why.push(line.tests.length ? "Its test is skipped now" : `Its test is gone: no test's name starts with ${line.id} any more`);
+    if (affected.has(line)) {
+      const failedBefore = new Set(prev ? brokenTests(proofOf(prev, before.info, was, wasBy)).map((t) => t.test.id) : []);
+      for (const t of proof.tests) {
+        if (t.state === "passed") passed.add(t.test.id);
+        else if (t.state === "notrun" || t.state === "outdated" || (t.state === "failed" && t.old)) missing.add(t.test.id);
+        else if (t.state === "failed") {
+          if (failedBefore.has(t.test.id) && !wanted.has(line.id)) known = true;
+          else why.push(`Test ${t.test.file}${t.failedLine ? `:${t.failedLine}` : ""} fails${t.message ? `: ${compact(t.message)}` : ""}`);
+        }
+      }
+    }
+    for (const t of line.tests) if (before.testsAt[t.file] !== undefined && now.testsAt[t.file] !== before.testsAt[t.file]) changed.set(t.file, (changed.get(t.file) ?? new Set()).add(line.id));
+    if (why.length) broken.push({ id: line.id, text: line.text, file, line: line.line, ...(line.steps?.length ? { steps: line.steps } : {}), why });
+    else if (known) earlier.push(line.id);
+    else if (proof.state === "noproof" && places.has(folder)) open.push(line.id);
+  }
+  return { broken, earlier, rules, tests: passed.size, open, missing: missing.size, ...(changed.size ? { testFiles: [...changed].map(([file, ids]) => ({ file, ids: [...ids] })) } : {}) };
+}
+
+/** The contracts a check holds the code against: the ones on disk, minus what an AI changed and nobody accepted. */
+export function heldTexts(texts: ContractTexts, waiting: readonly ContractEdit[]): ContractTexts {
+  const out = { ...texts };
+  for (const e of waiting) {
+    if (e.before === null) delete out[e.file];
+    else out[e.file] = e.before;
+  }
+  return out;
+}
+
+/** Contract files that no longer read as held. */
+export function editsSince(held: ContractTexts, disk: ContractTexts): ContractEdit[] {
+  return [...new Set([...Object.keys(held), ...Object.keys(disk)])]
+    .filter((f) => held[f] !== disk[f])
+    .sort()
+    .map((file) => ({ file, before: held[file] ?? null, after: disk[file] ?? null, state: "waiting" }));
+}
+
+/** What goes back to the AI: the business meaning first, then what failed. */
+export function sendBackText(broken: readonly TurnFinding[], checks: (id: string) => string[] = () => []): string {
+  return [
+    "Your last change broke this project's contracts. Fix the code so these lines hold. Don't edit a contract, and don't rename, skip or weaken a test to pass. If a line is wrong or can't be met, say so and stop.",
+    ...broken.map((b) => [`${b.id} ${b.text}`, ...(b.steps ?? []).map((s) => `  ${s}`), ...checks(b.id).map((c) => `  ${c}`), ...b.why.map((w) => `  → ${w}`), `  (contract: ${b.file}:${b.line})`].join("\n")),
+  ].join("\n\n");
+}
+/** A line's import checks in words, by its ID. */
+export const checksOf = (now: ContractsCheck) => (id: string) => linesOf(now.info.folders).find((l) => l.line.id === id)?.line.checks?.map(checkText) ?? [];
+
+const some = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+const list = (ids: readonly string[]) => (ids.length > 3 ? `${ids.slice(0, 3).join(", ")} and ${ids.length - 3} more` : ids.length > 1 ? `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}` : (ids[0] ?? ""));
+/** A check's one line. */
+export function checkTitle(it: ContractsItem): string {
+  if (it.broken.length) return `${list(it.broken.map((b) => b.id))} broke`;
+  if (it.unrun) return it.rules ? "The import rules hold" : "Contracts not checked";
+  return it.round > 1 ? "Nothing is broken any more" : "Nothing is broken";
+}
+/** What it looked at, and what it leaves for the person. */
+export function checkNotes(it: ContractsItem, ai: string): string[] {
+  const did = [it.rules ? `${some(it.rules, "import rule")} checked` : "", it.tests ? `${some(it.tests, "test")} passed` : ""].filter(Boolean).join(", ");
+  return [
+    it.sent ? `Sent back to ${ai}, round ${it.round} of ${MAX_ROUNDS}` : it.broken.length ? (it.round > MAX_ROUNDS ? `Still broken after ${MAX_ROUNDS} rounds, so it's yours to look at` : it.round > 1 ? `${ai} changed nothing more, so it's yours to look at` : "") : "",
+    did,
+    it.unrun ? `${some(it.unrun.tests, "test")} not run: ${it.unrun.why}` : "",
+    it.earlier.length ? `${list(it.earlier)} ${it.earlier.length === 1 ? "was" : "were"} broken before this` : "",
+    it.open.length ? `No test proves ${list(it.open)} yet` : "",
+  ].filter(Boolean);
+}
+/** The whole check as text (Copy, Ask). */
+export const checkAsText = (it: ContractsItem, ai: string) => [checkTitle(it), ...it.broken.flatMap((b) => [`${b.id} ${b.text}`, ...b.why.map((w) => `  ${w}`)]), ...checkNotes(it, ai), ...(it.edits ?? []).map((e) => `${e.file} changed (${e.state})`)].join("\n");

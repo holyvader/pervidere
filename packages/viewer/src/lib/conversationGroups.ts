@@ -213,6 +213,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /** One step in words: "Edited Button.tsx", "Ran bun test". */
 export function stepText(it: AgentItem, running = false): string {
+  if (it.kind === "permission" && it.local) return `${it.summary}: ${it.state === "allowed" ? "allowed" : "skipped"}`;
   if (it.kind === "permission") return `${it.tool}: ${it.state === "allowed" ? "allowed" : "denied"}`;
   if (it.kind !== "tool") return "";
   const words = TOOL_WORDS[it.name];

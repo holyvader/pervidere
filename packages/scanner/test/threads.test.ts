@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentRunning, agentStatus, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "../src/agent.ts";
 import { historyFile } from "../src/agentHistory.ts";
-import { createThread, finishThread, historyTarget, isIndexedRoot, isThreadBranch, readRecords, withRecords, resolveThread, sweepThreads, threadsRequest, threadsRootFor, type ThreadsCtx, updateTip } from "../src/threads.ts";
+import { createThread, finishThread, historyTarget, isIndexedRoot, isProjectOrThread, isThreadBranch, readRecords, withRecords, resolveThread, sweepThreads, threadsRequest, threadsRootFor, type ThreadsCtx, updateTip } from "../src/threads.ts";
 
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env }).trim();
@@ -105,6 +105,16 @@ describe("threads: worktrees (F2.1)", () => {
     await run;
   });
 
+  test("a thread's own folder counts as its project's; a folder in it, or one of a project that isn't open, doesn't", async () => {
+    const r = repo("own");
+    const t = await createThread(ctx, r, "Mine", true);
+    const open = [{ rootDir: r }];
+    expect(isProjectOrThread(open, ctx, r)).toBe(true);
+    expect(isProjectOrThread(open, ctx, t.dir!)).toBe(true);
+    expect(isProjectOrThread(open, ctx, join(t.dir!, "src"))).toBe(false);
+    expect(isProjectOrThread([], ctx, t.dir!)).toBe(false);
+    expect(isProjectOrThread(open, ctx, tmp)).toBe(false);
+  });
   test("F2.1.d another project's path, or an unknown id: refused, nothing runs", async () => {
     const r = repo("d");
     const other = repo("d2");

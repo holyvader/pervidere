@@ -292,6 +292,20 @@ export interface ContractsInfo {
   scanned: number;
 }
 
+/** Contract files by path, with their text. */
+export type ContractTexts = Record<string, string>;
+
+/** What a check of an AI's turn compares with the one before it. */
+export interface ContractsCheck {
+  info: ContractsInfo;
+  /** The contracts as they are on disk now. */
+  texts: ContractTexts;
+  /** Changes when any source file does. */
+  stamp: string;
+  /** When each linked test file itself last changed (ms). */
+  testsAt: Record<string, number>;
+}
+
 // ── a line's state ──────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -422,6 +436,50 @@ export function inheritedLines(folders: readonly ContractFolder[], dir: string):
         }),
     ),
   );
+}
+
+// ── for an AI ───────────────────────────────────────────────────────────────────────────────────
+
+/** An import check in words. */
+export function checkText(c: ImportCheck): string {
+  if (c.kind === "never") return `Never imports ${c.targets.join(", ")}`;
+  if (c.kind === "outside") return `Other folders import only ${c.files.join(", ")}`;
+  return `Only ${c.files.join(", ")} imports ${c.targets.join(", ")}`;
+}
+
+/** The folder whose contract a path is under: the nearest one above it (undefined: none, not even the project's). */
+export function contractFolderOf(folders: readonly ContractFolder[], path: string): ContractFolder | undefined {
+  return folders.filter((f) => inDir(f.dir, path)).sort((a, b) => b.dir.length - a.dir.length)[0];
+}
+
+const TITLE: Record<Exclude<SectionKind, "exempt" | "scenario">, string> = { requires: "Requires (must be true first)", ensures: "Ensures (is true afterwards)", always: "Always (is true at every moment)", assumes: "Assumes (taken on trust)", rules: "Rules (how the code is built)" };
+const lineText = (l: ContractLine) => [`- ${l.id} ${l.text}`, ...(l.checks ?? []).map((c) => `  ${checkText(c)}`)].join("\n");
+
+/** A folder's contract as an AI reads it, any AI: its lines, the rules from above that hold here, where its concepts and skills are. */
+export function contractText(folders: readonly ContractFolder[], dir: string): { text: string; lines: number } {
+  const f = folders.find((x) => x.dir === dir);
+  if (!f) return { text: "", lines: 0 };
+  let lines = 0;
+  const out = [`# ${dir || "The whole project"}`];
+  for (const file of f.files) {
+    if (!file.lines.length) continue;
+    out.push(`## ${file.title} (${file.file})`, ...(file.intro ? [file.intro] : []));
+    for (const [kind, title] of Object.entries(TITLE)) {
+      const of = file.lines.filter((l) => l.section === kind);
+      if (of.length) out.push(`${title}:`, ...of.map(lineText));
+      lines += of.length;
+    }
+    for (const s of file.lines.filter((l) => l.section === "scenario")) {
+      out.push(`Scenario ${s.id} ${s.text}`, ...(s.steps ?? []).map((x) => `  ${x}`));
+      lines++;
+    }
+  }
+  const above = inheritedLines(folders, dir).filter((i) => !i.exempt);
+  if (above.length) out.push("## Rules from the folders above, they hold here too", ...above.map((i) => lineText(i.line)));
+  lines += above.length;
+  const notes = [...f.concepts.map((n) => `concept “${n.name}”: ${n.file}`), ...f.skills.map((n) => `skill “${n.name}”: ${n.file}`)];
+  if (notes.length) out.push("## Read these when they help", ...notes.map((n) => `- ${n}`));
+  return { text: out.join("\n"), lines };
 }
 
 /** The linked tests of a project, by ID. A suite's tests aren't listed again under the same ID. */

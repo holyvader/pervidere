@@ -11,6 +11,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.7.0
+- New: Tabs, buttons and messages take the shape of the Pervidere logo, in every theme
+  The selected tab has one corner cut at the logo's angle. Switches, dialogs, message bubbles and the Claude box match it.
+  The view you're in, Send and Claude's avatar are hexagons. The diagram's cards keep their shapes.
+- Better: The Pervidere themes use the new logo's greens
+  In dark, the toolbar, panels and code are easier to tell apart.
+  Settings, Appearance has three new colours for your own themes: the selected tab's two edges and the fill.
+
 ## 0.6.5
 - Better: Plan usage is a bold ring, with the cost and exact reset times in its dropdown
   The ring has no number and fills with the theme's accent. A limit that has reset since Claude's last turn says when.

@@ -80,7 +80,7 @@ function CommandCenter() {
       minW="150px"
       h="26px"
       px="2.5"
-      rounded="l2"
+      className="pv-cut"
       borderWidth="1px"
       borderColor="border.emphasized"
       bg="bg.subtle"

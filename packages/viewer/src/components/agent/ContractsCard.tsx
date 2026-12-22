@@ -99,10 +99,10 @@ function Edit({ e, readOnly }: { e: ContractEdit; readOnly?: boolean }) {
       </Text>
       {waiting && (
         <Flex gap="2" mt="2" wrap="wrap">
-          <Button size="xs" rounded="full" px="3.5" variant="subtle" onClick={() => acceptEdit(e.file)}>
+          <Button size="xs" px="3.5" variant="subtle" onClick={() => acceptEdit(e.file)}>
             Accept
           </Button>
-          <Button size="xs" rounded="full" px="3.5" variant="ghost" onClick={() => void undoEdit(e)}>
+          <Button size="xs" px="3.5" variant="ghost" onClick={() => void undoEdit(e)}>
             {e.before === null ? "Delete it" : "Put it back"}
           </Button>
         </Flex>
@@ -123,7 +123,7 @@ export function ContractsCard({ item, readOnly, plain }: { item: ContractsItem; 
       data-menu=""
       data-contracts={item.broken.length ? "broken" : item.unrun ? "open" : "held"}
       w="full"
-      rounded="16px"
+      className="pv-cut pv-cut--lg"
       {...(plain ? {} : { borderWidth: "1px", borderColor: "border", bg: "bg.panel", px: "3", py: "3" })}
       display="flex"
       flexDirection="column"

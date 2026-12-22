@@ -31,6 +31,8 @@ export {
   ACCENT_COLOR_KEYS,
   type AccentColorKey,
   accentTokens,
+  SHAPE_COLOR_KEYS,
+  shapeTokens,
   CODE_COLOR_KEYS,
   type CodeColorKey,
   codeColors,

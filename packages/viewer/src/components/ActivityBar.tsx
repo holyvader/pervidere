@@ -147,9 +147,7 @@ function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label:
     : {};
   return (
     <Box position="relative" w="full" display="flex" justifyContent="center" {...movable}>
-      {/* the active view's marker on the edge */}
-      <Box position="absolute" left="0" top="1" bottom="1" w="2px" borderRadius="full" bg={active ? "fg" : "transparent"} />
-      <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" color={active ? "fg" : "fg.subtle"} onClick={onClick} />
+      <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" className={active ? "pv-hexview" : undefined} color={active ? undefined : "fg.subtle"} onClick={onClick} />
       {/* a number, or `true`: a dot in the tone (a test run in progress with nothing failed yet, design §2.1) */}
       {badge !== undefined && (
         <Box

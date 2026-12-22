@@ -48,7 +48,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
         <Dialog.Backdrop />
         <Dialog.Positioner>
           <Dialog.Content
-            rounded="panel"
+            className="pv-cut pv-cut--xl"
             shadow="popover"
             h={height}
             overflow={flush ? "hidden" : undefined}

@@ -27,7 +27,7 @@ export function ClaudeRow({ first, index, children }: { first: boolean; index?: 
     <Flex gap="3" align="flex-start" mt={first ? "6" : "2.5"} _first={{ mt: 0 }} data-item={index} minW="0">
       <Box w="30px" flexShrink={0} css={{ "@container (max-width: 320px)": { display: "none" } }}>
         {first && (
-          <Flex role="img" aria-label={aiName()} w="30px" h="30px" rounded="full" align="center" justify="center" bg="accent.subtle" color="accent.fg">
+          <Flex role="img" aria-label={aiName()} className="pv-hex" w="28px" h="32px" mx="1px" align="center" justify="center" bg="accent.subtle" color="accent.fg">
             <IconAgent size={16} />
           </Flex>
         )}
@@ -42,7 +42,7 @@ export function ClaudeRow({ first, index, children }: { first: boolean; index?: 
 /** A bordered card in the conversation (a request, changed files). */
 function Card({ children, ...rest }: { children: ReactNode; role?: string; "aria-label"?: string }) {
   return (
-    <Box w="full" borderWidth="1px" borderColor="border" rounded="16px" bg="bg.panel" overflow="hidden" {...rest}>
+    <Box w="full" borderWidth="1px" borderColor="border" className="pv-cut pv-cut--lg" bg="bg.panel" overflow="hidden" {...rest}>
       {children}
     </Box>
   );
@@ -183,7 +183,7 @@ function FilesCard({ files, readOnly }: { files: TurnFile[]; readOnly?: boolean 
           </Text>
         </chakra.button>
         {review && (
-          <Button size="xs" variant="subtle" rounded="full" px="3.5" onClick={review}>
+          <Button size="xs" variant="subtle" px="3.5" onClick={review}>
             Review
           </Button>
         )}
@@ -252,7 +252,7 @@ export function RequestCard({ r }: { r: ChatRequest }) {
             </Text>
           )}
         </Box>
-        <Button size="xs" variant="subtle" rounded="full" px="3.5" data-menu="" aria-label={`Open ${requestMark(r)}`} onClick={open}>
+        <Button size="xs" variant="subtle" px="3.5" data-menu="" aria-label={`Open ${requestMark(r)}`} onClick={open}>
           Open
         </Button>
       </Flex>
@@ -317,7 +317,7 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
           _focusVisible={FOCUS}
           onContextMenu={(e) => openMenu(e, () => queuedMenu(q), "Queued message")}
         >
-          <Box px="4" py="2.5" borderWidth="1.5px" borderStyle="dashed" borderColor="accent.solid" whiteSpace="pre-wrap" maxH="200px" overflowY="auto" css={{ borderRadius: "20px 20px 6px 20px", overflowWrap: "anywhere" }}>
+          <Box className="pv-cut pv-cut--lg pv-cut--mirror" px="4" py="2.5" borderWidth="1.5px" borderStyle="dashed" borderColor="accent.solid" whiteSpace="pre-wrap" maxH="200px" overflowY="auto" css={{ overflowWrap: "anywhere" }}>
             {q.text}
             {!!q.files?.length && (
               <Flex align="center" gap="1" color="fg.subtle" fontSize={textPx(12)} title={q.files.map((f) => f.name).join(", ")}>

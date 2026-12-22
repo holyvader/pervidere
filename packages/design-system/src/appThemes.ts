@@ -42,6 +42,14 @@ export interface ThemeColors {
    * whatever the accent, since its element kinds use every other hue.
    */
   accent?: string;
+  /**
+   * The selected tab's band, optional: lit from above like the logo's P, so its top edge and the edge on
+   * the cut corner have a colour each. Unset, both are the accent.
+   */
+  edgeTop?: string;
+  edgeCut?: string;
+  /** What is filled in the interface: your messages to an assistant, the active view's hexagon. Unset: the accent. */
+  filled?: string;
   /** Names: variables (and, in tooltips, props and attributes). */
   name: string;
   /** Strings (and numbers unless `number` is set). */
@@ -226,8 +234,12 @@ export type ContractColorKey = (typeof CONTRACT_COLOR_KEYS)[number];
 export const ACCENT_COLOR_KEYS = ["accent"] as const satisfies readonly (keyof ThemeColors)[];
 export type AccentColorKey = (typeof ACCENT_COLOR_KEYS)[number];
 
-/** Every optional seed: the accent, the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...ACCENT_COLOR_KEYS, ...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS, ...HTTP_COLOR_KEYS, ...CONTRACT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+/** The optional seeds of the logo's shapes (Interface group): the selected tab's two edges, the fill. */
+export const SHAPE_COLOR_KEYS = ["edgeTop", "edgeCut", "filled"] as const satisfies readonly (keyof ThemeColors)[];
+export type ShapeColorKey = (typeof SHAPE_COLOR_KEYS)[number];
+
+/** Every optional seed: the accent, the shapes', the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
+export const OPTIONAL_COLOR_KEYS = [...ACCENT_COLOR_KEYS, ...SHAPE_COLOR_KEYS, ...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS, ...HTTP_COLOR_KEYS, ...CONTRACT_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
@@ -244,6 +256,9 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "border", label: "Borders", group: "Interface" },
   { key: "canvas", label: "Diagram background", group: "Interface" },
   { key: "accent", label: "Accent (buttons, selected rows)", group: "Interface" },
+  { key: "edgeTop", label: "Selected tab: top edge", group: "Interface" },
+  { key: "edgeCut", label: "Selected tab: cut edge", group: "Interface" },
+  { key: "filled", label: "Your messages, active view", group: "Interface" },
   { key: "code", label: "Code background", group: "Code" },
   { key: "keyword", label: "Keywords", group: "Code" },
   { key: "type", label: "Types & tags", group: "Code" },
@@ -682,10 +697,33 @@ export function contractTokens(theme: Pick<AppTheme, "mode" | "colors">): Record
   return out;
 }
 
+/** The shapes' colours when a theme doesn't set them: the accent. */
+export function shapeDefaults(theme: Pick<AppTheme, "mode" | "colors">): Record<ShapeColorKey, string> {
+  const accent = theme.colors.accent ?? SELECTION_BLUE[theme.mode];
+  return { edgeTop: accent, edgeCut: accent, filled: accent };
+}
+
+/**
+ * The shape tokens a theme sets (only for the seeds it has; theme.ts points the rest at the accent).
+ * The edges are taken as they are: the tab's fill and its bolder name mark it too.
+ */
+export function shapeTokens(theme: Pick<AppTheme, "colors">): Record<string, string> {
+  const { edgeTop, edgeCut, filled, background } = theme.colors;
+  const out: Record<string, string> = {};
+  if (edgeTop) out["edge.top"] = edgeTop;
+  if (edgeCut) out["edge.cut"] = edgeCut;
+  if (filled) {
+    const inks = ["#ffffff", isDark(background) ? background : "#0e1015"];
+    out["filled.solid"] = filled;
+    out["filled.contrast"] = inks.find((ink) => contrast(ink, filled) >= 4.5) ?? (contrast("#ffffff", filled) > contrast("#000000", filled) ? "#ffffff" : "#000000");
+  }
+  return out;
+}
+
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { accent: SELECTION_BLUE[theme.mode], ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme), ...contractDefaults(theme) };
+  return { accent: SELECTION_BLUE[theme.mode], ...shapeDefaults(theme), ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme), ...contractDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -741,7 +779,7 @@ export const BUILT_IN_THEMES: readonly AppTheme[] = [
     label: "Pervidere",
     mode: "dark",
     hint: "The logo's greens on deep green",
-    colors: { background: "#112523", sidebar: "#0c1c1a", text: "#e4efec", border: "#23403c", canvas: "#0d1e1c", code: "#0d1e1c", accent: "#3fdcac", keyword: "#3fdcac", type: oklch(0.83, 0.09, 220), name: "#e4efec", string: "#aaff97", punctuation: "#6f918b", comment: "#87a8a2" },
+    colors: { background: "#0f2a2d", sidebar: "#081b1e", text: "#e8f3f0", border: "#21464a", canvas: "#0b2225", code: "#0b2225", accent: "#00c9a7", edgeTop: "#86efac", edgeCut: "#00c9a7", filled: "#006b50", keyword: "#2bd9ba", type: "#8cc8f2", name: "#e8f3f0", string: "#a5efbf", punctuation: "#7c9c9a", comment: "#8aaba6" },
   },
   {
     id: "paper",
@@ -777,7 +815,7 @@ export const BUILT_IN_THEMES: readonly AppTheme[] = [
     label: "Pervidere light",
     mode: "light",
     hint: "The logo's greens on white",
-    colors: { background: "#ffffff", sidebar: "#e8f1ec", text: "#053936", border: "#d2e0d9", canvas: "#f2f6f2", code: "#fcfefc", accent: "#00836f", keyword: "#00836f", type: oklch(0.47, 0.1, 240), name: "#053936", string: oklch(0.48, 0.13, 138), punctuation: "#5c716c", comment: "#56756f" },
+    colors: { background: "#ffffff", sidebar: "#e9f3ef", text: "#092f2c", border: "#c9ddd6", canvas: "#f5faf8", code: "#ffffff", accent: "#006b50", edgeTop: "#00ad83", edgeCut: "#006b50", filled: "#006b50", keyword: "#00755a", type: "#1c5f9c", name: "#092f2c", string: "#3b6b1e", punctuation: "#587069", comment: "#54736c" },
   },
 ];
 
@@ -888,7 +926,7 @@ export function accentTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<s
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...accentTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme), ...contractTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...accentTokens(theme), ...shapeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme), ...contractTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */

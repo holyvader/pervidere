@@ -42,8 +42,6 @@
 /* the folded right sidebar's icon rail (as the activity bar on the left) */
 .pv-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; height: 100%; }
 .pv-rail__item { position: relative; width: 100%; display: flex; justify-content: center; }
-.pv-rail__item::before { content: ""; position: absolute; right: 0; top: 4px; bottom: 4px; width: 2px; border-radius: 999px; background: transparent; }
-.pv-rail__item[data-active]::before { background: var(--chakra-colors-fg); }
 .pv-rail__btn {
   all: unset;
   width: 28px;
@@ -57,7 +55,9 @@
   transition: color var(--pv-dur-hover) var(--pv-ease), background var(--pv-dur-hover) var(--pv-ease);
 }
 .pv-rail__btn:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
-.pv-rail__item[data-active] .pv-rail__btn { color: var(--chakra-colors-fg); }
+/* the view shown, in this rail and the activity bar: a filled hexagon, in the plain button's place (36px there, 28px here) */
+.pv-hexview, .pv-rail__item[data-active] .pv-rail__btn { box-sizing: border-box; width: 29px; min-width: 29px; height: 33px; margin: 1.5px 0; border-radius: 50% / 25%; corner-shape: bevel; background: var(--chakra-colors-filled-solid); color: var(--chakra-colors-filled-contrast); }
+.pv-rail__item[data-active] .pv-rail__btn { width: 26px; min-width: 26px; height: 30px; margin: -1px 0; }
 .pv-rail__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; }
 .pv-rail__dot { position: absolute; right: 7px; bottom: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); pointer-events: none; }
 .pv-rail__fill { flex: 1; width: 100%; }

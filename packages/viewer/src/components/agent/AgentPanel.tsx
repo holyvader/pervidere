@@ -453,7 +453,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
   switch (item.kind) {
     case "user":
       return (
-        <Box alignSelf="flex-end" maxW="82%" bg="accent.solid" color="accent.contrast" px="4" py="11px" whiteSpace="pre-wrap" title={item.at ? when(new Date(item.at).toISOString()) : undefined} css={{ borderRadius: "20px 20px 6px 20px", overflowWrap: "anywhere" }}>
+        <Box className="pv-cut pv-cut--lg pv-cut--mirror" alignSelf="flex-end" maxW="82%" bg="filled.solid" color="filled.contrast" px="4" py="11px" whiteSpace="pre-wrap" title={item.at ? when(new Date(item.at).toISOString()) : undefined} css={{ overflowWrap: "anywhere" }}>
           {item.agent && (
             <Text fontSize={textPx(12)} lineHeight={textPx(18)} opacity={0.8} title={`Sent to the ${item.agent} agent`}>
               To {item.agent}
@@ -576,7 +576,7 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
   // as it will run: invisible and reordering characters shown as markers
   const shown = reveal(item.input);
   return (
-    <Box w="full" borderWidth="1px" borderColor={waiting ? "border.emphasized" : "border.muted"} rounded="16px" p={waiting ? "4" : "3"} bg="bg.panel" data-permission={item.state}>
+    <Box w="full" borderWidth="1px" borderColor={waiting ? "border.emphasized" : "border.muted"} className="pv-cut pv-cut--lg" p={waiting ? "4" : "3"} bg="bg.panel" data-permission={item.state}>
       <Flex align="center" gap="2.5" mb={waiting ? "3" : "1.5"} color={waiting ? "fg" : "fg.muted"}>
         <Box display="inline-flex" flexShrink={0} color={waiting ? "diff.changed.fg" : undefined}>
           <IconPermission size={waiting ? 18 : 14} />
@@ -637,15 +637,15 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
       )}
       {waiting && (
         <Flex gap="2" mt="3" wrap="wrap">
-          <Button size="sm" rounded="full" px="5" colorPalette="accent" onClick={() => void answer(item.id, true)}>
+          <Button size="sm" px="5" colorPalette="accent" onClick={() => void answer(item.id, true)}>
             {item.local ? "Run them" : "Allow"}
           </Button>
           {item.local && (
-            <Button size="sm" rounded="full" px="5" variant="subtle" onClick={() => void answer(item.id, true, true)}>
+            <Button size="sm" px="5" variant="subtle" onClick={() => void answer(item.id, true, true)}>
               Always in this project
             </Button>
           )}
-          <Button size="sm" rounded="full" px="5" variant="subtle" onClick={() => void answer(item.id, false)}>
+          <Button size="sm" px="5" variant="subtle" onClick={() => void answer(item.id, false)}>
             {item.local ? "Not now" : "Deny"}
           </Button>
         </Flex>
@@ -742,7 +742,9 @@ function SelectionChips() {
   );
 }
 
-/** The message box's round buttons. */
+/** Send and Stop, the box's main button: a hexagon. */
+const MAIN = { size: "sm", className: "pv-hex", minW: "31px", w: "31px", h: "36px", mx: "2.5px" } as const;
+/** The message box's other buttons, round. */
 const ROUND = { size: "sm", rounded: "full", minW: "36px", w: "36px", h: "36px" } as const;
 
 /** What's written and not sent, while the box moves between the panel and lite mode. */
@@ -904,7 +906,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const message = (
     <Box position="relative">
       {slashOpen && <SlashSkills skills={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={(sk) => pickSkill(sk.name)} onHover={setSlashActive} />}
-      <Flex className={lite ? "pv-lite__pill" : undefined} align="flex-end" gap="1" {...(lite ? {} : { p: "6px", pl: "8px" })} borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" css={{ borderRadius: "26px" }} _focusWithin={{ borderColor: "accent.solid" }}
+      <Flex className={lite ? "pv-composer pv-cut pv-lite__pill" : "pv-composer pv-cut"} align="flex-end" gap="1" {...(lite ? {} : { p: "6px", pl: "8px" })} borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" _focusWithin={{ borderColor: "accent.solid" }}
         // a press on the icon or the box's edge is a press on the box
         onMouseDown={(e) => {
           if (e.button !== 0 || (e.target as HTMLElement).closest("button, textarea")) return;
@@ -989,9 +991,9 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
         />
         {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={submit} />}
         {busy ? (
-          <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} {...ROUND} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
+          <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} {...MAIN} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
         ) : lite?.small && !ready ? null : (
-          <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...ROUND} variant="solid" colorPalette="accent" disabled={!ready} onClick={submit} />
+          <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...MAIN} variant="solid" colorPalette="accent" disabled={!ready} onClick={submit} />
         )}
         {!lite?.small && lite?.tail}
       </Flex>

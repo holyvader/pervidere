@@ -1,7 +1,7 @@
 /* Settings → Appearance (theme tiles) and Editor colours (previews): ThemeSettings.tsx, EditorColours.tsx */
 .pv-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
 .pv-theme-tile { position: relative; display: flex; flex-direction: column; border-radius: 8px; }
-.pv-theme-tile__pick { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 8px; cursor: pointer; border: 1.5px solid transparent; }
+.pv-theme-tile__pick { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 3px 12px 3px 12px / 3px 7px 3px 7px; corner-shape: round bevel round bevel; cursor: pointer; border: 1.5px solid transparent; }
 .pv-theme-tile__pick:hover { background: var(--chakra-colors-bg-muted); }
 .pv-theme-tile__pick:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-theme-tile[data-chosen] .pv-theme-tile__pick { border-color: var(--chakra-colors-selection-solid); }
@@ -44,6 +44,11 @@
 .pv-theme-issue__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--chakra-colors-fg-muted); }
 .pv-theme-issue__row > span { display: inline-flex; align-items: center; gap: 4px; }
 /* the theme editor's Tests sample: real Tests rows and badges (tests.css) in a small frame */
+.pv-theme-interface { margin-top: 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); font-size: 12px; }
+.pv-theme-interface__tabs { display: flex; height: 32px; background: var(--chakra-colors-panel-header-bg, var(--chakra-colors-bg-subtle)); border-bottom: 1px solid var(--chakra-colors-border); }
+.pv-theme-interface__tabs .pv-ttab { cursor: default; }
+.pv-theme-interface__row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; }
+.pv-theme-interface__you { padding: 5px 12px; background: var(--chakra-colors-filled-solid); color: var(--chakra-colors-filled-contrast); }
 .pv-theme-changes { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
 .pv-theme-tests { margin-top: 10px; padding: 4px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
 .pv-theme-tests .pv-tests__row { padding-left: 10px; padding-right: 10px; }

@@ -1,0 +1,27 @@
+/*
+ * The logo's shapes (docs/brand: every slanted edge of the P runs at 30°). Plain unlayered CSS, so it
+ * wins over Chakra's recipes wherever a class is set. `corner-shape: bevel` keeps borders, outlines,
+ * shadows and clipping on the cut; an engine without it draws the same corners rounded.
+ *
+ * .pv-cut          two opposite corners cut, top right and bottom left (where the P opens);
+ *                  `--cut` is the cut's width (10px), its height follows from the angle.
+ * .pv-cut--mirror  the other two corners: what you say, beside what an assistant says.
+ * .pv-cut--sm / --md / --lg / --xl   controls 9 · inputs 10 · cards and bubbles 16 · dialogs 24.
+ * .pv-hex          a hexagon standing on its point. Its box must be about 0.87 as wide as it is high.
+ *                  Only for the one active or main thing: the active view, send, the avatar, state dots.
+ */
+.pv-cut {
+  --cut: 10px;
+  --cut-round: 3px;
+  --cut-h: calc(var(--cut) * 0.577);
+  border-radius: var(--cut-round) var(--cut) var(--cut-round) var(--cut) / var(--cut-round) var(--cut-h) var(--cut-round) var(--cut-h);
+  corner-shape: round bevel round bevel;
+}
+.pv-cut--mirror {
+  border-radius: var(--cut) var(--cut-round) var(--cut) var(--cut-round) / var(--cut-h) var(--cut-round) var(--cut-h) var(--cut-round);
+  corner-shape: bevel round bevel round;
+}
+.pv-cut--sm { --cut: 9px; }
+.pv-cut--lg { --cut: 16px; --cut-round: 4px; }
+.pv-cut--xl { --cut: 24px; --cut-round: 4px; }
+.pv-hex { border-radius: 50% / 25%; corner-shape: bevel; }

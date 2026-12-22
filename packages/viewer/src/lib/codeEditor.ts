@@ -16,7 +16,7 @@ import { textHash } from "./textHash.ts";
  * go to declaration and find usages. TypeScript's checker answers them on the working tree
  * (`/api/code/*`, scanner/src/codeNav.ts); a commit or a comparison's older side falls back to the
  * snapshot's relations (names the scanner resolved, "Used by"), marked as approximate.
- * Tabs (and the one shown) are kept per project (`rae.codeTabs:<rootDir>`); Back / Forward walk the
+ * Tabs (and the one shown) are kept per project (`pervidere.codeTabs:<rootDir>`); Back / Forward walk the
  * places jumped from and to (⌘[ / ⌘], the bar's arrows).
  */
 
@@ -205,7 +205,7 @@ const fetchCodeNav: typeof askCodeNav = async (...args) => {
   return askCodeNav(...args);
 };
 
-const tabsKey = (root: string) => `rae.codeTabs:${root}`;
+const tabsKey = (root: string) => `pervidere.codeTabs:${root}`;
 const HISTORY_MAX = 100;
 
 export const useCodeEditor = create<CodeEditorState>(() => ({ tabs: [], caret: {}, reveal: 0, past: [], future: [], closed: [], problems: {}, written: 0, dirty: {}, side: "left", pinned: [], diff: {}, preview: {}, recent: [] }));
@@ -244,7 +244,7 @@ function loadProject(root: string | undefined) {
   useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", caret: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: {}, conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
 }
 
-const recentKey = (root: string) => `rae.recentFiles:${root}`;
+const recentKey = (root: string) => `pervidere.recentFiles:${root}`;
 const RECENT_MAX = 50;
 // every file shown goes first in the recent ones (⌘E); a comparison's tabs aren't the project's
 useCodeEditor.subscribe((s, prev) => {

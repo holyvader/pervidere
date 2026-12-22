@@ -499,7 +499,7 @@ export function Canvas() {
   );
 }
 
-const MINIMAP_KEY = "rae.minimap";
+const MINIMAP_KEY = "pervidere.minimap";
 
 /** Whether the minimap shows (the status bar's switch), remembered across sessions; on by default. */
 function useMinimap() {

@@ -56,7 +56,7 @@ describe("menus of the new places", () => {
     expect(runMenuEntries({ busy: true })).toMatchObject([{ value: "run-coverage", disabled: true }]);
   });
   test("the server's gone", () => {
-    expect(labels(serverDownEntries("/tmp/rae.log"))).toEqual(["Try again", "|", "Copy the log's path"]);
+    expect(labels(serverDownEntries("/tmp/pervidere.log"))).toEqual(["Try again", "|", "Copy the log's path"]);
     expect(labels(serverDownEntries(""))).toEqual(["Try again"]);
   });
   test("two kinds of Copy in one menu are named apart", () => {

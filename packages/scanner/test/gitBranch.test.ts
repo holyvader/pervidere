@@ -41,7 +41,7 @@ describe("gitCreateBranch", () => {
     const dir = repo();
     g(dir, "branch", "taken");
     const s0 = state(dir);
-    for (const name of ["taken", "rae/x", "-x", "a..b", "HEAD", "refs/heads/x", "a".repeat(101), "a b", "a~b"]) {
+    for (const name of ["taken", "pervidere/x", "-x", "a..b", "HEAD", "refs/heads/x", "a".repeat(101), "a b", "a~b"]) {
       const r = await gitCreateBranch(ctx(), dir, name);
       expect([name, r.status]).toEqual([name, name === "taken" ? 409 : 400]);
     }
@@ -69,7 +69,7 @@ describe("gitCreateBranch", () => {
     const threadsRoot = join(tmp, `tr${n++}`);
     const folder = join(threadsRoot, "grp", "abcd1234");
     mkdirSync(join(folder, "tree"), { recursive: true });
-    writeFileSync(join(folder, ".rae-thread"), JSON.stringify({ dataDir: tmp, commonDir: "x", repo: dir, rootDir: dir, branch: "rae/x-abcd12", base: "x", id: "abcd1234" }));
+    writeFileSync(join(folder, ".pervidere-thread"), JSON.stringify({ dataDir: tmp, commonDir: "x", repo: dir, rootDir: dir, branch: "pervidere/x-abcd12", base: "x", id: "abcd1234" }));
     expect((await gitCreateBranch(ctx({ threadsRoot }), join(folder, "tree"), "ok-name")).body).toMatchObject({ code: "thread" });
   });
   test("F5.3 a post-checkout hook doesn't run", async () => {
@@ -92,21 +92,21 @@ describe("the ticket link (F5.7)", () => {
     const dir = repo();
     const r = await gitCreateBranch(ctx(), dir, "eng-101-fix", issue);
     expect(r.body).toMatchObject({ linked: true });
-    expect(JSON.parse(g(dir, "config", "--get", "branch.eng-101-fix.raeissue"))).toEqual(issue);
+    expect(JSON.parse(g(dir, "config", "--get", "branch.eng-101-fix.pervidereissue"))).toEqual(issue);
     expect(await readBranchIssues(dir)).toEqual({ "eng-101-fix": issue });
     g(dir, "branch", "-m", "eng-101-fix", "eng-101-renamed");
     expect(Object.keys(await readBranchIssues(dir))).toEqual(["eng-101-renamed"]);
     g(dir, "switch", "-q", "main");
     g(dir, "branch", "-D", "eng-101-renamed");
     expect(await readBranchIssues(dir)).toEqual({});
-    g(dir, "config", "branch.main.raeissue", "{not json");
-    g(dir, "config", "branch.x.raeissue", JSON.stringify({ ...issue, url: "http://linear.app/x" }));
+    g(dir, "config", "branch.main.pervidereissue", "{not json");
+    g(dir, "config", "branch.x.pervidereissue", JSON.stringify({ ...issue, url: "http://linear.app/x" }));
     expect(await readBranchIssues(dir)).toEqual({});
   });
   test("code review N4: branches named __proto__ / constructor are plain keys", async () => {
     const dir = repo();
     await gitCreateBranch(ctx(), dir, "constructor", issue);
-    g(dir, "config", "branch.__proto__.raeissue", JSON.stringify({ ...issue, row: "ENG-2", kicker: "ENG-2" }));
+    g(dir, "config", "branch.__proto__.pervidereissue", JSON.stringify({ ...issue, row: "ENG-2", kicker: "ENG-2" }));
     const out = await readBranchIssues(dir);
     expect(Object.getPrototypeOf(out)).toBe(null);
     expect(Object.keys(out).sort()).toEqual(["__proto__", "constructor"]);

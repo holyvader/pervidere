@@ -70,7 +70,7 @@ let last = { rows: [] };
 
 /** The saved site, as the app says now. Another site (Replace…, Forget) drops what the old one taught us: its people, me, issues. */
 async function readSite() {
-  const next = await rae.secrets.host(SECRET);
+  const next = await pervidere.secrets.host(SECRET);
   if (next !== site) {
     people = [];
     peopleKnown = false;
@@ -296,7 +296,7 @@ async function get(path) {
   if (!at) return { fail: { code: "no_secret" } };
   await slot();
   try {
-    const res = await rae.net.fetch(`https://${at}${path}`, { secret: SECRET });
+    const res = await pervidere.net.fetch(`https://${at}${path}`, { secret: SECRET });
     let body;
     try {
       body = JSON.parse(res.body);
@@ -343,7 +343,7 @@ function messageOf(r, where) {
 
 async function show(state) {
   last = state;
-  await rae.views.set(VIEW, state);
+  await pervidere.views.set(VIEW, state);
 }
 
 /**
@@ -391,7 +391,7 @@ async function refresh(full, again = false) {
   running = true;
   try {
     await readSite();
-    if (!site || !(await rae.secrets.has(SECRET))) return void (await show({ message: connect() }));
+    if (!site || !(await pervidere.secrets.has(SECRET))) return void (await show({ message: connect() }));
     const asked = JSON.stringify(values);
     const all = full || !me;
     await show({ ...last, busy: true });
@@ -818,26 +818,26 @@ function branchName(key, summary) {
 }
 
 const issueOf = (arg) => (arg && typeof arg.row === "string" && KEY_RE.test(arg.row) ? known.get(arg.row) : undefined);
-const pick = () => rae.ui.notify("Pick an issue in the Jira view first.");
+const pick = () => pervidere.ui.notify("Pick an issue in the Jira view first.");
 
-rae.commands.register("refresh", () => refresh(true, true));
+pervidere.commands.register("refresh", () => refresh(true, true));
 // the app sends secrets.onDidChange after every save or forget, from this dialog or Settings › Plugins: one refresh path
-rae.commands.register("connect", () => rae.secrets.request(SECRET));
-rae.secrets.onDidChange(() => refresh(true));
-rae.commands.register("branch", async (arg) => {
+pervidere.commands.register("connect", () => pervidere.secrets.request(SECRET));
+pervidere.secrets.onDidChange(() => refresh(true));
+pervidere.commands.register("branch", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
   let r;
   try {
-    r = await rae.git.createBranch(branchName(i.key, i.summary), { issue: { view: VIEW, row: i.key } });
+    r = await pervidere.git.createBranch(branchName(i.key, i.summary), { issue: { view: VIEW, row: i.key } });
   } catch (e) {
     // the app shows its own refusals; a name it refused is ours to explain
-    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't create the branch: ${e.message || e.code}`, 200));
+    if (e && e.code === "invalid") pervidere.ui.notify(cut(`Couldn't create the branch: ${e.message || e.code}`, 200));
     return;
   }
   if (r && r.created) await refresh(false);
 });
-rae.commands.register("thread", async (arg) => {
+pervidere.commands.register("thread", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
   // picked from the list without being opened: fetch the issue once for its description
@@ -849,9 +849,9 @@ rae.commands.register("thread", async (arg) => {
   }
   const prompt = `Work on ${i.key}: ${i.summary}\n${i.url}\n\n${plainMentions(i.description || "").slice(0, 3000)}`;
   try {
-    await rae.threads.start({ title: cut(`${i.key} ${i.summary}`, 120), prompt });
+    await pervidere.threads.start({ title: cut(`${i.key} ${i.summary}`, 120), prompt });
   } catch (e) {
-    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't start the thread: ${e.message || e.code}`, 200));
+    if (e && e.code === "invalid") pervidere.ui.notify(cut(`Couldn't start the thread: ${e.message || e.code}`, 200));
   }
 });
 
@@ -864,14 +864,14 @@ function picked(v) {
   return v;
 }
 
-rae.views.onFilter(VIEW, (v) => {
+pervidere.views.onFilter(VIEW, (v) => {
   values = clean(picked(v));
   void refresh(false);
 });
-rae.views.onOpen(VIEW, (row) => open(row));
+pervidere.views.onOpen(VIEW, (row) => open(row));
 
 (async () => {
-  const saved = await rae.views.filters(VIEW);
+  const saved = await pervidere.views.filters(VIEW);
   // the saved choices as they were: a saved status belongs to the saved project
   values = clean(isObj(saved) && typeof saved.status === "string" && saved.status.startsWith("ps:") ? picked(saved) : saved);
   await refresh(true);

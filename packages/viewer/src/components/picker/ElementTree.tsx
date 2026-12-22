@@ -100,7 +100,7 @@ function kindOfRow(n: TreeNode, nodes: Record<string, { kind: NodeKind }> | unde
 }
 
 const OPEN_MAX = 600;
-/** The folders left open in a project's tree (`rae.treeOpen:<root>|<section>`). */
+/** The folders left open in a project's tree (`pervidere.treeOpen:<root>|<section>`). */
 function savedOpen(key: string | undefined): Set<string> {
   const v = key ? readSetting<unknown>(key, []) : [];
   return new Set(Array.isArray(v) ? v.filter((k): k is string => typeof k === "string") : []);
@@ -164,7 +164,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   }, [snapshot, filter, changesOnly, fileChanges, section, languages, projectFiles, loadedDirs]);
   // the changes view starts with everything open (it's short); the full tree closed
   // (the Explorer's: kept per project, so a restart or another side view brings the tree back as it was)
-  const openKey = mode === "browse" && !changesOnly && snapshot ? `rae.treeOpen:${snapshot.rootDir}|${section ?? "all"}` : undefined;
+  const openKey = mode === "browse" && !changesOnly && snapshot ? `pervidere.treeOpen:${snapshot.rootDir}|${section ?? "all"}` : undefined;
   const [open, setOpen] = useState<Set<string>>(() => (changesOnly ? openKeys(roots) : savedOpen(openKey)));
   const [openOf, setOpenOf] = useState(openKey);
   if (openOf !== openKey) {

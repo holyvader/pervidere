@@ -21,7 +21,7 @@ beforeAll(() => {
   git(repo, "add", "-A");
   git(repo, "commit", "-qm", "init");
   tree = join(tmp, "tree");
-  git(repo, "worktree", "add", "-q", "-b", "rae/x-abc123", tree);
+  git(repo, "worktree", "add", "-q", "-b", "pervidere/x-abc123", tree);
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -36,10 +36,10 @@ async function texts(prompt: string, o: Options): Promise<string[]> {
 
 describe("F0 directives", () => {
   test("F0.a [[where]] in a linked worktree and in the main checkout", async () => {
-    expect(whereOf({ cwd: tree, projectConfigRoot: repo })).toEqual({ cwd: tree, worktree: true, branch: "rae/x-abc123", configRoot: repo });
+    expect(whereOf({ cwd: tree, projectConfigRoot: repo })).toEqual({ cwd: tree, worktree: true, branch: "pervidere/x-abc123", configRoot: repo });
     expect(whereOf({ cwd: repo })).toMatchObject({ worktree: false, branch: "main", configRoot: null });
     const t = await texts("[[where]]", { cwd: tree });
-    expect(t.some((x) => x.startsWith('fake-where {"cwd"') && x.includes('"worktree":true') && x.includes('"branch":"rae/x-abc123"'))).toBe(true);
+    expect(t.some((x) => x.startsWith('fake-where {"cwd"') && x.includes('"worktree":true') && x.includes('"branch":"pervidere/x-abc123"'))).toBe(true);
   });
   test("F0.b [[settings]] reports effort and the extra instructions", async () => {
     const o: Options = { effort: "high", model: "opus", permissionMode: "default", systemPrompt: { type: "preset", preset: "claude_code", append: `rules\n\n${INSTRUCTIONS_MARK}\nBe terse.` } };

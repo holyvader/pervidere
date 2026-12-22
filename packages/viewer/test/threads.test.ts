@@ -94,7 +94,7 @@ describe("AI settings (F3.1.a)", () => {
 
   test("stored per scope, and the old composer keys read as mine until saved", () => {
     localStorage.clear();
-    localStorage.setItem("rae.agentModel", JSON.stringify("opus"));
+    localStorage.setItem("pervidere.agentModel", JSON.stringify("opus"));
     expect(readAi("/p").model).toBe("opus");
     writeAi("user", undefined, { model: "sonnet" });
     writeAi("project", "/p", { effort: "max", instructions: "use tabs" });
@@ -102,7 +102,7 @@ describe("AI settings (F3.1.a)", () => {
     expect(readAi("/q")).toEqual({ isolated: true, model: "sonnet" });
     expect(threadHooks.settings("/p")).toEqual({ model: "sonnet", effort: "max", instructions: "use tabs" });
     writeAi("project", "/p", {});
-    expect(localStorage.getItem("rae.ai.project:/p")).toBeNull();
+    expect(localStorage.getItem("pervidere.ai.project:/p")).toBeNull();
   });
 });
 

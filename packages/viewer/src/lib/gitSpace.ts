@@ -12,7 +12,7 @@ import { restoreMainFocus } from "./sideViews.ts";
  */
 
 export type GitTab = "log" | "requests";
-const TAB_KEY = "rae.gitWorkspace.tab";
+const TAB_KEY = "pervidere.gitWorkspace.tab";
 
 export const useGitTab = create<{ tab: GitTab }>(() => ({ tab: readSetting<GitTab>(TAB_KEY, "log") === "requests" ? "requests" : "log" }));
 export function setGitTab(tab: GitTab) {

@@ -26,7 +26,7 @@ function hunksOf(lines: DiffLine[]): DiffLine[][] {
 }
 
 /** Whether the column shows every line (unchanged ones too) rather than the changed ones only: remembered. */
-const ALL_KEY = "rae.tipDiffAll";
+const ALL_KEY = "pervidere.tipDiffAll";
 
 /**
  * The tooltip of a changed element, one column: `head` (its name, caption, path) with the change,

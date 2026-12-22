@@ -121,10 +121,10 @@ useEditorPrefs.subscribe((p, prev) => {
 });
 
 /** A change mirrored from the other group's editor of the same file (not an edit of its own). */
-const FROM_TWIN = "rae.twin";
+const FROM_TWIN = "pervidere.twin";
 
 /** A change that is the disk's text read again (not an edit: nothing unsaved). */
-export const FROM_DISK = "rae.disk";
+export const FROM_DISK = "pervidere.disk";
 
 /** The name at the caret, as the store's moves take it. */
 function posOf(view: EditorView, at: { from: number; to: number; name: string }): CodePos {

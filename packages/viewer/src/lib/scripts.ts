@@ -64,7 +64,7 @@ export function portOf(url: string): string {
 const following = new Map<string, AbortController>();
 
 /** Where each cleared run's output starts again (run id → output piece), for the tab's life: a reload doesn't bring it back. */
-const CLEARED_KEY = "rae.scripts.cleared";
+const CLEARED_KEY = "pervidere.scripts.cleared";
 function clearedFrom(id: string): number {
   try {
     return (JSON.parse(sessionStorage.getItem(CLEARED_KEY) ?? "{}") as Record<string, number>)[id] ?? 0;

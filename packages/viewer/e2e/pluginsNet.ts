@@ -118,8 +118,8 @@ const consentKeys = (m: Info["manifest"]) => [...(m?.network?.hosts ?? []).map((
 const seeded = Object.fromEntries(["net-hostile", "no-net"].map((id) => [id, { on: true, integrity: byId.get(id)!.integrity, permissions: byId.get(id)!.manifest?.permissions ?? [], hosts: consentKeys(byId.get(id)!.manifest) }]));
 await page.addInitScript((consents) => {
   try {
-    if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
-    if (!localStorage.getItem("rae.plugins")) localStorage.setItem("rae.plugins", JSON.stringify(consents));
+    if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
+    if (!localStorage.getItem("pervidere.plugins")) localStorage.setItem("pervidere.plugins", JSON.stringify(consents));
     (window as any).__opened = [];
     window.open = ((u: string) => ((window as any).__opened.push(String(u)), null)) as typeof window.open;
   } catch {
@@ -206,7 +206,7 @@ await keyDialog.locator('input[type="password"]').fill("lin_api_test");
 await keyDialog.getByRole("button", { name: "Save" }).click();
 check(await until(() => treeRow("ENG-101 Fix login redirect").isVisible()), "F7.2 with the key the list shows ENG-101 Fix login redirect");
 let log = await linearLog();
-check(log.length >= 1 && log.every((e) => e.key === "test" && e.headers.includes("authorization") && e.userAgent === "react-app-explorer-plugin/linear"), "F3.4 the server added the key (Authorization) and the plugin user agent");
+check(log.length >= 1 && log.every((e) => e.key === "test" && e.headers.includes("authorization") && e.userAgent === "pervidere-plugin/linear"), "F3.4 the server added the key (Authorization) and the plugin user agent");
 check(!requests.some((r) => r.includes("linear.app")), "F2 the page itself never contacts linear.app");
 check(await tree().locator(".pv-pview__row", { hasText: "In Progress · 2" }).isVisible(), "design §1 group row In Progress · 2");
 const chipNames = () => page.getByRole("group", { name: "Linear filters" }).locator(".pv-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
@@ -382,7 +382,7 @@ check(confirmText.includes("Linear wants to create") && confirmText.includes("ba
 await confirm.getByRole("button", { name: "Create branch" }).click();
 check(await until(async () => (await notices()).some((t) => t.includes("Switched to a new branch bartek/eng-101-fix-login-redirect"))), "F5 the app says Switched to a new branch …");
 check(git("branch", "--show-current") === "bartek/eng-101-fix-login-redirect", "F5 git is on the new branch");
-check(JSON.parse(git("config", "--get", "branch.bartek/eng-101-fix-login-redirect.raeissue")).kicker === "ENG-101", "F5.7 the link is in git config");
+check(JSON.parse(git("config", "--get", "branch.bartek/eng-101-fix-login-redirect.pervidereissue")).kicker === "ENG-101", "F5.7 the link is in git config");
 check(await until(() => page.locator("[data-ticket-chip]").isVisible()), "F7.17 the toolbar shows the ticket chip");
 check((await page.locator("[data-ticket-chip]").innerText()).includes("ENG-101"), "F7.17 the chip reads ENG-101");
 check(await until(() => space().getByText("created from this ticket.").isVisible()), "F7.17 the header: You're on branch …, created from this ticket.");
@@ -588,7 +588,7 @@ async function jiraSection() {
 
   // the list (AC 23–24, J7–J9)
   let log = await jiraLog();
-  check(log.length >= 3 && log.every((e) => e.host === "acme.atlassian.net" && e.method === "GET" && e.key === "test" && e.emailOk === true && e.headers.includes("authorization") && e.userAgent === "react-app-explorer-plugin/jira"), "AC 7 every request: GET to the saved site, the Basic header added by the server (key test, email ok)");
+  check(log.length >= 3 && log.every((e) => e.host === "acme.atlassian.net" && e.method === "GET" && e.key === "test" && e.emailOk === true && e.headers.includes("authorization") && e.userAgent === "pervidere-plugin/jira"), "AC 7 every request: GET to the saved site, the Basic header added by the server (key test, email ok)");
   check(log.some((e) => e.jql === "assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC" && e.path.includes("maxResults=50") && e.path.includes("fields=summary%2Cstatus") === false && e.path.includes("fields=summary,status,issuetype,priority,project,assignee,reporter")), "AC 24 the default JQL, maxResults=50 and the list fields");
   check(!log.some((e) => e.path.startsWith("/rest/api/3/search?")), "A15 the removed /rest/api/3/search is never called");
   check(!requests.some((r) => r.includes("atlassian.net")), "the page itself never contacts atlassian.net");
@@ -807,7 +807,7 @@ async function jiraSection() {
     check(after.link !== before.link && after.link === sample, `themes: the link badge takes the theme's colour, as in the editor's sample (${before.link} → ${after.link})`);
     check(after.band.includes("rgb(32, 48, 64)"), `themes: the ticket header band is the theme's (${after.band.slice(0, 60)})`);
     check(after.urgent !== before.urgent, `themes: the urgent pill follows the theme (${before.urgent} → ${after.urgent})`);
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rae.customThemes") ?? "[]").at(-1)?.colors ?? {});
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pervidere.customThemes") ?? "[]").at(-1)?.colors ?? {});
     check(stored.issueLink === "#1f9d8b" && stored.issueHeader === "#203040" && !("issueDone" in stored), "themes: stored with the theme; unset ones stay unset");
     await shot("jira-themed");
     // back to the default theme for the rest
@@ -848,7 +848,7 @@ async function jiraSection() {
   await jconfirm.getByRole("button", { name: "Create branch" }).click();
   check(await until(() => Promise.resolve(git("branch", "--show-current") === "ACME-101-fix-login-redirect")), "AC 39 git is on ACME-101-fix-login-redirect");
   check(await until(async () => (await page.locator("[data-ticket-chip]").innerText().catch(() => "")).includes("ACME-101")), "AC 39 the toolbar chip reads ACME-101");
-  check(JSON.parse(git("config", "--get", "branch.ACME-101-fix-login-redirect.raeissue")).url === "https://acme.atlassian.net/browse/ACME-101", "AC 39 the link stores the /browse/ URL");
+  check(JSON.parse(git("config", "--get", "branch.ACME-101-fix-login-redirect.pervidereissue")).url === "https://acme.atlassian.net/browse/ACME-101", "AC 39 the link stores the /browse/ URL");
   await open();
   check(await until(() => page.locator("[data-ticket-chip]").isVisible()), "A4 after a reload the chip is back");
   check(await until(async () => ((await page.locator("[data-ticket-chip]").getAttribute("title")) ?? "").includes("⌥-click opens acme.atlassian.net")), "A4 … and knows its link before the workspace opens (preload)");
@@ -927,8 +927,8 @@ async function jiraSection() {
     if (!(await space().isVisible())) await jiraItem().click();
     return until(() => page.getByText(text, { exact: false }).first().isVisible());
   };
-  const jiraTabsSaved = () => page.evaluate(() => /"row":"ACME-/.test(localStorage.getItem("rae.pluginTabs") ?? ""));
-  check(await jiraTabsSaved(), "N2 setup: a Jira ticket tab is open (saved in rae.pluginTabs)");
+  const jiraTabsSaved = () => page.evaluate(() => /"row":"ACME-/.test(localStorage.getItem("pervidere.pluginTabs") ?? ""));
+  check(await jiraTabsSaved(), "N2 setup: a Jira ticket tab is open (saved in pervidere.pluginTabs)");
   // the app allows a plugin 60 requests a minute and this script has sent about that many in the last one
   // (each start now also asks for the projects and their statuses): let the window pass before the site rounds
   await page.waitForTimeout(60_000);

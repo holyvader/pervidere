@@ -13,7 +13,7 @@ import { useExplorer } from "../store.ts";
  */
 
 /** Where clones go (Settings › Project › "Clone into", and the dialog remembers the last folder used). */
-export const CLONE_PARENT_KEY = "rae.cloneParent";
+export const CLONE_PARENT_KEY = "pervidere.cloneParent";
 export const readCloneParent = () => readSetting(CLONE_PARENT_KEY, "");
 export const writeCloneParent = (dir: string) => writeSetting(CLONE_PARENT_KEY, dir.trim());
 

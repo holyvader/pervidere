@@ -31,7 +31,7 @@ interface ThreadsState {
   self: Record<string, { rootDir: string; id: string }>;
   /** Which project's thread is on screen in `useAgent`. */
   shown?: { root: string; thread: string };
-  /** The New thread dialog is open; a plugin's draft fills it (spec F6: `rae.threads.start`). */
+  /** The New thread dialog is open; a plugin's draft fills it (spec F6: `pervidere.threads.start`). */
   creating: boolean | ThreadDraft;
 }
 /** A New thread dialog filled in by a plugin: nothing is created until the user presses "Create and send". */
@@ -56,7 +56,7 @@ export function endDraft(created: boolean) {
 }
 export const cancelDraft = () => endDraft(false);
 
-const ACTIVE_KEY = "rae.threadsActive";
+const ACTIVE_KEY = "pervidere.threadsActive";
 
 /** The project and thread the screen is about: a workspace tab is its origin project with its thread (A9). */
 export function screenKey(): { root: string; thread: string } | undefined {
@@ -267,7 +267,7 @@ export async function threadsOfProjects(dirs: string[]): Promise<{ threads: Thre
   return { threads, running: [...new Set(running)] };
 }
 
-/** Each isolated thread of the projects discarded the safe way (rae/ only, compare-and-swap, `git worktree remove`): false at the first refusal. */
+/** Each isolated thread of the projects discarded the safe way (pervidere/ only, compare-and-swap, `git worktree remove`): false at the first refusal. */
 export async function discardThreadsOf(threads: ThreadRecord[]): Promise<boolean> {
   for (const t of threads) if (t.isolated && t.dir && !(await finishThread(t.rootDir, t.id, "discard"))) return false;
   return true;

@@ -11,7 +11,7 @@ import { showGitLog } from "./gitSpace.ts";
  * pages with their graph rows, filters, the selection, commit details, the host's tools and request
  * list. Refreshes follow the calm budget (gitLogModel.ts CALM): /refs first, the log only when the
  * refs' fingerprint changed (A8), at most one refresh per 2 s, nothing while the tab is hidden.
- * Everything keyed `rae.gitLog.*` (recovery.ts resets them).
+ * Everything keyed `pervidere.gitLog.*` (recovery.ts resets them).
  */
 
 export type GitPhase = "idle" | "loading" | "ready" | "norepo" | "nogit" | "nocommit" | "error" | "unreachable";
@@ -91,8 +91,8 @@ const initial = (): Omit<GitLogState, "dir" | "filters"> => ({
   epoch: 0,
 });
 
-const FILTERS_KEY = (dir: string) => `rae.gitLog.filters:${dir}`;
-export const FAVORITES_KEY = (dir: string) => `rae.gitLog.favorites:${dir}`;
+const FILTERS_KEY = (dir: string) => `pervidere.gitLog.filters:${dir}`;
+export const FAVORITES_KEY = (dir: string) => `pervidere.gitLog.favorites:${dir}`;
 
 export const useGitLog = create<GitLogState>(() => ({ ...initial(), filters: NO_FILTERS }));
 const set = useGitLog.setState;
@@ -252,7 +252,7 @@ export async function setProvider(value: ProviderSetting | "auto") {
   if (get().dir === dir) await loadRequests();
 }
 
-const SOURCE_KEY = (root: string) => `rae.requestSource:${root}`;
+const SOURCE_KEY = (root: string) => `pervidere.requestSource:${root}`;
 /** The host's request list (a network call): on open, after Fetch, on Refresh, at most every 5 min (A8). */
 export async function loadRequests() {
   const dir = get().dir;

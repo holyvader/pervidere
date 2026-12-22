@@ -138,7 +138,7 @@ const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: t
 await page.addInitScript(() => {
   // (it runs in every frame: the plugins' sandboxed frames have no storage)
   try {
-    if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
+    if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
   } catch {
     /* a sandboxed frame */
   }
@@ -514,7 +514,7 @@ await row("Aurora Two").getByRole("button", { name: "Remove" }).click();
 const rm = page.getByRole("dialog", { name: "Remove Aurora Two?" });
 await rm.getByRole("button", { name: "Remove" }).click();
 check(await until(async () => !(await row("Aurora Two").count())), "F3.3 removed: no longer listed");
-check(!readdirSync(pluginsDir).includes("aurora-two") && !(await page.evaluate(() => "aurora-two" in JSON.parse(localStorage.getItem("rae.plugins") ?? "{}"))), "F3.3 its folder and its rae.plugins entry are gone");
+check(!readdirSync(pluginsDir).includes("aurora-two") && !(await page.evaluate(() => "aurora-two" in JSON.parse(localStorage.getItem("pervidere.plugins") ?? "{}"))), "F3.3 its folder and its pervidere.plugins entry are gone");
 // a user-folder plugin with a built-in id overrides it (development): marked, removable, and removing it brings the built-in one back
 const jiraOverride = join(pluginsDir, "jira");
 cpSync(join(repo, "plugins/jira"), jiraOverride, { recursive: true });
@@ -534,7 +534,7 @@ await closeSettings();
 // D6 / A20: the app closed while starting code plugins → they are paused on the next load, until "Start them now"
 // (a crash leaves the mark: set it from a page of the same origin that isn't the app, as leaving the app clears it)
 await page.goto(`${url}api/plugins`);
-await page.evaluate(() => localStorage.setItem("rae.pluginsStarting", String(Date.now())));
+await page.evaluate(() => localStorage.setItem("pervidere.pluginsStarting", String(Date.now())));
 await open();
 check(await until(async () => (await notice()).includes("Plugins with code were paused because the app closed while starting them.")), "D6 paused: the app says so on load");
 await page.waitForTimeout(1500);

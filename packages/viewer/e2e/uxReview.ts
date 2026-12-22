@@ -24,10 +24,10 @@ const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).so
 if (!nextApp) throw new Error("no next-app snapshot");
 await page.addInitScript((file) => {
   if (!sessionStorage.getItem("ux-started")) {
-    for (const k of Object.keys(localStorage)) if (k.startsWith("rae.")) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith("pervidere.")) localStorage.removeItem(k);
     sessionStorage.setItem("ux-started", "1");
   }
-  localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
+  localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
 const open = async () => {
   await page.goto(url);

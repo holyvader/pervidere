@@ -5,7 +5,7 @@ import { readSetting, writeSetting } from "./settings.ts";
 export const PanelContext = createContext<"diagram" | "preview" | undefined>(undefined);
 export const usePanel = () => useContext(PanelContext);
 
-const DOCK_SPLIT_KEY = "rae.dockSplit";
+const DOCK_SPLIT_KEY = "pervidere.dockSplit";
 /** The Diagram's share of the dock's height while both panels are open (kept). */
 export const readDockSplit = () => Math.min(0.8, Math.max(0.2, readSetting<number>(DOCK_SPLIT_KEY, 0.5)));
 export const writeDockSplit = (r: number) => writeSetting(DOCK_SPLIT_KEY, r);

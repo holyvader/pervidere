@@ -115,7 +115,7 @@ describe("saved filter values (code review S4 / S5)", () => {
 describe("the workspace saved per project (code review S3)", () => {
   test("switching projects keeps each project's workspace; going back enters it again", () => {
     const ex = () => useExplorer.getState();
-    const savedSpace = () => readSetting<Record<string, { view?: string }>>("rae.pluginWorkspace", {});
+    const savedSpace = () => readSetting<Record<string, { view?: string }>>("pervidere.pluginWorkspace", {});
     ex().setSnapshot(snap("/p/b"), "b.json");
     ex().enterPluginSpace(`plugin:${key}`);
     expect(savedSpace()["/p/b"]?.view).toBe(`plugin:${key}`);
@@ -133,7 +133,7 @@ describe("the workspace saved per project (code review S3)", () => {
   });
   test("a saved workspace whose plugin isn't enabled is cleared, built-in views as saved (D60; impl review N2)", () => {
     const ex = () => useExplorer.getState();
-    const savedSpace = () => readSetting<Record<string, { view?: string }>>("rae.pluginWorkspace", {});
+    const savedSpace = () => readSetting<Record<string, { view?: string }>>("pervidere.pluginWorkspace", {});
     ex().setSnapshot(snap("/p/c"), "c.json");
     ex().enterPluginSpace(`plugin:${key}`);
     ex().setSnapshot(snap("/p/d"), "d.json");
@@ -363,12 +363,12 @@ describe("Jira: the saved site on the page (A2, A3, A4, A6, A7)", () => {
     const url = "https://acme.atlassian.net/browse/ACME-101";
     state = [{ name: "api-token", set: false }];
     await loadSecrets("j");
-    localStorage.setItem("rae.pluginTabs", JSON.stringify({ "/p/jira": { [jk]: { tabs: [{ row: "ACME-101", title: "Fix login", url }], shown: "ACME-101", recent: ["ACME-101"] } } }));
+    localStorage.setItem("pervidere.pluginTabs", JSON.stringify({ "/p/jira": { [jk]: { tabs: [{ row: "ACME-101", title: "Fix login", url }], shown: "ACME-101", recent: ["ACME-101"] } } }));
     useExplorer.getState().setSnapshot(snap("/p/jira"), "jira.json");
     expect(usePluginViews.getState().tabs[jk]?.tabs[0]).toEqual({ row: "ACME-101", title: "Fix login" });
     // the tabs are saved again before the site is known (another tab opens): the URL stays saved
     openTicket(jk, { row: "ACME-102", title: "Other" });
-    const saved = readSetting<Record<string, Record<string, { tabs: { row: string; url?: string }[] }>>>("rae.pluginTabs", {})["/p/jira"]![jk]!;
+    const saved = readSetting<Record<string, Record<string, { tabs: { row: string; url?: string }[] }>>>("pervidere.pluginTabs", {})["/p/jira"]![jk]!;
     expect(saved.tabs.find((t) => t.row === "ACME-101")?.url).toBe(url);
     // the site arrives: the restored tab has its URL again; a URL for another site never comes back
     state = [{ name: "api-token", set: true, host: "acme.atlassian.net", username: "bart@acme.test" }];

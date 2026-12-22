@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.68
+- Better: Your settings, projects, plugin keys and open Claude threads carry over to the app's new name, Pervidere
+  The first launch copies them; the old app's folder stays as it was. macOS may ask once to allow a plugin's key.
+  Jira and Linear ask you to allow them again, because their code changed.
+  New Claude threads work on pervidere/… branches; open rae/… ones finish as before.
+
 ## 0.1.67
 - Better: The app's code uses its new name, Pervidere, inside: packages, styles and environment variables
   Nothing looks or works differently yet, and your settings and projects are untouched.

@@ -58,8 +58,8 @@ describe("the read-only git guard", () => {
     ok(["symbolic-ref", "--quiet", "--short", "HEAD"]);
     ok(["read-tree", "abc"], { GIT_INDEX_FILE: join(trees, "x", "index") });
     ok(["checkout-index", "--all", `--prefix=${trees}/x/files/`], { GIT_INDEX_FILE: join(trees, "x", "index") });
-    ok(["fetch", "--quiet", "origin", "+refs/pull/1/head:refs/rae/fetch/1-1"]);
-    ok(["update-ref", "-d", "refs/rae/fetch/1-1"]);
+    ok(["fetch", "--quiet", "origin", "+refs/pull/1/head:refs/pervidere/fetch/1-1"]);
+    ok(["update-ref", "-d", "refs/pervidere/fetch/1-1"]);
     no(["checkout", "feature"]);
     no(["switch", "feature"]);
     no(["commit", "-m", "x"]);

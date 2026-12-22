@@ -7,6 +7,7 @@ const { spawn } = require("node:child_process");
 const { mkdirSync } = require("node:fs");
 const path = require("node:path");
 const menuBar = require("./menu.cjs");
+const legacy = require("./legacy.cjs");
 
 const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
@@ -16,10 +17,11 @@ const tsgo = path.join(res, "tsgo", process.platform === "win32" ? "tsc.exe" : "
 // the app's built-in plugins (Linear, Jira): the repo's plugins/, copied by the sidecar build
 const builtinPlugins = path.join(res, "builtin-plugins");
 const loadingPage = app.isPackaged ? path.join(res, "loading", "index.html") : path.join(__dirname, "loading/index.html");
-// the folders the app has always used (identifier dev.rae.explorer, from its Tauri days): projects,
-// snapshots and settings carry over; the log is what users send when something breaks
-const dataDir = path.join(app.getPath("appData"), "dev.rae.explorer");
-const logDir = path.join(app.getPath("home"), "Library", "Logs", "dev.rae.explorer");
+// projects, snapshots and settings (copied once from the folder of the app's old name: legacy.cjs); the
+// log is what users send when something breaks
+const dataDir = legacy.dataFolder(app.getPath("appData"));
+legacy.carryProfile(app.getPath("appData"), app.getPath("userData"));
+const logDir = path.join(app.getPath("home"), "Library", "Logs", legacy.APP_ID);
 
 const isWebLink = (url) => {
   try {
@@ -79,7 +81,7 @@ function bridgeDebugger(win, fromSidecar, toSidecar) {
     if (!toSidecar.destroyed) toSidecar.write(JSON.stringify(m) + "\n");
   };
   dbg.on("message", (_e, method, params, sessionId) => write(sessionId ? { method, params, sessionId } : { method, params }));
-  dbg.on("detach", (_e, why) => write({ method: "rae.detached", params: { why } }));
+  dbg.on("detach", (_e, why) => write({ method: "pervidere.detached", params: { why } }));
   let buf = "";
   fromSidecar.setEncoding("utf8");
   fromSidecar.on("data", (chunk) => {

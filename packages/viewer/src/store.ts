@@ -366,7 +366,7 @@ interface ExplorerState {
   consumeFocus: () => void;
 }
 
-const KEYS = { layoutMode: "rae.layoutMode", excluded: "rae.excludedLibraries", hideAll: "rae.hideAllLibraries", folders: "rae.folders", routes: "rae.routes", assets: "rae.showAssets", animateEdges: "rae.animateEdges", confirmAbove: "rae.confirmAbove", addWithFile: "rae.addWithFile", bigFile: "rae.bigFile", diffOverlay: "rae.diffOverlay", diffCode: "rae.diffCode", sidebar: "rae.sidebarWidth", treeOpen: "rae.treeOpen", viewMode: "rae.viewMode", beside: "rae.beside", groupViews: "rae.groupViews", panels: "rae.panels", panelWidth: "rae.panelWidth", treeWidth: "rae.treeWidth", detailsOpen: "rae.detailsOpen", enabled: "rae.relationGroups", treeChangedOnly: "rae.treeChangedOnly", watchFiles: "rae.watchFiles", treePins: "rae.treePins" };
+const KEYS = { layoutMode: "pervidere.layoutMode", excluded: "pervidere.excludedLibraries", hideAll: "pervidere.hideAllLibraries", folders: "pervidere.folders", routes: "pervidere.routes", assets: "pervidere.showAssets", animateEdges: "pervidere.animateEdges", confirmAbove: "pervidere.confirmAbove", addWithFile: "pervidere.addWithFile", bigFile: "pervidere.bigFile", diffOverlay: "pervidere.diffOverlay", diffCode: "pervidere.diffCode", sidebar: "pervidere.sidebarWidth", treeOpen: "pervidere.treeOpen", viewMode: "pervidere.viewMode", beside: "pervidere.beside", groupViews: "pervidere.groupViews", panels: "pervidere.panels", panelWidth: "pervidere.panelWidth", treeWidth: "pervidere.treeWidth", detailsOpen: "pervidere.detailsOpen", enabled: "pervidere.relationGroups", treeChangedOnly: "pervidere.treeChangedOnly", watchFiles: "pervidere.watchFiles", treePins: "pervidere.treePins" };
 
 export const relationFilterOf = (s: Pick<ExplorerState, "enabled" | "excluded" | "hideAllLibraries" | "showAssets"> & Partial<Pick<ExplorerState, "diffOverlay">>): RelationFilter => ({
   enabled: s.enabled,
@@ -1112,7 +1112,7 @@ useExplorer.subscribe((s, prev) => {
   useExplorer.setState({ stackPlace: { ...s.stackPlace, shown: id } });
 });
 
-export const diagramKey = (s: Snapshot) => `rae.diagram:${s.rootDir}${isComparison(s) && s.diff ? `@${s.diff.compared.slice(0, 12)}..${s.diff.head.sha.slice(0, 12)}${s.diff.head.worktree ? "+wt" : ""}` : ""}`;
+export const diagramKey = (s: Snapshot) => `pervidere.diagram:${s.rootDir}${isComparison(s) && s.diff ? `@${s.diff.compared.slice(0, 12)}..${s.diff.head.sha.slice(0, 12)}${s.diff.head.worktree ? "+wt" : ""}` : ""}`;
 
 function loadDiagram(key: string): DiagramState | undefined {
   const saved = readSetting<DiagramState | null>(key, null);

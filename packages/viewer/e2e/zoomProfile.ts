@@ -16,7 +16,7 @@ const engine = process.env.ENGINE ?? "chromium";
 const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 page.on("pageerror", (e) => console.error("page error:", e.message));
-if (file) await page.addInitScript((f) => localStorage.setItem("rae.lastSnapshot", JSON.stringify(f)), file);
+if (file) await page.addInitScript((f) => localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(f)), file);
 // each frame: when, and the zoom and level of detail it was drawn at
 await page.addInitScript(() => {
   const w = window as any;

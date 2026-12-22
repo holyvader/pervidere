@@ -9,7 +9,7 @@ import type { Snapshot } from "@pervidere/schema";
  * the bar is components/views/PreviewAddressBar.tsx.
  */
 
-/** A named address of a project (kept per project, `rae.previewAddresses:<root>`). */
+/** A named address of a project (kept per project, `pervidere.previewAddresses:<root>`). */
 export interface PreviewAddress {
   id: string;
   /** Short name shown on the chip ("PL"). */
@@ -22,7 +22,7 @@ export interface PreviewAddress {
   tag: 1 | 2 | 3 | 4;
 }
 
-/** A recent page (`rae.previewRecent:<root>`): its full URL and when it was shown. */
+/** A recent page (`pervidere.previewRecent:<root>`): its full URL and when it was shown. */
 export interface RecentPage {
   url: string;
   at: number;

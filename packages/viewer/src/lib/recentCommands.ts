@@ -1,7 +1,7 @@
 import { readSetting, writeSetting } from "./settings.ts";
 
-/* The command palette's commands run lately, the last first (`rae.recentCommands`): listed on top. */
-const KEY = "rae.recentCommands";
+/* The command palette's commands run lately, the last first (`pervidere.recentCommands`): listed on top. */
+const KEY = "pervidere.recentCommands";
 const MAX = 8;
 
 export function recentCommands(): string[] {

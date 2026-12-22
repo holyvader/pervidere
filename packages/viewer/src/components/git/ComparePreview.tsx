@@ -38,7 +38,7 @@ export function ComparePreview({
   container: RefObject<HTMLElement | null>;
   active: boolean;
 }) {
-  const [sides, setSides] = usePersistentState<"after" | "both">("rae.comparePreviewSides", "after");
+  const [sides, setSides] = usePersistentState<"after" | "both">("pervidere.comparePreviewSides", "after");
   const run = useBranchRun();
   const sha = runnableSha(snapshot);
   const mine = !!sha && run.sha === sha && run.rootDir === snapshot.rootDir;

@@ -72,7 +72,7 @@ page.on("console", (m) => {
 let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
-await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
+await page.addInitScript(() => localStorage.getItem("pervidere.scanMerge") || localStorage.setItem("pervidere.scanMerge", "false"));
 
 const ev = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", "C", `return ${r}`)((window as any).__pvTests, (window as any).__pv, (window as any).__pvCoverage), read) as Promise<R>;
 const waitFor = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", "C", `return ${c}`)((window as any).__pvTests, (window as any).__pv, (window as any).__pvCoverage), cond, { timeout, polling: 100 });
@@ -251,7 +251,7 @@ try {
   check((await follow.getAttribute("aria-pressed")) === "false", "AC 6: Follow is off");
   await clickStrip(13);
   check((await focusedRows()).length === 0, "AC 6: the strip click marks nothing in the tree");
-  check((await page.evaluate(() => localStorage.getItem("rae.coverageSync"))) === "false", "AC 6: the setting is stored");
+  check((await page.evaluate(() => localStorage.getItem("pervidere.coverageSync"))) === "false", "AC 6: the setting is stored");
   await follow.click();
   check((await follow.getAttribute("aria-pressed")) === "true", "Follow on again");
 

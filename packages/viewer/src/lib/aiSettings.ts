@@ -23,8 +23,8 @@ export interface AiSettings {
 }
 export type AiScope = "user" | "project";
 
-const USER_KEY = "rae.ai.user";
-const projectKey = (root: string) => `rae.ai.project:${root}`;
+const USER_KEY = "pervidere.ai.user";
+const projectKey = (root: string) => `pervidere.ai.project:${root}`;
 
 /** Fields that mean something (an empty text or an unknown effort is unset). */
 export function cleanAi(s: AiSettings): AiSettings {
@@ -47,7 +47,7 @@ export function effectiveAi(user: AiSettings, project: AiSettings): AiSettings &
 export function readUserAi(): AiSettings {
   const saved = readSetting<AiSettings | null>(USER_KEY, null);
   if (saved && typeof saved === "object") return cleanAi(saved);
-  return cleanAi({ model: readSetting<string>("rae.agentModel", ""), mode: readSetting<string>("rae.agentMode", "") });
+  return cleanAi({ model: readSetting<string>("pervidere.agentModel", ""), mode: readSetting<string>("pervidere.agentMode", "") });
 }
 export const readProjectAi = (root: string): AiSettings => cleanAi(readSetting<AiSettings>(projectKey(root), {}));
 export const readAi = (root: string) => effectiveAi(readUserAi(), readProjectAi(root));

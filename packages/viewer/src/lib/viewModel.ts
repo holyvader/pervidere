@@ -61,7 +61,7 @@ export interface LegacyViews {
 }
 
 /**
- * The old settings (`rae.viewMode`, `rae.beside`) read as the new model, once: a file view stays the
+ * The old settings (`pervidere.viewMode`, `pervidere.beside`) read as the new model, once: a file view stays the
  * left group's view; the Diagram or the Live preview as the main view becomes its panel (the group
  * shows Code); the Live preview beside becomes its panel too (Code beside is the group itself).
  */

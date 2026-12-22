@@ -147,7 +147,7 @@ export async function fetchGitTools(path: string, refresh = false): Promise<GitT
   return data;
 }
 
-/** A remote's Provider setting (git config `remote.<name>.raeprovider`): github / gitlab / none, or auto (unset). */
+/** A remote's Provider setting (git config `remote.<name>.pervidereprovider`): github / gitlab / none, or auto (unset). */
 export async function setGitProvider(path: string, remote: string, provider: ProviderSetting | "auto"): Promise<void> {
   const res = await fetch("/api/git/provider", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, remote, provider }) });
   const data = await res.json().catch(() => ({}));

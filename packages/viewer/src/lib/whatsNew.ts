@@ -6,14 +6,14 @@ import { readSetting, writeSetting } from "./settings.ts";
  * the app, one entry per PR, written in the PR that bumps the version) for every version since the
  * one last seen, newest first, at most `limit` shown. A version the changelog doesn't cover falls
  * back to the commit that set it (its subject and message). Shown once per new version while
- * `rae.whatsNew` is on (default); the palette's "Help: What's new" and Settings › Updates open it any time.
+ * `pervidere.whatsNew` is on (default); the palette's "Help: What's new" and Settings › Updates open it any time.
  */
 
-export const WHATS_NEW_KEY = "rae.whatsNew";
-export const WHATS_NEW_SOURCE_KEY = "rae.whatsNewSource";
-export const WHATS_NEW_LIMIT_KEY = "rae.whatsNewLimit";
+export const WHATS_NEW_KEY = "pervidere.whatsNew";
+export const WHATS_NEW_SOURCE_KEY = "pervidere.whatsNewSource";
+export const WHATS_NEW_LIMIT_KEY = "pervidere.whatsNewLimit";
 /** The version whose What's new was last shown (or skipped). */
-export const LAST_SEEN_KEY = "rae.lastSeenVersion";
+export const LAST_SEEN_KEY = "pervidere.lastSeenVersion";
 export const DEFAULT_LIMIT = 5;
 
 export type WhatsNewSource = "changelog" | "commits";

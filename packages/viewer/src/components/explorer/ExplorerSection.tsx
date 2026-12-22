@@ -9,10 +9,10 @@ import "./explorer.css";
 /**
  * One collapsible section of the Explorer side view (VS Code's view sections): a 22px header
  * (chevron, title in capitals, its actions on hover), then its content. Open sections share the
- * height by `grow`; a closed one is only its header. Whether it's open is kept (`rae.explorer.<id>`).
+ * height by `grow`; a closed one is only its header. Whether it's open is kept (`pervidere.explorer.<id>`).
  */
 export function ExplorerSection({ id, title, grow = 1, defaultOpen = true, actions, menu, children }: { id: string; title: ReactNode; grow?: number; defaultOpen?: boolean; actions?: ReactNode; menu?: () => MenuEntry[]; children: ReactNode }) {
-  const [open, setOpen] = usePersistentState(`rae.explorer.${id}`, defaultOpen);
+  const [open, setOpen] = usePersistentState(`pervidere.explorer.${id}`, defaultOpen);
   // the header's right-click: fold, then the section's own actions
   const headMenu = menuOn(() => groups([{ type: "item", value: "fold", label: open ? "Collapse section" : "Expand section", onSelect: () => setOpen(!open) }], menu?.()), typeof title === "string" ? title : undefined);
   return (

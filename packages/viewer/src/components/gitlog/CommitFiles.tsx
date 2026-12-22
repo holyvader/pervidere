@@ -33,7 +33,7 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
   follow?: boolean;
   autoFocus?: boolean;
 }) {
-  const [flat, setFlat] = usePersistentState("rae.gitLog.filesFlat", false);
+  const [flat, setFlat] = usePersistentState("pervidere.gitLog.filesFlat", false);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const historyOf = useGitLog((s) => s.filters.file);
   const dir = useGitLog((s) => s.dir);

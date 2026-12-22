@@ -34,8 +34,8 @@ const nextApp = (list.snapshots as { file: string; rootDir?: string; createdAt: 
 if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge` first");
 // (only before the app has stored its own: a reload later must keep what it shows)
 await page.addInitScript((file) => {
-  localStorage.setItem("rae.scanMerge", "false");
-  if (!localStorage.getItem("rae.lastSnapshot")) localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
+  localStorage.setItem("pervidere.scanMerge", "false");
+  if (!localStorage.getItem("pervidere.lastSnapshot")) localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
 await page.goto(url);
 // It opens the last snapshot shown (set above).
@@ -318,7 +318,7 @@ for (let t = 0, steady = 0; t < 20 && steady < 3; t++) {
 }
 if ((await activeName()) !== "App.tsx") fail("App.tsx should be the file shown");
 await pickView("Call tree");
-if ((await page.evaluate(() => localStorage.getItem("rae.viewMode"))) !== '"calls"') fail("the view should be kept in localStorage");
+if ((await page.evaluate(() => localStorage.getItem("pervidere.viewMode"))) !== '"calls"') fail("the view should be kept in localStorage");
 await page.getByRole("tree", { name: "What App calls" }).waitFor();
 if ((await page.locator(".pv-calls__title .pv-calls__name").textContent()) !== "<App />") fail("the call tree should start from the selected component");
 await page.getByText("Callers", { exact: true }).click();
@@ -334,7 +334,7 @@ await rtree.getByRole("treeitem").nth(1).locator(".pv-rtree__name").first().clic
 if (!(await store<string | undefined>("s.inspectedId ?? s.selectedId"))) fail("a render tree row should show its element's details");
 // the Code view: entered with nothing open, it opens the element shown (App) in a tab; a ⌃-click on a
 // name goes to its declaration (TypeScript's checker), ⇧F12 lists its usages, ⌃[ goes back
-await page.evaluate(() => localStorage.removeItem(`rae.codeTabs:${(window as any).__pv.getState().snapshot.rootDir}`));
+await page.evaluate(() => localStorage.removeItem(`pervidere.codeTabs:${(window as any).__pv.getState().snapshot.rootDir}`));
 await page.evaluate(() => {
   const st = (window as any).__pv.getState();
   const app = Object.values(st.snapshot.nodes).find((n: any) => n.kind === "component" && n.name === "App") as { id: string };

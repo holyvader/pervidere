@@ -73,18 +73,18 @@ afterEach(() => {
 describe("a saved branch filter whose ref is gone (code review B3)", () => {
   const badRef: Route = (sp) => (sp.getAll("ref").includes("refs/heads/gone") ? { body: { commits: [], more: false, fingerprint: "", filtered: false, error: "fatal: bad revision 'refs/heads/gone'", code: "bad_ref", ref: "refs/heads/gone" } } : logOf(() => history(3), () => "f1")(sp));
   test("a ref missing from /refs is dropped before the log is read; the saved filter forgets it", async () => {
-    store.set("rae.gitLog.filters:/r", JSON.stringify({ refs: ["refs/heads/gone", "refs/heads/main"] }));
+    store.set("pervidere.gitLog.filters:/r", JSON.stringify({ refs: ["refs/heads/gone", "refs/heads/main"] }));
     routes.refs = () => ({ body: refsOf("f1") });
     routes.log = badRef;
     openGitLog("/r");
     await until(() => useGitLog.getState().phase === "ready" || useGitLog.getState().phase === "error");
     expect(useGitLog.getState().phase).toBe("ready");
     expect(useGitLog.getState().filters.refs).toEqual(["refs/heads/main"]);
-    expect(JSON.parse(store.get("rae.gitLog.filters:/r")!)).toEqual({ refs: ["refs/heads/main"] });
+    expect(JSON.parse(store.get("pervidere.gitLog.filters:/r")!)).toEqual({ refs: ["refs/heads/main"] });
     expect(calls.filter((c) => c.startsWith("log?")).every((c) => !c.includes("gone"))).toBe(true);
   });
   test("a sha and HEAD are kept; the server's bad_ref answer drops a ref /refs still listed (a truncated list)", async () => {
-    store.set("rae.gitLog.filters:/r", JSON.stringify({ refs: ["refs/heads/gone", S(1), "HEAD"] }));
+    store.set("pervidere.gitLog.filters:/r", JSON.stringify({ refs: ["refs/heads/gone", S(1), "HEAD"] }));
     routes.refs = () => ({ body: refsOf("f1", { truncated: { local: true } }) });
     routes.log = badRef;
     openGitLog("/r");

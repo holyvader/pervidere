@@ -302,7 +302,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
     }
     return out;
   }, [runs]);
-  const targetKey = `rae.previewTarget:${root}`;
+  const targetKey = `pervidere.previewTarget:${root}`;
   const [typed, setTyped] = useState(() => readSetting<string>(targetKey, ""));
   // React's build each address's page reported: one with no development React (a backend serving a
   // built UI) is passed over for the next address the scripts printed
@@ -311,15 +311,15 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   const branchUrl = useBranchRun((b) => (b.phase === "running" && b.rootDir === root && b.sha === runnableSha(snapshot) ? b.url : undefined));
   const target = embed ? (embed.target ?? "") : branchUrl || typed || candidates.find((u) => (builds[originOf(u)] ?? "dev") === "dev") || candidates[0] || "";
   // the address bar (design D, lib/previewAddress.ts): the project's named addresses, the one shown, recent pages, the frame's size
-  const [addresses, setAddresses] = usePersistentState<PreviewAddress[]>(`rae.previewAddresses:${root}`, []);
-  const [addressId, setAddressId] = usePersistentState<string>(`rae.previewAddress:${root}`, "");
-  const [recent, setRecent] = usePersistentState<RecentPage[]>(`rae.previewRecent:${root}`, []);
+  const [addresses, setAddresses] = usePersistentState<PreviewAddress[]>(`pervidere.previewAddresses:${root}`, []);
+  const [addressId, setAddressId] = usePersistentState<string>(`pervidere.previewAddress:${root}`, "");
+  const [recent, setRecent] = usePersistentState<RecentPage[]>(`pervidere.previewRecent:${root}`, []);
   // the frame's size: fit, a phone from the list (upright or turned), responsive (any W × H)
-  const [storedSize, setFrameSize] = usePersistentState<FrameSize>("rae.previewSize", "fit");
+  const [storedSize, setFrameSize] = usePersistentState<FrameSize>("pervidere.previewSize", "fit");
   const frameSize = normalizeFrameSize(storedSize);
-  const [phoneId, setPhoneId] = usePersistentState<string>("rae.previewPhone", DEFAULT_PHONE);
-  const [landscape, setLandscape] = usePersistentState<boolean>("rae.previewLandscape", false);
-  const [responsive, setResponsive] = usePersistentState<{ width: number; height: number }>("rae.previewResponsive", RESPONSIVE_DEFAULT);
+  const [phoneId, setPhoneId] = usePersistentState<string>("pervidere.previewPhone", DEFAULT_PHONE);
+  const [landscape, setLandscape] = usePersistentState<boolean>("pervidere.previewLandscape", false);
+  const [responsive, setResponsive] = usePersistentState<{ width: number; height: number }>("pervidere.previewResponsive", RESPONSIVE_DEFAULT);
   const address = embed || branchUrl ? undefined : addressFor(addresses, target, addressId);
   // a named address may connect somewhere else than its name (localhost asked as a tenant's name)
   const connect = address?.connect;
@@ -328,10 +328,10 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   // one pick at a time (the app takes clicks otherwise): not kept
   const [inspect, setInspect] = useState(false);
   const afterPick = useRef(() => {});
-  const [labels, setLabels] = usePersistentState<"changed" | "all" | "none">("rae.previewLabels", "changed");
+  const [labels, setLabels] = usePersistentState<"changed" | "all" | "none">("pervidere.previewLabels", "changed");
   const [page, setPage] = useState<{ href: string; items: PreviewItem[]; lang?: string }>({ href: "", items: [] });
   // route parameters a proxy fills in that the URL doesn't show (name → value), kept per project
-  const [hidden, setHidden] = usePersistentState<Record<string, string>>(`rae.hiddenParams:${root}`, {});
+  const [hidden, setHidden] = usePersistentState<Record<string, string>>(`pervidere.hiddenParams:${root}`, {});
   const routeCtx = useMemo<RouteContext>(() => ({ hidden, lang: page.lang }), [hidden, page.lang]);
   // a component's menu (`id`: its element, `inst`: that instance on the page), or the bar's Screenshot menu (no id)
   const [menu, setMenu] = useState<{ id?: string; inst?: number; at: { x: number; y: number } }>();
@@ -354,7 +354,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   const [tip, setTip] = useState<TipState | null>(null);
   // where the frame starts (a reload starts where the page is); the page's own navigation doesn't touch it
   // (the last page shown in this project, so a restart or another project and back opens there again)
-  const pathKey = embed ? `rae.previewPath:${embed.storeKey}` : `rae.previewPath:${root}`;
+  const pathKey = embed ? `pervidere.previewPath:${embed.storeKey}` : `pervidere.previewPath:${root}`;
   const [start, setStart] = useState(() => ({ path: readSetting<string>(pathKey, "/") || "/", n: 0 }));
   const frame = useRef<HTMLIFrameElement>(null);
   const marksMsg = useRef<PreviewToPage>(undefined);

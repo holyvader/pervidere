@@ -131,7 +131,7 @@ export function refusalOf(code: string | undefined, error: string, files?: strin
     case "thread":
       return { code, text: "This is a thread's copy: branches are made in the project." };
     case "thread_branch":
-      return { code, text: "Branches under rae/ belong to Claude threads: switching to one isn't offered." };
+      return { code, text: "Branches under pervidere/ belong to Claude threads: switching to one isn't offered." };
     case "exists":
       return { code, text: "That name is taken" };
     default:

@@ -250,7 +250,7 @@ export function knownFolders(list: SnapshotList | undefined, open: readonly stri
 
 // ── the store ─────────────────────────────────────────────────────────────────────────────────────
 
-const COLLAPSED_KEY = "rae.projectsCollapsed";
+const COLLAPSED_KEY = "pervidere.projectsCollapsed";
 interface ProjectsPanelState {
   list?: WorktreeList;
   loading: boolean;

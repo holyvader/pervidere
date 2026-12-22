@@ -68,7 +68,7 @@ export function shellOf(env: NodeJS.ProcessEnv = process.env, platform = process
 export function shellEnv(env: NodeJS.ProcessEnv, path: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(PERVIDERE_|ELECTRON_|VITE_|NO_COLOR$|FORCE_COLOR$|NODE_ENV$|npm_|BUN_INSPECT)/.test(k)) out[k] = v;
-  return { ...out, PATH: path, TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "ReactAppExplorer", LANG: env.LANG || "en_US.UTF-8" };
+  return { ...out, PATH: path, TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "Pervidere", LANG: env.LANG || "en_US.UTF-8" };
 }
 
 const size = (v: unknown, fallback: number) => (Number.isInteger(v) && (v as number) >= 2 && (v as number) <= 1000 ? (v as number) : fallback);

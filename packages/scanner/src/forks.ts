@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import type { ForkLane, ForkRecord } from "@pervidere/schema";
+import { APP_BRANCH, isStepBranch } from "@pervidere/schema/legacy";
 import { handoffProblem } from "./agentLoops.ts";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, gitPath } from "./git.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
 import { withRepoLock } from "./repoLock.ts";
-import { APPLY, applyConflicts, captureTree, findThread, hash20, HttpError, isFinishing, isWorkingTree, isInside, isThreadBranch, MARKER_NAME, type Marker, newId, NOHOOKS, noSymlinks, patchBetween, readMarker, real, relInside, removeTree, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx } from "./threads.ts";
+import { APPLY, applyConflicts, captureTree, findThread, hash20, HttpError, isFinishing, isWorkingTree, isInside, isOwnMarker, isThreadBranch, MARKER_NAME, type Marker, newId, NOHOOKS, noSymlinks, patchBetween, readMarker, real, relInside, removeTree, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx } from "./threads.ts";
 
 export type { ForkLane, ForkRecord };
 
@@ -16,7 +17,7 @@ export type { ForkLane, ForkRecord };
  * Parallel writers (a loop's parallel step whose branches edit): a *fork* is one snapshot commit of the
  * folder the loop works in (the host: the project, or an isolated thread's worktree folder), uncommitted
  * and untracked files included, no ref moved, and one linked worktree per writer on its own
- * `rae/par-<fork6>-<lane>` branch, in threadsRoot beside the thread trees (marker `{fork, lane}`, never a
+ * `pervidere/par-<fork6>-<lane>` branch, in threadsRoot beside the thread trees (marker `{fork, lane}`, never a
  * thread: A11). When the branches have ended, `finishFork`:
  *
  *   merge    each lane's result as a commit, merged in branch order with plain `git merge-tree` (the host
@@ -306,7 +307,7 @@ export async function createFork(ctx: ThreadsCtx, req: ForkRequest): Promise<For
       let skipped = 0;
       try {
         for (const l of req.lanes) {
-          const branch = `rae/par-${id.slice(0, 6)}-${l.lane}`;
+          const branch = `${APP_BRANCH}par-${id.slice(0, 6)}-${l.lane}`;
           if (!isThreadBranch(branch)) throw new HttpError(400, "The step's id doesn't make a branch name");
           if (await rev(repo, `refs/heads/${branch}`)) throw new HttpError(409, `A branch ${branch} already exists`);
           const folder = join(grp, newId());
@@ -461,7 +462,7 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
         const files = (await namesBetween(f.repo, f.base, c.result)).slice(0, FILES_MAX);
         const m = await mergeTrees(f.repo, acc, c.result);
         if ("tree" in m) {
-          acc = (await git(f.repo, ["commit-tree", m.tree, "-p", acc, "-m", `merge ${c.l.lane}`], { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "rae@localhost", GIT_COMMITTER_NAME: "React App Explorer", GIT_COMMITTER_EMAIL: "rae@localhost" })).trim();
+          acc = (await git(f.repo, ["commit-tree", m.tree, "-p", acc, "-m", `merge ${c.l.lane}`], { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "pervidere@localhost", GIT_COMMITTER_NAME: "React App Explorer", GIT_COMMITTER_EMAIL: "pervidere@localhost" })).trim();
           merged.push({ label: c.l.label ?? c.l.lane, files, result: c.result });
           out.set(c.l.lane, { outcome: "merged", ...projectNames(f, files) });
         } else {
@@ -607,7 +608,7 @@ export async function sweepForks(ctx: ThreadsCtx): Promise<{ removed: string[] }
         for (const l of f.lanes) {
           const folder = dirname(l.tree);
           const m = existsSync(folder) ? readMarker(folder) : undefined;
-          if (!m || m.fork !== f.id || m.dataDir !== real(ctx.dataDir)) continue;
+          if (!m || m.fork !== f.id || !isOwnMarker(ctx, m)) continue;
           if (await removeTree(ctx, folder).catch(() => false)) out.removed.push(folder);
         }
       }
@@ -648,7 +649,7 @@ async function sweepHalfMade(ctx: ThreadsCtx, removed: string[]): Promise<void> 
       const folder = join(troot, grp, name);
       try {
         const m = readMarker(folder);
-        if (!m?.fork || known.has(m.fork) || m.dataDir !== real(ctx.dataDir) || !isThreadBranch(m.branch) || !m.branch.startsWith("rae/par-")) continue;
+        if (!m?.fork || known.has(m.fork) || !isOwnMarker(ctx, m) || !isThreadBranch(m.branch) || !isStepBranch(m.branch)) continue;
         const tip = existsSync(m.repo) ? await rev(m.repo, `refs/heads/${m.branch}`) : "";
         if (tip && tip !== m.base) continue;
         const tree = join(folder, "tree");

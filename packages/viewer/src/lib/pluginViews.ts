@@ -458,7 +458,7 @@ export function closeTabs(vt: ViewTabs, rows: readonly string[]): ViewTabs {
   return { tabs, shown, recent: vt.recent.filter((r) => !gone.has(r)) };
 }
 
-/** What `rae.pluginTabs` keeps of a view's tabs: headers only, at most the cap. */
+/** What `pervidere.pluginTabs` keeps of a view's tabs: headers only, at most the cap. */
 export const savedTabs = (vt: ViewTabs): ViewTabs => ({ tabs: vt.tabs.slice(0, VIEW_LIMITS.detailTabs).map(({ row, kicker, title, icon, tone, url }) => ({ row, title, ...(kicker ? { kicker } : {}), ...(icon ? { icon } : {}), ...(tone ? { tone } : {}), ...(url ? { url } : {}) })), shown: vt.shown, recent: vt.recent.slice(-VIEW_LIMITS.detailTabs) });
 
 /**

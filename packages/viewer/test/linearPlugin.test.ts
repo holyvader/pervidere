@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { normalizeDetail, normalizeView } from "../src/lib/pluginViews.ts";
 
 /*
- * plugins/linear/main.js run against a fake `rae` whose views.set checks states as the host does
+ * plugins/linear/main.js run against a fake `pervidere` whose views.set checks states as the host does
  * (normalizeView): code review S4 (a saved person no longer offered; an error inside refresh).
  */
 const src = readFileSync(join(import.meta.dir, "../../../plugins/linear/main.js"), "utf8");
@@ -27,7 +27,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
   const requests: { filter: unknown }[] = [];
   let keySet = true;
   let onSecrets: (() => void) | undefined;
-  const rae = {
+  const pervidere = {
     net: {
       fetch: async (_url: string, init: { body: string }) => {
         const { variables } = JSON.parse(init.body);
@@ -57,7 +57,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
     threads: { start: async () => ({ created: false }) },
     ui: { notify: (m: string) => void notices.push(m) },
   };
-  new Function("rae", src)(rae);
+  new Function("pervidere", src)(pervidere);
   return { states, refused, handlers, requests, notices, setKey: (v: boolean) => ((keySet = v), onSecrets?.()), filter: (v: Record<string, string>) => onFilter!(v), open: (row: string) => onOpen!(row) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));

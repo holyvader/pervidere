@@ -34,7 +34,7 @@ const [appDir] = await packager({
   platform: "darwin",
   arch,
   appVersion: version,
-  appBundleId: "dev.rae.explorer",
+  appBundleId: "dev.pervidere.app",
   appCategoryType: "public.app-category.developer-tools",
   icon: join(here, "icons/icon.icns"),
   darwinDarkModeSupport: true,
@@ -43,7 +43,7 @@ const [appDir] = await packager({
   asar: true,
   overwrite: true,
   prune: false,
-  // only main.cjs, menu.cjs (the menu bar) and package.json go into the app
+  // only main.cjs, menu.cjs (the menu bar), legacy.cjs (the old app's data) and package.json go into the app
   ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/menu\.d\.cts$/, /^\/package\.ts$/, /^\/icon\.svg$/],
   extraResource: [join(stage, "pervidere-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading")],
 });

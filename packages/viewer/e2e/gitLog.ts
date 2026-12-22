@@ -104,7 +104,7 @@ const leaveGit = async () => {
 };
 await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
 await page.addInitScript(() => {
-  if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
+  if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
 });
 
 try {
@@ -144,7 +144,7 @@ try {
   await row(fx.shas.I!).click();
   await page.keyboard.press("Escape");
   check(!(await gitShownNow()), "GT1 Esc in the workspace leaves it");
-  check((await page.evaluate(() => localStorage.getItem("rae.panelHeight"))) === null, "GT1 the bottom panel's height wasn't touched");
+  check((await page.evaluate(() => localStorage.getItem("pervidere.panelHeight"))) === null, "GT1 the bottom panel's height wasn't touched");
   await enterGit();
   // the workspace at 1440×900: Branches · Log · Commit side by side, rows visible, the Commit pane off the filters
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -511,7 +511,7 @@ try {
   check(last?.base === fx.shas.D && last?.worktree === true && last?.against === "base", "F8.10 Compare with working tree");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  check(gitIn("status", "--porcelain=v2") === "" && gitIn("rev-parse", "HEAD") === fx.shas.I && gitIn("for-each-ref", "refs/rae/") === "", "F8.11 the fixture is unchanged (status, HEAD, no refs/rae)");
+  check(gitIn("status", "--porcelain=v2") === "" && gitIn("rev-parse", "HEAD") === fx.shas.I && gitIn("for-each-ref", "refs/pervidere/") === "", "F8.11 the fixture is unchanged (status, HEAD, no refs/pervidere)");
   // F8.12 / m3: All changes from a row's menu, closed with Esc: the focus is back on the log and ↓ works
   await row(fx.shas.D!).click();
   await row(fx.shas.D!).click({ button: "right" });
@@ -732,7 +732,7 @@ try {
 
   await brow("fix/typo").getByRole("button", { name: "Add to favourites" }).click();
   await tree.locator('[data-group-key="favourites"]').waitFor({ timeout: 3000 });
-  const favKey = `rae.gitLog.favorites:${fx.root}`;
+  const favKey = `pervidere.gitLog.favorites:${fx.root}`;
   check((await page.evaluate((k) => localStorage.getItem(k) ?? "", favKey)).includes("refs/heads/fix/typo"), "F6.4 starring fix/typo lists it under Favorites, stored per repository");
 
   await page.getByRole("textbox", { name: "Filter branches and tags" }).fill("search");
@@ -1166,14 +1166,14 @@ try {
     await page.locator("[data-set-provider]").click();
     await page.getByRole("menuitem", { name: /^GitLab$/ }).click();
     await page.waitForFunction(() => (window as any).__pvGitLog.getState().tools?.setting === "gitlab", null, { timeout: 10000 });
-    check(gitIn("config", "--get", "remote.origin.raeprovider") === "gitlab", "SH4 Set provider… → GitLab writes remote.origin.raeprovider");
+    check(gitIn("config", "--get", "remote.origin.pervidereprovider") === "gitlab", "SH4 Set provider… → GitLab writes remote.origin.pervidereprovider");
     check(await mr12.first().waitFor({ timeout: 15000 }).then(() => true, () => false), "SH4 with the provider set to GitLab, the MR chip appears (from git's refs)");
     check((await page.locator("[data-host-chip]").getAttribute("data-host-state")) === "git-only", "SH4 the chip: git only (glab isn't logged in there), not unknown");
     // None from the dropdown: no chips, no host asked
     await page.locator("[data-provider-pick] select").selectOption("none");
     await page.waitForFunction(() => (window as any).__pvGitLog.getState().tools?.setting === "none", null, { timeout: 10000 });
     await waitHead(/No provider/);
-    check(gitIn("config", "--get", "remote.origin.raeprovider") === "none", "SH5 the dropdown's None writes remote.origin.raeprovider = none");
+    check(gitIn("config", "--get", "remote.origin.pervidereprovider") === "none", "SH5 the dropdown's None writes remote.origin.pervidereprovider = none");
     await page.waitForFunction(() => !(window as any).__pvGitLog.getState().requests?.requests?.length, null, { timeout: 10000 });
     check((await prChips().count()) === 0, "SH5 None removes the MR chips");
     writeFileSync(hostLog, "");
@@ -1193,7 +1193,7 @@ try {
     });
     let unset = "";
     try {
-      unset = gitIn("config", "--get", "remote.origin.raeprovider");
+      unset = gitIn("config", "--get", "remote.origin.pervidereprovider");
     } catch {
       unset = "";
     }

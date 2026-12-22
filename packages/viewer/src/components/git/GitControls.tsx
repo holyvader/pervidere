@@ -37,7 +37,7 @@ import { showRefHistory } from "../../lib/gitLog.ts";
  */
 
 type Diff = NonNullable<ScanSettings["diff"]>;
-const SOURCE_KEY = (root: string) => `rae.requestSource:${root}`;
+const SOURCE_KEY = (root: string) => `pervidere.requestSource:${root}`;
 const SOURCES: { value: RequestSource; label: string }[] = [
   { value: "auto", label: "Auto" },
   { value: "gh", label: "GitHub CLI" },

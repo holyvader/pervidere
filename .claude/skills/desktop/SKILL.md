@@ -24,9 +24,14 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   Listed with `builtin: true`; never written or removed (`/remove` → 400); a user-folder plugin with the same
   id wins (`overridesBuiltin`), and removing it keeps the keychain entries (bound by id). The server logs
   `plugins: <dir>; built in: <dir|none>` at start.
+- **The app's old name** (React App Explorer, up to 0.1.66): `legacy.cjs` copies the old data folder and
+  sign-ins on the first launch (never moves or changes them; open worktrees are linked, not copied), and
+  `packages/schema/src/legacy.ts` lists every old name still read (settings, keychain, `git config` keys,
+  thread branches and markers, the plugin global). New code writes the new names only; legacyNames.test.ts
+  fails when an old one appears outside those files.
 - `packages/desktop` (`@pervidere/desktop`) — Electron. `main.cjs`: opens the window on `loading/index.html`,
-  spawns the sidecar with `--port 0 --snapshots <appData>/dev.rae.explorer/snapshots --log
-  ~/Library/Logs/dev.rae.explorer/server.log --builtin-plugins <resources>/builtin-plugins` and `PERVIDERE_TSGO_PATH=<resources>/tsgo/tsc`, navigates to
+  spawns the sidecar with `--port 0 --snapshots <appData>/dev.pervidere.app/snapshots --log
+  ~/Library/Logs/dev.pervidere.app/server.log --builtin-plugins <resources>/builtin-plugins` and `PERVIDERE_TSGO_PATH=<resources>/tsgo/tsc`, navigates to
   the URL it prints, shows why it died on the loading page (`window.pvServerFailed`). On quit it writes
   `quit` to the sidecar's stdin and kills it 400 ms later (a closed stdin also makes it stop its
   scripts). The page gets **nothing from Electron**: no preload, `contextIsolation` + `sandbox`, the
@@ -41,7 +46,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   with a Bun test server: test/tlsProbe.ts gives the server a cert for `example.test` only (test CA
   through the injectable `ca`) and asserts success on the pinned address and `ERR_TLS_CERT_ALTNAME_INVALID`
   for another name — that proves the name went out as SNI.
-  Plugin secrets live in the OS keychain through `Bun.secrets` (service `dev.rae.explorer.plugins`,
+  Plugin secrets live in the OS keychain through `Bun.secrets` (service `dev.pervidere.app.plugins`,
   `<plugin>/<secret>`; a basic secret's value is `username:token`), with a 0600 index of names/bindings
   (and a slot secret's one saved host) in `<data>/plugin-secrets.json`; `PluginSecrets.savedHost` is the
   one validity rule for `/fetch`'s hosts, `GET /secrets`, `isPluginLink` (`/api/open`) and the value; on a
@@ -73,7 +78,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `item.click(undefined, win)`, presses keys with `webContents.sendInputEvent`. macOS key order can't be
   checked there: see the manual Mac list in the PR.
 - `packages/desktop/package.ts` — `@electron/packager`: `React App Explorer.app` (bundle id
-  `dev.rae.explorer`, the version from `package.json`, `LSMinimumSystemVersion` 13.0 — Bun's minimum),
+  `dev.pervidere.app`, the version from `package.json`, `LSMinimumSystemVersion` 13.0 — Bun's minimum),
   the sidecar, `tsgo/`, `builtin-plugins/` and `loading/` as resources, ad-hoc signed (nested executables first), and a
   `.dmg` in `out/` made by **appdmg**: its window (660 × 400) is `dmg/background.png` + `@2x` (combined
   into a Retina TIFF), drawn like the app draws a diagram in its Paper palette: the app in a file frame,
@@ -153,17 +158,17 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   413, known project roots only, no links, canonical JSON). Both servers call the same handler.
 - **Claude threads** (`scanner/src/threads.ts`, `threadsRequest`; both servers call it): GET /api/threads?path=
   (Main + the project's records, `self` when the path is a thread's worktree), POST /api/threads {path, title,
-  isolated} (≤ 12; isolated → branch `rae/<slug>-<id6>` + a locked linked worktree under the app data's
+  isolated} (≤ 12; isolated → branch `pervidere/<slug>-<id6>` + a locked linked worktree under the app data's
   `threads/<repoHash>/<id>/tree`, hooks off), POST /api/threads/finish {path, id, action: apply|keep|discard}
-  (apply = `git apply` of the branch's diff; keep/discard compare-and-swap on the branch, never a non-`rae/`
+  (apply = `git apply` of the branch's diff; keep/discard compare-and-swap on the branch, never a non-`pervidere/`
   branch, only `git worktree remove`; one finish per thread at a time, no turn meanwhile → 409); bodies capped
-  at 64 KB → 413. Dev worktrees: `<tmp>/rae-threads/<hash of the data folder>`; the start-up sweep removes only
+  at 64 KB → 413. Dev worktrees: `<tmp>/pervidere-threads/<hash of the data folder>`; the start-up sweep removes only
   trees whose marker names its own data folder and whose record is finished.
   Records: `thread-records/<rootHash>.json`. Turns take `thread` (one session per `{root, thread}`, ≤ 3 running →
   429), `effort`, `instructions`; history per thread (`<hash>-<thread>.json`). `/api/snapshots` returns `threadsRoot`.
 - **Parallel writers** (`scanner/src/forks.ts`, routed inside `threadsRequest`, so both servers have them): POST
   /api/threads/fork {path, thread?, group, loop?, handoff?, lanes:[{lane,label?,carry?,writes?}]} makes one snapshot
-  commit of the host (the thread's folder, from its record) and a locked worktree per writer on `rae/par-<id6>-<lane>`
+  commit of the host (the thread's folder, from its record) and a locked worktree per writer on `pervidere/par-<id6>-<lane>`
   under threadsRoot (marker with `fork`/`lane`: never a thread, and no turn may be rooted in it: A11); POST
   /fork/finish {path,id,action: merge|keep|discard} merges in branch order with plain `git merge-tree` (host taken as a
   commit on the base, so git 2.38 works; never `--merge-base`), moves conflicted lanes' branches before one `git apply`;
@@ -184,7 +189,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   (ignored files and the rest of a monorepo stay), and returns the backup sha (`git checkout <sha> -- .` restores).
   A dialog opened from a popover waits for the popover to close (180 ms): its focus going back would close it.
 - Scripts list a built-in `(install)` first (`INSTALL_SCRIPT` in @pervidere/schema): `<package manager> install`.
-- **Diagnosing a user's machine:** the app's server logs to `~/Library/Logs/dev.rae.explorer/server.log`
+- **Diagnosing a user's machine:** the app's server logs to `~/Library/Logs/dev.pervidere.app/server.log`
   (the previous run is kept as `.1`). It records startup facts (macOS version, CPU, temp folder, the
   TypeScript binary and its lib files) and every scan step. Ask for this file first.
 - The type pass also has a **stall watchdog** (`PERVIDERE_TYPES_STALL_MS`, default 60s with no file
@@ -225,13 +230,13 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   with that platform, build on that OS); the sidecar needs that platform's `@oxc-parser/binding-*`, `@oxc-resolver/binding-*` and
   `@typescript/typescript-*` installed. `build.ts --target bun-linux-x64|bun-windows-x64|…` picks them.
 - Unsigned builds: macOS Gatekeeper / Windows SmartScreen warn. Signing + notarization are not set up.
-- `/api/storage` (GET / PUT `{entries}`): the viewer's `rae.*` localStorage, kept in `<appData>/viewer-storage.json` next to the snapshots folder. The sidecar listens on `--port 0`, a new origin each launch, so the web view's localStorage would otherwise start empty.
+- `/api/storage` (GET / PUT `{entries}`): the viewer's `pervidere.*` localStorage, kept in `<appData>/viewer-storage.json` next to the snapshots folder. The sidecar listens on `--port 0`, a new origin each launch, so the web view's localStorage would otherwise start empty.
 - **Ports** (`GET /api/ports?port=` → `{listeners: [{pid, command}]}`, `POST /api/ports/free {port, pids}` → `{killed}`): `@pervidere/scanner/ports` (lsof / ps; Windows netstat + tasklist / taskkill), routes in both servers; only pids still listening on that port, never the server's own.
 - **Live preview** (`POST /api/preview {target, path}` → `{url}`): `startPreview` from `@pervidere/scanner/preview` (scanner/src/preview/proxy.ts, Node's http only so both servers share it), routes in both `server.ts` and the Vite plugin. Only local dev servers; one proxy per target, kept while the server runs, listening on 127.0.0.1:0. The page script is `pvPreviewHook.toString()`: it survives the sidecar's minified compile (checked), as long as it stays self-contained.
 - **Terminal** (`GET /api/terminal/events` NDJSON, `POST /api/terminal/{open,input,resize,clear,close}`; `scanner/src/terminal.ts`, both servers): the user's login shell in a pty (`pty.ts`, Bun's `terminal` spawn option; under Vite, which is Node, the shells live in a Bun child, `terminalHost.ts`). A shell runs whatever is typed, so nothing here may loosen the isTrusted gate or the JSON-only POSTs. Ended on quit (`stopAllTerminals`). Its menu's Paste needs `clipboard-read`, granted in main.cjs to the app's own top frame only.
 - **package.json scripts** (`/api/scripts?path=`, `POST /api/scripts/run {path, script}`, `POST /api/scripts/stop {id}`, `GET /api/scripts/log?id=&from=` NDJSON): shared logic in `@pervidere/scanner/scripts` (scanner/src/scripts.ts), routes in both `server.ts` and the Vite plugin. Only scripts the package.json names, run by name with the folder's package manager (lockfile → bun / pnpm / yarn / npm), never a command from the page; **in a pseudo-terminal** (macOS / Linux: the system's `script`, `inTerminal` in scripts.ts — `isTTY` true as in the user's shell: some servers start their UI only then, e.g. one that is also an MCP server on stdio; stdin is a pipe from a `sleep` that never ends, which the program's shell ends when it exits because macOS' `script` waits for end of input; `\r\n` and redrawn lines cleaned; stdout and stderr arrive merged; `PERVIDERE_SCRIPTS_NO_TTY=1` or no `script` → plain pipes with an open stdin); Stop sweeps the whole process tree (the terminal puts the program in a session of its own); the runs (and the preview proxies) are kept on `globalThis`, so the Vite dev API loading scripts.ts again on a restart (its config or a file it imports changed) still knows the runs it started — a restart used to forget them while their processes kept running (proxies of the previous copy are closed; the reloaded page asks for new ones); the child gets the **login shell's PATH** (`$SHELL -ilc`, once; an app from the Finder has a bare PATH) and its own process group, so Stop ends what it started. Runs live in the server process (a page reload follows them again). On quit, `main.cjs` writes `quit` to the sidecar's stdin and waits 400 ms before killing it: a kill alone would leave the scripts' process groups running.
 - **The Git panel** (both servers, shared routers in scanner): `GET /api/git/refs`, `/log`, `/commit`, `/resolve`, `/locate`, `/branch-flow`, `/commit-requests` (`gitLogRequest`, read only, `Cache-Control: no-store`) and `GET /api/git/switch-check`, `POST /api/git/branch-at`, `POST /api/git/switch` (`gitWriteRequest`; POST + JSON + body ≤ 4 KB → else 405 / 415 / 413; the server passes `scanning` into the context; each POST logs one line). Parity: scanner/test/gitLogParity.test.ts.
-- **A remote's Provider setting** (self-hosted GitLab / GitHub Enterprise): `POST /api/git/provider {path, remote, provider: github|gitlab|none|auto}` goes through `gitBranchRequest` like `/branch` and `/branch-issue` (both servers match `GIT_BRANCH_ROUTES`; POST + JSON + body ≤ 4 KB, 413 / errors with `no-store`; a project the app has read, not a thread's copy; `git config --local remote.<name>.raeprovider`, auto unsets). `GET /api/git/tools` answers the provider (`provider`, `providerFrom` setting | url | login, `setting`, `detected`, `remote`). Parity in gitLogParity.test.ts.
+- **A remote's Provider setting** (self-hosted GitLab / GitHub Enterprise): `POST /api/git/provider {path, remote, provider: github|gitlab|none|auto}` goes through `gitBranchRequest` like `/branch` and `/branch-issue` (both servers match `GIT_BRANCH_ROUTES`; POST + JSON + body ≤ 4 KB, 413 / errors with `no-store`; a project the app has read, not a thread's copy; `git config --local remote.<name>.pervidereprovider`, auto unsets). `GET /api/git/tools` answers the provider (`provider`, `providerFrom` setting | url | login, `setting`, `detected`, `remote`). Parity in gitLogParity.test.ts.
 - **Tests** (`GET /api/tests?path=[&refresh=1]` info, `GET /api/tests/state`, `POST /api/tests/run {path, scope, mode: run|debug}` (409 with `running` while one runs), `/stop`, `/dismiss`, `/clear`, `GET /api/tests/events?id=&from=` NDJSON): `@pervidere/scanner/tests`, routes in both `server.ts` and the Vite plugin, known roots only, 64 KB body cap, argv only. The runner gets its own process group; quit (stdin `quit` or end) runs `stopAllTestRuns` next to the scripts' stop. Coverage (stage 2): `mode: coverage` (409 `coverage-provider` with the install command when vitest's provider is missing), `GET /api/tests/coverage?file=`, `/coverage/snapshots`, `POST /coverage/files`, `/coverage/pin`, `/coverage/delete`; snapshots live in the data folder (`dirname(snapshotsDir)`/coverage), never in the project.
 - **git init** (`POST /api/git/init {path}`, `gitInit` in scanner/src/gitWrite.ts, routed with the other
   `GIT_WRITE_ROUTES` by both servers): an absolute path to a folder (no symlink) that is a project the app

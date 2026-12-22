@@ -27,7 +27,7 @@ const name = (sha: string) => Object.entries(S).find(([, v]) => v === sha)?.[0] 
 
 describe("pure parts", () => {
   test("decorations, tracking, refs, dates", () => {
-    expect(parseDecorations("HEAD -> refs/heads/main, refs/remotes/origin/main, refs/remotes/origin/HEAD, tag: refs/tags/v1.0, refs/stash, refs/rae/fetch/1-1")).toEqual([
+    expect(parseDecorations("HEAD -> refs/heads/main, refs/remotes/origin/main, refs/remotes/origin/HEAD, tag: refs/tags/v1.0, refs/stash, refs/pervidere/fetch/1-1")).toEqual([
       { kind: "head", name: "main" },
       { kind: "remote", name: "origin/main" },
       { kind: "tag", name: "v1.0" },

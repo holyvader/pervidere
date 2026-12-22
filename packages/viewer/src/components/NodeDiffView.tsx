@@ -51,7 +51,7 @@ function ThreadRows({ threads, cols, split }: { threads: ReviewThread[]; cols: n
 
 export type DiffMode = "split" | "inline";
 
-const MODE_KEY = "rae.codeDiffMode";
+const MODE_KEY = "pervidere.codeDiffMode";
 
 export interface NodeDiffViewProps {
   node: GraphNode;

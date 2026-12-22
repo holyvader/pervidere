@@ -7,7 +7,7 @@ import { renderPluginMarkdown } from "../src/lib/pluginMarkdown.ts";
 import { normalizeDetail, normalizeView } from "../src/lib/pluginViews.ts";
 
 /*
- * plugins/jira/main.js run against a fake `rae` whose views.set / views.detail check states as the host
+ * plugins/jira/main.js run against a fake `pervidere` whose views.set / views.detail check states as the host
  * does (normalizeView / normalizeDetail), and whose net.fetch answers from the harness's fake Jira
  * (scanner/src/fakeJira.ts): JQL per filter, people, errors (A10 precedence), the ticket document,
  * ADF → Markdown (A12), the branch name (A11) and the thread prompt (Jira spec §3–§5, design §4–§8).
@@ -69,7 +69,7 @@ function run(opts: Opts = {}) {
     const a = fakeJira(u.pathname, u.searchParams, key, true);
     return res(a.status, a.body, a.headers ?? {});
   };
-  const rae = {
+  const pervidere = {
     net: {
       fetch: async (url: string, init: { secret?: string; method?: string }) => {
         if (net.inFlight >= NET_CONCURRENT) {
@@ -106,7 +106,7 @@ function run(opts: Opts = {}) {
     threads: { start: async (t: { title: string; prompt: string }) => (threads.push(t), { created: false }) },
     ui: { notify: (m: string) => void notices.push(m) },
   };
-  new Function("rae", src)(rae);
+  new Function("pervidere", src)(pervidere);
   const open = async (row: string) => {
     const d = await onOpen!(row);
     const r = normalizeDetail(d, { commands, links, name: "Jira" });

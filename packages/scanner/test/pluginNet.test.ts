@@ -58,7 +58,7 @@ describe("branch names (spec §3.4, one table for the page and the server)", () 
     expect(pluginBranchError(n)).toBeUndefined();
     expect(gitBranchName(n)).toBe(isBranchName(n));
   });
-  test.each(["rae/x", "rae", "-x", "a..b", "HEAD", "refs/heads/x", "a".repeat(101), "a b", "a~b", "a^b", "a:b", "x.lock", "x/", "", ".x"])("refused %p", (n) => {
+  test.each(["pervidere/x", "pervidere", "-x", "a..b", "HEAD", "refs/heads/x", "a".repeat(101), "a b", "a~b", "a^b", "a:b", "x.lock", "x/", "", ".x"])("refused %p", (n) => {
     expect(pluginBranchError(n)).toBeString();
   });
   test("gitBranchName is the scanner's isBranchName", () => {
@@ -112,7 +112,7 @@ describe("the pipeline", () => {
     expect(r.status).toBe(200);
     expect(Object.keys(r.headers)).toEqual(["content-type"]);
     const echoed = JSON.parse(r.body);
-    expect(echoed.headers["user-agent"]).toBe("react-app-explorer-plugin/net-hostile");
+    expect(echoed.headers["user-agent"]).toBe("pervidere-plugin/net-hostile");
     expect(echoed.headers.cookie).toBeUndefined();
     expect(echoed.headers.origin).toBeUndefined();
     expect(echoed.headers.referer).toBeUndefined();

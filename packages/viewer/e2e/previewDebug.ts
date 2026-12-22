@@ -90,7 +90,7 @@ await waitFor(`${url}api/snapshots`);
 // a debugging port for the server's debugger
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH, args: ["--site-per-process", `--remote-debugging-port=${cdpPort}`] });
 const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 2 });
-await ctx.addInitScript(([key, target]) => localStorage.setItem(key!, JSON.stringify(target)), [`rae.previewTarget:${app}`, `http://localhost:${appPort}`]);
+await ctx.addInitScript(([key, target]) => localStorage.setItem(key!, JSON.stringify(target)), [`pervidere.previewTarget:${app}`, `http://localhost:${appPort}`]);
 const page = await ctx.newPage();
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));

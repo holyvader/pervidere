@@ -151,9 +151,9 @@ export async function writeReview(s: Snapshot, action: "comment" | "reply" | "re
   return { url: data.url };
 }
 
-/* drafts: kept per request (`rae.reviewDrafts:<key>`), until submitted or deleted */
+/* drafts: kept per request (`pervidere.reviewDrafts:<key>`), until submitted or deleted */
 
-const DRAFTS = (key: string) => `rae.reviewDrafts:${key}`;
+const DRAFTS = (key: string) => `pervidere.reviewDrafts:${key}`;
 
 interface DraftsState {
   key?: string;

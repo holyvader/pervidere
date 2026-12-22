@@ -58,7 +58,7 @@ describe("POST /branch-at", () => {
       ["feat/", 400, "Can't end with “/” or “.lock”"],
       ["a".repeat(251), 400, "Too long (250 characters at most)"],
       ["HEAD", 400, "Not a valid branch name"],
-      ["rae/x", 400, "Branches under rae/ belong to Claude threads"],
+      ["pervidere/x", 400, "Branches under pervidere/ belong to Claude threads"],
       ["feat/login", 409, "That name is taken"],
     ];
     for (const [name, status, why] of cases) {
@@ -164,11 +164,11 @@ describe("POST /switch", () => {
     }
   });
 
-  test("a Claude thread's rae/ branch can't be switched to (code review S6)", async () => {
-    g("branch", "rae/par-abc123", "feat/search");
+  test("a Claude thread's pervidere/ branch can't be switched to (code review S6)", async () => {
+    g("branch", "pervidere/par-abc123", "feat/search");
     const w = where();
-    const r = await gitSwitch(ctx(), root, "rae/par-abc123");
-    expect(r).toMatchObject({ status: 400, body: { code: "thread_branch", error: "Branches under rae/ belong to Claude threads: switching to one isn't offered." } });
+    const r = await gitSwitch(ctx(), root, "pervidere/par-abc123");
+    expect(r).toMatchObject({ status: 400, body: { code: "thread_branch", error: "Branches under pervidere/ belong to Claude threads: switching to one isn't offered." } });
     expect(where()).toBe(w);
   });
 
@@ -197,9 +197,9 @@ describe("POST /switch", () => {
     const f = join(root, "README.md");
     writeFileSync(f, "my unsaved work\n");
     const r = await gitSwitch(ctx(), root, "origin/release/1.0", true);
-    expect(r).toMatchObject({ status: 200, body: { branch: "release/1.0", stashed: "RAE: changes on main before checking out release/1.0" } });
+    expect(r).toMatchObject({ status: 200, body: { branch: "release/1.0", stashed: "Pervidere: changes on main before checking out release/1.0" } });
     expect(g("status", "--porcelain", "--untracked-files=no")).toBe("");
-    expect(g("stash", "list", "--format=%s")).toContain("RAE: changes on main before checking out release/1.0");
+    expect(g("stash", "list", "--format=%s")).toContain("Pervidere: changes on main before checking out release/1.0");
     g("switch", "-q", "main");
     g("stash", "pop", "-q");
     expect(readFileSync(f, "utf8")).toBe("my unsaved work\n");
@@ -275,7 +275,7 @@ describe("guards shared by both writes", () => {
     const threadsRoot = join(tmp, "tr");
     const folder = join(threadsRoot, "grp", "abcd1234");
     mkdirSync(join(folder, "tree"), { recursive: true });
-    writeFileSync(join(folder, ".rae-thread"), JSON.stringify({ dataDir: tmp, commonDir: "x", repo: root, rootDir: root, branch: "rae/x-abcd12", base: "x", id: "abcd1234" }));
+    writeFileSync(join(folder, ".pervidere-thread"), JSON.stringify({ dataDir: tmp, commonDir: "x", repo: root, rootDir: root, branch: "pervidere/x-abcd12", base: "x", id: "abcd1234" }));
     for (const r of await both(ctx({ threadsRoot, knownRoot: () => true }), join(folder, "tree"))) expect(r).toMatchObject({ status: 400, body: { code: "thread" } });
     expect(refs()).toBe(s0);
     expect(where()).toBe(w);

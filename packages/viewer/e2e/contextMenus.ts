@@ -26,8 +26,8 @@ const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { sn
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge` first");
 await page.addInitScript((file) => {
-  localStorage.setItem("rae.scanMerge", "false");
-  if (!localStorage.getItem("rae.lastSnapshot")) localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
+  localStorage.setItem("pervidere.scanMerge", "false");
+  if (!localStorage.getItem("pervidere.lastSnapshot")) localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
 // a finished "e2e-out" run with a file link in its output, so the Scripts output's link menu and Clear show
 await page.route(/\/api\/scripts\?/, async (route) => {
@@ -210,9 +210,9 @@ await page.evaluate(() => document.getElementById("pv-e2e-link")?.remove());
 await page.evaluate(() => {
   const st = (window as any).__pv.getState();
   const root = st.snapshot.rootDir;
-  localStorage.setItem(`rae.previewAddresses:${root}`, JSON.stringify([{ id: "pl", name: "PL", url: "http://127.0.0.1:9", tag: 1 }, { id: "cz", name: "CZ", url: "http://127.0.0.1:8", connect: "http://localhost:8", tag: 2 }]));
-  localStorage.setItem(`rae.previewAddress:${root}`, JSON.stringify("pl"));
-  localStorage.setItem(`rae.previewTarget:${root}`, JSON.stringify("http://127.0.0.1:9"));
+  localStorage.setItem(`pervidere.previewAddresses:${root}`, JSON.stringify([{ id: "pl", name: "PL", url: "http://127.0.0.1:9", tag: 1 }, { id: "cz", name: "CZ", url: "http://127.0.0.1:8", connect: "http://localhost:8", tag: 2 }]));
+  localStorage.setItem(`pervidere.previewAddress:${root}`, JSON.stringify("pl"));
+  localStorage.setItem(`pervidere.previewTarget:${root}`, JSON.stringify("http://127.0.0.1:9"));
 });
 await page.reload();
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
@@ -311,8 +311,8 @@ await page.keyboard.press("Escape");
   const dir = await page.evaluate(() => (window as any).__pv.getState().snapshot?.rootDir as string);
   await page.evaluate(
     ([dir, branch, from, to]) => {
-      localStorage.setItem(`rae.syncLast:${dir}`, JSON.stringify({ dir, branch, from, to, target: branch, count: 2, at: Date.now() }));
-      localStorage.setItem("rae.whatChangedTarget", JSON.stringify(branch));
+      localStorage.setItem(`pervidere.syncLast:${dir}`, JSON.stringify({ dir, branch, from, to, target: branch, count: 2, at: Date.now() }));
+      localStorage.setItem("pervidere.whatChangedTarget", JSON.stringify(branch));
     },
     [dir, branch, from, to],
   );
@@ -329,7 +329,7 @@ await page.keyboard.press("Escape");
   }
   await expectMenu("What changed: the dialog", page.getByRole("dialog").getByText(/brought \d+ new commit/), ["Show all", "Open in Git log", "What changed settings…", "Dismiss"], { inDialog: true });
   await page.keyboard.press("Escape");
-  await page.evaluate((dir) => localStorage.removeItem(`rae.syncLast:${dir}`), dir);
+  await page.evaluate((dir) => localStorage.removeItem(`pervidere.syncLast:${dir}`), dir);
 }
 
 // the window never scrolls (lib/pinShell.ts): a scroll by code on the page, #root or the shell is undone

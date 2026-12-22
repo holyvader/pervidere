@@ -48,9 +48,9 @@ export interface CommitDialogState {
   n: number;
 }
 
-const HOOKS_KEY = "rae.commit.hooks";
+const HOOKS_KEY = "pervidere.commit.hooks";
 /** The message being written, kept per project until it's committed (closing the dialog keeps it). */
-const draftKey = (dir: string) => `rae.commit.draft:${dir}`;
+const draftKey = (dir: string) => `pervidere.commit.draft:${dir}`;
 
 /** Every field (undefined too): a zustand `set` merges, so one left out would carry over to the next open. */
 const closed = (): Omit<CommitDialogState, "n" | "hooks"> => ({ open: false, push: false, dir: undefined, files: [], branch: undefined, base: undefined, first: false, unticked: new Set(), picked: undefined, message: "", phase: "idle", error: undefined, committed: undefined });

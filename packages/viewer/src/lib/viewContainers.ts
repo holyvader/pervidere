@@ -6,13 +6,13 @@ import { readSetting, writeSetting } from "./settings.ts";
 import { viewSources, BUILTIN_VIEWS, clampRatio, type ContainerId, containerOf, moveView, normalizeLayout, putInHalf, resetLocations, rightShown, splitPair, type ViewId, type ViewInfo, type ViewLayout, viewsIn } from "./viewLayout.ts";
 
 /**
- * View containers (R1 / R5 / R6), the state: the layout (lib/viewLayout.ts, `rae.viewLayout`), the
+ * View containers (R1 / R5 / R6), the state: the layout (lib/viewLayout.ts, `pervidere.viewLayout`), the
  * view being dragged, and the actions every place calls (tabs, menus, the rail, the drop zones, the
  * keys). The left sidebar's shown view stays `treeView` (store), the bottom panel's its `view:<id>`
  * tab (lib/panel.ts), the right sidebar's `layout.right` or Claude (`useAgent.open`).
  */
 
-const KEY = "rae.viewLayout";
+const KEY = "pervidere.viewLayout";
 
 interface ViewContainersState {
   layout: ViewLayout;

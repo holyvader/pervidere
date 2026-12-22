@@ -2,7 +2,7 @@
  * Diagram palettes: the colours of the canvas, cards, frames, node kinds, relations, diff marks and
  * selection. `paper` is the theme's own (theme.ts reads it); the others override the same CSS
  * variables under `html[data-palette="…"]` (and `html.dark[data-palette="…"]`), set by
- * `setDiagramPalette` and stored as `rae.palette`. The shell's neutrals don't change.
+ * `setDiagramPalette` and stored as `pervidere.palette`. The shell's neutrals don't change.
  *
  * The overrides go in a plain <style> of their own (`installDiagramPalettes`), not the theme's
  * `globalCss`: Chakra puts that in `@layer base`, before the layer holding its token variables, and
@@ -297,7 +297,7 @@ export const diagramPaletteCss: Record<string, Record<string, string>> = (() => 
 
 // ---- the chosen palette ----------------------------------------------------------------------
 
-const KEY = "rae.palette";
+const KEY = "pervidere.palette";
 const listeners = new Set<() => void>();
 const isId = (v: unknown): v is DiagramPaletteId => typeof v === "string" && v in SPECS;
 

@@ -15,7 +15,7 @@ export const MR_FILTERS: { value: MrFilter; label: string }[] = [
   { value: "review", label: "Review requested" },
   { value: "all", label: "All" },
 ];
-const FILTER_KEY = "rae.gitMrs.filter";
+const FILTER_KEY = "pervidere.gitMrs.filter";
 /** While shown: read again this often, and on coming back when older than STALE_MS. */
 export const AUTO_MS = 2 * 60_000;
 export const STALE_MS = 60_000;

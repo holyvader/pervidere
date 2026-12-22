@@ -50,7 +50,7 @@ const real = (p: string) => {
 };
 
 /** Who the baseline commits say wrote them (git refuses a commit without one; the user's config may have none). */
-const AUTHOR = { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "rae@localhost", GIT_COMMITTER_NAME: "React App Explorer", GIT_COMMITTER_EMAIL: "rae@localhost" };
+const AUTHOR = { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "pervidere@localhost", GIT_COMMITTER_NAME: "React App Explorer", GIT_COMMITTER_EMAIL: "pervidere@localhost" };
 
 /**
  * The working tree as a commit (tracked and untracked files, .gitignore respected), without touching

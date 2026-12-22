@@ -10,7 +10,7 @@ import { type ElementCov, elementCoverage } from "./coverageLens.ts";
  * Coverage in the viewer (F8, F11, F12): the lens's mode (one writer, `setCoverageMode`, as
  * `setDiffMode` is the diff's), the shown run per package (the newest, or one picked for the
  * session), the per-file data fetched on demand and cached per run, and the "provider missing"
- * callout. Kept: `rae.coverageMode` and `rae.coverageLast`. Nothing about it redraws the graph.
+ * callout. Kept: `pervidere.coverageMode` and `pervidere.coverageLast`. Nothing about it redraws the graph.
  */
 
 export type LensMode = Exclude<CoverageMode, "off">;
@@ -36,7 +36,7 @@ interface CoverageStore {
   missingFor?: { file: string; x: number; y: number };
   /** Bumped when files change on disk (the watcher, a save): Changed lines reads its lines again. */
   diskGen: number;
-  /** Follow between the panes (F16, `rae.coverageSync`): a pick in one pane marks the other. */
+  /** Follow between the panes (F16, `pervidere.coverageSync`): a pick in one pane marks the other. */
   sync: boolean;
   /** The one shared highlight of side by side (F16): written on a deliberate act, read by the other pane. */
   focus?: CovFocus;
@@ -68,9 +68,9 @@ export interface CovFlash {
   at: number;
 }
 
-const MODE_KEY = "rae.coverageMode";
-const LAST_KEY = "rae.coverageLast";
-const SYNC_KEY = "rae.coverageSync";
+const MODE_KEY = "pervidere.coverageMode";
+const LAST_KEY = "pervidere.coverageLast";
+const SYNC_KEY = "pervidere.coverageSync";
 const MODES: CoverageMode[] = ["off", "all", "changed"];
 
 export const useCoverage = create<CoverageStore>(() => ({

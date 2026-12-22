@@ -80,8 +80,8 @@ const until = async (f: () => Promise<boolean>, ms = 5000) => {
 };
 
 await page.addInitScript(() => {
-  localStorage.setItem("rae.scanMerge", "false");
-  localStorage.setItem("rae.agentChangesOpen", "true");
+  localStorage.setItem("pervidere.scanMerge", "false");
+  localStorage.setItem("pervidere.agentChangesOpen", "true");
 });
 const panel = () => page.getByRole("complementary", { name: "Claude" });
 const log = () => panel().getByRole("log", { name: "Conversation with Claude" });

@@ -45,8 +45,8 @@ export function ScriptsConsole() {
   const actions = { show, run: (n: string, o?: { debug?: boolean }) => void run(n, o), restart: (n: string, o?: { debug?: boolean }) => void restart(n, o), stop: (n: string) => void stop(n), dismiss: (n: string) => void dismiss(n), clearLog };
   const sheet = useRef<HTMLElement>(null);
   // the output's view (design A): Raw and Group repeats are kept, the filter is this console's
-  const [raw, setRaw] = usePersistentState<boolean>("rae.scripts.raw", false);
-  const [group, setGroup] = usePersistentState<boolean>("rae.scripts.group", true);
+  const [raw, setRaw] = usePersistentState<boolean>("pervidere.scripts.raw", false);
+  const [group, setGroup] = usePersistentState<boolean>("pervidere.scripts.group", true);
   const [filters, setFilters] = useState<Omit<OutputView, "group">>({ query: "", kind: "all", hidden: new Set() });
   const outView: OutputView = { ...filters, group };
   const setView = (v: Partial<OutputView>) => {

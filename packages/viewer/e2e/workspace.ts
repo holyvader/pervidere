@@ -117,7 +117,7 @@ const until = async (fn: () => Promise<boolean>, ms: number) => {
   return false;
 };
 await page.addInitScript(() => {
-  if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
+  if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
 });
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 const api = async <T,>(path: string) => (await (await fetch(`${url}${path}`)).json()) as T;
@@ -392,7 +392,7 @@ try {
   check((await threadTab("Main").count()) === 1, "F2.3.a the Claude panel's thread strip lists Main");
   await newThread("Fix header");
   const fix = (await threadsOf(next)).find((t) => t.title === "Fix header");
-  check(!!fix?.isolated && !!fix.dir && existsSync(fix.dir) && /^rae\/fix-header-/.test(fix.branch ?? ""), `F2.3 "Fix header" is isolated, with its folder and branch (${fix?.branch} ${fix?.dir})`);
+  check(!!fix?.isolated && !!fix.dir && existsSync(fix.dir) && /^pervidere\/fix-header-/.test(fix.branch ?? ""), `F2.3 "Fix header" is isolated, with its folder and branch (${fix?.branch} ${fix?.dir})`);
   // F2.3.d the next message goes to that thread: [[where]] answers its branch
   await say("[[where]]");
   await until(async () => (await stateOf("Fix header")) === "done", 15000);

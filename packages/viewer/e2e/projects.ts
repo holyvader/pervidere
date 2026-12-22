@@ -4,7 +4,7 @@
  * without git, the filter and chips, every right-click menu, New worktree → opens it, Remove worktree,
  * no project tabs in the top bar, and the page with no project open.
  * Sets itself up: a git copy of packages/fixtures/next-app ("web-app" 3.0.0) with the user's own
- * worktree (hotfix) and a ticket worktree (branch.<b>.raeissue = ACME-7), a plain copy of react-app
+ * worktree (hotfix) and a ticket worktree (branch.<b>.pervidereissue = ACME-7), a plain copy of react-app
  * (no git), both scanned, and a dev server on PORT (default 5251) with PERVIDERE_WORKTREES_DIR in the temp folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/projects.ts [outDir]
  */
@@ -40,7 +40,7 @@ writeFileSync(join(web, ".gitignore"), ".explorer/\nnode_modules/\n");
   git("commit", "-qm", "init");
   git("worktree", "add", "-q", "-b", "hotfix", hotfix);
   git("worktree", "add", "-q", "-b", "ACME-7-fix-login", ticket);
-  git("config", "branch.ACME-7-fix-login.raeissue", JSON.stringify({ plugin: "jira", view: "issues", row: "ACME-7", kicker: "ACME-7", title: "Fix login redirect" }));
+  git("config", "branch.ACME-7-fix-login.pervidereissue", JSON.stringify({ plugin: "jira", view: "issues", row: "ACME-7", kicker: "ACME-7", title: "Fix login redirect" }));
   writeFileSync(join(hotfix, "HOTFIX.md"), "wip\n"); // one changed file in the user's worktree
 }
 for (const dir of [notes, web]) execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), dir, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
@@ -92,7 +92,7 @@ const until = async (fn: () => Promise<boolean>, ms: number) => {
   return false;
 };
 await page.addInitScript(() => {
-  if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
+  if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
 });
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 const root = () => store<string | undefined>("s.snapshot?.rootDir");

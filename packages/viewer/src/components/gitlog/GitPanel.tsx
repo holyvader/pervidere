@@ -268,7 +268,7 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
         </span>
       )}
       {tools?.remote && (chip?.state === "unknown" || tools.setting || (tools.provider && tools.providerFrom !== "url")) && (
-        <span className="pv-gitlog__provider" data-provider-pick="" data-menu="" title="Which kind of host this remote is on: saved in the repository's git config (remote.origin.raeprovider)" onContextMenu={(e) => openMenu(e, hostChipMenu(chip && !chip.ok ? chip.tip : undefined, tools))}>
+        <span className="pv-gitlog__provider" data-provider-pick="" data-menu="" title="Which kind of host this remote is on: saved in the repository's git config (remote.origin.pervidereprovider)" onContextMenu={(e) => openMenu(e, hostChipMenu(chip && !chip.ok ? chip.tip : undefined, tools))}>
           <Select size="xs" label="Provider" value={providerValue(tools)} onValueChange={(v) => void setProvider(v as ProviderSetting | "auto")} options={providerOptions(tools).map((o) => ({ value: o.value, label: `Provider: ${o.label}` }))} />
         </span>
       )}
@@ -319,12 +319,12 @@ function Panes() {
   const stacked = layout === "stacked";
   const folded = layout === "folded";
   // the panes' widths and open states live here, so they give way to each other (fitPanes)
-  const [branchesW, setBranchesW] = usePersistentState("rae.gitLog.branchesWidth", BRANCHES_DEFAULT_W);
-  const [branchesSetting, setBranchesOpen] = usePersistentState<boolean | null>("rae.gitLog.branchesOpen", null);
+  const [branchesW, setBranchesW] = usePersistentState("pervidere.gitLog.branchesWidth", BRANCHES_DEFAULT_W);
+  const [branchesSetting, setBranchesOpen] = usePersistentState<boolean | null>("pervidere.gitLog.branchesOpen", null);
   const forced = width < SIDE_MIN_W;
   const branchesOpen = forced ? false : (branchesSetting ?? width >= 1100);
-  const [commitW, setCommitW] = usePersistentState("rae.gitLog.detailsWidth", COMMIT_DEFAULT_W);
-  const [commitSetting, setCommitSetting] = usePersistentState("rae.gitLog.detailsOpen", true);
+  const [commitW, setCommitW] = usePersistentState("pervidere.gitLog.detailsWidth", COMMIT_DEFAULT_W);
+  const [commitSetting, setCommitSetting] = usePersistentState("pervidere.gitLog.detailsOpen", true);
   // folded (a short, narrow panel: D3, test report M2): the strip until opened, for the session only
   const [fold, setFold] = useState({ folded, open: false });
   // folded again later: the strip again (derived from the layout while rendering, not in an effect)

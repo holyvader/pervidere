@@ -1,12 +1,13 @@
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { APP_ID, LEGACY_KEYCHAIN_SERVICE } from "@pervidere/schema/legacy";
 import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, type SecretBackend, slotOf } from "@pervidere/schema/plugins";
 
 /*
  * Plugin secrets (spec F3, §3.3, review A2, A10, A15). The value goes from the app's own dialog to
  * the keychain and from there into one outgoing header; it is never written to disk in plain text
  * and never handed back to the page. Backends:
- *   os      — Bun.secrets (the macOS Keychain in the desktop sidecar), service dev.rae.explorer.plugins,
+ *   os      — Bun.secrets (the macOS Keychain in the desktop sidecar), service dev.pervidere.app.plugins,
  *             name "<plugin>/<secret>", allowUnrestrictedAccess false
  *   session — memory for this run of the server: no keychain (Linux without a secret service, or
  *             the dev server under Node). Only ERR_SECRETS_PLATFORM_ERROR switches os → session (A10)
@@ -18,7 +19,7 @@ import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, t
  * A basic secret's keychain value is `username:token`, split at the first colon.
  */
 
-export const KEYCHAIN_SERVICE = "dev.rae.explorer.plugins";
+export const KEYCHAIN_SERVICE = `${APP_ID}.plugins`;
 export const fakeKeychainOn = (env: Record<string, string | undefined> = process.env) => env.PERVIDERE_FAKE_KEYCHAIN === "1";
 export const SECRET_MAX = 4096;
 
@@ -60,9 +61,28 @@ export function osStore(api: BunSecretsApi): SecretStore {
     get backend() {
       return fallback ? "session" : "os";
     },
-    get: (name) => run(() => api.get({ service: KEYCHAIN_SERVICE, name }), (s) => s.get(name)),
+    get: (name) =>
+      run(
+        async () => {
+          const value = await api.get({ service: KEYCHAIN_SERVICE, name });
+          if (value !== null) return value;
+          // saved by the app under its old name: kept under the new one from here on
+          const old = await api.get({ service: LEGACY_KEYCHAIN_SERVICE, name }).catch(() => null);
+          if (old !== null) await api.set({ service: KEYCHAIN_SERVICE, name, value: old, allowUnrestrictedAccess: false }).catch(() => {});
+          return old;
+        },
+        (s) => s.get(name),
+      ),
     set: (name, value) => run(() => api.set({ service: KEYCHAIN_SERVICE, name, value, allowUnrestrictedAccess: false }), (s) => s.set(name, value)),
-    delete: (name) => run(async () => void (await api.delete({ service: KEYCHAIN_SERVICE, name })), (s) => s.delete(name)),
+    delete: (name) =>
+      run(
+        async () => {
+          await api.delete({ service: KEYCHAIN_SERVICE, name });
+          // or the next read would bring it back
+          await api.delete({ service: LEGACY_KEYCHAIN_SERVICE, name }).catch(() => {});
+        },
+        (s) => s.delete(name),
+      ),
   };
 }
 

@@ -330,7 +330,7 @@ describe("the controller (spec F2)", () => {
   });
 });
 
-describe("persisted per project (2.8: rae.testsWatch)", () => {
+describe("persisted per project (2.8: pervidere.testsWatch)", () => {
   // a minimal localStorage (bun has none), unless another test file set one
   const g = globalThis as { localStorage?: unknown };
   if (!g.localStorage) {
@@ -338,14 +338,14 @@ describe("persisted per project (2.8: rae.testsWatch)", () => {
     g.localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   }
   test("default off; each root its own; off and no coverage drops the entry", () => {
-    localStorage.removeItem("rae.testsWatch");
+    localStorage.removeItem("pervidere.testsWatch");
     expect(readTestsWatch("/a")).toEqual({ on: false, coverage: false });
     writeTestsWatch("/a", { on: true, coverage: true });
     writeTestsWatch("/b", { on: false, coverage: true });
     expect(readTestsWatch("/a")).toEqual({ on: true, coverage: true });
     expect(readTestsWatch("/b")).toEqual({ on: false, coverage: true });
     writeTestsWatch("/a", { on: false, coverage: false });
-    expect(JSON.parse(localStorage.getItem("rae.testsWatch")!)).toEqual({ "/b": { on: false, coverage: true } });
+    expect(JSON.parse(localStorage.getItem("pervidere.testsWatch")!)).toEqual({ "/b": { on: false, coverage: true } });
   });
 });
 

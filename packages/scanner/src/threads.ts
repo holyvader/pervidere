@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { ThreadRecord } from "@pervidere/schema";
+import { APP_BRANCH, APP_ID, isAppBranch, LEGACY_APP_ID, LEGACY_TMP, THREAD_MARKERS } from "@pervidere/schema/legacy";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, isBranchName } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
@@ -13,13 +14,13 @@ export type { ThreadRecord };
 
 /*
  * Claude threads (both servers call `threadsRequest`). Main is the project's own folder; an isolated
- * thread works in a linked git worktree on its own `rae/<slug>-<id6>` branch, in the app's data:
+ * thread works in a linked git worktree on its own `pervidere/<slug>-<id6>` branch, in the app's data:
  *
  *   <threadsRoot>/<repoHash>/<id>/tree/         the worktree (nothing of ours inside it)
- *   <threadsRoot>/<repoHash>/<id>/.rae-thread   the marker, beside it
+ *   <threadsRoot>/<repoHash>/<id>/.pervidere-thread   the marker, beside it
  *   <dataDir>/thread-records/<rootHash>.json    the project's records (outside threadsRoot)
  *
- * threadsRoot belongs to one data folder (desktop: <dataDir>/threads, dev: <tmp>/rae-threads/<hash of
+ * threadsRoot belongs to one data folder (desktop: <dataDir>/threads, dev: <tmp>/pervidere-threads/<hash of
  * dataDir>) and each marker names its data folder: a server only ever removes trees it holds a marker
  * and a record for (S1).
  *
@@ -42,7 +43,7 @@ export interface ThreadsCtx {
 
 export const MAX_THREADS = 12;
 export const THREAD_ID = /^[a-z0-9]{4,32}$/;
-const MARKER = ".rae-thread";
+const MARKER = THREAD_MARKERS[0];
 export const NOHOOKS = ["-c", "core.hooksPath=/dev/null"];
 /** `git apply` that the user's `apply.whitespace` (error, fix…) never changes or refuses (code review S2). */
 export const APPLY = [...NOHOOKS, "-c", "apply.whitespace=nowarn", "apply"];
@@ -66,13 +67,19 @@ export async function captureTree(tree: string, message: string): Promise<{ head
 }
 export const MARKER_NAME = MARKER;
 
+/** A dev server's own temp folder; one of the app's old name that still holds trees stays in use. */
+const devRoot = (kind: "threads" | "worktrees", dataDir: string) => {
+  const id = hash20(real(dataDir));
+  const old = join(tmpdir(), LEGACY_TMP[kind], id);
+  return existsSync(old) && readdirSync(old).length ? old : join(tmpdir(), `pervidere-${kind}`, id);
+};
 /**
  * Where thread worktrees go: PERVIDERE_THREADS_DIR, else the app's data (desktop) or, in dev, a folder of the
  * temp folder of that data folder's own (never shared by two dev servers with different records: S1).
  */
 /** Where the app's worktrees go (worktrees.ts): PERVIDERE_WORKTREES_DIR, else the app's data (desktop) or a temp folder of that data folder's own (dev). */
-export const worktreesRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.PERVIDERE_WORKTREES_DIR || (desktop ? join(dataDir, "worktrees") : join(tmpdir(), "rae-worktrees", hash20(real(dataDir))));
-export const threadsRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.PERVIDERE_THREADS_DIR || (desktop ? join(dataDir, "threads") : join(tmpdir(), "rae-threads", hash20(real(dataDir))));
+export const worktreesRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.PERVIDERE_WORKTREES_DIR || (desktop ? join(dataDir, "worktrees") : devRoot("worktrees", dataDir));
+export const threadsRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.PERVIDERE_THREADS_DIR || (desktop ? join(dataDir, "threads") : devRoot("threads", dataDir));
 
 export const real = (p: string) => {
   try {
@@ -96,7 +103,7 @@ export const isIndexedRoot = (entries: readonly object[], dir: string) => {
   });
 };
 /** The only branches a thread's worktree is on, and the only ones Apply / Discard ever delete. */
-export const isThreadBranch = (b: unknown): b is string => typeof b === "string" && b.startsWith("rae/") && b.length > 4 && isBranchName(b);
+export const isThreadBranch = (b: unknown): b is string => typeof b === "string" && isAppBranch(b) && isBranchName(b);
 
 /** No symlink from `root` down to `p` (each existing level checked with lstat). */
 export function noSymlinks(root: string, p: string): boolean {
@@ -163,11 +170,20 @@ export interface Marker {
   lane?: string;
 }
 export const readMarker = (folder: string): Marker | undefined => {
-  try {
-    return JSON.parse(readFileSync(join(folder, MARKER), "utf8")) as Marker;
-  } catch {
-    return undefined;
+  for (const name of THREAD_MARKERS) {
+    try {
+      return JSON.parse(readFileSync(join(folder, name), "utf8")) as Marker;
+    } catch {
+      /* the next name, else no marker */
+    }
   }
+  return undefined;
+};
+
+/** Whether a marker names this data folder, or the one it was copied from under the app's old name (packages/desktop/legacy.cjs). */
+export const isOwnMarker = (ctx: ThreadsCtx, m: Marker) => {
+  const dir = real(ctx.dataDir);
+  return m.dataDir === dir || (basename(dir) === APP_ID && m.dataDir === join(dirname(dir), LEGACY_APP_ID));
 };
 
 /** A path inside a thread's worktree → its project and thread (A9); anything else: undefined. */
@@ -250,7 +266,7 @@ export async function createThread(ctx: ThreadsCtx, path: string, title: string,
   if (!noSymlinks(troot, group)) throw new HttpError(400, "Refused: a symlink in the threads folder");
   for (let attempt = 0; ; attempt++) {
     const id = newId();
-    const branch = `rae/${slugOf(title)}-${id.slice(0, 6)}`;
+    const branch = `${APP_BRANCH}${slugOf(title)}-${id.slice(0, 6)}`;
     if (!isBranchName(branch)) throw new HttpError(400, "The title doesn't make a branch name");
     const folder = join(group, id);
     const tree = join(folder, "tree");
@@ -344,7 +360,7 @@ export async function removeTree(ctx: ThreadsCtx, folder: string): Promise<boole
       await git(m.repo, [...NOHOOKS, "worktree", "prune"]).catch(() => {});
     }
   } else rmSync(tree, { recursive: true, force: true });
-  rmSync(join(f, MARKER), { force: true });
+  for (const name of THREAD_MARKERS) rmSync(join(f, name), { force: true });
   try {
     if (!readdirSync(f).length) rmSync(f, { recursive: true });
   } catch {
@@ -397,7 +413,7 @@ async function finishOnce(ctx: ThreadsCtx, root: string, id: string, action: "ap
   const folder = dirname(rec.tree);
   const m = readMarker(folder);
   if (!m || m.id !== id) throw new HttpError(409, "The thread's folder isn't ours any more: nothing was touched");
-  // the branch is the one the app made, as the marker beside the tree says, and always a rae/ one:
+  // the branch is the one the app made, as the marker beside the tree says, and always a pervidere/ one:
   // an altered record never gets another branch moved or deleted
   if (!isThreadBranch(m.branch) || m.branch !== rec.branch) throw new HttpError(409, "The thread's branch isn't one the app made: nothing was touched");
   const branch = m.branch;
@@ -500,7 +516,7 @@ export async function sweepThreads(ctx: ThreadsCtx): Promise<{ removed: string[]
       if (!m || m.id !== id) continue;
       // only a tree of this data folder's, finished in its records (a finish whose clean-up failed):
       // another server's tree, or one being created (its record not written yet), is never touched (S1, N11)
-      if (m.dataDir !== real(ctx.dataDir)) continue;
+      if (!isOwnMarker(ctx, m)) continue;
       const rec = readRecords(ctx, m.rootDir).find((t) => t.id === id);
       if (!rec?.archived || rec.archived === "lost") continue;
       if (await removeTree(ctx, folder).catch(() => false)) out.removed.push(folder);

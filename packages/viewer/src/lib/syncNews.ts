@@ -17,9 +17,9 @@ import { WHAT_CHANGED_KEY, WHAT_CHANGED_OUTSIDE_KEY, WHAT_CHANGED_TARGET_KEY } f
 
 export { WHAT_CHANGED_CHIP_KEY, WHAT_CHANGED_KEY, WHAT_CHANGED_OUTSIDE_KEY, WHAT_CHANGED_TARGET_KEY } from "./syncKeys.ts";
 /** Per project folder: the branch and HEAD last seen. */
-export const headKey = (dir: string) => `rae.syncHead:${dir}`;
+export const headKey = (dir: string) => `pervidere.syncHead:${dir}`;
 /** Per project folder: the last sync (the chip, and the dialog opened again). */
-export const lastKey = (dir: string) => `rae.syncLast:${dir}`;
+export const lastKey = (dir: string) => `pervidere.syncLast:${dir}`;
 /** A move of HEAD this soon after the app's own pull counts as the app's. */
 const APP_WRITE_MS = 60_000;
 

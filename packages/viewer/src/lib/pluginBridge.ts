@@ -18,9 +18,9 @@ import { cancelDraft, draftDone, useThreads } from "./threads.ts";
  * and documents. Calm: nothing here polls; every request follows a user's action or a plugin's start.
  */
 
-const FILTERS_KEY = "rae.pluginFilters";
-const TABS_KEY = "rae.pluginTabs";
-const SPACE_KEY = "rae.pluginWorkspace";
+const FILTERS_KEY = "pervidere.pluginFilters";
+const TABS_KEY = "pervidere.pluginTabs";
+const SPACE_KEY = "pervidere.pluginWorkspace";
 
 export const viewKeyOf = (plugin: string, view: string) => `${plugin}/${view}`;
 export const treeViewOf = (key: string) => `plugin:${key}` as const;

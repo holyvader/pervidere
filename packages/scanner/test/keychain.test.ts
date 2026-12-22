@@ -100,7 +100,7 @@ describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
     await post(ctx, "/secrets/set", { id: "linear", integrity: await integrity(ctx, "linear"), name: "api-key", value: "lin_api_test" });
     const ok = await post(ctx, "/fetch", { id: "linear", integrity: await integrity(ctx, "linear"), url: "https://api.linear.app/graphql", method: "POST", headers: { "content-type": "application/json" }, body: '{"query":"{ viewer { id } }","variables":{}}', secret: "api-key" });
     expect(ok.status).toBe(200);
-    expect(ctx.fakeLog!.at(-1)).toMatchObject({ host: "api.linear.app", key: "test", userAgent: "react-app-explorer-plugin/linear" });
+    expect(ctx.fakeLog!.at(-1)).toMatchObject({ host: "api.linear.app", key: "test", userAgent: "pervidere-plugin/linear" });
     const hi = await integrity(ctx, "net-hostile");
     const own = await post(ctx, "/fetch", { id: "net-hostile", integrity: hi, url: "https://echo.test/", secret: "token" });
     expect(own.body).toMatchObject({ code: "no_secret" });

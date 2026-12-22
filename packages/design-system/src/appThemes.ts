@@ -9,8 +9,8 @@
  * to it), placed before the palettes' so a chosen diagram palette still wins on the canvas. Both are
  * declared again on nested `.light` / `.dark` scopes (`inTokenScopes`: React Flow's root is one).
  *
- * The choice is stored as `rae.theme` (an id); `rae.themeSync` follows the system's light / dark
- * with `rae.themeLight` / `rae.themeDark`; custom themes live in `rae.customThemes`.
+ * The choice is stored as `pervidere.theme` (an id); `pervidere.themeSync` follows the system's light / dark
+ * with `pervidere.themeLight` / `pervidere.themeDark`; custom themes live in `pervidere.customThemes`.
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
@@ -819,7 +819,7 @@ export function themeWarnings(colors: ThemeColors): string[] {
 
 // ---- custom themes ---------------------------------------------------------------------------
 
-const K = { theme: "rae.theme", sync: "rae.themeSync", light: "rae.themeLight", dark: "rae.themeDark", custom: "rae.customThemes", legacyMode: "rae.colorMode", plugins: "rae.pluginThemes" } as const;
+const K = { theme: "pervidere.theme", sync: "pervidere.themeSync", light: "pervidere.themeLight", dark: "pervidere.themeDark", custom: "pervidere.customThemes", legacyMode: "pervidere.colorMode", plugins: "pervidere.pluginThemes" } as const;
 
 function readJson<T>(key: string, fallback: T, valid: (v: unknown) => v is T): T {
   try {
@@ -873,7 +873,7 @@ export const newThemeId = () => `custom-${Date.now().toString(36)}${Math.random(
 
 /** A theme as a file to share: `{ "name", "mode", "colors" }`, the format `parseThemeFile` reads. */
 export function themeFile(theme: AppTheme): string {
-  return JSON.stringify({ $schema: "rae-theme/1", label: theme.label, mode: theme.mode, colors: theme.colors }, null, 2);
+  return JSON.stringify({ $schema: "pervidere-theme/1", label: theme.label, mode: theme.mode, colors: theme.colors }, null, 2);
 }
 
 /** JSON with comments and trailing commas (VS Code's theme files) → JSON. */
@@ -1086,7 +1086,7 @@ function resolve(s: Omit<ThemeState, "active">): AppTheme {
 const STYLE_ID = "pv-app-theme";
 
 /** What index.html's inline script paints before the app loads (no flash of the wrong ground). */
-const BOOT_KEY = "rae.themeBoot";
+const BOOT_KEY = "pervidere.themeBoot";
 
 /** The boot hint: the theme in use, and following the system, each mode's (index.html picks by the OS). */
 function writeBoot(s: ThemeState) {
@@ -1159,7 +1159,7 @@ const current = (): ThemeState => {
 };
 
 /**
- * The plugins' themes (A9): replaces the list, writes its cache (`rae.pluginThemes`, exactly the
+ * The plugins' themes (A9): replaces the list, writes its cache (`pervidere.pluginThemes`, exactly the
  * applied list: the master switch passes []), re-resolves the theme in use (a plugin turned off
  * falls back for display; its pick is kept) and re-renders every reader.
  */

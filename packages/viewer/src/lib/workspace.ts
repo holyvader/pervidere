@@ -261,4 +261,4 @@ export function exitWorkspace(fresh?: Snapshot, freshName?: string) {
 export const canExit = () => !!home;
 
 /** The snapshot opened last (App.tsx): a read-only workspace never becomes what opens next time. */
-export const LAST_SNAPSHOT_KEY = "rae.lastSnapshot";
+export const LAST_SNAPSHOT_KEY = "pervidere.lastSnapshot";

@@ -4,7 +4,7 @@ import { readSetting, writeSetting } from "./settings.ts";
 import type { PropShape } from "./liveValues.ts";
 
 /*
- * Debug in the live preview (its bar's bug toggle, `rae.previewDebug`): the page counts renders and
+ * Debug in the live preview (its bar's bug toggle, `pervidere.previewDebug`): the page counts renders and
  * sends the values of the instances shown in the details (`watched`). PreviewView keeps this store up
  * to date and puts in `bridge` the requests that need the page (expand a value, set props / state);
  * the details' Live values section (components/debug) reads it.
@@ -41,14 +41,14 @@ interface PreviewDebugState {
 }
 
 export const usePreviewDebug = create<PreviewDebugState>((set) => ({
-  on: readSetting<boolean>("rae.previewDebug", false),
+  on: readSetting<boolean>("pervidere.previewDebug", false),
   watched: [],
   onPage: [],
   pageNodes: {},
   values: {},
   rendersByNode: {},
   setOn: (on) => {
-    writeSetting("rae.previewDebug", on || undefined);
+    writeSetting("pervidere.previewDebug", on || undefined);
     set(on ? { on } : { on, values: {}, rendersByNode: {}, editFor: undefined });
   },
 }));

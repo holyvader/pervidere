@@ -39,6 +39,7 @@ import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@pervidere/scanner/plugins";
+import { LEGACY_HOME_DIR, renameSettings, SETTING_PREFIX } from "@pervidere/schema/legacy";
 import { webUrl } from "@pervidere/schema/plugins";
 import { CLONE_BODY_MAX, cloneCheck, cloneReposRequest, startClone } from "@pervidere/scanner/clone";
 import type { CloneEvent } from "@pervidere/schema";
@@ -84,7 +85,7 @@ function log(msg: string) {
 process.on("uncaughtException", (e) => log(`uncaught: ${e.stack ?? e}`));
 process.on("unhandledRejection", (e) => log(`unhandled rejection: ${(e as Error)?.stack ?? e}`));
 
-const snapshotsDir = resolve(values.snapshots ?? join(homedir(), ".react-app-explorer", "snapshots"));
+const snapshotsDir = resolve(values.snapshots ?? join(homedir(), existsSync(join(homedir(), LEGACY_HOME_DIR)) ? LEGACY_HOME_DIR : ".pervidere", "snapshots"));
 mkdirSync(snapshotsDir, { recursive: true });
 /** The viewer's stored settings and diagrams, next to the snapshots folder (the app's data folder). */
 const storageFile = join(dirname(snapshotsDir), "viewer-storage.json");
@@ -262,7 +263,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/storage") {
     if (req.method === "GET") {
       try {
-        return json({ entries: JSON.parse(readFileSync(storageFile, "utf8")) as Record<string, string> });
+        return json({ entries: renameSettings(JSON.parse(readFileSync(storageFile, "utf8")) as Record<string, string>) });
       } catch {
         return json({ entries: {} });
       }
@@ -276,7 +277,7 @@ async function api(req: Request, url: URL): Promise<Response> {
       return json({ error: "Invalid JSON body" }, 400);
     }
     // the viewer's own keys, string values only
-    const kept = Object.fromEntries(Object.entries(entries).filter(([k, v]) => k.startsWith("rae.") && typeof v === "string"));
+    const kept = Object.fromEntries(Object.entries(entries).filter(([k, v]) => k.startsWith(SETTING_PREFIX) && typeof v === "string"));
     const text = JSON.stringify(kept);
     if (text.length > STORAGE_MAX) return json({ error: "Too large" }, 413);
     writeFileSync(`${storageFile}.tmp`, text);

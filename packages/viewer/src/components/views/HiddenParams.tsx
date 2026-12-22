@@ -10,7 +10,7 @@ import { openMenu } from "../menus/menuHost.ts";
  * The live preview's hidden segments (route bar, right): route parameters a proxy or middleware fills
  * in that the URL doesn't show (`/something/test` served by `/[var1]/[lang]/test`), each with its value
  * when known. Declared ones are left out of every route that has them when matching the path on screen
- * (lib/preview.ts `resolveRoute`). Kept per project (`rae.hiddenParams:<rootDir>`, PreviewView).
+ * (lib/preview.ts `resolveRoute`). Kept per project (`pervidere.hiddenParams:<rootDir>`, PreviewView).
  */
 
 export function HiddenParams({

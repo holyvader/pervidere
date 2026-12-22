@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 /*
- * Settings kept in localStorage, under `rae.*` keys (the desktop app mirrors exactly those to its
+ * Settings kept in localStorage, under `pervidere.*` keys (the desktop app mirrors exactly those to its
  * server: lib/storage.ts). One format for all: JSON. Values written before this file existed in
  * other forms (a raw string, "on" / "off") still read: a raw string stays a string when the
  * fallback is one, and `legacy` maps anything else.
@@ -46,12 +46,12 @@ export function usePersistentState<T>(key: string, fallback: T, legacy?: (raw: s
   return [value, update];
 }
 
-/** Watch mode per project (spec test-watch F2): `rae.testsWatch` = { [root]: { on, coverage } }; default off. */
+/** Watch mode per project (spec test-watch F2): `pervidere.testsWatch` = { [root]: { on, coverage } }; default off. */
 export interface TestsWatchSetting {
   on: boolean;
   coverage: boolean;
 }
-const TESTS_WATCH_KEY = "rae.testsWatch";
+const TESTS_WATCH_KEY = "pervidere.testsWatch";
 export function readTestsWatch(root: string): TestsWatchSetting {
   const all = readSetting<Record<string, Partial<TestsWatchSetting>> | null>(TESTS_WATCH_KEY, null);
   const v = all && typeof all === "object" ? all[root] : undefined;

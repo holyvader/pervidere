@@ -9,7 +9,7 @@ import { readSetting, writeSetting } from "./settings.ts";
  * has no name. The full path stays in the tooltips.
  *
  * Read through `/api/scripts` (it already reads the package.json: name, version, scripts). Kept per
- * folder in `rae.projectLabels` so names show at once after a reload, and read again when:
+ * folder in `pervidere.projectLabels` so names show at once after a reload, and read again when:
  * the project is opened or read again, its package.json changes (lib/watch.ts), the open projects'
  * 5 s poll answers (lib/runningScripts.ts), or the folder switcher opens (its recent folders).
  */
@@ -17,7 +17,7 @@ import { readSetting, writeSetting } from "./settings.ts";
 /** package.json's identity; `null`: read, and there is no package.json (or no name). */
 export type PackageId = { name?: string; version?: string } | null;
 
-const KEY = "rae.projectLabels";
+const KEY = "pervidere.projectLabels";
 /** Folders remembered (the most recently read ones). */
 const KEEP = 100;
 

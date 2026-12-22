@@ -15,7 +15,7 @@ import { useExplorer, showCode } from "../store.ts";
 
 export type Against = GitStatus["against"];
 
-const AGAINST_KEY = "rae.changesAgainst";
+const AGAINST_KEY = "pervidere.changesAgainst";
 /** How often the list is asked again while the window is visible (git status is cheap). */
 const POLL_MS = 8000;
 

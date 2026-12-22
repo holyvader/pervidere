@@ -40,8 +40,8 @@ interface DebuggerState {
 }
 
 const CONSOLE_MAX = 1000;
-const BP_KEY = "rae.breakpoints";
-const WATCH_KEY = "rae.debugWatches";
+const BP_KEY = "pervidere.breakpoints";
+const WATCH_KEY = "pervidere.debugWatches";
 
 const rootNow = () => useExplorer.getState().snapshot?.rootDir;
 const storedAll = () => readSetting<Record<string, DebugBreakpoint[]>>(BP_KEY, {});

@@ -36,7 +36,7 @@ const DEFAULT_W = COMMIT_DEFAULT_W;
  * log or itself out of the panel.
  */
 export function CommitPane({ stacked, width, max, setW, open, setOpen }: { stacked: boolean; width: number; max: number; setW: (w: number) => void; open: boolean; setOpen: (o: boolean) => void }) {
-  const [h, setH] = usePersistentState("rae.gitLog.detailsHeight", 0.45);
+  const [h, setH] = usePersistentState("pervidere.gitLog.detailsHeight", 0.45);
   const shown = useGitLog((s) => s.shown);
   const content = <CommitBody />;
   const below = useRef<HTMLDivElement>(null);

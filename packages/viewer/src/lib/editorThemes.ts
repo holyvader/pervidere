@@ -88,7 +88,7 @@ export interface EditorThemeChoice {
   tokens?: Partial<Record<string, Partial<Record<EditorToken, TokenStyle>>>>;
 }
 
-const KEY = "rae.editorThemes";
+const KEY = "pervidere.editorThemes";
 const EMPTY: EditorThemeChoice = { default: FOLLOW_APP, languages: {} };
 
 function read(): EditorThemeChoice {

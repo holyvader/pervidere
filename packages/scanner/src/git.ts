@@ -3,6 +3,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { PROVIDER_KEYS } from "@pervidere/schema/legacy";
 import { type GitBranch, type GitRepo, type GitRequest, PROVIDER_SETTINGS, type ProviderSetting } from "@pervidere/schema";
 
 export type RepoInfo = Omit<GitRepo, "dirty">;
@@ -73,12 +74,12 @@ export const resetGitPath = () => void (found = undefined);
  * The read-only guard: while a comparison or a branch view is read (`readOnlyGit`), every git
  * command is checked against what can't change the user's repository, and anything else is
  * refused before it runs. Allowed: commands that only read; `read-tree` / `checkout-index` into a
- * temporary index file of our own (`exportCommit`); `fetch` into our own `refs/rae/fetch/*` ref, and
+ * temporary index file of our own (`exportCommit`); `fetch` into our own `refs/pervidere/fetch/*` ref, and
  * deleting that ref again. Optional locks (git status refreshing the index) are off too.
  */
 const readOnly = new AsyncLocalStorage<string>();
 const READS = new Set(["rev-parse", "blame", "merge-base", "diff", "diff-tree", "show", "ls-tree", "cat-file", "ls-files", "ls-remote", "log", "for-each-ref", "rev-list", "show-ref", "status", "describe", "--version"]);
-const OUR_REF = /^refs\/rae\/fetch\/[\w.-]+$/;
+const OUR_REF = /^refs\/pervidere\/fetch\/[\w.-]+$/;
 
 /** Folders of the app's own (throwaway clones): git run inside them can't reach the user's repository. */
 const ownDirs = new Set<string>();
@@ -175,7 +176,7 @@ export function repoRootOf(dir: string): string | undefined {
 export const urlProvider = (url: string): "github" | "gitlab" | undefined => (/github/i.test(url) ? "github" : /gitlab/i.test(url) ? "gitlab" : undefined);
 
 /**
- * A remote's provider: the per-remote setting (`remote.<name>.raeprovider`: github / gitlab / none;
+ * A remote's provider: the per-remote setting (`remote.<name>.pervidereprovider`: github / gitlab / none;
  * anything else is ignored), else the URL. A host only gh / glab knows is found later (gitApi `gitTools`).
  */
 export function remoteProvider(url: string, setting: string | undefined): Pick<NonNullable<RepoInfo["remote"]>, "provider" | "setting" | "providerFrom"> {
@@ -184,6 +185,15 @@ export function remoteProvider(url: string, setting: string | undefined): Pick<N
   if (set) return { provider: set, setting: set, providerFrom: "setting" };
   const provider = urlProvider(url);
   return provider ? { provider, providerFrom: "url" } : {};
+}
+
+/** origin's Provider setting as configured, "" when unset (one saved under the app's old name counts). */
+async function providerSetting(root: string): Promise<string> {
+  for (const key of PROVIDER_KEYS) {
+    const v = await git(root, ["config", "--get", `remote.origin.${key}`]).then((s) => s.trim(), () => "");
+    if (v) return v;
+  }
+  return "";
 }
 
 /** The git repo `dir` is in, or undefined when it isn't in one. */
@@ -201,7 +211,7 @@ export async function repoOf(dir: string): Promise<RepoInfo | undefined> {
     // as configured (not rewritten by url.*.insteadOf): it names the host the user works with
     git(root, ["config", "--get", "remote.origin.url"]).then((s) => s.trim() || undefined, () => undefined),
     // the user's choice for this remote (Git panel: Provider), written by gitBranch.ts `gitSetProvider`
-    git(root, ["config", "--get", "remote.origin.raeprovider"]).then((s) => s.trim(), () => ""),
+    providerSetting(root),
   ]);
   let defaultBranch = originHead?.replace(/^origin\//, "");
   if (!defaultBranch) {
@@ -284,7 +294,7 @@ function keepFetchHead(root: string): Promise<string[]> {
  */
 export async function fetchRequest(root: string, request: Pick<RequestRef, "ref">, remote = "origin"): Promise<string> {
   if (!/^refs\/(pull|merge-requests)\/\d+\/head$/.test(request.ref)) throw new GitError(`Not a request ref: ${request.ref}`);
-  const into = `refs/rae/fetch/${process.pid}-${++fetchCount}`;
+  const into = `refs/pervidere/fetch/${process.pid}-${++fetchCount}`;
   try {
     await git(root, ["fetch", "--quiet", "--no-tags", ...(await keepFetchHead(root)), remote, `+${request.ref}:${into}`]);
     return (await git(root, ["rev-parse", `${into}^{commit}`])).trim();
@@ -314,7 +324,7 @@ export function isBranchName(name: string): boolean {
  */
 export async function fetchBranch(root: string, branch: string, remote = "origin"): Promise<string> {
   if (!isBranchName(branch)) throw new GitError(`Not a branch name: ${branch}`);
-  const into = `refs/rae/fetch/${process.pid}-${++fetchCount}`;
+  const into = `refs/pervidere/fetch/${process.pid}-${++fetchCount}`;
   try {
     await git(root, ["fetch", "--quiet", "--no-tags", ...(await keepFetchHead(root)), remote, `+refs/heads/${branch}:${into}`], undefined, 60_000).catch((e: Error) => {
       throw new GitError(`Couldn't fetch ${branch} from ${remote}: ${e.message.trim().split("\n").pop()}`);

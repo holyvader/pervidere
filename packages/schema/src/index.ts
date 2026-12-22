@@ -845,7 +845,7 @@ export interface GitOverview {
   /** Local and remote-tracking branches, most recent first. */
   branches: GitBranch[];
   error?: string;
-  /** Local branches created from a plugin ticket (`git config branch.<name>.raeissue`), by branch name. */
+  /** Local branches created from a plugin ticket (`git config branch.<name>.pervidereissue`), by branch name. */
   issues?: Record<string, import("./plugins.ts").BranchIssue>;
 }
 
@@ -896,7 +896,7 @@ export interface WorktreeInfo {
   changed?: number;
   /** A merge, rebase, cherry-pick, revert or bisect in progress. */
   operation?: string;
-  /** Its branch's ticket (`branch.<name>.raeissue`). */
+  /** Its branch's ticket (`branch.<name>.pervidereissue`). */
   issue?: import("./plugins.ts").BranchIssue;
   /** A thread's copy: its project and thread. */
   thread?: { rootDir: string; id: string; title: string };
@@ -914,7 +914,7 @@ export interface GitRepo {
   defaultBranch?: string;
   /**
    * `provider`: the host the remote is on, from the per-remote setting (`setting`, git config
-   * `remote.<name>.raeprovider`) or else the URL (github / gitlab in it). A host only gh / glab knows
+   * `remote.<name>.pervidereprovider`) or else the URL (github / gitlab in it). A host only gh / glab knows
    * (self-hosted GitLab, GitHub Enterprise) is found by GET /api/git/tools (`GitTools.provider`).
    */
   remote?: { name: string; url: string; provider?: "github" | "gitlab"; setting?: ProviderSetting; providerFrom?: "setting" | "url" };
@@ -987,7 +987,7 @@ export interface GitRequest {
 /** Where pull / merge requests are listed from. `auto`: the host's CLI when installed and logged in, else git. */
 export type RequestSource = "auto" | "git" | "gh" | "glab";
 
-/** A remote's provider as set by the user (git config `remote.<name>.raeprovider`); unset = Auto. */
+/** A remote's provider as set by the user (git config `remote.<name>.pervidereprovider`); unset = Auto. */
 export type ProviderSetting = "github" | "gitlab" | "none";
 export const PROVIDER_SETTINGS: readonly ProviderSetting[] = ["github", "gitlab", "none"];
 
@@ -1712,7 +1712,7 @@ export type ThreadState = "idle" | "working" | "needs-input" | "done" | "failed"
 
 /**
  * A Claude thread of a project (scanner/src/threads.ts). Main (`id: "main"`) works in the project's
- * folder; an isolated one in its own linked git worktree on its own `rae/…` branch.
+ * folder; an isolated one in its own linked git worktree on its own `pervidere/…` branch.
  */
 export interface ThreadRecord {
   id: string;

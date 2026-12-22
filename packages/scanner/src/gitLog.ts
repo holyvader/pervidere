@@ -151,7 +151,7 @@ export function logArgs(q: LogQuery, path: string | undefined, opts: { skip: num
   if (q.since) args.push(`--since=${q.since}`);
   if (q.until) args.push(`--until=${q.until}`);
   args.push(path && q.follow ? "--follow" : "--no-follow");
-  // "all" = branches, remotes, tags and HEAD: not --all (refs/rae, refs/stash, notes, fetched PR refs)
+  // "all" = branches, remotes, tags and HEAD: not --all (refs/pervidere, refs/stash, notes, fetched PR refs)
   if (q.refs.length) args.push("--end-of-options", ...q.refs);
   else args.push("--branches", "--remotes", "--tags", "HEAD");
   args.push("--");

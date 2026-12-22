@@ -96,14 +96,14 @@ function clean(v) {
 
 async function show(state) {
   last = state;
-  await rae.views.set(VIEW, state);
+  await pervidere.views.set(VIEW, state);
 }
 
 /** One request; errors become view messages (design §1, A14). */
 async function ask(query, variables) {
   let res;
   try {
-    res = await rae.net.fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }), secret: "api-key" });
+    res = await pervidere.net.fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }), secret: "api-key" });
   } catch (e) {
     const code = e && e.code;
     if (code === "no_secret") return { message: connect() };
@@ -161,7 +161,7 @@ async function refresh(withPeople) {
   }
   running = true;
   try {
-    if (!(await rae.secrets.has("api-key"))) return void (await show({ message: connect() }));
+    if (!(await pervidere.secrets.has("api-key"))) return void (await show({ message: connect() }));
     const asked = JSON.stringify(values);
     await show({ ...last, busy: true });
     const r = await ask(ISSUES, { filter: filterOf(values), people: !!withPeople || !people.length });
@@ -231,47 +231,47 @@ async function open(id) {
 // ── Commands ─────────────────────────────────────────────────────────────────────────────────────
 
 const issueOf = (arg) => (arg && typeof arg.row === "string" ? known.get(arg.row) : undefined);
-const pick = () => rae.ui.notify("Pick an issue in the Linear view first.");
+const pick = () => pervidere.ui.notify("Pick an issue in the Linear view first.");
 
-rae.commands.register("refresh", () => refresh(true));
+pervidere.commands.register("refresh", () => refresh(true));
 // the app sends secrets.onDidChange after every save or forget, from this dialog or Settings › Plugins: one refresh path
-rae.commands.register("connect", () => rae.secrets.request("api-key"));
-rae.secrets.onDidChange(() => refresh(true));
-rae.commands.register("branch", async (arg) => {
+pervidere.commands.register("connect", () => pervidere.secrets.request("api-key"));
+pervidere.secrets.onDidChange(() => refresh(true));
+pervidere.commands.register("branch", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
   const name = i.branchName || cut(`${i.identifier}-${slug(i.title)}`.toLowerCase(), 60);
   let r;
   try {
-    r = await rae.git.createBranch(name, { issue: { view: VIEW, row: i.identifier } });
+    r = await pervidere.git.createBranch(name, { issue: { view: VIEW, row: i.identifier } });
   } catch (e) {
     // the app shows its own refusals ("already exists", "isn't in git", a dialog already open);
     // a name it refused is ours to explain
-    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't create the branch: ${e.message || e.code}`, 200));
+    if (e && e.code === "invalid") pervidere.ui.notify(cut(`Couldn't create the branch: ${e.message || e.code}`, 200));
     return;
   }
   if (r && r.created) await refresh(false);
 });
-rae.commands.register("thread", async (arg) => {
+pervidere.commands.register("thread", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
   const prompt = `Work on ${i.identifier}: ${i.title}\n${i.url}\n\n${plainMentions(i.description || "").slice(0, 3000)}`;
   try {
-    await rae.threads.start({ title: cut(`${i.identifier} ${i.title}`, 120), prompt });
+    await pervidere.threads.start({ title: cut(`${i.identifier} ${i.title}`, 120), prompt });
   } catch (e) {
     // "Claude isn't available" and a dialog already open are shown by the app
-    if (e && e.code === "invalid") rae.ui.notify(cut(`Couldn't start the thread: ${e.message || e.code}`, 200));
+    if (e && e.code === "invalid") pervidere.ui.notify(cut(`Couldn't start the thread: ${e.message || e.code}`, 200));
   }
 });
 
-rae.views.onFilter(VIEW, (v) => {
+pervidere.views.onFilter(VIEW, (v) => {
   values = clean(v);
   void refresh(false);
 });
-rae.views.onOpen(VIEW, (row) => open(row));
+pervidere.views.onOpen(VIEW, (row) => open(row));
 
 (async () => {
-  values = clean(await rae.views.filters(VIEW));
+  values = clean(await pervidere.views.filters(VIEW));
   await refresh(true);
 })();
 

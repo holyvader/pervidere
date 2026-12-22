@@ -5,7 +5,9 @@
  *
  * In the browser (the Vite dev server has no such endpoint) this does nothing: localStorage persists.
  */
-const PREFIX = "rae.";
+import { LEGACY_SETTING_PREFIX, renameSettings, SETTING_PREFIX } from "@pervidere/schema/legacy";
+
+const PREFIX = SETTING_PREFIX;
 const SAVE_DELAY = 250;
 /** The server keeps a copy (the desktop app): set once `syncStorage` found its endpoint. */
 let mirrored = false;
@@ -33,8 +35,22 @@ function entries(): Record<string, string> {
   return out;
 }
 
+/** This browser's settings from before the app was called Pervidere, under their new names. */
+export function renameStored(): void {
+  try {
+    const all = Object.keys(localStorage).filter((k) => k.startsWith(LEGACY_SETTING_PREFIX));
+    const renamed = renameSettings(Object.fromEntries(all.map((k) => [k, localStorage.getItem(k)!])));
+    // the old key first: together they may not fit
+    for (const k of all) localStorage.removeItem(k);
+    for (const [k, v] of Object.entries(renamed)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+  } catch {
+    // storage unavailable: nothing to carry over
+  }
+}
+
 /** Restores the server's copy into localStorage, then mirrors every change back. Call before rendering. */
 export async function syncStorage(): Promise<void> {
+  renameStored();
   let saved: Record<string, string>;
   try {
     const res = await fetch("/api/storage");
@@ -79,7 +95,7 @@ export async function syncStorage(): Promise<void> {
 
 /**
  * Forgets the viewer's own data on this device (settings, open tabs, each project's diagram, the
- * last project): every `rae.*` key, or those `match` picks. Snapshots and the project's files stay.
+ * last project): every `pervidere.*` key, or those `match` picks. Snapshots and the project's files stay.
  * The server's copy is written now, not later, so a reload right after doesn't bring them back.
  */
 export async function clearUserData(match: (key: string) => boolean = () => true): Promise<string[]> {

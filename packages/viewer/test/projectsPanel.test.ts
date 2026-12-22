@@ -24,8 +24,8 @@ const LIST: WorktreeList = {
       worktrees: [
         { tree: "/w/web", dir: "/w/web", kind: "main", branch: "main", head: "abc1234", upstream: "origin/main", ahead: 0, behind: 2, changed: 3 },
         { tree: "/data/worktrees/web-1/ACME-142", dir: "/data/worktrees/web-1/ACME-142", kind: "worktree", branch: "ACME-142-projects-panel", head: "def5678", changed: 0, app: true, issue: { plugin: "jira", view: "issues", row: "ACME-142", kicker: "ACME-142", title: "Projects panel in the sidebar", url: "https://acme.atlassian.net/browse/ACME-142" } },
-        { tree: "/data/threads/h/t1/tree", dir: "/data/threads/h/t1/tree", kind: "thread", branch: "rae/fix-login-t1", head: "1111111", thread: { rootDir: "/w/web", id: "t1", title: "Fix login" } },
-        { tree: "/data/threads/h/t1-a/tree", dir: "/data/threads/h/t1-a/tree", kind: "parallel", branch: "rae/par-t1-a", head: "2222222" },
+        { tree: "/data/threads/h/t1/tree", dir: "/data/threads/h/t1/tree", kind: "thread", branch: "pervidere/fix-login-t1", head: "1111111", thread: { rootDir: "/w/web", id: "t1", title: "Fix login" } },
+        { tree: "/data/threads/h/t1-a/tree", dir: "/data/threads/h/t1-a/tree", kind: "parallel", branch: "pervidere/par-t1-a", head: "2222222" },
         { tree: "/w/web-hotfix", dir: "/w/web-hotfix", kind: "worktree", branch: "hotfix", head: "3333333", changed: 1 },
         { tree: "/w/web-gone", dir: "/w/web-gone", kind: "worktree", branch: "old", head: "4444444", missing: true },
       ],

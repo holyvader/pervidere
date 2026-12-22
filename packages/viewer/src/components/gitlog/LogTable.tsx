@@ -23,7 +23,7 @@ import { RefChips } from "./RefChips.tsx";
  * parent, Enter the Commit pane, ⌘C full hashes. Every key it handles is stopped (A14).
  */
 
-const COLS_KEY = "rae.gitLog.cols";
+const COLS_KEY = "pervidere.gitLog.cols";
 const DEFAULT_COLS = { author: 132, date: 92 };
 const MIN_COLS = { author: 72, date: 64 };
 const HASH_W = 72;

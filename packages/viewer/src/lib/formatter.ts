@@ -9,7 +9,7 @@
 import { type FormatterInfo, fetchFormatter, formatCode } from "./api.ts";
 import { readSetting } from "./settings.ts";
 
-export const FORMAT_ON_SAVE_KEY = "rae.formatOnSave";
+export const FORMAT_ON_SAVE_KEY = "pervidere.formatOnSave";
 export const formatOnSave = () => readSetting(FORMAT_ON_SAVE_KEY, true);
 
 export const DEFAULT_FORMATTER: FormatterInfo = { indent: { tabs: false, width: 2 } };

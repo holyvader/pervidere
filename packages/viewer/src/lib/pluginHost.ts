@@ -1,3 +1,4 @@
+import { LEGACY_PLUGIN_GLOBAL } from "@pervidere/schema/legacy";
 import { allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginViewDecl } from "@pervidere/schema/plugins";
 import { normalizeDetail, normalizeView, type Detail, type ViewState } from "./pluginViews.ts";
 
@@ -35,7 +36,7 @@ export const BOOTSTRAP = `<!doctype html><html><head><meta http-equiv="Content-S
 /** The iframe's attributes (A4): no `allow`, no `src`. */
 export const frameAttributes = (id: string): Record<string, string> => ({ sandbox: "allow-scripts", hidden: "", "data-pv-plugin": id, srcdoc: BOOTSTRAP });
 
-/** The worker's `rae` global (host API v2, spec §7.4): promise calls over the port, its handler tables. */
+/** The worker's `pervidere` global (host API v2, spec §7.4): promise calls over the port, its handler tables. */
 export function prelude(plugin: { id: string; version: string }): string {
   return `(function () {
 "use strict";
@@ -56,7 +57,7 @@ self.onmessage = function (e) {
   };
   queue.forEach(function (m) { port.postMessage(m); }); queue = [];
 };
-var rae = Object.freeze({
+var pervidere = Object.freeze({
   apiVersion: 3,
   plugin: Object.freeze(${JSON.stringify({ id: plugin.id, version: plugin.version })}),
   commands: Object.freeze({ register: function (id, handler) { handlers.set(String(id), handler); return call("commands.register", [id]); } }),
@@ -81,13 +82,13 @@ var rae = Object.freeze({
   threads: Object.freeze({ start: function (o) { return call("threads.start", [o]); } }),
   _call: call
 });
-self.rae = rae;
+self.pervidere = self.${LEGACY_PLUGIN_GLOBAL} = pervidere;
 })();
 `;
 }
 
 /** Wraps the plugin's code after the prelude; `ready` once its top level has run. */
-export const workerSource = (plugin: { id: string; version: string }, code: string) => `${prelude(plugin)}\n;(function (rae) {\n${code}\n})(self.rae);\nself.rae._call("host.ready", []).catch(function () {});\n`;
+export const workerSource = (plugin: { id: string; version: string }, code: string) => `${prelude(plugin)}\n;(function (pervidere, ${LEGACY_PLUGIN_GLOBAL}) {\n${code}\n})(self.pervidere, self.pervidere);\nself.pervidere._call("host.ready", []).catch(function () {});\n`;
 
 export const LIMITS = {
   /** A message over this (JSON) is dropped and counted. */

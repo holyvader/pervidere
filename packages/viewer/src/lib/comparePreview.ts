@@ -15,7 +15,7 @@ const originOf = (u: string) => {
 
 /** Your own app's dev server: the address typed in the main Live preview, or the first a running script printed. */
 export function ownDevServer(root: string, runs: Record<string, RunView>, not?: string): string | undefined {
-  const typed = readSetting<string>(`rae.previewTarget:${root}`, "");
+  const typed = readSetting<string>(`pervidere.previewTarget:${root}`, "");
   if (typed) return typed;
   for (const r of Object.values(runs)) {
     if (r.summary.status !== "running") continue;

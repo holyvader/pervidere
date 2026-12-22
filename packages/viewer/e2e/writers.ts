@@ -66,7 +66,7 @@ page.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.requ
 let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
-await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
+await page.addInitScript(() => localStorage.getItem("pervidere.scanMerge") || localStorage.setItem("pervidere.scanMerge", "false"));
 
 const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__pvLoops), read) as Promise<T>;
 const api = async (path: string, body?: unknown) => {
@@ -150,7 +150,7 @@ async function read(from: number) {
 const row = (label: string) => panel().locator(`button[data-lane="${label}"]`).last();
 const rowText = async (label: string) => (await row(label).innerText()).replace(/\s+/g, " ");
 const card = () => panel().getByRole("group", { name: /^Finish the parallel steps in / }).last();
-const branches = () => git("branch", "--list", "rae/par-*").trim();
+const branches = () => git("branch", "--list", "pervidere/par-*").trim();
 const trees = () => git("worktree", "list").trim().split("\n").length;
 const file = (rel: string) => (existsSync(join(proj, rel)) ? readFileSync(join(proj, rel), "utf8") : undefined);
 const L7 = "This thread has parallel steps to finish: keep, apply or discard their changes first.";
@@ -168,10 +168,10 @@ try {
   const laneA = r.laneOf(blk, "dev-a");
   const where = JSON.parse((r.texts(laneA?.items ?? []).find((t) => t.startsWith("fake-where ")) ?? "fake-where {}").slice(11));
   check([laneA, r.laneOf(blk, "dev-b")].every((l) => r.texts(l?.items ?? []).includes("fake-barrier met 2")), "F3.2 both writers meet a barrier of 2 (they overlapped)");
-  check(where.worktree === true && String(where.branch).startsWith("rae/par-") && String(where.cwd).startsWith(join(tmp, "threads")) && where.configRoot === proj, `F0.4 a writer runs in its own worktree on rae/par-… (${where.branch})`);
+  check(where.worktree === true && String(where.branch).startsWith("pervidere/par-") && String(where.cwd).startsWith(join(tmp, "threads")) && where.configRoot === proj, `F0.4 a writer runs in its own worktree on pervidere/par-… (${where.branch})`);
   check(file("src/wa.txt") === "from a\n" && file("src/wb.txt") === "from b\n", "F3.2 the project holds both writers' files");
   check(git("rev-parse", "HEAD").trim() === headBefore && git("diff", "--cached", "--stat").trim() === "", "F2.1 HEAD and the index never moved");
-  check(branches() === "" && trees() === 1, `F2.1 no copy or rae/par- branch is left (${branches()})`);
+  check(branches() === "" && trees() === 1, `F2.1 no copy or pervidere/par- branch is left (${branches()})`);
   const textA = await rowText("dev-a");
   check(textA.includes("Finished · merged 1 file") && (await rowText("dev-b")).includes("Finished · merged 1 file"), `F4.1 both rows: "Finished · merged 1 file" (${textA})`);
   check(r.dividers.includes("build · done · merged"), `D9 the closing divider says merged (${r.dividers.join(" | ")})`);
@@ -191,7 +191,7 @@ try {
   const rp = r.mainTexts.find((t) => t.startsWith("fake-prompt "));
   const resolvePrompt = rp ? (JSON.parse(rp.slice(12)) as string) : "";
   check((await rowText("dev-b")).includes("Conflict in 1 file") && (await rowText("dev-a")).includes("merged 1 file"), "F3.3 dev-b's row says Conflict in 1 file; dev-a merged");
-  check(/conflicted in src\/same\.txt with dev-a: its work is on branch rae\/par-[a-z0-9]{6}-dev-b: see git diff [0-9a-f]{12} rae\/par-/.test(resolvePrompt), "F3.3 resolve's prompt names the file, dev-a, the branch and a 12-character base");
+  check(/conflicted in src\/same\.txt with dev-a: its work is on branch pervidere\/par-[a-z0-9]{6}-dev-b: see git diff [0-9a-f]{12} pervidere\/par-/.test(resolvePrompt), "F3.3 resolve's prompt names the file, dev-a, the branch and a 12-character base");
   check(file("src/same.txt") === "AAA\n" && r.end.startsWith("Passed"), `F3.3 the project has dev-a's text, no markers; the run ends normally (${r.end})`);
   check(branches().includes("-dev-b"), "F2.3 dev-b's work is kept on its branch");
   await row("dev-b").click();
@@ -207,7 +207,7 @@ try {
   from = await start("clash2", "Go [[put src/same.txt AAA step=dev-a]] [[put src/same.txt BBB step=dev-b]]");
   r = await finish(from);
   check(r.end === 'Flow stopped: "dev-b" conflicts with dev-a in 1 file' && file("src/same.txt") === "AAA\n", `F3.4 "${r.end}"; the project has dev-a's text`);
-  check(r.items.some((it: any) => it.kind === "note" && /^Its work is kept on branch rae\/par-.*-dev-b\. The other steps' changes are in the project\.$/.test(it.text)), "D9 the end caption names the branch");
+  check(r.items.some((it: any) => it.kind === "note" && /^Its work is kept on branch pervidere\/par-.*-dev-b\. The other steps' changes are in the project\.$/.test(it.text)), "D9 the end caption names the branch");
   git("checkout", "--", ".");
   git("clean", "-fdq", "src");
   for (const b of branches().split("\n").map((x) => x.trim()).filter(Boolean)) git("branch", "-D", b);

@@ -38,7 +38,7 @@ const setLine = (file: string, i: number, text: string) => {
   writeFileSync(file, lines.join("\n"));
 };
 const state = (r: string) => ({ head: git(r, "rev-parse", "HEAD"), branch: git(r, "rev-parse", "--abbrev-ref", "HEAD"), index: git(r, "diff", "--cached", "--stat") });
-const parBranches = (r: string) => git(r, "branch", "--list", "rae/par-*").trim();
+const parBranches = (r: string) => git(r, "branch", "--list", "pervidere/par-*").trim();
 const events = async (body: Record<string, unknown>) => {
   const parsed = parseAgentRequest(body);
   if ("error" in parsed) throw new Error(parsed.error);
@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe("forks: create (F1)", () => {
-  test("F1.1 each copy holds the host's modified, untracked and .env files; the host's HEAD, branch and index unchanged; locked worktrees on rae/par-<id6>-<lane>", async () => {
+  test("F1.1 each copy holds the host's modified, untracked and .env files; the host's HEAD, branch and index unchanged; locked worktrees on pervidere/par-<id6>-<lane>", async () => {
     const r = repo();
     setLine(join(r, "src/a.txt"), 1, "WIP");
     writeFileSync(join(r, "src/new.txt"), "untracked\n");
@@ -72,7 +72,7 @@ describe("forks: create (F1)", () => {
     git(r, "add", "src/b.txt");
     const before = state(r);
     const f = await createFork(ctx, req(r));
-    expect(f.lanes.map((l) => l.branch)).toEqual([`rae/par-${f.id.slice(0, 6)}-dev-a`, `rae/par-${f.id.slice(0, 6)}-dev-b`]);
+    expect(f.lanes.map((l) => l.branch)).toEqual([`pervidere/par-${f.id.slice(0, 6)}-dev-a`, `pervidere/par-${f.id.slice(0, 6)}-dev-b`]);
     for (const l of f.lanes) {
       const d = dirOf(r, f.id, l.lane);
       expect(d.startsWith(realpathSync(ctx.threadsRoot))).toBe(true);
@@ -137,7 +137,7 @@ describe("forks: create (F1)", () => {
 });
 
 describe("forks: turns in a copy (L1c, L6, L7, guard)", () => {
-  test("F1.4 F0.4 a writer lane runs in its copy (cwd from the record, configRoot the project, rae/par- branch) with the A3 guards", async () => {
+  test("F1.4 F0.4 a writer lane runs in its copy (cwd from the record, configRoot the project, pervidere/par- branch) with the A3 guards", async () => {
     const r = repo();
     const f = await createFork(ctx, req(r));
     const ev = await events({ path: r, prompt: "[[where]] [[settings]]", lane: "dev-a", fork: f.id, mode: "edit" });
@@ -417,9 +417,9 @@ describe("forks: merge back (F2)", () => {
     await running;
     expect(await finishFork(ctx, repo(), f.id, "merge").catch((e) => (e as Error).message)).toContain("No such parallel step");
     const d = dirOf(r, f.id, "dev-a");
-    const markerFile = join(d, "..", ".rae-thread");
+    const markerFile = join(d, "..", ".pervidere-thread");
     const m = JSON.parse(readFileSync(markerFile, "utf8")) as { branch: string };
-    writeFileSync(markerFile, JSON.stringify({ ...m, branch: "rae/other" }));
+    writeFileSync(markerFile, JSON.stringify({ ...m, branch: "pervidere/other" }));
     expect(await finishFork(ctx, r, f.id, "discard").catch((e) => (e as Error).message)).toContain("nothing was touched");
     expect(existsSync(d)).toBe(true);
     writeFileSync(markerFile, JSON.stringify(m));
@@ -659,7 +659,7 @@ describe("forks: code-review fixes (B1, S1, S2, S3, S5, S6, N1, N2, N3, N5)", ()
     editRecords((forks) => forks.filter((x) => x.id !== f.id));
     await sweepForks(ctx);
     expect(existsSync(da)).toBe(false);
-    expect(parBranches(r).replace(/^[+* ]+/, "")).toBe(`rae/par-${f.id.slice(0, 6)}-dev-b`);
+    expect(parBranches(r).replace(/^[+* ]+/, "")).toBe(`pervidere/par-${f.id.slice(0, 6)}-dev-b`);
     expect(readFileSync(join(db, "src/work.txt"), "utf8")).toBe("work\n");
   });
 
@@ -671,10 +671,10 @@ describe("forks: code-review fixes (B1, S1, S2, S3, S5, S6, N1, N2, N3, N5)", ()
     git(d, "checkout", "-q", "--orphan", "tmp-orphan");
     git(d, "commit", "-qm", "unrelated", "--allow-empty");
     const orphan = git(d, "rev-parse", "HEAD");
-    git(d, "checkout", "-q", "-B", `rae/par-${f.id.slice(0, 6)}-dev-a`, orphan);
+    git(d, "checkout", "-q", "-B", `pervidere/par-${f.id.slice(0, 6)}-dev-a`, orphan);
     const out = await finishFork(ctx, r, f.id, "discard");
     expect(out.note).toContain("didn't make");
-    expect(git(r, "rev-parse", `rae/par-${f.id.slice(0, 6)}-dev-a`)).toBe(orphan);
+    expect(git(r, "rev-parse", `pervidere/par-${f.id.slice(0, 6)}-dev-a`)).toBe(orphan);
   });
 
   test("N5 a closed fork is listed for a day after it closed, whenever it was made", async () => {

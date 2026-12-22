@@ -18,7 +18,7 @@ export type PvCompletion = Completion & { item: CodeCompletion; ranges: number[]
  * How much a name is used, for the list's order: each pick counts (kept, per the object's type
  * after a `.`: `Array.map` and `Map.get` apart), and so does each time it's written in this file.
  */
-const USAGE_KEY = "rae.completionUsage";
+const USAGE_KEY = "pervidere.completionUsage";
 const USAGE_MAX = 3000;
 let usage: Record<string, number> | undefined;
 const usageKey = (owner: string | undefined, label: string) => `${owner ?? ""}\u0000${label}`;

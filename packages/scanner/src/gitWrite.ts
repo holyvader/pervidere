@@ -237,7 +237,7 @@ export async function gitSwitch(ctx: GitWriteCtx, path: unknown, branch: unknown
   return withRepoLock(where.repo, () => switchTo(ctx, path, branch, !!stash));
 }
 
-const STASH_NOTE = (to: string, from: string | null) => `RAE: changes on ${from ?? "a detached HEAD"} before checking out ${to}`;
+const STASH_NOTE = (to: string, from: string | null) => `Pervidere: changes on ${from ?? "a detached HEAD"} before checking out ${to}`;
 
 async function switchTo(ctx: GitWriteCtx, path: unknown, branch: string, stash: boolean): Promise<Answer> {
   const r = await writable(ctx, path);
@@ -245,7 +245,7 @@ async function switchTo(ctx: GitWriteCtx, path: unknown, branch: string, stash: 
   const target = await targetOf(r.repo, branch);
   if (isAnswer(target)) return target;
   // a Claude thread's or parallel step's branch: the app moves and deletes it (code review S6)
-  if (isThreadBranch(target.local) || isThreadBranch(branch)) return err(400, "thread_branch", "Branches under rae/ belong to Claude threads: switching to one isn't offered.");
+  if (isThreadBranch(target.local) || isThreadBranch(branch)) return err(400, "thread_branch", "Branches under pervidere/ belong to Claude threads: switching to one isn't offered.");
   const from = await current(r.repo);
   if (from === target.local) return err(400, "invalid", `${target.local} is already checked out.`);
   const no = await switchRefusal(r.repo, target.sha, stash);

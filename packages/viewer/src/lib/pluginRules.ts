@@ -7,7 +7,7 @@ import { type LanguageInput, validateGrammar } from "./pluginLanguages.ts";
  * and languages as the app takes them, and the crash-loop guard. No store, no DOM.
  */
 
-/** What the user allowed, per plugin (`rae.plugins`). */
+/** What the user allowed, per plugin (`pervidere.plugins`). */
 export interface Consent {
   on: boolean;
   integrity: string;
@@ -117,7 +117,7 @@ export function pluginLanguageInputs(info: PluginInfo): { languages: LanguageInp
 }
 
 /** The crash-loop guard (A20): code plugins were being started when the app last closed. */
-export const STARTING_KEY = "rae.pluginsStarting";
+export const STARTING_KEY = "pervidere.pluginsStarting";
 export const STARTING_CLEAR_MS = 10_000;
 export const shouldPauseCode = (startingAt: unknown): boolean => typeof startingAt === "number" && startingAt > 0;
 
@@ -126,7 +126,7 @@ export const shouldPauseCode = (startingAt: unknown): boolean => typeof starting
  * still be running; cleared 2 s later or when the page is left. Found at boot: that parse never
  * returned (the app froze), so the language stays off this session.
  */
-export const PARSING_KEY = "rae.pluginLangParsing";
+export const PARSING_KEY = "pervidere.pluginLangParsing";
 export const PARSING_CLEAR_MS = 2000;
 /** A language's key in the tripped set and the guard: `<plugin>/<language>`. */
 export const langKey = (plugin: string, lang: string) => `${plugin}/${lang}`;

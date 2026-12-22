@@ -28,7 +28,7 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
   const index = useExplorer((s) => s.index);
   const filter = useRelationFilter({ allGroups: true }).libraries;
   const data = useMemo(() => (snapshot && index && snapshot.nodes[routeId] ? routeEndpoints(snapshot, index, routeId, filter) : undefined), [snapshot, index, routeId, filter]);
-  const [open, setOpen] = usePersistentState<boolean>("rae.endpointsOpen", true);
+  const [open, setOpen] = usePersistentState<boolean>("pervidere.endpointsOpen", true);
   const [unfolded, setUnfolded] = useState<{ of?: string; keys: ReadonlySet<string> }>({ keys: new Set() });
   const keys = unfolded.of === routeId ? unfolded.keys : new Set<string>();
   const setKeys = (k: ReadonlySet<string>) => setUnfolded({ of: routeId, keys: k });

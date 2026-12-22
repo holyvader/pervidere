@@ -70,7 +70,7 @@ page.on("console", (m) => {
 let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
-await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
+await page.addInitScript(() => localStorage.getItem("pervidere.scanMerge") || localStorage.setItem("pervidere.scanMerge", "false"));
 
 const ev = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", "C", "D", `return ${r}`)((window as any).__pvTests, (window as any).__pv, (window as any).__pvCoverage, (window as any).__pvCompare), read) as Promise<R>;
 const waitFor = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", "C", `return ${c}`)((window as any).__pvTests, (window as any).__pv, (window as any).__pvCoverage), cond, { timeout, polling: 100 });

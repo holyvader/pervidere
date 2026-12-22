@@ -260,8 +260,8 @@ describe("menus (CLAUDE.md: every surface)", () => {
     setCoverageMode("off");
   });
   test("Reset Tests also forgets the lens and the table's sort", () => {
-    expect(RECOVERY.tests.reset!.keys("rae.coverageMode")).toBe(true);
-    expect(RECOVERY.tests.reset!.keys("rae.coverageSort")).toBe(true);
+    expect(RECOVERY.tests.reset!.keys("pervidere.coverageMode")).toBe(true);
+    expect(RECOVERY.tests.reset!.keys("pervidere.coverageSort")).toBe(true);
   });
 });
 

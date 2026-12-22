@@ -1,3 +1,4 @@
+import { isAppBranch } from "@pervidere/schema/legacy";
 import type { MenuEntry } from "@pervidere/design-system";
 import {
   IconAgent,
@@ -545,10 +546,10 @@ export function branchMenu(b: GitRefBranch, parts: BranchMenuParts = {}): MenuEn
     panelHooks.newBranch && !isAwayNow()
       ? [
           { type: "label", label: "Git actions" },
-          // a Claude thread's / parallel step's rae/ branch: the app moves and deletes it (code review S6)
-          ...(!b.remote && !b.name.startsWith("rae/") && panelHooks.switchTo ? [item("switch", "Switch to this branch…", later(() => panelHooks.switchTo!(b.name)), { disabled: !!b.current, ...(b.current ? { hint: "checked out" } : {}) })] : []),
+          // a Claude thread's / parallel step's pervidere/ branch: the app moves and deletes it (code review S6)
+          ...(!b.remote && !isAppBranch(b.name) && panelHooks.switchTo ? [item("switch", "Switch to this branch…", later(() => panelHooks.switchTo!(b.name)), { disabled: !!b.current, ...(b.current ? { hint: "checked out" } : {}) })] : []),
           // a remote branch: its local twin, made (tracking it) when missing
-          ...(b.remote && !b.name.endsWith("/HEAD") && !twinOf(b.name).startsWith("rae/") && panelHooks.switchTo
+          ...(b.remote && !b.name.endsWith("/HEAD") && !isAppBranch(twinOf(b.name)) && panelHooks.switchTo
             ? [item("checkout", "Check out…", later(() => panelHooks.switchTo!(b.name)), { disabled: current === twinOf(b.name), ...(current === twinOf(b.name) ? { hint: "checked out" } : {}) })]
             : []),
           item("new-branch", "New branch from here…", later(() => panelHooks.newBranch!(b.sha, `${b.name} (${shortSha(b.sha)})`)), { icon: <IconBranch size={I} /> }),

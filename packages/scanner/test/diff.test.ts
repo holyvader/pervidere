@@ -111,7 +111,7 @@ describe("git, plain commands", () => {
     expect(readFileSync(fetchHead, "utf8")).toContain("branch 'mine' of somewhere");
     rmSync(fetchHead);
     // no branch or ref was created (the fetch's own ref is gone too)
-    expect((await sh(["for-each-ref", "--format=%(refname)", "refs/heads", "refs/pull", "refs/rae"])).trim().split("\n")).toEqual(["refs/heads/feature", "refs/heads/main"]);
+    expect((await sh(["for-each-ref", "--format=%(refname)", "refs/heads", "refs/pull", "refs/pervidere"])).trim().split("\n")).toEqual(["refs/heads/feature", "refs/heads/main"]);
     await sh(["remote", "remove", "origin"]);
   });
 });

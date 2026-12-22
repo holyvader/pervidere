@@ -105,7 +105,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   }, [baseOpen]);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; entries: MenuEntry[]; title?: ReactNode }>();
   // JetBrains' Call Hierarchy toggle: what it calls (callees), or who calls / renders it (callers)
-  const [direction, setDirection] = usePersistentState<"callees" | "callers">("rae.callsDirection", "callees");
+  const [direction, setDirection] = usePersistentState<"callees" | "callers">("pervidere.callsDirection", "callees");
   // the tabs, shared with the Render tree: a tab's call tree starts at it (a route: its page), and
   // whatever its render tree draws is looked at inside it
   const allPins = useExplorer((s) => s.treePins);

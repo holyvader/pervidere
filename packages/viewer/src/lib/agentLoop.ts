@@ -98,9 +98,9 @@ export function reviewPrompt(round: number, task: string, files: string[]): stri
 /** How the loop is described on its chip and dividers. */
 export const untilText = (u: LoopUntil) => (u.kind === "script" ? `\`${u.script}\` passes` : `${u.agent} approves`);
 
-// ── Saved scenarios (per project, `rae.agentLoops`) ───────────────────────────────────────────────
+// ── Saved scenarios (per project, `pervidere.agentLoops`) ───────────────────────────────────────────────
 
-const LOOPS_KEY = "rae.agentLoops";
+const LOOPS_KEY = "pervidere.agentLoops";
 export const savedScenarios = (root: string | undefined): Scenario[] => (root ? (readSetting<Record<string, Scenario[]>>(LOOPS_KEY, {})[root] ?? []) : []);
 export function saveScenario(root: string, s: Scenario) {
   const all = readSetting<Record<string, Scenario[]>>(LOOPS_KEY, {});

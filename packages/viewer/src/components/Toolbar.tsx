@@ -39,7 +39,7 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
         <Flex align="center" gap="8px" flexShrink={0} mr="1">
           <BrandMark size={20} />
           <Text fontSize={textPx(12.5)} fontWeight="bold" letterSpacing="0.04em" color="fg" aria-label="React App Explorer" title="React App Explorer" hideBelow="xl">
-            RAE
+            Pervidere
           </Text>
         </Flex>
         <Divider />

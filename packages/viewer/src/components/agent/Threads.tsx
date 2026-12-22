@@ -232,7 +232,7 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
           disabled={!inGit}
           onCheckedChange={setIsolated}
           label="Isolated: its own branch and folder"
-          hint={checking ? "Checking git…" : inGit ? `Claude works on rae/${slug(title)}-… in a separate folder; your working tree is untouched.` : "This project isn't in git, so threads share the working tree."}
+          hint={checking ? "Checking git…" : inGit ? `Claude works on pervidere/${slug(title)}-… in a separate folder; your working tree is untouched.` : "This project isn't in git, so threads share the working tree."}
         />
         {/* A8: a plugin's text in a mode where Claude acts without asking */}
         {draft && (mode === "edit" || mode === "auto" || mode === "bypass") && (

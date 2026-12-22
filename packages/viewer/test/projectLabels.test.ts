@@ -39,14 +39,14 @@ describe("project labels (package.json name + version)", () => {
     expect(labelOf("/w/a")).toBe("alpha 3.2.0");
   });
 
-  test("kept in rae.projectLabels over a reload", () => {
+  test("kept in pervidere.projectLabels over a reload", () => {
     const store = new Map<string, string>();
     const g = globalThis as { localStorage?: unknown };
     const had = g.localStorage;
     g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
     try {
       notePackage("/w/a", { name: "alpha", version: "1.0.0" });
-      expect(JSON.parse(store.get("rae.projectLabels")!)).toMatchObject({ "/w/a": { name: "alpha", version: "1.0.0" } });
+      expect(JSON.parse(store.get("pervidere.projectLabels")!)).toMatchObject({ "/w/a": { name: "alpha", version: "1.0.0" } });
     } finally {
       g.localStorage = had;
     }

@@ -26,9 +26,9 @@ describe("branch picker menus", () => {
     expect(labels(row({ name: "origin/main", remote: true }))[0]).toBe("Show the working tree");
     expect(labels(row({ name: "main" }))[0]).toBe("Show the working tree");
   });
-  test("the branch being viewed: View read-only is disabled; a rae/ branch can't be checked out", () => {
+  test("the branch being viewed: View read-only is disabled; a pervidere/ branch can't be checked out", () => {
     expect(get(row({ viewing: true }), "view")?.disabled).toBe(true);
-    expect(get(row({ name: "rae/t-1" }), "checkout")?.disabled).toBe(true);
+    expect(get(row({ name: "pervidere/t-1" }), "checkout")?.disabled).toBe(true);
   });
   test("each entry runs its action", () => {
     const ran: string[] = [];

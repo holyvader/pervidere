@@ -22,7 +22,7 @@ import { BRANCHES_DEFAULT_W, BRANCHES_MIN_W } from "./gitLogView.ts";
  */
 
 const DEFAULT_W = BRANCHES_DEFAULT_W;
-const CLOSED_KEY = (dir: string) => `rae.gitLog.closedGroups:${dir}`;
+const CLOSED_KEY = (dir: string) => `pervidere.gitLog.closedGroups:${dir}`;
 
 /**
  * The pane's width, its sash's reach and whether it's open come from the panel body (GitPanel's

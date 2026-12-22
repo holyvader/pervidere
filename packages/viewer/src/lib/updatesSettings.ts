@@ -5,7 +5,7 @@ import { WHAT_CHANGED_CHIP_KEY, WHAT_CHANGED_KEY, WHAT_CHANGED_OUTSIDE_KEY, WHAT
 
 /*
  * Settings › Updates, shared live by the section, the dialogs' "Show after…" boxes and the status
- * bar chip (each write goes to its `rae.*` key at once).
+ * bar chip (each write goes to its `pervidere.*` key at once).
  */
 
 export interface UpdatesSettings {

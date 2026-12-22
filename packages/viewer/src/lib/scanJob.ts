@@ -4,8 +4,8 @@ import { type ScanState, useExplorer } from "../store.ts";
 import { readSetting } from "./settings.ts";
 
 /** The last folder or file scanned from the UI, and whether single-export files are merged (remembered). */
-export const SCAN_PATH_KEY = "rae.scanPath";
-export const SCAN_MERGE_KEY = "rae.scanMerge";
+export const SCAN_PATH_KEY = "pervidere.scanPath";
+export const SCAN_MERGE_KEY = "pervidere.scanMerge";
 /** Off unless turned on (Open project → "Merge single-export files"): a file stays a file, its declarations rows in it. */
 export const readMergeSetting = () => readSetting(SCAN_MERGE_KEY, false, (raw) => raw !== "off");
 

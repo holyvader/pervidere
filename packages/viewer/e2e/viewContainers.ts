@@ -26,11 +26,11 @@ if (!nextApp) throw new Error("no next-app snapshot");
 await page.addInitScript((file) => {
   if (!sessionStorage.getItem("vc-started")) {
     // a clean layout for this run (kept over the reload below)
-    for (const k of Object.keys(localStorage)) if (k.startsWith("rae.")) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith("pervidere.")) localStorage.removeItem(k);
     sessionStorage.setItem("vc-started", "1");
   }
-  localStorage.setItem("rae.scanMerge", "false");
-  if (!localStorage.getItem("rae.lastSnapshot")) localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
+  localStorage.setItem("pervidere.scanMerge", "false");
+  if (!localStorage.getItem("pervidere.lastSnapshot")) localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
 await page.goto(url);
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });

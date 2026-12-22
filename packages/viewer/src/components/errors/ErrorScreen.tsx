@@ -31,7 +31,7 @@ interface Props {
 /** The window opens on the diagram after a reset, so a view that keeps breaking isn't opened again. */
 const toDiagram = () => {
   try {
-    localStorage.setItem("rae.viewMode", JSON.stringify("diagram"));
+    localStorage.setItem("pervidere.viewMode", JSON.stringify("diagram"));
   } catch {
     // storage unavailable: the reload opens wherever it was
   }

@@ -462,7 +462,7 @@ export function toggleClaude() {
   else useAgent.getState().setOpen(true);
 }
 
-const LIMITS_KEY = "rae.claudeLimits";
+const LIMITS_KEY = "pervidere.claudeLimits";
 /** The plan's usage meters as last reported (any thread's turn), with when. */
 export interface PlanLimits {
   rows: AgentLimit[];
@@ -480,13 +480,13 @@ export function noteLimits(rows: AgentLimit[], complete: boolean) {
   useAgent.setState({ limits });
 }
 
-const OPEN_KEY = "rae.agentOpen";
-const FOLLOW_KEY = "rae.agentFollow";
-const MODE_KEY = "rae.agentMode";
-const MODEL_KEY = "rae.agentModel";
-const SKILLS_OFF_KEY = "rae.agentSkillsOff";
+const OPEN_KEY = "pervidere.agentOpen";
+const FOLLOW_KEY = "pervidere.agentFollow";
+const MODE_KEY = "pervidere.agentMode";
+const MODEL_KEY = "pervidere.agentModel";
+const SKILLS_OFF_KEY = "pervidere.agentSkillsOff";
 
-const ALLOW_BYPASS_KEY = "rae.agentAllowBypass";
+const ALLOW_BYPASS_KEY = "pervidere.agentAllowBypass";
 
 /** The modes, in ⌘.'s order (Bypass only when allowed in Settings). */
 export const MODES: AgentMode[] = ["ask", "plan", "default", "edit", "auto", "bypass"];
@@ -556,7 +556,7 @@ export interface TurnOutcome {
   sessionId?: string;
 }
 
-/** Skills switched off, per project (`rae.agentSkillsOff`: { [rootDir]: names }). */
+/** Skills switched off, per project (`pervidere.agentSkillsOff`: { [rootDir]: names }). */
 export const skillsOffFor = (root: string | undefined): string[] => (root ? (readSetting<Record<string, string[]>>(SKILLS_OFF_KEY, {})[root] ?? []) : []);
 
 export interface AgentState extends Conversation {
@@ -630,7 +630,7 @@ export interface AgentState extends Conversation {
   loadHistory: (rootDir: string, thread?: string) => Promise<void>;
   /** Leaves the current selection out of the next message (or takes it back in). */
   toggleSelection: () => void;
-  /** Follow Claude: the views go where it edits (`rae.agentFollow`). */
+  /** Follow Claude: the views go where it edits (`pervidere.agentFollow`). */
   follow: boolean;
   setFollow: (on: boolean) => void;
   /** The file Claude is editing (project-relative): the last edited this turn. */

@@ -138,7 +138,7 @@ describe("the chosen theme", () => {
   });
 
   test("a light / dark switch from before themes carries over", () => {
-    store.set("rae.colorMode", "light");
+    store.set("pervidere.colorMode", "light");
     themes.applyStoredAppTheme();
     expect(themes.getAppTheme().id).toBe("paper");
     expect(classes.has("light")).toBe(true);
@@ -158,7 +158,7 @@ describe("the chosen theme", () => {
     themes.setAppTheme("graphite");
     expect(attrs.has("data-theme")).toBe(false);
     expect(css()).toBe("");
-    expect(JSON.parse(store.get("rae.theme")!)).toBe("graphite");
+    expect(JSON.parse(store.get("pervidere.theme")!)).toBe("graphite");
   });
 
   test("custom themes: saved, applied while in use, light or dark by their panels, deleted back to the default", () => {
@@ -182,10 +182,10 @@ describe("the chosen theme", () => {
     const t = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "midnight")!, "Mine");
     themes.saveCustomTheme(t);
     themes.setAppTheme(t.id);
-    const stored = store.get("rae.customThemes");
+    const stored = store.get("pervidere.customThemes");
     themes.previewCustomTheme({ ...t, colors: { ...t.colors, background: "#202020" } });
     expect(css()).toContain("--chakra-colors-bg: #202020;");
-    expect(store.get("rae.customThemes")).toBe(stored);
+    expect(store.get("pervidere.customThemes")).toBe(stored);
   });
 
   test("an edit still waiting is stored by a flush (page hide / close), so a reload keeps it", () => {
@@ -195,12 +195,12 @@ describe("the chosen theme", () => {
     themes.setAppTheme(t.id);
     themes.editCustomTheme({ ...t, colors: { ...t.colors, background: "#101010" } });
     themes.editCustomTheme({ ...t, colors: { ...t.colors, background: "#404040" } });
-    expect(store.get("rae.customThemes")).not.toContain("#404040");
+    expect(store.get("pervidere.customThemes")).not.toContain("#404040");
     themes.flushThemeEdits();
     themes.applyStoredAppTheme(); // a reload
     expect(themes.getAppTheme().colors.background).toBe("#404040");
     // the first paint's hint follows the theme in use
-    expect(JSON.parse(store.get("rae.themeBoot")!)).toEqual({ mode: "dark", bg: t.colors.sidebar });
+    expect(JSON.parse(store.get("pervidere.themeBoot")!)).toEqual({ mode: "dark", bg: t.colors.sidebar });
   });
 
   test("a waiting edit of a theme deleted meanwhile is dropped", () => {
@@ -226,7 +226,7 @@ describe("the chosen theme", () => {
     themes.applyStoredAppTheme();
     expect(themes.getAppTheme().id).toBe("sepia");
     // the first paint's hint carries both modes' grounds, for index.html to pick by the OS
-    expect(JSON.parse(store.get("rae.themeBoot")!)).toMatchObject({ mode: "light", light: "#f1e8d7", dark: "#10151f" });
+    expect(JSON.parse(store.get("pervidere.themeBoot")!)).toMatchObject({ mode: "light", light: "#f1e8d7", dark: "#10151f" });
   });
 
   test("following the system: each mode its theme; the one in use is kept when turned on", () => {
@@ -393,11 +393,11 @@ describe("editor colours per language", () => {
     expect(sheet()).toContain("--pv-ed-comment-style: normal;");
     // no theme picked for JSON: only the token variables, no ground
     expect(sheet()).not.toContain("--pv-ed-bg");
-    expect(JSON.parse(store.get("rae.editorThemes")!).tokens).toEqual({ json: { property: { color: "#aabbcc", bold: true }, comment: { italic: false } } });
+    expect(JSON.parse(store.get("pervidere.editorThemes")!).tokens).toEqual({ json: { property: { color: "#aabbcc", bold: true }, comment: { italic: false } } });
     editor.setEditorToken("json", "property", undefined);
     editor.resetEditorTokens("json");
     expect(sheet()).toBe("");
-    expect(JSON.parse(store.get("rae.editorThemes")!).tokens).toBeUndefined();
+    expect(JSON.parse(store.get("pervidere.editorThemes")!).tokens).toBeUndefined();
   });
 
   test("a token's colour before any pick comes from the theme: its own seed, else derived (functions, numbers… no longer the text's or strings')", () => {
@@ -488,12 +488,12 @@ describe("editor colours per language", () => {
     editor.applyStoredEditorThemes();
     editor.setEditorLanguageTheme("less", "cocoa");
     expect(byId.get("pv-editor-themes")!.textContent).toContain('[data-pv-lang="less"]');
-    expect(JSON.parse(store.get("rae.editorThemes")!)).toEqual({ default: "app", languages: { less: "cocoa" } });
+    expect(JSON.parse(store.get("pervidere.editorThemes")!)).toEqual({ default: "app", languages: { less: "cocoa" } });
     editor.setEditorLanguageTheme("less", editor.SAME_AS_DEFAULT);
     expect(byId.get("pv-editor-themes")!.textContent).toBe("");
     editor.setEditorDefaultTheme("snow");
     editor.resetEditorThemes();
-    expect(JSON.parse(store.get("rae.editorThemes")!)).toEqual({ default: "app", languages: {} });
+    expect(JSON.parse(store.get("pervidere.editorThemes")!)).toEqual({ default: "app", languages: {} });
   });
 });
 
@@ -523,7 +523,7 @@ describe("plugin themes (F4, A9)", () => {
     expect(attrs.get("data-theme")).toBe("plugin-aurora-themes.aurora-dark");
     themes.setContributedThemes([]);
     expect(themes.getAppTheme().id).toBe("graphite");
-    expect(JSON.parse(store.get("rae.theme")!)).toBe("plugin-aurora-themes.aurora-dark");
+    expect(JSON.parse(store.get("pervidere.theme")!)).toBe("plugin-aurora-themes.aurora-dark");
     themes.setContributedThemes([aurora()]);
     expect(themes.getAppTheme().id).toBe("plugin-aurora-themes.aurora-dark");
   });
@@ -531,16 +531,16 @@ describe("plugin themes (F4, A9)", () => {
   test("the cache is exactly the applied list and is read at start (no flash); bad entries are dropped", () => {
     themes.setContributedThemes([aurora()]);
     themes.setAppTheme("plugin-aurora-themes.aurora-dark");
-    expect(JSON.parse(store.get("rae.pluginThemes")!).map((t: { id: string }) => t.id)).toEqual(["plugin-aurora-themes.aurora-dark"]);
+    expect(JSON.parse(store.get("pervidere.pluginThemes")!).map((t: { id: string }) => t.id)).toEqual(["plugin-aurora-themes.aurora-dark"]);
     // a reload: the stored theme applies before any plugin list
     themes.applyStoredAppTheme();
     expect(themes.getAppTheme().id).toBe("plugin-aurora-themes.aurora-dark");
     expect(themes.getAppTheme().plugin?.name).toBe("Aurora Themes");
-    store.set("rae.pluginThemes", JSON.stringify([{ ...aurora(), id: 'plugin-x.y"]{}' }, { ...aurora(), id: "custom-abc" }, { ...aurora(), colors: { ...aurora().colors, background: "red; } body { display:none" } }]));
+    store.set("pervidere.pluginThemes", JSON.stringify([{ ...aurora(), id: 'plugin-x.y"]{}' }, { ...aurora(), id: "custom-abc" }, { ...aurora(), colors: { ...aurora().colors, background: "red; } body { display:none" } }]));
     themes.applyStoredAppTheme();
     expect(themes.getThemeState().contributed).toEqual([]);
     themes.setContributedThemes([]);
-    expect(JSON.parse(store.get("rae.pluginThemes")!)).toEqual([]);
+    expect(JSON.parse(store.get("pervidere.pluginThemes")!)).toEqual([]);
   });
 
   test("a plugin theme id never puts a quote into the selector", () => {
@@ -551,10 +551,10 @@ describe("plugin themes (F4, A9)", () => {
   });
 
   test("editor colours: plugin language ids are kept for later only when they're ids (A13)", () => {
-    store.set("rae.editorThemes", JSON.stringify({ default: "app", languages: { graphql: "midnight", 'x"]{}': "midnight" }, tokens: { graphql: { keyword: { color: "#ff0000" } } } }));
+    store.set("pervidere.editorThemes", JSON.stringify({ default: "app", languages: { graphql: "midnight", 'x"]{}': "midnight" }, tokens: { graphql: { keyword: { color: "#ff0000" } } } }));
     editor.applyStoredEditorThemes();
     editor.setEditorDefaultTheme("app");
-    const saved = JSON.parse(store.get("rae.editorThemes")!);
+    const saved = JSON.parse(store.get("pervidere.editorThemes")!);
     expect(Object.keys(saved.languages)).toEqual(["graphql"]);
     expect(saved.tokens.graphql.keyword.color).toBe("#ff0000");
   });

@@ -13,7 +13,7 @@ export const TEXT_SIZES: { value: TextSize; label: string; scale: number }[] = [
   { value: "xlarge", label: "Extra large", scale: 1.32 },
 ];
 const DEFAULT: TextSize = "medium";
-const KEY = "rae.textSize";
+const KEY = "pervidere.textSize";
 const listeners = new Set<() => void>();
 let current: TextSize = DEFAULT;
 

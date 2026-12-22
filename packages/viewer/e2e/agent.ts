@@ -91,9 +91,9 @@ const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 
 await page.addInitScript(() => {
-  if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
+  if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
   // the changed-files list unfolded (folded by default since the compact panel; C1 folds it)
-  if (!localStorage.getItem("rae.agentChangesOpen")) localStorage.setItem("rae.agentChangesOpen", "true");
+  if (!localStorage.getItem("pervidere.agentChangesOpen")) localStorage.setItem("pervidere.agentChangesOpen", "true");
 });
 
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
@@ -394,12 +394,12 @@ try {
     await panel().getByRole("button", { name: "Back to the conversation" }).click();
     check(!(await panel().getByRole("combobox", { name: "Agent" }).locator("option").allTextContents()).includes("My Agent"), "R2 the picker doesn't offer \"My Agent\"");
     // an old setting with a name the servers refuse: left out of the turn, which still runs
-    await page.evaluate((root) => localStorage.setItem("rae.agentSkillsOff", JSON.stringify({ [root]: ["greet", "MySkill"] })), proj);
+    await page.evaluate((root) => localStorage.setItem("pervidere.agentSkillsOff", JSON.stringify({ [root]: ["greet", "MySkill"] })), proj);
     await open();
     await openPanel();
     await send("invalid names");
     check(JSON.stringify((await lastOptions()).skillOverrides) === '{"greet":"off"}', `R2 a turn with an unsendable name switched off still runs, without it (${JSON.stringify(await lastOptions())})`);
-    await page.evaluate(() => localStorage.removeItem("rae.agentSkillsOff"));
+    await page.evaluate(() => localStorage.removeItem("pervidere.agentSkillsOff"));
     await open();
     await openPanel();
     rmSync(join(agentsDir, "My Agent.md"));

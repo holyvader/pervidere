@@ -71,7 +71,7 @@ page.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.requ
 let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
-await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
+await page.addInitScript(() => localStorage.getItem("pervidere.scanMerge") || localStorage.setItem("pervidere.scanMerge", "false"));
 
 const T = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", `return ${r}`)((window as any).__pvTests, (window as any).__pv), read) as Promise<R>;
 const waitT = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", `return ${c}`)((window as any).__pvTests, (window as any).__pv), cond, { timeout, polling: 100 });
@@ -294,7 +294,7 @@ try {
     await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
     const after = await colorOf();
     check(after !== before && after === "rgb(255, 0, 170)", `themes: the failed test's ✗ follows the theme's Failed colour (${before} → ${after})`);
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rae.customThemes") ?? "[]").at(-1)?.colors ?? {});
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pervidere.customThemes") ?? "[]").at(-1)?.colors ?? {});
     check(stored.testFailed === "#ff00aa" && !("testPassed" in stored), "themes: stored with the theme; unset ones stay unset");
     await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Appearance"));
     const done = dialog().getByRole("button", { name: "Done", exact: true });
@@ -380,7 +380,7 @@ try {
 
   // tester M2: typing in the file hides the failure widget (spec F6.3); tester m2: after the save the
   // results are stale (D13: dimmed, "Edited since this run")
-  await page.evaluate(() => localStorage.setItem("rae.formatOnSave", "false"));
+  await page.evaluate(() => localStorage.setItem("pervidere.formatOnSave", "false"));
   await page.locator(".cm-line", { hasText: "toBe(12)" }).first().click();
   await page.keyboard.press("End");
   await page.keyboard.type(" //x");

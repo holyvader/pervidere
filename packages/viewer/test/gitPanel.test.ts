@@ -42,13 +42,13 @@ describe("the Git workspace (GT1: its own view, not the bottom panel)", () => {
 });
 
 describe("recovery (A24)", () => {
-  test("Reset the Git panel clears rae.gitLog.* keys only", () => {
+  test("Reset the Git panel clears pervidere.gitLog.* keys only", () => {
     const r = RECOVERY.gitlog.reset!;
     expect(r.label).toBe("Reset the Git panel");
-    expect(r.keys("rae.gitLog.cols")).toBe(true);
-    expect(r.keys("rae.gitLog.filters:/p")).toBe(true);
-    expect(r.keys("rae.panelHeight")).toBe(false);
-    expect(r.keys("rae.gitLogx")).toBe(false);
+    expect(r.keys("pervidere.gitLog.cols")).toBe(true);
+    expect(r.keys("pervidere.gitLog.filters:/p")).toBe(true);
+    expect(r.keys("pervidere.panelHeight")).toBe(false);
+    expect(r.keys("pervidere.gitLogx")).toBe(false);
   });
 });
 

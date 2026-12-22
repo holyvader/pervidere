@@ -10,8 +10,8 @@ export const useServerLink = create<{ down: boolean; checking: boolean }>(() => 
 
 const EVERY_MS = 15_000;
 const RETRY_MS = 2_000;
-const LAST_PROJECT_KEY = "rae.lastProject";
-const LOG_KEY = "rae.serverLog";
+const LAST_PROJECT_KEY = "pervidere.lastProject";
+const LOG_KEY = "pervidere.serverLog";
 
 const backWatchers = new Set<() => void>();
 export function onServerBack(fn: () => void): () => void {

@@ -31,7 +31,7 @@ export function MergeRequestsPane({ dir, active }: { dir: string | undefined; ac
   const at = useMergeRequests((s) => s.at);
   const filter = useMergeRequests((s) => s.filter);
   const picked = useMergeRequests((s) => s.picked);
-  const [width, setWidth] = usePersistentState("rae.gitMrs.listWidth", LIST_W);
+  const [width, setWidth] = usePersistentState("pervidere.gitMrs.listWidth", LIST_W);
   const drag = useRef<{ x: number; w: number }>(undefined);
   const listRef = useRef<HTMLDivElement>(null);
 

@@ -154,7 +154,7 @@ export const PROVIDER_NONE = "This remote's provider is set to None: no pull or 
 
 /**
  * The host CLIs for the folder's repo, the remote's provider and what Auto picks. The provider, in
- * order: the per-remote setting (`remote.origin.raeprovider`), the URL (github / gitlab in it), a CLI
+ * order: the per-remote setting (`remote.origin.pervidereprovider`), the URL (github / gitlab in it), a CLI
  * logged in to the host (`auth status --hostname`, cached per host for a minute: `cachedStatus`),
  * else unknown. Auto = the provider's CLI when installed and logged in, else git; with the setting
  * None, git (and nothing is asked: see `gitRequests`).

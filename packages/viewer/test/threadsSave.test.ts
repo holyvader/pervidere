@@ -26,7 +26,7 @@ const threads: ThreadRecord[] = [
   { id: "main", rootDir: "/p", title: "Main", createdAt: "", isolated: false },
   { id: "abcd1234", rootDir: "/p", title: "T", createdAt: "", isolated: false },
   { id: "bbbb2222", rootDir: "/p", title: "U", createdAt: "", isolated: false },
-  { id: "dddd4444", rootDir: "/p", title: "Iso", createdAt: "", isolated: true, dir: "/t/dddd4444/tree", branch: "rae/iso-dddd44" },
+  { id: "dddd4444", rootDir: "/p", title: "Iso", createdAt: "", isolated: true, dir: "/t/dddd4444/tree", branch: "pervidere/iso-dddd44" },
   { id: "eeee5555", rootDir: "/p", title: "Done", createdAt: "", isolated: true, dir: "/t/eeee5555/tree", archived: "kept" },
 ];
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

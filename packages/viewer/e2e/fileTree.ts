@@ -30,9 +30,9 @@ const scratch = ["pv-e2e-scratch.md", "pv-e2e-renamed.md"];
 for (const f of scratch) rmSync(join(root, f), { force: true });
 
 await page.addInitScript((file) => {
-  localStorage.setItem("rae.scanMerge", "false");
-  localStorage.setItem("rae.viewMode", JSON.stringify("diagram"));
-  if (!localStorage.getItem("rae.lastSnapshot")) localStorage.setItem("rae.lastSnapshot", JSON.stringify(file));
+  localStorage.setItem("pervidere.scanMerge", "false");
+  localStorage.setItem("pervidere.viewMode", JSON.stringify("diagram"));
+  if (!localStorage.getItem("pervidere.lastSnapshot")) localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
 await page.goto(url);
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });

@@ -6,7 +6,7 @@ import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { anyHost, hasControlChar, type PluginManifest, type PluginSecretDecl, secretHostsOf } from "@pervidere/schema/plugins";
 
 /*
- * Plugin network requests (spec F2, §7.3, review A3–A6): `rae.net.fetch` reaches the server, which
+ * Plugin network requests (spec F2, §7.3, review A3–A6): `pervidere.net.fetch` reaches the server, which
  * runs `pluginFetch`. All policy lives here; the outside world is two injected functions (`resolve`,
  * `transport`), real ones below and a fake world in fakeNet.ts (PERVIDERE_FAKE_NET=1). Order, first
  * failure answers: arguments → URL + allow-list → headers → secret → DNS + IP ranges (every
@@ -238,7 +238,7 @@ export async function pluginFetch(plugin: FetchPlugin, raw: unknown, deps: NetDe
   const hosts = [...(plugin.manifest.network?.hosts ?? []), ...Object.values(plugin.savedHosts ?? {})];
   const url = checkUrl(a.url, hosts);
   const host = url.hostname;
-  const headers: Record<string, string> = { ...a.headers, "user-agent": `react-app-explorer-plugin/${plugin.id}`, "accept-encoding": "gzip, br" };
+  const headers: Record<string, string> = { ...a.headers, "user-agent": `pervidere-plugin/${plugin.id}`, "accept-encoding": "gzip, br" };
   headers.accept ??= "application/json";
   let forms: string[] = [];
   if (a.secret) {
@@ -519,7 +519,7 @@ export async function pluginMedia(plugin: FetchPlugin, rawUrl: unknown, range: s
   const hosts = [...(plugin.manifest.network?.hosts ?? []), ...Object.values(plugin.savedHosts ?? {})];
   let url = checkUrl(rawUrl, hosts);
   // identity: a range is of the file's own bytes, and the length is the file's. Any Accept: Jira answers 406 to a narrow one
-  const base: Record<string, string> = { "user-agent": `react-app-explorer-plugin/${plugin.id}`, accept: "*/*", "accept-encoding": "identity" };
+  const base: Record<string, string> = { "user-agent": `pervidere-plugin/${plugin.id}`, accept: "*/*", "accept-encoding": "identity" };
   const r = okRange(range);
   if (r) base.range = r;
   // the plugin's secret for the first host, if it has one (the first bound to it)

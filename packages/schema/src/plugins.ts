@@ -5,6 +5,8 @@
  * or a declaration); v3 lets a view name its container (`views[].container`). The host-pattern and branch-name rules here are the one implementation the
  * validator, the page and the server share.
  */
+import { isAppBranchName } from "./legacy.ts";
+
 export const PLUGIN_API_VERSION = 3;
 /** Where a plugin view lives (v3): the left sidebar (default), the right sidebar or the bottom panel; the user can move it. */
 export type PluginViewContainer = "left" | "right" | "bottom";
@@ -156,7 +158,7 @@ export interface PluginList {
 /** Where the plugin secrets are kept: the OS keychain, this run of the server only, or the test fake. */
 export type SecretBackend = "os" | "session" | "fake";
 
-/** A branch's ticket, recorded by the app in `git config branch.<name>.raeissue` (design §17). */
+/** A branch's ticket, recorded by the app in `git config branch.<name>.pervidereissue` (design §17). */
 export interface BranchIssue {
   plugin: string;
   view: string;
@@ -316,7 +318,7 @@ export function gitBranchName(name: string): boolean {
 
 /**
  * Why the Git panel's New branch can't use this name (design §3 F11 copy), or undefined. git's rules
- * (`gitBranchName`), plus never `HEAD`, `refs/…` or `rae/…` (Claude threads' branches).
+ * (`gitBranchName`), plus never `HEAD`, `refs/…` or `pervidere/…` (Claude threads' branches).
  */
 export function branchNameProblem(name: string): string | undefined {
   if (!name) return "Not a valid branch name";
@@ -325,17 +327,17 @@ export function branchNameProblem(name: string): string | undefined {
   if (name.startsWith("-")) return "Can't start with “-”";
   if (name.includes("..")) return "Can't contain “..”";
   if (name.endsWith("/") || name.endsWith(".lock")) return "Can't end with “/” or “.lock”";
-  if (name === "rae" || name.startsWith("rae/")) return "Branches under rae/ belong to Claude threads";
+  if (isAppBranchName(name)) return `Branches under ${name.split("/")[0]}/ belong to Claude threads`;
   if (name === "HEAD" || name.startsWith("refs/") || !gitBranchName(name)) return "Not a valid branch name";
   return undefined;
 }
 
-/** Why a plugin can't create this branch, or undefined: git's rules, ≤ 100 characters, not `rae/…` (threads), never HEAD or refs/…. */
+/** Why a plugin can't create this branch, or undefined: git's rules, ≤ 100 characters, not `pervidere/…` (threads), never HEAD or refs/…. */
 export function pluginBranchError(name: unknown): string | undefined {
   if (typeof name !== "string" || !name) return "The branch name is empty";
   if (name.length > 100) return "The branch name is longer than 100 characters";
   if (name === "HEAD" || name.startsWith("refs/")) return `${name} can't be a branch name`;
-  if (name === "rae" || name.startsWith("rae/")) return "Branches under rae/ belong to Claude threads";
+  if (isAppBranchName(name)) return `Branches under ${name.split("/")[0]}/ belong to Claude threads`;
   if (!gitBranchName(name)) return `${name} isn't a valid branch name`;
   return undefined;
 }

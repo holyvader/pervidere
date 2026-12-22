@@ -83,12 +83,12 @@ describe("Start work → list → remove", () => {
     expect(g(dir, "branch", "--list", "pv-142-projects-panel")).toBe("");
   });
 
-  test("refusals: main checkout, an existing branch, a rae/ branch, a bad base", async () => {
+  test("refusals: main checkout, an existing branch, a pervidere/ branch, a bad base", async () => {
     const dir = repo();
     expect((await gitRemoveWorktree(ctx(), dir, dir, false, false)).status).toBe(400);
     g(dir, "branch", "taken");
     expect((await gitCreateWorktree(ctx(), dir, "taken", undefined, undefined)).status).toBe(409);
-    expect((await gitCreateWorktree(ctx(), dir, "rae/x", undefined, undefined)).status).toBe(400);
+    expect((await gitCreateWorktree(ctx(), dir, "pervidere/x", undefined, undefined)).status).toBe(400);
     expect((await gitCreateWorktree(ctx(), dir, "ok", "--upload-pack=x", undefined)).status).toBe(400);
     expect((await gitCreateWorktree(ctx(), dir, "ok", "no-such-ref", undefined)).status).toBe(400);
   });

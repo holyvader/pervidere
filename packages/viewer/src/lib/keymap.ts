@@ -6,7 +6,7 @@ import { readSetting, usePersistentState, writeSetting } from "./settings.ts";
  * both at once (F12 and ⌘B both go to a declaration); a menu shows the picked one's.
  */
 export type Keymap = "vscode" | "jetbrains";
-export const KEYMAP_KEY = "rae.keymap";
+export const KEYMAP_KEY = "pervidere.keymap";
 export const KEYMAPS: { value: Keymap; label: string }[] = [
   { value: "vscode", label: "VS Code" },
   { value: "jetbrains", label: "JetBrains" },

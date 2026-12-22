@@ -55,7 +55,7 @@ export class Cdp {
       this.closed = why;
       for (const w of this.waiting.values()) w.fail(new Error(`The browser connection closed (${why})`));
       this.waiting.clear();
-      for (const l of this.listeners) l({ method: "rae.closed", params: { why } });
+      for (const l of this.listeners) l({ method: "pervidere.closed", params: { why } });
     });
   }
 

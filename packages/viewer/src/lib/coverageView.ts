@@ -60,7 +60,7 @@ export function runLabel(list: CoverageSummary[], now: number): string {
 }
 
 export type Sort = { key: SortKey; desc: boolean };
-export const SORT_KEY = "rae.coverageSort";
+export const SORT_KEY = "pervidere.coverageSort";
 export const DEFAULT_SORT: Sort = { key: "branches", desc: false };
 
 const metric = (row: CoverageSummaryRow, key: SortKey): number | string => {

@@ -325,14 +325,14 @@ class Debugger {
 
   private async onEvent(e: CdpEvent) {
     const cdp = this.cdp!;
-    if (e.method === "rae.detached") {
+    if (e.method === "pervidere.detached") {
       this.attached.clear();
       this.reinit = true;
       this.dropPage();
       this.lastError = `The debugger was let go (${String(e.params.why)})`;
       return this.emitStatus();
     }
-    if (e.method === "rae.closed") {
+    if (e.method === "pervidere.closed") {
       this.cdp = undefined;
       this.attached.clear();
       this.dropPage();
@@ -437,7 +437,7 @@ class Debugger {
       const cdp = new Cdp(opts.webkit ? webkitTransport(raw) : raw);
       server.cdp = cdp;
       cdp.on((e) => {
-        if (e.method === "rae.closed") return this.removeServer(url);
+        if (e.method === "pervidere.closed") return this.removeServer(url);
         void session.onEvent(e.method, e.params).catch(() => {});
       });
       await session.enable(this.pauseOnExceptions, { lazyRuntime: true, asyncStacks: this.wantsAsync() });

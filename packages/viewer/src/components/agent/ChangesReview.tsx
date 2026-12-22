@@ -31,7 +31,7 @@ export function ChangesReview() {
   const reviewed = useAgent((s) => s.reviewed);
   const diff = useExplorer((s) => s.snapshot?.diff);
   // folded by default (compact: each turn's badges already name its files), kept as you leave it
-  const [open, setOpen] = usePersistentState("rae.agentChangesOpen", false);
+  const [open, setOpen] = usePersistentState("pervidere.agentChangesOpen", false);
 
   const rows = useMemo((): FileRow[] => {
     const wanted = new Set(changed);

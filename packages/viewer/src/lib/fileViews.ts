@@ -68,7 +68,7 @@ export function noViewWhy(view: "tree" | "calls", file: string): string {
 }
 
 /**
- * The render tree's pinned starts (before per-file views, `rae.treePins`) as file tabs, once: each
+ * The render tree's pinned starts (before per-file views, `pervidere.treePins`) as file tabs, once: each
  * start's file after the tabs open, in pin order, none twice. Starts whose file isn't modeled drop.
  */
 export function pinsToTabs(s: Snapshot, pins: readonly string[], tabs: readonly string[]): string[] {

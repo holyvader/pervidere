@@ -116,8 +116,8 @@ describe("the sandbox's markup (F7.6, A4, A6)", () => {
     expect("src" in a).toBe(false);
   });
   test("the worker gets the prelude, then the plugin's code in its own scope; the plugin's id is JSON", () => {
-    const src = workerSource({ id: 'x"); evil("', version: "1.0.0" }, "rae.ui.notify('hi');");
-    expect(src.indexOf("var rae = Object.freeze")).toBeLessThan(src.indexOf("rae.ui.notify('hi')"));
+    const src = workerSource({ id: 'x"); evil("', version: "1.0.0" }, "pervidere.ui.notify('hi');");
+    expect(src.indexOf("var pervidere = Object.freeze")).toBeLessThan(src.indexOf("pervidere.ui.notify('hi')"));
     expect(prelude({ id: 'x"); evil("', version: "1" })).toContain(JSON.stringify({ id: 'x"); evil("', version: "1" }));
   });
 });

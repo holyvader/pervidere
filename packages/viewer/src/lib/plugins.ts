@@ -16,8 +16,8 @@ import { parseSnippets, setPluginSnippets, type SnippetDef } from "./pluginSnipp
 import { forgetRuntime, shownTicketArg, startBridge, v2Ctx } from "./pluginBridge.ts";
 
 /*
- * Plugins in the viewer (F1–F8): the list from /api/plugins, the user's consents (`rae.plugins`),
- * the master switch (`rae.pluginsOff`), and what the plugins that are on add: themes
+ * Plugins in the viewer (F1–F8): the list from /api/plugins, the user's consents (`pervidere.plugins`),
+ * the master switch (`pervidere.pluginsOff`), and what the plugins that are on add: themes
  * (design-system), languages (pluginLanguages.ts), and, for code plugins, a sandbox each
  * (pluginHost.ts) whose commands, menu entries, status items and notices land here. Started from
  * main.tsx (A3) once the app is up; the app never waits for it.
@@ -44,8 +44,8 @@ interface PluginsState {
   status: Record<string, string>;
 }
 
-const CONSENTS = "rae.plugins";
-const MASTER = "rae.pluginsOff";
+const CONSENTS = "pervidere.plugins";
+const MASTER = "pervidere.pluginsOff";
 
 export const usePlugins = create<PluginsState>(() => ({
   loading: false,
@@ -168,7 +168,7 @@ function setStatus(key: string, text: string | null) {
 }
 
 function storageOf(id: string) {
-  const key = `rae.pluginData:${id}`;
+  const key = `pervidere.pluginData:${id}`;
   return {
     get: (k: string) => readSetting<Record<string, unknown>>(key, {})[k],
     set: (k: string, v: unknown) => {
@@ -397,7 +397,7 @@ export async function remove(id: string, overridesBuiltin = false) {
   else if (!r.error) {
     const c = { ...get().consents };
     delete c[id];
-    writeSetting(`rae.pluginData:${id}`, undefined);
+    writeSetting(`pervidere.pluginData:${id}`, undefined);
     saveConsents(c);
     await load();
   }

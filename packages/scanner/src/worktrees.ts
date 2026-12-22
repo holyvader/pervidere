@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { PackageLabel, WorktreeInfo, WorktreeList, WorktreeRepo } from "@pervidere/schema";
+import { isAppBranch, isStepBranch } from "@pervidere/schema/legacy";
 import { pluginBranchError } from "@pervidere/schema/plugins";
 import { git, gitPath, GIT_MISSING, repoOf, resolveRef } from "./git.ts";
-import { branchIssueOf, err, isAnswer, operationIn, readBranchIssues, repoFor, type Answer } from "./gitBranch.ts";
+import { branchIssueOf, err, isAnswer, linkIssue, operationIn, readBranchIssues, repoFor, unsetIssue, type Answer } from "./gitBranch.ts";
 import { withRepoLock } from "./repoLock.ts";
 import { findThread, hash20, isInside, NOHOOKS, real, relInside, resolveLaneTree, resolveThread, slugOf, type ThreadsCtx } from "./threads.ts";
 
@@ -172,7 +173,7 @@ async function readRepo(ctx: ThreadsCtx, key: string, anyTop: string): Promise<W
           const rec = findThread(ctx, t.rootDir, t.id);
           base.thread = { rootDir: t.rootDir, id: t.id, title: rec?.title ?? t.id };
           if (rec?.dir && isDir(rec.dir)) base.dir = rec.dir;
-        } else if (lane || w.branch?.startsWith("rae/par-")) base.kind = "parallel";
+        } else if (lane || (w.branch && isStepBranch(w.branch))) base.kind = "parallel";
         else if (isInside(appRoot, tree) && tree !== appRoot) base.app = true;
       }
       if (w.branch && Object.hasOwn(issues, w.branch)) base.issue = issues[w.branch];
@@ -247,7 +248,7 @@ export async function gitCreateWorktree(ctx: ThreadsCtx, path: unknown, name: un
     }
     let linked = false;
     const link = issue === undefined ? undefined : branchIssueOf(issue);
-    if (link) linked = await git(r.repo, ["config", "--local", `branch.${branch}.raeissue`, JSON.stringify(link)]).then(() => true, () => false);
+    if (link) linked = await linkIssue(r.repo, branch, link);
     const sub = relative(k.top, r.root);
     const dir = sub && relInside(sub) && isDir(join(tree, sub)) ? join(real(tree), sub) : real(tree);
     return { status: 200, body: { tree: real(tree), dir, branch, base: from, head: sha.slice(0, 7), linked } };
@@ -281,10 +282,10 @@ export async function gitRemoveWorktree(ctx: ThreadsCtx, path: unknown, tree: un
       await git(k.top, ["worktree", "prune"]).catch(() => {});
     }
     let branch: { name: string; deleted: boolean; note?: string } | undefined;
-    if (withBranch === true && w.branch && !w.branch.startsWith("rae/")) {
+    if (withBranch === true && w.branch && !isAppBranch(w.branch)) {
       try {
         await git(k.top, [...NOHOOKS, "branch", force === true ? "-D" : "-d", "--", w.branch]);
-        await git(k.top, ["config", "--local", "--unset", `branch.${w.branch}.raeissue`]).catch(() => {});
+        await unsetIssue(k.top, w.branch);
         branch = { name: w.branch, deleted: true };
       } catch (e) {
         const m = (e as Error).message;

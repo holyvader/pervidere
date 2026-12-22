@@ -24,11 +24,11 @@ import { clampWidth, sashKeyWidth, treeSashMenu } from "../lib/sash.ts";
 import "./nodeCodeDialog.css";
 
 /** The dialog's project tree: open (else a thin strip), remembered. */
-const TREE_KEY = "rae.codeTreeOpen";
+const TREE_KEY = "pervidere.codeTreeOpen";
 /** The tree leaves out what has no code to show here (assets, missing files, libraries): remembered, on by default. */
-const HIDE_KEY = "rae.codeTreeHideNoCode";
+const HIDE_KEY = "pervidere.codeTreeHideNoCode";
 /** The tree's width (CM2): dragged by its sash, remembered; double-click or the sash's menu resets it. */
-const TREE_WIDTH_KEY = "rae.codeTreeWidth";
+const TREE_WIDTH_KEY = "pervidere.codeTreeWidth";
 const TREE_WIDTH = 280;
 const TREE_MIN = 180;
 /** At most this much of the window (the code keeps the rest). */

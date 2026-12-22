@@ -17,8 +17,8 @@ import { changeListeners } from "./watch.ts";
 /*
  * The Tests workspace's state (F4): what the server detected and discovered (/api/tests), the stored
  * results, the run on screen and its output. Events are taken in batches of 250 ms (D9: at most 4
- * renders a second, the last one at the end). Persisted: the filter (rae.testsFilter), the open rows
- * and the pick per project (rae.testsOpen:<root>, rae.testsPicked:<root>), the detail tab (rae.testsTab).
+ * renders a second, the last one at the end). Persisted: the filter (pervidere.testsFilter), the open rows
+ * and the pick per project (pervidere.testsOpen:<root>, pervidere.testsPicked:<root>), the detail tab (pervidere.testsTab).
  */
 
 export type TestsTab = "result" | "output" | "coverage";
@@ -58,14 +58,14 @@ interface TestsStore extends RunCtx {
 }
 
 const OUTPUT_KEEP = 400_000;
-const FILTER_KEY = "rae.testsFilter";
-const TAB_KEY = "rae.testsTab";
-const pickedKey = (root: string) => `rae.testsPicked:${root}`;
-const foldedKey = (root: string) => `rae.testsOpen:${root}`;
+const FILTER_KEY = "pervidere.testsFilter";
+const TAB_KEY = "pervidere.testsTab";
+const pickedKey = (root: string) => `pervidere.testsPicked:${root}`;
+const foldedKey = (root: string) => `pervidere.testsOpen:${root}`;
 // (unset settings are removed, not stored as null: an older build stored null, which reads as null
 // for an object fallback, so the reads take null as unset too)
 /** Tests was the space on screen in this project (spec F4: a reload enters it again once /api/tests answers). */
-const spaceKey = (root: string) => `rae.testsSpace:${root}`;
+const spaceKey = (root: string) => `pervidere.testsSpace:${root}`;
 let spaceRestoredFor: string | undefined;
 
 /** The filter kept (tester m1's reload: a cleared filter stored as null crashed the side panel). */
@@ -561,7 +561,7 @@ export const canRunPackage = (dir: string) => !!useTests.getState().info?.packag
 export const canDebugPackage = (dir: string) => !!useTests.getState().info?.packages.some((p) => p.dir === dir && p.state === "ready" && p.can.debug);
 
 /** Playwright's chosen projects for a package (the Browsers picker, F2 AC2.6), kept per project and package. */
-const projectsKey = (dir: string) => `rae.pwProjects:${rootNow() ?? ""}:${dir}`;
+const projectsKey = (dir: string) => `pervidere.pwProjects:${rootNow() ?? ""}:${dir}`;
 export const chosenProjects = (dir: string): string[] | undefined => readSetting<string[] | undefined>(projectsKey(dir), undefined);
 /** The projects a run sends: the choice, else every one whose browser is installed, else the first (spec F2). */
 export function projectsFor(p: Pick<TestPackage, "dir" | "can">): string[] | undefined {

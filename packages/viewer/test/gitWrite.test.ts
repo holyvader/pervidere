@@ -63,8 +63,8 @@ describe("the menus' Git actions (design §7)", () => {
     expect(remote.includes("Switch to this branch…")).toBe(false);
     expect(remote.slice(-2)).toEqual(["Check out…", "New branch from here…"]);
   });
-  test("a Claude thread's rae/ branch has no Switch (code review S6)", () => {
-    const thread = { ...refs.local[1]!, name: "rae/par-abc123", ref: "refs/heads/rae/par-abc123" };
+  test("a Claude thread's pervidere/ branch has no Switch (code review S6)", () => {
+    const thread = { ...refs.local[1]!, name: "pervidere/par-abc123", ref: "refs/heads/pervidere/par-abc123" };
     expect(labels(branchMenu(thread)).slice(-2)).toEqual(["#Git actions", "New branch from here…"]);
   });
   test("a tag row: New branch from here…", () => {
@@ -100,8 +100,8 @@ describe("the dialogs' rules", () => {
     expect(refusalOf("dirty", "x", ["a"])).toEqual({ code: "dirty", text: "There are uncommitted changes: commit or stash them first.", files: ["a"] });
     expect(refusalOf("clobber", "x", [".env"])).toMatchObject({ text: "Switching would overwrite files that aren't tracked here:", after: "Move them away first." });
     expect(refusalOf("thread", "x").text).toBe("This is a thread's copy: branches are made in the project.");
-    // a rae/ branch isn't a thread's copy: its own words (impl review N1)
-    expect(refusalOf("thread_branch", "x").text).toBe("Branches under rae/ belong to Claude threads: switching to one isn't offered.");
+    // a pervidere/ branch isn't a thread's copy: its own words (impl review N1)
+    expect(refusalOf("thread_branch", "x").text).toBe("Branches under pervidere/ belong to Claude threads: switching to one isn't offered.");
     expect(refusalOf("busy", "Claude is working in this project: try again when it's done.").text).toBe("Claude is working in this project: try again when it's done.");
     expect(listShown(Array.from({ length: 11 }, (_, i) => `f${i}`))).toMatchObject({ more: 3 });
     expect(checkRefusal({ files: 2, dirty: [], clobber: [".env"] })?.code).toBe("clobber");
@@ -164,7 +164,7 @@ describe("the dialogs' rules", () => {
     expect(useGitWrite.getState().ask?.kind).toBe("switch");
   });
   test("uncommitted changes aren't a refusal: the dialog offers to stash them, and the POST says stash", async () => {
-    answer = (url) => (url.includes("switch-check") ? { status: 200, body: { files: 3, dirty: ["README.md"], clobber: [] } } : { status: 200, body: { branch: "feat", from: "main", head: S("b"), stashed: "RAE: changes on main before checking out feat" } });
+    answer = (url) => (url.includes("switch-check") ? { status: 200, body: { files: 3, dirty: ["README.md"], clobber: [] } } : { status: 200, body: { branch: "feat", from: "main", head: S("b"), stashed: "Pervidere: changes on main before checking out feat" } });
     expect(checkRefusal({ files: 2, dirty: ["a"], clobber: [] })).toBeUndefined();
     askSwitch("feat");
     await new Promise((ok) => setTimeout(ok, 0));
@@ -192,7 +192,7 @@ describe("the dialogs' rules", () => {
     expect(switchTargetLine("origin/main", { files: 1, dirty: [], clobber: [], local: "main" })).toBe("Checks out your local main.");
     expect(switchTargetLine("feat", { files: 1, dirty: [], clobber: [] })).toBeUndefined();
     expect(switchedText("main", {})).toBe("Checked out main");
-    expect(switchedText("main", { created: true, tracking: "origin/main", stashed: "RAE: x" })).toBe("Checked out main (a new local branch tracking origin/main). Your changes are in the stash: “RAE: x”");
+    expect(switchedText("main", { created: true, tracking: "origin/main", stashed: "Pervidere: x" })).toBe("Checked out main (a new local branch tracking origin/main). Your changes are in the stash: “Pervidere: x”");
   });
   test("F11.1 New branch: POST /api/git/branch-at {path, name, sha, switch:false}; a bad name sends nothing", async () => {
     askNewBranch(S("b"), "bbbbbbb On feat");

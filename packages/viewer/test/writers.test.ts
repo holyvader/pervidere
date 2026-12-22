@@ -86,12 +86,12 @@ describe("prompts (F3.5, F3.3, A4)", () => {
       outcome: "finished",
       branches: [
         { label: "a", outcome: "finished", text: "ok", merge: { outcome: "merged", files: 2 } },
-        { label: "b", outcome: "finished", text: "ok", merge: { outcome: "conflict", files: 1, conflicts: ["src/x.ts"], with: "a", branch: "rae/par-abc123-b", base: "0123456789ab" } },
+        { label: "b", outcome: "finished", text: "ok", merge: { outcome: "conflict", files: 1, conflicts: ["src/x.ts"], with: "a", branch: "pervidere/par-abc123-b", base: "0123456789ab" } },
       ],
     };
     const p = stepPrompt(g, g.nodes[4] as Extract<LoopNode, { kind: "agent" }>, { ...ctx, prev });
     expect(p).toContain('"a" (finished): merged (2 files).');
-    expect(p).toContain("conflicted in src/x.ts with a: its work is on branch rae/par-abc123-b: see git diff 0123456789ab rae/par-abc123-b (not ...HEAD");
+    expect(p).toContain("conflicted in src/x.ts with a: its work is on branch pervidere/par-abc123-b: see git diff 0123456789ab pervidere/par-abc123-b (not ...HEAD");
     expect(mergeLine({ outcome: "unchanged", files: 0 })).toBe("no changes.");
   });
 });
@@ -106,8 +106,8 @@ describe("words (D5, D7, D9, D10)", () => {
     expect(mergeClause([{ outcome: "merged" }, { outcome: "unchanged" }])).toBe("merged");
     expect(mergeClause([{ outcome: "unchanged" }])).toBe("no changes");
     expect(mergeClause([{ outcome: "merged" }, { outcome: "conflict" }])).toBe("1 of 2 not merged");
-    expect(discardText([{ lane: "a", label: "developer-a", branch: "rae/par-x-a" }, { lane: "b", branch: "rae/par-x-b" }])).toEqual({ title: "Discard the changes of 2 steps?", body: "Their copies are removed and the branches rae/par-x-a and rae/par-x-b are deleted, including any commits on them. The files they changed are lost." });
-    expect(discardText([{ lane: "a", label: "developer-a", branch: "rae/par-x-a" }]).title).toBe("Discard the changes of developer-a?");
+    expect(discardText([{ lane: "a", label: "developer-a", branch: "pervidere/par-x-a" }, { lane: "b", branch: "pervidere/par-x-b" }])).toEqual({ title: "Discard the changes of 2 steps?", body: "Their copies are removed and the branches pervidere/par-x-a and pervidere/par-x-b are deleted, including any commits on them. The files they changed are lost." });
+    expect(discardText([{ lane: "a", label: "developer-a", branch: "pervidere/par-x-a" }]).title).toBe("Discard the changes of developer-a?");
     expect(laneStatus({ items: [], draft: "", state: "queued", label: "a", preparing: true }).word).toBe("Getting ready");
     expect(laneActivity({ items: [], draft: "", state: "queued", label: "a", preparing: true })).toBe("making its own copy");
   });
@@ -118,7 +118,7 @@ async function runWriters(o: { finish?: (body: Record<string, unknown>) => Respo
   const realFetch = globalThis.fetch;
   const real = { key: threadHooks.key, update: threadHooks.update, send: useAgent.getState().send };
   const calls: { url: string; body: Record<string, unknown> }[] = [];
-  const fork = { id: "fork1234", rootDir: "/pr", thread: "main", group: "g", createdAt: "", base: "0123456789abcdef", state: "open", lanes: [{ lane: "a", branch: "rae/par-fork12-a", carry: "all" }, { lane: "b", branch: "rae/par-fork12-b", carry: "all" }] };
+  const fork = { id: "fork1234", rootDir: "/pr", thread: "main", group: "g", createdAt: "", base: "0123456789abcdef", state: "open", lanes: [{ lane: "a", branch: "pervidere/par-fork12-a", carry: "all" }, { lane: "b", branch: "pervidere/par-fork12-b", carry: "all" }] };
   const stream = (events: object[]) => new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
@@ -178,7 +178,7 @@ describe("the runner (F3.11, A9)", () => {
   });
 
   test("F3.3/F3.4 a conflict: with a fail connection the resolver runs (its prompt names the branch and base); without, the run ends and says where the work is", async () => {
-    const conflict = () => new Response(JSON.stringify({ ok: true, fork: { id: "fork1234", rootDir: "/pr", thread: "main", group: "g", createdAt: "", base: "0123456789abcdef", state: "closed", lanes: [{ lane: "a", branch: "rae/par-fork12-a", carry: "all", outcome: "merged", files: ["x"] }, { lane: "b", branch: "rae/par-fork12-b", carry: "all", outcome: "conflict", conflicts: ["x"], with: "a" }] } }));
+    const conflict = () => new Response(JSON.stringify({ ok: true, fork: { id: "fork1234", rootDir: "/pr", thread: "main", group: "g", createdAt: "", base: "0123456789abcdef", state: "closed", lanes: [{ lane: "a", branch: "pervidere/par-fork12-a", carry: "all", outcome: "merged", files: ["x"] }, { lane: "b", branch: "pervidere/par-fork12-b", carry: "all", outcome: "conflict", conflicts: ["x"], with: "a" }] } }));
     const sent: string[] = [];
     const realSend = useAgent.getState().send;
     const withFail = await (async () => {
@@ -188,11 +188,11 @@ describe("the runner (F3.11, A9)", () => {
     })();
     useAgent.setState({ send: realSend });
     expect(withFail.lane("b")?.merge?.outcome).toBe("conflict");
-    expect(sent.some((t) => t.includes('step "resolve"') && t.includes("rae/par-fork12-b") && t.includes("git diff 0123456789ab rae/par-fork12-b"))).toBe(true);
+    expect(sent.some((t) => t.includes('step "resolve"') && t.includes("pervidere/par-fork12-b") && t.includes("git diff 0123456789ab pervidere/par-fork12-b"))).toBe(true);
     const without = await runWriters({ finish: conflict });
     const texts = without.items.flatMap((it) => (it.kind === "loop" ? [it.detail ?? ""] : it.kind === "note" ? [it.text] : []));
     expect(texts).toContain('Flow stopped: "b" conflicts with a in 1 file');
-    expect(texts).toContain("Its work is kept on branch rae/par-fork12-b. The other steps' changes are in the project.");
+    expect(texts).toContain("Its work is kept on branch pervidere/par-fork12-b. The other steps' changes are in the project.");
   });
 
   test("a refused merge leaves the fork open with the server's text and stops the run", async () => {

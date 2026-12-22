@@ -91,11 +91,11 @@ describe("secrets (F3.11, A9)", () => {
     try {
       let heard = 0;
       // the plugin doesn't catch it
-      void fake.rae.secrets.onDidChange(() => void heard++);
+      void fake.pervidere.secrets.onDidChange(() => void heard++);
       await new Promise((r) => setTimeout(r, 10));
       expect(unhandled).toEqual([]);
       // a plugin that awaits still sees the refusal
-      await expect(fake.rae.secrets.onDidChange(() => void heard++)).rejects.toMatchObject({ code: "denied" });
+      await expect(fake.pervidere.secrets.onDidChange(() => void heard++)).rejects.toMatchObject({ code: "denied" });
       port.onmessage({ data: { t: "event", name: "secrets", data: { name: "api-key" } } });
       await new Promise((r) => setTimeout(r, 5));
       expect(heard).toBe(0);
@@ -151,7 +151,7 @@ describe("Jira: secrets.host and the saved site (A2, A4, A6)", () => {
     expect(await code(hostCall(c, "net.fetch", ["https://acme.atlassian.net/rest/api/3/myself", { secret: "api-token" }]))).toBe("ok");
     expect(await code(hostCall(c, "net.fetch", ["https://other.atlassian.net/rest/api/3/myself", { secret: "api-token" }]))).toBe("denied");
   });
-  test("the prelude offers rae.secrets.host", () => expect(prelude({ id: "jira", version: "0.1.0" })).toContain('call("secrets.host", [id])'));
+  test("the prelude offers pervidere.secrets.host", () => expect(prelude({ id: "jira", version: "0.1.0" })).toContain('call("secrets.host", [id])'));
 });
 
 describe("views (F4.2, F4.10, F4.13)", () => {
@@ -184,7 +184,7 @@ describe("views (F4.2, F4.10, F4.13)", () => {
 describe("git and threads (F5.5, F5.8, F6)", () => {
   test("createBranch: permission, name rules, the issue link's view", async () => {
     expect(await code(hostCall(ctx({ permissions: [] }).c, "git.createBranch", ["feature/x"]))).toBe("denied");
-    expect(await code(hostCall(ctx().c, "git.createBranch", ["rae/x"]))).toBe("invalid");
+    expect(await code(hostCall(ctx().c, "git.createBranch", ["pervidere/x"]))).toBe("invalid");
     expect(await code(hostCall(ctx().c, "git.createBranch", ["a..b"]))).toBe("invalid");
     expect(await code(hostCall(ctx().c, "git.createBranch", ["x".repeat(101)]))).toBe("invalid");
     expect(await code(hostCall(ctx().c, "git.createBranch", ["feature/x", { issue: { view: "plain", row: "x" } }]))).toBe("invalid");

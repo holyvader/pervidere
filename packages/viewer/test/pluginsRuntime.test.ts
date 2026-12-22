@@ -48,11 +48,11 @@ g.fetch = async (url: string) => {
 };
 
 // the last session froze on GraphQL's first parse, and quit (no pagehide) while starting code plugins
-store.set("rae.pluginLangParsing", JSON.stringify("graphql-lang/graphql"));
-store.set("rae.plugins", JSON.stringify({ "graphql-lang": { on: true, integrity: "g1", permissions: [] } }));
+store.set("pervidere.pluginLangParsing", JSON.stringify("graphql-lang/graphql"));
+store.set("pervidere.plugins", JSON.stringify({ "graphql-lang": { on: true, integrity: "g1", permissions: [] } }));
 const P = await import("../src/lib/plugins.ts");
 // another test file may have loaded lib/plugins.ts first (one bun process): start from this file's storage
-P.usePlugins.setState({ list: undefined, consents: JSON.parse(store.get("rae.plugins")!), masterOff: false, paused: false, runtime: {}, dropped: {}, found: {}, slow: {}, status: {} });
+P.usePlugins.setState({ list: undefined, consents: JSON.parse(store.get("pervidere.plugins")!), masterOff: false, paused: false, runtime: {}, dropped: {}, found: {}, slow: {}, status: {} });
 const L = await import("../src/lib/pluginLanguages.ts");
 const { PARSING_KEY, STARTING_KEY } = await import("../src/lib/pluginRules.ts");
 const registered = () => L.pluginLanguages().map((l) => l.id);

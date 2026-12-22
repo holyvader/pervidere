@@ -40,19 +40,19 @@ afterAll(() => {
 });
 
 describe("threads: worktrees (F2.1)", () => {
-  test("F2.1.a an isolated thread: a linked, locked worktree on rae/<slug>-<id6> at HEAD, the marker beside it; the checkout untouched", async () => {
+  test("F2.1.a an isolated thread: a linked, locked worktree on pervidere/<slug>-<id6> at HEAD, the marker beside it; the checkout untouched", async () => {
     const r = repo("a");
     writeFileSync(join(r, ".git/info/exclude"), "# mine\n");
     const exclude = readFileSync(join(r, ".git/info/exclude"));
     const status = git(r, "status", "--porcelain");
     const t = await createThread(ctx, r, "Fix header!", true);
-    expect(t.branch).toBe(`rae/fix-header-${t.id.slice(0, 6)}`);
+    expect(t.branch).toBe(`pervidere/fix-header-${t.id.slice(0, 6)}`);
     expect(t.base).toBe(git(r, "rev-parse", "HEAD"));
     expect(existsSync(join(t.tree!, ".git"))).toBe(true);
     expect(git(t.tree!, "rev-parse", "--abbrev-ref", "HEAD")).toBe(t.branch!);
     expect(git(r, "worktree", "list", "--porcelain")).toContain("locked");
-    expect(existsSync(join(t.tree!, "..", ".rae-thread"))).toBe(true);
-    expect(existsSync(join(t.tree!, ".rae-thread"))).toBe(false);
+    expect(existsSync(join(t.tree!, "..", ".pervidere-thread"))).toBe(true);
+    expect(existsSync(join(t.tree!, ".pervidere-thread"))).toBe(false);
     expect(git(r, "status", "--porcelain")).toBe(status);
     expect(git(r, "rev-parse", "--abbrev-ref", "HEAD")).toBe("main");
     expect(readFileSync(join(r, ".git/info/exclude")).equals(exclude)).toBe(true);
@@ -159,7 +159,7 @@ describe("threads: worktrees (F2.1)", () => {
     const kept = git(r, "rev-parse", t.branch!);
     expect(git(r, "rev-parse", `${kept}^`)).toBe(base);
     expect(git(r, "ls-tree", "-r", "--name-only", kept)).toContain("src/new.txt");
-    expect(git(r, "ls-tree", "-r", "--name-only", kept)).not.toContain(".rae-thread");
+    expect(git(r, "ls-tree", "-r", "--name-only", kept)).not.toContain(".pervidere-thread");
     expect(git(r, "worktree", "list", "--porcelain")).not.toContain(t.tree!);
     expect(existsSync(join(r, ".git/worktrees")) ? readdirSync(join(r, ".git/worktrees")).length : 0).toBe(0);
     // Keep after the user moved the branch: 409, the branch untouched
@@ -170,7 +170,7 @@ describe("threads: worktrees (F2.1)", () => {
     const moved = git(r, "rev-parse", t2.branch!);
     expect(await finishThread(ctx, r, t2.id, "keep").catch((e) => e.status)).toBe(409);
     expect(git(r, "rev-parse", t2.branch!)).toBe(moved);
-    // Discard of a thread that made nothing: its tree and its rae/ branch go, with no hook run (S3)
+    // Discard of a thread that made nothing: its tree and its pervidere/ branch go, with no hook run (S3)
     rmSync(refHook, { force: true }); // the test's own commit above ran it
     const t3 = await createThread(ctx, r, "Extra", true);
     const res3 = await finishThread(ctx, r, t3.id, "discard");
@@ -247,7 +247,7 @@ describe("threads: worktrees (F2.1)", () => {
     expect(threadsRootFor("/a/data", false, { PERVIDERE_THREADS_DIR: "/x" })).toBe("/x");
   });
 
-  test("F2.1 an altered record never gets a non-rae/ branch deleted: the branch comes from the marker and must be rae/", async () => {
+  test("F2.1 an altered record never gets a non-pervidere/ branch deleted: the branch comes from the marker and must be pervidere/", async () => {
     const r = repo("tamper");
     git(r, "branch", "side");
     const side = git(r, "rev-parse", "side");
@@ -261,12 +261,12 @@ describe("threads: worktrees (F2.1)", () => {
     expect(await finishThread(ctx, r, t.id, "discard").catch((e) => e.status)).toBe(409);
     expect(git(r, "rev-parse", "side")).toBe(side);
     expect(existsSync(t.tree!)).toBe(true);
-    // the marker altered too (record and marker agree on a non-rae/ branch): still refused
-    const marker = join(t.tree!, "..", ".rae-thread");
+    // the marker altered too (record and marker agree on a non-pervidere/ branch): still refused
+    const marker = join(t.tree!, "..", ".pervidere-thread");
     writeFileSync(marker, JSON.stringify({ ...JSON.parse(readFileSync(marker, "utf8")), branch: "side" }));
     for (const action of ["discard", "apply", "keep"] as const) expect(await finishThread(ctx, r, t.id, action).catch((e) => e.status)).toBe(409);
     expect(git(r, "rev-parse", "side")).toBe(side);
-    // put right, the thread finishes and only its own rae/ branch goes
+    // put right, the thread finishes and only its own pervidere/ branch goes
     writeFileSync(marker, JSON.stringify({ ...JSON.parse(readFileSync(marker, "utf8")), branch: t.branch }));
     await withRecords(ctx, r, (l) => {
       const rec = l.find((x) => x.id === t.id)!;
@@ -276,8 +276,8 @@ describe("threads: worktrees (F2.1)", () => {
     await finishThread(ctx, r, t.id, "discard");
     expect(git(r, "branch", "--list", t.branch!)).toBe("");
     expect(git(r, "rev-parse", "side")).toBe(side);
-    expect(isThreadBranch("rae/x-abc123")).toBe(true);
-    for (const b of ["side", "main", "rae/", "rae", "raex/y", "rae/../main", undefined]) expect(isThreadBranch(b)).toBe(false);
+    expect(isThreadBranch("pervidere/x-abc123")).toBe(true);
+    for (const b of ["side", "main", "pervidere/", "pervidere", "raex/y", "pervidere/../main", undefined]) expect(isThreadBranch(b)).toBe(false);
   });
 
   test("F2.1 a thread is made only on a project the app has read (knownRoot), never on any folder such as /etc", async () => {

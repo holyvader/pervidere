@@ -10,7 +10,7 @@ export type MarkdownMode = "code" | "split" | "preview";
 export const useMarkdownMode = create<{ byFile: Record<string, MarkdownMode> }>(() => ({ byFile: {} }));
 
 /** The last pick, for the next Markdown file opened. */
-const LAST_KEY = "rae.markdownMode";
+const LAST_KEY = "pervidere.markdownMode";
 const lastMode = (): MarkdownMode => {
   try {
     const v = localStorage.getItem(LAST_KEY);

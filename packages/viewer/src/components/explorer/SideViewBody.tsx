@@ -40,7 +40,7 @@ import { useFold } from "../containers/viewHostContext.ts";
 export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) {
   const snapshot = useExplorer((s) => s.snapshot);
   // the Routes section: the route tree, or each route's backend requests side by side (CT1)
-  const [routesView, setRoutesView] = usePersistentState<"tree" | "requests">("rae.routesView", "tree");
+  const [routesView, setRoutesView] = usePersistentState<"tree" | "requests">("pervidere.routesView", "tree");
   const graph = useExplorer((s) => s.graph);
   const selection = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const viewMode = useExplorer((s) => s.viewMode);

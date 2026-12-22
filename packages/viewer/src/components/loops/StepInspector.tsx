@@ -232,7 +232,7 @@ function BranchFiles({ node, graph }: { node: Extract<LoopNode, { kind: "agent" 
           options={[
             { value: "read", label: "Read only" },
             { value: "writes", label: "Writes a file" },
-            { value: "copy", label: "Edits its own copy", tooltip: "A git worktree on its own branch (rae/par-…), made from your project as it is when the group starts, uncommitted files included." },
+            { value: "copy", label: "Edits its own copy", tooltip: "A git worktree on its own branch (pervidere/par-…), made from your project as it is when the group starts, uncommitted files included." },
           ]}
           onValueChange={(v) =>
             patch(v === "read" ? { readOnly: true, writes: undefined, tree: undefined } : v === "writes" ? { readOnly: undefined, tree: undefined, writes: node.writes ?? `review-${node.id}.md` } : { readOnly: undefined, tree: true })

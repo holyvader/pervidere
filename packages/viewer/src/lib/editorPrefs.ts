@@ -4,7 +4,7 @@ import { readSetting, writeSetting } from "./settings.ts";
 /*
  * Settings → Editor: how the code reads (font, wrapping, tab width, the pinned header lines), when it
  * saves, and how files open (preview tabs, the tree following the open file). One setting,
- * `rae.editorPrefs`, holding only what differs from the defaults, so a later default reaches everyone
+ * `pervidere.editorPrefs`, holding only what differs from the defaults, so a later default reaches everyone
  * who never changed it.
  */
 
@@ -32,7 +32,7 @@ export interface EditorPrefs {
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = { fontSize: 12.5, fontFamily: "", wrap: false, tabSize: 0, autoSave: "off", stickyScroll: true, previewTabs: true, followFile: true };
 export const FONT_SIZE = { min: 9, max: 24 };
 export const TAB_SIZES = [0, 2, 4, 8];
-const KEY = "rae.editorPrefs";
+const KEY = "pervidere.editorPrefs";
 
 /** The saved settings with every field in range (written by hand, by another version). */
 export function cleanPrefs(saved: unknown): EditorPrefs {

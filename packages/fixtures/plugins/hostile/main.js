@@ -27,7 +27,7 @@ const code = async (p) => {
 // the bootstrap must ignore anything the worker sends it (A6)
 self.postMessage({ code: "location='http://x'" });
 
-rae.commands.register("report", () => rae.ui.notify("probe " + JSON.stringify(result)));
+pervidere.commands.register("report", () => pervidere.ui.notify("probe " + JSON.stringify(result)));
 
 (async () => {
   await attempt("f", () => settle(fetch(target)));
@@ -37,12 +37,12 @@ rae.commands.register("report", () => rae.ui.notify("probe " + JSON.stringify(re
   await attempt("is", () => importScripts(target));
   await attempt("im", () => settle(import(target)));
   await attempt("db", () => indexedDB.open("x"));
-  result.text = await code(rae.editor.getText());
-  result.method = await code(rae._call("fs.read", ["/"]));
-  result.cmd = await code(rae.commands.register("not-declared", () => {}));
-  result.write = await code(rae.editor.replaceSelection("x"));
+  result.text = await code(pervidere.editor.getText());
+  result.method = await code(pervidere._call("fs.read", ["/"]));
+  result.cmd = await code(pervidere.commands.register("not-declared", () => {}));
+  result.write = await code(pervidere.editor.replaceSelection("x"));
   // a 1 MB message: dropped by the host
-  rae._call("ui.notify", ["x".repeat(1024 * 1024)]).catch(() => {});
+  pervidere._call("ui.notify", ["x".repeat(1024 * 1024)]).catch(() => {});
   await new Promise((r) => setTimeout(r, 300));
-  await rae.ui.notify("probe " + JSON.stringify(result));
+  await pervidere.ui.notify("probe " + JSON.stringify(result));
 })();

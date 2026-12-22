@@ -433,7 +433,7 @@ describe("a save reads the tests again (tester m2: D13 never showed after edit +
   });
 });
 
-describe("a reload enters Tests again (tester m1, spec F4.13: rae.testsSpace)", () => {
+describe("a reload enters Tests again (tester m1, spec F4.13: pervidere.testsSpace)", () => {
   test("entering and leaving Tests is kept per project; the next session's first answer enters it again", async () => {
     const realFetch = globalThis.fetch;
     const was = useExplorer.getState().snapshot;
@@ -452,11 +452,11 @@ describe("a reload enters Tests again (tester m1, spec F4.13: rae.testsSpace)", 
       useExplorer.setState({ snapshot: { rootDir: "/q" } as unknown as Snapshot, pluginSpace: null });
       await new Promise((ok) => setTimeout(ok, 50));
       useExplorer.getState().enterPluginSpace("tests");
-      expect(readSetting("rae.testsSpace:/q", false)).toBe(true);
+      expect(readSetting("pervidere.testsSpace:/q", false)).toBe(true);
       useExplorer.getState().leavePluginSpace();
-      expect(readSetting("rae.testsSpace:/q", false)).toBe(false);
+      expect(readSetting("pervidere.testsSpace:/q", false)).toBe(false);
       // a reload: the flag is there, nothing on screen yet; the project's tests answer
-      writeSetting("rae.testsSpace:/r", true);
+      writeSetting("pervidere.testsSpace:/r", true);
       useExplorer.setState({ snapshot: { rootDir: "/r" } as unknown as Snapshot });
       await loadTests();
       expect(useExplorer.getState().pluginSpace?.view).toBe("tests");
@@ -501,15 +501,15 @@ describe("settings that were cleared read as unset after a reload (found by the 
     try {
       setTestsFilter({ text: "cart" });
       setTestsFilter({ text: "" });
-      expect(kept.has("rae.testsFilter")).toBe(false);
-      kept.set("rae.testsFilter", "null");
+      expect(kept.has("pervidere.testsFilter")).toBe(false);
+      kept.set("pervidere.testsFilter", "null");
       expect(storedFilter()).toEqual({ text: "" });
       useTests.setState({ root: "/f", folded: {} });
       toggleRow("a");
       toggleRow("a");
-      expect(kept.has("rae.testsOpen:/f")).toBe(false);
-      kept.set("rae.testsOpen:/g", "null");
-      kept.set("rae.testsPicked:/g", "null");
+      expect(kept.has("pervidere.testsOpen:/f")).toBe(false);
+      kept.set("pervidere.testsOpen:/g", "null");
+      kept.set("pervidere.testsPicked:/g", "null");
       useExplorer.setState({ snapshot: { rootDir: "/g" } as unknown as Snapshot });
       await loadTests();
       expect(useTests.getState().folded).toEqual({});
@@ -575,9 +575,9 @@ describe("fix round 2 (implementation review R1, R2, R4, R5, N1, N2, N9, N12)", 
     expect(testMarksFor("vt/a.test.ts").marks).toEqual([]);
     expect(testMarksFor("e2e/home.spec.ts").marks).toEqual([]);
   });
-  test("R4: Reset Tests clears rae.testsSpace:<root> too (F4)", () => {
+  test("R4: Reset Tests clears pervidere.testsSpace:<root> too (F4)", () => {
     const keys = RECOVERY.tests.reset!.keys;
-    expect(keys("rae.testsSpace:/p")).toBe(true);
+    expect(keys("pervidere.testsSpace:/p")).toBe(true);
     expect(RECOVERY.tests.reset!.what).toContain("open");
   });
   test("R5: \"Tests: Run failed\" is in the palette only when something failed (F10 AC 3)", () => {

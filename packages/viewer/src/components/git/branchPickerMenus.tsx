@@ -1,3 +1,4 @@
+import { isAppBranch } from "@pervidere/schema/legacy";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconArrowDown, IconBranch, IconCopy, IconHistory, IconPreview, IconRescan } from "@pervidere/design-system/icons";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
@@ -35,7 +36,7 @@ export interface PickerRowMenu {
 export function pickerRowMenu(r: PickerRowMenu): MenuEntry[] {
   const twin = localTwin(r.name, r.remote);
   const isCurrent = r.current === twin;
-  const thread = twin.startsWith("rae/");
+  const thread = isAppBranch(twin);
   const checkout = isCurrent
     ? item("worktree", "Show the working tree", r.worktree, { icon: <IconBranch size={I} />, hint: "⏎" })
     : item("checkout", r.remote ? `Check out (as ${twin})` : "Check out", r.checkout, {

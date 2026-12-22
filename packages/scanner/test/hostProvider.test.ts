@@ -60,7 +60,7 @@ const hostCalls = (): HostCall[] =>
     .split("\n")
     .filter(Boolean)
     .map((l) => JSON.parse(l) as HostCall);
-const setting = (root: string, v?: string) => (v ? git(root, "config", "--local", "remote.origin.raeprovider", v) : void execFileSync("git", ["config", "--local", "--unset-all", "remote.origin.raeprovider"], { cwd: root, stdio: "ignore" }));
+const setting = (root: string, v?: string) => (v ? git(root, "config", "--local", "remote.origin.pervidereprovider", v) : void execFileSync("git", ["config", "--local", "--unset-all", "remote.origin.pervidereprovider"], { cwd: root, stdio: "ignore" }));
 const unset = (root: string) => {
   try {
     setting(root);
@@ -250,12 +250,12 @@ describe("POST /api/git/provider (gitBranch.ts gitSetProvider)", () => {
   const post = (body: unknown, c = ctx(), type = "application/json", method = "POST") => gitBranchRequest("/provider", method, type, body, c);
   const read = () => {
     try {
-      return git(sh.root, "config", "--local", "--get", "remote.origin.raeprovider");
+      return git(sh.root, "config", "--local", "--get", "remote.origin.pervidereprovider");
     } catch {
       return "";
     }
   };
-  test("writes remote.<name>.raeprovider; auto removes it; gitTools follows", async () => {
+  test("writes remote.<name>.pervidereprovider; auto removes it; gitTools follows", async () => {
     world(sh.worldFile, { hosts: {} });
     expect(await post({ path: sh.root, remote: "origin", provider: "gitlab" })).toEqual({ status: 200, body: { remote: "origin", provider: "gitlab" } });
     expect(read()).toBe("gitlab");

@@ -18,13 +18,13 @@ export type ResultsTab = Exclude<PanelTab, "scripts" | "debug" | "terminal" | `v
 export const isViewTab = (t: PanelTab): t is `view:${string}` => t.startsWith("view:");
 
 /** Where Find in files shows (⇧⌘F): the side panel, or the bottom one, as last picked with its button. */
-const SEARCH_KEY = "rae.searchPlace";
+const SEARCH_KEY = "pervidere.searchPlace";
 export type SearchPlace = "side" | "bottom";
 export const searchPlace = (): SearchPlace => (readSetting<string>(SEARCH_KEY, "side") === "bottom" ? "bottom" : "side");
 export const setSearchPlace = (p: SearchPlace) => writeSetting(SEARCH_KEY, p === "side" ? undefined : p);
 
 export const PANEL_HEIGHT = 260;
-const HEIGHT_KEY = "rae.panelHeight";
+const HEIGHT_KEY = "pervidere.panelHeight";
 
 interface PanelState {
   open: boolean;

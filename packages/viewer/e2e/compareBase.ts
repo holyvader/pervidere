@@ -105,7 +105,7 @@ async function expectMenu(what: string, target: Locator, items: string[], opts: 
 }
 
 try {
-  await page.addInitScript(() => localStorage.setItem("rae.scanMerge", "false"));
+  await page.addInitScript(() => localStorage.setItem("pervidere.scanMerge", "false"));
   await page.goto(url);
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
   // the base is read from git (status against master, then the files then and now)

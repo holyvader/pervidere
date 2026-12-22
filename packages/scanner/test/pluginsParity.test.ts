@@ -102,7 +102,7 @@ describe("both servers answer /api/plugins alike", () => {
       ["/api/git/branch", undefined, 405],
       ["/api/git/branch", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}" }, 415],
       ["/api/git/branch", json({ path: tmp, name: "x" }, { Origin: "null" }), 403],
-      ["/api/git/branch", json({ path: tmp, name: "rae/x" }), 400],
+      ["/api/git/branch", json({ path: tmp, name: "pervidere/x" }), 400],
       ["/api/git/branch-issue", json({ path: tmp, branch: "x" }), 400],
     ];
     for (const [path, init, status, code] of cases) {

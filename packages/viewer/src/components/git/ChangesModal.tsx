@@ -456,7 +456,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
         : undefined,
     [rkey, threads, drafts, snapshot, flash],
   );
-  const [lastView, setLastView] = usePersistentState<ViewKind>("rae.allChangesView", "diagram");
+  const [lastView, setLastView] = usePersistentState<ViewKind>("pervidere.allChangesView", "diagram");
   // a comparison opened at a file (the Git panel's commit file rows, F7) starts there
   const [history, setHistory] = useState<ChangesHistory>(() => ({ stack: [{ scope: comparison?.scope ?? { kind: "all" }, view: lastView }], i: 0 }));
   const { scope, view } = history.stack[history.i]!;
@@ -467,7 +467,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   const forward = useCallback(() => setHistory(goForwardIn), []);
   useOwnHistoryKeys(back, forward);
   // All files: every scanned file of the project listed, drawn and shown too (unchanged ones plain)
-  const [allFiles, setAllFiles] = usePersistentState("rae.allChangesAllFiles", false);
+  const [allFiles, setAllFiles] = usePersistentState("pervidere.allChangesAllFiles", false);
   const everyFile = useMemo(() => (allFiles ? projectFiles(snapshot) : undefined), [allFiles, snapshot]);
   const listed = useMemo(() => listedFiles(files, everyFile), [files, everyFile]);
   const unchangedFiles = useMemo(() => listed.filter((f) => f.status === "unchanged").map((f) => f.path), [listed]);
@@ -517,7 +517,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     if (fileNode && changes.has(fileNode.id)) s.add(fileNode.id);
     return s;
   }, [scope, byFile, changes, snapshot, files]);
-  const [only, setOnly] = usePersistentState("rae.allChangesOnly", false);
+  const [only, setOnly] = usePersistentState("pervidere.allChangesOnly", false);
   const removedAll = useMemo(() => [...(removed?.values() ?? [])].flat(), [removed]);
   // a removed component goes where it was rendered: under the (changed) components of the files that rendered it
   const ghosts = useMemo(() => {
@@ -557,7 +557,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   };
   // the file the Code view is scrolled to (marked in the list)
   const [inView, setInView] = useState<string>();
-  const [side, setSide] = usePersistentState("rae.allChangesSide", SIDE_WIDTH);
+  const [side, setSide] = usePersistentState("pervidere.allChangesSide", SIDE_WIDTH);
   // declarations, not the files they're in
   const counted = focus ?? all;
   const changedCount = [...counted].filter((id) => changes.has(id) && snapshot.nodes[id]?.kind !== "module").length + (scope.kind === "gone" ? 1 : 0);
@@ -1197,7 +1197,7 @@ function ChangesDiagram({
 }) {
   // the main diagram's relation filter, shared: hiding a relation here hides it there too
   const filter = useRelationFilter();
-  const [aroundSetting, setAround] = usePersistentState("rae.allChangesAround", false);
+  const [aroundSetting, setAround] = usePersistentState("pervidere.allChangesAround", false);
   const cutDown = only && !!focus?.size;
   // cut down to one file or element: what it uses and what uses it come with it, or it's one lonely card
   const ids = cutDown ? focus! : all;
@@ -2076,7 +2076,7 @@ function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<H
       useRunChooser.setState({ side: undefined });
     });
   }, [sums]);
-  const [lastView, setLastView] = usePersistentState<ViewKind>("rae.coverageCompareView", "code");
+  const [lastView, setLastView] = usePersistentState<ViewKind>("pervidere.coverageCompareView", "code");
   const [history, setHistory] = useState<ChangesHistory>(() => ({ stack: [{ scope: { kind: "all" }, view: RUN_VIEWS.includes(lastView) ? lastView : "code" }], i: 0 }));
   const { scope, view } = history.stack[history.i]!;
   useEffect(() => setLastView(view), [view, setLastView]);
@@ -2161,7 +2161,7 @@ function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<H
     if (next) go({ scope: next });
   };
   const counts = { gained: files.filter((f) => f.flag === "gained" || f.flag === "mixed").length, lost: files.filter((f) => f.flag === "lost" || f.flag === "mixed").length };
-  const [side, setSide] = usePersistentState("rae.allChangesSide", SIDE_WIDTH);
+  const [side, setSide] = usePersistentState("pervidere.allChangesSide", SIDE_WIDTH);
   return (
     <div
       className="pv-allch"

@@ -1,5 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { ISSUE_KEYS, PROVIDER_KEYS } from "@pervidere/schema/legacy";
 import { type BranchIssue, hasControlChar, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, pluginBranchError } from "@pervidere/schema/plugins";
 import { git } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
@@ -10,7 +11,7 @@ import { NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "
  * (`git switch -c`, which never changes a file), hooks off, only in a project the app has read,
  * never in a thread's or parallel step's own copy, never while Claude works there or while a
  * merge / rebase / cherry-pick / bisect is in progress. The ticket it came from is recorded in
- * `git config --local branch.<name>.raeissue` (renames and deletes follow the branch; never pushed).
+ * `git config --local branch.<name>.pervidereissue` (renames and deletes follow the branch; never pushed).
  * Both servers route POST /api/git/branch, /api/git/branch-issue and /api/git/provider here.
  */
 
@@ -38,13 +39,20 @@ export function branchIssueOf(v: unknown): BranchIssue | undefined {
   return JSON.stringify(out).length <= 1024 ? out : undefined;
 }
 
+/** Removes a branch's ticket link, under the app's old name too. */
+export async function unsetIssue(repo: string, branch: string): Promise<void> {
+  for (const key of ISSUE_KEYS) await git(repo, ["config", "--local", "--unset", `branch.${branch}.${key}`]).catch(() => {});
+}
+/** Keeps a branch's ticket link; whether git took it. */
+export const linkIssue = (repo: string, branch: string, link: BranchIssue): Promise<boolean> => git(repo, ["config", "--local", `branch.${branch}.${ISSUE_KEYS[0]}`, JSON.stringify(link)]).then(() => true, () => false);
+
 /** Every local branch's ticket link, from one `git config --get-regexp`; bad entries dropped. */
 export async function readBranchIssues(root: string): Promise<Record<string, BranchIssue>> {
   // no prototype: a branch named `__proto__` or `constructor` is a plain key (code review N4)
   const out: Record<string, BranchIssue> = Object.create(null);
   let text = "";
   try {
-    text = await git(root, ["config", "--local", "--get-regexp", "^branch\\..*\\.raeissue$"]);
+    text = await git(root, ["config", "--local", "--get-regexp", `^branch\\..*\\.(${ISSUE_KEYS.join("|")})$`]);
   } catch {
     return out; // none (exit 1) or not a repo
   }
@@ -52,7 +60,10 @@ export async function readBranchIssues(root: string): Promise<Record<string, Bra
     const sp = line.indexOf(" ");
     if (sp < 0) continue;
     const key = line.slice(0, sp);
-    const branch = key.slice("branch.".length, -".raeissue".length);
+    const name = ISSUE_KEYS.find((k) => key.endsWith(`.${k}`));
+    if (!name) continue;
+    const branch = key.slice("branch.".length, -(name.length + 1));
+    if (name !== ISSUE_KEYS[0] && Object.hasOwn(out, branch)) continue; // saved again under the new name
     try {
       const v = branchIssueOf(JSON.parse(line.slice(sp + 1)));
       if (v && branch) out[branch] = v;
@@ -123,7 +134,7 @@ async function createBranch(ctx: ThreadsCtx, r: { root: string; repo: string }, 
   }
   let linked = false;
   const link = issue === undefined ? undefined : branchIssueOf(issue);
-  if (link) linked = await git(r.repo, ["config", "--local", `branch.${branch}.raeissue`, JSON.stringify(link)]).then(() => true, () => false);
+  if (link) linked = await linkIssue(r.repo, branch, link);
   return { status: 200, body: { branch, from, head: head.slice(0, 7), linked } };
 }
 
@@ -132,7 +143,7 @@ export async function gitUnlinkIssue(ctx: ThreadsCtx, path: unknown, branch: unk
   if (typeof branch !== "string" || pluginBranchError(branch)) return err(400, "invalid", "A valid branch name is required");
   const r = await repoFor(ctx, path);
   if (isAnswer(r)) return r;
-  await git(r.repo, ["config", "--local", "--unset", `branch.${branch}.raeissue`]).catch(() => {});
+  await unsetIssue(r.repo, branch);
   return { status: 200, body: { ok: true } };
 }
 
@@ -143,7 +154,7 @@ export const PROVIDER_VALUES = ["github", "gitlab", "none", "auto"] as const;
 
 /**
  * The Git panel's Provider setting (self-hosted GitLab / GitHub Enterprise, Bart 2026-12-16): written
- * to `git config --local remote.<name>.raeprovider` (github | gitlab | none; auto unsets it), like a
+ * to `git config --local remote.<name>.pervidereprovider` (github | gitlab | none; auto unsets it), like a
  * branch's ticket link — local to the clone, never pushed. Only in a project the app has read (not a
  * thread's copy), for a remote that exists, with a value from the list; the readOnlyGit guard refuses
  * `config` writes, so like the ticket link this runs outside it, as its own one-key write.
@@ -155,13 +166,14 @@ export async function gitSetProvider(ctx: ThreadsCtx, path: unknown, remote: unk
   if (isAnswer(r)) return r;
   const exists = await git(r.repo, ["config", "--local", "--get", `remote.${remote}.url`]).then((s) => !!s.trim(), () => false);
   if (!exists) return err(404, "no_remote", `There's no remote named ${remote}.`);
-  const key = `remote.${remote}.raeprovider`;
+  const [key, oldKey] = PROVIDER_KEYS.map((k) => `remote.${remote}.${k}`) as [string, string];
+  // Auto, or a new value: the key under the app's old name goes too (`--unset-all` of a key that isn't there fails: only when it's set)
+  const unset = async (k: string) => (await git(r.repo, ["config", "--local", "--get-all", k]).then((v) => !!v.trim(), () => false)) && git(r.repo, ["config", "--local", "--unset-all", k]);
   try {
     await withRepoLock(r.repo, async () => {
-      if (provider !== "auto") return git(r.repo, ["config", "--local", key, provider]);
-      // Auto: the key removed (`--unset-all` of a key that isn't there fails: only when it's set)
-      const set = await git(r.repo, ["config", "--local", "--get-all", key]).then((v) => !!v.trim(), () => false);
-      return set ? git(r.repo, ["config", "--local", "--unset-all", key]) : "";
+      if (provider !== "auto") await git(r.repo, ["config", "--local", key, provider]);
+      else await unset(key);
+      await unset(oldKey);
     });
   } catch (e) {
     return err(400, "invalid", `Couldn't save the provider: ${(e as Error).message.slice(0, 200)}`);

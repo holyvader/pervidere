@@ -6,5 +6,5 @@ import { PanelSection, type PanelSectionProps } from "@pervidere/design-system";
  */
 export function Section({ id, ...props }: PanelSectionProps & { id?: string }) {
   const key = id ?? (typeof props.title === "string" ? props.title : undefined);
-  return <PanelSection {...props} storageKey={key ? `rae.section:${key}` : undefined} />;
+  return <PanelSection {...props} storageKey={key ? `pervidere.section:${key}` : undefined} />;
 }

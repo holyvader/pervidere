@@ -25,6 +25,7 @@ import { openLite, useLite } from "../../lib/claudeLite.ts";
 import { useProjectRemote } from "../../lib/chatRemote.ts";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
+import { QuestionCard } from "./QuestionCard.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
 import { FinishBar, ThreadStrip } from "./Threads.tsx";
@@ -573,6 +574,10 @@ const formatMs = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1
 export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { kind: "permission" }>; readOnly?: boolean; who?: string }) {
   const { answer } = useAgent.getState();
   const waiting = item.state === "waiting" && !readOnly;
+  if (item.questions?.length) {
+    return waiting ? <QuestionCard key={item.id} id={item.id} questions={item.questions} /> :
+      <Text color="fg.muted">{item.summary} · {item.state === "allowed" ? "Answered" : "Skipped"}</Text>;
+  }
   // as it will run: invisible and reordering characters shown as markers
   const shown = reveal(item.input);
   return (

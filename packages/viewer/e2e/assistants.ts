@@ -144,6 +144,7 @@ try {
   check(/Turn off/.test(m) && /Look for Claude Code again/.test(m) && /Copy plugin id/.test(m) && !/Remove/.test(m), `A1 the row's menu (${m})`);
   await flip("Codex");
   await flip("Gemini");
+  await row("Codex").getByText(/^Uses /).waitFor();
   check((await isOn("Codex")) && (await isOn("Gemini")) && (await row("Codex").getByText(/^Uses /).isVisible()), "A2 turned on, each says the tool it uses");
   await shot("plugins");
   await settings(false);
@@ -160,6 +161,26 @@ try {
   check(sent.at(-1)!.engine === "codex" && sent.at(-1)!.resume === undefined, "A4 the message goes to Codex, not in Claude's session");
   check(await page.getByText("Codex goes on from here. It hasn't seen the messages above.").isVisible(), "A4 …and the conversation says what it doesn't know");
   await shot("codex");
+  // Exercise the real card and reply endpoint without a signed-in account.
+  const reply = page.waitForRequest("**/api/agent/permission");
+  await page.route("**/api/agent/permission", (route) => route.fulfill({ json: { ok: true } }), { times: 1 });
+  await page.evaluate(() => {
+    const questions = [
+      { id: "language", question: "Which language?", header: "Language", options: [{ label: "TypeScript", description: "Typed" }] },
+      { id: "name", question: "Project name?", header: "Name", options: [], isSecret: true },
+    ];
+    (window as any).__pvAgent.setState((s: any) => ({ items: [...s.items, { kind: "permission", state: "waiting", tool: "AskUserQuestion", id: "question-test", questions, summary: "Questions", input: "Questions" }] }));
+  });
+  const question = page.getByRole("form", { name: "Questions from Codex" });
+  check(await question.getByText("Send answers").isDisabled(), "Questions require an answer before sending");
+  await question.getByRole("button", { name: /TypeScript/ }).click();
+  const field = question.locator('input[type="password"]');
+  await field.fill("test value");
+  check(/Copy questions/.test(await menuOf(question.getByText("Which language?"))), "Questions have their own context menu");
+  await question.getByText("Send answers").click();
+  const response = (await reply).postDataJSON();
+  check(response.id === "question-test" && response.message === JSON.stringify(["TypeScript", "test value"]), "The card sends both answers");
+  await page.evaluate(() => (window as any).__pvAgent.setState((s: any) => ({ items: s.items.filter((it: any) => it.id !== "question-test") })));
   await send("Codex", "again");
   await idle();
   check(typeof sent.at(-1)!.resume === "string" && (await page.getByText("goes on from here").count()) === 1, "A4 the next one goes on in Codex's session");
@@ -211,6 +232,8 @@ try {
   await flip("Codex");
   await settings(false);
   await page.getByRole("button", { name: /^Codex \(/ }).click();
+  await box("Codex").waitFor();
+  await page.getByText("first, to Claude").first().waitFor();
   check((await box("Codex").isVisible()) && (await page.getByText("first, to Claude").first().isVisible()) && !(await page.getByRole("combobox", { name: "Assistant" }).isVisible()), "A9 only Codex on: its panel, the conversation kept, nothing to pick");
   await settings(true);
   await page.getByText("Turn all plugins off").click();

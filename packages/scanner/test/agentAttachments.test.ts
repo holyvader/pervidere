@@ -120,6 +120,10 @@ describe("the prompt", () => {
     expect(content.map((b) => b.type)).toEqual(["image", "document", "text"]);
     expect(content[0]!.source).toMatchObject({ media_type: "image/png", data: PNG });
     expect(await promptParts(promptWith("q", list, saved))).toMatchObject({ images: 1, documents: 1 });
+    const pathOnly = await promptParts(promptWith("q", list, saved, false));
+    expect(pathOnly).toMatchObject({ images: 1, documents: 0 });
+    expect(pathOnly.text).toContain("/d/spec.pdf");
+    expect(pathOnly.text).not.toContain("included above");
   });
 });
 

@@ -128,20 +128,21 @@ export function saveAttachments(root: string, list: readonly AgentAttachment[]):
 const sizeText = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 /** The lines under the message that list the attachments (paths Claude can open or copy). */
-export function attachmentNote(saved: readonly SavedAttachment[]): string {
+export function attachmentNote(saved: readonly SavedAttachment[], inlineDocuments = true): string {
   if (!saved.length) return "";
-  const lines = saved.map((s) => `- ${s.name} (${s.type || "unknown type"}, ${sizeText(s.size)}${s.inline === "image" ? ", shown above" : s.inline === "document" ? ", included above" : ""}): ${s.path}`);
+  const lines = saved.map((s) => `- ${s.name} (${s.type || "unknown type"}, ${sizeText(s.size)}${s.inline === "image" ? ", shown above" : inlineDocuments && s.inline === "document" ? ", included above" : ""}): ${s.path}`);
   return `\n\nThe user attached ${saved.length === 1 ? "this file" : "these files"} in Pervidere (saved outside the project; read ${saved.length === 1 ? "it" : "them"} from there, or copy into the project if asked):\n${lines.join("\n")}`;
 }
 
 /** The prompt for the SDK: plain text, or one user message with the images / PDFs as blocks before the text. */
-export function promptWith(text: string, list: readonly AgentAttachment[], saved: readonly SavedAttachment[]): string | AsyncIterable<SDKUserMessage> {
-  const full = text + attachmentNote(saved);
+export function promptWith(text: string, list: readonly AgentAttachment[], saved: readonly SavedAttachment[], inlineDocuments = true): string | AsyncIterable<SDKUserMessage> {
+  // Codex and Gemini accept images and text. A PDF is available by path only.
+  const full = text + attachmentNote(saved, inlineDocuments);
   const blocks: unknown[] = [];
   saved.forEach((s, i) => {
     const data = list[i]!.data;
     if (s.inline === "image") blocks.push({ type: "image", source: { type: "base64", media_type: s.type, data } });
-    else if (s.inline === "document") blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data }, title: s.name });
+    else if (inlineDocuments && s.inline === "document") blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data }, title: s.name });
   });
   if (!blocks.length) return full;
   const message = { type: "user", message: { role: "user", content: [...blocks, { type: "text", text: full }] }, parent_tool_use_id: null } as unknown as SDKUserMessage;

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent } from "@pervidere/schema";
 import { agentStatusFor, answerPermission, engineModels, parseAgentRequest, runAgent } from "../src/agent.ts";
+import { RpcProcess } from "../src/jsonRpc.ts";
 import { plainCommand } from "../src/codexQuery.ts";
 import { findEngine } from "../src/engines.ts";
 import { filesOf, toolOf } from "../src/geminiQuery.ts";
@@ -38,7 +39,7 @@ const CODEX = `${COMMON}
 async function handle(m, reply) {
   const p = m.params ?? {};
   if (m.method === "account/read") return reply(process.env.PV_SIGNED_OUT ? { account: null, requiresOpenaiAuth: true } : { account: { type: "chatgpt" }, requiresOpenaiAuth: true });
-  if (m.method === "model/list") return reply({ data: [{ id: "gpt-a", displayName: "GPT A" }, { id: "gpt-old", hidden: true }] });
+  if (m.method === "model/list") return reply(p.cursor === "more" ? { data: [{ id: "gpt-b" }], nextCursor: null } : { data: [{ id: "gpt-a", displayName: "GPT A" }, { id: "gpt-old", hidden: true }], nextCursor: "more" });
   if (m.method === "thread/start" || m.method === "thread/resume") {
     reply({ thread: { id: p.threadId ?? "th1" }, model: "gpt-a" });
     // a resumed thread says again what its last turn used
@@ -50,6 +51,25 @@ async function handle(m, reply) {
   reply({ turn: { id: turnId } });
   say("turn/started", { threadId, turn: { id: turnId } });
   const done = (item) => say("item/completed", { threadId, turnId, item });
+  if (text === "interrupted") return say("turn/completed", { threadId, turn: { id: turnId, status: "interrupted" } });
+  if (text === "questions") {
+    const result = await ask("item/tool/requestUserInput", { threadId, turnId, itemId: "q", isBlocking: true, questions: [
+      { id: "one", question: "Which?", header: "Language", options: [{ label: "TS", description: "Typed" }] },
+      { id: "two", question: "Name?", options: null, isSecret: true },
+    ] });
+    if (result.answers.one?.answers[0] !== "TS" || result.answers.two?.answers[0] !== "private") throw new Error("Missing user input");
+  }
+  if (text === "revision") {
+    const changes = [{ path: "old.txt", kind: { type: "delete" }, diff: "hello" }];
+    const item = { type: "fileChange", id: "rev", changes, status: "inProgress" };
+    say("item/started", { threadId, turnId, item });
+    const result = ask("item/fileChange/requestApproval", { threadId, turnId, itemId: "rev" });
+    for (let i = 0; i < 500 && !(await Bun.file("reviewing").exists()); i++) await Bun.sleep(5);
+    const updated = [{ path: "new.txt", kind: { type: "update", move_path: "moved.txt" }, diff: "changed" }];
+    say("item/fileChange/patchUpdated", { threadId, turnId, itemId: "rev", changes: updated });
+    const r = await result;
+    done({ ...item, changes: updated, status: r.decision === "accept" ? "completed" : "declined" });
+  }
   if (text.includes("patch")) {
     const path = text.includes("patch in") ? process.cwd() + "/made.txt" : ${JSON.stringify(join(tmp, "outside.txt"))};
     const item = { type: "fileChange", id: "p1", changes: [{ path, kind: { type: "add" }, diff: "hello" }], status: "inProgress" };
@@ -61,7 +81,7 @@ async function handle(m, reply) {
   if (text.includes("command")) {
     const item = { type: "commandExecution", id: "c1", command: "/bin/bash -lc 'bun test'", commandActions: [{ type: "unknown", command: "bun test" }], status: "inProgress" };
     say("item/started", { threadId, turnId, item });
-    const r = await ask("item/commandExecution/requestApproval", { threadId, turnId, itemId: "c1", command: item.command });
+    const r = await ask("item/commandExecution/requestApproval", { threadId, turnId, itemId: "c1", cwd: process.cwd() + "/nested", command: item.command });
     done({ ...item, status: r.decision === "accept" ? "completed" : "declined" });
   }
   say("item/agentMessage/delta", { threadId, turnId, itemId: "m1", delta: "Hello" });
@@ -129,6 +149,14 @@ async function turn(engine: "codex" | "gemini", prompt: string, o: { mode?: stri
   const events: AgentEvent[] = [];
   await runAgent(req, (e) => {
     events.push(e);
+    if (e.type === "permission" && prompt === "questions") queueMicrotask(() => answerPermission(e.id, true, JSON.stringify(["TS", "private"])));
+    if (e.type === "permission" && prompt === "revision") {
+      if (events.filter((it) => it.type === "permission").length === 1) writeFileSync(join(dir, "reviewing"), "yes");
+      else queueMicrotask(() => {
+        expect(answerPermission(events.find((it) => it.type === "permission")!.id, true)).toBe(false);
+        answerPermission(e.id, false);
+      });
+    }
     if (e.type === "permission" && o.answer !== undefined) setTimeout(() => answerPermission(e.id, o.answer!), 5);
   }, { watch: false });
   const of = <T extends AgentEvent["type"]>(t: T) => events.filter((e): e is Extract<AgentEvent, { type: T }> => e.type === t);
@@ -162,7 +190,7 @@ for (const engine of ["codex", "gemini"] as const)
     });
     test("Ask before edits: asked, and done only when allowed", async () => {
       const yes = await turn(engine, "patch in", { mode: "default", answer: true });
-      expect([yes.made, yes.of("permission")[0]!.summary]).toEqual([true, "made.txt"]);
+      expect([yes.made, yes.of("permission")[0]!.summary]).toEqual([true, engine === "codex" ? "add made.txt" : "made.txt"]);
       expect((await turn(engine, "patch in", { mode: "default", answer: false })).made).toBe(false);
     });
     test("a command asks, showing what will run", async () => {
@@ -225,7 +253,7 @@ test("the status looks only for the tools asked about; models come from the tool
   const s = await agentStatusFor(new URLSearchParams("engines=codex,nope"));
   expect(s.engines).toEqual({ codex: { path: join(tmp, "codex") } });
   expect((await agentStatusFor(new URLSearchParams())).engines).toBeUndefined();
-  expect(await engineModels("codex")).toEqual({ status: 200, body: { models: [{ id: "gpt-a", label: "GPT A" }] } });
+  expect(await engineModels("codex")).toEqual({ status: 200, body: { models: [{ id: "gpt-a", label: "GPT A" }, { id: "gpt-b", label: "gpt-b" }] } });
   expect(await engineModels("gemini")).toEqual({ status: 200, body: { models: [{ id: "auto", label: "Auto" }] } });
   expect((await engineModels("claude")).status).toBe(400);
   process.env.PERVIDERE_CODEX_PATH = join(tmp, "nowhere");
@@ -239,4 +267,57 @@ test("words for what they run", () => {
   expect(plainCommand({ command: "git status" })).toBe("git status");
   expect(toolOf({ kind: "edit", title: "" })).toEqual({ name: "Edit", input: {} });
   expect(filesOf({ locations: [{ path: "/a" }, { path: "/a" }] })).toEqual(["/a"]);
+});
+
+test("Codex updates the model's instructions before implementing a plan, only when changed", async () => {
+  const resume = "fedcba01-9";
+  await turn("codex", "think", { resume, mode: "plan" });
+  const changed = await turn("codex", "implement", { resume, mode: "edit" });
+  const methods = changed.sent.map((m) => m.method);
+  expect(methods.indexOf("thread/inject_items")).toBeGreaterThan(methods.indexOf("thread/resume"));
+  expect(methods.indexOf("thread/inject_items")).toBeLessThan(methods.indexOf("turn/start"));
+  expect(JSON.stringify(changed.sent.find((m) => m.method === "thread/inject_items"))).toContain("Mode: Accept edits");
+  expect((await turn("codex", "continue", { resume, mode: "edit" })).sent.some((m) => m.method === "thread/inject_items")).toBe(false);
+});
+
+test("Codex invalidates a pending approval when the patch changes and describes the new operation", async () => {
+  const t = await turn("codex", "revision", { mode: "default" });
+  const [first, next] = t.of("permission");
+  expect(JSON.parse(first!.input).changes[0]).toMatchObject({ file: "old.txt", operation: "delete" });
+  expect(JSON.parse(next!.input).changes[0]).toEqual({ file: "new.txt", operation: "move", destination: "moved.txt", diff: "changed" });
+  expect(next!.id).not.toBe(first!.id);
+  expect(t.of("permission_done").map((e) => e.allowed)).toEqual([false, false]);
+  expect(t.of("tool_result")[0]?.error).toBe(true);
+  expect(t.of("file")).toHaveLength(0);
+});
+
+test("Codex distinguishes creation from deletion and shows the command directory", async () => {
+  const t = await turn("codex", "patch in command", { mode: "default", answer: false });
+  expect(JSON.parse(t.of("permission")[0]!.input).changes[0].operation).toBe("add");
+  expect(t.of("permission")[1]?.summary).toContain("/nested");
+});
+
+test("Codex gets answers by question id and the chat retains no answers", async () => {
+  const t = await turn("codex", "questions", { mode: "plan" });
+  expect(t.of("permission")[0]?.questions?.[1]?.isSecret).toBe(true);
+  expect(t.of("result")[0]?.ok).toBe(true);
+  expect(JSON.stringify(t.events)).not.toContain("private");
+});
+
+test("Codex can interrupt a turn without a local stop", async () => {
+  const t = await turn("codex", "interrupted");
+  expect(t.events.slice(-2).map((e) => e.type)).toEqual(["cancelled", "done"]);
+  expect(t.of("result")).toHaveLength(0);
+});
+
+test("an unresponsive RPC expires without waiting for the worker to exit", async () => {
+  const rpc = new RpcProcess({
+    command: process.execPath, args: ["-e", "setInterval(() => {}, 1000)"], cwd: tmp, env: process.env,
+    requestTimeoutMs: 50, onNotification: () => {}, onExit: () => {}, onRequest: async () => ({}),
+  });
+  try {
+    await expect(rpc.request("model/list", {})).rejects.toThrow("model/list timed out");
+  } finally {
+    rpc.close();
+  }
 });

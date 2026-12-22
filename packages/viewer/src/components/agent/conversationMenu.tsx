@@ -62,6 +62,17 @@ export function itemEntries(it: AgentItem, readOnly: boolean): MenuEntry[] {
   const text = itemText(it);
   const out: MenuEntry[] = [];
   const quote = !readOnly && text && (it.kind === "user" || it.kind === "text" || it.kind === "plan" || it.kind === "error");
+  if (it.kind === "permission" && it.questions?.length) {
+    if (it.state === "waiting" && !readOnly) {
+      const form = typeof document === "undefined" ? null : document.getElementById(`question-${it.id}`) as HTMLFormElement | null;
+      out.push(
+        { type: "item", value: "send-answers", label: "Send answers", disabled: !form?.querySelector("button[type=submit]:enabled"), onSelect: () => form?.requestSubmit() },
+        { type: "item", value: "skip", label: "Skip", onSelect: () => void useAgent.getState().answer(it.id, false) },
+      );
+    }
+    out.push({ type: "item", value: "copy-item", label: "Copy questions", icon: <IconCopy size={I} />, onSelect: () => copyText(it.input, "the questions") });
+    return out;
+  }
   if (it.kind === "permission" && it.state === "waiting" && !readOnly) {
     out.push(
       { type: "item", value: "allow", label: it.local ? "Run them" : "Allow", icon: <IconCheck size={I} />, onSelect: () => void useAgent.getState().answer(it.id, true) },

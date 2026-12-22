@@ -3,7 +3,7 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
+import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
 import { handoffProblem } from "./agentLoops.ts";
@@ -853,31 +853,43 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     }
     return ask(toolName, input, ctx);
   };
-  const ask: CanUseTool = (toolName, input, { signal, toolUseID, blockedPath, title }) =>
-    new Promise((ok) => {
-      const id = toolUseID || randomUUID();
+  const waitForAnswer = (event: Extract<AgentEvent, { type: "permission" }>, signal: AbortSignal) =>
+    new Promise<{ allowed: boolean; message?: string }>((ok) => {
+      const { id, tool } = event;
+      if (signal.aborted) return ok({ allowed: false });
       const settle = (allowed: boolean, message?: string) => {
         if (!session.pending.delete(id)) return;
         signal.removeEventListener("abort", onAbort);
         emit({ type: "permission_done", id, allowed });
-        log(`agent: ${toolName} ${allowed ? "allowed" : "denied"}`);
-        ok(allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: message || "The user denied this in Pervidere." });
+        log(`agent: ${tool} ${allowed ? "accepted" : "declined"}`);
+        ok({ allowed, message });
       };
       const onAbort = () => settle(false, "Stopped");
-      session.pending.set(id, { tool: toolName, settle });
+      session.pending.set(id, { tool, settle });
       signal.addEventListener("abort", onAbort);
-      const whole = fullInput(toolName, input);
-      const extra = whole.length - PERMISSION_INPUT_MAX;
-      emit({
-        type: "permission",
-        id,
-        tool: toolName,
-        summary: title ?? summarize(dir, toolName, input),
-        input: extra > 0 ? whole.slice(0, PERMISSION_INPUT_MAX) : whole,
-        ...(extra > 0 ? { truncated: extra } : {}),
-        ...(blockedPath ? { blockedPath } : {}),
-      });
+      emit(event);
     });
+  const ask: CanUseTool = async (toolName, input, { signal, toolUseID, blockedPath, title }) => {
+    const whole = fullInput(toolName, input);
+    const extra = whole.length - PERMISSION_INPUT_MAX;
+    const { allowed, message } = await waitForAnswer({
+      type: "permission",
+      id: toolUseID || randomUUID(),
+      tool: toolName,
+      summary: title ?? summarize(dir, toolName, input),
+      input: extra > 0 ? whole.slice(0, PERMISSION_INPUT_MAX) : whole,
+      ...(extra > 0 ? { truncated: extra } : {}),
+      ...(blockedPath ? { blockedPath } : {}),
+    }, signal);
+    return allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: message || "The user denied this in Pervidere." };
+  };
+  const askQuestions = async (questions: AgentQuestion[], signal: AbortSignal) => {
+    const text = questions.map((q) => q.question).join("\n");
+    const { allowed, message } = await waitForAnswer({
+      type: "permission", id: randomUUID(), tool: "AskUserQuestion", summary: text, input: text, questions,
+    }, signal);
+    return allowed ? message : undefined;
+  };
 
   // The open snapshot, read again as files change. Followed by name: when the viewer replaces it
   // (its own refresh), the refresh names the new one and the next ones follow that.
@@ -1042,14 +1054,14 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   const t0 = Date.now();
   let resulted = false;
   try {
-    const query = opts.query ?? (fake ? fakeQuery : engine === "claude" ? sdkQuery : engineQuery(engine, { path: claude, mode: req.mode ?? "edit", log }));
+    const query = opts.query ?? (fake ? fakeQuery : engine === "claude" ? sdkQuery : engineQuery(engine, { path: claude, mode: req.mode ?? "edit", log, askQuestions }));
     // attachments: saved where Claude may read them (their own folders only), images and PDFs inline too
     let prompt: Parameters<typeof sdkQuery>[0]["prompt"] = req.prompt;
     if (req.attachments?.length) {
       const saved = saveAttachments(opts.attachmentsDir ?? join(tmpdir(), "pv-agent-attachments"), req.attachments);
-      prompt = promptWith(req.prompt, req.attachments, saved);
+      prompt = promptWith(req.prompt, req.attachments, saved, engine === "claude");
       options.additionalDirectories = [...(options.additionalDirectories ?? []), ...saved.map((s) => dirname(s.path))];
-      log(`agent: ${saved.length} attachment(s), ${saved.filter((s) => s.inline).length} inline`);
+      log(`agent: ${saved.length} attachment(s), ${saved.filter((s) => s.inline === "image" || (engine === "claude" && s.inline === "document")).length} inline`);
     }
     const q = query({ prompt, options });
     for await (const m of q) {

@@ -7,7 +7,7 @@
  */
 import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const here = import.meta.dir;
@@ -60,18 +60,14 @@ execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "in
 // (its CLI under Node: its macos-alias addon finds CoreFoundation in Node's process, not in Bun's)
 const dmg = join(out, `Pervidere_${version}_${arch}.dmg`);
 const spec = join(out, "dmg.json");
-// appdmg uses the source basename for the hidden TIFF in the mounted volume.
-// Keep the Retina pair together and give each release its own Finder artwork path.
-const artwork = join(stage, `installer-${version}`);
-for (const suffix of ["", "@2x"]) {
-  cpSync(join(here, `dmg/background${suffix}.png`), `${artwork}${suffix}.png`);
-}
+// Keep the artwork path stable. Give Finder a distinct volume for each release
+// so an older mounted installer doesn't share the new release's volume name.
 writeFileSync(
   spec,
   JSON.stringify({
-    title: name,
+    title: `${name} ${version}`,
     icon: join(here, "icons/icon.icns"),
-    background: `${artwork}.png`,
+    background: join(here, "dmg/background.png"),
     "icon-size": 128,
     window: { size: { width: 660, height: 400 } },
     contents: [
@@ -82,6 +78,30 @@ writeFileSync(
   }),
 );
 execFileSync("node", [join(here, "node_modules/appdmg/bin/appdmg.js"), spec, dmg], { stdio: "inherit" });
+
+// Inspect the converted image, not just the input PNGs. appdmg combines the
+// Retina pair into a TIFF and ds-store writes a Finder alias in the icvp record.
+const mount = join(stage, "verify-dmg");
+mkdirSync(mount);
+execFileSync("hdiutil", ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, dmg]);
+try {
+  const background = join(mount, ".background", "background.tiff");
+  const metadata = readFileSync(join(mount, ".DS_Store"));
+  const hasField = (value: string) =>
+    metadata.includes(value) || metadata.includes(Buffer.from(value, "utf16le").swap16());
+  if (!hasField("backgroundImageAlias") || !hasField("background.tiff")) {
+    throw new Error("Installer is missing Finder's background.tiff alias");
+  }
+  execFileSync("sips", ["-s", "format", "png", background, "--out", join(stage, "decoded.png")]);
+  const decoded = readFileSync(join(stage, "decoded.png"));
+  const width = decoded.readUInt32BE(16);
+  const height = decoded.readUInt32BE(20);
+  if (!((width === 660 && height === 400) || (width === 1320 && height === 800))) {
+    throw new Error(`Unexpected installer background size: ${width} × ${height}`);
+  }
+} finally {
+  execFileSync("hdiutil", ["detach", mount]);
+}
 rmSync(spec, { force: true });
 rmSync(stage, { recursive: true, force: true });
 console.log(`\n${app}\n${dmg}`);

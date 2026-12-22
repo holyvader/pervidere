@@ -34,6 +34,13 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         14px / 22px text, 10px inside a group, 24px between groups. `Markdown` is the plain text (cards, lanes),
                         `Answer` the bubbles; both are memoized, so only the answer being written draws again. `at` on user and
                         end items is stamped in the store, not in `reduceAgent` (pure).
+                        **Lite mode** (Bart, 2026-12-22; ClaudeLite.tsx, lib/claudeLite.ts, lib/liteBubbles.ts, liteMenu.tsx): instead of the
+                        panel, only the message box (the same `Composer`, with `lite`) floating 16px above the main area's bottom edge or the
+                        bottom panel. Full size (600 × 54) while focused, while Claude works and while it waits for you; a 324 × 42 pill
+                        otherwise. What's said shows in bubbles that fade; `feedBubbles` decides which: at most three with the question,
+                        keyed by conversation + item index (never by place in the list, or they blink); steps are one chip. A question
+                        and Claude's last message stay until closed. The panel and lite mode never show together (`useLite.panel`):
+                        `openLite` / `openClassic`; `agentHooks.shown/hide/instead` send "show Claude" to whichever is on.
                         "Ask Claude about this" (node menu, folders too; the whole selection when it's part of it)
                         attaches `AgentRef`s (lib/agentRefs.ts: kind, name, path, lines) as chips; `withRefs` puts
                         them under the message Claude gets. **Attachments** (lib/agentFiles.ts, Attachments.tsx, attachmentMenu.tsx): files dropped
@@ -119,6 +126,7 @@ e2e/smoke.ts            headless smoke test (playwright-core)
 e2e/previewDebug.ts     Debug in the live preview end to end (its own React app + vite + dev server; `bun run e2e:debug`)
 e2e/agent.ts            the Claude panel end to end against the fake agent (sets up its own fixture copy and dev
                         server with PERVIDERE_FAKE_AGENT=1; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/agent.ts [outDir]`)
+e2e/claudeLite.ts       Claude's lite mode against the fake agent (own server on 5401; `bun run e2e:lite`)
 e2e/chatLinks.ts        AI1 + AI5 against the fake agent (own server on 5399): a Bash command's file in the changed list
                         (server `changes` event = git since the baseline, `sessionFiles`; merged by `mergeChanged`;
                         the fake's [[shput <path> <text>]] writes through "Bash" with no edit hook), chat links (lib/chatLinks.ts

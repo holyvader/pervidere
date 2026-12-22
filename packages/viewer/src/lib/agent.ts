@@ -457,6 +457,8 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
  * screen, how to put it away, and how to bring its container out when it opens.
  */
 export const agentHooks = {
+  /** Lite mode (lib/claudeLite.ts): true when its message box took the focus instead of the panel opening. */
+  instead: () => false,
   shown: () => useAgent.getState().open && detailsShown(useExplorer.getState()),
   hide: () => useAgent.getState().setOpen(false),
   unfold: () => {
@@ -773,6 +775,7 @@ export const useAgent = create<AgentState>((set, get) => ({
   },
 
   setOpen: (open) => {
+    if (open && agentHooks.instead()) return;
     writeSetting(OPEN_KEY, open || undefined);
     // its container folded (the right sidebar's rail, the left sidebar, the panel): opening Claude brings it out
     if (open) agentHooks.unfold();

@@ -681,8 +681,10 @@ try {
     await panel().getByRole("button", { name: /^Stop/ }).waitFor({ timeout: 5000 }).catch(() => {});
     await type("[[say sent now]] urgent");
     await queued.first().getByRole("button", { name: "Send now" }).click();
-    await until(async () => /sent now/.test(await log().innerText()), 10000);
-    check(/sent now/.test(await log().innerText()) && /Stopped/.test(await log().innerText()), "C1.9 Send now stops the turn and sends the message");
+    // (the queued bubble says "sent now" too: wait for the stop, and for the reply on a line of its own)
+    const sentNow = async () => /^sent now$/m.test(await log().innerText()) && /Stopped/.test(await log().innerText());
+    await until(sentNow, 10000);
+    check(await sentNow(), "C1.9 Send now stops the turn and sends the message");
     await idle();
 
     // the whole sidebar folds to its icon rail with Claude's tab picked (R6)

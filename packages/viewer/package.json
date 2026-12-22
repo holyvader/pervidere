@@ -22,7 +22,8 @@
     "e2e:views": "bun e2e/viewContainers.ts",
     "e2e:blame": "bun e2e/blame.ts",
     "e2e:endpoints": "bun e2e/endpoints.ts",
-    "e2e:clone": "bun e2e/clone.ts"
+    "e2e:clone": "bun e2e/clone.ts",
+    "e2e:lite": "bun e2e/claudeLite.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

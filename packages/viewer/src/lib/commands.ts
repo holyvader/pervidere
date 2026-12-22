@@ -7,6 +7,7 @@ import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts"
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@pervidere/design-system";
 import { toggleClaude, useAgent } from "./agent.ts";
+import { openClassic, openLite, useLite } from "./claudeLite.ts";
 import { checkerAnswers, closeAllTabs, closeOtherTabs, closeSavedTabs, closeTab, codeBack, codeForward, keepTab, openCodeToSide, openPalette, reopenClosedTab, splitEditor, stepTab, togglePinTab, useCodeEditor } from "./codeEditor.ts";
 import { findInCurrent, reformatCurrent, runAtCaret, runInEditor, saveAll, saveCurrent } from "./codeEditorSession.ts";
 import { optimizeImports } from "./contextActions.ts";
@@ -317,6 +318,7 @@ export function listCommands(): Command[] {
     { id: "terminal.new", label: "Terminal: New Terminal", keys: keyHint("newTerminal"), run: () => void newTerminal() },
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: openCodeToSide },
     { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: toggleClaude },
+    { id: "claude.lite", label: "Claude: Lite Mode", detail: useLite.getState().on ? "on" : "off", run: () => (useLite.getState().on ? openClassic() : openLite()) },
     {
       id: "claude.thread",
       label: "Claude: New Thread",

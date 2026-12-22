@@ -80,6 +80,8 @@ import { detailsShown, useExplorer } from "./store.ts";
 import { ImpactModal } from "./components/ImpactModal.tsx";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { toggleClaude } from "./lib/agent.ts";
+import { useLite } from "./lib/claudeLite.ts";
+import { ClaudeLite } from "./components/agent/ClaudeLite.tsx";
 import "./lib/codeFollow.ts";
 import "./lib/threads.ts";
 import "./lib/aiSettings.ts";
@@ -111,6 +113,7 @@ export function App() {
   const snapshot = useExplorer((s) => s.snapshot);
   const visible = useExplorer((s) => s.visible);
   const pluginSpace = useExplorer((s) => s.pluginSpace);
+  const lite = useLite((s) => s.on);
   const dockMax = useExplorer((s) => s.dockMax && (s.panels.diagram || s.panels.preview));
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
@@ -438,7 +441,7 @@ export function App() {
             <FileTree />
           </ErrorBoundary>
           {/* the plugin workspace (design §18) draws over the main column, which stays mounted: hidden + inert */}
-          <Box flex="1" minW="0" position="relative" display="flex">
+          <Box flex="1" minW="0" position="relative" display="flex" data-lite-mode={lite || undefined}>
           <Flex flex="1" direction="column" minW="0" style={pluginSpace ? { visibility: "hidden" } : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined} onFocus={(e) => rememberMainFocus(e.target)}>
           <Box flex="1" position="relative" minW="0" minH="0" bg="canvas.bg" overflow="hidden">
             {!pluginSpace && <ScanProgress />}
@@ -575,6 +578,12 @@ export function App() {
               {inGit && <ScanProgress />}
               {inGit && <Notice />}
             </Box>
+          )}
+          {/* Claude's lite mode: its message box over whichever main view */}
+          {lite && snapshot && !loading && (
+            <ErrorBoundary area="Claude" kind="panel" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.agent}>
+              <ClaudeLite />
+            </ErrorBoundary>
           )}
           </Box>
           {/* the right sidebar, a view container: Details · Claude · plugin views, tabbed or split; folded, its icon rail (R1 / R6) */}

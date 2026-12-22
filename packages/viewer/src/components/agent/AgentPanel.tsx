@@ -19,6 +19,7 @@ import { ChangesReview } from "./ChangesReview.tsx";
 import { AgentPicker, Announcer, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
 import { Library } from "./Library.tsx";
 import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
+import { openLite, useLite } from "../../lib/claudeLite.ts";
 import { useProjectRemote } from "../../lib/chatRemote.ts";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
@@ -62,6 +63,11 @@ function PathText({ path, linkOf }: { path: string; linkOf?: LinkOf }) {
 
 /** Rendered in the secondary sidebar's place while Claude's tab is picked (App.tsx), at its width. */
 export function AgentPanel() {
+  // lite mode's floating box steps aside while the panel is on screen
+  useEffect(() => {
+    useLite.setState({ panel: true });
+    return () => useLite.setState({ panel: false });
+  }, []);
   return (
     <ViewBody
       as="aside"
@@ -137,6 +143,9 @@ function AgentBody() {
             ${cost.toFixed(2)}
           </Text>
         )}
+        <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !status?.claude} onClick={openLite}>
+          Lite
+        </Button>
         <ActionIconButton label="Agents & skills" icon={<IconLibrary />} size="2xs" color="fg.subtle" aria-pressed={libraryOpen} disabled={!snapshot} onClick={() => showLibrary(!libraryOpen)} />
         <ActionIconButton
           label={historyOpen ? "Back to the conversation" : `History${pastCount ? ` (${pastCount})` : ""}`}
@@ -549,7 +558,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
 const formatMs = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
 
 /** A question Claude asks before running a tool: Allow / Deny while it waits, then what was answered. */
-function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { kind: "permission" }>; readOnly?: boolean; who?: string }) {
+export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { kind: "permission" }>; readOnly?: boolean; who?: string }) {
   const { answer } = useAgent.getState();
   const waiting = item.state === "waiting" && !readOnly;
   // as it will run: invisible and reordering characters shown as markers
@@ -720,8 +729,14 @@ function SelectionChips() {
 /** The message box's round buttons. */
 const ROUND = { size: "sm", rounded: "full", minW: "36px", w: "36px", h: "36px" } as const;
 
-/** The message box: Enter sends, Shift+Enter a new line; Stop while Claude works. Mode, Agent and "…" under it (they keep the box where it was). */
-function Composer() {
+/** What's written and not sent, while the box moves between the panel and lite mode. */
+let unsent = "";
+
+/**
+ * The message box: Enter sends, Shift+Enter a new line; Stop while Claude works. Mode, Agent and "…" under it
+ * (they keep the box where it was). `lite`: the floating box alone (ClaudeLite.tsx), `small` while it's at rest.
+ */
+export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } }) {
   const running = useAgent((s) => s.running);
   const looping = useLoopHere();
   const busy = running || looping;
@@ -742,7 +757,7 @@ function Composer() {
   const { send, stop, detach, setMode, enqueue } = useAgent.getState();
   // text put in from elsewhere (a skill's Use): taken once — when the box mounts with it (it was
   // put in from the Library page), or by its number while the box is there — then cleared
-  const [text, setText] = useState(() => insert?.text ?? "");
+  const [text, setText] = useState(() => (insert && unsent && !unsent.endsWith(" ") ? `${unsent} ${insert.text}` : `${unsent}${insert?.text ?? ""}`));
   const [taken, setTaken] = useState(insert?.n ?? 0);
   if (insert && insert.n !== taken) {
     setTaken(insert.n);
@@ -751,6 +766,9 @@ function Composer() {
   useEffect(() => {
     if (insert) useAgent.setState({ insert: undefined });
   }, [insert]);
+  useEffect(() => {
+    unsent = text;
+  }, [text]);
   const box = useRef<HTMLTextAreaElement>(null);
   // "/" lists the skills (the `/word` at the caret), until Esc or a pick
   const [caret, setCaret] = useState(0);
@@ -785,6 +803,8 @@ function Composer() {
   const ready = (!!text.trim() || files.length > 0) && !reading;
   const submit = () => {
     if (!ready) return;
+    // sent: the floating box gives the focus back, so it can shrink once Claude is done
+    if (lite) box.current?.blur();
     // Claude is working: the message waits in the queue (sent when the turn ends, or now by Send now)
     if (busy) {
       enqueue(text, files);
@@ -799,20 +819,17 @@ function Composer() {
   };
   const offered = modesOffered(allowBypass, mode);
   const cycleMode = () => setMode(offered[(offered.indexOf(mode) + 1) % offered.length]!);
-  const placeholder = busy
+  const placeholder = lite?.small ? "Ask Claude" : busy
     ? "Write the next message…"
     : revising && mode === "plan"
       ? "What should change in the plan?"
       : refs.length || files.length || (selected && !selectionOff)
         ? "What should Claude do with these?"
         : MODE_PLACEHOLDER[mode];
-  return (
-    <Box flexShrink={0} w="full" maxW="792px" mx="auto" px="4" pt="2.5" pb="3" position="relative">
-      <Announcer />
-      <TasksStrip />
-      <ChangesReview />
+  const context = (
+    <>
       <SelectionChips />
-      {(followError || !follows) && (
+      {!lite && (followError || !follows) && (
         <Text fontSize={textPx(11)} color="fg.subtle" mb="2">
           {followError ? `The diagram couldn't follow the last edits: ${followError}` : "The diagram follows Claude's edits in the working tree; open it to watch them land."}
         </Text>
@@ -862,84 +879,110 @@ function Composer() {
           <ActionIconButton label="Don't repeat" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().arm(undefined)} />
         </Flex>
       )}
-      <Box position="relative">
-        {slashOpen && <SlashSkills skills={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={(sk) => pickSkill(sk.name)} onHover={setSlashActive} />}
-        <Flex align="flex-end" gap="1" p="6px" pl="8px" borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" css={{ borderRadius: "26px" }} _focusWithin={{ borderColor: "accent.solid" }}>
+    </>
+  );
+  const message = (
+    <Box position="relative">
+      {slashOpen && <SlashSkills skills={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={(sk) => pickSkill(sk.name)} onHover={setSlashActive} />}
+      <Flex className={lite ? "pv-lite__pill" : undefined} align="flex-end" gap="1" {...(lite ? {} : { p: "6px", pl: "8px" })} borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" css={{ borderRadius: "26px" }} _focusWithin={{ borderColor: "accent.solid" }}>
+        {lite?.small ? (
+          <Flex w="36px" h="36px" flexShrink={0} align="center" justify="center" color="accent.fg" aria-hidden>
+            <IconAgent size={17} />
+          </Flex>
+        ) : (
           <AttachButton />
-          <chakra.textarea
-            ref={box}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setCaret(e.target.selectionStart);
-              setSlashActive(0);
-            }}
-            onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-            // a pasted screenshot or copied file is attached (text pastes as usual)
-            onPaste={(e) => {
-              const pasted = filesOf(e.clipboardData);
-              if (!pasted.length) return;
+        )}
+        <chakra.textarea
+          ref={box}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setCaret(e.target.selectionStart);
+            setSlashActive(0);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+          // a pasted screenshot or copied file is attached (text pastes as usual)
+          onPaste={(e) => {
+            const pasted = filesOf(e.clipboardData);
+            if (!pasted.length) return;
+            e.preventDefault();
+            void useAgent.getState().addFiles(pasted);
+          }}
+          aria-controls={slashOpen ? "pv-slash-skills" : undefined}
+          aria-activedescendant={slashOpen && slashList.length ? `pv-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
+          onKeyDown={(e) => {
+            // the skills list has the keys while it's open
+            if (slashOpen) {
+              const n = slashList.length;
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                if (n) setSlashActive((i) => (Math.min(i, n - 1) + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                return;
+              }
+              if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && n && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                pickSkill(slashList[Math.min(slashActive, n - 1)]!.name);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setSlashClosed(slash!.start);
+                return;
+              }
+            }
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void useAgent.getState().addFiles(pasted);
-            }}
-            aria-controls={slashOpen ? "pv-slash-skills" : undefined}
-            aria-activedescendant={slashOpen && slashList.length ? `pv-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
-            onKeyDown={(e) => {
-              // the skills list has the keys while it's open
-              if (slashOpen) {
-                const n = slashList.length;
-                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                  e.preventDefault();
-                  if (n) setSlashActive((i) => (Math.min(i, n - 1) + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
-                  return;
-                }
-                if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && n && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  pickSkill(slashList[Math.min(slashActive, n - 1)]!.name);
-                  return;
-                }
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setSlashClosed(slash!.start);
-                  return;
-                }
-              }
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              } else if (e.key === "." && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
-                e.preventDefault();
-                if (!busy) cycleMode();
-              }
-            }}
-            placeholder={placeholder}
-            aria-label="Message to Claude"
-            rows={1}
-            flex="1"
-            minW="0"
-            minH="36px"
-            maxH="200px"
-            px="1"
-            py="7px"
-            resize="none"
-            border="0"
-            outline="none"
-            bg="transparent"
-            fontSize={textPx(14)}
-            lineHeight={textPx(22)}
-            _placeholder={{ color: "fg.subtle", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
-            // grows with what's written, up to maxH
-            css={{ fieldSizing: "content" }}
-          />
-          {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={submit} />}
-          {busy ? (
-            <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} {...ROUND} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
-          ) : (
-            <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...ROUND} variant="solid" colorPalette="accent" disabled={!ready} onClick={submit} />
-          )}
-        </Flex>
-      </Box>
+              submit();
+            } else if (e.key === "." && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+              e.preventDefault();
+              if (!busy) cycleMode();
+            }
+          }}
+          placeholder={placeholder}
+          aria-label="Message to Claude"
+          rows={1}
+          flex="1"
+          minW="0"
+          minH="36px"
+          maxH="200px"
+          px="1"
+          py="7px"
+          resize="none"
+          border="0"
+          outline="none"
+          bg="transparent"
+          fontSize={textPx(14)}
+          lineHeight={textPx(22)}
+          _placeholder={{ color: "fg.subtle", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+          // grows with what's written, up to maxH
+          css={{ fieldSizing: "content" }}
+        />
+        {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={submit} />}
+        {busy ? (
+          <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} {...ROUND} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
+        ) : lite?.small && !ready ? null : (
+          <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...ROUND} variant="solid" colorPalette="accent" disabled={!ready} onClick={submit} />
+        )}
+        {!lite?.small && lite?.tail}
+      </Flex>
+    </Box>
+  );
+  if (lite)
+    return (
+      <>
+        <Announcer />
+        {!lite.small && <div className="pv-lite__extras">{context}</div>}
+        {message}
+      </>
+    );
+  return (
+    <Box flexShrink={0} w="full" maxW="792px" mx="auto" px="4" pt="2.5" pb="3" position="relative">
+      <Announcer />
+      <TasksStrip />
+      <ChangesReview />
+      {context}
+      {message}
       <Flex align="center" gap="2" mt="2">
         <Box title={`${MODE_LABEL[mode]}: ${MODE_HINT[mode]} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>
           <Select

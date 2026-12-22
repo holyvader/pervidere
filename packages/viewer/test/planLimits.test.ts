@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { AgentLimit } from "@pervidere/schema";
-import { limitsMenu } from "../src/components/agent/conversationMenu.tsx";
+import { usageMenu } from "../src/components/agent/conversationMenu.tsx";
 import { noteLimits, reduceAgent, useAgent } from "../src/lib/agent.ts";
 import { parseBlocks, tableCells } from "../src/lib/markdown.ts";
-import { headlineLimit, limitGroups, limitsText, resetText, shortCount, totalTokens } from "../src/lib/planLimits.ts";
+import { headlineLimit, limitGroups, limitsText, resetText, shortCount, totalTokens, windowOver } from "../src/lib/planLimits.ts";
 
 /* 2026-12-18: Markdown tables in Claude's replies, tokens per turn, the plan-limits ring. */
 
@@ -58,9 +58,14 @@ describe("plan limits", () => {
   });
   test("reset times", () => {
     const now = Date.parse("2026-12-18T10:00:00Z");
-    expect(resetText("2026-12-18T10:20:00Z", now)).toBe("resets in 20 min");
-    expect(resetText("2026-12-18T12:30:00Z", now)).toBe("resets in 2 h 30 min");
-    expect(resetText("2026-12-18T09:00:00Z", now)).toBe("resets now");
+    expect(resetText("2026-12-18T10:20:00Z", now)).toMatch(/^resets .+, in 20 min$/);
+    expect(resetText("2026-12-18T12:30:00Z", now)).toMatch(/^resets .+, in 2 h 30 min$/);
+    expect(resetText("2026-12-21T10:00:00Z", now)).toMatch(/^resets .*21.*, in 3 days$/);
+    // the window ended since the last turn: said as past, with when, and its number as the old one
+    expect(resetText("2026-12-18T09:00:00Z", now)).toMatch(/^reset (at )?.*\d/);
+    const over = L("session", "session", 15, { label: "Session", resetsAt: "2026-12-18T09:00:00Z" });
+    expect([windowOver(over, now), windowOver({ resetsAt: "2026-12-18T11:00:00Z" }, now), windowOver({}, now)]).toEqual([true, false, false]);
+    expect(limitsText([over], now)).toMatch(/^Session: was 15% \(reset /);
   });
   test("copied as text", () => {
     expect(limitsText(rows)).toBe("Session: 38% used\nWeek · Opus: 25% used\nWeek · all models: 12% used");
@@ -77,7 +82,8 @@ describe("plan limits", () => {
     expect(useAgent.getState().limits!.rows.length).toBe(1);
   });
   test("the ring's menu", () => {
-    expect(labels(limitsMenu(rows, () => {}))).toEqual(["Show all limits", "|", "Copy limits"]);
-    expect(labels(limitsMenu(rows))).toEqual(["Copy limits"]);
+    expect(labels(usageMenu(rows, 1.5, () => {}))).toEqual(["Show usage", "|", "Copy limits", "Copy cost"]);
+    expect(labels(usageMenu(rows, 0))).toEqual(["Copy limits"]);
+    expect(labels(usageMenu([], 1.5))).toEqual(["Copy cost"]);
   });
 });

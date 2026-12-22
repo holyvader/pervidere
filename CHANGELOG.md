@@ -11,6 +11,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.6.5
+- Better: Plan usage is a bold ring, with the cost and exact reset times in its dropdown
+  The ring has no number and fills with the theme's accent. A limit that has reset since Claude's last turn says when.
+- Fixed: The selected tab stands out in every theme
+  Details, Claude and the bottom panel's tabs get the accent's tint; every tab strip has a thicker line on top.
+- Fixed: The Ask Claude box: a centred placeholder, and a click on its icon starts typing
+  "Not sending the selection" is gone: a selection you leave out simply disappears from the message box.
+
 ## 0.6.4
 - Fixed: The macOS installer could open without the logo, arrow or instructions
   Each release mounts under a distinct volume name and uses a stable background path.

@@ -18,23 +18,37 @@ export function limitGroups(rows: readonly AgentLimit[]): [string, AgentLimit[]]
   return [...by.entries()].sort(([a], [b]) => rank(a) - rank(b)).map(([g, rs]) => [GROUP_LABEL[g] ?? g.charAt(0).toUpperCase() + g.slice(1), rs]);
 }
 
-/** When a window resets: "resets in 1 h 20 min" within a day, else "resets Mon 14:00". */
+/** A moment: "18:00" today, else "Mon, 28 Dec, 18:00" (in the system's language). */
+export function momentText(t: number, now = Date.now()): string {
+  const d = new Date(t);
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time}`;
+}
+
+/** Whether the meter's window has ended since it was read: its number is the old window's. */
+export const windowOver = (l: Pick<AgentLimit, "resetsAt">, now = Date.now()) => !!l.resetsAt && Date.parse(l.resetsAt) <= now;
+
+/** How long until then: "20 min", "2 h 30 min", "3 days". */
+function untilText(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  if (min < 60) return `${min} min`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
+  const days = Math.round(min / (24 * 60));
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** When a window resets: "resets at 18:00, in 1 h 20 min", "resets Mon, 28 Dec, 14:00, in 3 days"; "reset at 15:00" once it has. */
 export function resetText(iso: string, now = Date.now()): string {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "";
-  const ms = t - now;
-  if (ms <= 0) return "resets now";
-  const min = Math.round(ms / 60_000);
-  if (min < 60) return `resets in ${min} min`;
-  if (min < 24 * 60) return `resets in ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
-  const d = new Date(t);
-  return `resets ${d.toLocaleDateString([], { weekday: "short" })} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  const at = `${new Date(t).toDateString() === new Date(now).toDateString() ? "at " : ""}${momentText(t, now)}`;
+  return t <= now ? `reset ${at}` : `resets ${at}, in ${untilText(t - now)}`;
 }
 
 /** All meters as text (Copy). */
 export function limitsText(rows: readonly AgentLimit[], now = Date.now()): string {
   return limitGroups(rows)
-    .flatMap(([, rs]) => rs.map((l) => `${l.label}: ${usedText(l)}${l.resetsAt ? ` (${resetText(l.resetsAt, now)})` : ""}`))
+    .flatMap(([, rs]) => rs.map((l) => `${l.label}: ${windowOver(l, now) ? `was ${usedPercent(l)}%` : usedText(l)}${l.resetsAt ? ` (${resetText(l.resetsAt, now)})` : ""}`))
     .join("\n");
 }
 

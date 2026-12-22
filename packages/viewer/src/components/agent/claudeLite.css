@@ -7,9 +7,10 @@
 /* the box: 600px while it's used or Claude works, a small pill otherwise */
 .pv-lite__box { width: 600px; max-width: 100%; pointer-events: auto; transition: width 220ms var(--pv-ease); }
 .pv-lite__box[data-small] { width: 324px; }
-.pv-lite__pill { transition: padding 220ms var(--pv-ease); min-height: 54px; padding: 7px; }
+.pv-lite__pill { transition: padding 220ms var(--pv-ease); min-height: 54px; padding: 8px; }
 .pv-lite__box[data-small] .pv-lite__pill { min-height: 42px; padding: 2px 4px; cursor: text; }
-.pv-lite__box[data-small] textarea { white-space: nowrap; overflow: hidden; max-height: 36px; cursor: pointer; }
+/* (an empty box is sized by its placeholder: it stays on one line) */
+.pv-lite__box[data-small] textarea { white-space: nowrap; overflow: hidden; max-height: 36px; cursor: text; }
 .pv-lite__extras { margin-bottom: 8px; padding: 10px 12px 2px; border: 1px solid var(--chakra-colors-border); border-radius: 16px; background: var(--chakra-colors-bg-panel); }
 .pv-lite__extras:empty { display: none; }
 /* the end of a file can be scrolled above the box */

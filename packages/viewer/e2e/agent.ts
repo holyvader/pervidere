@@ -235,8 +235,13 @@ try {
   await newConversation();
   await send("one");
   await send("two");
-  await panel().getByText("$0.02").waitFor({ timeout: 3000 }).catch(() => {});
-  check(await panel().getByText("$0.02").isVisible(), "F6.4 two turns → the header shows $0.02");
+  {
+    await panel().getByRole("button", { name: /^Usage/ }).click();
+    const spent = page.getByRole("dialog", { name: "Usage" }).getByText("$0.02");
+    await spent.waitFor({ timeout: 3000 }).catch(() => {});
+    check(await spent.isVisible(), "F6.4 two turns → the usage dropdown shows $0.02");
+    await page.keyboard.press("Escape");
+  }
   await shot("f6-panel");
 
   // ── F3: the agent picker ───────────────────────────────────────────────────────────────────────
@@ -712,14 +717,15 @@ try {
     check(await table.isVisible().catch(() => false), "C2.1 a Markdown table in Claude's reply is drawn as a table");
     check((await table.locator("tbody tr").count()) === 2 && (await table.locator("th").first().innerText()) === "Language", "C2.1 …with its head and 2 rows");
     check(/10k tokens/.test(await log().innerText()), `C2.2 the Done line says how many tokens the turn used (${(await log().innerText()).match(/Done[^\n]*/)?.[0]})`);
-    const ring = panel().getByRole("button", { name: /^Plan limits/ });
+    const ring = panel().getByRole("button", { name: /^Usage/ });
     check(await ring.isVisible().catch(() => false), "C2.3 the plan-limits ring shows in the panel's bar");
     check(/38% used/.test((await ring.getAttribute("aria-label")) ?? ""), `C2.3 …with the session's % used (AI4) (${await ring.getAttribute("aria-label")})`);
     await ring.click();
-    const pop = page.getByRole("dialog", { name: "Plan limits" });
+    const pop = page.getByRole("dialog", { name: "Usage" });
     await pop.waitFor({ timeout: 3000 }).catch(() => {});
     const popText = (await pop.innerText().catch(() => "")) ?? "";
     check(/SESSION/i.test(popText) && /WEEKLY/i.test(popText) && /Week · Opus/.test(popText) && /25% used/.test(popText), `C2.4 the dropdown lists the limits by type (${popText.replace(/\n/g, " | ")})`);
+    check(/resets .*in /i.test(popText) && /This conversation\s*\$\d/.test(popText) && !/\d/.test(await ring.innerText()), "C2.4 …with when each resets and what the conversation cost; the ring has no number");
     await shot("c2-limits");
     await page.keyboard.press("Escape");
     await ring.click({ button: "right" });

@@ -19,6 +19,7 @@ export function HostedView({ id, container, half }: { id: ViewId; container: Con
   const snapshot = useExplorer((s) => s.snapshot);
   usePlugins((s) => s.list);
   usePlugins((s) => s.runtime);
+  usePlugins((s) => s.consents);
   let body = null;
   if (id === "details")
     body = (

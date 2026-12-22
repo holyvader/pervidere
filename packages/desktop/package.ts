@@ -60,12 +60,18 @@ execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "in
 // (its CLI under Node: its macos-alias addon finds CoreFoundation in Node's process, not in Bun's)
 const dmg = join(out, `Pervidere_${version}_${arch}.dmg`);
 const spec = join(out, "dmg.json");
+// appdmg uses the source basename for the hidden TIFF in the mounted volume.
+// Keep the Retina pair together and give each release its own Finder artwork path.
+const artwork = join(stage, `installer-${version}`);
+for (const suffix of ["", "@2x"]) {
+  cpSync(join(here, `dmg/background${suffix}.png`), `${artwork}${suffix}.png`);
+}
 writeFileSync(
   spec,
   JSON.stringify({
     title: name,
     icon: join(here, "icons/icon.icns"),
-    background: join(here, "dmg/background.png"),
+    background: `${artwork}.png`,
     "icon-size": 128,
     window: { size: { width: 660, height: 400 } },
     contents: [

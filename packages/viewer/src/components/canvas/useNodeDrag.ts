@@ -20,6 +20,8 @@ interface Holding {
   /** Frames it may not land in (gathered once: frames don't move during a drag). */
   refusing: CanvasFrame[];
   refused?: string;
+  /** Its layer, given back when it lands. */
+  z?: number;
 }
 
 /** `setNodes`: the canvas's local nodes; `onStart`: what else a drag puts away (the tooltip). */
@@ -50,6 +52,7 @@ export function useNodeDrag(setNodes: Dispatch<SetStateAction<ElementFlowNode[]>
         origin: { x: parent?.x ?? 0, y: parent?.y ?? 0 },
         start: node.position,
         refusing: refusingFrames(s.placed, s.graph, node.id),
+        z: node.zIndex,
       };
       setDragging(true);
       onStart();
@@ -81,7 +84,7 @@ export function useNodeDrag(setNodes: Dispatch<SetStateAction<ElementFlowNode[]>
       setRefusedDrop(false);
       if (!h) return;
       markRefused(h.refused, false);
-      patchNode(node.id, (n) => ({ ...n, zIndex: undefined }));
+      patchNode(node.id, (n) => ({ ...n, zIndex: h.z }));
       if (h.start.x === node.position.x && h.start.y === node.position.y) return;
       dropAt(node.id, { x: h.origin.x + node.position.x, y: h.origin.y + node.position.y });
     },

@@ -34,14 +34,15 @@ import { docWatchers, editorHooks, FROM_DISK, keyOf, minimalChange, reformatCurr
 import { useAgent } from "../../lib/agent.ts";
 import { useCodeFollow } from "../../lib/codeFollow.ts";
 import { keyHint } from "../../lib/keymap.ts";
-import { copyText, groups, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
+import { COPY_REFERENCE, copyText, groups, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import { annotateEntry } from "../blame/blameMenus.tsx";
 import { blameApplies, showCommitForLine } from "../../lib/blame.ts";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { pluginMenuEntries } from "../../lib/plugins.ts";
-import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek } from "../../lib/codeMirror.ts";
+import { editorPrefs, useEditorPrefs } from "../../lib/editorPrefs.ts";
+import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek, withTabSize } from "../../lib/codeMirror.ts";
 import { hunkAtLine, quickHunks, revertChange, stepHunk } from "../../lib/quickDiff.ts";
 import { QuickDiffPeek } from "./QuickDiff.tsx";
 import { type QuickDiffActions, quickDiffEntries } from "./quickDiffMenu.tsx";
@@ -144,6 +145,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const diffOn = useCodeEditor((s) => !!s.diff[file]) && !isComparison(snapshot);
   const original = useOriginal(snapshot, file, loaded?.text);
   const marks = useDiffMarks(snapshot, file, loaded?.text);
+  const sticky = useEditorPrefs((p) => p.stickyScroll);
   const followScroll = useCodeFollow((s) => s.scrollTo === file);
   // a plugin language on or off: `data-rae-lang` follows (F5), and whether the file edits
   useLanguagesVersion();
@@ -183,7 +185,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
         void loadFormatter(snapshot.rootDir, file).then((info) => {
           const now = session.files.get(skey);
           if (!now || info.indent.tabs === DEFAULT_FORMATTER.indent.tabs && info.indent.width === DEFAULT_FORMATTER.indent.width) return;
-          const effects = indentConf.reconfigure(indentExtensions(info.indent));
+          const effects = indentConf.reconfigure(indentExtensions(withTabSize(info.indent, editorPrefs().tabSize)));
           const shown = [...session.views].find(([, e]) => e.skey === skey)?.[0];
           if (shown) shown.dispatch({ effects });
           else now.state = now.state.update({ effects }).state;
@@ -283,7 +285,9 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
       });
     }
     if (theirs) return;
-    // the keys act on the code: focus it (not the tree) — unless typing elsewhere
+    // (a click in the tree or a result list shows the file and keeps the keys there: Enter moves here)
+    if (useCodeEditor.getState().quietReveal === reveal) return;
+    // the keys act on the code: focus it — unless typing elsewhere
     const active = document.activeElement as HTMLElement | null;
     if (!active?.closest("input, textarea, [role=dialog]") || active.closest(".cm-editor")) view.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a jump, the tab shown or its text arriving
@@ -466,7 +470,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     const copy: MenuEntry = {
       type: "submenu",
       value: "copy",
-      label: "Copy",
+      label: COPY_REFERENCE,
       icon: <IconCopy size={14} />,
       entries: [
         ...(pos.name ? [{ type: "item" as const, value: "copy:name", label: "Name", hint: pos.name, onSelect: () => copyText(pos.name!, "name") }] : []),
@@ -538,7 +542,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   return (
     <div className="rae-codev__code" data-rae-lang={editorLanguage(file)} data-readonly={!editable || undefined} aria-label={`Code of ${file}`}>
       <div ref={host} className="rae-codev__cm" hidden={!!note} />
-      {!note && <StickyScroll viewRef={viewRef} snapshot={snapshot} file={file} />}
+      {!note && sticky && <StickyScroll viewRef={viewRef} snapshot={snapshot} file={file} />}
       {note && <div className="rae-codev__note">{note}</div>}
       {loaded?.truncated && (
         <div className="rae-codev__note">

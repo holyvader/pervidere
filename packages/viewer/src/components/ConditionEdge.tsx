@@ -1,38 +1,39 @@
-import type { Edge as GraphEdge } from "@rae/schema";
 import { BaseEdge, type Edge, type EdgeProps, getBezierPath, Position, useInternalNode } from "@xyflow/react";
+import type { Edge as GraphEdge } from "@rae/schema";
 import { type CSSProperties, memo } from "react";
 import { type EdgeEnd, floatingEdgeParams } from "../graph/floating.ts";
-import { formatCondition, summarize } from "../lib/conditions.ts";
-import { relationWord } from "../lib/relationWords.ts";
-import { useLod, useZoomLabels } from "./lod.ts";
+import { pairLabel, type PairRelation } from "../lib/pairLabel.ts";
+import { useLod } from "./lod.ts";
+import { useEdgeHover } from "./canvas/edgeHover.ts";
 import { EdgeLabel } from "./canvas/edgeLabels.tsx";
 
-/** `lane` (px) and `step` (its position among them): relations between the same two nodes, side by side. */
+/** `lane` (px): relations between the same two nodes, side by side. */
 export type ConditionEdgeData = {
   edge: GraphEdge;
   related?: boolean;
   lane?: number;
-  step?: number;
   change?: "added" | "removed";
+  /** The two nodes it joins (one key whichever way it points); the pair's middle edge carries the label of them all. */
+  pair?: { key: string; label?: PairRelation[] };
   /** Zoomed out: the relations this edge stands for, between collapsed frames (graph/collapse.ts). */
   bundle?: string[];
 };
 
-/** How far the line runs on into a row or a file's header past its port, to its arrowhead (px). */
-const STUB = 10;
+/** Half a port's size (px): it sits just outside the border, since lines run under the cards. */
+const PORT = 4;
 
 /**
- * Where an edge meets a file, a mark on the border says what it's attached to: a dot for a row (a
- * declaration inside the file), a square on the header for the file itself.
+ * Where an edge meets a file, a mark beside the border says what it's attached to: a dot for a row (a
+ * declaration inside the file), a square at the header for the file itself.
  */
 function Port({ x, y, end }: { x: number; y: number; end: EdgeEnd }) {
-  if (end === "row") return <circle className="rae-edge-port" cx={x} cy={y} r={4} />;
-  if (end === "file") return <rect className="rae-edge-port" x={x - 4} y={y - 4} width={8} height={8} rx={1} />;
+  if (end === "row") return <circle className="rae-edge-port" cx={x} cy={y} r={PORT} />;
+  if (end === "file") return <rect className="rae-edge-port" x={x - PORT} y={y - PORT} width={2 * PORT} height={2 * PORT} rx={1} />;
   return null;
 }
+/** Which way is out of a file's side: -1 left, 1 right (a row and a header are only met on their sides). */
+const outOf = (side: Position) => (side === Position.Left ? -1 : side === Position.Right ? 1 : 0);
 
-/** Labels of side-by-side relations: this far apart, one under another (px). */
-const LABEL_STEP = 24;
 /**
  * Longest edge whose dashes keep their size (px). A dashed line is painted dash by dash, its whole
  * length each time any of it shows: an edge across a big diagram had thousands, and panning at 1×
@@ -58,55 +59,44 @@ function strokeStyle(length: number, merged = 0): CSSProperties | undefined {
 function ConditionEdgeImpl({ source, target, markerEnd, data }: EdgeProps<ConditionFlowEdge>) {
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
-  // zoomed out, labels are unreadable: none at all (each is an HTML element of its own)
-  const labelled = useLod() === "full";
-  // and under 70% only the selection's relations keep their label: the rest overlap
-  const zoomLabels = useZoomLabels();
+  // zoomed out, ports, arrows and labels are unreadable: none at all
+  const full = useLod() === "full";
+  const key = data?.pair?.key;
+  const hovered = useEdgeHover((s) => !!key && s.pair === key);
   if (!sourceNode || !targetNode || !data) return null;
   const { sx, sy, tx, ty, sourcePos, targetPos, sourceEnd, targetEnd } = floatingEdgeParams(sourceNode, targetNode, data.lane);
-  const edge = data.edge;
-  const [curve, midX, midY] = getBezierPath({ sourceX: sx, sourceY: sy, targetX: tx, targetY: ty, sourcePosition: sourcePos, targetPosition: targetPos });
-  // into a file (a row, or its header): on past the border a little, the arrowhead inside
-  const into = labelled && targetEnd ? (targetPos === Position.Left ? STUB : targetPos === Position.Right ? -STUB : 0) : 0;
-  const path = into ? `${curve} L${tx + into},${ty}` : curve;
-  // side-by-side relations: their labels stacked one under another, in the lanes' order (the same
-  // whichever way each relation points), so they never cover each other
-  const labelX = midX;
-  const labelY = midY + (data.step ?? 0) * LABEL_STEP;
+  const sourceOut = outOf(sourcePos);
+  const targetOut = outOf(targetPos);
+  // at a file, the line stops at its port, outside the border: the arrowhead isn't lost under the card
+  const endX = full && targetEnd ? tx + targetOut * 2 * PORT : tx;
+  const [path, midX, midY] = getBezierPath({ sourceX: sx, sourceY: sy, targetX: endX, targetY: ty, sourcePosition: sourcePos, targetPosition: targetPos });
   const length = Math.hypot(tx - sx, ty - sy);
-  const conditions = summarize(edge.conditions, 26);
-  const variants = edge.variants?.length ?? 0;
-  const title = [
-    relationWord(edge) + (edge.specifiers?.length ? `: ${edge.specifiers.join(", ")}` : ""),
-    ...(edge.conditions || edge.variants
-      ? (edge.variants ?? [edge.conditions ?? []]).map((c) => `when ${c.length ? c.map(formatCondition).join("  ∧  ") : "always"}`)
-      : []),
-  ].join("\n");
   return (
     <>
-      <BaseEdge path={path} markerEnd={labelled ? markerEnd : undefined} style={strokeStyle(length, data.bundle?.length)} />
-      {labelled && <Port x={sx} y={sy} end={sourceEnd} />}
-      {labelled && <Port x={tx} y={ty} end={targetEnd} />}
-      {labelled && (zoomLabels || data.related) && (
-        <EdgeLabel>
-          <div
-            className="rae-edge-label nodrag nopan"
-            data-kind={edge.kind}
-            data-related={data.related || undefined}
-            data-change={data.change}
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-            title={title}
-          >
-            <b>
-              {data.change === "added" ? "+ " : data.change === "removed" ? "− " : ""}
-              {relationWord(edge)}
-              {variants > 1 ? ` (+${variants - 1})` : ""}
-            </b>
-            {conditions && <span className="rae-edge-label__when"> when {conditions}</span>}
-          </div>
-        </EdgeLabel>
-      )}
+      <BaseEdge path={path} markerEnd={full ? markerEnd : undefined} style={strokeStyle(length, data.bundle?.length)} />
+      {full && <Port x={sx + sourceOut * PORT} y={sy} end={sourceEnd} />}
+      {full && <Port x={tx + targetOut * PORT} y={ty} end={targetEnd} />}
+      {full && data.pair?.label && (hovered || data.related) && <Label relations={data.pair.label} hovered={hovered} related={data.related} x={midX} y={midY} />}
     </>
+  );
+}
+
+/** The pair's label: shown for the relation under the pointer and for the selection's (bar plain imports). */
+function Label({ relations, hovered, related, x, y }: { relations: PairRelation[]; hovered: boolean; related?: boolean; x: number; y: number }) {
+  const label = pairLabel(relations);
+  if (label.quiet && !hovered) return null;
+  return (
+    <EdgeLabel>
+      <div className="rae-edge-label nodrag nopan" data-related={related || undefined} data-hovered={hovered || undefined} style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }} title={label.title}>
+        {label.words.map((w, i) => (
+          <span key={w.text}>
+            {i > 0 && <span className="rae-edge-label__when"> · </span>}
+            <b data-kind={w.kind} data-change={w.change}>{w.text}</b>
+          </span>
+        ))}
+        {label.when && <span className="rae-edge-label__when"> when {label.when}</span>}
+      </div>
+    </EdgeLabel>
   );
 }
 

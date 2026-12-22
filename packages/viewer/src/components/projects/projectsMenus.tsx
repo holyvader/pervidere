@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTicket, IconTrash, IconWorktree } from "@rae/design-system/icons";
+import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTerminal, IconTicket, IconTrash, IconWorktree } from "@rae/design-system/icons";
 import { issueUrl, unlinkBranch } from "../../lib/pluginBridge.ts";
 import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
@@ -22,6 +22,8 @@ export interface RowMenuActions {
   prune: () => void;
   forget: () => void;
   refresh: () => void;
+  /** A shell in this folder (the row opens first when it isn't on screen). */
+  terminal?: () => void;
 }
 
 const item = (value: string, label: string, onSelect: () => void, extra: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect, ...extra });
@@ -61,6 +63,7 @@ export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string)
       ...(r.issue ? [item("ticket", `Open ticket ${r.issue.kicker}`, () => a.ticket(false), { icon: <IconTicket size={I} /> })] : []),
       ...(r.issue && issueUrl(r.issue) ? [item("ticket-browser", `Open ${r.issue.kicker} in the browser`, () => a.ticket(true), { icon: <IconExternal size={I} /> })] : []),
       ...(r.thread && !missing ? [item("thread", "Show Claude thread", a.thread, { icon: <IconAgent size={I} /> })] : []),
+      ...(a.terminal && !missing ? [item("terminal", "Open in Terminal", later(a.terminal), { icon: <IconTerminal size={I} /> })] : []),
     ],
     [
       ...(open ? [item("close", "Close", a.close)] : []),

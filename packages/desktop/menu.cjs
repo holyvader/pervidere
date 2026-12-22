@@ -111,6 +111,8 @@ const SKELETON = [
       c("panel.problems", "Problems"),
       c("panel.usages", "Usages"),
       c("panel.scripts", "Scripts"),
+      c("panel.terminal", "Terminal"),
+      c("terminal.new", "New Terminal"),
       SEP,
       c("claude", "Claude", "checkbox"),
       c("claude.follow", "Follow Claude Edits", "checkbox"),
@@ -241,7 +243,7 @@ function keyName(k) {
 }
 
 /**
- * A menu hint as the page shows it ("⌘⇧P", "⌥F12", "Ctrl+Shift+F10", "⌃Tab") as an Electron
+ * A menu hint as the page shows it ("⇧⌘P", "⌥F12", "Ctrl+Shift+F10", "⌃Tab") as an Electron
  * accelerator ("Command+Shift+P"); undefined when it can't be read (never a wrong one).
  */
 function acceleratorOf(hint) {

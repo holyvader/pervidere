@@ -7,15 +7,22 @@ import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts"
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
 import { toggleClaude, useAgent } from "./agent.ts";
-import { openCodeToSide, reopenClosedTab, splitEditor, useCodeEditor } from "./codeEditor.ts";
+import { checkerAnswers, closeAllTabs, closeOtherTabs, closeSavedTabs, closeTab, codeBack, codeForward, keepTab, openCodeToSide, openPalette, reopenClosedTab, splitEditor, stepTab, togglePinTab, useCodeEditor } from "./codeEditor.ts";
+import { findInCurrent, reformatCurrent, runAtCaret, runInEditor, saveAll, saveCurrent } from "./codeEditorSession.ts";
+import { optimizeImports } from "./contextActions.ts";
+import { editorPrefs, setEditorPrefs } from "./editorPrefs.ts";
+import { showProblems } from "./problems.ts";
+import { foldAll, unfoldAll } from "@codemirror/language";
+import { openReplace } from "./findPanel.ts";
 import { isMac, keyHint } from "./keymap.ts";
+import { newTerminal, showTerminal } from "./terminal.ts";
 import { hidePanel, showPanel, togglePanel, usePanel } from "./panel.ts";
 import { setGitTab, showGitLog, showGitSpace } from "./gitSpace.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
-import { showSideView } from "./sideViews.ts";
+import { focusExplorer, showSideView } from "./sideViews.ts";
 import { MOD, VIEWS } from "./views.tsx";
 import { canFlip, flipWorkspace, isAway } from "./workspace.ts";
-import { relationFilterOf, useExplorer } from "../store.ts";
+import { relationFilterOf, detailsShown, useExplorer } from "../store.ts";
 import { isFileView, type PanelId } from "./viewModel.ts";
 import { appRootFile } from "./fileViews.ts";
 import { renderForest } from "../graph/renderStack.ts";
@@ -41,7 +48,7 @@ import { debugCommands } from "../components/debug/editProps.tsx";
 import { blameApplies, blameOn, toggleBlame } from "./blame.ts";
 
 /**
- * The command palette's commands (⌘⇧P, or `>` in quick open; VS Code's): what the window can do,
+ * The command palette's commands (⇧⌘P, or `>` in quick open; VS Code's): what the window can do,
  * each with its key when it has one, and the package.json scripts to run. Read when the palette
  * opens, so what's listed fits the moment (the Code view's commands only there).
  */
@@ -55,7 +62,7 @@ export interface Command {
   run: () => void;
 }
 
-const SHIFT_MOD = isMac ? "⌘⇧" : "Ctrl+Shift+";
+const SHIFT_MOD = isMac ? "⇧⌘" : "Ctrl+Shift+";
 
 /** Tests: … (F10, design §2.16), while the project has tests. */
 export function testsCommands(): Command[] {
@@ -161,7 +168,7 @@ export function gitCommands(): Command[] {
     ...(chip && repo.remote ? [{ id: "git.fetch", label: "Git: Fetch", run: chip.fetch }] : []),
     ...(chip && repo.remote && repo.branch && !repo.dirty ? [{ id: "git.pull", label: "Git: Update Project", run: chip.pull }] : []),
     ...(chip ? [{ id: "git.switch", label: "Git: Switch Branch…", run: chip.openBranches }] : []),
-    ...(repo.remote ? [{ id: "git.requests", label: "Git: Show Merge Requests", detail: "the open pull / merge requests of origin", run: () => (showGitSpace(), setGitTab("requests")) }] : []),
+    ...(repo.remote ? [{ id: "git.requests", label: repo.remote.provider === "gitlab" ? "Git: Show Merge Requests" : "Git: Show Pull Requests", detail: "the open ones of origin", run: () => (showGitSpace(), setGitTab("requests")) }] : []),
     ...(repo.head
       ? [
           {
@@ -206,6 +213,65 @@ export function openAppRoot() {
   openFile({ file, line: 1 });
 }
 
+/** Go: … the pickers and Back / Forward, in every view. */
+function goCommands(): Command[] {
+  return [
+    { id: "go.file", label: "Go: File…", keys: `${MOD}P`, run: () => openPalette("files") },
+    { id: "go.recent", label: "Go: Recent Files…", keys: keyHint("recentFiles"), run: () => openPalette("recent") },
+    { id: "go.symbol", label: "Go: Symbol in the Project…", keys: `${MOD}T`, run: () => openPalette("project") },
+    { id: "go.symbolInFile", label: "Go: Symbol in This File…", keys: keyHint("symbolInFile"), run: () => openPalette("symbols") },
+    { id: "go.line", label: "Go: Line…", keys: keyHint("line"), run: () => openPalette("line") },
+    { id: "go.back", label: "Go: Back", keys: `${MOD}[`, run: codeBack },
+    { id: "go.forward", label: "Go: Forward", keys: `${MOD}]`, run: codeForward },
+  ];
+}
+
+/** The editor's own commands, while a file is open: what its keys and menus do. */
+export function editorCommands(): Command[] {
+  const s = useCodeEditor.getState();
+  const st = useExplorer.getState();
+  const file = s.active;
+  if (!file || !st.snapshot) return [];
+  const code = st.viewMode === "code";
+  const editable = checkerAnswers(st.snapshot);
+  const p = editorPrefs();
+  const onOff = (on: boolean) => (on ? "on" : "off");
+  return [
+    ...(code && editable
+      ? [
+          { id: "file.save", label: "File: Save", keys: keyHint("save"), run: () => void saveCurrent() },
+          { id: "file.saveAll", label: "File: Save All", run: () => void saveAll() },
+          { id: "code.format", label: "Code: Format Document", keys: keyHint("format"), run: () => void reformatCurrent() },
+          { id: "code.imports", label: "Code: Organize Imports", detail: "removes the unused ones", run: () => void (runInEditor(optimizeImports) || st.notify("No unused imports in this file")) },
+          { id: "code.rename", label: "Code: Rename Symbol…", keys: keyHint("rename"), run: () => void runAtCaret("rename") },
+          { id: "code.replace", label: "Code: Replace in This File", keys: keyHint("replace"), run: () => void openReplace() },
+        ]
+      : []),
+    ...(code
+      ? [
+          { id: "code.find", label: "Code: Find in This File", keys: keyHint("find"), run: findInCurrent },
+          { id: "code.declaration", label: "Go: Declaration", keys: keyHint("declaration"), run: () => void runAtCaret("declaration") },
+          { id: "code.typeDefinition", label: "Go: Type Definition", keys: keyHint("typeDefinition"), run: () => void runAtCaret("typeDefinition") },
+          { id: "code.implementation", label: "Go: Implementation", keys: keyHint("implementation"), run: () => void runAtCaret("implementation") },
+          { id: "code.usages", label: "Code: Find Usages", keys: keyHint("usages"), run: () => void runAtCaret("usages") },
+          { id: "code.foldAll", label: "Code: Fold All", run: () => void runInEditor(foldAll) },
+          { id: "code.unfoldAll", label: "Code: Unfold All", run: () => void runInEditor(unfoldAll) },
+          { id: "code.wrap", label: "Code: Toggle Wrap Long Lines", detail: onOff(p.wrap), run: () => setEditorPrefs({ wrap: !editorPrefs().wrap }) },
+          { id: "code.split", label: "Code: Split Editor", keys: keyHint("split"), run: () => splitEditor() },
+        ]
+      : []),
+    { id: "tab.next", label: "Tab: Next", keys: keyHint("nextTab"), run: () => stepTab(1) },
+    { id: "tab.previous", label: "Tab: Previous", keys: keyHint("prevTab"), run: () => stepTab(-1) },
+    { id: "tab.close", label: "Tab: Close", run: () => closeTab(file) },
+    { id: "tab.closeOthers", label: "Tab: Close Others", run: () => closeOtherTabs(file) },
+    { id: "tab.closeSaved", label: "Tab: Close Saved", run: closeSavedTabs },
+    { id: "tab.closeAll", label: "Tab: Close All", run: closeAllTabs },
+    ...(Object.values(s.preview).includes(file) ? [{ id: "tab.keep", label: "Tab: Keep Open", run: () => keepTab(file) }] : []),
+    { id: "tab.pin", label: s.pinned.includes(file) ? "Tab: Unpin" : "Tab: Pin", run: () => togglePinTab(file) },
+    { id: "code.reopen", label: "Tab: Reopen Closed", keys: keyHint("reopenTab"), run: reopenClosedTab },
+  ];
+}
+
 export function listCommands(): Command[] {
   const st = useExplorer.getState();
   // ⌘1 – ⌘3: the file's views; ⌘4 / ⌘5: the right panels, shown or hidden
@@ -223,7 +289,7 @@ export function listCommands(): Command[] {
   out.push(
     // the whole app's render tree (the old All tab): its entry file in the Render tree
     { id: "view.appRoot", label: "View: Open App Root in the Render Tree", run: openAppRoot },
-    { id: "side.explorer", label: "View: Explorer", keys: `${SHIFT_MOD}E`, run: () => showSideView("project") },
+    { id: "side.explorer", label: "View: Explorer", keys: `${SHIFT_MOD}E`, run: focusExplorer },
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
     ...testsCommands(),
     ...coverageCommands(),
@@ -238,15 +304,17 @@ export function listCommands(): Command[] {
     { id: "compare.open", label: "Compare: Branch or Pull Request…", run: openCompareList },
     ...gitCommands(),
     { id: "git.clone", label: "Git: Clone…", run: () => openCloneDialog() },
-    { id: "side.toggle", label: "View: Toggle Side Panel", keys: `${MOD}B`, run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
-    { id: "details.toggle", label: "View: Toggle the Right Sidebar (Details · Claude)", keys: isMac ? "⌘⌥B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!useExplorer.getState().detailsOpen) },
+    { id: "side.toggle", label: "View: Toggle Side Panel", keys: keyHint("sidebarToggle"), run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
+    { id: "details.toggle", label: "View: Toggle the Right Sidebar (Details · Claude)", keys: isMac ? "⌥⌘B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!detailsShown(useExplorer.getState())) },
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },
-    { id: "panel.problems", label: "View: Problems", run: () => showPanel("problems") },
+    { id: "panel.problems", label: "View: Problems", run: () => showProblems() },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
     { id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() },
     ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },
+    { id: "panel.terminal", label: "View: Terminal", keys: keyHint("terminal"), run: showTerminal },
+    { id: "terminal.new", label: "Terminal: New Terminal", keys: keyHint("newTerminal"), run: () => void newTerminal() },
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: openCodeToSide },
     { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: toggleClaude },
     {
@@ -280,12 +348,7 @@ export function listCommands(): Command[] {
       }));
     })(),
   );
-  if (st.viewMode === "code" && useCodeEditor.getState().active) {
-    out.push(
-      { id: "code.split", label: "Code: Split Editor", keys: keyHint("split"), run: () => splitEditor() },
-      { id: "code.reopen", label: "Code: Reopen Closed Tab", keys: keyHint("reopenTab"), run: reopenClosedTab },
-    );
-  }
+  out.push(...goCommands(), ...editorCommands());
   // the running plugins' commands (D10): after the app's, before the scripts
   out.push(...pluginCommands());
   const scripts = useScripts.getState();

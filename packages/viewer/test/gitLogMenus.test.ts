@@ -193,7 +193,7 @@ describe("ref pills and request chips", () => {
   test("a request chip", () => {
     const r: GitRequest = { number: 12, provider: "github", ref: "refs/pull/12/head", sha: S("b"), title: "Search", headBranch: "feat", url: "https://github.com/acme/demo/pull/12" };
     const m = requestChipMenu(r);
-    expect(labels(m)).toEqual(["Show the pull request's changes", "Show #12 in Merge requests", "Open #12 on GitHub", "|", "Copy", "|", "Ask Claude about this pull request"]);
+    expect(labels(m)).toEqual(["Show the pull request's changes", "Show #12 in Pull requests", "Open #12 on GitHub", "|", "Copy", "|", "Ask Claude about this pull request"]);
     const copy = find(m, "copy");
     expect(copy?.type === "submenu" && labels(copy.entries)).toEqual(["Link", "Number", "Title", "Branch name"]);
     expect(labels(requestChipMenu({ ...r, provider: "gitlab", url: undefined }))[0]).toBe("Show the merge request's changes");

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { usePanel } from "../../lib/pane.ts";
 import { PanelEnd, PanelLead } from "./RightDock.tsx";
 
@@ -8,7 +8,7 @@ import { PanelEnd, PanelLead } from "./RightDock.tsx";
  * right (a panel's close last). The editor's groups pass `views={false}` and their file-view switch
  * as `lead`.
  */
-export function ViewStrip({ children, tools, label, views = true, lead }: { children?: ReactNode; tools?: ReactNode; label: string; views?: boolean; lead?: ReactNode }) {
+export function ViewStrip({ children, tools, label, views = true, lead, strip }: { children?: ReactNode; tools?: ReactNode; label: string; views?: boolean; lead?: ReactNode; strip?: RefObject<HTMLDivElement | null> }) {
   // in a right panel (the Live preview): its name first, and its close at the end
   const panel = usePanel();
   const inPanel = views && !!panel;
@@ -16,7 +16,7 @@ export function ViewStrip({ children, tools, label, views = true, lead }: { chil
     <div className="rae-rtree__tabs">
       {views && <PanelLead />}
       {lead}
-      <div className="rae-rtree__tablist" role="tablist" aria-label={label}>
+      <div className="rae-rtree__tablist" role="tablist" aria-label={label} ref={strip}>
         {children}
       </div>
       {(tools || inPanel) && (

@@ -23,11 +23,12 @@ import { RightDock } from "./components/views/RightDock.tsx";
 import { keyboardFocus } from "./lib/pane.ts";
 import { BottomPanel } from "./components/panel/BottomPanel.tsx";
 import { BreakpointMenu } from "./components/debug/BreakpointMenu.tsx";
-import { togglePanel } from "./lib/panel.ts";
+import { hidePanel, togglePanel } from "./lib/panel.ts";
+import { newTerminal, showTerminal } from "./lib/terminal.ts";
 import { gitShown, leaveGitSpace, showGitSpace } from "./lib/gitSpace.ts";
 import { GitPanel } from "./components/gitlog/GitPanel.tsx";
 import { focusGitLog } from "./lib/gitLog.ts";
-import { rememberMainFocus, showSideView } from "./lib/sideViews.ts";
+import { focusExplorer, rememberMainFocus, showSideView } from "./lib/sideViews.ts";
 import { isMac, keyHint } from "./lib/keymap.ts";
 import { Watermark } from "./components/views/Watermark.tsx";
 
@@ -75,7 +76,7 @@ import { ProjectsModal } from "./components/ProjectsModal.tsx";
 import { BranchBar, DiffBar } from "./components/DiffBar.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { fetchSnapshot, fetchSnapshotList, type SnapshotList } from "./lib/api.ts";
-import { useExplorer } from "./store.ts";
+import { detailsShown, useExplorer } from "./store.ts";
 import { ImpactModal } from "./components/ImpactModal.tsx";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { toggleClaude } from "./lib/agent.ts";
@@ -88,8 +89,20 @@ import { EditPropsHost } from "./components/debug/EditPropsHost.tsx";
 import { MenuHost } from "./components/menus/MenuHost.tsx";
 // Git blame's commit popover and its Commit changes dialog (GT2)
 import { BlameHost } from "./components/blame/BlamePopover.tsx";
+import { ServerDown } from "./components/ServerDown.tsx";
+import { labelOf } from "./lib/projectLabels.ts";
+import { isUnreachable, checkServer, onServerBack, rememberProject, rememberServerLog, startServerLink, useServerLink } from "./lib/serverLink.ts";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./components/errors/recovery.ts";
+
+/** Keeps the store's `room`: from the editor's left edge to the window's right (the right sidebar included, however folded). */
+function measureRoom(el: HTMLDivElement | null) {
+  if (!el) return;
+  const read = () => el.offsetParent && useExplorer.getState().setRoom(Math.round(window.innerWidth - el.getBoundingClientRect().left));
+  const seen = new ResizeObserver(read);
+  seen.observe(el);
+  return () => seen.disconnect();
+}
 
 /** The open project was read again once since the page loaded. */
 let startupRefreshDone = false;
@@ -98,6 +111,7 @@ export function App() {
   const snapshot = useExplorer((s) => s.snapshot);
   const visible = useExplorer((s) => s.visible);
   const pluginSpace = useExplorer((s) => s.pluginSpace);
+  const dockMax = useExplorer((s) => s.dockMax && (s.panels.diagram || s.panels.preview));
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
   const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "git";
@@ -120,6 +134,7 @@ export function App() {
   const [list, setList] = useState<SnapshotList>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const serverDown = useServerLink((s) => s.down);
   const [scanOpen, setScanOpen] = useState(false);
   useEffect(() => {
     openFolderDialog.open = () => setScanOpen(true);
@@ -155,10 +170,12 @@ export function App() {
         // working tree again while comparing: back to it as it was (lib/workspace.ts)
         if (beforeLoad(snap, file)) return;
         setSnapshot(snap, file);
+        rememberProject(labelOf(snap.rootDir));
         // what opens next time: the project, never a comparison or a branch view over it
         if (!isAway(snap)) writeSetting(LAST_SNAPSHOT_KEY, file);
       } catch (e) {
-        if (seq === loadSeq.current) setError((e as Error).message);
+        if (isUnreachable(e)) void checkServer();
+        else if (seq === loadSeq.current) setError((e as Error).message);
       } finally {
         if (seq === loadSeq.current) setLoading(false);
       }
@@ -171,6 +188,7 @@ export function App() {
       fetchSnapshotList()
         .then((l) => {
           setList(l);
+          rememberServerLog(l.logFile);
           // The project opened last time (what was last read of it, and its diagram), else the newest.
           const last = readSetting(LAST_SNAPSHOT_KEY, "") || null;
           const file = loadFile ?? (l.snapshots.some((x) => x.file === last) ? last! : (l.snapshots.find((x) => !x.diff) ?? l.snapshots[0])?.file);
@@ -178,7 +196,8 @@ export function App() {
           return { l, file };
         })
         .catch((e: Error) => {
-          setError(e.message);
+          if (isUnreachable(e)) void checkServer();
+          else setError(e.message);
           return undefined;
         }),
     [load],
@@ -212,6 +231,18 @@ export function App() {
     });
   }, [load, refreshList]);
 
+  // the server gone: asked again until it answers, then the project opens by itself (lib/serverLink.ts)
+  useEffect(() => startServerLink(), []);
+  useEffect(
+    () =>
+      onServerBack(() => {
+        setError(undefined);
+        const root = useExplorer.getState().snapshot?.rootDir;
+        if (root) void read(root, {}, true);
+        else void refreshList();
+      }),
+    [refreshList],
+  );
   // the open project's files followed: saved changes re-read it quietly (Settings → Follow file changes)
   useEffect(() => startWatching(), []);
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
@@ -308,7 +339,7 @@ export function App() {
         } else useExplorer.getState().setPanel(view);
         return;
       }
-      // the side panels and views (VS Code's keys): ⌘B the side panel, ⌘⌥B the details, ⌘⇧E / ⌘⇧F / ⌃⇧G Explorer, Search, Changes
+      // the side panels and views (VS Code's keys): ⌘B the side panel, ⌥⌘B the details, ⇧⌘E / ⇧⌘F / ⌃⇧G Explorer, Search, Changes
       if (!e.defaultPrevented && useExplorer.getState().snapshot) {
         const mod = e.metaKey || e.ctrlKey;
         const st = useExplorer.getState();
@@ -320,7 +351,8 @@ export function App() {
           return;
         }
         if (side === "tree") st.setTreeOpen(!st.treeOpen);
-        else if (side === "details") st.setDetailsOpen(!st.detailsOpen);
+        else if (side === "details") st.setDetailsOpen(!detailsShown(st));
+        else if (view === "project") focusExplorer();
         else if (view) showSideView(view);
         if (side || view) {
           e.preventDefault();
@@ -349,6 +381,15 @@ export function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         if (useExplorer.getState().snapshot) togglePanel();
+        return;
+      }
+      // ⌃`: the Terminal with the keyboard in it; again from there hides it (VS Code's). ⌃⇧`: a new one
+      if (e.code === "Backquote" && e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        if (!useExplorer.getState().snapshot) return;
+        if (e.shiftKey) void newTerminal();
+        else if (document.activeElement?.closest(".rae-term")) hidePanel();
+        else showTerminal();
         return;
       }
       // ⌘9 (Alt+9 off the Mac): the Git workspace, focus in its log; again with focus there leaves it (JetBrains')
@@ -384,6 +425,7 @@ export function App() {
         {snapshot?.diff && <DiffBar diff={snapshot.diff} />}
         {snapshot?.commit && !snapshot.diff && <BranchBar commit={snapshot.commit} />}
         <CoverageBar />
+        {snapshot && <ServerDown />}
         {error && (
           <Box px="4" py="2" bg="red.subtle" color="red.fg" fontSize="sm">
             {error}
@@ -405,12 +447,14 @@ export function App() {
               <Flex h="full" align="center" justify="center" data-loading-screen="">
                 <Spinner />
               </Flex>
+            ) : !snapshot && serverDown ? (
+              <ServerDown full />
             ) : !snapshot ? (
               <NoProjectView list={list} onOpenFolder={() => setScanOpen(true)} />
             ) : (
               <>
                 {/* the editor and, on its right, the Diagram and the Live preview as panels (design: per-file views and side panels) */}
-                <div className="rae-workbench">
+                <div className="rae-workbench" ref={measureRoom} data-max={dockMax || undefined}>
                   <div className="rae-workbench__editor" onPointerDownCapture={() => useExplorer.getState().setArea("editor")} onFocusCapture={(e) => keyboardFocus(e.target) && useExplorer.getState().setArea("editor")}>
                     {/* the editor: file tabs, each file in Code, Render tree or Call tree */}
                     <div className="rae-pane">
@@ -440,7 +484,7 @@ export function App() {
                         rows={[
                           ["Drag from the Project tree"],
                           ["Find an element", `${MOD}P`],
-                          ["Run a command", isMac ? "⌘⇧P" : "Ctrl+Shift+P"],
+                          ["Run a command", isMac ? "⇧⌘P" : "Ctrl+Shift+P"],
                           ["Switch views", `${MOD}1…5`],
                           ["Show the panel", keyHint("panel")],
                           ["Ask Claude", keyHint("claude")],
@@ -558,7 +602,7 @@ export function App() {
       <CloneDialog />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />
-      {/* ⌘P / ⌘T / ⌘⇧O / ⌃G in every view, and the title bar's command center */}
+      {/* ⌘P / ⌘T / ⇧⌘O / ⌃G in every view, and the title bar's command center */}
       <QuickOpen />
       <LoopEditorDialog />
       <ConfirmExpansion />

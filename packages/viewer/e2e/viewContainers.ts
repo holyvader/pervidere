@@ -129,7 +129,7 @@ await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()
 await page.keyboard.press("Control+Alt+KeyB");
 const rail = page.locator("[data-rail]");
 await page.waitForTimeout(400);
-check(await rail.isVisible(), "R6 ⌘⌥B folds the right sidebar to the icon rail");
+check(await rail.isVisible(), "R6 ⌥⌘B folds the right sidebar to the icon rail");
 const railIcons = await rail.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
 check(railIcons.join(",") === "Show Details,Show Claude", `R6 one icon per view (${railIcons.join(", ")})`);
 await shot("r6-rail");

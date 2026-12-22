@@ -4,7 +4,7 @@ import { useAgent } from "../../lib/agent.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { endDrag, revealView, rightContent, rightViews, setSplitRatio, startDrag, useViewLayout, VIEW_DRAG_TYPE } from "../../lib/viewContainers.ts";
 import { DEFAULT_RATIO, ratioAt, type ViewId } from "../../lib/viewLayout.ts";
-import { SIDEBAR_WIDTH, useExplorer } from "../../store.ts";
+import { SIDEBAR_WIDTH, detailsShown, useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { viewDropProps } from "./viewDrop.ts";
 import { HostedView } from "./HostedView.tsx";
@@ -15,11 +15,11 @@ import "./containers.css";
 /**
  * The right sidebar, a view container (R1): its views as tabs (Details, Claude, plugin views, views
  * moved here), or two of them stacked with a sash (split, remembered with its heights). Folded
- * (⌘⌥B, a view's Minimize) it becomes the icon rail (R6), unless the rail is hidden.
+ * (⌥⌘B, a view's Minimize) it becomes the icon rail (R6), unless the rail is hidden.
  */
 export function RightSidebar() {
   const width = useExplorer((s) => s.sidebarWidth);
-  const unfolded = useExplorer((s) => s.detailsOpen);
+  const unfolded = useExplorer(detailsShown);
   const space = useExplorer((s) => !!s.pluginSpace);
   const layout = useViewLayout((s) => s.layout);
   const claudeOpen = useAgent((s) => s.open);

@@ -1,13 +1,17 @@
 import { ActionIconButton } from "@rae/design-system";
-import { IconClose } from "@rae/design-system/icons";
-import { useRef } from "react";
-import { openSearch, showProblems, useCodeEditor } from "../../lib/codeEditor.ts";
+import { IconClose, IconPanelLeft } from "@rae/design-system/icons";
+import { useMemo, useRef } from "react";
+import { openSearch, useCodeEditor } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
-import { hidePanel, isViewTab, type PanelTab, setPanelHeight, PANEL_HEIGHT, showPanel, tabOf, usePanel } from "../../lib/panel.ts";
+import { hidePanel, isViewTab, setSearchPlace, type PanelTab, setPanelHeight, PANEL_HEIGHT, showPanel, tabOf, usePanel } from "../../lib/panel.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { ScriptsConsole } from "../scripts/ScriptsConsole.tsx";
 import { DebugPanel } from "../debug/DebugPanel.tsx";
+import { TerminalPanel } from "../terminal/TerminalPanel.tsx";
+import { newTerminal, showTerminal } from "../../lib/terminal.ts";
 import { useDebugger } from "../../lib/debugger.ts";
+import { countProblems, openProblems, problemResults, useProblems } from "../../lib/problems.ts";
+import { showSideView } from "../../lib/sideViews.ts";
 import { ResultsPanel } from "../views/CodeView.tsx";
 import "./panel.css";
 import { openMenu } from "../menus/menuHost.ts";
@@ -16,6 +20,7 @@ import { FIXED_NOTE } from "../../lib/viewLayout.ts";
 import { HostedView } from "../containers/HostedView.tsx";
 import { viewDropProps } from "../containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "../containers/viewMenus.tsx";
+import { useShallow } from "zustand/react/shallow";
 import { usePlugins } from "../../lib/plugins.ts";
 
 const TABS: { tab: PanelTab; label: string }[] = [
@@ -24,17 +29,21 @@ const TABS: { tab: PanelTab; label: string }[] = [
   { tab: "search", label: "Search" },
   { tab: "scripts", label: "Scripts" },
   { tab: "debug", label: "Debug" },
+  { tab: "terminal", label: "Terminal" },
 ];
 
 /**
  * The bottom panel (VS Code's; lib/panel.ts): under the view, in every view, ⌘J. Tabs Problems ·
- * Usages · Search · Scripts with their counts, Close on the right; drag its top edge to resize
+ * Usages · Search · Scripts · Debug · Terminal with their counts, Close on the right; drag its top edge to resize
  * (double-click resets). Opening and closing animate its height (`--rae-dur-panel`); a tab switch is instant.
  */
 export function BottomPanel() {
   const { open, tab, height, last } = usePanel();
   const results = useCodeEditor((s) => s.results);
-  const active = useCodeEditor((s) => s.active);
+  const problems = useCodeEditor((s) => {
+    const n = countProblems(openProblems(s));
+    return n.errors + n.warnings;
+  });
   const running = useScripts((s) => Object.values(s.runs).filter((r) => r.summary.status === "running").length);
   const paused = useDebugger((s) => !!s.status?.paused);
   const drag = useRef<{ y: number; h: number }>(undefined);
@@ -44,14 +53,14 @@ export function BottomPanel() {
   if (!open) return null;
   const moved = viewsInContainer("bottom");
 
-  const count = (t: PanelTab) => (t === "scripts" ? running : t === "debug" || isViewTab(t) ? undefined : last[t]?.locations?.length) || undefined;
+  const count = (t: PanelTab) => (t === "scripts" ? running : t === "debug" || t === "terminal" || isViewTab(t) ? undefined : t === "problems" ? problems : last[t]?.locations?.length) || undefined;
   const pick = (t: PanelTab) => {
-    // Problems: the open file's, fresh; Search with nothing searched yet: its field
-    if (t === "problems" && active) showProblems(active);
-    else if (t === "search" && !last.search) openSearch();
+    // Search with nothing searched yet: its field
+    if (t === "search" && !last.search) openSearch();
+    else if (t === "terminal") showTerminal();
     else showPanel(t);
   };
-  const shown = results && tab !== "scripts" && tab !== "debug" && tabOf(results.kind) === tab ? results : undefined;
+  const shown = results && tab !== "scripts" && tab !== "debug" && tab !== "terminal" && tab !== "problems" && tabOf(results.kind) === tab ? results : undefined;
   const clamp = (h: number) => Math.round(Math.min(Math.max(h, 120), window.innerHeight * 0.7));
 
   return (
@@ -91,6 +100,7 @@ export function BottomPanel() {
               onContextMenu={(e) =>
                 openMenu(e, [
                   { type: "item", value: "show", label: "Show", disabled: t === tab, onSelect: () => pick(t) },
+                  ...(t === "terminal" ? [{ type: "item" as const, value: "new-terminal", label: "New terminal", hint: keyHint("newTerminal"), onSelect: () => void newTerminal() }] : []),
                   { type: "item", value: "close", label: "Close the panel", hint: keyHint("panel"), onSelect: hidePanel },
                   { type: "separator" },
                   { type: "item", value: "move", label: "Move to", disabled: true, note: FIXED_NOTE.panel, onSelect: () => {} },
@@ -140,13 +150,15 @@ export function BottomPanel() {
           <ScriptsConsole />
         ) : tab === "debug" ? (
           <DebugPanel />
+        ) : tab === "terminal" ? (
+          <TerminalPanel />
+        ) : tab === "problems" ? (
+          <ProblemsTab />
         ) : shown ? (
-          <ResultsPanel results={shown} />
+          <ResultsPanel results={shown} tools={shown.kind === "search" ? <ActionIconButton label="Show the search in the side panel" icon={<IconPanelLeft />} size="2xs" onClick={() => (hidePanel(), setSearchPlace("side"), showSideView("search"))} /> : undefined} />
         ) : (
           <p className="rae-bpanel__empty">
-            {tab === "problems"
-              ? "Open a file in the Code view: TypeScript's problems in it show here."
-              : tab === "usages"
+            {tab === "usages"
                 ? `Find usages of a name (${keyHint("usages")}, or its right-click menu): they show here.`
                 : "Search the project's files."}
           </p>
@@ -154,4 +166,13 @@ export function BottomPanel() {
       </div>
     </section>
   );
+}
+
+/** TypeScript's problems in the open files, live (lib/problems.ts). */
+function ProblemsTab() {
+  const { problems, tabs, active, other } = useCodeEditor(useShallow((s) => ({ problems: s.problems, tabs: s.tabs, active: s.active, other: s.other })));
+  const onlyFile = useProblems((s) => s.onlyFile);
+  const results = useMemo(() => problemResults(openProblems({ problems, tabs, active, other }, onlyFile), "the open files"), [problems, tabs, active, other, onlyFile]);
+  if (!tabs.length && !other) return <p className="rae-bpanel__empty">TypeScript's errors and warnings in the files you have open show here.</p>;
+  return <ResultsPanel results={results} />;
 }

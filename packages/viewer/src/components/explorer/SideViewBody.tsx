@@ -12,10 +12,10 @@ import { relationFilterOf, useExplorer, diagramOpen } from "../../store.ts";
 import { withContents } from "../../graph/folder.ts";
 import { ChangesList } from "../ChangesList.tsx";
 import { followInView } from "../views/follow.ts";
-import { fileNodeId, openNodeInCode, openPlainFile, useCodeEditor } from "../../lib/codeEditor.ts";
+import { fileNodeId, keepTab, openNodeInCode, openPlainFile, useCodeEditor } from "../../lib/codeEditor.ts";
 import { useTreeReveal } from "../../lib/treeReveal.ts";
 import { hasCallTree } from "../../graph/callTree.ts";
-import { ElementTree } from "../picker/ElementTree.tsx";
+import { type Activation, ElementTree } from "../picker/ElementTree.tsx";
 import { routesEntry, treeMenuEntries } from "../treeMenu.tsx";
 import { fileRowKey, plainRowMenu } from "../menus/fileTreeMenu.tsx";
 import { askDelete, canDelete } from "../../lib/deleteFile.ts";
@@ -26,6 +26,7 @@ import { Outline } from "./Outline.tsx";
 import { OUTLINE_SECTION } from "../../lib/features.ts";
 import { SearchView } from "./SearchView.tsx";
 
+import { focusEditor } from "../../lib/sideViews.ts";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { ViewBody } from "../containers/viewHost.tsx";
 import { useFold } from "../containers/viewHostContext.ts";
@@ -124,16 +125,22 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   const drawn = useCallback((n: TreeNode) => onDiagram.has(n.id ?? n.key), [onDiagram]);
   // a row: its details (on the diagram, as the main view → selected and centred there; else shown in the details)
   const activate = useCallback(
-    (n: TreeNode) => {
+    (n: TreeNode, how: Activation = "open") => {
+      // a click shows the file in the preview tab and leaves the keys in the tree; Enter or a double-click
+      // opens it for good and moves to the code (VS Code's, IntelliJ's)
+      const opts = how === "peek" ? { preview: true, keepFocus: true } : undefined;
+      // (the preview tab opened by the first click of a double one stays)
+      const file = n.plain ? n.path : n.id && snapshot?.nodes[n.id]?.filePath;
+      if (how === "open" && file) keepTab(file);
       // a file the scan didn't model: its code (read only when the Code view has no language for it)
-      if (n.plain) return void openPlainFile(n.path);
+      if (n.plain) return void openPlainFile(n.path, opts);
       if (!n.id && n.kind !== "folder") return; // the Routes / Libraries groups only open
       const id = n.id ?? n.key;
       // the render stack as the main view: go there in it first (the place left keeps its details)
       followInView(id);
       const st = useExplorer.getState();
       // the editor: the file opens in the focused group, in that group's view (design: per-file views)
-      openNodeInCode(id);
+      openNodeInCode(id, undefined, opts);
       // (selected and centred on the diagram too while its panel is open and it's drawn there)
       if (diagramOpen(st) && onDiagram.has(id)) {
         st.inspect(undefined);
@@ -144,7 +151,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
         st.inspect(id);
       }
     },
-    [onDiagram],
+    [onDiagram, snapshot],
   );
 
   return (
@@ -201,7 +208,10 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
           }
         }}
         onKeyDown={(e) => {
-          if (e.key === "Escape" && filtering) setFiltering(false);
+          if (e.key !== "Escape" || e.defaultPrevented) return;
+          // Esc: out of the filter, else back to the code
+          if (filtering) setFiltering(false);
+          else if (view === "project") focusEditor();
         }}
       >
         {view === "search" ? (

@@ -1,7 +1,7 @@
 /**
  * Parameter hints (VS Code's signature help, WebStorm's parameter info): above the call being typed,
  * its signature with the argument the caret is in bold, that parameter's docs, and its overloads
- * (n/m, ⌥↑ / ⌥↓). Opens on `(` and `,` and on ⇧⌘Space (⇧⌃Space elsewhere); follows the caret while
+ * (n/m, ⌥↑ / ⌥↓). Opens on `(` and `,` and on ⇧⌘Space (⌃⇧Space elsewhere); follows the caret while
  * open (asked again as you type); closes on Escape, outside the call, or when the call has none.
  */
 import { completionStatus } from "@codemirror/autocomplete";

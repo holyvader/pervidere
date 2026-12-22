@@ -23,7 +23,7 @@ import { openMenu } from "./menus/menuHost.ts";
 import { useAgent } from "../lib/agent.ts";
 
 const MOD = isMac ? "⌘" : "Ctrl+";
-const SHIFT_MOD = isMac ? "⌘⇧" : "Ctrl+Shift+";
+const SHIFT_MOD = isMac ? "⇧⌘" : "Ctrl+Shift+";
 const CTRL_SHIFT = isMac ? "⌃⇧" : "Ctrl+Shift+";
 
 /**
@@ -31,7 +31,7 @@ const CTRL_SHIFT = isMac ? "⌃⇧" : "Ctrl+Shift+";
  * outline), Search (find in files), Changes (a comparison's changed files, else your changes against
  * HEAD and what to compare with; a badge with the count), and at the foot Scripts (the bottom panel's Scripts
  * tab; a badge while some run) and Settings. The active one's icon again folds the side panel away, and back.
- * ⌘⇧E / ⌘⇧F / ⌃⇧G pick the first three (App.tsx).
+ * ⇧⌘E / ⇧⌘F / ⌃⇧G pick the first three (App.tsx).
  */
 export function ActivityBar() {
   const snapshot = useExplorer((s) => s.snapshot);

@@ -830,7 +830,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
       <StatusSlot side="right">
         <StatusIcon label="Back: the previous place (⌘ [)" icon={<IconBack />} disabled={!canBack} onClick={goBack} />
         <StatusIcon label="Forward: the next place (⌘ ])" icon={<IconForward />} disabled={!canForward} onClick={goForward} />
-        <StatusKeys title="Render tree keys" shortcuts={TREE_KEYS} note={'A "when" pill folds what renders when it holds; "renders itself" shows a component\'s own render around what it was handed.'} />
+        <StatusKeys area="editor" title="Render tree keys" shortcuts={TREE_KEYS} note={'A "when" pill folds what renders when it holds; "renders itself" shows a component\'s own render around what it was handed.'} />
       </StatusSlot>
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menu?.entries ?? []} title={menu?.title} />
     </div>

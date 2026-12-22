@@ -324,7 +324,7 @@ export function requestChipMenu(r: GitRequest): MenuEntry[] {
     [
       item("pr-changes", r.provider === "gitlab" ? "Show the merge request's changes" : "Show the pull request's changes", later(() => showRequestChanges(r)), { icon: <IconPullRequest size={I} /> }),
       // its preview in the Merge requests tab (GT3), open ones only (the tab lists those)
-      ...(r.state !== "merged" && r.state !== "closed" ? [item("mr-preview", `Show ${n} in Merge requests`, later(() => void openGitWorkspace({ request: r.number })))] : []),
+      ...(r.state !== "merged" && r.state !== "closed" ? [item("mr-preview", `Show ${n} in ${r.provider === "gitlab" ? "Merge" : "Pull"} requests`, later(() => void openGitWorkspace({ request: r.number })))] : []),
       ...(r.url ? [item("open-host", `Open ${n} on ${hostName(r)}`, () => void openRequestPage(r.url!).catch((e: Error) => useExplorer.getState().notify(e.message)))] : []),
     ],
     [

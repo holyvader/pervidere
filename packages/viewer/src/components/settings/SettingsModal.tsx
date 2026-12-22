@@ -31,6 +31,7 @@ import { openServerLog, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import type { LayoutMode } from "../../graph/squareLayout.ts";
 import { FORMAT_ON_SAVE_KEY } from "../../lib/formatter.ts";
+import { type AutoSave, cleanFont, FONT_SIZE, setEditorPrefs, TAB_SIZES, useEditorPrefs } from "../../lib/editorPrefs.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type Keymap, KEYMAPS, useKeymap } from "../../lib/keymap.ts";
 import { useExplorer } from "../../store.ts";
@@ -41,7 +42,7 @@ import { EDITOR_LANGUAGES, resetEditorThemes, setEditorDefaultTheme, setEditorLa
 import { EditorPreview, TokenCustomizer } from "./EditorColours.tsx";
 import { languageValue, useDefaultOptions, useLanguageOptions } from "../../lib/editorThemeOptions.ts";
 import { ThemeEditor, ThemeImportForm, ThemePicker } from "./ThemeSettings.tsx";
-import { isMac } from "../../lib/keymap.ts";
+import { isMac, keyHint } from "../../lib/keymap.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { PluginsSettings } from "./PluginsSettings.tsx";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";
@@ -79,7 +80,7 @@ interface Setting {
 }
 
 /** A whole number of at least `min`, taken when it's valid (typing "1" on the way to "150" waits for blur). */
-function NumberSetting({ label, value, min, onChange }: { label: string; value: number; min: number; onChange: (n: number) => void }) {
+function NumberSetting({ label, value, min, max, step = 1, onChange }: { label: string; value: number; min: number; max?: number; step?: number; onChange: (n: number) => void }) {
   const [draft, setDraft] = useState(String(value));
   const [last, setLast] = useState(value);
   if (value !== last) {
@@ -87,15 +88,16 @@ function NumberSetting({ label, value, min, onChange }: { label: string; value: 
     setDraft(String(value));
   }
   const commit = () => {
-    const n = Math.round(Number(draft));
-    if (Number.isFinite(n) && n >= min) onChange(n);
+    const n = Math.round(Number(draft) / step) * step;
+    if (Number.isFinite(n) && n >= min && (max === undefined || n <= max)) onChange(n);
     else setDraft(String(value));
   };
   return (
     <Input
       type="number"
       min={min}
-      step={1}
+      max={max}
+      step={step}
       size="xs"
       width="80px"
       textAlign="right"
@@ -109,6 +111,13 @@ function NumberSetting({ label, value, min, onChange }: { label: string; value: 
       }}
     />
   );
+}
+
+/** The code's font: a family installed on this computer, taken on blur or Enter (empty: the app's). */
+function FontSetting({ value }: { value: string }) {
+  const [draft, setDraft] = useState(value);
+  const commit = () => (setDraft(cleanFont(draft).trim()), setEditorPrefs({ fontFamily: cleanFont(draft).trim() }));
+  return <Input size="xs" width="210px" fontFamily="mono" placeholder="The app's (JetBrains Mono…)" aria-label="Code font" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
 }
 
 /** A branch name, taken on blur or Enter (empty: the default branch). */
@@ -194,6 +203,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const languageOptions = useLanguageOptions(editorThemes);
   const textSize = useTextSize();
   const palette = useDiagramPalette();
+  const code = useEditorPrefs();
   const [formatSaves, setFormatSaves] = usePersistentState(FORMAT_ON_SAVE_KEY, true);
   const excluded = useExplorer((s) => s.excluded);
   const hideAllLibraries = useExplorer((s) => s.hideAllLibraries);
@@ -501,7 +511,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "keymap",
       section: "Editor",
       label: "Shortcuts shown in menus",
-      hint: "Both sets of keys work; menus show the one you're used to",
+      hint: isMac ? "The editing keys and ⌘B follow it (JetBrains: go to declaration, VS Code: the side panel); the other keys of both work" : "The editing keys and Ctrl+B follow it (JetBrains: go to declaration, VS Code: the side panel); the other keys of both work",
       keywords: "keymap keyboard shortcuts keys bindings vscode jetbrains intellij webstorm hints menu",
       control: <SegmentedControl label="Shortcuts shown in menus" value={keymap} onValueChange={(v) => setKeymap(v as Keymap)} options={KEYMAPS} />,
     },
@@ -509,9 +519,81 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "format-on-save",
       section: "Editor",
       label: "Format on save",
-      hint: "As the project does it: its linter's safe fixes (Biome, ESLint), then its formatter (oxfmt, Biome, Prettier or dprint). ⌥⌘L any time",
+      hint: `As the project does it: its linter's safe fixes (Biome, ESLint), then its formatter (oxfmt, Biome, Prettier or dprint). ${keyHint("format")} any time`,
       keywords: "format formatter prettier biome oxfmt dprint eslint lint linter fix save reformat indent",
       switch: { checked: formatSaves, onChange: setFormatSaves },
+    },
+    {
+      id: "auto-save",
+      section: "Editor",
+      label: "Auto save",
+      hint: "A file that changed on disk meanwhile is never overwritten. Leaving the editor formats too, when Format on save is on",
+      keywords: "auto save autosave write delay focus unsaved",
+      control: (
+        <Select
+          value={code.autoSave}
+          onValueChange={(v) => setEditorPrefs({ autoSave: v as AutoSave })}
+          options={[{ value: "off", label: "Off" }, { value: "delay", label: "After a pause in typing" }, { value: "focus", label: "When leaving the editor" }]}
+          width="210px"
+          size="xs"
+          label="Auto save"
+        />
+      ),
+    },
+    {
+      id: "code-font-size",
+      section: "Editor",
+      label: "Code font size",
+      hint: "In px, before Text size (Appearance) scales it",
+      keywords: "font size code text zoom editor",
+      control: <NumberSetting label="Code font size" value={code.fontSize} min={FONT_SIZE.min} max={FONT_SIZE.max} step={0.5} onChange={(fontSize) => setEditorPrefs({ fontSize })} />,
+    },
+    {
+      id: "code-font",
+      section: "Editor",
+      label: "Code font",
+      hint: "The name of a font installed on this computer, such as Fira Code",
+      keywords: "font family code typeface monospace ligatures jetbrains mono fira cascadia menlo",
+      control: <FontSetting value={code.fontFamily} />,
+    },
+    {
+      id: "code-tab-size",
+      section: "Editor",
+      label: "Tab size",
+      keywords: "tab size indent indentation spaces width",
+      hint: "The project's: what its formatter or .editorconfig says",
+      control: <Select value={String(code.tabSize)} onValueChange={(v) => setEditorPrefs({ tabSize: Number(v) })} options={TAB_SIZES.map((n) => ({ value: String(n), label: n ? `${n} spaces` : "The project's" }))} width="210px" size="xs" label="Tab size" />,
+    },
+    {
+      id: "code-wrap",
+      section: "Editor",
+      label: "Wrap long lines",
+      keywords: "word wrap soft wrap long lines",
+      switch: { checked: code.wrap, onChange: (wrap) => setEditorPrefs({ wrap }) },
+    },
+    {
+      id: "code-sticky",
+      section: "Editor",
+      label: "Sticky scroll",
+      hint: "Keeps the first line of the function or component you are in on top while you scroll",
+      keywords: "sticky scroll header pinned context",
+      switch: { checked: code.stickyScroll, onChange: (stickyScroll) => setEditorPrefs({ stickyScroll }) },
+    },
+    {
+      id: "preview-tabs",
+      section: "Editor",
+      label: "Preview tabs",
+      hint: "A click in the tree or a search opens the file in one tab the next click reuses. Double-click or edit to keep it",
+      keywords: "preview tab single click double click open files italic",
+      switch: { checked: code.previewTabs, onChange: (previewTabs) => setEditorPrefs({ previewTabs }) },
+    },
+    {
+      id: "follow-file",
+      section: "Editor",
+      label: "Follow the open file",
+      hint: "The tree and the details show the file in the editor, however you opened it",
+      keywords: "follow reveal select opened file autoscroll from source tree explorer details",
+      switch: { checked: code.followFile, onChange: (followFile) => setEditorPrefs({ followFile }) },
     },
     {
       id: "editor-default",

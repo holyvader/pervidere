@@ -1,3 +1,4 @@
+import { newTerminal } from "../../lib/terminal.ts";
 import { useMemo } from "react";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { useClaudeTabStates, useOpenProjects } from "../../lib/openProjects.ts";
@@ -30,6 +31,10 @@ export const rowActions = (g: PanelGroup | undefined, r: PanelRow): RowMenuActio
   prune: () => void doPrune(g ? viaOf(g) : r.dir),
   forget: () => void forget([r.dir]),
   refresh: refreshNow,
+  terminal: () =>
+    void openRow(r).then(() => {
+      if (useExplorer.getState().snapshot?.rootDir === r.dir) void newTerminal();
+    }),
 });
 
 /** The app's state the rows need, as one context (recomputed when any of it changes). */

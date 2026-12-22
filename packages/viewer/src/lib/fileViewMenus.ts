@@ -49,12 +49,13 @@ export function fileNoticeMenuEntries(view: "tree" | "calls", file: string, stay
  * A right panel's menu (its title in the strip, the dock's edge): hide it, show or hide the other
  * one, put the dock back to its width. Pure, for the unit test.
  */
-export function panelMenuEntries(o: { id: PanelId; panels: Record<PanelId, boolean>; onPanel: (p: PanelId) => void; onResetWidth: () => void }): MenuEntry[] {
+export function panelMenuEntries(o: { id: PanelId; panels: Record<PanelId, boolean>; onPanel: (p: PanelId) => void; onResetWidth: () => void; max?: boolean; onMax?: (on: boolean) => void }): MenuEntry[] {
   const other: PanelId = o.id === "diagram" ? "preview" : "diagram";
   return [
     { type: "item", value: `hide:${o.id}`, label: `Hide ${viewOf(o.id).label}`, icon: viewOf(o.id).icon, hint: keyOf(o.id), onSelect: () => o.onPanel(o.id) },
     { type: "item", value: `panel:${other}`, label: `${o.panels[other] ? "Hide" : "Show"} ${viewOf(other).label}`, icon: viewOf(other).icon, hint: keyOf(other), onSelect: () => o.onPanel(other) },
     { type: "separator" },
+    ...(o.onMax ? [{ type: "item" as const, value: "maximize", label: o.max ? "Restore the Editor Beside" : "Maximize", onSelect: () => o.onMax!(!o.max) }] : []),
     { type: "item", value: "reset-width", label: "Reset the Panel Width", onSelect: o.onResetWidth },
   ];
 }

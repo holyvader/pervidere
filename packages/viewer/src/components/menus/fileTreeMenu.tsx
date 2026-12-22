@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCode, IconCopy, IconCut, IconDuplicate, IconEdit, IconNewFile, IconNewFolder, IconPaste, IconSearch, IconTrash } from "@rae/design-system/icons";
+import { IconAgent, IconCode, IconCopy, IconCut, IconDuplicate, IconEdit, IconNewFile, IconNewFolder, IconPaste, IconSearch, IconTerminal, IconTrash } from "@rae/design-system/icons";
 import type { TreeNode } from "../../graph/tree.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { openPlainFile, useCodeEditor } from "../../lib/codeEditor.ts";
@@ -18,9 +18,10 @@ import {
   pasteInto,
   useFileClipboard,
 } from "../../lib/fileOps.ts";
+import { currentRoot, newTerminal } from "../../lib/terminal.ts";
 import { pathTaken } from "../../lib/projectFiles.ts";
 import { useExplorer } from "../../store.ts";
-import { I, later } from "./elementMenu.tsx";
+import { apartFromCopy, I, later } from "./elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "./fileMenu.tsx";
 import { historyEntries } from "./historyMenu.tsx";
 
@@ -74,8 +75,15 @@ export function fileActionEntries(t: FileTarget): MenuEntry[] {
       { type: "item", value: "rename", label: "Rename…", icon: <IconEdit size={I} />, hint: FILE_KEYS.rename, onSelect: later(() => askRename(t)) },
     );
   }
+  if (t.folder && canChangeFiles()) out.push({ type: "item", value: "open-terminal", label: "Open in Terminal", icon: <IconTerminal size={I} />, onSelect: later(() => void newTerminal(terminalFolder(t.path))) });
   if (t.folder) out.push({ type: "item", value: "find-in-folder", label: t.path ? "Find in folder…" : "Find in files…", icon: <IconSearch size={I} />, onSelect: () => findInFolder(t.path) });
   return out;
+}
+
+/** The folder on disk (undefined: the project's own). */
+function terminalFolder(path: string): string | undefined {
+  const root = currentRoot();
+  return path && root ? `${root.replace(/\/$/, "")}/${path}` : undefined;
 }
 
 /** Find in files, only under the folder. */
@@ -114,7 +122,7 @@ export function askClaudePath(t: FileTarget): MenuEntry {
 export function plainRowMenu(t: FileTarget, extra?: MenuEntry[]): MenuEntry[] {
   const open: MenuEntry[] = [...(t.folder ? [] : [{ type: "item" as const, value: "open", label: "Open", icon: <IconCode size={I} />, onSelect: later(() => openPlainFile(t.path)) }]), ...historyEntries(t.path, { folder: t.folder })];
   const copyReveal: MenuEntry[] = [pathCopySubmenu(t.path || "."), ...revealEntries(t.path || ".")];
-  return joined(open, fileActionEntries(t), extra, copyReveal, [askClaudePath(t)], deletePathEntry(t));
+  return apartFromCopy(joined(open, fileActionEntries(t), extra, copyReveal, [askClaudePath(t)], deletePathEntry(t)));
 }
 
 function joined(...gs: (MenuEntry[] | undefined)[]): MenuEntry[] {

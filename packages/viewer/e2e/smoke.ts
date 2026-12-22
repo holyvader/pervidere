@@ -255,7 +255,7 @@ await page.keyboard.press("Escape");
 if ((await settings.getByText("1 hidden", { exact: true }).count()) !== 1) fail("settings should report 1 hidden library");
 // searching lists matches from every section
 await settings.getByRole("textbox", { name: "Search settings" }).fill("editor");
-if ((await settings.getByText("Format on save").count()) !== 1) fail("search should find the editor setting");
+if ((await settings.getByText("Format on save", { exact: true }).count()) !== 1) fail("search should find the editor setting");
 await settings.getByRole("textbox", { name: "Search settings" }).fill("");
 // themes: a tile applies a theme; a language picks its own editor colours (its preview shows them)
 const rootVar = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toLowerCase(), name);
@@ -406,13 +406,13 @@ await page.keyboard.press("ControlOrMeta+z");
 await page.waitForFunction(() => !document.querySelector(".rae-codev__tab-close[data-dirty]"), null, { timeout: 5000 }).catch(() => fail("undo should make the tab clean again"));
 await page.keyboard.press("ControlOrMeta+BracketLeft");
 await page.waitForFunction(() => document.querySelector(".rae-codev .rae-rtree__tab[aria-selected=true] .rae-codev__tab-name")?.textContent === "App.tsx", null, { timeout: 5000 }).catch(() => fail("⌘[ should go back to App.tsx"));
-// ⌥F12: peek the declaration under the line; ⌘⇧F: find in files, starting from the caret's name
+// ⌥F12: peek the declaration under the line; ⇧⌘F: find in files, starting from the caret's name
 await clickWord(2, "Button");
 await page.keyboard.press("Alt+F12");
 await page.locator(".cm-editor .rae-codev__peek").waitFor({ timeout: 15000 }).catch(() => fail("⌥F12 should peek the declaration"));
 await page.keyboard.press("Escape");
 await page.keyboard.press("ControlOrMeta+Shift+f");
-await page.locator(".rae-codev__results .rae-codev__hit").first().waitFor({ timeout: 15000 }).catch(() => fail("⌘⇧F should find the caret's name in files"));
+await page.locator(".rae-codev__results .rae-codev__hit").first().waitFor({ timeout: 15000 }).catch(() => fail("⇧⌘F should find the caret's name in files"));
 await page.keyboard.press("Escape");
 // ⌘P: a file by name; ⌃G: a line
 await page.locator(".rae-codev .cm-content").focus();

@@ -9,7 +9,7 @@ import { fileTargetOf } from "../lib/fileOps.ts";
 import { deletePathEntry, fileActionEntries, plainRowMenu } from "./menus/fileTreeMenu.tsx";
 import { useExplorer, diagramOpen } from "../store.ts";
 import { diagramOwn, folderOwn, relationsGroup } from "./nodeMenu.tsx";
-import { elementMenu } from "./menus/elementMenu.tsx";
+import { apartFromCopy, elementMenu } from "./menus/elementMenu.tsx";
 import { pinEntry } from "./views/viewMenu.tsx";
 
 const I = 14;
@@ -34,7 +34,7 @@ export function treeMenuEntries(n: TreeNode, changesView: boolean): MenuEntry[] 
   const files = target ? [...(target.folder ? historyEntries(target.path, { folder: true }) : []), ...fileActionEntries(target)] : [];
   // a scanned file has Delete file… (it lists what uses it); a folder: Delete folder…
   const destructive = target?.folder ? deletePathEntry(target) : [];
-  return elementMenuFor(id, routes, { files, destructive });
+  return apartFromCopy(elementMenuFor(id, routes, { files, destructive }));
 }
 
 /** The routes entry where it belongs: a route row or the Routes group, a route's file, a folder holding routes; only on the diagram. */

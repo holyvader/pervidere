@@ -120,7 +120,7 @@ describe("quick open (⌘P) rows and list", () => {
   test("the list's empty space: the other pickers, then Close", () => {
     let closed = 0;
     const es = paletteAreaEntries(() => {}, () => void closed++);
-    expect(labels(es)).toEqual(["Go to file…", "Go to symbol in the project…", "Go to symbol in this file…", "Go to line…", "Show all commands…", "|", "Close"]);
+    expect(labels(es)).toEqual(["Go to file…", "Recent files…", "Go to symbol in the project…", "Go to symbol in this file…", "Go to line…", "Show all commands…", "|", "Close"]);
     item(es, "close")!.onSelect();
     expect(closed).toBe(1);
   });

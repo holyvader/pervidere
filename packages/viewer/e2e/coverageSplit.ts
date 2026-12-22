@@ -439,7 +439,8 @@ check(patchText === "8 changed lines · 2 never ran · 3 partly · 2 ran", `AC 2
   check(tcov > 0, `the window's Call tree: patch marks on the changed rows (${tcov})`);
 
   // ── F17 AC 6: Run tests for my changes (the window's header) ────────────────────────────────────
-  await dlg.locator("[data-act=allch-run-changed]").click();
+  await dlg.locator("[data-act=allch-run]").click();
+  await page.getByRole("menuitem", { name: "Run tests for my changes" }).click();
   await waitRunEnd();
   const run = await ev<{ files: string[]; counts: { passed: number; skipped: number; total: number }; label: string }>("T.store.getState().run");
   const names = run.files.map((f) => f.split("/").pop()).sort();

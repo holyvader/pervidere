@@ -25,13 +25,13 @@ export function paletteRowEntries(t: PaletteRowTarget): MenuEntry[] {
   return [{ type: "item", value: "go", label: t.label, onSelect: t.run }];
 }
 
-export type PaletteMode = "files" | "project" | "symbols" | "line" | "commands";
+export type PaletteMode = "files" | "project" | "symbols" | "line" | "commands" | "recent";
 
 /** The palette's own menu, on its list's empty space and its "No … matches" line: the other pickers, then Close. */
 export function paletteAreaEntries(open: (mode: PaletteMode) => void, close: () => void): MenuEntry[] {
   const go = (value: PaletteMode, label: string, hint?: string): MenuEntry => ({ type: "item", value, label, hint, onSelect: later(() => open(value)) });
   return groups(
-    [go("files", "Go to file…"), go("project", "Go to symbol in the project…"), go("symbols", "Go to symbol in this file…", keyHint("symbolInFile")), go("line", "Go to line…", keyHint("line")), go("commands", "Show all commands…")],
+    [go("files", "Go to file…"), go("recent", "Recent files…", keyHint("recentFiles")), go("project", "Go to symbol in the project…"), go("symbols", "Go to symbol in this file…", keyHint("symbolInFile")), go("line", "Go to line…", keyHint("line")), go("commands", "Show all commands…")],
     [{ type: "item", value: "close", label: "Close", hint: "Esc", onSelect: close }],
   );
 }

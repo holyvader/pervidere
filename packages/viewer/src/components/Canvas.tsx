@@ -38,8 +38,9 @@ import { atStart, glideOf, useGlide } from "./canvas/useGlide.ts";
 import { useNodeDrag } from "./canvas/useNodeDrag.ts";
 import { useNodeTooltip } from "./canvas/useNodeTooltip.ts";
 import { ConditionEdge, type ConditionFlowEdge } from "./ConditionEdge.tsx";
+import { edgeHoverProps } from "./canvas/edgeHover.ts";
 import { NodeCodeDialog } from "./NodeCodeDialog.tsx";
-import { collapseLevelOf, LabelsContext, type Lod, LodContext, lodOf, nextLabels, nextLod } from "./lod.ts";
+import { collapseLevelOf, type Lod, LodContext, lodOf, nextLod } from "./lod.ts";
 import { edgeMenuEntries, nodeMenuEntries, paneMenuEntries } from "./nodeMenu.tsx";
 import { ElementMenuTitle } from "./menus/ElementMenuTitle.tsx";
 import { ExplorationPicker } from "./picker/ExplorationPicker.tsx";
@@ -105,6 +106,12 @@ function whenReady(attempt: () => boolean | Promise<boolean>, tries = 10) {
   });
 }
 
+/**
+ * The canvas has a size now. Its panel closed (or just opening) it has none, whatever React Flow last
+ * measured, and a move glided there puts the view at NaN; opening the panel fits the view.
+ */
+const onScreen = (el: HTMLElement | null) => !!el?.clientWidth && !!el.clientHeight;
+
 export function Canvas() {
   const snapshot = useExplorer((s) => s.snapshot);
   // the code dialog: the element its history is at, as code or as its diff (components/codeNav.tsx)
@@ -128,10 +135,20 @@ export function Canvas() {
     setSeenOpen(open);
     if (open) setFitOnShow((n) => n + 1);
   }
-  useEffect(() => {
-    if (fitOnShow) void flow.fitView({ padding: FIT_PADDING, maxZoom: FIT.maxZoom });
-  }, [fitOnShow, flow]);
   const flowStore = useStoreApi();
+  useEffect(() => {
+    if (!fitOnShow) return;
+    // (just unhidden, the canvas has no size yet: fitting to nothing would place the view at NaN)
+    const fit = () => {
+      if (!onScreen(flowStore.getState().domNode)) return false;
+      // (nor is there a place for an empty diagram)
+      if (flow.getNodes().length) void flow.fitView({ padding: FIT_PADDING, maxZoom: FIT.maxZoom });
+      return true;
+    };
+    if (fit()) return;
+    const off = flowStore.subscribe(() => fit() && off());
+    return off;
+  }, [fitOnShow, flow, flowStore]);
   /** Fits the view to a placing (its top-level elements' bounds), gliding as long as the nodes do. */
   const fitPlacement = useCallback(
     (placing: readonly PlacedElement[]) => {
@@ -141,6 +158,7 @@ export function Canvas() {
       const y = Math.min(...top.map((p) => p.y));
       const bounds = { x, y, width: Math.max(...top.map((p) => p.x + p.width)) - x, height: Math.max(...top.map((p) => p.y + p.height)) - y };
       const { width, height, minZoom } = flowStore.getState();
+      if (!onScreen(flowStore.getState().domNode)) return false;
       void flow.setViewport(getViewportForBounds(bounds, width, height, minZoom, FIT.maxZoom, FIT_PADDING), { duration: motionMs("relayout") });
       return true;
     },
@@ -160,6 +178,7 @@ export function Canvas() {
       const y = Math.min(...rects.map((r) => r.y));
       const bounds = { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y };
       const { width, height, minZoom, transform } = flowStore.getState();
+      if (!onScreen(flowStore.getState().domNode)) return false;
       const [tx, ty, zoom] = transform;
       const pad = REVEAL_MARGIN / zoom;
       const view = { x: -tx / zoom + pad, y: -ty / zoom + pad, width: width / zoom - 2 * pad, height: height / zoom - 2 * pad };
@@ -180,8 +199,6 @@ export function Canvas() {
   // the level of detail: a bucket of the zoom (with some hysteresis), so this re-renders only when it changes
   const lodRef = useRef<Lod | null>(null);
   const lod = useStore((s) => (lodRef.current = lodRef.current ? nextLod(s.transform[2], lodRef.current) : lodOf(s.transform[2])));
-  const labelsRef = useRef<boolean | null>(null);
-  const zoomLabels = useStore((s) => (labelsRef.current = nextLabels(s.transform[2], labelsRef.current)));
   // React Flow's edge label layer, found once: labels portal into it (canvas/edgeLabels.tsx)
   const shellRef = useRef<HTMLDivElement>(null);
   const [labelLayer, setLabelLayer] = useState<HTMLElement | null>(null);
@@ -324,10 +341,12 @@ export function Canvas() {
     const r = absoluteRect(placed, focusId);
     if (!r) return;
     consumeFocus();
-    requestAnimationFrame(
-      () => void flow.setCenter(r.x + r.width / 2, r.y + r.height / 2, { zoom: Math.max(flow.getZoom(), 0.9), duration: motionMs("relayout") }),
-    );
-  }, [focusId, placed, flow, consumeFocus]);
+    whenReady(() => {
+      if (!onScreen(flowStore.getState().domNode)) return false;
+      void flow.setCenter(r.x + r.width / 2, r.y + r.height / 2, { zoom: Math.max(flow.getZoom(), 0.9), duration: motionMs("relayout") });
+      return true;
+    });
+  }, [focusId, placed, flow, flowStore, consumeFocus]);
 
   // the open folder's package.json scripts (the status bar's Scripts, ⌘K's `>`)
   const rootDir = snapshot?.rootDir;
@@ -385,7 +404,6 @@ export function Canvas() {
         }}
       >
         <LodContext.Provider value={lod}>
-          <LabelsContext.Provider value={zoomLabels}>
           <EdgeLabelLayer.Provider value={labelLayer}>
           <ReactFlow<ElementFlowNode, Edge>
             // React Flow marks its root .light / .dark: it must match ours, or Chakra's tokens inside flip
@@ -408,6 +426,8 @@ export function Canvas() {
             panActivationKeyCode={null}
             multiSelectionKeyCode={null}
             edgesFocusable={false}
+            zIndexMode="manual"
+            {...edgeHoverProps}
             onNodeClick={(e, n) => {
               // Cards select anywhere; frames (files holding elements, folders) only from their header —
               // where they're dragged. Their room acts as empty canvas (FrameNode: click clears, drag pans).
@@ -457,7 +477,6 @@ export function Canvas() {
             )}
           </ReactFlow>
           </EdgeLabelLayer.Provider>
-          </LabelsContext.Provider>
         </LodContext.Provider>
         {/* a removed element takes its tooltip with it (the pointer never "left" it) */}
         {!drag.dragging && !menu && !codeNode && (

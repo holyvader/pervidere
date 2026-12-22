@@ -149,9 +149,9 @@ try {
 
   // ── GT3: Merge requests ──
   const tabs = page.getByRole("radiogroup", { name: "Git view" });
-  await tabs.getByRole("radio", { name: /^Merge requests/ }).click();
+  await tabs.getByRole("radio", { name: /^Pull requests/ }).click();
   await mrRow(12).waitFor({ timeout: 10000 });
-  check((await tabs.getByRole("radio", { name: /^Merge requests/ }).innerText()).includes("3"), "GT3 the tab counts the open requests (3)");
+  check((await tabs.getByRole("radio", { name: /^Pull requests/ }).innerText()).includes("3"), "GT3 the tab counts the open requests (3)");
   const filters = page.getByRole("radiogroup", { name: "Which requests" });
   const fl = (await filters.innerText()).replace(/\s+/g, " ");
   check(/Mine 1/.test(fl) && /Review requested 1/.test(fl) && /All 3/.test(fl), `GT3 filters with counts (${fl})`);

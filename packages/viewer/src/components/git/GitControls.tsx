@@ -368,21 +368,6 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
           </span>
           <span className="rae-git-branch__note">what's on disk{repo.dirty ? ", uncommitted changes included" : ""}</span>
         </chakra.button>
-        {shown?.kind === "worktree" && (
-          <chakra.button
-            type="button"
-            className="rae-git-branch rae-git-branch--row"
-            title="Put the project folder back to its last commit (a backup is saved first)"
-            data-menu=""
-            onContextMenu={(e) => openMenu(e, [{ type: "item", value: "revert", label: "Revert all changes…", onSelect: askRevert }], "Revert all changes")}
-            onClick={askRevert}
-          >
-            <span className="rae-git-branch__name" style={{ fontFamily: "inherit", fontWeight: 500, color: "var(--chakra-colors-diff-removed-fg)" }}>
-              Revert all changes…
-            </span>
-            <span className="rae-git-branch__note">back to the last commit</span>
-          </chakra.button>
-        )}
       </Box>
       <Flex align="center" gap="2" mx="3" my="1.5" h="30px" px="2.5" rounded="l2" borderWidth="1px" borderColor="border.emphasized" bg="bg.subtle" color="fg.subtle">
         <IconSearch size={13} />
@@ -432,6 +417,24 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
           </Box>
         ))}
       </Box>
+      {/* last, behind a line: it throws work away (a backup is kept), and is not a branch */}
+      {shown?.kind === "worktree" && repo.dirty && (
+        <Box p="2" borderTopWidth="1px" borderColor="border" data-revert-all="">
+          <chakra.button
+            type="button"
+            className="rae-git-branch rae-git-branch--row"
+            title="Put the project folder back to its last commit (a backup is saved first)"
+            data-menu=""
+            onContextMenu={(e) => openMenu(e, [{ type: "item", value: "revert", label: "Revert all changes…", onSelect: askRevert }], "Revert all changes")}
+            onClick={askRevert}
+          >
+            <span className="rae-git-branch__name" style={{ fontFamily: "inherit", fontWeight: 500, color: "var(--chakra-colors-diff-removed-fg)" }}>
+              Revert all changes…
+            </span>
+            <span className="rae-git-branch__note">back to the last commit</span>
+          </chakra.button>
+        </Box>
+      )}
     </Popover>
     <RevertDialog
       key={revertKey}

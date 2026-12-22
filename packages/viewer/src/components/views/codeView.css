@@ -1,6 +1,8 @@
 /* The Code view (CodeView.tsx): tabs (the render tree's tab bar), the path, the code, usages under it. */
-.rae-codev { --rae-codev-text: calc(12.5px * var(--rae-text-scale, 1)); }
+.rae-codev { --rae-codev-text: calc(var(--rae-code-size, 12.5px) * var(--rae-text-scale, 1)); }
 .rae-codev__tab-name { font-weight: 500; }
+/* the preview tab (VS Code's): the next click in a list takes its place */
+.rae-rtree__tab[data-preview] .rae-codev__tab-name { font-style: italic; }
 .rae-codev__tab-pin { margin-right: 4px; opacity: 0.7; flex-shrink: 0; vertical-align: -1px; }
 .rae-codev__tab-dir { color: var(--fg-subtle); font-weight: 400; }
 .rae-codev__tab-change { font: 600 calc(10.5px * var(--rae-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-diff-changed-fg); }
@@ -85,7 +87,7 @@
 .rae-codev__hover > * + .rae-codev__hover-import { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--chakra-colors-border-muted); }
 .rae-codev__hover-prop-docs { color: var(--fg-muted); font-size: .92em; }
 
-/* the quick pickers (⌘P, ⌃G, ⌘⇧O) over the code's top */
+/* the quick pickers (⌘P, ⌃G, ⇧⌘O) over the code's top */
 .rae-codev__palette { position: absolute; z-index: 20; top: 8px; left: 50%; transform: translateX(-50%); width: min(560px, 90%); display: flex; flex-direction: column; border-radius: 8px; border: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); box-shadow: var(--chakra-shadows-popover, 0 8px 30px rgba(0,0,0,.3)); overflow: hidden; text-align: left; }
 .rae-codev__palette-input { all: unset; box-sizing: border-box; padding: 9px 12px; font: calc(13px * var(--rae-text-scale, 1))/1.4 var(--chakra-fonts-body); color: var(--fg); border-bottom: 1px solid var(--chakra-colors-border); }
 .rae-codev__palette-list { max-height: 360px; overflow: auto; padding: 4px 0; }
@@ -142,7 +144,7 @@
 .rae-codev__palette-detail b { color: var(--fg); font-weight: 700; }
 .rae-codev__palette-hint { margin-left: auto; flex-shrink: 0; padding: 0 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); font: 500 calc(11px * var(--rae-text-scale, 1))/18px var(--chakra-fonts-mono); }
 /* sticky scroll (CodeEditor's StickyScroll): the enclosing declaration's first line, pinned */
-.rae-codev__sticky { all: unset; box-sizing: border-box; position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; gap: 0; height: 22px; align-items: center; cursor: pointer; background: var(--chakra-colors-syntax-bg); border-bottom: 1px solid var(--chakra-colors-border-muted); box-shadow: 0 3px 6px -4px rgba(0, 0, 0, 0.5); font: calc(13px * var(--rae-text-scale, 1))/22px var(--chakra-fonts-mono); color: var(--fg); white-space: pre; overflow: hidden; }
+.rae-codev__sticky { all: unset; box-sizing: border-box; position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; gap: 0; height: 22px; align-items: center; cursor: pointer; background: var(--chakra-colors-syntax-bg); border-bottom: 1px solid var(--chakra-colors-border-muted); box-shadow: 0 3px 6px -4px rgba(0, 0, 0, 0.5); font: var(--rae-codev-text)/22px var(--rae-code-font, var(--chakra-fonts-mono)); color: var(--fg); white-space: pre; overflow: hidden; }
 .rae-codev__sticky:hover { background: var(--chakra-colors-bg-subtle); }
 .rae-codev__sticky-no { flex-shrink: 0; width: 42px; padding-right: 14px; text-align: right; color: var(--fg-subtle); box-sizing: border-box; }
 .rae-codev__sticky-text { overflow: hidden; text-overflow: ellipsis; }
@@ -178,5 +180,5 @@
 .rae-codev__hover-value .rae-live__row { white-space: pre; }
 
 /* the Code dialog's Code tab: the read-only editor (DialogCodeEditor.tsx) */
-.rae-codedlg__code { --rae-codev-text: calc(12.5px * var(--rae-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; }
+.rae-codedlg__code { --rae-codev-text: calc(var(--rae-code-size, 12.5px) * var(--rae-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; }
 .rae-codedlg__code[hidden] { display: none; }

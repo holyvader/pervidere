@@ -201,11 +201,22 @@ const IMPORT_KINDS = new Set<number>([SyntaxKind.ImportSpecifier, SyntaxKind.Imp
 const PREFERENCES = { includeCompletionsForModuleExports: true, includeCompletionsWithInsertText: true };
 
 async function prepare(root: string, file: string, line: number, col: number, rev: string | undefined, autoImports = false) {
+  // typing goes on while the checker takes a text in: asked again until it holds the text the
+  // position is read in (else `abc.` is answered on the text before the dot, with every name in scope)
+  for (let i = 0; ; i++) {
+    const ready = await prepareOnce(root, file, line, col, rev, autoImports);
+    if (ready.s.applied === ready.s.version || i >= 4) return ready;
+  }
+}
+
+async function prepareOnce(root: string, file: string, line: number, col: number, rev: string | undefined, autoImports: boolean) {
   const s = sessionFor(root);
   const path = isAbsolute(file) ? file : join(root, file);
   // completions: the auto-import data for this file, prepared in an update of its own after the
   // text is in (prepared in the same update as a text change, it answers for the text before it)
   const prep = autoImports ? { prepareAutoImports: path } : {};
+  // the version the layer below holds: a change made while the checker reads it isn't in it
+  const version = s.version;
   const layer = () => {
     const files: Record<string, string> = { ...s.configs };
     for (const p of s.layered) {
@@ -230,11 +241,11 @@ async function prepare(root: string, file: string, line: number, col: number, re
       ? await s.snapshot.update({ openFiles: [path], fileNotifications: { invalidateAll: true }, userPreferences: PREFERENCES, ...layer() })
       : await s.api.createSnapshot({ openFiles: [path], userPreferences: PREFERENCES, ...layer() });
     s.rev = rev;
-    s.applied = s.version;
+    s.applied = version;
   } else if (s.applied !== s.version) {
     // a buffer changed: the checker reads the layer again
     s.snapshot = await s.snapshot.update({ openFiles: [path], fileNotifications: { changed: [...s.layered] }, ...layer() });
-    s.applied = s.version;
+    s.applied = version;
   } else if (!(await s.snapshot.getDefaultProjectForFile(path))) {
     s.snapshot = await s.snapshot.update({ openFiles: [path] });
   }

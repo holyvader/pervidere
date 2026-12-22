@@ -1,6 +1,6 @@
 import type { AgentConversationRecord, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@rae/schema";
 import { create } from "zustand";
-import { useExplorer } from "../store.ts";
+import { detailsShown, useExplorer } from "../store.ts";
 import { fetchSnapshot, readNdjson } from "./api.ts";
 import { applyDiff, isComparison } from "./diff.ts";
 import { readSetting, writeSetting } from "./settings.ts";
@@ -450,10 +450,10 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
  * screen, how to put it away, and how to bring its container out when it opens.
  */
 export const agentHooks = {
-  shown: () => useAgent.getState().open && useExplorer.getState().detailsOpen,
+  shown: () => useAgent.getState().open && detailsShown(useExplorer.getState()),
   hide: () => useAgent.getState().setOpen(false),
   unfold: () => {
-    if (!useExplorer.getState().detailsOpen) useExplorer.getState().setDetailsOpen(true);
+    if (!detailsShown(useExplorer.getState())) useExplorer.getState().setDetailsOpen(true);
   },
 };
 

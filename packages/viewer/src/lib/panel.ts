@@ -6,16 +6,22 @@ import { useExplorer } from "../store.ts";
 
 /**
  * The bottom panel (VS Code's; components/panel/BottomPanel.tsx): one dock under the view, in every
- * view, with Problems · Usages · Search · Scripts. ⌘J shows and hides it. Its result tabs show the
+ * view, with Problems · Usages · Search · Scripts · Debug · Terminal (lib/terminal.ts). ⌘J shows and hides it. Its result tabs show the
  * Code editor's `results` (one at a time, as before), each tab remembering the last of its kind so
  * going back to it shows that again; Scripts is the scripts console (lib/scripts.ts `open`). Both
- * stores open it on their own: a Find usages, ⌘⇧F, the status bar's Scripts.
+ * stores open it on their own: a Find usages, ⇧⌘F, the status bar's Scripts.
  */
-export type PanelTab = "problems" | "usages" | "search" | "scripts" | "debug" | `view:${string}`;
-export type ResultsTab = Exclude<PanelTab, "scripts" | "debug" | `view:${string}`>;
+export type PanelTab = "problems" | "usages" | "search" | "scripts" | "debug" | "terminal" | `view:${string}`;
+export type ResultsTab = Exclude<PanelTab, "scripts" | "debug" | "terminal" | `view:${string}`>;
 
 /** A tab showing a view moved into the panel (R5, lib/viewContainers.ts). */
 export const isViewTab = (t: PanelTab): t is `view:${string}` => t.startsWith("view:");
+
+/** Where Find in files shows (⇧⌘F): the side panel, or the bottom one, as last picked with its button. */
+const SEARCH_KEY = "rae.searchPlace";
+export type SearchPlace = "side" | "bottom";
+export const searchPlace = (): SearchPlace => (readSetting<string>(SEARCH_KEY, "side") === "bottom" ? "bottom" : "side");
+export const setSearchPlace = (p: SearchPlace) => writeSetting(SEARCH_KEY, p === "side" ? undefined : p);
 
 export const PANEL_HEIGHT = 260;
 const HEIGHT_KEY = "rae.panelHeight";
@@ -44,7 +50,7 @@ export function showPanel(tab: PanelTab = usePanel.getState().tab) {
     return;
   }
   if (useScripts.getState().open) useScripts.getState().close();
-  if (tab === "debug" || isViewTab(tab)) return;
+  if (tab === "debug" || tab === "terminal" || isViewTab(tab)) return;
   const last = usePanel.getState().last[tab];
   const now = useCodeEditor.getState().results;
   if (last && now !== last) useCodeEditor.setState({ results: last });
@@ -77,7 +83,7 @@ useCodeEditor.subscribe((s, prev) => {
     if (useScripts.getState().open) useScripts.getState().close();
   } else {
     const p = usePanel.getState();
-    if (p.tab !== "scripts" && p.tab !== "debug" && !isViewTab(p.tab) && !(prev.results?.kind === "search" && p.tab !== "search")) usePanel.setState({ open: false });
+    if (p.tab !== "scripts" && p.tab !== "debug" && p.tab !== "terminal" && p.tab !== "problems" && !isViewTab(p.tab) && !(prev.results?.kind === "search" && p.tab !== "search")) usePanel.setState({ open: false });
   }
 });
 

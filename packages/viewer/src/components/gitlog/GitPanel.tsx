@@ -4,7 +4,7 @@ import type { ProviderSetting } from "@rae/schema";
 import { IconClose, IconDownload, IconGitGraph, IconRescan } from "@rae/design-system/icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { checkoutMoved, remoteLabel } from "../../lib/branches.ts";
-import { cancelRefresh, clearFilters, fetchRepo, markUserInput, openGitLog, refresh, requestRefresh, setProvider, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
+import { cancelRefresh, clearFilters, fetchRepo, markUserInput, openGitLog, panelProvider, refresh, requestRefresh, setProvider, showHistoryOf, useGitLog } from "../../lib/gitLog.ts";
 import { filterChips, shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { type GitTab, leaveGitSpace, setGitTab, useGitTab } from "../../lib/gitSpace.ts";
@@ -215,6 +215,8 @@ const TABS: { value: GitTab; label: string }[] = [
   { value: "log", label: "Log" },
   { value: "requests", label: "Merge requests" },
 ];
+/** The host's word for them: GitHub's pull requests, GitLab's merge requests. */
+const tabLabel = (t: (typeof TABS)[number], provider: "github" | "gitlab" | undefined) => (t.value === "requests" && provider === "github" ? "Pull requests" : t.label);
 
 function Header({ away, tab }: { away: boolean; tab: GitTab }) {
   const refs = useGitLog((s) => s.refs);
@@ -223,6 +225,7 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
   const status = useGitLog((s) => s.status);
   const dir = useGitLog((s) => s.dir);
   const repo = refs?.repo;
+  const provider = panelProvider(refs, tools);
   const label = repo?.remote ? remoteLabel(repo.remote.url) : (repo?.root ?? dir ?? "").split("/").filter(Boolean).pop();
   const chip = hostChip(refs, tools, requests);
   const fetching = status?.text === "Fetching…";
@@ -239,11 +242,11 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
           label="Git view"
           value={tab}
           onValueChange={(v) => setGitTab(v as GitTab)}
-          options={TABS.map((t) => ({ value: t.value, label: t.value === "requests" && mrCount ? `${t.label} ${mrCount}` : t.label }))}
+          options={TABS.map((t) => ({ value: t.value, label: t.value === "requests" && mrCount ? `${tabLabel(t, provider)} ${mrCount}` : tabLabel(t, provider) }))}
           onSegmentContextMenu={(v, e) => {
             e.stopPropagation();
             const t = TABS.find((x) => x.value === v)!;
-            openMenu(e, workspaceTabMenu({ label: t.label, shown: v === tab, show: () => setGitTab(t.value), leave: leaveGitSpace }));
+            openMenu(e, workspaceTabMenu({ label: tabLabel(t, provider), shown: v === tab, show: () => setGitTab(t.value), leave: leaveGitSpace }));
           }}
         />
       </span>

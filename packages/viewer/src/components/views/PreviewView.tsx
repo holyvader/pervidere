@@ -36,10 +36,10 @@ const PREVIEW_KEYS = [
   { keys: ["⌥click"], does: "Select the component under the pointer" },
   { keys: ["Right-click"], does: "The component's menu" },
   { keys: ["⇧right-click"], does: "The page's own menu" },
-  { keys: [isMac ? "⌘⇧C" : "Ctrl+Shift+C"], does: "Inspect: pick one component with a click, then back to the app" },
+  { keys: [isMac ? "⇧⌘C" : "Ctrl+Shift+C"], does: "Inspect: pick one component with a click, then back to the app" },
 ];
 /** DevTools' element picker key. */
-const INSPECT_KEY = isMac ? "⌘⇧C" : "Ctrl+Shift+C";
+const INSPECT_KEY = isMac ? "⇧⌘C" : "Ctrl+Shift+C";
 import { ReadOnlyBadge } from "./ReadOnlyBadge.tsx";
 import { DEV_SCRIPTS, runnableSha, useBranchRun } from "../../lib/branchRun.ts";
 import { allChangesSinceBase, runBase, setPreviewPath, setPreviewSide, stopBase, useBaseCompare } from "../../lib/baseCompare.ts";
@@ -391,7 +391,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   useEffect(() => {
     afterPick.current = () => setInspect(false);
   });
-  // ⌘⇧C: Inspect on / off, as DevTools' picker (while this view is shown and connected)
+  // ⇧⌘C: Inspect on / off, as DevTools' picker (while this view is shown and connected)
   useEffect(() => {
     if (!active || !proxyUrl || isEmbed) return;
     const onKey = (e: KeyboardEvent) => {
@@ -780,7 +780,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       )}
       {active && !embed && (
         <StatusSlot side="right">
-          <StatusKeys title="Live preview keys" shortcuts={PREVIEW_KEYS} note="Every other click is the app's own: links work." />
+          <StatusKeys area="preview" title="Live preview keys" shortcuts={PREVIEW_KEYS} note="Every other click is the app's own: links work." />
         </StatusSlot>
       )}
       {/* no strip of its own above (L2: its tab repeated the address): the panel's close and menu are on this row */}

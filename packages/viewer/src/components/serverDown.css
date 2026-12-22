@@ -1,0 +1,10 @@
+/* The app's server can't be reached (ServerDown.tsx): a strip over the window, or the main area. */
+.rae-serverdown { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-orange-subtle); color: var(--chakra-colors-fg); font-size: calc(12.5px * var(--rae-text-scale, 1)); outline: none; }
+.rae-serverdown > svg { flex-shrink: 0; color: var(--chakra-colors-orange-fg); }
+.rae-serverdown__text { display: flex; flex-wrap: wrap; gap: 2px 8px; flex: 1; min-width: 0; }
+.rae-serverdown__text > span { color: var(--chakra-colors-fg-muted); }
+.rae-serverdown__trying { display: inline-flex; align-items: center; gap: 6px; color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.rae-serverdown[data-full] { flex-direction: column; justify-content: center; height: 100%; border: 0; background: transparent; text-align: center; }
+.rae-serverdown[data-full] .rae-serverdown__text { flex: none; flex-direction: column; align-items: center; max-width: 460px; gap: 6px; }
+.rae-serverdown[data-full] b { font-size: calc(15px * var(--rae-text-scale, 1)); }
+.rae-serverdown__log { font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--rae-text-scale, 1)); word-break: break-all; }

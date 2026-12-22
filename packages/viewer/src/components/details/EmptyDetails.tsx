@@ -81,7 +81,7 @@ export function EmptyDetails({ ids }: { ids: string[] }) {
           </Text>
           <Text fontSize={textPx(12)} maxW="260px">
             {debugging
-              ? `Debug is on: ${isMac ? "⌥" : "Alt+"}click a component in the live preview (or use Inspect, ${isMac ? "⌘⇧C" : "Ctrl+Shift+C"}) to see its live props, hooks and how often it rendered. ×N in the Render tree counts renders.`
+              ? `Debug is on: ${isMac ? "⌥" : "Alt+"}click a component in the live preview (or use Inspect, ${isMac ? "⇧⌘C" : "Ctrl+Shift+C"}) to see its live props, hooks and how often it rendered. ×N in the Render tree counts renders.`
               : "Select an element in any view or in the Explorer to see its props, what it renders and what uses it."}
           </Text>
         </Flex>

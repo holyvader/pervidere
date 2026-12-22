@@ -19,6 +19,7 @@
     "./job": "./src/job.ts",
     "./git": "./src/gitApi.ts",
     "./scripts": "./src/scripts.ts",
+    "./terminal": "./src/terminal.ts",
     "./agent": "./src/agent.ts",
     "./refresh": "./src/refresh.ts",
     "./session-diff": "./src/sessionDiff.ts",

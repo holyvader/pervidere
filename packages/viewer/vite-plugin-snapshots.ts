@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
 import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
+import { followTerminals, terminalRequest } from "../scanner/src/terminal.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { testsWatchStream } from "../scanner/src/testsWatch.ts";
@@ -511,6 +512,29 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         const r = await startPreview(body.target, resolve(body.path), viewer, connect);
         return json(res, "error" in r ? 400 : 200, r);
       });
+      // the Terminal tab's shells (scanner/src/terminal.ts); the same routes as the desktop app's server
+      server.middlewares.use(
+        "/api/terminal",
+        guarded(async (req, res) => {
+          const op = new URL(req.url ?? "/", "http://localhost").pathname.slice(1);
+          if (op === "events") {
+            if (req.method !== "GET") return json(res, 405, { error: "GET only" });
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/x-ndjson");
+            res.setHeader("Cache-Control", "no-store");
+            const send = (e: object) => void (res.writableEnded || res.write(JSON.stringify(e) + "\n"));
+            const stop = followTerminals(send);
+            const ping = setInterval(() => send({ type: "ping" }), 25_000);
+            req.on("close", () => {
+              clearInterval(ping);
+              stop();
+            });
+            return;
+          }
+          const r = await terminalRequest(op, req.method, req.headers["content-type"] ?? "", async () => JSON.parse(await readBody(req)));
+          json(res, r.status, r.body);
+        }),
+      );
       server.middlewares.use("/api/scripts", async (req, res) => {
         const url = new URL(req.url ?? "/", "http://localhost");
         if (url.pathname === "/" || url.pathname === "") {

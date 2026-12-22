@@ -7,6 +7,7 @@ import { showEditor, useExplorer } from "../store.ts";
 import { type CodeLocation, type CodeProblem, fetchCodeNav as askCodeNav, fetchRename, type RenamePlan, saveCode, type SearchOptions, searchInFiles, sendBuffer } from "./api.ts";
 import { codeLinks } from "./codeLinks.ts";
 import { isComparison, sourceOf } from "./diff.ts";
+import { editorPrefs, useEditorPrefs } from "./editorPrefs.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { textHash } from "./textHash.ts";
 
@@ -43,6 +44,8 @@ export interface CodeResults {
   /** Find in files: the options searched with; more matches than listed. */
   search?: SearchOptions;
   truncated?: boolean;
+  /** Find in files: counts the times it was asked for with a query (⇧⌘F on a selection): the field takes it. */
+  asked?: number;
 }
 
 /** Peek declaration: the declaration's code shown under a line of the file, without leaving it. */
@@ -63,15 +66,17 @@ interface CodeEditorState {
   reveal: number;
   /** Which group a jump was for, when it was made there with the focus handed back after (`inCodeBeside`). */
   revealIn?: { side: GroupSide; n: number };
+  /** The jump (`reveal`) that leaves the focus where it is: a click in the tree or a result list. */
+  quietReveal?: number;
   past: CodePos[];
   future: CodePos[];
   results?: CodeResults;
   /** A request running (go to declaration / usages). */
   busy?: string;
-  /** Tabs closed, the last last (⌘⇧T opens it again). */
+  /** Tabs closed, the last last (⇧⌘T opens it again). */
   closed: string[];
-  /** The quick pickers over the code: a file (⌘P), a line (⌃G), a symbol in the file (⌘⇧O). */
-  palette?: "files" | "line" | "symbols" | "project" | "commands";
+  /** The quick pickers over the code: a file (⌘P), a line (⌃G), a symbol in the file (⇧⌘O). */
+  palette?: "files" | "line" | "symbols" | "project" | "commands" | "recent";
   peek?: CodePeek;
   /** The problems of each file shown (TypeScript's errors and warnings), by file. */
   problems: Record<string, CodeProblem[]>;
@@ -93,6 +98,13 @@ interface CodeEditorState {
   side: "left" | "right";
   /** Pinned tabs (a tab's "Pin tab"): first in their group, kept by Close others / to the right / all / saved. */
   pinned: string[];
+  /**
+   * The preview tab of each group (VS Code's, italic): a file opened by a single click in a list,
+   * replaced by the next one. Editing it, a double-click on it, pinning or moving it keeps it.
+   */
+  preview: Partial<Record<GroupSide, string>>;
+  /** The files shown lately, the last first (⌘E), per project. */
+  recent: string[];
   /** Tabs shown as a diff against HEAD (or the base branch: the Changes view's choice), editable. */
   diff: Record<string, true>;
 }
@@ -126,6 +138,7 @@ export function markBuffer(file: string, text: string | null) {
   const dirty = text !== null;
   if (!!s.dirty[file] !== dirty) {
     const { [file]: _, ...rest } = s.dirty;
+    if (dirty) keepTab(file);
     useCodeEditor.setState({ dirty: dirty ? { ...rest, [file]: true } : rest, ...(s.closing === file ? { closing: undefined } : {}) });
   }
   if (!dirty && !s.dirty[file] && !pending.has(file)) return;
@@ -145,6 +158,9 @@ export function flushBuffers(): Promise<unknown> {
   }
   return syncing;
 }
+
+/** Writes a file by name whichever editor has it (lib/codeEditorSession.ts, which knows the texts). */
+export const autoSaver: { save?: (file: string) => Promise<boolean> } = {};
 
 /** A tab closed (or its changes dropped): the disk's text again. */
 function discardBuffer(file: string) {
@@ -192,7 +208,7 @@ const fetchCodeNav: typeof askCodeNav = async (...args) => {
 const tabsKey = (root: string) => `rae.codeTabs:${root}`;
 const HISTORY_MAX = 100;
 
-export const useCodeEditor = create<CodeEditorState>(() => ({ tabs: [], caret: {}, reveal: 0, past: [], future: [], closed: [], problems: {}, written: 0, dirty: {}, side: "left", pinned: [], diff: {} }));
+export const useCodeEditor = create<CodeEditorState>(() => ({ tabs: [], caret: {}, reveal: 0, past: [], future: [], closed: [], problems: {}, written: 0, dirty: {}, side: "left", pinned: [], diff: {}, preview: {}, recent: [] }));
 
 let tabsPersisted = true;
 /** Off while a read-only workspace (a comparison) is open: its tabs aren't the project's saved ones (lib/workspace.ts). */
@@ -202,15 +218,15 @@ export function setTabsPersisted(on: boolean) {
 
 function persist() {
   if (!tabsPersisted) return;
-  const { root, tabs, active, other, side, pinned } = useCodeEditor.getState();
-  if (root) writeSetting(tabsKey(root), { tabs, active, other, side, pinned });
+  const { root, tabs, active, other, side, pinned, preview } = useCodeEditor.getState();
+  if (root) writeSetting(tabsKey(root), { tabs, active, other, side, pinned, preview });
 }
 
 /** The project's tabs, read when another project is open. */
 function loadProject(root: string | undefined) {
   if (useCodeEditor.getState().root === root) return;
   pending.clear();
-  const saved = root ? readSetting<{ tabs?: string[]; active?: string; other?: { tabs?: string[]; active?: string }; side?: GroupSide; pinned?: string[] }>(tabsKey(root), {}) : {};
+  const saved = root ? readSetting<{ tabs?: string[]; active?: string; other?: { tabs?: string[]; active?: string }; side?: GroupSide; pinned?: string[]; preview?: Partial<Record<GroupSide, unknown>> }>(tabsKey(root), {}) : {};
   // saved by an older version, or by hand: only files inside the project (relative), once each
   const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map((t) => projectFile(root, t)).filter((t): t is string => !!t))] : []);
   if (saved.active) saved.active = projectFile(root, saved.active);
@@ -225,7 +241,32 @@ function loadProject(root: string | undefined) {
   }
   const otherTabs = strings(saved.other?.tabs);
   const other = tabs.length && otherTabs.length ? { tabs: otherTabs, active: otherTabs.includes(saved.other?.active ?? "") ? saved.other!.active : otherTabs[0] } : undefined;
-  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", caret: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: {}, conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {} });
+  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", caret: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: {}, conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
+}
+
+const recentKey = (root: string) => `rae.recentFiles:${root}`;
+const RECENT_MAX = 50;
+// every file shown goes first in the recent ones (⌘E); a comparison's tabs aren't the project's
+useCodeEditor.subscribe((s, prev) => {
+  if (!s.active || !s.root || (s.active === prev.active && s.root === prev.root) || s.recent[0] === s.active) return;
+  const recent = [s.active, ...s.recent.filter((f) => f !== s.active)].slice(0, RECENT_MAX);
+  useCodeEditor.setState({ recent });
+  if (tabsPersisted) writeSetting(recentKey(s.root), recent);
+});
+
+// Settings → Editor → Preview tabs turned off: the preview tab open stays, as a normal one
+useEditorPrefs.subscribe((p, prev) => {
+  if (p.previewTabs || !prev.previewTabs) return;
+  useCodeEditor.setState({ preview: {} });
+  persist();
+});
+
+/** A preview tab becomes a normal one (edited, double-clicked, pinned, moved). */
+export function keepTab(file: string) {
+  const { preview } = useCodeEditor.getState();
+  if (preview.left !== file && preview.right !== file) return;
+  useCodeEditor.setState({ preview: { left: preview.left === file ? undefined : preview.left, right: preview.right === file ? undefined : preview.right } });
+  persist();
 }
 
 export const here = (): CodePos | undefined => {
@@ -266,6 +307,9 @@ function stepFrom(now = false): CodePos | undefined {
 /** A step's element in the details again (selected when it's drawn, else inspected); gone elements are left. */
 export function restoreShown(id: string | undefined) {
   if (!id) return;
+  // what that step showed, not the file it's in (`followOpenFile`)
+  stepRestored = true;
+  queueMicrotask(() => queueMicrotask(() => (stepRestored = false)));
   const st = useExplorer.getState();
   if ((st.inspectedId ?? st.selectedId) === id) return;
   if (!st.snapshot?.nodes[id] && !id.startsWith("dir:")) return;
@@ -278,8 +322,20 @@ export function restoreShown(id: string | undefined) {
   }
 }
 
-/** Opens a file in a tab (a new one after the one shown) and puts the caret there; a step Back returns from. */
-export function openCode(at: CodePos, record = true) {
+let stepRestored = false;
+
+export interface OpenOptions {
+  preview?: boolean;
+  keepFocus?: boolean;
+}
+
+/**
+ * Opens a file in a tab (a new one after the one shown) and puts the caret there; a step Back returns
+ * from. `preview`: opened by a single click in a list (the tree, a search hit): it takes the group's
+ * preview tab's place, unless Settings → Editor turned those off. `keepFocus`: the keys stay where they
+ * are (the tree, a result list), not in the code.
+ */
+export function openCode(at: CodePos, record = true, { preview = false, keepFocus = false }: OpenOptions = {}) {
   // opening a file from anywhere leaves the plugin workspace (design §18)
   useExplorer.getState().leavePluginSpace();
   const s = useCodeEditor.getState();
@@ -289,14 +345,23 @@ export function openCode(at: CodePos, record = true) {
   const { shown: _shown, ...plain } = at;
   const pos = file === at.file ? plain : { ...plain, file };
   const from = stepFrom();
-  const tabs = s.tabs.includes(pos.file) ? s.tabs : [...s.tabs.slice(0, s.active ? s.tabs.indexOf(s.active) + 1 : s.tabs.length), pos.file, ...s.tabs.slice(s.active ? s.tabs.indexOf(s.active) + 1 : s.tabs.length)];
+  const asPreview = preview && editorPrefs().previewTabs;
+  const old = s.preview[s.side];
+  // the preview tab replaced: only one with nothing to lose
+  const replaced = asPreview && old && old !== pos.file && !s.tabs.includes(pos.file) && s.tabs.includes(old) && !s.dirty[old] && !s.pinned.includes(old) ? old : undefined;
+  const after = s.active ? s.tabs.indexOf(s.active) + 1 : s.tabs.length;
+  const tabs = s.tabs.includes(pos.file) ? s.tabs : replaced ? s.tabs.map((t) => (t === replaced ? pos.file : t)) : [...s.tabs.slice(0, after), pos.file, ...s.tabs.slice(after)];
+  // a file opened for good stops being the preview; one already open for good stays so
+  const previewNow = !s.tabs.includes(pos.file) ? (asPreview ? pos.file : old === pos.file ? undefined : old) : old === pos.file && !preview && record && s.active !== pos.file ? undefined : old;
   const same = from && from.file === pos.file && from.line === pos.line && from.col === pos.col;
   useCodeEditor.setState({
     tabs,
     active: pos.file,
+    preview: { ...s.preview, [s.side]: previewNow },
     caret: { ...s.caret, [pos.file]: pos },
     reveal: s.reveal + 1,
     revealIn: { side: s.side, n: s.reveal + 1 },
+    quietReveal: keepFocus ? s.reveal + 1 : undefined,
     ...(record && from && !same ? { past: [...s.past, from].slice(-HISTORY_MAX), future: [] } : {}),
   });
   persist();
@@ -323,6 +388,12 @@ export function closeTab(file: string) {
   if (at < 0) return;
   const elsewhere = !!s.other?.tabs.includes(file);
   if (s.dirty[file] && s.closing !== file && !elsewhere) {
+    // Settings → Editor → Auto save: written, then closed (a save refused says so; closing again discards)
+    if (editorPrefs().autoSave !== "off" && autoSaver.save) {
+      useCodeEditor.setState({ closing: file });
+      void autoSaver.save(file).then((saved) => saved && useCodeEditor.getState().tabs.includes(file) && closeTab(file));
+      return;
+    }
     useCodeEditor.setState({ closing: file });
     useExplorer.getState().notify(`${baseName(file)} has unsaved changes: ${MOD_KEY}S saves them, closing it again discards them`);
     return;
@@ -374,6 +445,7 @@ export function moveToOtherGroup(file: string) {
   if (!s.tabs.includes(file)) return;
   if (!s.other && s.tabs.length < 2) return;
   const from = s.side;
+  keepTab(file);
   splitEditor(file);
   // back in the group it came from: closed there (it's open in the other one: nothing discarded)
   focusGroup(from);
@@ -411,7 +483,7 @@ export function closeGroup() {
   // the group left takes its view to the left, where the one group sits
   const ex = useExplorer.getState();
   ex.setFileView(ex.groupViews[s.side === "left" ? "right" : "left"], "left");
-  useCodeEditor.setState({ tabs: [...s.other.tabs, ...moved], active: s.other.active ?? moved[0], other: undefined, side: "left", caret, reveal: s.reveal + 1 });
+  useCodeEditor.setState({ tabs: [...s.other.tabs, ...moved], active: s.other.active ?? moved[0], other: undefined, side: "left", preview: { left: s.preview[s.side === "left" ? "right" : "left"] }, caret, reveal: s.reveal + 1 });
   persist();
 }
 
@@ -431,6 +503,13 @@ function closeWhere(file: string, keep: (t: string, i: number) => boolean) {
   persist();
 }
 
+/** The tab before / after the one shown, round the ends (⇧⌘[ / ⇧⌘]). */
+export function stepTab(by: 1 | -1) {
+  const { tabs, active } = useCodeEditor.getState();
+  if (tabs.length < 2 || !active) return;
+  showTab(tabs[(tabs.indexOf(active) + by + tabs.length) % tabs.length]!);
+}
+
 export const closeOtherTabs = (file: string) => closeWhere(file, (t) => t === file);
 export const closeTabsToTheRight = (file: string) => closeWhere(file, (_t, i) => i <= useCodeEditor.getState().tabs.indexOf(file));
 export const closeAllTabs = () => closeWhere("", () => false);
@@ -440,6 +519,7 @@ export const closeSavedTabs = () => closeWhere("", (t) => !!useCodeEditor.getSta
 /** Pins a tab (moved after the other pinned ones, first in the group) or unpins it. */
 export function togglePinTab(file: string) {
   const s = useCodeEditor.getState();
+  keepTab(file);
   const pinned = s.pinned.includes(file) ? s.pinned.filter((t) => t !== file) : [...s.pinned, file];
   const order = (tabs: string[]) => [...tabs.filter((t) => pinned.includes(t)).sort((a, b) => pinned.indexOf(a) - pinned.indexOf(b)), ...tabs.filter((t) => !pinned.includes(t))];
   useCodeEditor.setState({ pinned, tabs: order(s.tabs), other: s.other && { ...s.other, tabs: order(s.other.tabs) } });
@@ -489,12 +569,13 @@ export function codeForward() {
 export const closeResults = () => useCodeEditor.setState({ results: undefined });
 export const closePeek = () => useCodeEditor.setState({ peek: undefined });
 
-/** Opens find in files (⌘⇧F) with `query` (the caret's name, the selection), searching at once when there is one. */
+let asked = 0;
+/** Opens find in files (⇧⌘F) with `query` (the caret's name, the selection), searching at once when there is one. */
 export function openSearch(query = "") {
   const prev = useCodeEditor.getState().results;
   const search = prev?.kind === "search" ? (prev.search ?? {}) : {};
   const s = useExplorer.getState().snapshot;
-  useCodeEditor.setState({ results: { kind: "search", name: query, from: { file: "", line: 1 }, search } });
+  useCodeEditor.setState({ results: { kind: "search", name: query, from: { file: "", line: 1 }, search, asked: ++asked } });
   if (query && s) void runSearch(query, search);
 }
 
@@ -505,33 +586,20 @@ export async function runSearch(query: string, search: SearchOptions) {
   if (!s) return;
   searching?.abort();
   const ctl = (searching = new AbortController());
-  if (!query) return useCodeEditor.setState({ results: { kind: "search", name: "", from: { file: "", line: 1 }, search } });
+  if (!query) return useCodeEditor.setState({ results: { kind: "search", name: "", from: { file: "", line: 1 }, asked, search } });
   useCodeEditor.setState({ busy: "search", results: { ...useCodeEditor.getState().results!, kind: "search", name: query, search } });
   try {
     const r = await searchInFiles(s.rootDir, query, search, ctl.signal);
     if (ctl.signal.aborted) return;
-    useCodeEditor.setState({ results: { kind: "search", name: query, from: { file: "", line: 1 }, search, locations: r.locations, truncated: r.truncated, error: r.error } });
+    useCodeEditor.setState({ results: { kind: "search", name: query, from: { file: "", line: 1 }, asked, search, locations: r.locations, truncated: r.truncated, error: r.error } });
   } catch (e) {
-    if (!ctl.signal.aborted) useCodeEditor.setState({ results: { kind: "search", name: query, from: { file: "", line: 1 }, search, error: (e as Error).message } });
+    if (!ctl.signal.aborted) useCodeEditor.setState({ results: { kind: "search", name: query, from: { file: "", line: 1 }, asked, search, error: (e as Error).message } });
   } finally {
     if (searching === ctl) useCodeEditor.setState({ busy: undefined });
   }
 }
 
 export const setProblems = (file: string, problems: CodeProblem[]) => useCodeEditor.setState((s) => ({ problems: { ...s.problems, [file]: problems } }));
-
-/** The file's problems, listed under the code. */
-export function showProblems(file: string) {
-  const problems = useCodeEditor.getState().problems[file] ?? [];
-  useCodeEditor.setState({
-    results: {
-      kind: "problems",
-      name: file.slice(file.lastIndexOf("/") + 1),
-      from: { file, line: 1 },
-      locations: problems.map((p) => ({ file, line: p.line, col: 0, endCol: 0, text: p.message.split("\n")[0]!, severity: p.severity })),
-    },
-  });
-}
 
 /** Peek declaration (⌥F12): its code under the caret's line; several or a library's → listed instead. */
 export async function peekDeclaration(pos: CodePos, name: string) {
@@ -559,19 +627,19 @@ export function nodePos(n: GraphNode): CodePos | undefined {
 }
 
 /** Opens an element (a tree row, a link in the details) in the Code view; `line` for a place inside it. */
-export function openNodeInCode(id: NodeId, line?: number) {
+export function openNodeInCode(id: NodeId, line?: number, opts?: OpenOptions) {
   const n = useExplorer.getState().snapshot?.nodes[id];
   const pos = n && nodePos(n);
-  if (pos) openCode(line ? { file: pos.file, line } : pos);
+  if (pos) openCode(line ? { file: pos.file, line } : pos, true, opts);
 }
 
 /**
  * A project file the scan didn't model (a file-tree row with no element: a README, `.gitignore`, a
  * YAML config): opened in the Code beside, else in the Code view (switched to: no other view shows it).
  */
-export function openPlainFile(file: string) {
+export function openPlainFile(file: string, opts?: OpenOptions) {
   showEditor();
-  openCode({ file, line: 1 });
+  openCode({ file, line: 1 }, true, opts);
 }
 
 /**
@@ -889,8 +957,10 @@ function followIntoCodeBeside(s: ReturnType<typeof useExplorer.getState>, prev: 
   // workspace restored, a re-read): not a pick, and its Code tabs come back as they were left
   if (s.snapshot !== prev.snapshot) return;
   const shown = s.inspectedId ?? s.selectedId;
+  // a panel over the whole editor area keeps it: a pick in it isn't a file opened
+  const max = useExplorer.getState().dockMax;
   // A33: a coverage-lens pick opens the render / call site itself, once: the selection's own open is skipped
-  if (shown && shown !== (prev.inspectedId ?? prev.selectedId) && !siteNext) openInCodeBeside(shown, { quiet: true });
+  if (shown && shown !== (prev.inspectedId ?? prev.selectedId) && !siteNext && openInCodeBeside(shown, { quiet: true })) useExplorer.getState().setDockMax(max);
   const entry = s.codeView && s.codeView !== prev.codeView ? s.codeView.stack[s.codeView.at] : undefined;
   if (entry && !entry.diff && openInCodeBeside(entry.id, { line: entry.line })) s.showCode(undefined);
 }
@@ -910,6 +980,9 @@ export function openCodeToSide() {
 useCodeEditor.subscribe((s, prev) => s.side !== prev.side && useExplorer.getState().focusSide(s.side));
 useExplorer.getState().focusSide(useCodeEditor.getState().side);
 
+// a file opened: the editor comes back beside a maximized panel
+useCodeEditor.subscribe((s, prev) => (s.reveal !== prev.reveal || s.active !== prev.active) && useExplorer.getState().setDockMax(false));
+
 /*
  * The Diagram's panel follows the editor (design: side panels): another file shown in the focused
  * group, drawn on the diagram, is centred there. Never added (the diagram keeps what was put on it),
@@ -925,4 +998,24 @@ export function followFileOnDiagram(file: string | undefined) {
 }
 useCodeEditor.subscribe((s, prev) => {
   if (s.active !== prev.active || s.side !== prev.side) followFileOnDiagram(s.active);
+});
+
+/**
+ * The tree and the details follow the file in the editor however it was opened (a tab, ⌘P, a link;
+ * Settings → Editor → Follow the open file), unless they show something in it already. Inspected, never
+ * selected: the diagram's selection stays the user's. A file with no element is marked in the tree by
+ * its path. Read once the pick has settled: a tree click shows its element and opens the file in one go.
+ */
+export function followOpenFile() {
+  const ex = useExplorer.getState();
+  const file = useCodeEditor.getState().active;
+  if (!file || !ex.snapshot?.nodes || ex.area !== "editor" || stepRestored || !editorPrefs().followFile) return;
+  const shown = ex.inspectedId ?? ex.selectedId;
+  if (shown && ex.snapshot.nodes[shown]?.filePath === file) return;
+  const id = fileNodeId(ex.snapshot, file);
+  // (a file with no element, a README: nothing to show, rather than the last file's details)
+  if (id || ex.inspectedId) withoutFollow(() => ex.inspect(id));
+}
+useCodeEditor.subscribe((s, prev) => {
+  if (s.active && s.active !== prev.active && s.root === prev.root) queueMicrotask(followOpenFile);
 });

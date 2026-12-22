@@ -1,6 +1,6 @@
 /**
  * The project's formatter in the Code view: the indentation the editor uses (the formatter's
- * config, else .editorconfig's), ⌥⌘L / ⇧⌥F to reformat the file, and formatting on save
+ * config, else .editorconfig's), ⌥⌘L / ⌥⇧F to reformat the file, and formatting on save
  * (Settings → Editor). Known per folder (a monorepo's packages may differ), asked once.
  *
  * It always follows the project: its own formatter and its linter's safe fixes (Biome's `check`, else

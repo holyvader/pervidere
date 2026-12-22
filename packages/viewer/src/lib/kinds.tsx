@@ -1,6 +1,7 @@
 import type { GraphNode, NodeKind } from "@rae/schema";
 import {
   IconComponent,
+  IconConfigFile,
   IconExternal,
   IconFile,
   IconImage,
@@ -8,27 +9,30 @@ import {
   IconHook,
   IconJsonFile,
   IconModule,
+  IconReactFile,
   IconServerAction,
   IconStyleFile,
+  IconTests,
+  IconTextFile,
   IconRoute,
   IconType,
   type Icon,
 } from "@rae/design-system/icons";
+import { isTestFile } from "@rae/schema/tests";
 import { isJsonFile, isRasterImage, isScriptFile, isStyleFile, isSvgFile } from "./codeFiles.ts";
 
-/** A file the scan didn't model (a plain file-tree row): a script, JSON or stylesheet by its own icon, anything else a page. */
+/** A file's icon, by its type: a test, a file with JSX, other code, JSON, a stylesheet, an image, settings, anything else a page of text. */
 export function plainFileIcon(file: string): Icon {
   if (isJsonFile(file)) return IconJsonFile;
   if (isStyleFile(file)) return IconStyleFile;
-  if (isScriptFile(file)) return IconModule;
+  if (isScriptFile(file)) return isTestFile(file) ? IconTests : /\.[jt]sx$/i.test(file) ? IconReactFile : IconFile;
   if (isRasterImage(file) || isSvgFile(file)) return IconImage;
-  return IconFile;
+  return /\.(ya?ml|toml|ini|env|lock|conf)$|(^|\/)\.[^/]+$/i.test(file) ? IconConfigFile : IconTextFile;
 }
 
-/** A node's icon: its kind's, but a JSON file and a stylesheet each have their own. */
+/** A node's icon: its kind's; a file's by its type. */
 export function nodeIcon(n: Pick<GraphNode, "kind" | "filePath"> | undefined): Icon {
-  if (n?.kind === "module" && isJsonFile(n.filePath)) return IconJsonFile;
-  if (n?.kind === "module" && isStyleFile(n.filePath)) return IconStyleFile;
+  if (n?.kind === "module" && n.filePath) return plainFileIcon(n.filePath);
   return KIND_META[n?.kind ?? "module"].icon;
 }
 

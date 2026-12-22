@@ -116,6 +116,7 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
         <StatusIcon label="Back: the previously selected element (⌘ [)" icon={<IconBack />} onClick={goBack} disabled={!canBack} />
         <StatusIcon label="Forward: the next selected element (⌘ ])" icon={<IconForward />} onClick={goForward} disabled={!canForward} />
         <StatusKeys
+          area="diagram"
           title="Diagram keys"
           shortcuts={shortcuts}
           note={CANVAS_ADD ? "Right-click empty space to add · Space to search." : "To add: drag files, folders or elements from the Project tree (a file or folder comes with everything inside)."}

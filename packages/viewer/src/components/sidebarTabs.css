@@ -2,7 +2,9 @@
 /* R3: no negative left margin. PanelBar's label box truncates (overflow: hidden), so pulling the tabs 14px
    left past it clipped the first 2px of "Details"; the first tab starts at the label's own edge instead. */
 .rae-sidetabs { display: inline-flex; align-items: stretch; height: calc(34px * var(--rae-text-scale, 1)); margin: -1px 0; vertical-align: middle; }
-.rae-sidetabs__tab:first-child { padding-left: 2px; }
+/* the tabs start at the panel's edge, the first one's name where a plain title would be */
+:has(> p > .rae-sidetabs) { padding-left: 0; }
+.rae-sidetabs > .rae-sidetabs__tab:first-child { padding-left: 14px; clip-path: inset(0 0 0 1px); }
 .rae-sidetabs__tab {
   all: unset;
   position: relative;

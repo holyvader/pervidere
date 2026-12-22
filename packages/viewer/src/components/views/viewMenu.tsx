@@ -14,7 +14,9 @@ const I = 14;
  * diagram: there's none to change here.
  */
 export function viewMenuEntries(id: string, own: MenuEntry[] = []): MenuEntry[] {
-  return elementMenu(id, { own });
+  // (with "Open its file" there, the dialog with the same file's code is one too many)
+  const opens = own.some((e) => e.type === "item" && e.value === "open-file");
+  return elementMenu(id, { own }).filter((e) => !opens || e.type !== "item" || e.value !== "file-code");
 }
 
 /**

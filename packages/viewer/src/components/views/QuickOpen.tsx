@@ -1,5 +1,6 @@
 import { openPalette, useCodeEditor } from "../../lib/codeEditor.ts";
 import { useEffect } from "react";
+import { isMac } from "../../lib/keymap.ts";
 import { useExplorer } from "../../store.ts";
 import { CodePalette } from "./CodePalette.tsx";
 
@@ -11,7 +12,7 @@ const typingElsewhere = (t: EventTarget | null) => {
 
 /**
  * Quick open, the window's (App.tsx): the pickers (CodePalette) and their keys in every view, as
- * in VS Code — ⌘P a file, ⌘⇧P a command, ⌘T a symbol in the project, ⌘⇧O a symbol of the file shown, ⌃G a line.
+ * in VS Code — ⌘P a file, ⌘E a recent file, ⇧⌘P a command, ⌘T a symbol in the project, ⇧⌘O a symbol of the file shown, ⌃G a line.
  * The file shown: the Code view's tab, else the file of the element shown (the details').
  */
 export function QuickOpen() {
@@ -31,6 +32,7 @@ export function QuickOpen() {
       const k = e.key.toLowerCase();
       if (mod && !e.shiftKey && !e.altKey && k === "p") openPalette("files");
       else if (mod && e.shiftKey && !e.altKey && k === "p") openPalette("commands");
+      else if ((isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey) && !e.shiftKey && !e.altKey && k === "e") openPalette("recent");
       else if (e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && k === "g") openPalette("line");
       else if (mod && e.shiftKey && !e.altKey && k === "o") openPalette("symbols");
       else if (mod && !e.shiftKey && !e.altKey && k === "t") openPalette("project");

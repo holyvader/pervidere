@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.3.1
+- New: Lite mode for Claude, with only a message box floating over your work
+  Press Lite in the Claude panel. What's said shows in bubbles that fade, three at most; a question and the last answer stay until you close them.
+  The box shrinks to a small pill when you're not using it, and stays full size while Claude works or waits for you.
+  Open the full conversation, in the box, goes back to the panel.
+
 ## 0.3.0
 - Better: The Claude panel looks like a conversation, with chat bubbles and more room
   Everything Claude ran for a message folds into one line, and the changed files are one card grouped by folder, with Review.

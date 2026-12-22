@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.6.3
+- Better: The macOS installer uses the same logo as the app and a clearer drag arrow
+  Each release uses a distinct background filename for the Finder window.
+
 ## 0.6.2
 - Better: Pervidere has a new green P icon
   Look for the same mark in the IDE, browser tab, Dock and macOS installer.

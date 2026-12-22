@@ -42,6 +42,7 @@ export {
   SquareTerminal as IconScripts,
   Terminal as IconTerminal,
   FlaskConical as IconTests,
+  ScrollText as IconContracts,
   ShieldCheck as IconCoverage,
   Settings2 as IconSettings,
   Search as IconSearch,

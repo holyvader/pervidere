@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.5.0
+- New: Contracts, what each folder must do in business words, with proof beside every line
+  Write “a payment can be processed only if…” in a folder's .contracts folder. A test proves a line when its name starts with the line's ID, and rules about imports are checked for you.
+  The Contracts view in the left bar shows what is broken, tested, assumed or has no proof yet. Rules from the folders above hold too.
+  Right-click a folder in the Explorer and choose New contract to start.
+
 ## 0.4.0
 - New: Claude is a plugin you can turn off, and Codex and Gemini join it
   Settings › Plugins has all three. Claude starts on; Codex and Gemini use the codex and gemini tools on your computer. With more than one on, pick who answers under the message box.

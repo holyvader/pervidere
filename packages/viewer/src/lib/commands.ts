@@ -2,6 +2,7 @@ import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
 import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
 import { runChangedTests } from "./testsChanged.ts";
+import { checkAll, showContracts, useContracts } from "./contracts.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggleWatch, toggleWatchCoverage, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
@@ -89,6 +90,15 @@ export function testsCommands(): Command[] {
           { id: "tests.toggleWatchCoverage", label: "Tests: Toggle watch with coverage", detail: st.watch.on && st.watch.coverage ? "on" : "off", run: () => (st.watch.on && st.watch.coverage ? toggleWatchCoverage(false) : (toggleWatchCoverage(true), st.watch.on || toggleWatch(true))) },
         ]
       : []),
+  ];
+}
+
+/** Contracts: … (the .contracts folders and what proves them). */
+export function contractsCommands(): Command[] {
+  if (!useExplorer.getState().snapshot) return [];
+  return [
+    { id: "contracts.show", label: "Contracts: Show", run: () => showContracts() },
+    ...(useContracts.getState().info?.folders.length ? [{ id: "contracts.checkAll", label: "Contracts: Check all", run: () => (showContracts(), void checkAll()) }] : []),
   ];
 }
 
@@ -294,6 +304,7 @@ export function listCommands(): Command[] {
     { id: "side.explorer", label: "View: Explorer", keys: `${SHIFT_MOD}E`, run: focusExplorer },
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
     ...testsCommands(),
+    ...contractsCommands(),
     ...coverageCommands(),
     ...debugCommands(),
     // ⌃⇧G flips between the project and a comparison when there's one (lib/workspace.ts)

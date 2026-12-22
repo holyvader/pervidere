@@ -24,7 +24,8 @@
     "e2e:endpoints": "bun e2e/endpoints.ts",
     "e2e:clone": "bun e2e/clone.ts",
     "e2e:lite": "bun e2e/claudeLite.ts",
-    "e2e:assistants": "bun e2e/assistants.ts"
+    "e2e:assistants": "bun e2e/assistants.ts",
+    "e2e:contracts": "bun e2e/contracts.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

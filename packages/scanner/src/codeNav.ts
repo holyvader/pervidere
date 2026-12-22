@@ -1,3 +1,4 @@
+import { CONTRACTS_DIR } from "@pervidere/schema/contracts";
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -1509,7 +1510,7 @@ export async function projectFiles(root: string): Promise<string[]> {
   const walk = (dir: string, rel: string) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name) && !e.name.startsWith(".")) walk(join(dir, e.name), rel ? `${rel}/${e.name}` : e.name);
+        if (!SKIP_DIRS.has(e.name) && (!e.name.startsWith(".") || e.name === CONTRACTS_DIR)) walk(join(dir, e.name), rel ? `${rel}/${e.name}` : e.name);
       } else if (e.isFile()) out.push(rel ? `${rel}/${e.name}` : e.name);
       if (out.length > 50_000) return;
     }

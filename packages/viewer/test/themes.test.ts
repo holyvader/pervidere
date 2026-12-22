@@ -607,8 +607,8 @@ describe("test colours (Tests & coverage)", () => {
   });
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
-    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ACCENT_COLOR_KEYS, ...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS]);
+    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls", "Contracts"]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ACCENT_COLOR_KEYS, ...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS, ...themes.CONTRACT_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");
@@ -739,6 +739,28 @@ describe("API calls colours (endpoints per route)", () => {
       expect(color.contrast(tok["http.write.fg"]!, tok["http.write.subtle"]!)).toBeGreaterThanOrEqual(4.5);
       expect(color.contrast(tok["http.write.fg"]!, base.colors.background)).toBeGreaterThanOrEqual(4.5);
       expect(tok["http.read.solid"]).toBeUndefined();
+    }
+  });
+});
+
+describe("Contracts colours", () => {
+  test("the group: held, broken, open and trusted, all optional, defaults on every built-in theme", () => {
+    expect(themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Contracts").map((f) => f.key)).toEqual([...themes.CONTRACT_COLOR_KEYS]);
+    for (const base of themes.BUILT_IN_THEMES) {
+      const d = themes.contractDefaults(base);
+      expect(Object.keys(d)).toEqual([...themes.CONTRACT_COLOR_KEYS]);
+      expect(Object.values(d).every((x) => /^#[0-9a-f]{6}$/i.test(x))).toBe(true);
+      expect(themes.contractTokens(base)).toEqual({});
+    }
+  });
+
+  test("a seed writes solid, subtle and fg; fg reads on the badge's tint and the panel (≥ 4.5 : 1)", () => {
+    for (const base of themes.BUILT_IN_THEMES) {
+      const tok = themes.contractTokens({ ...base, colors: { ...base.colors, contractOpen: "#888888" } });
+      expect(tok["contract.open.solid"]).toBe("#888888");
+      expect(color.contrast(tok["contract.open.fg"]!, tok["contract.open.subtle"]!)).toBeGreaterThanOrEqual(4.5);
+      expect(color.contrast(tok["contract.open.fg"]!, base.colors.background)).toBeGreaterThanOrEqual(4.5);
+      expect(tok["contract.held.solid"]).toBeUndefined();
     }
   });
 });

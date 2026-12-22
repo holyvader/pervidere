@@ -89,7 +89,7 @@ export const useTests = create<TestsStore>(() => ({
 
 const rootNow = () => useExplorer.getState().snapshot?.rootDir;
 
-async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
+export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const data = (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))) as T | { error: string };
   if (!res.ok || (data && typeof data === "object" && "error" in (data as object))) {

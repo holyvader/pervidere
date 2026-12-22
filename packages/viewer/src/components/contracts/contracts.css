@@ -1,0 +1,71 @@
+/* Contracts (components/contracts/): the side panel's folders, a folder's contract, the picked line.
+   State colours are the `contract.<held|broken|open|trusted>.<solid|subtle|fg>` tokens (a theme's Contracts seeds); quiet states use the text's greys. */
+.pv-ct { position: absolute; inset: 0; display: flex; min-width: 0; background: var(--chakra-colors-bg); font-size: calc(13px * var(--pv-text-scale, 1)); outline: none; }
+.pv-ct__empty { flex: 1; display: flex; align-items: center; justify-content: center; }
+.pv-ct__main { flex: 1; min-width: 0; overflow: auto; padding: 20px 24px 48px; outline: none; }
+.pv-ct h1, .pv-ct h2, .pv-ct h3, .pv-ct p, .pv-ct ol { margin: 0; }
+.pv-ct__quiet { color: var(--chakra-colors-fg-muted); }
+.pv-ct__hint { color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 1.5; }
+.pv-ct__error { color: var(--chakra-colors-contract-broken-fg); }
+.pv-ct__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.pv-ct__head h1 { font-size: calc(18px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+
+.pv-ct__problems { display: flex; flex-direction: column; margin-bottom: 16px; padding: 6px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-contract-open-subtle); }
+.pv-ct__problems button { all: unset; cursor: pointer; padding: 4px 12px; line-height: 1.5; }
+.pv-ct__problems button:hover { text-decoration: underline; }
+.pv-ct__problems button:focus-visible, .pv-ct__place:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+
+.pv-ct__file { margin-bottom: 28px; }
+.pv-ct__title { display: flex; align-items: baseline; gap: 10px; }
+.pv-ct__title h2 { font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; }
+.pv-ct__intro { margin-top: 4px !important; color: var(--chakra-colors-fg-muted); line-height: 1.5; max-width: 80ch; }
+.pv-ct__group { margin-top: 14px; }
+.pv-ct h3 { font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 600; margin-bottom: 4px; }
+.pv-ct h3 span { font-weight: 400; color: var(--chakra-colors-fg-muted); margin-left: 4px; }
+
+.pv-ct__row { display: grid; grid-template-columns: 72px minmax(160px, 1fr) minmax(0, 260px) 112px; gap: 12px; align-items: baseline; padding: 7px 10px; margin: 0 -10px; border-top: 1px solid var(--chakra-colors-border); cursor: pointer; line-height: 1.5; outline: none; }
+.pv-ct__row:hover { background: var(--chakra-colors-bg-muted); }
+.pv-ct__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
+.pv-ct__row:focus-visible, .pv-ct-side__row:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
+.pv-ct__row[data-state="exempt"] .pv-ct__text { color: var(--chakra-colors-fg-muted); }
+.pv-ct__id { font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.pv-ct__text { overflow-wrap: anywhere; }
+.pv-ct__proof { color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); overflow-wrap: anywhere; }
+.pv-ct__badge { justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: calc(11.5px * var(--pv-text-scale, 1)); line-height: 1.5; white-space: nowrap; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
+.pv-ct__badge[data-tone="held"] { background: var(--chakra-colors-contract-held-subtle); color: var(--chakra-colors-contract-held-fg); }
+.pv-ct__badge[data-tone="broken"] { background: var(--chakra-colors-contract-broken-subtle); color: var(--chakra-colors-contract-broken-fg); }
+.pv-ct__badge[data-tone="open"] { background: var(--chakra-colors-contract-open-subtle); color: var(--chakra-colors-contract-open-fg); }
+.pv-ct__badge[data-tone="trusted"] { background: var(--chakra-colors-contract-trusted-subtle); color: var(--chakra-colors-contract-trusted-fg); }
+
+.pv-ct__notes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 8px; }
+
+.pv-ct__detail { width: 360px; max-width: 45%; flex-shrink: 0; overflow: auto; padding: 20px; border-left: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); display: flex; flex-direction: column; gap: 14px; line-height: 1.5; outline: none; }
+.pv-ct__detail-top { display: flex; align-items: center; gap: 10px; }
+.pv-ct__detail h2 { font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.pv-ct__block { overflow-wrap: anywhere; }
+.pv-ct__steps { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pv-ct__steps b { font-weight: 600; }
+.pv-ct__place { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; cursor: pointer; }
+.pv-ct__place:hover { background: var(--chakra-colors-bg-muted); }
+.pv-ct__place .pv-ct__quiet { display: block; font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-ct__place pre { margin: 6px 0 0; padding: 8px; max-height: 220px; overflow: auto; white-space: pre-wrap; font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--pv-text-scale, 1)); border-radius: 6px; background: var(--chakra-colors-contract-broken-subtle); }
+.pv-ct__acts { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.pv-ct-side { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0 24px; }
+.pv-ct-side__row { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 10px; font-size: calc(12.5px * var(--pv-text-scale, 1)); cursor: pointer; outline: none; }
+.pv-ct-side__row:hover { background: var(--chakra-colors-bg-muted); }
+.pv-ct-side__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
+/* a long path loses its start, not the folder's own name */
+.pv-ct-side__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; unicode-bidi: plaintext; }
+.pv-ct-side .pv-ct__hint { margin: 12px 10px 0; }
+
+.pv-status__contracts { all: unset; font-size: calc(11.5px * var(--pv-text-scale, 1)); padding: 0 6px; height: 20px; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
+.pv-status__contracts:hover { background: var(--chakra-colors-bg-muted); }
+.pv-status__contracts:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+.pv-status__contracts[data-tone="broken"] { color: var(--chakra-colors-contract-broken-fg); }
+
+@container (max-width: 760px) {
+  .pv-ct__row { grid-template-columns: 72px minmax(0, 1fr) 112px; row-gap: 0; }
+  .pv-ct__proof { grid-column: 2; grid-row: 2; }
+}
+.pv-ct__main { container-type: inline-size; }

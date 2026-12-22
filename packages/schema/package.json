@@ -9,6 +9,7 @@
     "./plugins": "./src/plugins.ts",
     "./legacy": "./src/legacy.ts",
     "./tests": "./src/tests.ts",
-    "./coverage": "./src/coverage.ts"
+    "./coverage": "./src/coverage.ts",
+    "./contracts": "./src/contracts.ts"
   }
 }

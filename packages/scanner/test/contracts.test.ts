@@ -1,0 +1,317 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { type CheckedLine, type ContractsInfo, idsOfTitle, inheritedLines, parseContract, proofOf } from "@pervidere/schema/contracts";
+import type { TestResult } from "@pervidere/schema/tests";
+import { contractsInfo, contractsRequest, importsOf } from "../src/contracts.ts";
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-contracts-")));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+let n = 0;
+/** A copy of the sample shop (packages/fixtures/contracts-app), outside git, with files changed. */
+function shop(change: Record<string, (text: string) => string> = {}): string {
+  const root = join(tmp, `shop-${++n}`);
+  cpSync(join(import.meta.dir, "../../fixtures/contracts-app"), root, { recursive: true });
+  for (const [f, fn] of Object.entries(change)) edit(root, f, fn);
+  return root;
+}
+function edit(root: string, file: string, fn: (text: string) => string) {
+  const abs = join(root, file);
+  mkdirSync(dirname(abs), { recursive: true });
+  let text = "";
+  try {
+    text = readFileSync(abs, "utf8");
+  } catch {
+    /* a new file */
+  }
+  const next = fn(text);
+  expect(next).not.toBe(text);
+  writeFileSync(abs, next);
+}
+const lineOf = (info: ContractsInfo, id: string): CheckedLine => info.folders.flatMap((f) => f.files.flatMap((c) => c.lines)).find((l) => l.id === id)!;
+const broken = (l: CheckedLine) => l.imports!.violations.filter((v) => !v.known).map((v) => `${v.from}:${v.line} -> ${v.to}`);
+const messages = (info: ContractsInfo) => info.problems.map((p) => `${p.file}:${p.line} ${p.message}`);
+
+describe("parseContract", () => {
+  test("sections, names, wrapped lines, settings, scenarios", () => {
+    const c = parseContract(
+      `# Processing a payment
+
+A payment can be
+processed.
+
+Not the intro.
+
+## Requires
+- PAY-1 confirmed: the order is confirmed
+PAY-2 the order isn't paid, and no other
+  payment for it is running
+
+## Assumes
+PAY-A1 the provider keeps numbers
+  because: its documentation says so
+
+## Rules
+PAY-R1 only the service is used
+  outside uses only: \`payment-service.ts\`
+  never imports: src/ui, react
+  only client.ts imports: @acme/pay
+  known: src/a.ts -> src/payments/b.ts
+  locked: yes
+
+## Scenario PAY-11 The customer clicks Pay twice
+Given an order
+  that is confirmed
+When they click twice
+Then one charge
+
+## Exempt
+APP-1 old code,
+  moved next month
+`,
+    );
+    expect(c.problems).toEqual([]);
+    expect(c.title).toBe("Processing a payment");
+    expect(c.intro).toBe("A payment can be processed.");
+    expect(c.lines.map((l) => [l.id, l.section, l.name, l.text])).toEqual([
+      ["PAY-1", "requires", "confirmed", "the order is confirmed"],
+      ["PAY-2", "requires", undefined, "the order isn't paid, and no other payment for it is running"],
+      ["PAY-A1", "assumes", undefined, "the provider keeps numbers"],
+      ["PAY-R1", "rules", undefined, "only the service is used"],
+      ["PAY-11", "scenario", undefined, "The customer clicks Pay twice"],
+    ]);
+    expect(c.lines[2]!.because).toBe("its documentation says so");
+    expect(c.lines[3]).toMatchObject({
+      checks: [
+        { kind: "outside", files: ["payment-service.ts"] },
+        { kind: "never", targets: ["src/ui", "react"] },
+        { kind: "only", files: ["client.ts"], targets: ["@acme/pay"] },
+      ],
+      known: [{ from: "src/a.ts", to: "src/payments/b.ts" }],
+      locked: true,
+      line: 18,
+      endLine: 23,
+    });
+    expect(c.lines[4]!.steps).toEqual(["Given an order that is confirmed", "When they click twice", "Then one charge"]);
+    expect(c.exempt).toEqual([{ id: "APP-1", reason: "old code, moved next month", line: 32 }]);
+  });
+
+  test("comments and fenced examples are not contract lines", () => {
+    const c = parseContract("# A\n\n## Requires\n<!--\nPAY-1 no\n-->\n```\nPAY-2 no\n```\n<!-- PAY-3 no -->\nPAY-4 yes <!-- why -->\n");
+    expect(c.lines.map((l) => [l.id, l.text])).toEqual([["PAY-4", "yes"]]);
+    expect(c.problems).toEqual([]);
+  });
+
+  test("what can't be read is said, with its line", () => {
+    const c = parseContract("# A\n## Requires\nthe order is confirmed\n## Require\nPAY-1 x\n## Scenario no id\n## Rules\nPAY-2 y\n  never import: react\n  known: a b\n");
+    expect(c.problems.map((p) => p.line)).toEqual([3, 5, 6, 9, 10]);
+    expect(c.problems[1]!.message).toContain("under “Require”");
+    expect(c.lines.map((l) => l.id)).toEqual(["PAY-2"]);
+  });
+
+  test("the starter reads as an empty contract without problems", async () => {
+    const root = shop();
+    const r = await contractsRequest("/create", "POST", new URLSearchParams(), "application/json", { path: root, dir: "src/ui" }, { knownRoot: () => true });
+    expect(r).toEqual({ status: 200, body: { file: "src/ui/.contracts/contract.md" } });
+    const c = parseContract(readFileSync(join(root, "src/ui/.contracts/contract.md"), "utf8"));
+    expect([c.title, c.lines, c.problems]).toEqual(["Ui", [], []]);
+  });
+});
+
+test("idsOfTitle: the IDs a name starts with, whole ones only", () => {
+  expect(idsOfTitle("PAY-2 PAY-11 a second click")).toEqual(["PAY-2", "PAY-11"]);
+  expect(idsOfTitle("[PAY-A1] trusted")).toEqual(["PAY-A1"]);
+  expect(idsOfTitle("PAY-1: PAY, then")).toEqual(["PAY-1"]);
+  expect(idsOfTitle("PAY-1x no")).toEqual([]);
+  expect(idsOfTitle("PAY-1-2 no")).toEqual([]);
+  expect(idsOfTitle("pays PAY-1")).toEqual([]);
+});
+
+test("importsOf: imports, re-exports and import() with their lines", () => {
+  expect(importsOf("a.tsx", `import type { A } from "./a";\n// import "./no"\nexport * from "./b";\nexport { c } from "./c";\nconst d = () => import("./d");\nimport(x);\nimport(\`./e\`);\n`)).toEqual([
+    { specifier: "./a", line: 1 },
+    { specifier: "./b", line: 3 },
+    { specifier: "./c", line: 4 },
+    { specifier: "./d", line: 5 },
+    { specifier: "./e", line: 7 },
+  ]);
+});
+
+describe("the sample shop", () => {
+  test("holds as written: no problems, one known violation, tests linked, one scenario open", async () => {
+    const info = await contractsInfo(shop());
+    expect(messages(info)).toEqual([]);
+    expect(info.folders.map((f) => f.dir)).toEqual(["", "src/orders", "src/payments", "src/reports"]);
+    expect(info.folders[0]!.concepts).toEqual([{ name: "Left to pay", file: ".contracts/concepts/left-to-pay.md" }]);
+    for (const l of info.folders.flatMap((f) => f.files.flatMap((c) => c.lines))) if (l.imports) expect(broken(l)).toEqual([]);
+    expect(lineOf(info, "PAY-R1").imports!.violations).toEqual([{ from: "src/reports/daily.ts", line: 3, to: "src/payments/ledger.ts", known: true }]);
+    expect(lineOf(info, "PAY-11").tests.map((t) => t.titles)).toEqual([["PAY-2 PAY-11 the customer clicks Pay twice"]]);
+    expect(lineOf(info, "PAY-9").tests).toHaveLength(1);
+    expect(lineOf(info, "PAY-13").tests).toEqual([]);
+  });
+
+  test("a screen that reaches into payments breaks the payments rule, though nobody touched payments", async () => {
+    const info = await contractsInfo(shop({ "src/ui/PayButton.tsx": (t) => `import { Ledger } from "../payments/ledger";\n${t}\nexport const l = new Ledger();\n` }));
+    expect(broken(lineOf(info, "PAY-R1"))).toEqual(["src/ui/PayButton.tsx:1 -> src/payments/ledger.ts"]);
+  });
+
+  test("never / only: a file, a folder and a package", async () => {
+    const info = await contractsInfo(
+      shop({
+        "src/orders/order.ts": (t) => `import { PaymentService } from "../payments/payment-service.ts";\nimport { useState } from "react";\n${t}`,
+        "src/money.ts": (t) => `import https from "node:https";\nimport { readFileSync } from "node:fs";\n${t}`,
+      }),
+    );
+    expect(broken(lineOf(info, "ORD-R1"))).toEqual(["src/orders/order.ts:1 -> src/payments/payment-service.ts"]);
+    expect(broken(lineOf(info, "APP-R1"))).toEqual(["src/orders/order.ts:2 -> react"]);
+    expect(broken(lineOf(info, "PAY-R2"))).toEqual(["src/money.ts:1 -> node:https"]);
+    // the reports are exempt from it, src/money.ts isn't
+    expect(broken(lineOf(info, "APP-R3"))).toEqual(["src/money.ts:2 -> node:fs"]);
+  });
+
+  test("a test may import what app code may not", async () => {
+    const info = await contractsInfo(shop({ "src/ui/pay.test.ts": () => `import { Ledger } from "../payments/ledger.ts";\nimport { test } from "bun:test";\ntest("x", () => void new Ledger());\n` }));
+    expect(broken(lineOf(info, "PAY-R1"))).toEqual([]);
+  });
+
+  test("renaming a test takes its proof away", async () => {
+    const info = await contractsInfo(shop({ "src/payments/payment-service.test.ts": (t) => t.replace("PAY-12 the provider", "the provider") }));
+    expect(lineOf(info, "PAY-12").tests).toEqual([]);
+    expect(proofOf(lineOf(info, "PAY-12"), info, { results: {}, fileResults: {} }).state).toBe("noproof");
+  });
+
+  test("levels: the rules above come down, an exemption shows its reason, a locked rule refuses it", async () => {
+    const root = shop();
+    const down = (i: ContractsInfo, dir: string) => inheritedLines(i.folders, dir).map((x) => [x.line.id, x.exempt]);
+    const info = await contractsInfo(root);
+    expect(down(info, "src/reports")).toEqual([
+      ["APP-R1", undefined],
+      ["APP-R2", undefined],
+      ["APP-R3", "reports are written to files for the accountant"],
+    ]);
+    // a service's own lines don't: nothing of payments shows in orders
+    expect(down(info, "src/orders").some(([id]) => String(id).startsWith("PAY"))).toBe(false);
+    edit(root, ".contracts/rules.md", (t) => `${t.trimEnd()}\n  locked: yes\n`);
+    const locked = await contractsInfo(root);
+    expect(down(locked, "src/reports")[2]).toEqual(["APP-R3", undefined]);
+    expect(broken(lineOf(locked, "APP-R3"))).toEqual(["src/reports/daily.ts:1 -> node:fs"]);
+    expect(messages(locked)).toEqual(["src/reports/.contracts/rules.md:4 APP-R3 is locked in .contracts/rules.md, so this exemption doesn't count"]);
+  });
+
+  test("a rule that can't be checked is never called checked", async () => {
+    const info = await contractsInfo(
+      shop({
+        "src/orders/.contracts/orders.md": (t) => t.replace("never imports: src/payments", "never imports: src/paymnts"),
+        "src/payments/.contracts/rules.md": (t) => t.replace("uses only: payment-service.ts", "uses only: service.ts"),
+        ".contracts/rules.md": (t) => t.replace("never imports: node:fs", "never imports: payments"),
+      }),
+    );
+    for (const id of ["ORD-R1", "PAY-R1", "APP-R3"]) expect([id, proofOf(lineOf(info, id), info, { results: {}, fileResults: {} }).state]).toEqual([id, "noproof"]);
+    expect(messages(info).join("\n")).toContain("If you mean the folder, write src/payments");
+  });
+
+  test("a repeated ID, an exemption without a reason, a known import that's gone", async () => {
+    const info = await contractsInfo(
+      shop({
+        "src/orders/.contracts/orders.md": (t) => `${t}PAY-1 twice\n`,
+        "src/reports/.contracts/rules.md": () => "# Reports\n## Exempt\nAPP-R3\nPAY-R1 not above\n",
+        "src/reports/daily.ts": (t) => t.replace('import type { Ledger } from "../payments/ledger.ts";', "type Ledger = { payments: any[] };"),
+      }),
+    );
+    expect(messages(info)).toEqual([
+      "src/payments/.contracts/processing.md:6 PAY-1 is already used in src/orders/.contracts/orders.md, line 11",
+      "src/payments/.contracts/rules.md:4 PAY-R1: src/reports/daily.ts no longer imports src/payments/ledger.ts. Remove its “known:” line",
+      "src/reports/.contracts/rules.md:3 The exemption from APP-R3 needs a reason",
+      "src/reports/.contracts/rules.md:4 PAY-R1 isn't a rule from a folder above",
+    ]);
+  });
+
+  test("in a package of a monorepo, paths start at the package and `only` stays in it", async () => {
+    const root = join(tmp, "mono");
+    cpSync(shop(), join(root, "apps/shop"), { recursive: true });
+    mkdirSync(join(root, "apps/other"));
+    writeFileSync(join(root, "package.json"), "{}");
+    writeFileSync(join(root, "apps/other/package.json"), "{}");
+    writeFileSync(join(root, "apps/other/a.ts"), 'import "react";\nimport "node:https";\n');
+    const info = await contractsInfo(root);
+    expect(messages(info)).toEqual([]);
+    for (const l of info.folders.flatMap((f) => f.files.flatMap((c) => c.lines))) if (l.imports) expect([l.id, broken(l)]).toEqual([l.id, []]);
+  });
+});
+
+describe("a line's state", () => {
+  const at = Date.now() + 60_000;
+  const result = (info: ContractsInfo, id: string, over: Partial<TestResult> = {}): Record<string, TestResult> => {
+    const t = lineOf(info, id).tests[0]!;
+    return { [t.id]: { id: t.id, file: t.file, titles: t.titles, status: "passed", run: "r", at, ...over } };
+  };
+  const state = (info: ContractsInfo, id: string, results: Record<string, TestResult>) => proofOf(lineOf(info, id), info, { results, fileResults: {} });
+
+  test("not run, tested, broken, out of date, assumed, checked, known", async () => {
+    const root = shop();
+    const info = await contractsInfo(root);
+    expect(state(info, "PAY-11", {}).state).toBe("notrun");
+    expect(state(info, "PAY-11", result(info, "PAY-11")).state).toBe("tested");
+    const bad = state(info, "PAY-11", result(info, "PAY-11", { status: "failed", errors: [{ message: "2 charges", frames: [{ file: "src/payments/payment-service.test.ts", line: 33, own: true }] }] }));
+    expect(bad).toMatchObject({ state: "broken", tests: [{ state: "failed", message: "2 charges", failedLine: 33 }] });
+    expect(state(info, "PAY-11", result(info, "PAY-11", { status: "skipped" })).state).toBe("notrun");
+    expect(state(info, "PAY-A1", {}).state).toBe("assumed");
+    expect(state(info, "APP-R1", {}).state).toBe("checked");
+    expect(state(info, "PAY-R1", {}).state).toBe("known");
+    // money.ts is two imports away from the test: a change there makes its pass old
+    utimesSync(join(root, "src/money.ts"), new Date(at + 1000), new Date(at + 1000));
+    const later = await contractsInfo(root);
+    expect(state(later, "PAY-11", result(later, "PAY-11")).state).toBe("outdated");
+  });
+
+  test("each case of a test.each counts, and one failing case breaks the line", async () => {
+    const info = await contractsInfo(shop());
+    const t = lineOf(info, "PAY-3").tests[0]!;
+    const cases = (last: TestResult["status"]) => Object.fromEntries([100, 249.99, 250.01].map((v, i) => [`c${i}`, { id: `c${i}`, file: t.file, titles: [`PAY-3 paying ${v} PLN of 250 is refused`], status: i === 2 ? last : ("passed" as const), run: "r", at }]));
+    expect(state(info, "PAY-3", cases("passed")).state).toBe("tested");
+    expect(state(info, "PAY-3", cases("failed")).state).toBe("broken");
+  });
+
+  test("a test file that doesn't load breaks its lines", async () => {
+    const info = await contractsInfo(shop());
+    const file = lineOf(info, "PAY-11").tests[0]!.file;
+    expect(proofOf(lineOf(info, "PAY-11"), info, { results: {}, fileResults: { [file]: { file, status: "failed", run: "r", at, errors: [{ message: "Cannot find module", frames: [] }] } } })).toMatchObject({ state: "broken", tests: [{ message: "Cannot find module" }] });
+  });
+});
+
+describe("/api/contracts", () => {
+  const ask = (sub: string, method: string, body: unknown, ok = true) => contractsRequest(sub, method, new URLSearchParams(method === "GET" ? { path: String(body) } : {}), "application/json", body, { knownRoot: () => ok });
+
+  test("the gates", async () => {
+    expect((await ask("", "POST", {})).status).toBe(405);
+    expect((await ask("/nope", "POST", {})).status).toBe(404);
+    expect((await ask("/known", "GET", "/x")).status).toBe(405);
+    expect((await contractsRequest("/known", "POST", new URLSearchParams(), "text/plain", {}, { knownRoot: () => true })).status).toBe(415);
+    expect((await ask("/known", "POST", undefined)).status).toBe(400);
+    expect((await ask("", "GET", tmp, false)).status).toBe(403);
+  });
+
+  test("known: writes the new violations under the rule, once", async () => {
+    const file = "src/payments/.contracts/rules.md";
+    const root = shop({ "src/ui/PayButton.tsx": (t) => `import "../payments/ledger.ts";\n${t}` });
+    for (let i = 0; i < 2; i++) {
+      const r = await ask("/known", "POST", { path: root, file, id: "PAY-R1" });
+      expect(r.status).toBe(200);
+      expect(broken(lineOf(r.body as ContractsInfo, "PAY-R1"))).toEqual([]);
+    }
+    expect(readFileSync(join(root, file), "utf8")).toContain("  known: src/reports/daily.ts -> src/payments/ledger.ts\n  known: src/ui/PayButton.tsx -> src/payments/ledger.ts\nPAY-R2");
+    expect((await ask("/known", "POST", { path: root, file: "package.json", id: "PAY-R1" })).status).toBe(400);
+  });
+
+  test("create: only a folder of the project, never over a contract", async () => {
+    const root = shop();
+    symlinkSync(tmpdir(), join(root, "out"));
+    for (const dir of ["../x", "/etc", "nope", "package.json", "out", "src/orders/.contracts"]) expect([dir, (await ask("/create", "POST", { path: root, dir })).status]).toEqual([dir, 400]);
+    const file = join(root, "src/ui/.contracts/contract.md");
+    await ask("/create", "POST", { path: root, dir: "src/ui" });
+    writeFileSync(file, "# Mine\n");
+    expect((await ask("/create", "POST", { path: root, dir: "src/ui" })).status).toBe(200);
+    expect(readFileSync(file, "utf8")).toBe("# Mine\n");
+  });
+});

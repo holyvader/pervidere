@@ -264,3 +264,7 @@ tsc -p packages/scanner --noEmit                # tsc is TS 7 (Go)
 Fixtures live in `packages/fixtures/{next-app,react-app}`. Add a fixture file for every new feature and assert on edges/nodes in `packages/scanner/test/scanner.test.ts`.
 
 Perf check on a big repo: shallow-clone one into the scratchpad (e.g. `shadcn-ui/ui`, apps/v4 ≈ 3.6k files) and run `--no-cache --stats --out <scratch>`. Baseline: parse ≈ 0.4s, types ≈ 1.0s, graph ≈ 0.1s, warm rescan with cache ≈ a few ms. Profile with `bun --cpu-prof`.
+
+## Contracts (`src/contracts.ts`)
+
+`contractsInfo(root)` reads every `.contracts/*.md` and checks its import rules against the files on disk (not a snapshot): its own fast pass over `import` / `export … from` / `import("…")` with oxc-parser's module record, cached per file by mtime and size, resolved with `createResolver`. `require()` isn't read. Paths in a contract start at its folder, else at the nearest folder above where they lead somewhere; `only … imports:` covers the package the contract is in. Imports made by test files never break a rule. A project without `.contracts` costs one file listing. Fixture: `packages/fixtures/contracts-app`, a small shop whose tests really run (`bun test`).

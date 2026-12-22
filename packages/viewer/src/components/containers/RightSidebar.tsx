@@ -1,10 +1,10 @@
 import { Panel, PANEL_STRIP } from "@pervidere/design-system";
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { endDrag, revealView, rightContent, rightViews, setSplitRatio, startDrag, useViewLayout, VIEW_DRAG_TYPE } from "../../lib/viewContainers.ts";
 import { DEFAULT_RATIO, ratioAt, type ViewId } from "../../lib/viewLayout.ts";
-import { SIDEBAR_WIDTH, detailsShown, useExplorer } from "../../store.ts";
+import { SIDEBAR_WIDTH, detailsShown, saveSidebarWidth, useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { viewDropProps } from "./viewDrop.ts";
 import { HostedView } from "./HostedView.tsx";
@@ -30,7 +30,7 @@ export function RightSidebar() {
   if (!content || (space && "view" in content && content.view === "claude" && !claudeOpen)) return null;
   return (
     <Panel
-      resize={{ width, onWidthChange: useExplorer.getState().setSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
+      resize={{ width, onWidthChange: useExplorer.getState().setSidebarWidth, onWidthCommit: saveSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
       collapse={{ collapsed: !unfolded, strip: <RightRail />, width: layout.railHidden ? 0 : PANEL_STRIP }}
       display="flex"
       flexDirection="column"
@@ -38,17 +38,20 @@ export function RightSidebar() {
       data-container="right"
       {...viewDropProps("right")}
     >
-      {"split" in content ? <Split pair={content.split} ratio={layout.ratio} /> : <HostedView key={content.view} id={content.view} container="right" />}
+      {"split" in content ? <Split top={content.split[0]} bottom={content.split[1]} ratio={layout.ratio} /> : <View key={content.view} id={content.view} container="right" />}
     </Panel>
   );
 }
 
-function Split({ pair, ratio }: { pair: [ViewId, ViewId]; ratio: number }) {
+/** The views don't follow the width in React: dragging the edge only lays them out again (a long conversation took 0.5 s a frame to render). */
+const View = memo(HostedView);
+
+const Split = memo(function Split({ top, bottom, ratio }: { top: ViewId; bottom: ViewId; ratio: number }) {
   const box = useRef<HTMLDivElement>(null);
   return (
     <div className="pv-split" ref={box} data-split="">
       <div className="pv-split__half" style={{ flex: `${ratio} 1 0` }} data-half="top">
-        <HostedView key={pair[0]} id={pair[0]} container="right" half={0} />
+        <View key={top} id={top} container="right" half={0} />
       </div>
       <div
         role="separator"
@@ -90,11 +93,11 @@ function Split({ pair, ratio }: { pair: [ViewId, ViewId]; ratio: number }) {
         onContextMenu={(e) => openMenu(e, sashMenu(), "Split views")}
       />
       <div className="pv-split__half" style={{ flex: `${1 - ratio} 1 0` }} data-half="bottom">
-        <HostedView key={pair[1]} id={pair[1]} container="right" half={1} />
+        <View key={bottom} id={bottom} container="right" half={1} />
       </div>
     </div>
   );
-}
+});
 
 /** The folded right sidebar (R6): one icon per view (Claude's working dot), a click opens it there. */
 function RightRail() {

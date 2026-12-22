@@ -7,6 +7,8 @@ import { dur, EASE } from "../motion.ts";
 export interface PanelResize {
   width: number;
   onWidthChange: (width: number) => void;
+  /** The width settled (the drag ended, a key, a double-click): the time to store it, not on every move. */
+  onWidthCommit?: (width: number) => void;
   min?: number;
   max?: number;
   /** Double-clicking the handle goes back to this width. */
@@ -33,8 +35,9 @@ const SIDE_BORDER = (side: "left" | "right") => (side === "left" ? { borderRight
 
 /**
  * Side panel (file tree, details), docked flush against the canvas: the panel background with a
- * hairline on its inner edge. With `resize`, that edge is a drag handle (plain pointer events: no
- * re-render storm, the width is reported as it changes). With `collapse`, it folds to a thin strip
+ * hairline on its inner edge. With `resize`, that edge is a drag handle (plain pointer events:
+ * the width is reported once per frame while it changes, and `onWidthCommit` says when it settled).
+ * Every report re-renders the panel, so heavy `children` should be memoized by the caller. With `collapse`, it folds to a thin strip
  * and back: the width animates (motion `panel`) while the content, kept at its full width so nothing
  * reflows, fades out.
  */
@@ -47,12 +50,16 @@ export function Panel({ children, resize, collapse, ...rest }: BoxProps & { resi
       </Box>
     );
   }
-  const { width, onWidthChange, min = 320, max = 900, defaultWidth, side = "right" } = resize;
+  const { width, onWidthChange, onWidthCommit, min = 320, max = 900, defaultWidth, side = "right" } = resize;
   const collapsed = !!collapse?.collapsed;
   const collapsedWidth = collapse?.width ?? PANEL_STRIP;
   // dragging towards the window's middle widens the panel
   const dir = side === "right" ? -1 : 1;
   const clamp = (w: number) => Math.round(Math.min(Math.max(w, min), Math.min(max, window.innerWidth - 360)));
+  const settle = (w: number) => {
+    onWidthChange(w);
+    onWidthCommit?.(w);
+  };
   return (
     <Box
       position="relative"
@@ -88,22 +95,34 @@ export function Panel({ children, resize, collapse, ...rest }: BoxProps & { resi
             setDragging(true);
             const startX = e.clientX;
             const startW = width;
-            const move = (ev: PointerEvent) => onWidthChange(clamp(startW + dir * (ev.clientX - startX)));
+            // a mouse reports several moves per frame: only the last one is laid out
+            let next = startW;
+            let frame = 0;
+            const move = (ev: PointerEvent) => {
+              next = clamp(startW + dir * (ev.clientX - startX));
+              frame ||= requestAnimationFrame(() => {
+                frame = 0;
+                onWidthChange(next);
+              });
+            };
             const up = () => {
+              cancelAnimationFrame(frame);
+              if (next !== startW) settle(next);
               delete el.dataset.dragging;
               setDragging(false);
-              el.removeEventListener("pointermove", move);
-              el.removeEventListener("pointerup", up);
-              el.removeEventListener("pointercancel", up);
+              window.removeEventListener("pointermove", move);
+              window.removeEventListener("pointerup", up);
+              window.removeEventListener("pointercancel", up);
             };
-            el.addEventListener("pointermove", move);
-            el.addEventListener("pointerup", up);
-            el.addEventListener("pointercancel", up);
+            // on the window: the handle goes away when the panel folds for lack of room mid-drag
+            window.addEventListener("pointermove", move);
+            window.addEventListener("pointerup", up);
+            window.addEventListener("pointercancel", up);
           }}
-          onDoubleClick={() => defaultWidth && onWidthChange(clamp(defaultWidth))}
+          onDoubleClick={() => defaultWidth && settle(clamp(defaultWidth))}
           onKeyDown={(e) => {
-            if (e.key === "ArrowLeft") onWidthChange(clamp(width - dir * 24));
-            else if (e.key === "ArrowRight") onWidthChange(clamp(width + dir * 24));
+            if (e.key === "ArrowLeft") settle(clamp(width - dir * 24));
+            else if (e.key === "ArrowRight") settle(clamp(width + dir * 24));
           }}
         />
       )}

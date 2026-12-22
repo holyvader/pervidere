@@ -424,6 +424,8 @@ bun run scan packages/fixtures/next-app
 PW_CHROMIUM_PATH=~/Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell \
   bun --cwd packages/viewer e2e [screenshotDir]
 ```
+Claude panel width drag: `bun packages/viewer/e2e/claudeResize.ts [turns]` (needs a server with PERVIDERE_FAKE_AGENT=1) gives frame times on a long conversation. The width is store state set every frame of a drag, so what sits inside a resizable `Panel` must be memoized (RightSidebar's `View`), and it's written to the settings only in `onWidthCommit`.
+
 Canvas performance with thousands of nodes: `bun packages/viewer/e2e/benchSnapshot.ts <scan dir> <out dir> <copies>` (a scan copied N times; 4 copies of `packages/viewer` ≈ 2,800 nodes), a test server on `<out dir>`, then `bun --cwd packages/viewer bench [chromium|webkit] [snapshot file] [screenshot dir]` (see the react-flow skill, "Level of detail"). Dev-mode React: compare runs with each other, not with the packaged app.
 Afterwards stop **only that server**: `kill "$(cat /tmp/pv-test.pid)"`. Never `pkill -f "bun --filter @pervidere/viewer dev"` or `pkill -f vite`: that pattern matches the user's own `bun run dev` and kills their server.
 Pass a screenshot dir and look at the PNG to check layout visually. In dev, `window.__pv` is the zustand store: tests can call `__pv.getState().addNodes([...])` to build big canvases, and you can profile with CDP `Profiler.*` through `page.context().newCDPSession(page)`. Extend `e2e/smoke.ts` when adding user flows. Use accessible names (`getByRole(..., { name })`); every icon button has a label through `ActionIconButton`.

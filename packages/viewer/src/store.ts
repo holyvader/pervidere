@@ -855,10 +855,8 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       if (message) noticeTimer = setTimeout(() => set({ notice: undefined }), 7000);
     },
 
-    setSidebarWidth: (width) => {
-      writeSetting(KEYS.sidebar, width);
-      set({ sidebarWidth: width });
-    },
+    // (every frame of a drag: stored once it ends, `saveSidebarWidth`)
+    setSidebarWidth: (width) => set({ sidebarWidth: width }),
 
     inspect: (id) => set({ inspectedId: id }),
 
@@ -1157,6 +1155,8 @@ type ColumnState = Pick<ExplorerState, "room" | "sidebarWidth" | "detailsOpen" |
 /** The widths the editor area shares out now (lib/viewModel.ts `columnsOf`). */
 export const columnsIn = (s: ColumnState) =>
   columnsOf({ room: s.room, sidebar: s.detailsOpen ? s.sidebarWidth : 0, dock: s.panelWidth, dockOpen: s.panels.diagram || s.panels.preview, forced: s.detailsForced });
+/** Remembers the right sidebar's width, once a resize has settled. */
+export const saveSidebarWidth = (width: number) => writeSetting(KEYS.sidebar, width);
 /** The right sidebar is unfolded: open, and with room for it (or asked for anyway). */
 export const detailsShown = (s: ColumnState) => s.detailsOpen && columnsIn(s).sidebar;
 /** The live preview is on screen (its panel on the right). */

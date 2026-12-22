@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.2.1
+- Fixed: Changing the Claude panel's width no longer lags in a long conversation
+  The edge follows the pointer smoothly, and the same goes for Details and any other view in the right sidebar.
+
 ## 0.2.0
 - New: The app is now called Pervidere, with a new logo, app icon and installer
   It installs as Pervidere.app next to the old React App Explorer.app, which you can then delete.

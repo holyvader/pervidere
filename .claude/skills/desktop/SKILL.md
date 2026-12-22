@@ -24,7 +24,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   Listed with `builtin: true`; never written or removed (`/remove` → 400); a user-folder plugin with the same
   id wins (`overridesBuiltin`), and removing it keeps the keychain entries (bound by id). The server logs
   `plugins: <dir>; built in: <dir|none>` at start.
-- **The app's old name** (React App Explorer, up to 0.1.66): `legacy.cjs` copies the old data folder and
+- **The app's old name** (up to 0.1.66): `legacy.cjs` copies the old data folder and
   sign-ins on the first launch (never moves or changes them; open worktrees are linked, not copied), and
   `packages/schema/src/legacy.ts` lists every old name still read (settings, keychain, `git config` keys,
   thread branches and markers, the plugin global). New code writes the new names only; legacyNames.test.ts
@@ -77,7 +77,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `--user-data-dir`; reads `Menu.getApplicationMenu()` with `app.evaluate`, clicks items with
   `item.click(undefined, win)`, presses keys with `webContents.sendInputEvent`. macOS key order can't be
   checked there: see the manual Mac list in the PR.
-- `packages/desktop/package.ts` — `@electron/packager`: `React App Explorer.app` (bundle id
+- `packages/desktop/package.ts` — `@electron/packager`: `Pervidere.app` (bundle id
   `dev.pervidere.app`, the version from `package.json`, `LSMinimumSystemVersion` 13.0 — Bun's minimum),
   the sidecar, `tsgo/`, `builtin-plugins/` and `loading/` as resources, ad-hoc signed (nested executables first), and a
   `.dmg` in `out/` made by **appdmg**: its window (660 × 400) is `dmg/background.png` + `@2x` (combined
@@ -89,8 +89,8 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   appearance) and keeps the icons' names black over a picture, so a light picture reads either way.
   Change the look in `dmg/background.html`, then `bun packages/desktop/dmg/render.ts` (headless
   Chromium, the design system's bundled fonts) and commit the PNGs. Unmount an open copy before
-  opening a rebuilt one (`hdiutil detach "/Volumes/React App Explorer"`): otherwise it mounts as
-  "React App Explorer 1" and Finder shows the old one.
+  opening a rebuilt one (`hdiutil detach "/Volumes/Pervidere"`): otherwise it mounts as
+  "Pervidere 1" and Finder shows the old one.
   appdmg runs as **its CLI under Node**: its `macos-alias` addon doesn't link CoreFoundation and only
   loads inside Node (Bun: "symbol not found … _kCFURLVolumeNameKey"). `macos-alias` and `fs-xattr` are
   in the root `trustedDependencies` (native builds).
@@ -121,7 +121,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - If the sidecar dies, `main.cjs` shows the reason (exit code/signal and the last stderr lines) on the
   bundled loading page (`window.pvServerFailed`), with the quarantine fix command.
 - Downloaded builds are still quarantined and not notarized: users need right-click → Open, or
-  `xattr -dr com.apple.quarantine "/Applications/React App Explorer.app"`. A real fix needs a
+  `xattr -dr com.apple.quarantine "/Applications/Pervidere.app"`. A real fix needs a
   Developer ID certificate plus notarization.
 - **Claude Code (`/api/agent`, `scanner/src/agent.ts`)** runs the user's installed `claude` through the
   Agent SDK (`pathToClaudeCodeExecutable`), never the SDK's bundled binary (the optional
@@ -215,12 +215,12 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 
 ## Run / build
 - App icon and branding: see the `design-system` skill ("Brand & shell"). `loading/index.html` shows the mark (inline SVG) while the sidecar starts.
-- `bun run desktop:build` → `packages/desktop/out/React App Explorer-darwin-<arch>/React App Explorer.app` and
-  `out/React App Explorer_<version>_<arch>.dmg`. `bun run desktop:dev` builds the sidecar and opens a dev window
+- `bun run desktop:build` → `packages/desktop/out/Pervidere-darwin-<arch>/Pervidere.app` and
+  `out/Pervidere_<version>_<arch>.dmg`. `bun run desktop:dev` builds the sidecar and opens a dev window
   (`electron .`, reading `binaries/`); `bun --filter @pervidere/desktop start` skips the sidecar build.
 - Releases: bump `version` in `packages/desktop/package.json`, build, publish the `.dmg` as a GitHub
   pre-release tagged `desktop-v<version>`.
-- Check a packaged build: run `…/React App Explorer.app/Contents/MacOS/React App Explorer` from a shell
+- Check a packaged build: run `…/Pervidere.app/Contents/MacOS/Pervidere` from a shell
   (it logs `[pervidere] opening <url>`), curl that URL's `/api/snapshots`, then `kill -TERM` it — the sidecar
   must be gone afterwards.
 - Test the sidecar alone: `PERVIDERE_TSGO_PATH=…/binaries/tsgo/tsc …/pervidere-server-<triple> --port 5288 --snapshots <dir> --builtin-plugins …/binaries/builtin-plugins`

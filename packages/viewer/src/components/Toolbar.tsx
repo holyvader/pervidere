@@ -37,8 +37,8 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
           center gives way first, the right part keeps its size */}
       <Flex flex="1 1 auto" minW="0" align="center" gap="1">
         <Flex align="center" gap="8px" flexShrink={0} mr="1">
-          <BrandMark size={20} />
-          <Text fontSize={textPx(12.5)} fontWeight="bold" letterSpacing="0.04em" color="fg" aria-label="React App Explorer" title="React App Explorer" hideBelow="xl">
+          <BrandMark />
+          <Text fontSize={textPx(12.5)} fontWeight="bold" color="fg" hideBelow="xl">
             Pervidere
           </Text>
         </Flex>

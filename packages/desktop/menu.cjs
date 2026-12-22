@@ -16,7 +16,7 @@ const ID_MAX = 1024;
 /** The lists the menu shows, and how many entries each keeps. */
 const LISTS = { recent: 10, projects: 12, scripts: 30, running: 30 };
 /** The one page-independent address: the repository's issues (Help → Report an Issue…). */
-const ISSUES_URL = "https://github.com/holyvader/react-app-explorer/issues";
+const ISSUES_URL = "https://github.com/holyvader/pervidere/issues";
 
 // ── the skeleton ────────────────────────────────────────────────────────────────────────────────
 // c(id, label, type?): an app command; r(role): a macOS / Electron role; SEP; list(name, type?): one
@@ -459,7 +459,7 @@ function buildTemplate(state, env = {}) {
     // no separator first, last or twice in a row (a list that's empty leaves two)
     const clean = submenu.filter((x, i, a) => x.type !== "separator" || (i > 0 && i < a.length - 1 && a[i - 1].type !== "separator"));
     while (clean.length && clean[clean.length - 1].type === "separator") clean.pop();
-    if (m.key === "app") menus.push({ label: env.appName ?? "React App Explorer", submenu: clean });
+    if (m.key === "app") menus.push({ label: env.appName ?? "Pervidere", submenu: clean });
     else menus.push({ label: m.label, ...(m.role ? { role: m.role } : {}), submenu: clean });
   }
   if (env.isPackaged === false) {

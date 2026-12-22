@@ -319,7 +319,7 @@ export async function createFork(ctx: ThreadsCtx, req: ForkRequest): Promise<For
           const dir = join(tree, sub);
           made.push({ lane: l.lane, ...(l.label ? { label: l.label } : {}), branch, carry: l.carry ?? "all", ...(l.writes ? { writes: l.writes } : {}), dir, tree, head: base });
           await git(repo, [...NOHOOKS, "worktree", "add", "-b", branch, tree, base], undefined, 300_000);
-          await git(repo, [...NOHOOKS, "worktree", "lock", "--reason", `React App Explorer parallel step ${id}/${l.lane}`, tree]);
+          await git(repo, [...NOHOOKS, "worktree", "lock", "--reason", `Pervidere parallel step ${id}/${l.lane}`, tree]);
           // the project's local files a dev server needs (ignored by git): regular files only
           for (const f of LOCAL_FILES) {
             try {
@@ -462,7 +462,7 @@ async function finishOnce(ctx: ThreadsCtx, root: string, f: ForkRec, action: Fin
         const files = (await namesBetween(f.repo, f.base, c.result)).slice(0, FILES_MAX);
         const m = await mergeTrees(f.repo, acc, c.result);
         if ("tree" in m) {
-          acc = (await git(f.repo, ["commit-tree", m.tree, "-p", acc, "-m", `merge ${c.l.lane}`], { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "pervidere@localhost", GIT_COMMITTER_NAME: "React App Explorer", GIT_COMMITTER_EMAIL: "pervidere@localhost" })).trim();
+          acc = (await git(f.repo, ["commit-tree", m.tree, "-p", acc, "-m", `merge ${c.l.lane}`], { GIT_AUTHOR_NAME: "Pervidere", GIT_AUTHOR_EMAIL: "pervidere@localhost", GIT_COMMITTER_NAME: "Pervidere", GIT_COMMITTER_EMAIL: "pervidere@localhost" })).trim();
           merged.push({ label: c.l.label ?? c.l.lane, files, result: c.result });
           out.set(c.l.lane, { outcome: "merged", ...projectNames(f, files) });
         } else {

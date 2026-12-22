@@ -1,4 +1,4 @@
-# React App Explorer
+# Pervidere
 
 Bun monorepo: `packages/scanner` (static analysis → graph snapshots), `packages/viewer` (the IDE UI: Vite + React 19 + React Flow + zustand), `packages/design-system` (Chakra v3 wrapper, the only place Chakra is imported), `packages/schema`, `packages/server` (sidecar) and `packages/desktop` (Electron). Conventions per package live in `.claude/skills/` (frontend, react-flow, design-system, scanner, desktop): read the one for the area before changing it.
 

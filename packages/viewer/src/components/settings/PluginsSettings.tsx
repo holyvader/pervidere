@@ -350,7 +350,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
         : state === "paused"
           ? ["Not started: the app closed while starting plugins"]
           : state === "incompatible"
-            ? ["Needs a newer React App Explorer"]
+            ? ["Needs a newer Pervidere"]
             : [];
   const warnings = [...info.warnings, ...(found ?? []), ...(slow ? [slow] : []), ...(dropped?.messages ? [`${plural(dropped.messages, "message")} dropped (over 256 KB)`] : []), ...(dropped?.notices ? [`${plural(dropped.notices, "notice")} not shown`] : [])];
   const shownWarnings = more ? warnings : warnings.slice(0, 2);

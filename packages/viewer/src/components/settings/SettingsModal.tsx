@@ -247,7 +247,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       section: "Appearance",
       label: "Theme",
       hint: `${themes.active.label}${themes.active.hint ? ` · ${themes.active.hint}` : ""}`,
-      keywords: "dark mode light mode colour color scheme themes custom midnight cocoa snow sepia high contrast new create edit import",
+      keywords: "dark mode light mode colour color scheme themes custom pervidere midnight cocoa snow sepia high contrast new create edit import",
       control: (
         <Button size="2xs" variant="outline" rounded="l2" aria-expanded={importing} onClick={() => setImporting(!importing)}>
           <IconImport size={12} /> Import…

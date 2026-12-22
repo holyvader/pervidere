@@ -281,7 +281,7 @@ export async function createThread(ctx: ThreadsCtx, path: string, title: string,
     writeFileSync(join(folder, MARKER), JSON.stringify(marker));
     try {
       await git(repo, [...NOHOOKS, "worktree", "add", "-b", branch, tree, base], undefined, 300_000);
-      await git(repo, [...NOHOOKS, "worktree", "lock", "--reason", `React App Explorer thread ${id}`, tree]);
+      await git(repo, [...NOHOOKS, "worktree", "lock", "--reason", `Pervidere thread ${id}`, tree]);
     } catch (e) {
       rmSync(folder, { recursive: true, force: true });
       throw new HttpError(400, `Couldn't create the thread: ${(e as Error).message}`);

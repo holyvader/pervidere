@@ -54,7 +54,7 @@ watchUncaughtErrors((message) => useExplorer.getState().notify(message));
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {/* the last line: whatever breaks the whole window shows what happened and ways out */}
-    <ErrorBoundary area="React App Explorer" kind="app">
+    <ErrorBoundary area="Pervidere" kind="app">
       <DesignSystemProvider>
         <App />
       </DesignSystemProvider>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Packages the desktop app for macOS: `React App Explorer.app` with the sidecar (built by
+ * Packages the desktop app for macOS: `Pervidere.app` with the sidecar (built by
  * `bun run sidecar` into binaries/), tsgo, the built-in plugins and the loading page as resources, signed ad hoc, and a
  * .dmg next to it in out/ (its window: dmg/). The version is package.json's.
  *   bun run build      (sidecar + this)
@@ -15,7 +15,7 @@ const binaries = join(here, "binaries");
 const arch = process.arch === "arm64" ? "arm64" : "x64";
 const triple = arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin";
 const { version } = await Bun.file(join(here, "package.json")).json();
-const name = "React App Explorer";
+const name = "Pervidere";
 const out = join(here, "out");
 
 // the resources, at the names main.cjs looks for
@@ -44,7 +44,7 @@ const [appDir] = await packager({
   overwrite: true,
   prune: false,
   // only main.cjs, menu.cjs (the menu bar), legacy.cjs (the old app's data) and package.json go into the app
-  ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/menu\.d\.cts$/, /^\/package\.ts$/, /^\/icon\.svg$/],
+  ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/dmg/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/menu\.d\.cts$/, /^\/package\.ts$/, /^\/icon\.svg$/],
   extraResource: [join(stage, "pervidere-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading")],
 });
 const app = join(appDir!, `${name}.app`);
@@ -54,11 +54,11 @@ const resources = join(app, "Contents/Resources");
 for (const bin of [join(resources, "pervidere-server"), join(resources, "tsgo/tsc")]) execFileSync("codesign", ["--force", "--sign", "-", bin], { stdio: "inherit" });
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
 
-// the .dmg (appdmg): its window drawn like the app draws a diagram (dmg/background.html, rendered
-// by dmg/render.ts; the @2x image next to it makes it sharp on Retina), Finder's icons placed in its
-// two frames, the app's icon as the volume's
+// the .dmg (appdmg): its window's artwork (dmg/background.html, rendered by
+// dmg/render.ts; the @2x image next to it makes it sharp on Retina), Finder's icons placed at the
+// ends of its arrow, the app's icon as the volume's
 // (its CLI under Node: its macos-alias addon finds CoreFoundation in Node's process, not in Bun's)
-const dmg = join(out, `React App Explorer_${version}_${arch}.dmg`);
+const dmg = join(out, `Pervidere_${version}_${arch}.dmg`);
 const spec = join(out, "dmg.json");
 writeFileSync(
   spec,

@@ -1,4 +1,11 @@
-# React App Explorer
+<picture>
+  <source srcset="docs/brand/logo-dark.svg" media="(prefers-color-scheme: dark)">
+  <img src="docs/brand/logo.svg" alt="Pervidere" width="280">
+</picture>
+
+# Pervidere
+
+See beyond the code.
 
 Static analysis + interactive diagram for React / Next.js codebases.
 

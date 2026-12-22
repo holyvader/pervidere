@@ -131,7 +131,7 @@ const sizeText = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math
 export function attachmentNote(saved: readonly SavedAttachment[]): string {
   if (!saved.length) return "";
   const lines = saved.map((s) => `- ${s.name} (${s.type || "unknown type"}, ${sizeText(s.size)}${s.inline === "image" ? ", shown above" : s.inline === "document" ? ", included above" : ""}): ${s.path}`);
-  return `\n\nThe user attached ${saved.length === 1 ? "this file" : "these files"} in React App Explorer (saved outside the project; read ${saved.length === 1 ? "it" : "them"} from there, or copy into the project if asked):\n${lines.join("\n")}`;
+  return `\n\nThe user attached ${saved.length === 1 ? "this file" : "these files"} in Pervidere (saved outside the project; read ${saved.length === 1 ? "it" : "them"} from there, or copy into the project if asked):\n${lines.join("\n")}`;
 }
 
 /** The prompt for the SDK: plain text, or one user message with the images / PDFs as blocks before the text. */

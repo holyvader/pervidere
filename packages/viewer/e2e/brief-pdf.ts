@@ -1,5 +1,5 @@
 /**
- * One file for a designer (Claude Design): docs/redesign/react-app-explorer-redesign.pdf.
+ * One file for a designer (Claude Design): docs/redesign/pervidere-redesign.pdf.
  * The brief, every screen (captured by capture-states.ts) full width with its caption, and
  * appendices: today's tokens (theme.ts), the diagram CSS, the logo SVG and a sample of the data.
  *
@@ -57,7 +57,7 @@ const appendix = `
 <p>From the scan of the demo shop the screenshots show (${Object.keys(snap.nodes).length} nodes, ${snap.edges.length} relations). Every label, badge and section in the UI comes from these fields.</p>
 <pre><code>${esc(JSON.stringify(sample, null, 2))}</code></pre>`;
 
-const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>React App Explorer: redesign brief</title>
+const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Pervidere: redesign brief</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 @page { size: A4; margin: 16mm 14mm; }
@@ -87,7 +87,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 14pt 0; }
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page = await browser.newPage();
 await page.setContent(html, { waitUntil: "networkidle" });
-const out = `${dir}/react-app-explorer-redesign.pdf`;
-await page.pdf({ path: out, format: "A4", printBackground: true, margin: { top: "16mm", bottom: "16mm", left: "14mm", right: "14mm" }, displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: `<div style="font: 8px -apple-system, Helvetica, Arial, sans-serif; color: #8a93a0; width: 100%; padding: 0 14mm; display: flex; justify-content: space-between;"><span>React App Explorer · redesign brief</span><span class="pageNumber"></span></div>` });
+const out = `${dir}/pervidere-redesign.pdf`;
+await page.pdf({ path: out, format: "A4", printBackground: true, margin: { top: "16mm", bottom: "16mm", left: "14mm", right: "14mm" }, displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: `<div style="font: 8px -apple-system, Helvetica, Arial, sans-serif; color: #8a93a0; width: 100%; padding: 0 14mm; display: flex; justify-content: space-between;"><span>Pervidere · redesign brief</span><span class="pageNumber"></span></div>` });
 await browser.close();
 console.log("✔", out, `${(Bun.file(out).size / 1024 / 1024).toFixed(1)} MB`);

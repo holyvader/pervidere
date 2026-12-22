@@ -1,4 +1,4 @@
-// React App Explorer's desktop shell (Electron): starts the sidecar (local server + scanner + the
+// Pervidere's desktop shell (Electron): starts the sidecar (local server + scanner + the
 // built viewer, one Bun executable), waits for it to print its URL and points the window there. The
 // page talks to the sidecar over HTTP like it does to Vite in development — no Node or Electron API
 // is exposed to it (no preload, context isolation and the sandbox on).
@@ -175,7 +175,7 @@ function createWindow() {
     width: 1600,
     height: 1000,
     minWidth: 1000,
-    minHeight: 640, title: "React App Explorer",
+    minHeight: 640, title: "Pervidere",
     backgroundColor: "#111214",
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged },
@@ -256,7 +256,7 @@ function nativeContextMenu(win, params) {
 // (`shouldTalkTo`); the page gets nothing from Electron. The app commands' shortcuts are the page's
 // own keys, shown in the menu: `before-input-event` leaves them to the page (`isAppKey`).
 
-const menuEnv = { platform: process.platform, isPackaged: app.isPackaged, appName: "React App Explorer" };
+const menuEnv = { platform: process.platform, isPackaged: app.isPackaged, appName: "Pervidere" };
 /** What the page said last (sanitised), the template on screen, the loop's generation, the generation of the loop running (-1: none). */
 const menuBarState = { state: null, template: null, gen: 0, live: -1 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -347,7 +347,7 @@ function watchMenu(win) {
   });
 }
 
-app.setName("React App Explorer");
+app.setName("Pervidere");
 // no <webview> tags (they could turn Node back on) and no other windows, whichever page asks
 app.on("web-contents-created", (_e, contents) => {
   contents.on("will-attach-webview", (e) => e.preventDefault());
@@ -373,7 +373,7 @@ app.whenReady().then(() => {
     if (frame && !frame.parent && isOwnPage(frame.url) && !request.audioRequested) callback({ video: frame });
     else callback({});
   });
-  app.setAboutPanelOptions({ applicationName: "React App Explorer", applicationVersion: app.getVersion() });
+  app.setAboutPanelOptions({ applicationName: "Pervidere", applicationVersion: app.getVersion() });
   applyMenu();
   createWindow();
 });

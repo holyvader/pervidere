@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824"><rect x="100" y="100" width="824" height="824" rx="186" fill="#1E2025"/><rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="#33353B" stroke-width="3"/><rect x="396" y="264" width="154" height="44" rx="22" fill="#E6E7EA"/><rect x="594" y="264" width="44" height="44" rx="22" fill="#E8B84E"/><rect x="323" y="377" width="197" height="44" rx="22" fill="#E6E7EA"/><rect x="564" y="377" width="137" height="44" rx="22" fill="#E8B84E"/><rect x="250" y="490" width="240" height="44" rx="22" fill="#E6E7EA"/><rect x="534" y="490" width="240" height="44" rx="22" fill="#E8B84E"/><rect x="323" y="603" width="137" height="44" rx="22" fill="#E6E7EA"/><rect x="504" y="603" width="197" height="44" rx="22" fill="#E8B84E"/><rect x="396" y="716" width="44" height="44" rx="22" fill="#E6E7EA"/><rect x="474" y="716" width="154" height="44" rx="22" fill="#E8B84E"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1024" height="1024" role="img" aria-label="Pervidere">
+<defs>
+<clipPath id="pv-small-outline"><path d="M581 110.8489 A92 92 0 0 1 673 110.8489L1051 329.0873 A92 92 0 0 1 1097 408.7616L1097 845.2384 A92 92 0 0 1 1051 924.9127L673 1143.1511 A92 92 0 0 1 581 1143.1511L203 924.9127 A92 92 0 0 1 157 845.2384L157 408.7616 A92 92 0 0 1 203 329.0873Z"/></clipPath>
+
+</defs>
+  <path fill="#053936" d="M581 110.8489 A92 92 0 0 1 673 110.8489L1051 329.0873 A92 92 0 0 1 1097 408.7616L1097 845.2384 A92 92 0 0 1 1051 924.9127L673 1143.1511 A92 92 0 0 1 581 1143.1511L521 1108.5101 L521 1000 L366 1000 L366 1019.0208 L203 924.9127 A92 92 0 0 1 157 845.2384L157 408.7616 A92 92 0 0 1 203 329.0873Z"/>
+<g clip-path="url(#pv-small-outline)">  <path fill="#FFFFFF" d="M366 356.6743 A46 46 0 0 1 435 316.8372L878 572.6033 A46 46 0 0 1 878 652.2777L521 858.3917 L521 1108.5101 L366 1019.0208 Z"/>
+  <path fill="#053936" d="M521 505.0534 A10 10 0 0 1 536 496.3931L722 603.7803 A10 10 0 0 1 722 621.1008L536 728.4879 A10 10 0 0 1 521 719.8277Z"/>
+</g>
+</svg>

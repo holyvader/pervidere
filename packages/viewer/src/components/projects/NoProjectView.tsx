@@ -48,7 +48,7 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
     <div className="pv-noproj" data-no-project="" onContextMenu={areaMenu}>
       <div className="pv-noproj__col">
         <div className="pv-noproj__head">
-          <BrandMark size={44} tile />
+          <BrandMark size={48} />
           <div>
             <h2 className="pv-noproj__title">No project open</h2>
             <p className="pv-noproj__sub">Pick one in Projects on the left, open a folder, or clone one of your repositories.</p>

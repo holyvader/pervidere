@@ -60,7 +60,7 @@ export function WhatsNewDialog() {
       open={open}
       onOpenChange={(o) => !o && closeWhatsNew()}
       size="md"
-      title="What's new in React App Explorer"
+      title="What's new in Pervidere"
       description={
         <span data-testid="whats-new-versions">
           {since ? `${since} → ${current}` : `Version ${current}`} · {items.length} {items.length === 1 ? "change" : "changes"}

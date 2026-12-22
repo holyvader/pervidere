@@ -72,6 +72,45 @@ describe("built-in themes", () => {
   });
 });
 
+describe("the accent (Interface)", () => {
+  const theme = (id: string) => themes.BUILT_IN_THEMES.find((t) => t.id === id)!;
+  test("without one a theme keeps the selection blue: no accent token of its own", () => {
+    for (const t of themes.BUILT_IN_THEMES.filter((x) => !x.colors.accent)) expect([t.id, themes.accentTokens(t)]).toEqual([t.id, {}]);
+    expect(themes.optionalDefaults(theme("graphite")).accent).toMatch(/^#[0-9a-f]{6}$/);
+  });
+  test("Pervidere, dark and light, uses the logo's greens and reads", () => {
+    for (const [id, accent] of [["pervidere", "#3fdcac"], ["pervidere-light", "#00836f"]] as const) {
+      const t = theme(id);
+      const tok = themes.accentTokens(t);
+      expect(tok["accent.solid"]).toBe(accent);
+      expect(color.contrast(tok["accent.contrast"]!, tok["accent.solid"]!)).toBeGreaterThanOrEqual(4.5);
+      expect(color.contrast(tok["accent.fg"]!, tok["accent.subtle"]!)).toBeGreaterThanOrEqual(4.5);
+      expect(color.contrast(tok["accent.fg"]!, t.colors.background)).toBeGreaterThanOrEqual(4.5);
+      expect(color.contrast(tok["selection.solid"]!, t.colors.background)).toBeGreaterThanOrEqual(3);
+      // text on a selected row, code on the editor's selection
+      const rows = themes.themeTokens(t);
+      expect(color.contrast(t.colors.text, rows["selection.treeRow"]!)).toBeGreaterThanOrEqual(4.5);
+      for (const k of ["text", "keyword", "type", "string"] as const) expect([id, k, color.contrast(t.colors[k], rows["editor.selection"]!) >= 3]).toEqual([id, k, true]);
+    }
+  });
+  test("any accent is moved until its lines and text read", () => {
+    const paper = theme("paper");
+    const tok = themes.accentTokens({ mode: "light", colors: { ...paper.colors, accent: "#fff3a0" } });
+    expect(color.contrast(tok["accent.solid"]!, paper.colors.background)).toBeGreaterThanOrEqual(3);
+    expect(color.contrast(tok["accent.fg"]!, paper.colors.background)).toBeGreaterThanOrEqual(4.5);
+  });
+  test("the diagram keeps its palette's blue selection, whichever palette", () => {
+    const [shell, ...canvas] = themes.accentRules(theme("pervidere"));
+    expect(shell).toContain("--chakra-colors-selection-solid: #3fdcac");
+    expect(canvas.map((r) => /data-palette="(\w+)"/.exec(r)?.[1])).toEqual([undefined, "tinted", "ink", "graphite"]);
+    for (const r of canvas) {
+      expect(r).toContain(":is(.pv-canvas, .react-flow)");
+      expect(r).not.toContain("#3fdcac");
+    }
+    expect(themes.accentRules(theme("midnight"))).toEqual([]);
+  });
+});
+
 describe("theme files", () => {
   test("a pasted theme becomes a new custom one; missing colours are named", () => {
     const midnight = themes.BUILT_IN_THEMES.find((t) => t.id === "midnight")!;
@@ -569,7 +608,7 @@ describe("test colours (Tests & coverage)", () => {
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
     expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ACCENT_COLOR_KEYS, ...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");

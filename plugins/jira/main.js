@@ -1,4 +1,4 @@
-// Jira Cloud for React App Explorer (host API v2). Lists issues in a side view with filters, opens one
+// Jira Cloud for Pervidere (host API v2). Lists issues in a side view with filters, opens one
 // in a ticket tab, and creates a branch or starts a Claude thread from it. The site, the email and the
 // API token are typed in the app's own dialog; this code never sees the email or the token: requests
 // name the secret ("api-token") and the app's server adds the Basic header, only for the saved site.

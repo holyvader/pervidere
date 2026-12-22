@@ -388,7 +388,7 @@ bun packages/server/src/server.ts --port 0 --snapshots $S/store/snapshots --stat
 # Playwright: chromium.launch() (or webkit) → goto that URL
 # (once: `playwright-core install webkit`). Add nodes through the UI: Add → click the item → Done.
 ```
-Restart the server (a new port) with a fresh browser context to check that state survives a relaunch. Then, after `bun run desktop:build`, open the real app (`open -n …/React App Explorer.app`) and probe its sidecar with curl for anything server-side.
+Restart the server (a new port) with a fresh browser context to check that state survives a relaunch. Then, after `bun run desktop:build`, open the real app (`open -n …/Pervidere.app`) and probe its sidecar with curl for anything server-side.
 
 ## Tests workspace (lib/tests.ts, lib/testsView.ts, lib/testGutter.ts, components/tests/)
 - Rail item "Tests" (`TreeView "tests"`, a `SpaceView` drawn over the main column and kept mounted, `testsMounted` in App). Side panel (packages, runner chip, filter chips, tree of file → suite → test), workspace (Result / Output tabs, `RunLog` shared with Scripts), the **test bar** on top of Code for a source file whose test file matches (`barMatch`: `__tests__/x.(spec|test).ts`, sibling), and a gutter (`.cm-pvTest`, click runs, failure block widget).

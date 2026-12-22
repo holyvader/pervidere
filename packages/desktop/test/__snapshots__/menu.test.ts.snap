@@ -3,7 +3,7 @@
 exports[`a snapshot of the darwin bar per moment both keymaps 1`] = `
 {
   "code": [
-    "React App Explorer ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
+    "Pervidere ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
     "File ▸ ["Open Folder… (off)","Clone Repository… (off)","Switch Project… [Command+O]","Open Recent (off)","---","New Claude Thread (off)","---","Save [Command+S]","---","Reopen Closed Tab [Command+Shift+T]","Close Tab [Command+W]","Close Other Tabs (off)","Close All Tabs (off)","---","Close Project (off)"]",
     "Edit ▸ ["undo","redo","---","cut","copy","paste","pasteAndMatchStyle","delete","selectAll","---","Find [Command+F]","Find in Files [Command+Shift+F]","---","Format Document [Alt+Shift+F]","Rename Symbol… [F2]"]",
     "View ▸ ["Command Palette… [Command+Shift+P]","---","Code [Command+1]","Render Tree [Command+2]","Call Tree [Command+3]","---","Diagram [Command+4]","Live Preview [Command+5]","Open App Root in the Render Tree (off)","---","Explorer [Command+Shift+E]","Changes [Ctrl+Shift+G]","Tests (off)","---","Side Panel [Command+B]","Right Sidebar (Details · Claude) [Command+Alt+B]","Panel [Command+J]","---","Problems (off)","Usages (off)","Scripts (off)","Terminal (off)","New Terminal (off)","---","Claude [Command+Ctrl+I]","Follow Claude Edits (off)","Coverage Lens [Ctrl+Shift+L]","---","Split Editor [Command+\\\\]","Open Code to the Side (off)","---","Zoom In (off)","Zoom Out (off)","Fit Everything (off)","---","togglefullscreen"]",
@@ -14,7 +14,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 1`] = `
     "Help ▸ ["What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
   ],
   "diagram": [
-    "React App Explorer ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
+    "Pervidere ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
     "File ▸ ["Open Folder… (off)","Clone Repository… (off)","Switch Project… [Command+O]","Open Recent (off)","---","New Claude Thread (off)","---","Save (off) [Command+S]","---","Reopen Closed Tab (off) [Command+Shift+T]","Close Tab (off)","Close Other Tabs (off)","Close All Tabs (off)","---","Close Project (off)"]",
     "Edit ▸ ["undo","redo","---","cut","copy","paste","pasteAndMatchStyle","delete","selectAll","---","Find [Command+F]","Find in Files [Command+Shift+F]","---","Format Document (off) [Alt+Shift+F]","Rename Symbol… (off) [F2]"]",
     "View ▸ ["Command Palette… [Command+Shift+P]","---","Code [Command+1]","Render Tree [Command+2]","Call Tree [Command+3]","---","Diagram [Command+4]","Live Preview [Command+5]","Open App Root in the Render Tree (off)","---","Explorer [Command+Shift+E]","Changes [Ctrl+Shift+G]","Tests (off)","---","Side Panel [Command+B]","Right Sidebar (Details · Claude) [Command+Alt+B]","Panel [Command+J]","---","Problems (off)","Usages (off)","Scripts (off)","Terminal (off)","New Terminal (off)","---","Claude [Command+Ctrl+I]","Follow Claude Edits (off)","Coverage Lens [Ctrl+Shift+L]","---","Split Editor (off) [Command+\\\\]","Open Code to the Side (off)","---","Zoom In (off)","Zoom Out (off)","Fit Everything (off)","---","togglefullscreen"]",
@@ -26,7 +26,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 1`] = `
   ],
   "keymap": "vscode",
   "none": [
-    "React App Explorer ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
+    "Pervidere ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
     "File ▸ ["Open Folder… (off)","Clone Repository… (off)","Switch Project… [Command+O]","Open Recent (off)","---","New Claude Thread (off)","---","Save (off) [Command+S]","---","Reopen Closed Tab (off) [Command+Shift+T]","Close Tab (off)","Close Other Tabs (off)","Close All Tabs (off)","---","Close Project (off)"]",
     "Edit ▸ ["undo","redo","---","cut","copy","paste","pasteAndMatchStyle","delete","selectAll","---","Find (off) [Command+F]","Find in Files (off) [Command+Shift+F]","---","Format Document (off) [Alt+Shift+F]","Rename Symbol… (off) [F2]"]",
     "View ▸ ["Command Palette… (off) [Command+Shift+P]","---","Code (off) [Command+1]","Render Tree (off) [Command+2]","Call Tree (off) [Command+3]","---","Diagram (off) [Command+4]","Live Preview (off) [Command+5]","Open App Root in the Render Tree (off)","---","Explorer (off) [Command+Shift+E]","Changes (off) [Ctrl+Shift+G]","Tests (off)","---","Side Panel (off) [Command+B]","Right Sidebar (Details · Claude) (off) [Command+Alt+B]","Panel (off) [Command+J]","---","Problems (off)","Usages (off)","Scripts (off)","Terminal (off)","New Terminal (off)","---","Claude [Command+Ctrl+I]","Follow Claude Edits (off)","Coverage Lens (off) [Ctrl+Shift+L]","---","Split Editor (off) [Command+\\\\]","Open Code to the Side (off)","---","Zoom In (off)","Zoom Out (off)","Fit Everything (off)","---","togglefullscreen"]",
@@ -42,7 +42,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 1`] = `
 exports[`a snapshot of the darwin bar per moment both keymaps 2`] = `
 {
   "code": [
-    "React App Explorer ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
+    "Pervidere ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
     "File ▸ ["Open Folder… (off)","Clone Repository… (off)","Switch Project… [Command+O]","Open Recent (off)","---","New Claude Thread (off)","---","Save [Command+S]","---","Reopen Closed Tab [Command+Shift+T]","Close Tab [Command+W]","Close Other Tabs (off)","Close All Tabs (off)","---","Close Project (off)"]",
     "Edit ▸ ["undo","redo","---","cut","copy","paste","pasteAndMatchStyle","delete","selectAll","---","Find [Command+F]","Find in Files [Command+Shift+F]","---","Format Document [Command+Alt+L]","Rename Symbol… [Shift+F6]"]",
     "View ▸ ["Command Palette… [Command+Shift+P]","---","Code [Command+1]","Render Tree [Command+2]","Call Tree [Command+3]","---","Diagram [Command+4]","Live Preview [Command+5]","Open App Root in the Render Tree (off)","---","Explorer [Command+Shift+E]","Changes [Ctrl+Shift+G]","Tests (off)","---","Side Panel [Command+B]","Right Sidebar (Details · Claude) [Command+Alt+B]","Panel [Command+J]","---","Problems (off)","Usages (off)","Scripts (off)","Terminal (off)","New Terminal (off)","---","Claude [Command+Ctrl+I]","Follow Claude Edits (off)","Coverage Lens [Ctrl+Shift+L]","---","Split Editor [Command+\\\\]","Open Code to the Side (off)","---","Zoom In (off)","Zoom Out (off)","Fit Everything (off)","---","togglefullscreen"]",
@@ -53,7 +53,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 2`] = `
     "Help ▸ ["What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
   ],
   "diagram": [
-    "React App Explorer ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
+    "Pervidere ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
     "File ▸ ["Open Folder… (off)","Clone Repository… (off)","Switch Project… [Command+O]","Open Recent (off)","---","New Claude Thread (off)","---","Save (off) [Command+S]","---","Reopen Closed Tab (off) [Command+Shift+T]","Close Tab (off)","Close Other Tabs (off)","Close All Tabs (off)","---","Close Project (off)"]",
     "Edit ▸ ["undo","redo","---","cut","copy","paste","pasteAndMatchStyle","delete","selectAll","---","Find [Command+F]","Find in Files [Command+Shift+F]","---","Format Document (off) [Command+Alt+L]","Rename Symbol… (off) [Shift+F6]"]",
     "View ▸ ["Command Palette… [Command+Shift+P]","---","Code [Command+1]","Render Tree [Command+2]","Call Tree [Command+3]","---","Diagram [Command+4]","Live Preview [Command+5]","Open App Root in the Render Tree (off)","---","Explorer [Command+Shift+E]","Changes [Ctrl+Shift+G]","Tests (off)","---","Side Panel [Command+B]","Right Sidebar (Details · Claude) [Command+Alt+B]","Panel [Command+J]","---","Problems (off)","Usages (off)","Scripts (off)","Terminal (off)","New Terminal (off)","---","Claude [Command+Ctrl+I]","Follow Claude Edits (off)","Coverage Lens [Ctrl+Shift+L]","---","Split Editor (off) [Command+\\\\]","Open Code to the Side (off)","---","Zoom In (off)","Zoom Out (off)","Fit Everything (off)","---","togglefullscreen"]",
@@ -65,7 +65,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 2`] = `
   ],
   "keymap": "jetbrains",
   "none": [
-    "React App Explorer ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
+    "Pervidere ▸ ["about","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
     "File ▸ ["Open Folder… (off)","Clone Repository… (off)","Switch Project… [Command+O]","Open Recent (off)","---","New Claude Thread (off)","---","Save (off) [Command+S]","---","Reopen Closed Tab (off) [Command+Shift+T]","Close Tab (off)","Close Other Tabs (off)","Close All Tabs (off)","---","Close Project (off)"]",
     "Edit ▸ ["undo","redo","---","cut","copy","paste","pasteAndMatchStyle","delete","selectAll","---","Find (off) [Command+F]","Find in Files (off) [Command+Shift+F]","---","Format Document (off) [Command+Alt+L]","Rename Symbol… (off) [Shift+F6]"]",
     "View ▸ ["Command Palette… (off) [Command+Shift+P]","---","Code (off) [Command+1]","Render Tree (off) [Command+2]","Call Tree (off) [Command+3]","---","Diagram (off) [Command+4]","Live Preview (off) [Command+5]","Open App Root in the Render Tree (off)","---","Explorer (off) [Command+Shift+E]","Changes (off) [Ctrl+Shift+G]","Tests (off)","---","Side Panel (off) [Command+B]","Right Sidebar (Details · Claude) (off) [Command+Alt+B]","Panel (off) [Command+J]","---","Problems (off)","Usages (off)","Scripts (off)","Terminal (off)","New Terminal (off)","---","Claude [Command+Ctrl+I]","Follow Claude Edits (off)","Coverage Lens (off) [Ctrl+Shift+L]","---","Split Editor (off) [Command+\\\\]","Open Code to the Side (off)","---","Zoom In (off)","Zoom Out (off)","Fit Everything (off)","---","togglefullscreen"]",

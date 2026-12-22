@@ -6,7 +6,7 @@ import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
 import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone, type TonePair } from "./statusTones.ts";
 
 /**
- * Design tokens for Explorer ("Explorer Final" in Claude Design: Graphite shell, Paper light mode).
+ * Design tokens for Pervidere (Graphite shell, Paper light mode).
  * Graph node kinds, relations and server/client boundaries get dedicated semantic tokens so the app
  * never hardcodes colours: use e.g. `bg="kind.component.subtle"`.
  * Blue (hue 240–280) is reserved for selection: no kind or relation uses it.

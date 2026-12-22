@@ -2,8 +2,8 @@
   "name": "@pervidere/desktop",
   "private": true,
   "license": "MIT",
-  "version": "0.1.68",
-  "productName": "React App Explorer",
+  "version": "0.2.0",
+  "productName": "Pervidere",
   "description": "Desktop app (Electron): a window around the viewer, with the server + scanner as a sidecar.",
   "main": "main.cjs",
   "scripts": {

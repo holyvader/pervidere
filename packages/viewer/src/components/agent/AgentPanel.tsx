@@ -3,7 +3,8 @@ import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClos
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
-import { type AgentItem, fromRecord, type Lane, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, agentHooks, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { type AgentItem, fromRecord, type Lane, MODE_LABEL, MODE_PLACEHOLDER, modeFor, modeHint, modesOffered, agentHooks, aiName, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
+import { nameOf, sayAs, TOOL_NAME, toolStatus, useAssistants } from "../../lib/assistants.ts";
 import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
 import { CheckpointCard } from "./CheckpointCard.tsx";
@@ -16,7 +17,7 @@ import { ViewBody } from "../containers/viewHost.tsx";
 import { useFold } from "../containers/viewHostContext.ts";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { ChangesReview } from "./ChangesReview.tsx";
-import { AgentPicker, Announcer, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
+import { AgentPicker, Announcer, AssistantPicker, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
 import { Library } from "./Library.tsx";
 import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
 import { openLite, useLite } from "../../lib/claudeLite.ts";
@@ -63,6 +64,7 @@ function PathText({ path, linkOf }: { path: string; linkOf?: LinkOf }) {
 
 /** Rendered in the secondary sidebar's place while Claude's tab is picked (App.tsx), at its width. */
 export function AgentPanel() {
+  const ai = useAiName();
   // lite mode's floating box steps aside while the panel is on screen
   useEffect(() => {
     useLite.setState({ panel: true });
@@ -71,7 +73,8 @@ export function AgentPanel() {
   return (
     <ViewBody
       as="aside"
-      aria-label="Claude"
+      aria-label={ai}
+      data-ai-panel=""
       fontSize={textPx(12.5)}
       display="flex"
       flexDirection="column"
@@ -90,6 +93,8 @@ export function AgentPanel() {
 }
 
 function AgentBody() {
+  const engine = useEngine() ?? "claude";
+  const isClaude = engine === "claude";
   const status = useAgent((s) => s.status);
   const statusError = useAgent((s) => s.statusError);
   const running = useAgent((s) => s.running);
@@ -103,24 +108,30 @@ function AgentBody() {
   const cost = useAgent((s) => totalCost(s.items));
   const { reset, checkStatus, showHistory, showLibrary } = useAgent.getState();
   const fold = useFold();
+  const tool = toolStatus(status, engine);
+  const ai = nameOf(engine);
+  // an assistant turned on after the tools were looked for
+  useEffect(() => {
+    if (status && !tool) void checkStatus();
+  }, [status, tool, checkStatus]);
 
   let body: ReactNode;
-  if (statusError) body = <Unavailable title="Couldn't reach Claude Code" text={statusError} onRetry={() => void checkStatus(true)} />;
-  else if (!status)
+  if (statusError) body = <Unavailable title="Couldn't reach Pervidere's server" text={statusError} onRetry={() => void checkStatus(true)} />;
+  else if (!tool)
     body = (
       <Flex flex="1" align="center" justify="center">
         <Spinner size="sm" />
       </Flex>
     );
-  else if (!status.claude) body = <Unavailable title="Claude Code isn't installed" text={status.error} onRetry={() => void checkStatus(true)} />;
+  else if (!tool.path) body = <Unavailable title={`${TOOL_NAME[engine]} isn't installed`} text={tool.error} onRetry={() => void checkStatus(true)} />;
   else if (!snapshot)
     body = (
       <Flex flex="1" align="center" justify="center" px="6">
-        <EmptyState icon={<IconAgent />} title="Open a project first" description="Claude works on the open project, and the diagram follows its edits." />
+        <EmptyState icon={<IconAgent />} title="Open a project first" description={`${ai} works on the open project, and the diagram follows its edits.`} />
       </Flex>
     );
   else if (historyOpen) body = <History />;
-  else if (libraryOpen) body = <Library />;
+  else if (libraryOpen && isClaude) body = <Library />;
   else
     body = (
       <>
@@ -137,16 +148,16 @@ function AgentBody() {
     <>
       <PanelBar label={<SidebarTabs />}>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
-        <LimitsRing />
+        {isClaude && <LimitsRing />}
         {cost > 0 && (
           <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" title="Cost of this conversation" aria-label={`Cost of this conversation: $${cost.toFixed(2)}`}>
             ${cost.toFixed(2)}
           </Text>
         )}
-        <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !status?.claude} onClick={openLite}>
+        <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
           Lite
         </Button>
-        <ActionIconButton label="Agents & skills" icon={<IconLibrary />} size="2xs" color="fg.subtle" aria-pressed={libraryOpen} disabled={!snapshot} onClick={() => showLibrary(!libraryOpen)} />
+        {isClaude && <ActionIconButton label="Agents & skills" icon={<IconLibrary />} size="2xs" color="fg.subtle" aria-pressed={libraryOpen} disabled={!snapshot} onClick={() => showLibrary(!libraryOpen)} />}
         <ActionIconButton
           label={historyOpen ? "Back to the conversation" : `History${pastCount ? ` (${pastCount})` : ""}`}
           icon={historyOpen ? <IconBack /> : <IconHistory />}
@@ -171,7 +182,7 @@ function AgentBody() {
         <ActionIconButton label={`Minimize the panel (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={fold} />
         <ActionIconButton label="Close (Esc)" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => agentHooks.hide()} />
       </PanelBar>
-      {status?.claude && snapshot && <ThreadStrip />}
+      {tool?.path && snapshot && <ThreadStrip />}
       {body}
     </>
   );
@@ -287,6 +298,7 @@ const when = (iso: string) => {
  */
 function ConversationView({ items, draft = "", running = false, readOnly = false, lanes, queue, startedAt }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane>; queue?: QueuedMessage[]; startedAt?: string }) {
   const project = useExplorer((s) => s.snapshot?.rootDir.split(/[\\/]/).filter(Boolean).at(-1));
+  const ai = useAiName();
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const live = useLinkOf();
@@ -326,7 +338,8 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       fontSize={textPx(14)}
       lineHeight={textPx(22)}
       role="log"
-      aria-label="Conversation with Claude"
+      aria-label={`Conversation with ${ai}`}
+      data-ai-log=""
       onContextMenu={(e) => {
         if (isEditable(e.target)) return;
         openMenu(e, () => conversationMenu(e.target, items, readOnly));
@@ -341,7 +354,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
         {!items.length && !readOnly && (
           <Flex direction="column" gap="2" color="fg.muted">
             <Text color="fg" fontWeight="medium">
-              Ask Claude to change {project ?? "this project"}.
+              Ask {ai} to change {project ?? "this project"}.
             </Text>
             <Text>It edits the files in the project folder, and the diagram follows each edit as it lands. Anything else, like running a command, asks you first.</Text>
           </Flex>
@@ -569,7 +582,7 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
         <Box display="inline-flex" flexShrink={0} color={waiting ? "diff.changed.fg" : undefined}>
           <IconPermission size={waiting ? 18 : 14} />
         </Box>
-        <Text fontWeight={waiting ? "semibold" : "medium"} minW="0">{waiting ? `${who ?? "Claude"} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
+        <Text fontWeight={waiting ? "semibold" : "medium"} minW="0">{waiting ? `${who ?? aiName()} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
       </Flex>
       {/* everything that would run, never clipped: scrolls when long */}
       {waiting && item.summary !== item.input && (
@@ -747,7 +760,11 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const selectionOff = useAgent((s) => !!s.selectionOff);
   const focusToken = useAgent((s) => s.focusToken);
   const allowBypass = useAgent((s) => s.allowBypass);
-  const mode = useAgent((s) => s.mode);
+  const engine = useEngine() ?? "claude";
+  const isClaude = engine === "claude";
+  const several = useAssistants((s) => s.on.length > 1);
+  const ai = nameOf(engine);
+  const mode = modeFor(useAgent((s) => s.mode), engine);
   const revising = useAgent((s) => s.revising);
   const insert = useAgent((s) => s.insert);
   const armed = useLoop((s) => s.armed);
@@ -778,7 +795,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const lib = useLibrary((s) => s.lib);
   const libLoading = useLibrary((s) => s.loading);
   const skillsOff = useAgent((s) => s.skillsOff);
-  const slash = slashQuery(text, caret);
+  const slash = isClaude ? slashQuery(text, caret) : undefined;
   const slashOpen = !!slash && slashClosed !== slash.start;
   const slashList = slashOpen ? matchSkills(lib?.skills ?? [], slash!.query, skillsOff) : [];
   useEffect(() => {
@@ -817,21 +834,21 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     else void send(text);
     setText("");
   };
-  const offered = modesOffered(allowBypass, mode);
+  const offered = modesOffered(allowBypass, mode, engine);
   const cycleMode = () => setMode(offered[(offered.indexOf(mode) + 1) % offered.length]!);
-  const placeholder = lite?.small ? "Ask Claude" : busy
+  const placeholder = lite?.small ? `Ask ${ai}` : busy
     ? "Write the next message…"
     : revising && mode === "plan"
       ? "What should change in the plan?"
       : refs.length || files.length || (selected && !selectionOff)
-        ? "What should Claude do with these?"
-        : MODE_PLACEHOLDER[mode];
+        ? `What should ${ai} do with these?`
+        : sayAs(MODE_PLACEHOLDER[mode], engine);
   const context = (
     <>
       <SelectionChips />
       {!lite && (followError || !follows) && (
         <Text fontSize={textPx(11)} color="fg.subtle" mb="2">
-          {followError ? `The diagram couldn't follow the last edits: ${followError}` : "The diagram follows Claude's edits in the working tree; open it to watch them land."}
+          {followError ? `The diagram couldn't follow the last edits: ${followError}` : `The diagram follows ${ai}'s edits in the working tree; open it to watch them land.`}
         </Text>
       )}
       <ComposerFiles />
@@ -844,7 +861,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       )}
       {mode === "bypass" && (
         <Text mb="2" fontSize={textPx(11.5)} color="red.fg" role="note">
-          Bypass permissions: Claude edits and runs commands without asking you.
+          Bypass permissions: {ai} edits and runs commands without asking you.
         </Text>
       )}
       {armedGraph && (
@@ -940,7 +957,8 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
             }
           }}
           placeholder={placeholder}
-          aria-label="Message to Claude"
+          aria-label={`Message to ${ai}`}
+          data-ai-box=""
           rows={1}
           flex="1"
           minW="0"
@@ -983,8 +1001,9 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       <ChangesReview />
       {context}
       {message}
-      <Flex align="center" gap="2" mt="2">
-        <Box title={`${MODE_LABEL[mode]}: ${MODE_HINT[mode]} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>
+      {/* the assistant's picker takes room: a narrow panel puts the rest on a second line */}
+      <Flex align="center" gap="2" mt="2" flexWrap={several ? "wrap" : undefined}>
+        <Box title={`${MODE_LABEL[mode]}: ${modeHint(mode, engine)} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>
           <Select
             size="xs"
             variant="plain"
@@ -996,8 +1015,10 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
             options={offered.map((m) => ({ value: m, label: MODE_LABEL[m], group: m === "ask" || m === "plan" ? "Look" : "Change" }))}
           />
         </Box>
-        <AgentPicker disabled={busy} />
-        <LoopOptions disabled={busy} />
+        <AssistantPicker disabled={busy} />
+        {/* agents and flows are Claude Code's */}
+        {isClaude && <AgentPicker disabled={busy} />}
+        {isClaude && <LoopOptions disabled={busy} />}
         <MoreOptions disabled={busy} />
       </Flex>
     </Box>

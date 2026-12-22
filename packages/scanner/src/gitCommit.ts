@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, normalize } from "node:path";
 import { git, readOnlyGit } from "./git.ts";
+import { AGENT_ENGINES, type AgentEngine, ENGINE_NAME } from "@pervidere/schema";
 import { type Answer, err, isAnswer } from "./gitBranch.ts";
 import { type GitWriteCtx, writable } from "./gitWrite.ts";
 import { withRepoLock } from "./repoLock.ts";
@@ -11,7 +12,7 @@ import { NOHOOKS } from "./threads.ts";
  * and a commit message written by Claude on request. Three routes both servers answer:
  *   POST /api/git/commit-files    {path, files: [{file, from?}], message, hooks?}  → {sha, branch, files}
  *   POST /api/git/push            {path, hooks?}                                 → {branch, remote, upstream, created}
- *   POST /api/git/commit-message  {path, files: [{file, from?}], model?}          → {message}
+ *   POST /api/git/commit-message  {path, files: [{file, from?}], model?, engine?} → {message}
  * Paths are relative to the project folder (as the Changes view lists them). A commit takes only the
  * listed paths (`git add -A` of those, then `git commit --only` of those), so whatever else was staged
  * before stays staged and out of the commit. Hooks run unless `hooks: false` (an IDE's "Run Git
@@ -237,9 +238,10 @@ export const fakeMessage = (files: CommitFile[]) => {
 };
 
 /** POST /api/git/commit-message: Claude reads the listed files' changes and writes a message. Nothing in the repository changes. */
-export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: unknown, model: unknown): Promise<Answer> {
+export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: unknown, model: unknown, engine: unknown = "claude"): Promise<Answer> {
   const list = commitFilesOf(files);
   if (typeof list === "string") return err(400, "invalid", list);
+  if (!AGENT_ENGINES.includes(engine as AgentEngine)) return err(400, "invalid", "engine must be claude, codex or gemini");
   if (model !== undefined && (typeof model !== "string" || !/^\w[\w.[\]-]{0,99}$/.test(model))) return err(400, "invalid", "model must be a model name");
   const { repoFor } = await import("./gitBranch.ts");
   const r = await repoFor(ctx, path);
@@ -248,10 +250,14 @@ export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: u
   if (fakeAgentOn()) return { status: 200, body: { message: fakeMessage(list) } };
   const changes = await changesText(r.root, list);
   if (!changes.trim()) return err(400, "invalid", "Those files have no changes to describe.");
-  const { findClaude } = await import("./agent.ts");
-  const { claude, error } = findClaude();
+  const other = engine === "codex" || engine === "gemini" ? engine : undefined;
+  const name = ENGINE_NAME[other ?? "claude"];
+  const { engineQuery, findClaude } = await import("./agent.ts");
+  const { findEngine } = await import("./engines.ts");
+  const { claude, error } = other ? await findEngine(other).then((s) => ({ claude: s.path, error: s.error })) : findClaude();
   if (!claude) return err(503, "no_claude", error ?? "Claude Code not found");
-  const { query } = await import("@anthropic-ai/claude-agent-sdk");
+  // another assistant answers in its read-only mode (it has no way to go without tools)
+  const query = other ? engineQuery(other, { path: claude, mode: "ask", log: () => {} }) : (await import("@anthropic-ai/claude-agent-sdk")).query;
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 120_000);
   let text = "";
@@ -274,17 +280,17 @@ export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: u
     })) {
       if (m.type === "result") {
         if (m.subtype === "success") text = m.result;
-        else failed = "Claude couldn't write a message this time.";
+        else failed = `${name} couldn't write a message this time.`;
       }
     }
   } catch (e) {
-    failed = abort.signal.aborted ? "Claude took too long to answer." : `Claude couldn't write a message: ${short(e).slice(0, 200)}`;
+    failed = abort.signal.aborted ? `${name} took too long to answer.` : `${name} couldn't write a message: ${short(e).slice(0, 200)}`;
   } finally {
     clearTimeout(timer);
   }
   if (failed && !text) return err(502, "claude_failed", failed);
   const message = cleanMessage(text);
-  if (!message) return err(502, "claude_failed", "Claude answered with an empty message.");
+  if (!message) return err(502, "claude_failed", `${name} answered with an empty message.`);
   return { status: 200, body: { message } };
 }
 
@@ -297,5 +303,5 @@ export async function gitCommitRequest(sub: string, method: string | undefined, 
   if (!b || typeof b !== "object" || Array.isArray(b)) return err(400, "invalid", "Invalid JSON body");
   if (sub === "/commit-files") return gitCommit(ctx, b.path, b.files, b.message, b.hooks);
   if (sub === "/push") return gitPush(ctx, b.path, b.hooks);
-  return gitCommitMessage(ctx, b.path, b.files, b.model);
+  return gitCommitMessage(ctx, b.path, b.files, b.model, b.engine);
 }

@@ -1,7 +1,8 @@
+import { nameOf, TOOL_NAME, toolStatus } from "../../lib/assistants.ts";
 import { ActionIconButton, Box, Button, chakra, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
 import { IconClose, IconDetailsOpen, IconPermission, IconQueued } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { type AgentItem, aiName, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { useLoopHere } from "../../lib/agentLoop.ts";
 import { requestMark } from "../../lib/chatLinks.ts";
 import { openChatRequest, useProjectRemote } from "../../lib/chatRemote.ts";
@@ -33,12 +34,13 @@ const GAP = 16;
 
 export function ClaudeLite() {
   const panel = useLite((s) => s.panel);
+  const ai = useAiName();
   // over the bottom panel, not on it (a workspace covers the panel)
   const above = usePanel((s) => (s.open ? s.height : 0));
   const space = useExplorer((s) => !!s.pluginSpace);
   if (panel) return null;
   return (
-    <div className="pv-lite" role="region" aria-label="Claude, lite mode" style={{ bottom: GAP + (space ? 0 : above) }}>
+    <div className="pv-lite" role="region" aria-label={`${ai}, lite mode`} style={{ bottom: GAP + (space ? 0 : above) }}>
       <Lite />
     </div>
   );
@@ -51,6 +53,8 @@ function Lite() {
   const queue = useAgent((s) => s.queue);
   const conv = useAgent((s) => s.conversationId);
   const status = useAgent((s) => s.status);
+  const engine = useEngine() ?? "claude";
+  const ai = nameOf(engine);
   const looping = useLoopHere();
   const busy = running || looping;
   const [focused, setFocused] = useState(false);
@@ -68,14 +72,15 @@ function Lite() {
 
   const change = (key: string, f: (b: LiteBubble) => LiteBubble | undefined) => setFeed((s) => ({ ...s, bubbles: s.bubbles.flatMap((b) => (b.key === key ? (f(b) ?? []) : b)) }));
   const step = running && !question ? items.findLast((it) => it.kind === "tool" && it.status === "running") : undefined;
-  const menu = (e: React.MouseEvent) => openMenu(e, () => liteMenu({ busy, looping }), "Claude");
+  const menu = (e: React.MouseEvent) => openMenu(e, () => liteMenu({ busy, looping }), ai);
   // full size while it's used, while Claude works and while it waits for you (Bart); a small pill at rest
   const small = !focused && !busy && !question;
-  const missing = status && !status.claude;
+  const tool = toolStatus(status, engine);
+  const missing = tool && !tool.path;
 
   return (
     <>
-      <Box className="pv-lite__log" role="log" aria-label="Claude's latest messages" fontSize={textPx(14)} lineHeight={textPx(22)}>
+      <Box className="pv-lite__log" role="log" aria-label={`${ai}'s latest messages`} fontSize={textPx(14)} lineHeight={textPx(22)}>
         {next.bubbles.map((b) => (items[b.index] ? <Bubble key={b.key} b={b} items={items} leave={() => change(b.key, (x) => ({ ...x, leaving: true }))} gone={() => change(b.key, () => undefined)} /> : null))}
         {asking && <Question key={question.item.id} q={question} close={() => setClosed(question.item.id)} />}
         {busy && !question && (
@@ -88,13 +93,13 @@ function Lite() {
         )}
         {question && !asking && (
           <chakra.button type="button" data-menu="" className="pv-lite__item" alignSelf="center" display="flex" alignItems="center" gap="2" px="4" h="36px" rounded="full" bg="diff.changed.subtle" color="diff.changed.fg" borderWidth="1px" borderColor="diff.changed.solid" fontSize={textPx(13)} fontWeight="medium" onClick={() => setClosed(undefined)} onContextMenu={menu}>
-            <IconPermission size={15} /> Claude is waiting for your answer
+            <IconPermission size={15} /> {ai} is waiting for your answer
           </chakra.button>
         )}
         {!!queue?.length && <Queued queue={queue} />}
         {missing && (
           <Chip onContextMenu={menu}>
-            Claude Code isn't installed
+            {TOOL_NAME[engine]} isn't installed
             <Button size="2xs" variant="ghost" color="accent.fg" onClick={openClassic}>
               Show
             </Button>
@@ -159,7 +164,7 @@ function Bubble({ b, items, leave, gone }: { b: LiteBubble; items: AgentItem[]; 
     "data-menu": "",
     onMouseEnter: () => setHeld(true),
     onMouseLeave: () => setHeld(false),
-    onContextMenu: (e: React.MouseEvent) => openMenu(e, () => liteBubbleMenu(it, leave), you ? "Your message" : "Claude"),
+    onContextMenu: (e: React.MouseEvent) => openMenu(e, () => liteBubbleMenu(it, leave), you ? "Your message" : aiName()),
   };
   if (it.kind === "plan")
     return (
@@ -234,7 +239,7 @@ function Said({ it, index, items, last }: { it: AgentItem; index: number; items:
 /** Claude's question: stays until it's answered, or closed (then a pill brings it back). */
 function Question({ q, close }: { q: LiteQuestion; close: () => void }) {
   return (
-    <Box className="pv-lite__item" position="relative" rounded="16px" boxShadow={SHADOW} data-lite-question="" tabIndex={0} data-menu="" onContextMenu={(e) => openMenu(e, () => liteBubbleMenu(q.item, close), "Claude's question")}>
+    <Box className="pv-lite__item" position="relative" rounded="16px" boxShadow={SHADOW} data-lite-question="" tabIndex={0} data-menu="" onContextMenu={(e) => openMenu(e, () => liteBubbleMenu(q.item, close), `${aiName()}'s question`)}>
       {q.item.kind === "permission" ? <PermissionCard item={q.item} who={q.who} /> : <CheckpointCard item={q.item} />}
       <CloseButton onClick={close} />
     </Box>

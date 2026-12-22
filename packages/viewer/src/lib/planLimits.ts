@@ -62,4 +62,4 @@ export function shortCount(n: number): string {
 
 /** The Done line's tooltip: the parts. */
 export const tokensTitle = (t: AgentTokens) =>
-  `${totalTokens(t).toLocaleString()} tokens (Claude's main loop): ${t.input.toLocaleString()} input, ${t.cacheRead.toLocaleString()} read from cache, ${t.cacheWrite.toLocaleString()} written to cache, ${t.output.toLocaleString()} output`;
+  `${totalTokens(t).toLocaleString()} tokens (the main conversation, without subagents): ${t.input.toLocaleString()} input, ${t.cacheRead.toLocaleString()} read from cache, ${t.cacheWrite.toLocaleString()} written to cache, ${t.output.toLocaleString()} output`;

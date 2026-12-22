@@ -136,8 +136,8 @@ if (typeof window !== "undefined") {
     if (t && typeof t.closest === "function") {
       // the Claude panel and the status bar aren't the views; input in the conversation itself (reading,
       // scrolling, opening a row: not the composer, whose Send should show the message) pauses its scrolling
-      if (t.closest('[aria-label="Conversation with Claude"]')) return markPanelInput();
-      if (t.closest('aside[aria-label="Claude"], [aria-label="Status bar"]')) return;
+      if (t.closest('[data-ai-log]')) return markPanelInput();
+      if (t.closest('[data-ai-panel], [aria-label="Status bar"]')) return;
     }
     lastInput = Date.now();
   };

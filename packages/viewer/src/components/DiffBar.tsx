@@ -1,3 +1,4 @@
+import { aiName, useAiName } from "../lib/agent.ts";
 import { ActionIconButton, Box, Button, Flex, Kbd, SegmentedControl, Spinner, Text, textPx, Tooltip } from "@pervidere/design-system";
 import { IconAgent, IconBack, IconBranch, IconOpen, IconPlay, IconRouteChain, IconComment, IconStop } from "@pervidere/design-system/icons";
 import { type BranchRunPhase, runBranch, runnableSha, stopBranchRun, useBranchRun } from "../lib/branchRun.ts";
@@ -39,7 +40,7 @@ export function DiffBar({ diff }: { diff: SnapshotDiff }) {
   return (
     <Flex
       role="region"
-      aria-label={diff.session ? "Claude's changes" : "Comparison"}
+      aria-label={diff.session ? `${aiName()}'s changes` : "Comparison"}
       onContextMenu={(e) =>
         openMenu(e, () =>
           groups(
@@ -263,14 +264,15 @@ function Count({ n, sign, what, color }: { n: number; sign: string; what: string
 
 /** Claude's changes in the conversation: since when, against what. */
 function SessionRefs({ at, files }: { at: string; files: number }) {
+  const who = useAiName();
   const time = new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return (
-    <Tooltip content={`Compared with the project as it was when this conversation with Claude started (${time}). ${files} ${files === 1 ? "file" : "files"} changed since. A new conversation in the Claude panel starts over.`}>
+    <Tooltip content={`Compared with the project as it was when this conversation with ${who} started (${time}). ${files} ${files === 1 ? "file" : "files"} changed since. A new conversation in its panel starts over.`}>
       <Flex align="center" gap="1.5" minW="0" fontSize={textPx(12.5)} flexShrink={1}>
         <IconAgent size={13} style={{ flexShrink: 0 }} />
         <Text as="span" truncate>
           <Text as="span" fontWeight="medium">
-            Claude's changes
+            {who[0]!.toUpperCase() + who.slice(1)}'s changes
           </Text>{" "}
           <Text as="span" opacity={0.8}>
             since {time}

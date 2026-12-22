@@ -1,5 +1,6 @@
 import type { SnapshotList } from "./api.ts";
-import { toggleClaude, useAgent } from "./agent.ts";
+import { currentEngine, toggleClaude, useAgent } from "./agent.ts";
+import { nameOf, sayAs, useAssistants } from "./assistants.ts";
 import { type Command, listCommands, projectRepo } from "./commands.ts";
 import { canCodeBack, canCodeForward, closeAllTabs, closeOtherTabs, closeTab, openPalette, useCodeEditor } from "./codeEditor.ts";
 import { type CaretAction, editorWatchers, findInCurrent, reformatCurrent, runAtCaret, saveCurrent, session } from "./codeEditorSession.ts";
@@ -105,7 +106,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "file.openFolder": { run: () => openFolderDialog.open(), enabled: () => true },
   "git.clone": palette("git.clone"),
   "file.switchProject": { run: () => menuHooks.folderSwitcher?.(), enabled: () => !!menuHooks.folderSwitcher, keys: () => `${MOD}O` },
-  "claude.thread": palette("claude.thread"),
+  "claude.thread": palette("claude.thread", { label: () => sayAs("New Claude Thread", currentEngine()) }),
   "file.save": { run: () => void saveCurrent(), enabled: (c) => c.code, keys: () => `${MOD}S` },
   "code.reopen": palette("code.reopen", { enabled: (c) => c.palette.has("code.reopen") && useCodeEditor.getState().closed.length > 0 }),
   // ⌘W: menu.cjs gives it the key and fires it from the menu (OF1); the same path as the tab's ✕
@@ -135,15 +136,15 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "side.changes": palette("side.changes"),
   "tests.show": palette("tests.show"),
   "side.toggle": palette("side.toggle", { checked: () => st().treeOpen }),
-  "details.toggle": palette("details.toggle", { checked: () => detailsShown(st()) }),
+  "details.toggle": palette("details.toggle", { checked: () => detailsShown(st()), label: () => (currentEngine() ? `Right Sidebar (Details · ${nameOf(currentEngine())})` : "Right Sidebar (Details)") }),
   "panel.toggle": palette("panel.toggle", { checked: () => usePanel.getState().open }),
   "panel.problems": palette("panel.problems"),
   "panel.usages": palette("panel.usages"),
   "panel.scripts": palette("panel.scripts"),
   "panel.terminal": palette("panel.terminal"),
   "terminal.new": palette("terminal.new"),
-  claude: { run: toggleClaude, enabled: () => true, checked: () => useAgent.getState().open, keys: () => keyHint("claude") },
-  "claude.follow": palette("claude.follow", { checked: () => useAgent.getState().follow }),
+  claude: { run: toggleClaude, enabled: () => useAssistants.getState().on.length > 0, checked: () => useAgent.getState().open, keys: () => keyHint("claude"), label: () => sayAs("Claude", currentEngine()) },
+  "claude.follow": palette("claude.follow", { checked: () => useAgent.getState().follow, label: () => sayAs("Follow Claude Edits", currentEngine()) }),
   "coverage.toggle": palette("coverage.toggle", { checked: () => useCoverage.getState().mode !== "off" }),
   "code.split": palette("code.split"),
   "beside.code": palette("beside.code"),
@@ -373,7 +374,7 @@ export function startAppMenu() {
   started = true;
   const bump = () => scheduleMenuUpdate();
   menuHooks.changed = bump;
-  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
+  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
   editorWatchers.add(bump);
   keymapWatchers.add(bump);
   if (typeof window !== "undefined") (window as unknown as { __pvMenu?: unknown }).__pvMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });

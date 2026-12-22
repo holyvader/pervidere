@@ -1,0 +1,8 @@
+{
+  "id": "gemini",
+  "name": "Gemini",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Google's Gemini CLI in the same panel: chat, edits and commands with your approval. Needs the gemini tool and an API key.",
+  "contributes": { "assistant": { "engine": "gemini" } }
+}

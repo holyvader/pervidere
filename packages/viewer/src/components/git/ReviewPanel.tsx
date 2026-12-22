@@ -1,3 +1,5 @@
+import { useAiName, useEngine } from "../../lib/agent.ts";
+import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { ContextMenu, type MenuEntry, Spinner } from "@pervidere/design-system";
 import { IconAgent, IconChevronDown, IconComment, IconPlay } from "@pervidere/design-system/icons";
 import type { ReviewThread, Snapshot } from "@pervidere/schema";
@@ -42,6 +44,7 @@ export function ReviewPanel({
   /** Goes to a thread's or draft's line in Code. */
   onPick: (path: string, id: string) => void;
 }) {
+  const ai = useAiName();
   const req = requestOf(snapshot);
   const [onlyOpen, setOnlyOpen] = useState(true);
   const open = threads.filter((t) => !t.resolved);
@@ -49,7 +52,7 @@ export function ReviewPanel({
   return (
     <details className="pv-allch__review" open>
       <summary className="pv-allch__review-head">
-        <IconComment size={13} /> {req ? "Review" : "Claude"}
+        <IconComment size={13} /> {req ? "Review" : ai}
         {req && (
           <span className="pv-allch__dim">
             {loading ? <Spinner size="xs" /> : `${open.length} open`}
@@ -150,6 +153,10 @@ function SubmitReview({ snapshot, drafts, github }: { snapshot: Snapshot; drafts
 
 /** Claude on the change: a question (a new thread, Read only), a flow, and its suggestions back as drafts. */
 function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Comparison; snapshot: Snapshot; threads: ReviewThread[]; menuHost: RefObject<HTMLDivElement | null> }) {
+  const engine = useEngine();
+  const ai = nameOf(engine);
+  // flows are run by Claude, whoever is asked here
+  const flows = useAssistants((a) => a.on.includes("claude"));
   const [question, setQuestion] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const [note, setNote] = useState<{ text: string; bad?: boolean }>();
@@ -166,17 +173,18 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
     const known = new Set([...(snapshot.diff?.files ?? []).map((f) => f.path), ...Object.values(snapshot.nodes).map((n) => n.filePath)]);
     const list = (await suggestionsFor(comparison)).filter((c) => known.has(c.file));
     for (const c of list) addDraft(c, true);
-    setNote({ text: list.length ? `${list.length} ${list.length === 1 ? "suggestion" : "suggestions"} added as pending comments: edit, then Submit review.` : "No suggestions from Claude yet (a Review MR run, or an answer with a review-comments block)." });
+    setNote({ text: list.length ? `${list.length} ${list.length === 1 ? "suggestion" : "suggestions"} added as pending comments: edit, then Submit review.` : `No suggestions from ${ai} yet (a Review MR run, or an answer with a review-comments block).` });
   };
+  if (!engine) return null;
   return (
     <div className="pv-allch__claude">
       <div className="pv-allch__review-sub">
-        <IconAgent size={12} /> Claude
+        <IconAgent size={12} /> {ai}
       </div>
       <textarea
         className="pv-thread__input"
-        aria-label="Ask Claude about this change"
-        placeholder="Ask Claude about this change…"
+        aria-label={`Ask ${ai} about this change`}
+        placeholder={`Ask ${ai} about this change…`}
         rows={2}
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
@@ -185,25 +193,26 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
         }}
       />
       <div className="pv-thread__actions">
-        <button type="button" className="pv-thread__btn" data-primary="" disabled={!question.trim()} onClick={() => void askClaude(comparison, question, threads).catch(fail)} title="A new Claude thread, Read only: it reads the change with git, nothing is checked out (⌘Enter)">
+        <button type="button" className="pv-thread__btn" data-primary="" disabled={!question.trim()} onClick={() => void askClaude(comparison, question, threads).catch(fail)} title="A new thread, Read only: it reads the change with git, nothing is checked out (⌘Enter)">
           Ask
         </button>
         <button
           type="button"
           className="pv-thread__btn"
           aria-haspopup="menu"
+          disabled={!flows}
           onClick={(e) => {
             void useLoopFiles.getState().load(snapshot.rootDir);
             const r = e.currentTarget.getBoundingClientRect();
             setMenu({ x: r.left, y: r.bottom + 4 });
           }}
-          title="Run a flow on this change in a new Claude thread"
+          title={flows ? "Run a flow on this change in a new Claude thread" : "Flows run with Claude, and Claude is off (Settings › Plugins)"}
         >
           <IconPlay size={11} /> Run flow <IconChevronDown size={11} />
         </button>
         {req && (
-          <button type="button" className="pv-thread__btn" onClick={() => void importSuggestions().catch(fail)} title="Claude's line comments (Review MR, or an answer here) as pending comments to edit and submit">
-            Add Claude's suggestions
+          <button type="button" className="pv-thread__btn" onClick={() => void importSuggestions().catch(fail)} title="Its line comments (Review MR, or an answer here) as pending comments to edit and submit">
+            Add {ai}'s suggestions
           </button>
         )}
       </div>

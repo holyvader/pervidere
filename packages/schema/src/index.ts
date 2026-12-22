@@ -763,6 +763,8 @@ export interface AgentConversationRecord {
   title: string;
   items: unknown[];
   sessionId?: string;
+  /** Whose session it is (none: Claude's). */
+  engine?: AgentEngine;
   baseline?: { id: string; at: string; sha?: string };
   changed?: string[];
   /** Claude's last task list. */
@@ -817,11 +819,24 @@ export interface ForkRecord {
   lanes: ForkLane[];
 }
 
+/** The assistants the app can work with: each is a built-in plugin (plugins/<id>) that turns it on or off. */
+export type AgentEngine = "claude" | "codex" | "gemini";
+export const AGENT_ENGINES: readonly AgentEngine[] = ["claude", "codex", "gemini"];
+export const ENGINE_NAME: Record<AgentEngine, string> = { claude: "Claude", codex: "Codex", gemini: "Gemini" };
+
+/** Whether an assistant's command line tool is here: the executable, or why not. */
+export interface EngineStatus {
+  path: string | null;
+  error?: string;
+}
+
 /** GET /api/agent: whether Claude Code can be started here. */
 export interface AgentStatus {
   /** The `claude` executable used, or null when none was found (see `error`). */
   claude: string | null;
   error?: string;
+  /** The other assistants' tools, for those asked about (`?engines=codex,gemini`). */
+  engines?: Partial<Record<AgentEngine, EngineStatus>>;
   /** The turns running now: the project and the thread of each (several threads may work at once). */
   running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string; /** A writer lane's fork. */ fork?: string }[];
   /** The most turns that may run at once. */

@@ -20,7 +20,7 @@ import { upgradeIndex } from "@pervidere/scanner/snapshot-index";
 import { followProject } from "@pervidere/scanner/watch";
 import { isBranchName, removeTrees } from "@pervidere/scanner/git";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "@pervidere/scanner/review-write";
-import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@pervidere/scanner/agent";
+import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@pervidere/scanner/agent";
 import { sweepForks } from "@pervidere/scanner/forks";
 import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@pervidere/scanner/threads";
 import { refreshSnapshot } from "@pervidere/scanner/refresh";
@@ -847,12 +847,17 @@ async function api(req: Request, url: URL): Promise<Response> {
     return new Response(Bun.file(f.path), { headers: { ...ATTACHMENT_HEADERS, "Content-Type": f.type } });
   }
 
+  if (path === "/api/agent/models") {
+    if (req.method !== "GET") return json({ error: "GET only" }, 405);
+    const r = await engineModels(url.searchParams.get("engine"));
+    return json(r.body, r.status);
+  }
+
   // Claude Code on the open project (scanner/src/agent.ts): status, a session turn as NDJSON
   // AgentEvents, answers to its permission questions, stop. Same routes as the Vite plugin.
   if (path === "/api/agent") {
     if (req.method === "GET") {
-      if (url.searchParams.has("refresh")) findClaude(true);
-      return json(agentStatus());
+      return json(await agentStatusFor(url.searchParams));
     }
     if (req.method !== "POST") return json({ error: "GET or POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);

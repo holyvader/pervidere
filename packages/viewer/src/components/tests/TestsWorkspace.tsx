@@ -1,3 +1,5 @@
+import { useEngine } from "../../lib/agent.ts";
+import { nameOf } from "../../lib/assistants.ts";
 import { ActionIconButton, EmptyState } from "@pervidere/design-system";
 import { IconAgent, IconCopy, IconDebug, IconOpen, IconPlay } from "@pervidere/design-system/icons";
 import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult } from "@pervidere/schema/tests";
@@ -147,6 +149,7 @@ function TestTable({ rows }: { rows: { key: string; name: string; status: Return
 }
 
 function Actions({ file, node, result }: { file: TestFile; node?: TestNode; result?: TestResult }) {
+  const engine = useEngine();
   const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
   const why = busy ? "A run is in progress" : undefined;
   return (
@@ -160,9 +163,9 @@ function Actions({ file, node, result }: { file: TestFile; node?: TestNode; resu
       <button type="button" className="pv-tests__btn" data-act="open-test" onClick={() => openInCode(file.file, node?.line)}>
         <IconOpen size={13} /> Open test
       </button>
-      {result?.status === "failed" && (
+      {result?.status === "failed" && engine && (
         <button type="button" className="pv-tests__btn" data-act="ask-fix" onClick={() => askClaudeAbout(failureText(result))}>
-          <IconAgent size={13} /> Ask Claude to fix
+          <IconAgent size={13} /> Ask {nameOf(engine)} to fix
         </button>
       )}
     </div>

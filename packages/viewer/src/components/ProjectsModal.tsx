@@ -99,9 +99,9 @@ export function ProjectsModal({ open, onOpenChange, list, current, onDeleted }: 
           <HStack w="full">
             <Text fontSize="sm" flex="1">
               {!threads
-                ? "Checking their Claude threads…"
+                ? "Checking their threads…"
                 : threads.running.length
-                  ? `Claude is working in ${threads.running.map(labelOf).join(", ")}: stop it first.`
+                  ? `An assistant is working in ${threads.running.map(labelOf).join(", ")}: stop it first.`
                   : `Remove ${plural(selected.size, "project")}? Their folders aren't touched: opening one again reads it anew.${threads.threads.length ? ` Their threads are discarded with them: ${threads.threads.map((t) => t.title).join(", ")}.` : ""}`}
             </Text>
             <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy}>

@@ -362,7 +362,7 @@ export function openFromSummary() {
   }
   // the strip renders with the panel: focus its selected tab once it's there
   const focus = (tries: number) => {
-    const tab = document.querySelector<HTMLElement>('[role="tablist"][aria-label="Claude threads"] [role="tab"][aria-selected="true"]');
+    const tab = document.querySelector<HTMLElement>('[data-ai-threads] [role="tab"][aria-selected="true"]');
     if (tab) tab.focus();
     else if (tries > 0) setTimeout(() => focus(tries - 1), 50);
   };

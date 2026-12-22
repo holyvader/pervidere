@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { detailsShown, useExplorer, type TreeView } from "../store.ts";
-import { agentHooks, useAgent } from "./agent.ts";
+import { agentHooks, aiName, useAgent } from "./agent.ts";
+import { useAssistants } from "./assistants.ts";
 import { hidePanel, showPanel, usePanel } from "./panel.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { viewSources, BUILTIN_VIEWS, clampRatio, type ContainerId, containerOf, moveView, normalizeLayout, putInHalf, resetLocations, rightShown, splitPair, type ViewId, type ViewInfo, type ViewLayout, viewsIn } from "./viewLayout.ts";
@@ -32,9 +33,15 @@ function save(next: ViewLayout) {
 export const panelTabOf = (id: ViewId) => `view:${id}` as const;
 export const viewOfPanelTab = (tab: string): ViewId | undefined => (tab.startsWith("view:") ? tab.slice(5) : undefined);
 
+/** The views' names or their list changed (an assistant turned on, off or picked): what draws them reads them again. */
+export const touchViews = () => useViewLayout.setState((s) => ({ layout: { ...s.layout } }));
+
+/** The app's own views: the assistant's has its name, and is there only while one is on. */
+const ownViews = (): ViewInfo[] => (useAssistants.getState().on.length ? BUILTIN_VIEWS.map((v) => (v.id === "claude" ? { ...v, title: aiName() } : v)) : BUILTIN_VIEWS.filter((v) => v.id !== "claude"));
+
 /** Every movable view: the app's, then the plugins' views (not their workspaces), each with its home. */
 export function allViews(): ViewInfo[] {
-  return [...BUILTIN_VIEWS, ...viewSources.plugins()];
+  return [...ownViews(), ...viewSources.plugins()];
 }
 export const viewInfo = (id: ViewId) => allViews().find((v) => v.id === id);
 export const whereIs = (id: ViewId): ContainerId | undefined => {
@@ -74,6 +81,7 @@ export function isViewShown(id: ViewId): boolean {
 
 /** Shows `id` in its container, unfolding it. */
 export function revealView(id: ViewId) {
+  if (id === "claude" && !useAssistants.getState().on.length) return;
   const c = whereIs(id);
   const ex = useExplorer.getState();
   if (c === "left") ex.setTreeView(id as TreeView);

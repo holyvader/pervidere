@@ -3,7 +3,7 @@ import { IconCheck, IconChevronDown, IconChevronRight } from "@pervidere/design-
 import type { SnapshotDiff } from "@pervidere/schema";
 import { type KeyboardEvent, useMemo } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
-import { useAgent } from "../../lib/agent.ts";
+import { aiName, useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer } from "../../store.ts";
 import { IconCode, IconCodeDiff } from "@pervidere/design-system/icons";
@@ -71,7 +71,7 @@ export function ChangesReview() {
         <chakra.button type="button" aria-expanded={open} display="flex" alignItems="center" gap="1" h="full" flex="1" minW="0" color="fg.muted" _hover={{ color: "fg" }} onClick={() => setOpen(!open)}>
           {open ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />}
           <Text as="span" fontWeight="medium" truncate>
-            Claude changed {rows.length} {rows.length === 1 ? "file" : "files"}
+            {aiName()} changed {rows.length} {rows.length === 1 ? "file" : "files"}
           </Text>
           {!open && unreviewed.length < rows.length && (
             <Text as="span" color="fg.subtle" flexShrink={0}>
@@ -82,7 +82,7 @@ export function ChangesReview() {
       </Flex>
       {open && (
         <>
-          <Box role="list" aria-label="Files Claude changed" maxH={`${5 * 26}px`} overflowY="auto" onKeyDown={onListKey}>
+          <Box role="list" aria-label={`Files ${aiName()} changed`} maxH={`${5 * 26}px`} overflowY="auto" onKeyDown={onListKey}>
             {rows.map((r, i) => {
               const done = reviewedSet.has(r.path);
               const name = r.path.split("/").pop() ?? r.path;

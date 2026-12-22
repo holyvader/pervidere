@@ -125,7 +125,7 @@ describe("both servers answer /api/plugins alike", () => {
     const r = await both("/api/plugins");
     for (const name of ["desktop", "vite"] as const) {
       const ps = r[name].body.plugins as { id: string; builtin?: boolean; errors: string[] }[];
-      expect([name, ps.filter((p) => p.builtin).map((p) => p.id)]).toEqual([name, ["jira", "linear"]]);
+      expect([name, ps.filter((p) => p.builtin).map((p) => p.id)]).toEqual([name, ["claude", "codex", "gemini", "jira", "linear"]]);
       expect([name, r[name].body.builtinDir]).toEqual([name, join(repoRoot, "plugins")]);
     }
     const code = await both("/api/plugins/code?id=linear");

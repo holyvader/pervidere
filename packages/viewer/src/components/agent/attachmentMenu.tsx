@@ -1,3 +1,4 @@
+import { aiName } from "../../lib/agent.ts";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconClose, IconCopy, IconDownload, IconSearch } from "@pervidere/design-system/icons";
 import { create } from "zustand";
@@ -12,7 +13,7 @@ import { copyText, groups, I } from "../menus/elementMenu.tsx";
 
 /** What a file's tooltip says: its type and size, and how Claude gets it. */
 export function fileTitle(f: AgentFile): string {
-  const how = seenInline(f) ? (f.kind === "image" ? "Claude sees it" : "Claude reads it") : "Claude gets its path and reads it from there";
+  const how = seenInline(f) ? (f.kind === "image" ? `${aiName()} sees it` : `${aiName()} reads it`) : `${aiName()} gets its path and reads it from there`;
   const scaled = f.scaled ? ` · scaled down from ${f.scaled[0]} × ${f.scaled[1]}` : "";
   return `${f.name} · ${f.type || "unknown type"} · ${sizeText(f.size)}${scaled}\n${how}`;
 }

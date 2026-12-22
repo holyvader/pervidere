@@ -1,7 +1,7 @@
 import { StateDot } from "@pervidere/design-system";
 import { IconLocate } from "@pervidere/design-system/icons";
 import { useEffect, useRef, useState } from "react";
-import { loopHere, useAgent } from "../../lib/agent.ts";
+import { loopHere, useAgent, useAiName } from "../../lib/agent.ts";
 import { openFromSummary, screenKey, summarySegments, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { PILL_DWELL_MS } from "../../lib/followClaude.ts";
 import { StatusIcon } from "../StatusBar.tsx";
@@ -79,15 +79,16 @@ export function ClaudeActivity() {
   const follow = useAgent((s) => s.follow);
   const now = useActivityText();
   const shown = useDwell(now, PILL_DWELL_MS);
+  const ai = useAiName();
   if (!segments) return null;
   // what Claude is doing, when it says more than the working count does
-  const detail = shown.text && shown !== WORKING ? shown.text : "";
-  const summary = ["Claude", ...segments.map((x) => x.text)].join(" · ");
+  const detail = shown.text && shown !== WORKING ? shown.text.replace(/^Claude\b/, ai) : "";
+  const summary = [ai, ...segments.map((x) => x.text)].join(" · ");
   const name = `${summary}${detail ? ` — ${detail}` : ""}`;
   return (
-    <div role="group" aria-label="Claude activity" className="pv-status__ai">
-      <button type="button" className="pv-status__ai-text" data-summary="" data-waiting={shown.waiting || undefined} aria-label={name} title={`${name}\nShow Claude's threads`} onClick={openFromSummary}>
-        <span className="pv-status__ai-word">Claude</span>
+    <div role="group" aria-label={`${ai} activity`} className="pv-status__ai">
+      <button type="button" className="pv-status__ai-text" data-summary="" data-waiting={shown.waiting || undefined} aria-label={name} title={`${name}\nShow ${ai}'s threads`} onClick={openFromSummary}>
+        <span className="pv-status__ai-word">{ai}</span>
         {segments.map((x) => (
           <span key={x.state} className="pv-status__ai-seg" data-state={x.state}>
             <span aria-hidden>·</span>
@@ -97,7 +98,7 @@ export function ClaudeActivity() {
         ))}
         {detail && <span className="pv-status__clip">— {detail}</span>}
       </button>
-      <StatusIcon label="Follow Claude" icon={<IconLocate />} pressed={follow} onClick={() => useAgent.getState().setFollow(!follow)} />
+      <StatusIcon label={`Follow ${ai}`} icon={<IconLocate />} pressed={follow} onClick={() => useAgent.getState().setFollow(!follow)} />
     </div>
   );
 }

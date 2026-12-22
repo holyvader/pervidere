@@ -1,4 +1,4 @@
-import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve, GitOverview, GitRequestList, GitStatus, GitSynced, GitTools, GraphNode, ProviderSetting, NextNodeInfo, NextRouteInfo, ProjectChange, RequestSource, RouteInfo, ScanEvent, Snapshot, SnapshotIndexEntry } from "@pervidere/schema";
+import { type AgentEngine, ENGINE_NAME, type GitBranchFlow, type GitCommitDetails, type GitLocate, type GitLogPage, type GitRefs, type GitResolve, type GitOverview, type GitRequestList, type GitStatus, type GitSynced, type GitTools, type GraphNode, type ProviderSetting, type NextNodeInfo, type NextRouteInfo, type ProjectChange, type RequestSource, type RouteInfo, type ScanEvent, type Snapshot, type SnapshotIndexEntry } from "@pervidere/schema";
 import { applyDiff } from "./diff.ts";
 import { noteAppGitWrite } from "./appGitWrites.ts";
 
@@ -281,9 +281,9 @@ export const commitFiles = (path: string, files: CommitFileRef[], message: strin
 /** Pushes the current branch (published with an upstream when it has none). Never forced. */
 export const pushBranch = (path: string, hooks: boolean) => postGit<{ branch: string; remote: string; upstream: string; created: boolean }>("push", { path, hooks }, "Couldn't push");
 
-/** Claude's commit message for these files' changes (nothing in the repository changes). */
-export const generateCommitMessage = (path: string, files: CommitFileRef[], model?: string) =>
-  postGit<{ message: string }>("commit-message", { path, files, ...(model ? { model } : {}) }, "Claude couldn't write a message").then((r) => r.message);
+/** The assistant's commit message for these files' changes (nothing in the repository changes). */
+export const generateCommitMessage = (path: string, files: CommitFileRef[], model?: string, engine: AgentEngine = "claude") =>
+  postGit<{ message: string }>("commit-message", { path, files, ...(model ? { model } : {}), ...(engine === "claude" ? {} : { engine }) }, `${ENGINE_NAME[engine]} couldn't write a message`).then((r) => r.message);
 
 /** Reverts files of a project folder to their last commit, with one backup (the Changes view's selection). */
 export async function revertFiles(path: string, files: { file: string; from?: string }[]): Promise<{ reverted: number; backup: string | null }> {

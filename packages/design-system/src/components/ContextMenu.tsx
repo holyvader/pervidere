@@ -1,6 +1,7 @@
 import { Box, Menu, Portal, Text } from "@chakra-ui/react";
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { filterMenuEntries } from "./menuEntriesFilter.ts";
 
 export type MenuEntry =
   | {
@@ -101,7 +102,7 @@ export function ContextMenu({ at, onClose, entries, title, container }: ContextM
                 {title}
               </Box>
             )}
-            <Entries entries={entries} />
+            <Entries entries={at ? filterMenuEntries(entries) : entries} />
           </Menu.Content>
         </Menu.Positioner>
       </Portal>

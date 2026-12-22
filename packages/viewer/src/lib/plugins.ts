@@ -6,6 +6,7 @@ import { editorWatchers, session } from "./codeEditorSession.ts";
 import { fileFacet } from "./codeMirror.ts";
 import { useCodeEditor } from "./codeEditor.ts";
 import { editorLanguage } from "./editorThemes.ts";
+import { assistantsOn, setAssistants } from "./assistants.ts";
 import { userBusy } from "./followClaude.ts";
 import { type ActiveEditor, allowNotice, type EditorAdapter, invokeCommand, LIMITS, noticeTiming, sendEvent, startPlugin, statusDelay, stopPlugin } from "./pluginHost.ts";
 import { assignLanguages, languageEvents, type LanguageInput, setPluginLanguages } from "./pluginLanguages.ts";
@@ -271,6 +272,7 @@ function apply() {
   const themes: AppTheme[] = [];
   const langs: LanguageInput[] = [];
   const snippets: { language: string; snippets: SnippetDef[] }[] = [];
+  setAssistants(assistantsOn(s.consents, s.masterOff));
   const active = s.masterOff ? [] : list.filter((p) => ["on", "run"].includes(pluginState(p, s.consents[p.id]).state));
   for (const p of active) {
     const t = pluginThemes(p);

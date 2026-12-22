@@ -1,0 +1,8 @@
+{
+  "id": "claude",
+  "name": "Claude",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Claude Code in the app: chat, threads, flows, agents and skills. Uses the claude tool installed on this computer.",
+  "contributes": { "assistant": { "engine": "claude" } }
+}

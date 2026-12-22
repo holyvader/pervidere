@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.4.0
+- New: Claude is a plugin you can turn off, and Codex and Gemini join it
+  Settings › Plugins has all three. Claude starts on; Codex and Gemini use the codex and gemini tools on your computer. With more than one on, pick who answers under the message box.
+  Turn them all off and the panel, the Ask menus, the commands and the status bar entry go away. Your conversations are kept.
+  Flows, agents and skills stay with Claude. Gemini needs an API key or a company licence: Google ended personal accounts in its tool.
+
 ## 0.3.1
 - New: Lite mode for Claude, with only a message box floating over your work
   Press Lite in the Claude panel. What's said shows in bubbles that fade, three at most; a question and the last answer stay until you close them.

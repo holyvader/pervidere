@@ -22,7 +22,7 @@ export function PlanCard({ item, active, linkOf }: { item: Extract<AgentItem, { 
       borderWidth="1px"
       borderColor="border.emphasized"
       w="full"
-      rounded="16px"
+      className="pv-cut pv-cut--lg"
       bg="bg.panel"
       p="4"
       onKeyDown={(e) => {

@@ -85,6 +85,22 @@ function ThemeSwatch({ theme }: { theme: AppTheme }) {
  * a link badge.
  */
 /** The Changes group's seed as the compare view shows it: the "vs master" chip (diff.master tokens, live). */
+/** The Interface group's shapes: a selected tab beside another, the active view's hexagon, your message. */
+function InterfaceSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  return (
+    <div className="pv-theme-interface" data-theme-sample="Interface" aria-label="Interface sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+      <div className="pv-theme-interface__tabs">
+        <span className="pv-ttab" aria-selected="true">Selected</span>
+        <span className="pv-ttab">Other tab</span>
+      </div>
+      <div className="pv-theme-interface__row">
+        <span className="pv-hexview" />
+        <span className="pv-theme-interface__you pv-cut pv-cut--mirror">Your message</span>
+      </div>
+    </div>
+  );
+}
+
 function ChangesSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
   return (
     <div className="pv-theme-changes" aria-label="Changes sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
@@ -607,6 +623,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
               <EditorPreview lang="script" appColours />
             </Box>
           </Box>
+          <InterfaceSample onContextMenu={sampleMenu("Interface")} />
           <ChangesSample onContextMenu={sampleMenu("Changes")} />
           <IssueSample onContextMenu={sampleMenu("Issue trackers")} />
           <TestsSample onContextMenu={sampleMenu("Tests & coverage")} />

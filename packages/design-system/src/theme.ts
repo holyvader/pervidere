@@ -144,6 +144,10 @@ const config = defineConfig({
         blame: { new: v(BLAME_AGES.light.blameAgeNew, BLAME_AGES.dark.blameAgeNew), mid: v(BLAME_AGES.light.blameAgeMid, BLAME_AGES.dark.blameAgeMid), old: v(BLAME_AGES.light.blameAgeOld, BLAME_AGES.dark.blameAgeOld) },
         // `colorPalette="accent"`: the primary action (Add, Scan a project…), in the selection blue.
         accent: palette(262, [ok(0.56, 0.2, 262), ok(0.7, 0.15, 262)], ["#FFFFFF", "#0E1015"]),
+        // The logo's shapes (shapes.css): the selected tab's two edges, and what is filled (your messages,
+        // the active view). The accent unless a theme's Interface seeds say otherwise (appThemes.ts shapeTokens).
+        edge: { top: ref("selection.solid"), cut: ref("selection.solid") },
+        filled: { solid: ref("accent.solid"), contrast: ref("accent.contrast") },
         // Kept for `colorPalette="component"` (progress bars).
         component: palette(HUE.component, [ok(0.6, 0.12, HUE.component), ok(0.76, 0.12, HUE.component)], ["#FFFFFF", "#0E1015"]),
         kind: {

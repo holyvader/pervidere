@@ -169,6 +169,11 @@ if (await themes.count()) await themes.click().catch(() => {});
 await page.locator(".pv-theme-tile").first().waitFor({ timeout: 5000 }).catch(() => {});
 if (await page.locator(".pv-theme-tile").count()) await expectMenu("theme tile (in the Settings dialog)", page.locator(".pv-theme-tile"), ["Apply", "Duplicate", "Export file"], { inDialog: true });
 else fail("no theme tiles in Settings");
+// a custom theme's editor: the Interface sample (tabs, hexagon, message) has its group's menu
+await page.getByRole("dialog").getByRole("button", { name: /^New theme/ }).click();
+await expectMenu("theme editor: Interface sample", page.locator('[data-theme-sample="Interface"]'), ["Reset Interface colours"], { inDialog: true });
+await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+await page.getByRole("dialog").getByRole("button", { name: "Delete for good?" }).click();
 const para = page.getByRole("dialog").locator("p, label").filter({ hasText: /\w{4,}/ }).first();
 await para.evaluate((el) => {
   const r = document.createRange();

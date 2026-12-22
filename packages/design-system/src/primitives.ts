@@ -5,7 +5,6 @@
 export {
   Badge,
   Box,
-  Button,
   Center,
   Code,
   Flex,
@@ -28,6 +27,7 @@ export {
   chakra,
   useToken,
 } from "@chakra-ui/react";
+export { Button } from "./components/Button.tsx";
 export type {
   BadgeProps,
   BoxProps,

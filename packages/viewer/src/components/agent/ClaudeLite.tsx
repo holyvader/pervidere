@@ -158,7 +158,7 @@ function Bubble({ b, items, leave, gone }: { b: LiteBubble; items: AgentItem[]; 
   }, [b.leaving, b.sticky, held, life]); // eslint-disable-line react-hooks/exhaustive-deps
   const you = b.side === "you";
   const props = {
-    className: "pv-lite__item",
+    className: `pv-lite__item pv-cut pv-cut--lg${you ? " pv-cut--mirror" : ""}`,
     "data-lite-bubble": b.side,
     "data-leaving": b.leaving || undefined,
     "data-sticky": b.sticky || undefined,
@@ -170,20 +170,20 @@ function Bubble({ b, items, leave, gone }: { b: LiteBubble; items: AgentItem[]; 
   };
   if (it.kind === "plan")
     return (
-      <Box {...props} position="relative" boxShadow={SHADOW} rounded="16px">
+      <Box {...props} position="relative" boxShadow={SHADOW}>
         <PlanCard item={it} active={!items.slice(b.index + 1).some((x) => x.kind === "user")} />
         <CloseButton onClick={leave} />
       </Box>
     );
   if (you)
     return (
-      <Box {...props} alignSelf="flex-end" maxW="80%" maxH="160px" overflowY="auto" px="4" py="11px" bg="accent.solid" color="accent.contrast" boxShadow={SHADOW} whiteSpace="pre-wrap" css={{ borderRadius: "20px 20px 6px 20px", overflowWrap: "anywhere" }}>
+      <Box {...props} alignSelf="flex-end" maxW="80%" maxH="160px" overflowY="auto" px="4" py="11px" bg="filled.solid" color="filled.contrast" boxShadow={SHADOW} whiteSpace="pre-wrap" css={{ overflowWrap: "anywhere" }}>
         {(it.kind === "user" && it.text) || (it.kind === "user" && it.files?.map((f) => f.name).join(", "))}
       </Box>
     );
   const bad = it.kind === "error" || (it.kind === "end" && !it.ok && !it.stopped);
   return (
-    <Box {...props} alignSelf={b.sticky ? "stretch" : "flex-start"} position="relative" maxW={b.sticky ? "full" : "86%"} px="4" py="11px" pr={b.sticky ? "11" : "4"} bg="bg.panel" borderWidth="1px" borderColor={bad ? "diff.removed.solid" : "border.emphasized"} color={bad ? "diff.removed.fg" : undefined} boxShadow={SHADOW} css={{ borderRadius: "20px 20px 20px 6px" }}>
+    <Box {...props} alignSelf={b.sticky ? "stretch" : "flex-start"} position="relative" maxW={b.sticky ? "full" : "86%"} px="4" py="11px" pr={b.sticky ? "11" : "4"} bg="bg.panel" borderWidth="1px" borderColor={bad ? "diff.removed.solid" : "border.emphasized"} color={bad ? "diff.removed.fg" : undefined} boxShadow={SHADOW}>
       <Said it={it} index={b.index} items={items} last={b.sticky} />
       {b.sticky && <CloseButton onClick={leave} />}
     </Box>
@@ -219,17 +219,17 @@ function Said({ it, index, items, last }: { it: AgentItem; index: number; items:
       {last && (short.cut || requests.length > 0 || pending) && (
         <Flex gap="2" mt="3" wrap="wrap">
           {requests.map((r) => (
-            <Button key={r.url} size="xs" rounded="full" px="3.5" colorPalette="accent" onClick={() => void openChatRequest(r)}>
+            <Button key={r.url} size="xs" px="3.5" colorPalette="accent" onClick={() => void openChatRequest(r)}>
               Open {requestMark(r)}
             </Button>
           ))}
           {pending && (
-            <Button size="xs" rounded="full" px="3.5" variant="subtle" onClick={openAllChanges}>
+            <Button size="xs" px="3.5" variant="subtle" onClick={openAllChanges}>
               Review {paths.length} {paths.length === 1 ? "file" : "files"}
             </Button>
           )}
           {short.cut && (
-            <Button size="xs" rounded="full" px="3.5" variant="subtle" onClick={openClassic}>
+            <Button size="xs" px="3.5" variant="subtle" onClick={openClassic}>
               Read the full answer
             </Button>
           )}
@@ -242,7 +242,7 @@ function Said({ it, index, items, last }: { it: AgentItem; index: number; items:
 /** Claude's question: stays until it's answered, or closed (then a pill brings it back). */
 function Question({ q, close }: { q: LiteQuestion; close: () => void }) {
   return (
-    <Box className="pv-lite__item" position="relative" rounded="16px" boxShadow={SHADOW} data-lite-question="" tabIndex={0} data-menu="" onContextMenu={(e) => openMenu(e, () => liteBubbleMenu(q.item, close), `${aiName()}'s question`)}>
+    <Box className="pv-lite__item pv-cut pv-cut--lg" position="relative" boxShadow={SHADOW} data-lite-question="" tabIndex={0} data-menu="" onContextMenu={(e) => openMenu(e, () => liteBubbleMenu(q.item, close), `${aiName()}'s question`)}>
       {q.item.kind === "permission" ? <PermissionCard item={q.item} who={q.who} /> : <CheckpointCard item={q.item} />}
       <CloseButton onClick={close} />
     </Box>

@@ -128,14 +128,14 @@ export const Answer = memo(function Answer({ text, linkOf }: { text: string; lin
 export function Bubble({ children, tone }: { children: ReactNode; tone?: "error" }) {
   return (
     <Box
-      className="pv-ai-bubble"
+      className="pv-ai-bubble pv-cut pv-cut--lg"
       maxW="full"
       minW="0"
       px="4"
       py="3"
       bg={tone === "error" ? "diff.removed.subtle" : "bg.muted"}
       color={tone === "error" ? "diff.removed.fg" : undefined}
-      css={{ borderRadius: "6px 20px 20px 20px", "& :not(pre) > code": { bg: "bg.emphasized" }, "& pre, & [data-md=table]": { bg: "bg.panel" } }}
+      css={{ "& :not(pre) > code": { bg: "bg.emphasized" }, "& pre, & [data-md=table]": { bg: "bg.panel" } }}
     >
       {children}
     </Box>

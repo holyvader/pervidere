@@ -243,7 +243,7 @@ try {
   {
     const picker = panel().getByRole("combobox", { name: "Agent" });
     const names = await picker.locator("option").allTextContents();
-    check(["Default", "explainer", "reviewer", "refactorer", "test-writer"].every((n) => names.includes(n)) && names.length === 5, `F3.1 the picker lists Default + 4 built-ins (${names.join(", ")})`);
+    check(["Default agent", "explainer", "reviewer", "refactorer", "test-writer"].every((n) => names.includes(n)) && names.length === 5, `F3.1 the picker lists Default agent + 4 built-ins (${names.join(", ")})`);
     await picker.selectOption("reviewer");
     await send("review please");
     check((await lastOptions()).agent === "reviewer", "F3.2 reviewer picked → \"agent\":\"reviewer\"");
@@ -639,20 +639,26 @@ try {
     await page.getByRole("menuitem", { name: "Hide the steps" }).waitFor({ timeout: 3000 }).catch(() => {});
     check(await page.getByRole("menuitem", { name: "Hide the steps" }).isVisible().catch(() => false), "C1.3 right-click on the activity row: Hide the steps");
     await page.keyboard.press("Escape");
-    const badges = log().locator(".pv-ai-badge");
-    check((await badges.count()) === 3, `C1.4 the changed files are badges (${await badges.count()})`);
+    const files = log().getByRole("group", { name: "3 files changed" });
+    check((await files.locator(".pv-ai-file").count()) === 3, `C1.4 the changed files are listed in one card (${await files.locator(".pv-ai-file").count()})`);
+    check(await files.getByRole("button", { name: "Review" }).isVisible().catch(() => false), "C1.4 …with Review");
+    await files.getByRole("button", { name: "3 files changed" }).click({ button: "right" });
+    check(await page.getByRole("menuitem", { name: "Review changes" }).isVisible().catch(() => false), "C1.4 right-click on the card: Review changes");
+    await page.getByRole("menuitem", { name: "Hide the files" }).click();
+    check((await files.locator(".pv-ai-file").count()) === 0, "C1.4 …Hide the files folds it");
+    await files.getByRole("button", { name: "3 files changed" }).click();
     const added = log().getByRole("button", { name: "Added lib/c1-new.ts" });
-    check(await added.isVisible().catch(() => false), "C1.4 …the new file's badge says A");
+    check(await added.isVisible().catch(() => false), "C1.4 …the new file's row says A");
     check((await added.getAttribute("title")) === "lib/c1-new.ts", "C1.4 …its tooltip is the path");
     await panel().getByRole("button", { name: /^Claude changed/ }).click();
     check(!(await panel().getByRole("list", { name: "Files Claude changed" }).isVisible().catch(() => false)) && (await panel().getByRole("button", { name: "Keep all" }).count()) === 0, "C1.4 the changes list folds to one line, no Keep all");
     await shot("c1-compact");
     await added.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Open file" }).waitFor({ timeout: 3000 }).catch(() => {});
-    check(await page.getByRole("menuitem", { name: "Open file" }).isVisible().catch(() => false), "C1.5 right-click on a badge: Open file");
+    check(await page.getByRole("menuitem", { name: "Open file" }).isVisible().catch(() => false), "C1.5 right-click on a file: Open file");
     await page.keyboard.press("Escape");
     await added.click();
-    check(await until(async () => (await activeTab()) === "c1-new.ts", 3000), "C1.5 a click on a badge opens the file in Code");
+    check(await until(async () => (await activeTab()) === "c1-new.ts", 3000), "C1.5 a click on a file opens it in Code");
     await setView("diagram");
 
     // the queue: a message written while Claude works waits, then goes when the turn ends

@@ -21,9 +21,10 @@ export function PlanCard({ item, active, linkOf }: { item: Extract<AgentItem, { 
       tabIndex={active ? 0 : undefined}
       borderWidth="1px"
       borderColor="border.emphasized"
-      rounded="l3"
-      px="3"
-      py="2.5"
+      w="full"
+      rounded="16px"
+      bg="bg.panel"
+      p="4"
       onKeyDown={(e) => {
         if (active && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
           e.preventDefault();

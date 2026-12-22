@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.3.0
+- Better: The Claude panel looks like a conversation, with chat bubbles and more room
+  Everything Claude ran for a message folds into one line, and the changed files are one card grouped by folder, with Review.
+  A pull or merge request Claude opened gets its own card. Messages you write while it works wait as dashed bubbles.
+  Claude is also asked to write shorter answers.
+
 ## 0.2.1
 - Fixed: Changing the Claude panel's width no longer lags in a long conversation
   The edge follows the pointer smoothly, and the same goes for Details and any other view in the right sidebar.

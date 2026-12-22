@@ -9,7 +9,7 @@ import { openDiff } from "../../lib/gitStatus.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer, showCode } from "../../store.ts";
-import { copyText, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later, showInSubmenu } from "../menus/elementMenu.tsx";
 import { askClaudeAbout, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*
@@ -88,7 +88,7 @@ export function conversationMenu(target: EventTarget | null, items: AgentItem[],
   );
 }
 
-/** A changed file's badge (a turn's end): open it or its diff · Show in ▸ / Copy ▸ / Reveal · Ask Claude. */
+/** A changed file in its turn's card: open it or its diff · Show in ▸ / Copy ▸ / Reveal · Ask Claude. */
 export function fileBadgeMenu(f: TurnFile): MenuEntry[] {
   const snap = useExplorer.getState().snapshot;
   const node = snap ? fileNodeOf(snap, f.path) : undefined;
@@ -106,10 +106,31 @@ export function fileBadgeMenu(f: TurnFile): MenuEntry[] {
   );
 }
 
-/** Opens a changed file's badge: the file in Code (a deleted one has nothing to open). */
+/** Opens a changed file: the file in Code (a deleted one has nothing to open). */
 export const openTurnFile = (f: TurnFile) => {
   if (f.status !== "D") openFile(f.path);
 };
+
+/** A turn's changed-files card: Review changes · show / hide the files · copy their paths. `review`: only while there's something to review. */
+export function filesCardMenu(files: readonly TurnFile[], open: boolean, toggle: () => void, review?: () => void): MenuEntry[] {
+  return groups(
+    review ? [{ type: "item", value: "review", label: "Review changes", icon: <IconCodeDiff size={I} />, onSelect: later(review) }] : [],
+    [{ type: "item", value: "toggle", label: open ? "Hide the files" : "Show the files", icon: open ? <IconChevronDown size={I} /> : <IconChevronRight size={I} />, onSelect: toggle }],
+    [{ type: "item", value: "copy-paths", label: files.length === 1 ? "Copy path" : "Copy paths", icon: <IconCopy size={I} />, onSelect: () => copyText(files.map((f) => f.path).join("\n"), files.length === 1 ? "the path" : "the paths") }],
+  );
+}
+
+/** A folder in that card: fold it · Copy ▸ its path · its files' paths · Reveal. */
+export function folderMenu(dir: string, files: readonly TurnFile[], open: boolean, toggle: () => void): MenuEntry[] {
+  return groups(
+    [{ type: "item", value: "toggle", label: open ? "Hide its files" : "Show its files", icon: open ? <IconChevronDown size={I} /> : <IconChevronRight size={I} />, onSelect: toggle }],
+    [
+      ...(dir ? [pathCopySubmenu(dir)] : []),
+      { type: "item", value: "copy-paths", label: "Copy its files' paths", onSelect: () => copyText(files.map((f) => f.path).join("\n"), "the paths") },
+      ...(dir ? revealEntries(dir) : []),
+    ],
+  );
+}
 
 /** A folded activity row: unfold / fold it · copy what ran. */
 export function activityMenu(steps: readonly { item: AgentItem }[], open: boolean, toggle: () => void): MenuEntry[] {

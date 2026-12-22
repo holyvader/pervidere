@@ -1,9 +1,9 @@
-import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, Textarea, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
 import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
-import { type AgentItem, fromRecord, type Lane, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, agentHooks, useAgent } from "../../lib/agent.ts";
+import { type AgentItem, fromRecord, type Lane, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, agentHooks, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
 import { CheckpointCard } from "./CheckpointCard.tsx";
@@ -18,7 +18,8 @@ import { SidebarTabs } from "../SidebarTabs.tsx";
 import { ChangesReview } from "./ChangesReview.tsx";
 import { AgentPicker, Announcer, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
 import { Library } from "./Library.tsx";
-import { type LinkOf, Markdown } from "./Markdown.tsx";
+import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
+import { useProjectRemote } from "../../lib/chatRemote.ts";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
 import { PlanCard } from "./PlanCard.tsx";
@@ -31,12 +32,12 @@ import { conversationMenu, conversationText } from "./conversationMenu.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
 import { elementMenu, groups } from "../menus/elementMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
-import { conversationEntries, TOOL_WORDS } from "../../lib/conversationGroups.ts";
+import { conversationEntries, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { LimitsRing } from "./LimitsRing.tsx";
 import { SlashSkills } from "./SlashSkills.tsx";
 import { applySkill, matchSkills, slashQuery } from "../../lib/slashSkills.ts";
 import { useLibrary } from "../../lib/agentLibrary.ts";
-import { ActivityRow, QueueList, TurnEnd } from "./ConversationParts.tsx";
+import { ActivityRow, ClaudeRow, QueueList, RequestCard, TurnEnd } from "./ConversationParts.tsx";
 import { AttachButton, ComposerFiles, FileDropZone, FilePreviewHost, SentFiles } from "./Attachments.tsx";
 import { filesOf } from "../../lib/agentFiles.ts";
 
@@ -185,7 +186,9 @@ function Conversation() {
   const draft = useAgent((s) => s.draft);
   const running = useAgent((s) => s.running);
   const lanes = useAgent((s) => s.lanes);
-  return <ConversationView items={items} draft={draft} running={running} lanes={lanes} />;
+  const queue = useAgent((s) => s.queue);
+  const startedAt = useAgent((s) => s.startedAt);
+  return <ConversationView items={items} draft={draft} running={running} lanes={lanes} queue={queue} startedAt={startedAt} />;
 }
 
 /** The project's past conversations: a list, then one of them, read-only (no links, no answers). */
@@ -209,7 +212,7 @@ function History() {
             </Text>
           </Box>
         </Flex>
-        <ConversationView items={items} lanes={lanes} readOnly />
+        <ConversationView items={items} lanes={lanes} startedAt={record.startedAt} readOnly />
       </>
     );
   }
@@ -269,8 +272,11 @@ const when = (iso: string) => {
   return today ? `Today ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
 
-/** A conversation's entries, following its end unless scrolled up. `readOnly`: from the History (no links, nothing to answer). */
-function ConversationView({ items, draft = "", running = false, readOnly = false, lanes }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane> }) {
+/**
+ * A conversation's entries, following its end unless scrolled up: your messages on the right, Claude's
+ * on the left in groups with one avatar. `readOnly`: from the History (no links, nothing to answer).
+ */
+function ConversationView({ items, draft = "", running = false, readOnly = false, lanes, queue, startedAt }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane>; queue?: QueuedMessage[]; startedAt?: string }) {
   const project = useExplorer((s) => s.snapshot?.rootDir.split(/[\\/]/).filter(Boolean).at(-1));
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -280,19 +286,25 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   const looping = useLoopHere();
   const lastLoop = items.findLastIndex((it) => it.kind === "loop");
   const liveLoop = !readOnly && looping && lastLoop >= 0 && items[lastLoop]?.kind === "loop" && !!(items[lastLoop] as { step?: string }).step ? lastLoop : -1;
+  const remote = useProjectRemote();
+  const cards = useMemo(() => requestCards(items, remote), [items, remote]);
   useLayoutEffect(() => {
     const el = box.current;
     if (el) followEnd(el, atEnd.current);
-  }, [items, draft, lanes]);
+  }, [items, draft, lanes, queue, cards]);
 
   const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");
   const { asked } = questionsOf(items);
-  const entries = useMemo(() => conversationEntries(items), [items]);
-  // a step running says so on its own row (its spinner): no "Working…" under it
-  const liveActivity = entries.some((e) => e.type === "activity" && e.running);
+  // the turn's files show once it ended (while it works, "Claude changed N files" above the box says them)
+  const entries = useMemo(() => conversationEntries(items).filter((e) => !(running && e.type === "files" && !e.end)), [items, running]);
+  const lastEntry = entries.at(-1);
+  // the steps at the end say what runs now on their own row (its spinner); under later words, a line of its own does
+  const liveActivity = lastEntry?.type === "activity" && lastEntry.running && !draft;
+  const step = items.findLast((it) => it.kind === "tool" && it.status === "running");
   // only the latest plan, with no message after it, has its buttons (D7)
   const lastPlan = items.findLastIndex((it) => it.kind === "plan");
   const activePlan = !readOnly && !running && lastPlan >= 0 && !items.slice(lastPlan + 1).some((it) => it.kind === "user") ? lastPlan : -1;
+  const afterClaude = !!lastEntry && entrySide(lastEntry) === "claude";
   return (
     <Box
       ref={box}
@@ -300,15 +312,12 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       minH="0"
       overflowY="auto"
       px="4"
-      py="3"
-      display="flex"
-      flexDirection="column"
-      gap="2.5"
+      pt="5"
+      pb="3"
+      fontSize={textPx(14)}
+      lineHeight={textPx(22)}
       role="log"
       aria-label="Conversation with Claude"
-      // a flex column that scrolls: entries keep their height (one with overflow hidden, like a parallel
-      // block, would otherwise shrink to nothing in a long conversation and hide its waiting card)
-      css={{ "& > *, & > [data-item] > *": { flexShrink: 0 } }}
       onContextMenu={(e) => {
         if (isEditable(e.target)) return;
         openMenu(e, () => conversationMenu(e.target, items, readOnly));
@@ -318,39 +327,77 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
         atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
       }}
     >
-      {!items.length && !readOnly && (
-        <Flex direction="column" gap="2" color="fg.muted" pt="2">
-          <Text color="fg" fontWeight="medium">
-            Ask Claude to change {project ?? "this project"}.
+      {/* a column in the middle of a wide panel, so lines stay readable */}
+      <Flex direction="column" maxW="760px" mx="auto">
+        {!items.length && !readOnly && (
+          <Flex direction="column" gap="2" color="fg.muted">
+            <Text color="fg" fontWeight="medium">
+              Ask Claude to change {project ?? "this project"}.
+            </Text>
+            <Text>It edits the files in the project folder, and the diagram follows each edit as it lands. Anything else, like running a command, asks you first.</Text>
+          </Flex>
+        )}
+        {items.length > 0 && startedAt && (
+          <Text alignSelf="center" color="fg.subtle" fontSize={textPx(12)} lineHeight={textPx(16)} mb="6">
+            {when(startedAt)}
           </Text>
-          <Text>It edits the files in the project folder, and the diagram follows each edit as it lands. Anything else, like running a command, asks you first.</Text>
-        </Flex>
-      )}
-      {entries.map((en) => {
-        if (en.type === "activity") return <ActivityRow key={en.key} entry={en} answerOf={(id) => asked.get(id)} renderStep={(it) => <Item item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} />} />;
-        if (en.type === "files") return <TurnEnd key={en.key} entry={en} />;
-        const { item: it, index: i } = en;
-        if (it.kind === "plan")
+        )}
+        {entries.map((en, at) => {
+          const side = entrySide(en);
+          const before = entries[at - 1];
+          const first = !before || entrySide(before) !== side;
+          if (en.type === "activity")
+            return (
+              <ClaudeRow key={en.key} first={first}>
+                <ActivityRow entry={en} live={en === lastEntry} answerOf={(id) => asked.get(id)} renderStep={(it) => <Item item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} />} />
+              </ClaudeRow>
+            );
+          if (en.type === "files")
+            return (
+              <ClaudeRow key={en.key} first={first} index={en.end?.index}>
+                <TurnEnd entry={en} readOnly={readOnly} />
+              </ClaudeRow>
+            );
+          const { item: it, index: i } = en;
+          if (side === "between")
+            return (
+              <Box key={i} data-item={i} mt="5" fontSize={textPx(12.5)} lineHeight={textPx(18)}>
+                {it.kind === "loop" ? <LoopDivider item={it} live={i === liveLoop} /> : it.kind === "parallel" ? <ParallelBlock item={it} lanes={lanes} renderItems={(xs, who) => <LaneItems items={xs} who={who} linkOf={linkOf} readOnly={readOnly} />} /> : <Item item={it} />}
+              </Box>
+            );
+          if (side === "you")
+            return (
+              <Flex key={i} data-item={i} direction="column" align="flex-end" mt={at ? "6" : undefined}>
+                <Item item={it} linkOf={linkOf} readOnly={readOnly} />
+              </Flex>
+            );
           return (
-            <Box key={i} data-item={i} display="contents">
-              <PlanCard item={it} active={i === activePlan} linkOf={linkOf} />
-            </Box>
+            <ClaudeRow key={i} first={first} index={i}>
+              {it.kind === "text" ? <Answer text={it.text} linkOf={linkOf} /> : it.kind === "plan" ? <PlanCard item={it} active={i === activePlan} linkOf={linkOf} /> : <Item item={it} linkOf={linkOf} readOnly={readOnly} />}
+              {cards.get(i)?.map((r) => (
+                <RequestCard key={r.url} r={r} />
+              ))}
+            </ClaudeRow>
           );
-        if (it.kind === "loop") return <LoopDivider key={i} item={it} live={i === liveLoop} />;
-        if (it.kind === "parallel") return <ParallelBlock key={it.id} item={it} lanes={lanes} renderItems={(xs, who) => <LaneItems items={xs} who={who} linkOf={linkOf} readOnly={readOnly} />} />;
-        return (
-          <Box key={i} data-item={i} display="contents">
-            <Item item={it} linkOf={linkOf} readOnly={readOnly} />
-          </Box>
-        );
-      })}
-      {draft && <Markdown text={draft} linkOf={linkOf} />}
-      {running && !draft && !waiting && items.at(-1)?.kind !== "parallel" && !liveActivity && (
-        <Flex align="center" gap="2" color="fg.subtle" role="status">
-          {/* after Claude's last word, the diagram's final (typed) refresh still runs */}
-          <Spinner size="xs" /> {items.at(-1)?.kind === "end" ? "Updating the diagram…" : "Working…"}
-        </Flex>
-      )}
+        })}
+        {draft && (
+          <ClaudeRow first={!afterClaude}>
+            <Answer text={draft} linkOf={linkOf} />
+          </ClaudeRow>
+        )}
+        {running && !draft && !waiting && items.at(-1)?.kind !== "parallel" && !liveActivity && (
+          <ClaudeRow first={!afterClaude}>
+            <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize={textPx(13)} role="status">
+              {/* after Claude's last word, the diagram's final (typed) refresh still runs */}
+              <Spinner size="xs" />
+              <Text as="span" truncate>
+                {items.at(-1)?.kind === "end" ? "Updating the diagram…" : step ? stepText(step, true) : "Working…"}
+              </Text>
+            </Flex>
+          </ClaudeRow>
+        )}
+        {!!queue?.length && <QueueList queue={queue} />}
+      </Flex>
     </Box>
   );
 }
@@ -362,12 +409,12 @@ function questionsOf(items: AgentItem[]) {
   return { asked, toolIds: new Set(items.flatMap((it) => (it.kind === "tool" ? [it.id] : []))) };
 }
 
-/** A parallel step's transcript (inside its row): the panel's own entries (folded steps, file badges), its questions naming it. */
+/** A parallel step's transcript (inside its row): the panel's own entries without the bubbles (folded steps, files), its questions naming it. */
 function LaneItems({ items, who, linkOf, readOnly }: { items: AgentItem[]; who: string; linkOf?: LinkOf; readOnly?: boolean }) {
   const { asked } = questionsOf(items);
-  return conversationEntries(items).map((en) => {
-    if (en.type === "activity") return <ActivityRow key={en.key} entry={en} answerOf={(id) => asked.get(id)} renderStep={(it) => <Item item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} who={who} />} />;
-    if (en.type === "files") return <TurnEnd key={en.key} entry={en} />;
+  return conversationEntries(items).map((en, i, all) => {
+    if (en.type === "activity") return <ActivityRow key={en.key} entry={en} live={i === all.length - 1} answerOf={(id) => asked.get(id)} renderStep={(it) => <Item item={it} answer={it.kind === "tool" ? asked.get(it.id) : undefined} linkOf={linkOf} readOnly={readOnly} who={who} />} />;
+    if (en.type === "files") return <TurnEnd key={en.key} entry={en} readOnly={readOnly} />;
     return <Item key={en.index} item={en.item} linkOf={linkOf} readOnly={readOnly} who={who} />;
   });
 }
@@ -387,13 +434,11 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
   switch (item.kind) {
     case "user":
       return (
-        <Box alignSelf="flex-end" maxW="88%" bg="bg.muted" rounded="l3" px="2.5" py="1.5" whiteSpace="pre-wrap" css={{ overflowWrap: "anywhere" }}>
+        <Box alignSelf="flex-end" maxW="82%" bg="accent.solid" color="accent.contrast" px="4" py="11px" whiteSpace="pre-wrap" title={item.at ? when(new Date(item.at).toISOString()) : undefined} css={{ borderRadius: "20px 20px 6px 20px", overflowWrap: "anywhere" }}>
           {item.agent && (
-            <Flex mb="1">
-              <TagChip color="kind.module.fg" mono title={`Sent to the ${item.agent} agent`}>
-                {item.agent}
-              </TagChip>
-            </Flex>
+            <Text fontSize={textPx(12)} lineHeight={textPx(18)} opacity={0.8} title={`Sent to the ${item.agent} agent`}>
+              To {item.agent}
+            </Text>
           )}
           {item.text}
           {item.files && <SentFiles files={item.files} />}
@@ -408,7 +453,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
       );
     case "note":
       return (
-        <Text fontSize={textPx(11.5)} color="fg.subtle" borderTopWidth="1px" borderColor="border.muted" pt="2">
+        <Text fontSize={textPx(12)} lineHeight={textPx(18)} color="fg.subtle" textAlign="center">
           {item.text}
         </Text>
       );
@@ -421,7 +466,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
       const folded = who && (answer === "allowed" || answer === "denied") ? `${who} · ${item.name}: ${answer}${answer === "allowed" && item.status === "failed" ? ", failed" : ""}` : undefined;
       if (folded)
         return (
-          <Flex align="center" gap="2" color={item.status === "failed" || answer === "denied" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" title={`${item.name}: ${item.summary}`}>
+          <Flex align="center" gap="2" color={item.status === "failed" || answer === "denied" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
             <Box flexShrink={0} display="inline-flex" color="fg.subtle">
               {TOOL_ICONS[item.name] ?? <IconAgent size={13} />}
             </Box>
@@ -434,7 +479,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
           </Flex>
         );
       return (
-        <Flex align="center" gap="2" color={item.status === "failed" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" title={`${item.name}: ${item.summary}`}>
+        <Flex align="center" gap="2" color={item.status === "failed" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
           <Box flexShrink={0} display="inline-flex" color="fg.subtle">
             {item.status === "running" ? <Spinner size="xs" /> : (TOOL_ICONS[item.name] ?? <IconAgent size={13} />)}
           </Box>
@@ -487,12 +532,16 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
       return null;
     case "error":
       return (
-        <Flex align="flex-start" gap="2" color="diff.removed.fg" fontSize={textPx(12)}>
-          <Box pt="0.5" flexShrink={0}>
-            <IconWarning size={13} />
-          </Box>
-          <Text whiteSpace="pre-wrap">{item.text}</Text>
-        </Flex>
+        <Bubble tone="error">
+          <Flex align="flex-start" gap="2">
+            <Box pt="1" flexShrink={0}>
+              <IconWarning size={14} />
+            </Box>
+            <Text whiteSpace="pre-wrap" minW="0" css={{ overflowWrap: "anywhere" }}>
+              {item.text}
+            </Text>
+          </Flex>
+        </Bubble>
       );
   }
 }
@@ -506,10 +555,12 @@ function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { ki
   // as it will run: invisible and reordering characters shown as markers
   const shown = reveal(item.input);
   return (
-    <Box borderWidth="1px" borderColor={waiting ? "border.emphasized" : "border.muted"} rounded="l3" px="3" py="2.5" bg={waiting ? "bg.subtle" : undefined}>
-      <Flex align="center" gap="2" mb="1.5" color={waiting ? "fg" : "fg.muted"}>
-        <IconPermission size={14} />
-        <Text fontWeight="medium">{waiting ? `${who ?? "Claude"} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
+    <Box w="full" borderWidth="1px" borderColor={waiting ? "border.emphasized" : "border.muted"} rounded="16px" p={waiting ? "4" : "3"} bg="bg.panel" data-permission={item.state}>
+      <Flex align="center" gap="2.5" mb={waiting ? "3" : "1.5"} color={waiting ? "fg" : "fg.muted"}>
+        <Box display="inline-flex" flexShrink={0} color={waiting ? "diff.changed.fg" : undefined}>
+          <IconPermission size={waiting ? 18 : 14} />
+        </Box>
+        <Text fontWeight={waiting ? "semibold" : "medium"} minW="0">{waiting ? `${who ?? "Claude"} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
       </Flex>
       {/* everything that would run, never clipped: scrolls when long */}
       {waiting && item.summary !== item.input && (
@@ -520,18 +571,17 @@ function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { ki
       <Box
         as="pre"
         fontFamily="mono"
-        fontSize={textPx(11.5)}
+        fontSize={textPx(12.5)}
+        lineHeight={textPx(19)}
         color={waiting ? "fg" : "fg.muted"}
         whiteSpace="pre-wrap"
         css={{ overflowWrap: "anywhere" }}
         maxH={waiting ? "240px" : "3lh"}
         overflowY={waiting ? "auto" : "hidden"}
-        bg={waiting ? "bg" : undefined}
-        borderWidth={waiting ? "1px" : undefined}
-        borderColor="border.muted"
-        rounded="l2"
-        px={waiting ? "2" : undefined}
-        py={waiting ? "1.5" : undefined}
+        bg={waiting ? "bg.muted" : undefined}
+        rounded="10px"
+        px={waiting ? "3" : undefined}
+        py={waiting ? "2.5" : undefined}
         aria-label={`What ${item.tool} would run`}
       >
         {shown.parts.map((p, i) =>
@@ -565,12 +615,12 @@ function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { ki
         </Text>
       )}
       {waiting && (
-        <Flex gap="2" mt="2.5" justify="flex-end">
-          <Button size="xs" variant="outline" onClick={() => void answer(item.id, false)}>
-            Deny
-          </Button>
-          <Button size="xs" colorPalette="accent" onClick={() => void answer(item.id, true)}>
+        <Flex gap="2" mt="3">
+          <Button size="sm" rounded="full" px="5" colorPalette="accent" onClick={() => void answer(item.id, true)}>
             Allow
+          </Button>
+          <Button size="sm" rounded="full" px="5" variant="subtle" onClick={() => void answer(item.id, false)}>
+            Deny
           </Button>
         </Flex>
       )}
@@ -594,6 +644,7 @@ function RefChip({ r, onRemove, linkable, dashed, strike }: { r: AgentRef; onRem
       pr={onRemove ? "0.5" : "2"}
       rounded="l1"
       bg="bg.subtle"
+      color="fg"
       borderWidth="1px"
       borderStyle={dashed ? "dashed" : "solid"}
       borderColor={dashed ? "border.emphasized" : "border.muted"}
@@ -666,6 +717,9 @@ function SelectionChips() {
   );
 }
 
+/** The message box's round buttons. */
+const ROUND = { size: "sm", rounded: "full", minW: "36px", w: "36px", h: "36px" } as const;
+
 /** The message box: Enter sends, Shift+Enter a new line; Stop while Claude works. Mode, Agent and "…" under it (they keep the box where it was). */
 function Composer() {
   const running = useAgent((s) => s.running);
@@ -683,7 +737,6 @@ function Composer() {
   const insert = useAgent((s) => s.insert);
   const armed = useLoop((s) => s.armed);
   const armedGraph = useLoop((s) => s.armedGraph);
-  const queue = useAgent((s) => s.queue);
   const files = useAgent((s) => s.files);
   const reading = useAgent((s) => s.filesReading);
   const { send, stop, detach, setMode, enqueue } = useAgent.getState();
@@ -747,14 +800,14 @@ function Composer() {
   const offered = modesOffered(allowBypass, mode);
   const cycleMode = () => setMode(offered[(offered.indexOf(mode) + 1) % offered.length]!);
   const placeholder = busy
-    ? "Claude is working… a message waits in the queue"
+    ? "Write the next message…"
     : revising && mode === "plan"
       ? "What should change in the plan?"
       : refs.length || files.length || (selected && !selectionOff)
         ? "What should Claude do with these?"
         : MODE_PLACEHOLDER[mode];
   return (
-    <Box flexShrink={0} borderTopWidth="1px" borderColor="border.muted" px="3" pt="2.5" pb="3" position="relative">
+    <Box flexShrink={0} w="full" maxW="792px" mx="auto" px="4" pt="2.5" pb="3" position="relative">
       <Announcer />
       <TasksStrip />
       <ChangesReview />
@@ -809,72 +862,81 @@ function Composer() {
           <ActionIconButton label="Don't repeat" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().arm(undefined)} />
         </Flex>
       )}
-      {!!queue?.length && <QueueList queue={queue} />}
       <Box position="relative">
         {slashOpen && <SlashSkills skills={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={(sk) => pickSkill(sk.name)} onHover={setSlashActive} />}
-        <Textarea
-          ref={box}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setCaret(e.target.selectionStart);
-            setSlashActive(0);
-          }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-          // a pasted screenshot or copied file is attached (text pastes as usual)
-          onPaste={(e) => {
-            const pasted = filesOf(e.clipboardData);
-            if (!pasted.length) return;
-            e.preventDefault();
-            void useAgent.getState().addFiles(pasted);
-          }}
-          aria-controls={slashOpen ? "pv-slash-skills" : undefined}
-          aria-activedescendant={slashOpen && slashList.length ? `pv-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
-          onKeyDown={(e) => {
-            // the skills list has the keys while it's open
-            if (slashOpen) {
-              const n = slashList.length;
-              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                e.preventDefault();
-                if (n) setSlashActive((i) => (Math.min(i, n - 1) + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
-                return;
-              }
-              if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && n && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                pickSkill(slashList[Math.min(slashActive, n - 1)]!.name);
-                return;
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                setSlashClosed(slash!.start);
-                return;
-              }
-            }
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              submit();
-            } else if (e.key === "." && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
-              e.preventDefault();
-              if (!busy) cycleMode();
-            }
-          }}
-          placeholder={placeholder}
-          aria-label="Message to Claude"
-          rows={3}
-          resize="none"
-          size="sm"
-          fontSize={textPx(12.5)}
-          pr={busy && ready ? "24" : "16"}
-          rounded="l3"
-        />
-        <Flex position="absolute" right="2" bottom="2" gap="1">
+        <Flex align="flex-end" gap="1" p="6px" pl="8px" borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" css={{ borderRadius: "26px" }} _focusWithin={{ borderColor: "accent.solid" }}>
           <AttachButton />
-          {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} size="xs" variant="outline" onClick={submit} />}
+          <chakra.textarea
+            ref={box}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setCaret(e.target.selectionStart);
+              setSlashActive(0);
+            }}
+            onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+            // a pasted screenshot or copied file is attached (text pastes as usual)
+            onPaste={(e) => {
+              const pasted = filesOf(e.clipboardData);
+              if (!pasted.length) return;
+              e.preventDefault();
+              void useAgent.getState().addFiles(pasted);
+            }}
+            aria-controls={slashOpen ? "pv-slash-skills" : undefined}
+            aria-activedescendant={slashOpen && slashList.length ? `pv-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
+            onKeyDown={(e) => {
+              // the skills list has the keys while it's open
+              if (slashOpen) {
+                const n = slashList.length;
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  if (n) setSlashActive((i) => (Math.min(i, n - 1) + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                  return;
+                }
+                if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && n && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  pickSkill(slashList[Math.min(slashActive, n - 1)]!.name);
+                  return;
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSlashClosed(slash!.start);
+                  return;
+                }
+              }
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
+              } else if (e.key === "." && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+                e.preventDefault();
+                if (!busy) cycleMode();
+              }
+            }}
+            placeholder={placeholder}
+            aria-label="Message to Claude"
+            rows={1}
+            flex="1"
+            minW="0"
+            minH="36px"
+            maxH="200px"
+            px="1"
+            py="7px"
+            resize="none"
+            border="0"
+            outline="none"
+            bg="transparent"
+            fontSize={textPx(14)}
+            lineHeight={textPx(22)}
+            _placeholder={{ color: "fg.subtle", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+            // grows with what's written, up to maxH
+            css={{ fieldSizing: "content" }}
+          />
+          {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={submit} />}
           {busy ? (
-            <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} size="xs" variant="outline" onClick={() => void (looping ? stopLoop() : stop())} />
+            <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} {...ROUND} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
           ) : (
-            <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} size="xs" variant="solid" colorPalette="accent" disabled={!ready} onClick={submit} />
+            <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...ROUND} variant="solid" colorPalette="accent" disabled={!ready} onClick={submit} />
           )}
         </Flex>
       </Box>
@@ -882,8 +944,9 @@ function Composer() {
         <Box title={`${MODE_LABEL[mode]}: ${MODE_HINT[mode]} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>
           <Select
             size="xs"
+            variant="plain"
             label="Mode"
-            width="150px"
+            width="136px"
             value={mode}
             disabled={busy}
             onValueChange={(v) => setMode(v as AgentMode)}

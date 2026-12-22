@@ -1,18 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
-import { activityMenu, fileBadgeMenu, queuedMenu } from "../src/components/agent/conversationMenu.tsx";
+import { activityMenu, fileBadgeMenu, filesCardMenu, folderMenu, queuedMenu } from "../src/components/agent/conversationMenu.tsx";
 import { type AgentItem, drainQueue, threadHooks, useAgent } from "../src/lib/agent.ts";
-import { activitySummary, conversationEntries, turnFiles } from "../src/lib/conversationGroups.ts";
+import { activityLabel, activitySummary, answerBubbles, conversationEntries, entrySide, filesByFolder, requestCards, turnFiles } from "../src/lib/conversationGroups.ts";
+import { parseBlocks } from "../src/lib/markdown.ts";
 import { useExplorer } from "../src/store.ts";
 
-/* The compact Claude panel (2026-12-18): folded steps, file badges, the queue, and their menus. */
+/* The Claude panel as a chat: folded steps, changed files, request cards, bubbles, the queue, and their menus. */
 
 const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : String(e.label)));
 const tool = (id: string, name: string, summary: string, status: "running" | "done" | "failed" = "done"): AgentItem => ({ kind: "tool", id, name, summary, status });
 
 describe("conversationEntries", () => {
-  test("tool calls between Claude's messages fold into one activity; files go to the turn's end", () => {
+  test("a turn's tool calls fold into one activity where the first ran; files go to the turn's end", () => {
     const items: AgentItem[] = [
       { kind: "user", text: "fix it" },
       { kind: "text", text: "Looking." },
@@ -26,9 +27,9 @@ describe("conversationEntries", () => {
       { kind: "end", ok: true, ms: 1200 },
     ];
     const es = conversationEntries(items);
-    expect(es.map((e) => (e.type === "item" ? e.item.kind : e.type))).toEqual(["user", "text", "activity", "text", "activity", "text", "files"]);
+    expect(es.map((e) => (e.type === "item" ? e.item.kind : e.type))).toEqual(["user", "text", "activity", "text", "text", "files"]);
     const acts = es.filter((e) => e.type === "activity");
-    expect(acts.map((a) => a.type === "activity" && a.steps.length)).toEqual([2, 2]);
+    expect(acts.map((a) => a.type === "activity" && a.steps.length)).toEqual([4]);
     const files = es.at(-1)!;
     expect(files.type === "files" && files.paths).toEqual(["src/a.ts", "src/b.ts"]);
     expect(files.type === "files" && files.end?.index).toBe(9);
@@ -68,6 +69,49 @@ describe("conversationEntries", () => {
   });
 });
 
+test("another message, and a flow's divider, start another row of steps", () => {
+  const es = conversationEntries([{ kind: "user", text: "a" }, tool("1", "Read", "a.ts"), { kind: "loop", iteration: 1, max: 2, phase: "check" } as unknown as AgentItem, tool("2", "Read", "b.ts"), { kind: "user", text: "b" }, tool("3", "Read", "c.ts")]);
+  expect(es.map((e) => (e.type === "item" ? e.item.kind : e.type))).toEqual(["user", "activity", "loop", "activity", "user", "activity"]);
+  expect(es.map(entrySide)).toEqual(["you", "claude", "between", "claude", "you", "claude"]);
+});
+
+test("activityLabel: the running call while it's the last thing said, else how many steps", () => {
+  const steps = [{ item: tool("1", "Read", "a.ts") }, { item: tool("2", "Bash", "bun test", "running") }];
+  expect(activityLabel(steps, true)).toBe("Running bun test");
+  expect(activityLabel(steps, false)).toBe("Worked through 2 steps");
+  expect(activityLabel(steps.slice(0, 1), false)).toBe("Read a.ts");
+});
+
+test("filesByFolder: folders and files in order, the project's own files under none", () => {
+  const f = (path: string) => ({ path, status: "M" as const });
+  expect(filesByFolder([f("src/b/z.ts"), f("package.json"), f("src/a/x.ts"), f("src/b/a.ts")]).map((d) => [d.dir, d.files.map((x) => x.path)])).toEqual([
+    ["", ["package.json"]],
+    ["src/a", ["src/a/x.ts"]],
+    ["src/b", ["src/b/a.ts", "src/b/z.ts"]],
+  ]);
+});
+
+describe("requestCards", () => {
+  const remote = { url: "git@gitlab.example.com:acme/shop.git", provider: "gitlab" as const };
+  const mr = (n: number) => `https://gitlab.example.com/acme/shop/-/merge_requests/${n}`;
+  const cards = (items: AgentItem[]) => [...requestCards(items, remote)].map(([i, rs]) => [i, rs.map((r) => r.number)]);
+  test("the project's own request, once a turn, where it's first named", () => {
+    expect(cards([{ kind: "user", text: "open it" }, { kind: "text", text: `Opened ${mr(128)}.` }, { kind: "text", text: `See [the MR](${mr(128)}) and https://example.com/a` }])).toEqual([[1, [128]]]);
+    expect(cards([{ kind: "user", text: "a" }, { kind: "text", text: mr(1) }, { kind: "user", text: "b" }, { kind: "text", text: mr(1) }])).toEqual([[1, [1]], [3, [1]]]);
+  });
+  test("a list of requests gets no cards, nor does a project without a remote", () => {
+    expect(cards([{ kind: "user", text: "list" }, { kind: "text", text: [1, 2, 3].map(mr).join("\n") }])).toEqual([]);
+    expect(requestCards([{ kind: "text", text: mr(1) }], undefined).size).toBe(0);
+  });
+});
+
+test("answerBubbles: a heading starts another bubble, a rule ends one", () => {
+  const kinds = (md: string) => answerBubbles(parseBlocks(md)).map((b) => b.map((x) => x.kind));
+  expect(kinds("Done.\n\n- a\n- b")).toEqual([["p", "list"]]);
+  expect(kinds("Done.\n\n## Left\n\n- a\n\n---\n\nBye")).toEqual([["p"], ["h", "list"], ["p"]]);
+  expect(kinds("# Title\n## Sub\n\ntext")).toEqual([["h", "h", "p"]]);
+});
+
 describe("activitySummary", () => {
   test("says what was done by kind", () => {
     const steps = [tool("1", "Read", "a.ts"), tool("2", "Read", "b.ts"), tool("3", "Edit", "a.ts"), tool("4", "Bash", "x"), tool("5", "Bash", "y"), tool("6", "Grep", "z")].map((item) => ({ item }));
@@ -103,6 +147,13 @@ describe("menus", () => {
     expect(labels(es)).toContain("Copy");
     expect(labels(es).at(-1)).toBe("Ask Claude about this file");
     expect(labels(fileBadgeMenu({ path: "src/gone.ts", status: "D" }))[0]).toBe("Copy");
+  });
+  test("the changed-files card: review (while there's something to) · show / hide · copy; a folder: fold · copy", () => {
+    const files = [{ path: "src/a.ts", status: "M" as const }, { path: "src/b.ts", status: "A" as const }];
+    expect(labels(filesCardMenu(files, false, () => {}, () => {}))).toEqual(["Review changes", "|", "Show the files", "|", "Copy paths"]);
+    expect(labels(filesCardMenu(files.slice(0, 1), true, () => {}))).toEqual(["Hide the files", "|", "Copy path"]);
+    expect(labels(folderMenu("src", files, true, () => {}))).toEqual(["Hide its files", "|", "Copy", "Copy its files' paths"]);
+    expect(labels(folderMenu("", files, false, () => {}))).toEqual(["Show its files", "|", "Copy its files' paths"]);
   });
   test("an activity row: show / hide the steps · copy", () => {
     const steps = [{ item: tool("1", "Bash", "bun test") }, { item: tool("2", "Read", "a.ts") }];

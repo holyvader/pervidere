@@ -217,7 +217,7 @@ export function followRefresh(e: Extract<AgentEvent, { type: "refresh" }>): Prom
 
 /** One entry of the conversation, in order. */
 export type AgentItem =
-  | { kind: "user"; text: string; refs?: AgentRef[]; agent?: string; /** Images and files sent with it (no bytes: shown from the server's copy). */ files?: AgentFile[] }
+  | { kind: "user"; text: string; refs?: AgentRef[]; agent?: string; /** Images and files sent with it (no bytes: shown from the server's copy). */ files?: AgentFile[]; /** When it was sent (ms). */ at?: number }
   /** Something the app did (Keep, Discard), said in the conversation. */
   | { kind: "note"; text: string }
   /** Claude's text (whole: streamed text is `draft` until it is). */
@@ -227,7 +227,7 @@ export type AgentItem =
   | { kind: "file"; path: string }
   | { kind: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; state: "waiting" | "allowed" | "denied" }
   /** A turn ended: finished (`ok`), failed (`text` says why) or stopped. */
-  | { kind: "end"; ok: boolean; stopped?: boolean; text?: string; costUsd?: number; ms?: number; plan?: boolean; tokens?: AgentTokens }
+  | { kind: "end"; ok: boolean; stopped?: boolean; text?: string; costUsd?: number; ms?: number; plan?: boolean; tokens?: AgentTokens; /** When the turn ended (ms). */ at?: number }
   | { kind: "error"; text: string }
   /** A finished plan (plan mode): Implement / Revise on the latest one. */
   | { kind: "plan"; id: string; text: string }
@@ -360,6 +360,13 @@ function saidThisTurn(items: readonly AgentItem[], path: string): boolean {
   }
   return false;
 }
+
+/** A turn's end, with the time it came (the reducer is pure, so the time is put in here). */
+const timed = (before: Conversation, after: Conversation, at = Date.now()): Conversation => {
+  const end = after.items.at(-1);
+  if (end?.kind !== "end" || end.at !== undefined || after.items.length === before.items.length) return after;
+  return { ...after, items: [...after.items.slice(0, -1), { ...end, at }] };
+};
 
 /** A conversation after one event (pure: the store and the tests use it). */
 export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
@@ -825,7 +832,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const model = over.model ?? (get().modelChoice || ai.model || undefined);
     const skillsOff = sendableSkillsOff(get().skillsOff);
     if (onScreen) set({ refs: [], selectionOff: undefined, revising: false, ...(over.files ? {} : { files: [] }) });
-    apply((s) => ({ running: true, activeFile: undefined, items: [...s.items, { kind: "user", text, ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
+    apply((s) => ({ running: true, activeFile: undefined, items: [...s.items, { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
     if (follow) followTurnStart();
@@ -851,7 +858,7 @@ export const useAgent = create<AgentState>((set, get) => ({
           if (e.type === "text") lastText = e.text;
           if (e.type === "result") outcome = { ok: e.ok, stopped: false, ...(e.sessionId ? { sessionId: e.sessionId } : {}) };
           if (e.type === "cancelled") outcome = { ok: false, stopped: true };
-          apply((s) => ({ ...reduceAgent(s, e), activeFile: nextActiveFile(s.activeFile, e) }));
+          apply((s) => ({ ...timed(s, reduceAgent(s, e)), activeFile: nextActiveFile(s.activeFile, e) }));
           // Claude Code started in another mode than asked: said once, in the conversation
           const mismatch = e.type === "session" ? modeMismatch(mode, e.permissionMode) : undefined;
           if (mismatch) apply((s) => ({ items: [...s.items, { kind: "error", text: mismatch }] }));

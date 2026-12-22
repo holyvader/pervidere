@@ -118,7 +118,7 @@ try {
   const rows = async () => (await list.getByRole("listitem").allInnerTexts()).join(" | ");
   check(await until(async () => /notes\.md/.test(await rows()) && /gen\.ts/.test(await rows()) && /Header\.tsx/.test(await rows()), 10000), `AI1 the changed-files list has the edit tool's file and both files the Bash command wrote (${await rows().catch(() => "")})`);
   check(readFileSync(join(proj, "docs/notes.md"), "utf8") === "made by a command\n", "AI1 …the fake Bash command really wrote docs/notes.md");
-  check(await log().getByText("docs/notes.md").first().isVisible().catch(() => false), "AI1 the conversation says which file changed outside the edit tools");
+  check(await log().getByRole("button", { name: /docs\/notes\.md$/ }).first().isVisible().catch(() => false), "AI1 the conversation says which file changed outside the edit tools");
   await shot("ai1-changed-files");
 
   // ── AI5: links ─────────────────────────────────────────────────────────────────────────────────
@@ -129,6 +129,13 @@ try {
   check((await other.count()) === 1, "AI5 another repository's pull request is a plain web link (closing bracket left out)");
   const pr = log().locator('a[data-chat-link="request"]', { hasText: "https://github.com/acme/shop/pull/12" });
   check(await until(async () => (await pr.count()) === 1, 6000), "AI5 the project's own pull request link is a request link (opens in Compare)");
+  // …and has a card under the bubble, with the same menu
+  const card = log().getByRole("group", { name: "Pull request #12" });
+  check((await card.count()) === 1 && (await card.getByRole("button", { name: "Open #12" }).isVisible()), "AI5 the project's own request has a card with Open; the other repository's hasn't");
+  await card.click({ button: "right", position: { x: 80, y: 20 } });
+  await menu().waitFor({ timeout: 3000 }).catch(() => {});
+  check((await menuLabels()).some((l) => /^Open #12 in Compare/.test(l)), `AI5 right-click on the card: the request's menu (${(await menuLabels()).join(", ")})`);
+  await page.keyboard.press("Escape");
   await shot("ai5-links");
 
   // the web link's menu

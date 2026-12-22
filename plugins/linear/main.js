@@ -1,4 +1,4 @@
-// Linear for React App Explorer (host API v2). Lists issues in a side view with filters, opens one in
+// Linear for Pervidere (host API v2). Lists issues in a side view with filters, opens one in
 // a ticket tab, and creates a branch or starts a Claude thread from it. The API key never reaches this
 // code: requests name the secret ("api-key") and the app's server adds the header.
 // Calm: one request per user action (start, Refresh, a filter pick, opening a ticket); no polling, no retry.

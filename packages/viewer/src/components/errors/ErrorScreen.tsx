@@ -56,7 +56,7 @@ export function ErrorScreen({ area, kind, error, componentStack, tries, onRetry,
   const [copied, setCopied] = useState<"Copied" | "Couldn't copy: select the details below">();
   const [open, setOpen] = useState(kind === "app");
   const details = detailsText(area, error, componentStack);
-  const title = kind === "app" ? "React App Explorer hit an error" : `The ${area} hit an error`;
+  const title = kind === "app" ? "Pervidere hit an error" : `The ${area} hit an error`;
   const lead =
     kind === "app"
       ? "The window couldn't be drawn. Your files and snapshots are safe: this is the viewer's own error."

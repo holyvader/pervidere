@@ -5,8 +5,8 @@ import type { SanitizedMenuState, TemplateItem } from "../menu.cjs";
 /* The desktop menu bar's pure module (spec F0–F6, owner feedback OF1 / OF2): no Electron needed. */
 
 const { buildTemplate, sanitizeState, acceleratorOf, isAppKey, diffTemplates, restoreChecked, applyPatches, shouldTalkTo, sidecarUrlFrom, walk, COMMAND_IDS, canonical, roleKeys } = menu;
-const DARWIN = { platform: "darwin", isPackaged: true, appName: "React App Explorer" };
-const LINUX = { platform: "linux", isPackaged: true, appName: "React App Explorer" };
+const DARWIN = { platform: "darwin", isPackaged: true, appName: "Pervidere" };
+const LINUX = { platform: "linux", isPackaged: true, appName: "Pervidere" };
 const tops = (t: TemplateItem[]) => t.map((m) => m.label);
 const sub = (t: TemplateItem[], label: string) => t.find((m) => m.label === label)!.submenu!;
 const byId = (t: TemplateItem[], id: string) => [...walk(t)].find((i) => i.id === id);
@@ -47,8 +47,8 @@ function moments(keymap: "vscode" | "jetbrains") {
 
 describe("F0 the skeleton", () => {
   test("F0.2 menus in order: darwin, from source, other platforms", () => {
-    expect(tops(buildTemplate(null, DARWIN))).toEqual(["React App Explorer", "File", "Edit", "View", "Go", "Run", "Git", "Window", "Help"]);
-    expect(tops(buildTemplate(null, { ...DARWIN, isPackaged: false }))).toEqual(["React App Explorer", "File", "Edit", "View", "Go", "Run", "Git", "Develop", "Window", "Help"]);
+    expect(tops(buildTemplate(null, DARWIN))).toEqual(["Pervidere", "File", "Edit", "View", "Go", "Run", "Git", "Window", "Help"]);
+    expect(tops(buildTemplate(null, { ...DARWIN, isPackaged: false }))).toEqual(["Pervidere", "File", "Edit", "View", "Go", "Run", "Git", "Develop", "Window", "Help"]);
     const linux = buildTemplate(null, LINUX);
     expect(tops(linux)).toEqual(["File", "Edit", "View", "Go", "Run", "Git", "Window", "Help"]);
     expect(labels(sub(linux, "File"))).toContain("Settings…");

@@ -39,7 +39,7 @@ export function builtinPluginsDirFor(flag: string | undefined, fallback: string 
 }
 
 /** Names a plugin can't take: the palette's own prefixes (A18), case ignored. */
-export const RESERVED_NAMES = ["view", "preferences", "code", "plugins", "search", "compare", "claude", "run script", "switch project", "close project", "react app explorer"];
+export const RESERVED_NAMES = ["view", "preferences", "code", "plugins", "search", "compare", "claude", "run script", "switch project", "close project", "react app explorer", "pervidere"];
 
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 /** A path the manifest names: relative, `/`-separated, no `..`, no backslash, no leading dot segment. */

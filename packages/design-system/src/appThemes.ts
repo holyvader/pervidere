@@ -14,6 +14,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
+import { DEFAULT_DIAGRAM_PALETTE, diagramSelections } from "./diagramPalettes.ts";
 import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
 import { inTokenScopes } from "./tokens.ts";
 
@@ -35,6 +36,12 @@ export interface ThemeColors {
   code: string;
   keyword: string;
   type: string;
+  /**
+   * The accent, optional: the primary buttons, switches, focus rings and selected rows of the
+   * interface, and the editor's selection. Unset: the selection blue. The diagram keeps the blue
+   * whatever the accent, since its element kinds use every other hue.
+   */
+  accent?: string;
   /** Names: variables (and, in tooltips, props and attributes). */
   name: string;
   /** Strings (and numbers unless `number` is set). */
@@ -204,8 +211,12 @@ export type ProjectColorKey = (typeof PROJECT_COLOR_KEYS)[number];
 export const HTTP_COLOR_KEYS = ["httpRead", "httpWrite", "httpDelete"] as const satisfies readonly (keyof ThemeColors)[];
 export type HttpColorKey = (typeof HTTP_COLOR_KEYS)[number];
 
-/** Every optional seed: the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS, ...HTTP_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+/** The optional seed of the interface's accent (Interface group). */
+export const ACCENT_COLOR_KEYS = ["accent"] as const satisfies readonly (keyof ThemeColors)[];
+export type AccentColorKey = (typeof ACCENT_COLOR_KEYS)[number];
+
+/** Every optional seed: the accent, the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
+export const OPTIONAL_COLOR_KEYS = [...ACCENT_COLOR_KEYS, ...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS, ...HTTP_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
@@ -221,6 +232,7 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "text", label: "Text", group: "Interface" },
   { key: "border", label: "Borders", group: "Interface" },
   { key: "canvas", label: "Diagram background", group: "Interface" },
+  { key: "accent", label: "Accent (buttons, selected rows)", group: "Interface" },
   { key: "code", label: "Code background", group: "Code" },
   { key: "keyword", label: "Keywords", group: "Code" },
   { key: "type", label: "Types & tags", group: "Code" },
@@ -335,14 +347,14 @@ export function codeColors(theme: Pick<AppTheme, "colors">): Record<CodeColorKey
 }
 
 /**
- * The editor's selection when a theme doesn't set it: the selection blue mixed into the code
+ * The editor's selection when a theme doesn't set it: the accent (the selection blue) mixed into the code
  * background, strongly enough to stand out in dark themes (Bart: the old 28 % tint was too dark),
  * with the code's text still readable on it; unfocused, a quieter tint of the same blue.
  */
 export function editorDefaults(theme: Pick<AppTheme, "mode" | "colors">): Record<EditorColorKey, string> {
   const c = theme.colors;
   const dark = theme.mode === "dark";
-  const blue = SELECTION_BLUE[theme.mode];
+  const blue = c.accent ?? SELECTION_BLUE[theme.mode];
   return {
     editorSelection: mix(c.code, blue, dark ? 0.45 : 0.24),
     editorSelectionInactive: mix(mix(c.code, c.text, dark ? 0.1 : 0.06), blue, dark ? 0.16 : 0.1),
@@ -633,7 +645,7 @@ export function httpTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<str
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme) };
+  return { accent: SELECTION_BLUE[theme.mode], ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme) };
 }
 
 export interface AppTheme {
@@ -685,6 +697,13 @@ export const BUILT_IN_THEMES: readonly AppTheme[] = [
     colors: { background: "#000000", sidebar: "#000000", text: "#ffffff", border: "#5a5a5a", canvas: "#000000", code: "#000000", keyword: oklch(0.85, 0.13, 300), type: oklch(0.87, 0.12, 175), name: "#ffffff", string: oklch(0.88, 0.12, 70), punctuation: "#b0b0b0", comment: "#bdbdbd" },
   },
   {
+    id: "pervidere",
+    label: "Pervidere",
+    mode: "dark",
+    hint: "The logo's greens on deep green",
+    colors: { background: "#112523", sidebar: "#0c1c1a", text: "#e4efec", border: "#23403c", canvas: "#0d1e1c", code: "#0d1e1c", accent: "#3fdcac", keyword: "#3fdcac", type: oklch(0.83, 0.09, 220), name: "#e4efec", string: "#aaff97", punctuation: "#6f918b", comment: "#87a8a2" },
+  },
+  {
     id: "paper",
     label: "Paper",
     mode: "light",
@@ -712,6 +731,13 @@ export const BUILT_IN_THEMES: readonly AppTheme[] = [
     mode: "light",
     hint: "Black on white",
     colors: { background: "#ffffff", sidebar: "#ffffff", text: "#000000", border: "#5e5e5e", canvas: "#ffffff", code: "#ffffff", keyword: oklch(0.42, 0.18, 300), type: oklch(0.4, 0.12, 190), name: "#000000", string: oklch(0.42, 0.14, 45), punctuation: "#4a4a4a", comment: "#555555" },
+  },
+  {
+    id: "pervidere-light",
+    label: "Pervidere light",
+    mode: "light",
+    hint: "The logo's greens on white",
+    colors: { background: "#ffffff", sidebar: "#e8f1ec", text: "#053936", border: "#d2e0d9", canvas: "#f2f6f2", code: "#fcfefc", accent: "#00836f", keyword: "#00836f", type: oklch(0.47, 0.1, 240), name: "#053936", string: oklch(0.48, 0.13, 138), punctuation: "#7f9c95", comment: "#56756f" },
   },
 ];
 
@@ -749,7 +775,7 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
   const fg = c.text;
   const raised = (t: number) => mix(bg, fg, t);
   const cardBg = dark ? raised(0.045) : mix(bg, "#ffffff", 0.6);
-  const blue = SELECTION_BLUE[theme.mode];
+  const blue = c.accent ?? SELECTION_BLUE[theme.mode];
   return {
     bg: bg,
     "bg.panel": bg,
@@ -794,10 +820,35 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
   };
 }
 
+/**
+ * The accent tokens a theme sets (only with an `accent` seed): the primary action's palette and the
+ * interface's selection. A line or ring needs 3 : 1 on the panels, text 4.5 : 1 on its tint.
+ */
+export function accentTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<string, string> {
+  const c = theme.colors;
+  if (!c.accent) return {};
+  const dark = theme.mode === "dark";
+  const solid = ensureContrast(c.accent, c.background, 3, c.text);
+  const subtle = mix(c.background, c.accent, dark ? 0.16 : 0.08);
+  const ink = dark ? c.background : "#ffffff";
+  return {
+    "accent.solid": solid,
+    "accent.contrast": contrast(ink, solid) >= 4.5 ? ink : contrast("#ffffff", solid) > contrast("#0e1015", solid) ? "#ffffff" : "#0e1015",
+    "accent.fg": ensureContrast(ensureContrast(c.accent, subtle, 4.5, c.text), c.background, 4.5, c.text),
+    "accent.subtle": subtle,
+    "accent.muted": mix(c.background, c.accent, dark ? 0.28 : 0.16),
+    "accent.emphasized": mix(c.background, c.accent, dark ? 0.4 : 0.26),
+    "accent.focusRing": solid,
+    "selection.solid": solid,
+    "selection.related": mix(c.background, solid, 0.7),
+    "selection.ring": `color-mix(in srgb, ${solid} ${dark ? 22 : 18}%, transparent)`,
+  };
+}
+
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...accentTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */
@@ -1100,6 +1151,22 @@ function writeBoot(s: ThemeState) {
   }
 }
 
+const cssLines = (vars: Record<string, string>) => Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n");
+
+/**
+ * Where an accent's selection applies: everywhere but the diagram, which keeps its palette's blue. The
+ * palettes also set `selection.*` on <html>, after the theme, so these rules carry the attribute twice.
+ */
+export function accentRules(theme: AppTheme): string[] {
+  const vars = Object.entries(accentTokens(theme)).filter(([k]) => k.startsWith("selection."));
+  if (!vars.length) return [];
+  const html = `html[data-theme="${theme.id.replace(/"/g, "")}"]`;
+  return [
+    `${inTokenScopes(`${html}[data-theme]`)} {\n${cssLines(Object.fromEntries(vars.map(([k, v]) => [cssVar(k), v])))}\n}`,
+    ...diagramSelections(theme.mode).map(([id, own]) => `${html}${id === DEFAULT_DIAGRAM_PALETTE ? "[data-theme]" : `[data-theme][data-palette="${id}"]`} :is(.pv-canvas, .react-flow) {\n${cssLines(own)}\n}`),
+  ];
+}
+
 function apply(theme: AppTheme) {
   const root = document.documentElement;
 
@@ -1122,7 +1189,7 @@ function apply(theme: AppTheme) {
   } else {
     root.setAttribute("data-theme", theme.id);
     const sel = inTokenScopes(`html[data-theme="${theme.id.replace(/"/g, "")}"]`);
-    const text = `${sel} {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`;
+    const text = [`${sel} {\n${cssLines(vars)}\n}`, ...accentRules(theme)].join("\n");
     if (style.textContent !== text) style.textContent = text;
   }
 }

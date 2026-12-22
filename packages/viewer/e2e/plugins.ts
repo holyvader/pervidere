@@ -202,7 +202,7 @@ await settings("Plugins");
 await row("Aurora Themes").waitFor({ timeout: 8000 });
 check(await dialog().getByRole("list", { name: "Installed plugins" }).isVisible(), "F2.1 the Plugins page lists the plugins");
 check((await toggle("Bad_Name").isDisabled()) && (await row("Bad_Name").innerText()).includes("Can't load"), "F2.1 an invalid plugin shows Can't load and a disabled switch");
-check((await row("From The Future").innerText()).includes("Needs a newer React App Explorer"), "F1.1 too-new reads Incompatible");
+check((await row("From The Future").innerText()).includes("Needs a newer Pervidere"), "F1.1 too-new reads Incompatible");
 for (const name of ["Linear", "Jira"]) {
   check((await row(name).innerText()).includes("Built in") && !(await toggle(name).isChecked()), `BI3 ${name}: listed with a Built in chip, off`);
   check((await row(name).getByRole("button", { name: "Remove" }).count()) === 0, `BI3 ${name}: no Remove button`);

@@ -55,7 +55,7 @@ const where = (r: AgentRef) => (r.lines ? `${r.path}:${r.lines[0]}${r.lines[1] !
 export function withRefs(text: string, refs: readonly AgentRef[]): string {
   if (!refs.length) return text;
   const list = refs.map((r) => `- ${r.kind === "file" || r.kind === "folder" ? `${r.kind} ${where(r)}` : `${r.kind} \`${r.label}\` in ${where(r)}`}`).join("\n");
-  return `${text}\n\nThe user pointed at these parts of the project in React App Explorer's diagram:\n${list}`;
+  return `${text}\n\nThe user pointed at these parts of the project in Pervidere's diagram:\n${list}`;
 }
 
 /**

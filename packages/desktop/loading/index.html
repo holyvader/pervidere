@@ -2,15 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>React App Explorer</title>
+    <title>Pervidere</title>
     <style>
       html, body { height: 100%; margin: 0; }
       body { display: grid; place-items: center; background: #EFEEEA; color: #6B6964; font: 13px/1.5 'IBM Plex Sans', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
-      .mark { width: 64px; height: 64px; display: block; margin: 0 auto 18px; filter: drop-shadow(0 10px 22px rgb(11 20 38 / 0.28)); }
-      .name { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; color: #1F1E1C; margin-bottom: 14px; }
-      @media (prefers-color-scheme: dark) { body { background: #141518; color: #9A9DA4; } .name { color: #E6E7EA; } code, pre { background: #1E2025 !important; color: #E6E7EA; } }
+      .logo { width: 240px; display: block; margin: 0 auto 24px; }
+      @media (prefers-color-scheme: dark) { body { background: #141518; color: #9A9DA4; } code, pre { background: #1E2025 !important; color: #E6E7EA; } }
       .box { max-width: 560px; padding: 24px; text-align: center; }
-      .spin { width: 18px; height: 18px; margin: 0 auto 10px; border: 2px solid #429cb544; border-top-color: #429cb5; border-radius: 50%; animation: s 0.8s linear infinite; }
+      .spin { width: 18px; height: 18px; margin: 0 auto 10px; border: 2px solid #0AC79844; border-top-color: #0AC798; border-radius: 50%; animation: s 0.8s linear infinite; }
       @keyframes s { to { transform: rotate(360deg); } }
       #error { display: none; text-align: left; }
       #error h1 { font-size: 15px; color: inherit; margin: 0 0 8px; }
@@ -22,21 +21,23 @@
   </head>
   <body>
     <div class="box">
-      <svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824"><rect x="100" y="100" width="824" height="824" rx="186" fill="#1E2025"/><rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="#33353B" stroke-width="3"/><rect x="396" y="264" width="154" height="44" rx="22" fill="#E6E7EA"/><rect x="594" y="264" width="44" height="44" rx="22" fill="#E8B84E"/><rect x="323" y="377" width="197" height="44" rx="22" fill="#E6E7EA"/><rect x="564" y="377" width="137" height="44" rx="22" fill="#E8B84E"/><rect x="250" y="490" width="240" height="44" rx="22" fill="#E6E7EA"/><rect x="534" y="490" width="240" height="44" rx="22" fill="#E8B84E"/><rect x="323" y="603" width="137" height="44" rx="22" fill="#E6E7EA"/><rect x="504" y="603" width="197" height="44" rx="22" fill="#E8B84E"/><rect x="396" y="716" width="44" height="44" rx="22" fill="#E6E7EA"/><rect x="474" y="716" width="154" height="44" rx="22" fill="#E8B84E"/></svg>
-      <div class="name">React App Explorer</div>
+      <picture>
+        <source srcset="logo-dark.svg" media="(prefers-color-scheme: dark)" />
+        <img class="logo" src="logo.svg" alt="Pervidere" />
+      </picture>
       <div class="spin"></div>
       <span id="msg">Starting…</span>
       <div id="error">
         <h1>The app's local server didn't start</h1>
         <div id="reason"></div>
         <p>If macOS blocked it (likely right after downloading, because the app isn't signed with an Apple Developer ID), run this in Terminal, then reopen the app:</p>
-        <pre>xattr -dr com.apple.quarantine "/Applications/React App Explorer.app"</pre>
+        <pre>xattr -dr com.apple.quarantine "/Applications/Pervidere.app"</pre>
         <p>The app needs macOS 13 or newer.</p>
         <pre id="details" hidden></pre>
       </div>
     </div>
     <script>
-      // Called by the Rust shell when the sidecar exits before (or after) the viewer loaded.
+      // Called by the desktop shell (main.cjs) when the sidecar exits before (or after) the viewer loaded.
       window.pvServerFailed = (reason, details) => {
         document.body.classList.add("failed");
         document.getElementById("reason").textContent = reason;

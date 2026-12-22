@@ -9,7 +9,7 @@ import { ErrorScreen, type Recovery } from "./ErrorScreen.tsx";
  */
 
 export interface ErrorBoundaryProps {
-  /** What broke, for its title: "Code view", "Details", "React App Explorer". */
+  /** What broke, for its title: "Code view", "Details", "Pervidere". */
   area: string;
   /** app: the whole window; view: the editor area; panel: a side panel (compact). */
   kind: "app" | "view" | "panel";

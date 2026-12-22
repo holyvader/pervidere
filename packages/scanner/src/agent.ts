@@ -37,7 +37,7 @@ const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 
 /** Told to Claude, after Claude Code's own system prompt. */
 const APPEND_PROMPT = [
-  "You are running inside React App Explorer, a desktop app that draws the user's React / Next.js project as a diagram of folders, files, components, hooks and their relations.",
+  "You are running inside Pervidere, a desktop app that draws the user's React / Next.js project as a diagram of folders, files, components, hooks and their relations.",
   "The user watches that diagram update while you edit the project's files, so keep edits focused, and finish with a short summary of what you changed.",
 ].join(" ");
 
@@ -215,7 +215,7 @@ export function resolvePlanText(input: unknown, at: { plansDir?: string; turnSta
 }
 
 /** What a turn's plan card tells Claude while the user reads it. */
-export const PLAN_DENY = "Shown to the user in React App Explorer. Wait for their next message.";
+export const PLAN_DENY = "Shown to the user in Pervidere. Wait for their next message.";
 
 /** Reads the open snapshot's project again (the host's way: in-process, or the scanner CLI). */
 export type Refresher = (types: boolean) => Promise<RefreshResult & { diff?: Snapshot["diff"] }>;
@@ -824,7 +824,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
         signal.removeEventListener("abort", onAbort);
         emit({ type: "permission_done", id, allowed });
         log(`agent: ${toolName} ${allowed ? "allowed" : "denied"}`);
-        ok(allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: message || "The user denied this in React App Explorer." });
+        ok(allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: message || "The user denied this in Pervidere." });
       };
       const onAbort = () => settle(false, "Stopped");
       session.pending.set(id, { tool: toolName, settle });

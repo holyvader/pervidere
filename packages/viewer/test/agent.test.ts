@@ -145,7 +145,7 @@ describe("Ask Claude about this (references to diagram elements)", () => {
       ["folder", "hooks", "src/hooks/", undefined],
     ]);
     expect(withRefs("Make it faster", refs)).toBe(
-      "Make it faster\n\nThe user pointed at these parts of the project in React App Explorer's diagram:\n- component `App` in src/App.tsx:3-9\n- file src/App.tsx\n- folder src/hooks/",
+      "Make it faster\n\nThe user pointed at these parts of the project in Pervidere's diagram:\n- component `App` in src/App.tsx:3-9\n- file src/App.tsx\n- folder src/hooks/",
     );
     expect(withRefs("Hi", [])).toBe("Hi");
   });

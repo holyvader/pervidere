@@ -50,7 +50,7 @@ const real = (p: string) => {
 };
 
 /** Who the baseline commits say wrote them (git refuses a commit without one; the user's config may have none). */
-const AUTHOR = { GIT_AUTHOR_NAME: "React App Explorer", GIT_AUTHOR_EMAIL: "pervidere@localhost", GIT_COMMITTER_NAME: "React App Explorer", GIT_COMMITTER_EMAIL: "pervidere@localhost" };
+const AUTHOR = { GIT_AUTHOR_NAME: "Pervidere", GIT_AUTHOR_EMAIL: "pervidere@localhost", GIT_COMMITTER_NAME: "Pervidere", GIT_COMMITTER_EMAIL: "pervidere@localhost" };
 
 /**
  * The working tree as a commit (tracked and untracked files, .gitignore respected), without touching
@@ -92,7 +92,7 @@ export async function createBaseline(dir: string, snapshotPath: string, onWarn?:
   let sha: string | undefined;
   if (repo) {
     try {
-      sha = await worktreeCommit(repo.root, `React App Explorer: the project before Claude's changes (${at})`);
+      sha = await worktreeCommit(repo.root, `Pervidere: the project before Claude's changes (${at})`);
     } catch (e) {
       onWarn?.(`baseline commit failed (code diffs off): ${(e as Error).message}`);
     }
@@ -109,7 +109,7 @@ export async function sessionDiff(b: Baseline, head: Snapshot): Promise<Snapshot
   let headSha = "";
   if (b.sha && b.repoRoot) {
     // both sides as commits: a file untracked all along isn't "added" (as it is against the working tree)
-    headSha = await worktreeCommit(b.repoRoot, "React App Explorer: the project with Claude's changes");
+    headSha = await worktreeCommit(b.repoRoot, "Pervidere: the project with Claude's changes");
     const sub = relative(b.repoRoot, b.dir).split(sep).join("/");
     const prefix = sub ? `${sub}/` : "";
     const inside = (p?: string) => !!p && (!prefix || p.startsWith(prefix));
@@ -133,7 +133,7 @@ export async function sessionDiff(b: Baseline, head: Snapshot): Promise<Snapshot
  */
 export async function sessionFiles(b: Baseline): Promise<string[]> {
   if (!b.sha || !b.repoRoot) return [];
-  const now = await worktreeCommit(b.repoRoot, "React App Explorer: the project now (Claude's changed files)");
+  const now = await worktreeCommit(b.repoRoot, "Pervidere: the project now (Claude's changed files)");
   const sub = relative(b.repoRoot, b.dir).split(sep).join("/");
   const prefix = sub ? `${sub}/` : "";
   const inside = (p?: string): p is string => !!p && (!prefix || p.startsWith(prefix));
@@ -213,7 +213,7 @@ export async function discardChanges(b: Baseline, only?: readonly string[]): Pro
   if (!b.sha || !b.repoRoot) throw new Error("Discarding needs a git repository: this project isn't in one");
   const root = b.repoRoot;
   const projectReal = real(b.dir);
-  const now = await worktreeCommit(root, "React App Explorer: the project before discarding Claude's changes");
+  const now = await worktreeCommit(root, "Pervidere: the project before discarding Claude's changes");
   const sub = relative(root, b.dir).split(sep).join("/");
   const prefix = sub ? `${sub}/` : "";
   const inside = (p?: string): p is string => !!p && (!prefix || p.startsWith(prefix)) && !p.split("/").includes("..");

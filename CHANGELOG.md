@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in React App Explorer, newest first. The app shows these entries in What's new after it
+What changed in Pervidere, newest first. The app shows these entries in What's new after it
 updates. Every PR bumps the app version (packages/desktop/package.json) and adds its entry here:
 
 ```
@@ -10,6 +10,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 ```
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
+
+## 0.2.0
+- New: The app is now called Pervidere, with a new logo, app icon and installer
+  It installs as Pervidere.app next to the old React App Explorer.app, which you can then delete.
+- New: Two themes from the logo's greens: Pervidere (dark) and Pervidere light
+  Pick them in Settings (⌘,) › Theme. Buttons, selected rows and the editor's selection follow the theme's green; the diagram's selection stays blue.
+- New: Your own themes can set an Accent colour for buttons and selected rows, next to Panels and Borders in the theme editor
+- Fixed: In dark themes the diagram's background was always the same near-black instead of the theme's colour
 
 ## 0.1.68
 - Better: Your settings, projects, plugin keys and open Claude threads carry over to the app's new name, Pervidere

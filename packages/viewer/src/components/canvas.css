@@ -1,10 +1,13 @@
 /*
  * Diagram styles — plain CSS on purpose: nodes and edges re-render on every drag frame, so they
  * avoid runtime CSS-in-JS. Colours come from the design-system tokens via Chakra's CSS variables.
- * The language ("Explorer Final"): flat cards with borders only, the kind's hue on the icon and the
+ * The language: flat cards with borders only, the kind's hue on the icon and the
  * caption, its shape on the corners; blue only for selection. Node states change instantly (no
  * transitions: WebKit rasterises animating layers at 1×), only the re-layout glides.
  */
+
+/* React Flow paints its own near-black in dark mode, over the theme's ground */
+.react-flow { --xy-background-color: var(--chakra-colors-canvas-bg); }
 
 .pv-canvas {
   --sel: var(--chakra-colors-selection-solid);

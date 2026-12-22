@@ -295,6 +295,14 @@ export const diagramPaletteCss: Record<string, Record<string, string>> = (() => 
   return css;
 })();
 
+/** Each palette's selection colours in one mode, the default's first: what a theme with an accent keeps on the diagram (appThemes.ts). */
+export function diagramSelections(mode: "light" | "dark"): [palette: DiagramPaletteId, vars: Record<string, string>][] {
+  const side = mode === "dark" ? 1 : 0;
+  const of = (p: PaletteSpec) => ({ [cssVar("selection.solid")]: p.selection[side], [cssVar("selection.related")]: p.related[side], [cssVar("selection.ring")]: p.ring[side] });
+  const ids = (Object.keys(SPECS) as DiagramPaletteId[]).sort((a, b) => Number(b === DEFAULT_DIAGRAM_PALETTE) - Number(a === DEFAULT_DIAGRAM_PALETTE));
+  return ids.map((id) => [id, of(SPECS[id])]);
+}
+
 // ---- the chosen palette ----------------------------------------------------------------------
 
 const KEY = "pervidere.palette";

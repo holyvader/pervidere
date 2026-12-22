@@ -120,4 +120,6 @@ describe("the old name stays in its place", () => {
     }
   };
   test("no rae / RAE names", () => expect([...grep("-E", "(^|[^A-Za-z0-9])(__)?(rae|RAE|Rae)([^a-z]|$|issue|provider)")]).toEqual([]));
+  // plugins.ts keeps the old name reserved, so no plugin can pass itself off as the app
+  test("no React App Explorer", () => expect(grep("-iE", "react[ -]?app[ -]?explorer").filter((l) => !l.startsWith("packages/scanner/src/plugins.ts"))).toEqual([]));
 });

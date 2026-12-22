@@ -63,7 +63,7 @@ async function revertAll(dir: string, root: string, scope: string): Promise<{ re
   if (!head) throw new Error("This repository has no commit yet: there's nothing to go back to");
   const changes = await projectChanges(dir);
   if (!changes.length) return { reverted: 0, backup: null };
-  const backup = await worktreeCommit(root, `React App Explorer: backup before reverting all changes in ${scope} (${new Date().toISOString()})`);
+  const backup = await worktreeCommit(root, `Pervidere: backup before reverting all changes in ${scope} (${new Date().toISOString()})`);
   // staged changes unstaged, tracked files back to the last commit, new files (not ignored) removed
   await git(root, ["reset", "--quiet", "--", scope]);
   await git(root, ["checkout", "--quiet", "--", scope]);
@@ -99,7 +99,7 @@ async function revertSome(root: string, prefix: string, files: readonly { file: 
     return rel;
   });
   const what = paths.length > 3 ? `${paths.length} files` : paths.join(", ");
-  const backup = await worktreeCommit(root, `React App Explorer: backup before reverting ${what} (${new Date().toISOString()})`);
+  const backup = await worktreeCommit(root, `Pervidere: backup before reverting ${what} (${new Date().toISOString()})`);
   for (const rel of paths) {
     const inHead = await git(root, ["cat-file", "-e", `${head}:${rel}`]).then(() => true, () => false);
     // its staged change dropped (an index entry only for a new file), then the committed text back

@@ -301,7 +301,7 @@ await expectMenu("settings: Target branch row", page.locator('[data-setting="wha
 await page.locator('[data-setting="whats-new-open"]').getByRole("button", { name: "Show now" }).click();
 await page.locator("[data-whats-new-row]").first().waitFor({ timeout: 3000 }).catch(() => fail("What's new: didn't open from Settings"));
 await expectMenu("What's new: a row", page.locator("[data-whats-new-row] button"), ["Show details", "Copy", "Ask Claude about this change"], { inDialog: true });
-await expectMenu("What's new: the dialog", page.getByRole("dialog").getByText("What's new in React App Explorer"), ["Expand all", "Show commits instead", "Copy all entries", "Don't show after updates"], { inDialog: true });
+await expectMenu("What's new: the dialog", page.getByRole("dialog").getByText("What's new in Pervidere"), ["Expand all", "Show commits instead", "Copy all entries", "Don't show after updates"], { inDialog: true });
 await page.keyboard.press("Escape");
 {
   const sh = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: new URL("../../..", import.meta.url).pathname }).stdout.toString().trim();

@@ -192,6 +192,15 @@ describe("the selection as context", () => {
     expect(selectionRefs(s, ["src/App.tsx", "src/Card.tsx", "react"], attached).map((r) => r.id)).toEqual(["src/Card.tsx"]);
     expect(selectionKey(["b", "a"])).toBe(selectionKey(["a", "b"]));
   });
+  test("leaving the selection out lasts until something else is selected", async () => {
+    const { useAgent } = await import("../src/lib/agent.ts");
+    const { useExplorer } = await import("../src/store.ts");
+    useExplorer.setState({ selection: ["src/Card.tsx"] });
+    useAgent.getState().leaveSelection();
+    expect(useAgent.getState().selectionOff).toBe("src/Card.tsx");
+    useExplorer.setState({ selection: [] });
+    expect(useAgent.getState().selectionOff).toBeUndefined();
+  });
 });
 
 describe("a new conversation starts clean", () => {

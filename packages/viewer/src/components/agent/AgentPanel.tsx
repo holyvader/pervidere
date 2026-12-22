@@ -9,7 +9,7 @@ import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/age
 import { armedChip } from "../../lib/loopGraph.ts";
 import { ContractsCard, SentContractsLine } from "./ContractsCard.tsx";
 import { CheckpointCard } from "./CheckpointCard.tsx";
-import { followEnd, totalCost } from "../../lib/followClaude.ts";
+import { followEnd } from "../../lib/followClaude.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { isComparison } from "../../lib/diff.ts";
 import { reveal } from "../../lib/reveal.ts";
@@ -36,7 +36,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { elementMenu, groups } from "../menus/elementMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { conversationEntries, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
-import { LimitsRing } from "./LimitsRing.tsx";
+import { UsageButton } from "./UsageButton.tsx";
 import { SlashSkills } from "./SlashSkills.tsx";
 import { applySkill, matchSkills, slashQuery } from "../../lib/slashSkills.ts";
 import { useLibrary } from "../../lib/agentLibrary.ts";
@@ -106,7 +106,6 @@ function AgentBody() {
   const historyOpen = useAgent((s) => s.historyOpen);
   const libraryOpen = useAgent((s) => s.libraryOpen);
   const pastCount = useAgent((s) => s.past.length);
-  const cost = useAgent((s) => totalCost(s.items));
   const { reset, checkStatus, showHistory, showLibrary } = useAgent.getState();
   const fold = useFold();
   const tool = toolStatus(status, engine);
@@ -149,12 +148,7 @@ function AgentBody() {
     <>
       <PanelBar label={<SidebarTabs />}>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
-        {isClaude && <LimitsRing />}
-        {cost > 0 && (
-          <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" title="Cost of this conversation" aria-label={`Cost of this conversation: $${cost.toFixed(2)}`}>
-            ${cost.toFixed(2)}
-          </Text>
-        )}
+        <UsageButton />
         <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
           Lite
         </Button>
@@ -661,7 +655,7 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
 }
 
 /** An element of the diagram attached to a message: its name, and where (hover: file and lines). */
-function RefChip({ r, onRemove, linkable, dashed, strike }: { r: AgentRef; onRemove?: () => void; linkable?: boolean; dashed?: boolean; strike?: boolean }) {
+function RefChip({ r, onRemove, linkable, dashed }: { r: AgentRef; onRemove?: () => void; linkable?: boolean; dashed?: boolean }) {
   const where = r.lines ? `${r.path}:${r.lines[0]}${r.lines[1] !== r.lines[0] ? `-${r.lines[1]}` : ""}` : r.path;
   // still on the diagram's snapshot (not deleted since): a click shows it
   const live = useExplorer((s) => !!s.snapshot && (r.id.startsWith("dir:") || !!s.snapshot.nodes[r.id]) && s.snapshot.diff?.nodes[r.id] !== "removed");
@@ -700,7 +694,7 @@ function RefChip({ r, onRemove, linkable, dashed, strike }: { r: AgentRef; onRem
         );
       }}
     >
-      <Text as="span" fontFamily="mono" truncate minW="0" textDecoration={strike ? "line-through" : undefined}>
+      <Text as="span" fontFamily="mono" truncate minW="0">
         {linkable && live ? <Mention id={r.id}>{r.label}</Mention> : r.label}
       </Text>
       {onRemove && <ActionIconButton label={`Don't attach ${r.label}`} icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" onClick={onRemove} />}
@@ -710,8 +704,8 @@ function RefChip({ r, onRemove, linkable, dashed, strike }: { r: AgentRef; onRem
 
 /**
  * What's selected on the diagram, shown as the next message's context (dashed: it follows the
- * selection, unlike what was attached). × leaves this selection out; selecting something else brings
- * the new one in.
+ * selection, unlike what was attached). × leaves this selection out and puts the row away (Bart,
+ * 2026-12-22); the next thing selected comes in again.
  */
 function SelectionChips() {
   const snapshot = useExplorer((s) => s.snapshot);
@@ -719,17 +713,16 @@ function SelectionChips() {
   const attached = useAgent((s) => s.refs);
   const off = useAgent((s) => s.selectionOff);
   const refs = useMemo(() => (snapshot ? selectionRefs(snapshot, selection, attached) : []), [snapshot, selection, attached]);
-  if (!refs.length) return null;
-  const left = off === selectionKey(selection);
+  if (!refs.length || off === selectionKey(selection)) return null;
   const shown = refs.slice(0, 4);
   const more = Math.min(refs.length, SELECTION_MAX) - shown.length;
   return (
-    <Flex align="center" gap="1" wrap="wrap" mb="2" aria-label="Selected on the diagram" opacity={left ? 0.55 : 1}>
+    <Flex align="center" gap="1" wrap="wrap" mb="2" aria-label="Selected on the diagram">
       <Text as="span" fontSize={textPx(11)} color="fg.subtle" mr="0.5">
-        {left ? "Not sending the selection:" : "With the selection:"}
+        With the selection:
       </Text>
       {shown.map((r) => (
-        <RefChip key={r.id} r={r} linkable dashed strike={left} />
+        <RefChip key={r.id} r={r} linkable dashed />
       ))}
       {more > 0 && (
         <Text as="span" fontSize={textPx(11)} color="fg.subtle" title={refs.length > SELECTION_MAX ? `The first ${SELECTION_MAX} selected go with the message` : undefined}>
@@ -737,13 +730,13 @@ function SelectionChips() {
         </Text>
       )}
       <ActionIconButton
-        label={left ? "Send the selection with the message" : "Don't send the selection with the message"}
-        icon={left ? <IconCheck /> : <IconClose />}
+        label="Don't send the selection with the message"
+        icon={<IconClose />}
         size="2xs"
         minW="18px"
         h="18px"
         color="fg.subtle"
-        onClick={() => useAgent.getState().toggleSelection()}
+        onClick={() => useAgent.getState().leaveSelection()}
       />
     </Flex>
   );
@@ -911,7 +904,14 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const message = (
     <Box position="relative">
       {slashOpen && <SlashSkills skills={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={(sk) => pickSkill(sk.name)} onHover={setSlashActive} />}
-      <Flex className={lite ? "pv-lite__pill" : undefined} align="flex-end" gap="1" {...(lite ? {} : { p: "6px", pl: "8px" })} borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" css={{ borderRadius: "26px" }} _focusWithin={{ borderColor: "accent.solid" }}>
+      <Flex className={lite ? "pv-lite__pill" : undefined} align="flex-end" gap="1" {...(lite ? {} : { p: "6px", pl: "8px" })} borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" css={{ borderRadius: "26px" }} _focusWithin={{ borderColor: "accent.solid" }}
+        // a press on the icon or the box's edge is a press on the box
+        onMouseDown={(e) => {
+          if (e.button !== 0 || (e.target as HTMLElement).closest("button, textarea")) return;
+          e.preventDefault();
+          box.current?.focus();
+        }}
+      >
         {lite?.small ? (
           <Flex w="36px" h="36px" flexShrink={0} align="center" justify="center" color="accent.fg" aria-hidden>
             <IconAgent size={17} />
@@ -975,7 +975,8 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           minH="36px"
           maxH="200px"
           px="1"
-          py="7px"
+          // one line is as tall as the buttons beside it at every text size, so it's centred on them
+          py={`max(2px, calc((36px - ${textPx(22)}) / 2))`}
           resize="none"
           border="0"
           outline="none"

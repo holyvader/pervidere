@@ -41,6 +41,10 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         keyed by conversation + item index (never by place in the list, or they blink); steps are one chip. A question
                         and Claude's last message stay until closed. The panel and lite mode never show together (`useLite.panel`):
                         `openLite` / `openClassic`; `agentHooks.shown/hide/instead` send "show Claude" to whichever is on.
+                        **Usage** (UsageButton.tsx, lib/planLimits.ts): a ring without a number; the plan's meters with
+                        when each resets and the conversation's cost are in its dropdown (only the cost, behind a coin, without
+                        plan limits). A meter whose window ended since the last turn (`windowOver`) reads "was 15%", empty.
+                        The selection's row over the box: × (`leaveSelection`) hides it until the selection changes.
                         "Ask Claude about this" (node menu, folders too; the whole selection when it's part of it)
                         attaches `AgentRef`s (lib/agentRefs.ts: kind, name, path, lines) as chips; `withRefs` puts
                         them under the message Claude gets. **Attachments** (lib/agentFiles.ts, Attachments.tsx, attachmentMenu.tsx): files dropped

@@ -1,6 +1,6 @@
 /*
  * One tab shape for every tab strip (D25: the editor tab's): flat, the strip's full height, others
- * fg.subtle with a bg.subtle hover; the selected one raised on panel.bg with a 1px top selection line
+ * fg.subtle with a bg.subtle hover; the selected one raised on panel.bg with a 2px top selection line
  * and side hairlines. Never an underline. Strips scroll sideways when the tabs don't fit (D8, D10):
  * tabs never squeeze.
  */
@@ -14,7 +14,9 @@
    sidebar's (D25: never an underline). The view modes in the editor strip are a segmented switch, not
    tabs, and keep their own look (views/fileViewSwitch.css). */
 .pv-ttab:hover, .pv-bpanel__tab:hover, .pv-sidetabs__tab:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
-.pv-ttab[aria-selected="true"], .pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); box-shadow: inset 0 1px 0 var(--chakra-colors-selection-solid), inset 1px 0 0 var(--chakra-colors-border); }
+.pv-ttab[aria-selected="true"], .pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); box-shadow: inset 0 2px 0 var(--chakra-colors-selection-solid), inset 1px 0 0 var(--chakra-colors-border); }
+/* these two strips lie on panel.bg themselves, so a tab raised on it doesn't show: it takes the selected row's tint */
+.pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
 .pv-ttab[aria-selected="true"] { font-weight: 500; }
 .pv-ttab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--chakra-colors-selection-solid); }
 .pv-ttab__name { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }

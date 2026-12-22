@@ -719,7 +719,7 @@ export interface AgentState extends Conversation {
   /** Loads a thread's conversations: the one going on comes back, the ones before it go to History. */
   loadHistory: (rootDir: string, thread?: string) => Promise<void>;
   /** Leaves the current selection out of the next message (or takes it back in). */
-  toggleSelection: () => void;
+  leaveSelection: () => void;
   /** Follow Claude: the views go where it edits (`pervidere.agentFollow`). */
   follow: boolean;
   setFollow: (on: boolean) => void;
@@ -1094,10 +1094,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     set((s) => ({ files: s.files.filter((f) => f.id !== id) }));
   },
 
-  toggleSelection: () => {
-    const key = selectionKey(useExplorer.getState().selection);
-    set((s) => ({ selectionOff: s.selectionOff === key ? undefined : key }));
-  },
+  leaveSelection: () => set({ selectionOff: selectionKey(useExplorer.getState().selection) }),
 
   keep: () => {
     const n = get().changed.length;
@@ -1467,6 +1464,11 @@ useAgent.subscribe((s, prev) => {
   // a swap of threads (lib/threads.ts) changes historyFor / historyThread with the items: not a change to save
   if (s.historyFor !== prev.historyFor || s.historyThread !== prev.historyThread) return;
   if (s.historyFor && (s.items !== prev.items || s.past !== prev.past || s.sessionId !== prev.sessionId || s.baseline !== prev.baseline || s.changed !== prev.changed || s.todos !== prev.todos || s.lanes !== prev.lanes)) scheduleSave();
+});
+// leaving the selection out lasts as long as that selection: selected again later, it's sent again
+useExplorer.subscribe((s, prev) => {
+  const off = useAgent.getState().selectionOff;
+  if (s.selection !== prev.selection && off !== undefined && off !== selectionKey(s.selection)) useAgent.setState({ selectionOff: undefined });
 });
 // (a project opened: lib/threads.ts swaps its thread's conversation in, loading its history the first time)
 // the panel was left open last time: whether Claude Code is there is asked now (opening it asks otherwise)

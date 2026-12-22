@@ -172,8 +172,14 @@ export function queuedMenu(q: QueuedMessage): MenuEntry[] {
 }
 
 /** The plan-limits ring (and its list): show the list · copy them. */
-export function limitsMenu(rows: readonly AgentLimit[], show?: () => void): MenuEntry[] {
-  return groups(show ? [{ type: "item", value: "show", label: "Show all limits", onSelect: show }] : [], [{ type: "item", value: "copy", label: "Copy limits", icon: <IconCopy size={I} />, onSelect: () => copyText(limitsText(rows), "the limits") }]);
+export function usageMenu(rows: readonly AgentLimit[], cost: number, show?: () => void): MenuEntry[] {
+  return groups(
+    show ? [{ type: "item", value: "show", label: "Show usage", onSelect: show }] : [],
+    [
+      ...(rows.length ? [{ type: "item" as const, value: "copy", label: "Copy limits", icon: <IconCopy size={I} />, onSelect: () => copyText(limitsText(rows), "the limits") }] : []),
+      ...(cost > 0 ? [{ type: "item" as const, value: "copy-cost", label: "Copy cost", icon: <IconCopy size={I} />, onSelect: () => copyText(`$${cost.toFixed(2)}`, "the cost") }] : []),
+    ],
+  );
 }
 
 /** A skill in the "/" list: use it · show it in Agents & skills · copy its name · switch it on or off. */

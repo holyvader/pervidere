@@ -133,6 +133,27 @@ try {
   const small = await measure();
   check(small.w === 324 && small.h === 42 && small.gap === 16, `L2 at rest: 324 × 42, the same gap (${JSON.stringify(small)})`);
   await shot("rest");
+  const line = await box().evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+  check(line.scroll === line.client, `L2 the placeholder's line fits the pill, so it's centred (${JSON.stringify(line)})`);
+  await bar().locator(".pv-lite__pill > svg, .pv-lite__pill > div").first().click();
+  check(await box().evaluate((el) => el === document.activeElement), "L2 a click on the icon focuses the box");
+  await away();
+  await measure();
+  // what's selected goes with the message; left out, its row goes away until something is selected again
+  const pickOne = (on: boolean) => page.evaluate((on) => { const s = (window as any).__pv; const n = Object.values(s.getState().snapshot.nodes).find((x: any) => x.kind === "component") as any; s.setState({ selection: on ? [n.id] : [] }); }, on);
+  const chosen = lite().getByLabel("Selected on the diagram");
+  await pickOne(true);
+  await box().click();
+  check(await seen(chosen), "L2 the selection shows over the box");
+  await chosen.getByRole("button", { name: "Don't send the selection with the message" }).click();
+  check((await gone(chosen)) && !(await lite().getByText("Not sending").count()), "L2 …left out, its row goes away");
+  await pickOne(false);
+  await pickOne(true);
+  await box().click();
+  check(await seen(chosen), "L2 …and it's back when it's selected again");
+  await pickOne(false);
+  await away();
+  await measure();
   await box().click({ button: "right" });
   check((await seen(item("Open the full conversation"))) && (await measure()).w === 324, "L3 right-click on the pill at rest: its menu, without growing");
   await page.keyboard.press("Escape");

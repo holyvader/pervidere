@@ -134,6 +134,7 @@ export {
   Repeat as IconRepeat,
   ClipboardList as IconPlan,
   Circle as IconPending,
+  CircleDollarSign as IconCost,
   CircleDot as IconInProgress,
   Hand as IconCheckpoint,
   Flag as IconEnd,

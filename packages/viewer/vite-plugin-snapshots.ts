@@ -8,7 +8,7 @@ import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts
 import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { followTerminals, terminalRequest } from "../scanner/src/terminal.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
-import { CONTRACTS_BODY_MAX, contractsGate, contractsRequest } from "../scanner/src/contracts.ts";
+import { contractsBodyMax, contractsGate, contractsRequest } from "../scanner/src/contracts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { testsWatchStream } from "../scanner/src/testsWatch.ts";
 import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
@@ -16,7 +16,7 @@ import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
 import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
 import { sweepForks } from "../scanner/src/forks.ts";
-import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
+import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
@@ -99,7 +99,7 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   POST /api/preview {target, path} → {url}: a proxy for the dev server at target (scanner/src/preview)
  *   GET /api/scripts?path=…   → the folder's package.json scripts, its package manager, its runs
  *   POST /api/scripts/run {path, script} / stop {id} / dismiss {id} (a finished run forgotten); GET /api/scripts/log?id=…&from=… → output (NDJSON)
- *   GET /api/contracts?path= → ContractsInfo; POST /api/contracts/known {path, file, id} → ContractsInfo; POST /api/contracts/create {path, dir} → {file}
+ *   GET /api/contracts?path= → ContractsInfo; POST /api/contracts/known {path, file, id} → ContractsInfo; POST /api/contracts/create {path, dir} → {file}; POST /api/contracts/check {path, texts?} → ContractsCheck; POST /api/contracts/restore {path, file, text, now} → {}
  *   GET /api/tests?path=[&refresh=1] → TestsInfo; GET /api/tests/state?path= → TestsState; POST /api/tests/run {path, scope, mode}
  *                    / stop {path, id?} / dismiss {path, id} / clear {path}; GET /api/tests/events?id=&from= → TestRunEvents (NDJSON);
  *                    POST /api/tests/run-changed {path, files, mode, trigger?: "watch"} → ChangedRunAnswer;
@@ -596,7 +596,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           if (req.method === "POST") {
             let text: string;
             try {
-              text = await readBody(req, CONTRACTS_BODY_MAX);
+              text = await readBody(req, contractsBodyMax(sub));
             } catch (e) {
               return json(res, (e as Error).message === TOO_LARGE ? 413 : 400, { error: (e as Error).message });
             }
@@ -606,7 +606,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
               body = undefined;
             }
           }
-          const r = await contractsRequest(sub, req.method, url.searchParams, type, body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
+          const r = await contractsRequest(sub, req.method, url.searchParams, type, body, { knownRoot: (d) => isProjectOrThread(listIndex(), threadsCtx, d) });
           return json(res, r.status, r.body);
         }),
       );
@@ -616,7 +616,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         "/api/tests",
         guarded(async (req, res) => {
           const url = new URL(req.url ?? "/", "http://localhost");
-          const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d), dataDir: dirname(dir) };
+          const ctx = { knownRoot: (d: string) => isProjectOrThread(listIndex(), threadsCtx, d), dataDir: dirname(dir) };
           if (url.pathname === "/watch") {
             // watch mode's change stream (spec test-watch F1): the same gates and lines as the app's server
             const w = testsWatchStream(req.method, url.searchParams, ctx.knownRoot, (e) => {

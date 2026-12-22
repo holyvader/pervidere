@@ -65,7 +65,10 @@ export function feedBubbles(state: LiteFeed, conv: string, items: readonly Agent
     const it = items[i]!;
     if (it.kind === "user") put(i, "you", false);
     else if (it.kind === "text" || it.kind === "note") put(i, "claude", false);
-    else if (it.kind === "error" || it.kind === "plan") put(i, "claude", true);
+    // what waits for you: a line still broken, a contract to accept
+    else if (it.kind === "contracts") {
+      if (!it.sent && (it.broken.length || it.edits?.length)) put(i, "claude", true);
+    } else if (it.kind === "error" || it.kind === "plan") put(i, "claude", true);
     else if (it.kind === "end" && !it.plan) {
       const last = lastSaid(items, i);
       if (!it.ok || last === undefined) put(i, "claude", !it.stopped);

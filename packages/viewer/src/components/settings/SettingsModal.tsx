@@ -25,6 +25,7 @@ import {
   useTextSize,
 } from "@pervidere/design-system";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
+import { setGuardOn, setRunTests, useGuardSettings } from "../../lib/contractsGuard.ts";
 import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@pervidere/design-system/icons";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { serverLogFile } from "../../lib/api.ts";
@@ -218,6 +219,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const [cloneParent, setCloneParent] = usePersistentState(CLONE_PARENT_KEY, "");
   const allowBypass = useAgent((s) => s.allowBypass);
   const aiOn = useAssistants((s) => s.on);
+  const guardOn = useGuardSettings((s) => s.on);
+  const guardTests = useGuardSettings((s) => s.tests);
   // the assistants' settings, for me or for the project on screen (a thread's workspace: its project's)
   useAiVersion((v) => v.n);
   useExplorer((s) => s.snapshot?.rootDir);
@@ -281,6 +284,26 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
         />
       ),
     },
+    {
+      id: "contracts-after-turn",
+      section: "Assistants",
+      label: "Check contracts after each turn",
+      hint: "Folders' contracts go with your message, and what a turn breaks goes back to the assistant, up to 3 times. Needs a .contracts folder",
+      keywords: "claude codex gemini agent contracts rules scenarios check send back rounds",
+      switch: { checked: guardOn, onChange: setGuardOn },
+    },
+    ...(aiRoot
+      ? [
+          {
+            id: "contracts-run-tests",
+            section: "Assistants" as const,
+            label: "Run a contract's tests without asking",
+            hint: "In this project, after a turn. Tests are code the assistant may just have changed",
+            keywords: "claude codex gemini agent contracts tests permission always allow run",
+            switch: { checked: !!guardTests[aiRoot], onChange: (on: boolean) => setRunTests(aiRoot, on) },
+          },
+        ]
+      : []),
     {
       id: "allow-bypass",
       section: "Assistants",

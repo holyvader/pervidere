@@ -266,6 +266,8 @@ function takeStarted(answer: ChangedRunAnswer, mode: TestRunMode, changed: boole
   void follow(run, 0);
   return run;
 }
+/** A run started elsewhere (the check after an AI's turn), on screen here too. */
+export const showStartedRun = (run: TestRunSummary) => void takeStarted(run, "run", false);
 type RunError = Error & { status?: number; body?: { running?: TestRunSummary; error?: string; provider?: string; package?: string; install?: string } };
 /** Another run began first (409 with it): that one is shown and followed, from its start (N8). */
 function followBusy(err: RunError): boolean {

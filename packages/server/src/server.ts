@@ -22,7 +22,7 @@ import { isBranchName, removeTrees } from "@pervidere/scanner/git";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "@pervidere/scanner/review-write";
 import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@pervidere/scanner/agent";
 import { sweepForks } from "@pervidere/scanner/forks";
-import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@pervidere/scanner/threads";
+import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@pervidere/scanner/threads";
 import { refreshSnapshot } from "@pervidere/scanner/refresh";
 import { checkTarget, startPreview } from "@pervidere/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@pervidere/scanner/debugger";
@@ -36,7 +36,7 @@ import { ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-att
 import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
 import { libraryRequest } from "@pervidere/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
-import { CONTRACTS_BODY_MAX, contractsGate, contractsRequest } from "@pervidere/scanner/contracts";
+import { contractsBodyMax, contractsGate, contractsRequest } from "@pervidere/scanner/contracts";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@pervidere/scanner/plugins";
@@ -763,7 +763,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (gate) return json(gate.body, gate.status);
     let body: unknown;
     if (req.method === "POST") {
-      const text = await readCapped(req, CONTRACTS_BODY_MAX);
+      const text = await readCapped(req, contractsBodyMax(sub));
       if (text === null) return json({ error: "Request body too large" }, 413);
       try {
         body = JSON.parse(text);
@@ -771,13 +771,13 @@ async function api(req: Request, url: URL): Promise<Response> {
         body = undefined;
       }
     }
-    const r = await contractsRequest(sub, req.method, url.searchParams, type, body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
+    const r = await contractsRequest(sub, req.method, url.searchParams, type, body, { knownRoot: (d) => isProjectOrThread(listIndex(), threadsCtx, d) }).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
     return json(r.body, r.status);
   }
 
   // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the Vite plugin
   if (path === "/api/tests" || path.startsWith("/api/tests/")) {
-    const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d), dataDir: dirname(snapshotsDir) };
+    const ctx = { knownRoot: (d: string) => isProjectOrThread(listIndex(), threadsCtx, d), dataDir: dirname(snapshotsDir) };
     if (path === "/api/tests/watch") {
       // watch mode's change stream (spec test-watch F1): the same gates and lines as the Vite plugin
       const enc = new TextEncoder();

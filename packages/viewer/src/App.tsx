@@ -56,6 +56,7 @@ import { FileTree } from "./components/FileTree.tsx";
 import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
 import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
 import { startContracts } from "./lib/contracts.ts";
+import "./lib/contractsGuard.ts";
 import { ContractsWorkspace } from "./components/contracts/ContractsWorkspace.tsx";
 import { runInContext, startTests } from "./lib/tests.ts";
 import { lensKeyOf, testKeyOf } from "./lib/testsView.ts";

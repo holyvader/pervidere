@@ -1,4 +1,4 @@
-import { type CheckedLine, type ContractFile, type ContractFolder, type ContractsInfo, type ImportCheck, inheritedLines, type InheritedLine, type Proof, proofOf, type ProofResults, type ProofState, resultsByFile, STATE_WORD } from "@pervidere/schema/contracts";
+import { type CheckedLine, type ContractFile, type ContractFolder, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, type ProofResults, type ProofState, resultsByFile, STATE_WORD } from "@pervidere/schema/contracts";
 
 /*
  * The Contracts view's pure parts (no store, no DOM): a folder's lines with their state, the counts,
@@ -23,6 +23,8 @@ export interface FolderView {
   inherited: LineView[];
   counts: Partial<Record<ProofState, number>>;
 }
+
+export { checkText };
 
 /** Worst first: what a folder's row says, and the order counts are read in. */
 export const STATE_ORDER: readonly ProofState[] = ["broken", "running", "noproof", "notrun", "outdated", "known", "assumed", "exempt", "tested", "checked"];
@@ -97,13 +99,6 @@ export function headline(counts: Partial<Record<ProofState, number>>): { state: 
 }
 
 const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** An import check in words. */
-export function checkText(c: ImportCheck): string {
-  if (c.kind === "never") return `Never imports ${c.targets.join(", ")}`;
-  if (c.kind === "outside") return `Other folders import only ${c.files.join(", ")}`;
-  return `Only ${c.files.join(", ")} imports ${c.targets.join(", ")}`;
-}
 
 /** The short proof beside a line. */
 export function evidence(v: LineView): string {

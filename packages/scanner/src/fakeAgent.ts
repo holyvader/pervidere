@@ -20,6 +20,7 @@ import { promptParts } from "./agentAttachments.ts";
  *   [[say <text>]]                 Claude's text is <text> (the arguments joined by one space)
  *   [[echo]]                       `fake-prompt <JSON of the whole prompt>`, `[[` written `[ [` and `VERDICT:` written
  *                                  `VERDICT -`, so an echo is never obeyed again nor read as a verdict
+ *   [[next <directive>]]           obeyed on the session's next prompt instead (two of them: the next two, one each)
  *   [[fail]]                       the turn ends with an error result (`ok: false`)
  *   [[barrier <n> [ms]]]           waits until n fake turns of this process are at a barrier at once: `fake-barrier met <n>`;
  *                                  alone for ms (default 5000, at most 60000): `fake-barrier timeout <k>/<n>` (proves overlap)
@@ -218,6 +219,9 @@ async function* run(input: string | AsyncIterable<unknown>, o: Options): AsyncGe
   }
 }
 
+/** `[[next …]]` directives waiting, by session. */
+const later = new Map<string, Directive[]>();
+
 async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenerator<SDKMessage> {
   const sessionId = o.resume ?? randomUUID();
   const cwd = o.cwd ?? process.cwd();
@@ -244,7 +248,12 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   const step = promptStep(prompt);
   let last = "Done.";
   let failed = false;
-  for (const d of parseDirectives(prompt)) {
+  const own = parseDirectives(prompt);
+  const waiting = later.get(sessionId) ?? [];
+  const kept = waiting.shift();
+  waiting.push(...own.filter((d) => d.name === "next" && d.args.length).map((d) => ({ name: d.args[0]!, args: d.args.slice(1) })));
+  later.set(sessionId, waiting);
+  for (const d of [...own, ...(kept ? [kept] : [])]) {
     if (signal?.aborted) throw new Error("Aborted");
     if (d.turn !== undefined && d.turn !== turn) continue;
     if (d.step !== undefined && d.step !== step) continue;

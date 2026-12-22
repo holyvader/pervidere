@@ -88,7 +88,7 @@ export function threadState(c: Pick<Conversation, "items" | "lanes">, running: b
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!;
     if (it.kind === "user") return "idle";
-    if (it.kind === "error") return "failed";
+    if (it.kind === "error" || (it.kind === "contracts" && it.broken.length)) return "failed";
     if (it.kind === "end") return it.stopped ? "idle" : it.ok ? "done" : "failed";
   }
   return "idle";

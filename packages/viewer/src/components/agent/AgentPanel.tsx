@@ -7,6 +7,7 @@ import { type AgentItem, fromRecord, type Lane, MODE_LABEL, MODE_PLACEHOLDER, mo
 import { nameOf, sayAs, TOOL_NAME, toolStatus, useAssistants } from "../../lib/assistants.ts";
 import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
+import { ContractsCard, SentContractsLine } from "./ContractsCard.tsx";
 import { CheckpointCard } from "./CheckpointCard.tsx";
 import { followEnd, totalCost } from "../../lib/followClaude.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -207,8 +208,9 @@ function Conversation() {
   const running = useAgent((s) => s.running);
   const lanes = useAgent((s) => s.lanes);
   const queue = useAgent((s) => s.queue);
+  const checking = useAgent((s) => s.checking);
   const startedAt = useAgent((s) => s.startedAt);
-  return <ConversationView items={items} draft={draft} running={running} lanes={lanes} queue={queue} startedAt={startedAt} />;
+  return <ConversationView items={items} draft={draft} running={running} lanes={lanes} queue={queue} checking={checking} startedAt={startedAt} />;
 }
 
 /** The project's past conversations: a list, then one of them, read-only (no links, no answers). */
@@ -296,7 +298,7 @@ const when = (iso: string) => {
  * A conversation's entries, following its end unless scrolled up: your messages on the right, Claude's
  * on the left in groups with one avatar. `readOnly`: from the History (no links, nothing to answer).
  */
-function ConversationView({ items, draft = "", running = false, readOnly = false, lanes, queue, startedAt }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane>; queue?: QueuedMessage[]; startedAt?: string }) {
+function ConversationView({ items, draft = "", running = false, readOnly = false, lanes, queue, checking, startedAt }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane>; queue?: QueuedMessage[]; checking?: string; startedAt?: string }) {
   const project = useExplorer((s) => s.snapshot?.rootDir.split(/[\\/]/).filter(Boolean).at(-1));
   const ai = useAiName();
   const box = useRef<HTMLDivElement>(null);
@@ -312,7 +314,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   useLayoutEffect(() => {
     const el = box.current;
     if (el) followEnd(el, atEnd.current);
-  }, [items, draft, lanes, queue, cards]);
+  }, [items, draft, lanes, queue, cards, checking]);
 
   const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");
   const { asked } = questionsOf(items);
@@ -391,6 +393,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
             return (
               <Flex key={i} data-item={i} direction="column" align="flex-end" mt={at ? "6" : undefined}>
                 <Item item={it} linkOf={linkOf} readOnly={readOnly} />
+                {it.kind === "user" && it.contracts && <SentContractsLine sent={it.contracts} />}
               </Flex>
             );
           return (
@@ -413,7 +416,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
               {/* after Claude's last word, the diagram's final (typed) refresh still runs */}
               <Spinner size="xs" />
               <Text as="span" truncate>
-                {items.at(-1)?.kind === "end" ? "Updating the diagram…" : step ? stepText(step, true) : "Working…"}
+                {checking ? checking : items.at(-1)?.kind === "end" ? "Updating the diagram…" : step ? stepText(step, true) : "Working…"}
               </Text>
             </Flex>
           </ClaudeRow>
@@ -531,6 +534,8 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
           </Text>
         </Flex>
       );
+    case "contracts":
+      return <ContractsCard item={item} readOnly={readOnly} />;
     case "permission":
       return <PermissionCard item={item} readOnly={readOnly} who={who} />;
     case "end":
@@ -582,12 +587,12 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
         <Box display="inline-flex" flexShrink={0} color={waiting ? "diff.changed.fg" : undefined}>
           <IconPermission size={waiting ? 18 : 14} />
         </Box>
-        <Text fontWeight={waiting ? "semibold" : "medium"} minW="0">{waiting ? `${who ?? aiName()} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
+        <Text fontWeight={waiting ? "semibold" : "medium"} minW="0">{item.local ? (waiting ? `${item.summary}?` : `${item.summary}: ${item.state === "allowed" ? "allowed" : "skipped"}`) : waiting ? `${who ?? aiName()} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
       </Flex>
       {/* everything that would run, never clipped: scrolls when long */}
       {waiting && item.summary !== item.input && (
         <Text color="fg.muted" mb="1.5" css={{ overflowWrap: "anywhere" }}>
-          {item.summary}
+          {item.local ? `Tests are code, and ${aiName()} may just have changed them. Running these files:` : item.summary}
         </Text>
       )}
       <Box
@@ -637,12 +642,17 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
         </Text>
       )}
       {waiting && (
-        <Flex gap="2" mt="3">
+        <Flex gap="2" mt="3" wrap="wrap">
           <Button size="sm" rounded="full" px="5" colorPalette="accent" onClick={() => void answer(item.id, true)}>
-            Allow
+            {item.local ? "Run them" : "Allow"}
           </Button>
+          {item.local && (
+            <Button size="sm" rounded="full" px="5" variant="subtle" onClick={() => void answer(item.id, true, true)}>
+              Always in this project
+            </Button>
+          )}
           <Button size="sm" rounded="full" px="5" variant="subtle" onClick={() => void answer(item.id, false)}>
-            Deny
+            {item.local ? "Not now" : "Deny"}
           </Button>
         </Flex>
       )}

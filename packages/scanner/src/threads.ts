@@ -102,6 +102,13 @@ export const isIndexedRoot = (entries: readonly object[], dir: string) => {
     return typeof r === "string" && real(r) === d;
   });
 };
+/** Whether `dir` is a project open in the app, or the folder of one of its threads (its own worktree). */
+export const isProjectOrThread = (entries: readonly object[], ctx: ThreadsCtx, dir: string) => {
+  if (isIndexedRoot(entries, dir)) return true;
+  const at = resolveThread(ctx, dir);
+  const rec = at && findThread(ctx, at.rootDir, at.id);
+  return !!rec?.isolated && !rec.archived && !!rec.dir && real(rec.dir) === real(dir) && isIndexedRoot(entries, at!.rootDir);
+};
 /** The only branches a thread's worktree is on, and the only ones Apply / Discard ever delete. */
 export const isThreadBranch = (b: unknown): b is string => typeof b === "string" && isAppBranch(b) && isBranchName(b);
 

@@ -22,6 +22,7 @@ function useActivityText(): { text: string; waiting: boolean } {
     }
     if (run?.step) return memo(run.phase === "wait" ? `${run.step} · waiting for you` : `${run.step} · round ${run.iteration}/${run.max}`);
     if (run) return loopText(run.iteration, run.max, run.phase === "check" ? "checking" : "working");
+    if (s.running && s.checking) return CHECKING;
     if (s.running) return s.activeFile ? editing(s.activeFile) : WORKING;
     return IDLE;
   });
@@ -29,6 +30,7 @@ function useActivityText(): { text: string; waiting: boolean } {
 // stable values for the selector (a fresh object each call would re-render forever)
 const WAITING = { text: "Waiting for you", waiting: true };
 const WORKING = { text: "Claude is working", waiting: false };
+const CHECKING = { text: "checking the contracts", waiting: false };
 const IDLE = { text: "", waiting: false };
 const cache = new Map<string, { text: string; waiting: boolean }>();
 const memo = (text: string) => {

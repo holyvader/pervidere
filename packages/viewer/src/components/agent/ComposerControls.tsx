@@ -6,6 +6,7 @@ import { type AgentItem, aiName, MODEL_CHOICES, pickAssistant, useAgent, useEngi
 import { loadModels, nameOf, setEngineModel, useAssistants } from "../../lib/assistants.ts";
 import { agentOptions, useLibrary } from "../../lib/agentLibrary.ts";
 import { DEFAULT_MAX, type LoopConfig, type LoopUntil, MAX_ITERATIONS, outsideText, saveScenario, savedScenarios, useLoop } from "../../lib/agentLoop.ts";
+import { checkTitle } from "../../lib/contractsTurn.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -256,6 +257,7 @@ export function Announcer() {
     if (!last) return "";
     if (last.kind === "loop" && last.close) return `${last.step} · ${last.detail ?? ""}.`;
     if (last.kind === "loop") return last.phase === "passed" ? `Flow ${(last.detail ?? "passed").toLowerCase()}.` : last.phase === "stopped" || last.phase === "max" ? `${last.detail ?? "Flow stopped"}.` : "";
+    if (last.kind === "contracts") return `${checkTitle(last)}.`;
     if (last.kind === "end") return last.plan ? "Plan ready." : last.ok ? `Done.${s.changed.length ? ` ${aiName()} changed ${s.changed.length} ${s.changed.length === 1 ? "file" : "files"}.` : ""}` : "";
     return "";
   });

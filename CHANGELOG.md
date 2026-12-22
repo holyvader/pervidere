@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.6.0
+- New: Claude, Codex and Gemini work to your contracts
+  Your message takes along the contract of the folder it's about, and only that one. After a turn that changed files, the app checks the import rules and runs the linked tests. What the turn broke goes back to the assistant, up to three times.
+  Before it runs tests, the app asks you, once or for the whole project. Settings, Assistants has both switches.
+  When an assistant edits a contract, the old version counts until you accept the new one. You can also put it back.
+
 ## 0.5.0
 - New: Contracts, what each folder must do in business words, with proof beside every line
   Write “a payment can be processed only if…” in a folder's .contracts folder. A test proves a line when its name starts with the line's ID, and rules about imports are checked for you.

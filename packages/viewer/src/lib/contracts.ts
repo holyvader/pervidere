@@ -94,8 +94,7 @@ export function showBroken() {
 // ── running the linked tests ────────────────────────────────────────────────────────────────────
 
 /** Runs of a set of linked tests: one per package (a run belongs to one), end-to-end ones apart. */
-export function scopesFor(lines: readonly Pick<LineView, "line">[], whole: boolean): TestScope[] {
-  const info = useTests.getState().info;
+export function scopesFor(lines: readonly { line: Pick<LineView["line"], "tests"> }[], whole: boolean, info = useTests.getState().info): TestScope[] {
   const out = new Map<string, TestScope>();
   for (const t of lines.flatMap((l) => l.line.tests)) {
     const file = info?.files.find((f) => f.file === t.file);

@@ -8,6 +8,7 @@ import { readSetting, writeSetting } from "./settings.ts";
 import { sendableAgent, sendableSkillsOff } from "./agentLibrary.ts";
 import { type AgentFile, attachmentsPayload, FILES_ONLY_PROMPT, fitAttachments, forgetLocal, keptFile, readAttachment } from "./agentFiles.ts";
 import { type AgentRef, refsOf, SELECTION_MAX, selectionKey, selectionRefs, withRefs } from "./agentRefs.ts";
+import type { ContractsItem, SentContracts } from "./contractsTurn.ts";
 import { openView, read } from "./projects.ts";
 import { isFolder } from "../graph/drawn.ts";
 import { FRESH_MS, freshIds, GLIDE_MS, mergeTick, nextActiveFile, type Tick, TICK_MS, userBusy } from "./followClaude.ts";
@@ -74,6 +75,31 @@ export const threadHooks = {
   /** AI settings for a turn (lib/aiSettings.ts). */
   settings: (_root: string): { model?: string; effort?: string; instructions?: string } => ({}),
 };
+/** A turn as the contracts' check sees it (lib/contractsGuard.ts). */
+export interface GuardTurn {
+  key: { root: string; thread: string };
+  text: string;
+  refs: readonly AgentRef[];
+  /** The session it goes on in. */
+  session?: string;
+  /** It's the conversation on screen. */
+  onScreen: boolean;
+  signal: AbortSignal;
+  cur: () => AgentState;
+  apply: (fn: (c: AgentState) => Partial<AgentState>) => void;
+}
+export interface TurnGuard {
+  /** Text the assistant gets after the message, and what it was. */
+  add?: string;
+  sent?: SentContracts;
+  /** The message reached a session. */
+  delivered: (session: string | undefined) => void;
+  /** After a turn: what must go back to the assistant, if anything. */
+  check: () => Promise<string | undefined>;
+}
+export const guardHooks: { start?: (t: GuardTurn) => Promise<TurnGuard | undefined> } = {};
+/** Questions the app itself asks in the conversation (not the assistant's), by id. */
+export const localAsks = new Map<string, (answer: "yes" | "always" | "no") => void>();
 /** The running turns, by `<root>\n<thread>`, and lanes by `<root>\n<thread>\n<lane>` (each its own stream: a switch never aborts one). */
 const turns = new Map<string, AbortController>();
 /** Who works in each running turn. */
@@ -228,7 +254,7 @@ export function followRefresh(e: Extract<AgentEvent, { type: "refresh" }>): Prom
 
 /** One entry of the conversation, in order. */
 export type AgentItem =
-  | { kind: "user"; text: string; refs?: AgentRef[]; agent?: string; /** Images and files sent with it (no bytes: shown from the server's copy). */ files?: AgentFile[]; /** When it was sent (ms). */ at?: number }
+  | { kind: "user"; text: string; refs?: AgentRef[]; agent?: string; /** Images and files sent with it (no bytes: shown from the server's copy). */ files?: AgentFile[]; /** Contracts that went with it. */ contracts?: SentContracts; /** When it was sent (ms). */ at?: number }
   /** Something the app did (Keep, Discard), said in the conversation. */
   | { kind: "note"; text: string }
   /** Claude's text (whole: streamed text is `draft` until it is). */
@@ -236,7 +262,9 @@ export type AgentItem =
   | { kind: "tool"; id: string; name: string; summary: string; status: "running" | "done" | "failed" }
   /** A file changed outside Claude's edit tools (Bash: a codegen, sed…), seen by the server's watcher. */
   | { kind: "file"; path: string }
-  | { kind: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; state: "waiting" | "allowed" | "denied" }
+  | { kind: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; /** Asked by Pervidere, not the assistant (`localAsks`). */ local?: true; state: "waiting" | "allowed" | "denied" }
+  /** The contracts checked after a turn (lib/contractsGuard.ts). */
+  | ContractsItem
   /** A turn ended: finished (`ok`), failed (`text` says why) or stopped. */
   | { kind: "end"; ok: boolean; stopped?: boolean; text?: string; costUsd?: number; ms?: number; plan?: boolean; tokens?: AgentTokens; /** When the turn ended (ms). */ at?: number }
   | { kind: "error"; text: string }
@@ -315,6 +343,8 @@ export interface Conversation {
   todos?: AgentTodo[];
   /** Parallel steps' transcripts, by `<block id>/<branch id>`. */
   lanes?: Record<string, Lane>;
+  /** What the check of the contracts does now, after a turn. */
+  checking?: string;
   /** Messages written while Claude worked: sent one by one as turns end (or now, by Send now). */
   queue?: QueuedMessage[];
 }
@@ -328,7 +358,7 @@ export interface QueuedMessage {
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
-export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
+export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
   items: [],
   draft: "",
   changed: [],
@@ -341,6 +371,7 @@ export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" |
   todos: undefined,
   lanes: undefined,
   queue: undefined,
+  checking: undefined,
   reviewed: [],
   activeFile: undefined,
 };
@@ -634,7 +665,8 @@ export interface AgentState extends Conversation {
   send: (prompt: string, over?: SendOverrides) => Promise<TurnOutcome>;
   /** Stops the turn of the thread on screen, or of `target` (the agent loop's). */
   stop: (target?: { root: string; thread: string }) => Promise<void>;
-  answer: (id: string, allow: boolean) => Promise<void>;
+  /** `always`: only for the app's own questions. */
+  answer: (id: string, allow: boolean, always?: boolean) => Promise<void>;
   /** Puts a message in the thread's queue (Claude is working): it's sent when the turn ends. */
   enqueue: (text: string, files?: AgentFile[]) => void;
   /** Takes a message out of the queue (and returns its text; with `restoreFiles` its files go back to the composer: Edit). */
@@ -901,14 +933,14 @@ export const useAgent = create<AgentState>((set, get) => ({
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
     if (follow) followTurnStart();
-    try {
-      await runAgentTurn(
+    const turnOnce = (prompt: string, session: string | undefined, sent?: AgentFile[]) =>
+      runAgentTurn(
         {
           path: key.root,
           ...(isClaude ? {} : { engine }),
-          prompt: withRefs(text || FILES_ONLY_PROMPT, refs),
-          ...(files.length ? { attachments: attachmentsPayload(files) } : {}),
-          resume,
+          prompt,
+          ...(sent?.length ? { attachments: attachmentsPayload(sent) } : {}),
+          resume: session,
           mode,
           ...(key.thread !== "main" ? { thread: key.thread } : {}),
           ...(agent ? { agent } : {}),
@@ -931,7 +963,21 @@ export const useAgent = create<AgentState>((set, get) => ({
         },
         turn.signal,
       );
+    try {
+      const guard = await guardHooks.start?.({ key, text, refs, session: resume, onScreen, signal: turn.signal, cur, apply });
+      if (guard?.sent) apply((s) => ({ items: s.items.map((it, i) => (i === s.items.length - 1 && it.kind === "user" ? { ...it, contracts: guard.sent } : it)) }));
+      await turnOnce(`${withRefs(text || FILES_ONLY_PROMPT, refs)}${guard?.add ? `\n\n${guard.add}` : ""}`, resume, files);
+      guard?.delivered(cur().sessionId);
+      // the contracts, held against what the turn did: failures go back as the next prompt. A flow has its own checks
+      while (guard && outcome.ok && !turn.signal.aborted && mode !== "ask" && mode !== "plan" && !planned(cur().items) && !loopHere(get(), key)) {
+        const back = await guard.check();
+        if (turn.signal.aborted) throw new Error("Stopped");
+        if (!back) break;
+        outcome = { ok: false, stopped: false };
+        await turnOnce(back, cur().sessionId);
+      }
     } catch (e) {
+      if (turn.signal.aborted && cur().items.at(-1)?.kind === "user") apply((s) => reduceAgent(s, { type: "cancelled" }));
       if (!turn.signal.aborted) apply((s) => reduceAgent(s, { type: "error", message: (e as Error).message }));
       outcome = { ok: false, stopped: turn.signal.aborted };
     } finally {
@@ -993,7 +1039,9 @@ export const useAgent = create<AgentState>((set, get) => ({
     for (const [t, c] of turns) if (t.startsWith(`${k}\n`)) c.abort();
   },
 
-  answer: async (id, allow) => {
+  answer: async (id, allow, always) => {
+    const own = localAsks.get(id);
+    if (own) return own(allow ? (always ? "always" : "yes") : "no");
     try {
       await answerPermission(id, allow);
     } catch (e) {

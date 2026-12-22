@@ -27,12 +27,14 @@ export interface SelectProps {
   /** Accessible name (when no visible label is tied to it). */
   label?: string;
   disabled?: boolean;
+  /** `plain`: no box, for a quiet row of options (the Claude panel's under the message box). */
+  variant?: "outline" | "plain";
 }
 
-export function Select({ value, onValueChange, options, placeholder, size = "sm", width, label, disabled }: SelectProps) {
+export function Select({ value, onValueChange, options, placeholder, size = "sm", width, label, disabled, variant }: SelectProps) {
   return (
-    <NativeSelect.Root size={size} width={width} disabled={disabled}>
-      <NativeSelect.Field value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onValueChange(e.currentTarget.value)}>
+    <NativeSelect.Root size={size} variant={variant} width={width} disabled={disabled}>
+      <NativeSelect.Field {...(variant === "plain" ? { color: "fg.muted", rounded: "l3", cursor: "pointer", _hover: { bg: "bg.muted" } } : {})} value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onValueChange(e.currentTarget.value)}>
         {groupsOf(options).map(([group, items]) => {
           const rows = items.map((o) => (
             <option key={o.value} value={o.value} disabled={o.disabled}>

@@ -124,6 +124,7 @@ export function FileChip({ f, list, onRemove }: { f: AgentFile; list: readonly A
       pr={onRemove ? "0.5" : "2"}
       rounded="l1"
       bg="bg.subtle"
+      color="fg"
       borderWidth="1px"
       borderColor="border.muted"
       fontSize={textPx(11.5)}
@@ -293,7 +294,7 @@ export function AttachButton({ disabled }: { disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <ActionIconButton label="Attach images or files (or drop / paste them)" icon={<IconAttachment />} size="xs" variant="ghost" color="fg.subtle" disabled={disabled} onClick={() => input.current?.click()} />
+      <ActionIconButton label="Attach images or files (or drop / paste them)" icon={<IconAttachment />} size="sm" rounded="full" minW="36px" w="36px" h="36px" variant="ghost" color="fg.subtle" disabled={disabled} onClick={() => input.current?.click()} />
       <input
         ref={input}
         type="file"

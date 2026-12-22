@@ -1,9 +1,9 @@
 import { Box, chakra, Text, textPx } from "@pervidere/design-system";
-import { Fragment, type ReactNode, useEffect } from "react";
+import { Fragment, memo, type ReactNode, useMemo } from "react";
 import { type ChatRemote, chatSegments, requestOfNumber, requestOfUrl } from "../../lib/chatLinks.ts";
-import { ensureChatRemote, openChatLink, openChatRequest, useChatRemote } from "../../lib/chatRemote.ts";
-import { parseBlocks } from "../../lib/markdown.ts";
-import { useExplorer } from "../../store.ts";
+import { openChatLink, openChatRequest, useProjectRemote } from "../../lib/chatRemote.ts";
+import { answerBubbles } from "../../lib/conversationGroups.ts";
+import { type Block, parseBlocks } from "../../lib/markdown.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
 import { Mention } from "./Mention.tsx";
@@ -107,16 +107,45 @@ function inline(text: string, linkOf?: LinkOf, remote?: ChatRemote): ReactNode[]
   });
 }
 
-export function Markdown({ text, linkOf }: { text: string; linkOf?: LinkOf }) {
-  const root = useExplorer((s) => s.snapshot?.rootDir);
-  const remoteDir = useChatRemote((s) => s.dir);
-  const remoteNow = useChatRemote((s) => s.remote);
-  const remote = remoteDir && remoteDir === root ? remoteNow : undefined;
-  // the project's remote, read once per project (links to its requests open in Compare)
-  useEffect(() => ensureChatRemote(), [root]);
+export const Markdown = memo(function Markdown({ text, linkOf }: { text: string; linkOf?: LinkOf }) {
+  const remote = useProjectRemote();
+  const blocks = useMemo(() => parseBlocks(text), [text]);
+  return <Blocks blocks={blocks} linkOf={linkOf} remote={remote} />;
+});
+
+/** An answer as chat bubbles: one, or one per section of a long one (memoized: only the answer being written draws again). */
+export const Answer = memo(function Answer({ text, linkOf }: { text: string; linkOf?: LinkOf }) {
+  const remote = useProjectRemote();
+  const bubbles = useMemo(() => answerBubbles(parseBlocks(text)), [text]);
+  return bubbles.map((blocks, i) => (
+    <Bubble key={i}>
+      <Blocks blocks={blocks} linkOf={linkOf} remote={remote} airy />
+    </Bubble>
+  ));
+});
+
+/** One of Claude's bubbles. Code and tables sit on the panel's own background in it, to stay readable. */
+export function Bubble({ children, tone }: { children: ReactNode; tone?: "error" }) {
   return (
-    <Box display="flex" flexDirection="column" gap="2" css={{ overflowWrap: "anywhere" }}>
-      {parseBlocks(text).map((b, i) => {
+    <Box
+      className="pv-ai-bubble"
+      maxW="full"
+      minW="0"
+      px="4"
+      py="3"
+      bg={tone === "error" ? "diff.removed.subtle" : "bg.muted"}
+      color={tone === "error" ? "diff.removed.fg" : undefined}
+      css={{ borderRadius: "6px 20px 20px 20px", "& :not(pre) > code": { bg: "bg.emphasized" }, "& pre, & [data-md=table]": { bg: "bg.panel" } }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+function Blocks({ blocks, linkOf, remote, airy }: { blocks: Block[]; linkOf?: LinkOf; remote?: ChatRemote; /** More room between things (a bubble). */ airy?: boolean }) {
+  return (
+    <Box display="flex" flexDirection="column" gap={airy ? "2.5" : "2"} css={{ overflowWrap: "anywhere" }}>
+      {blocks.map((b, i) => {
         if (b.kind === "code")
           return (
             <chakra.pre key={i} fontFamily="mono" fontSize={textPx(11.5)} lineHeight="1.5" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" rounded="l2" px="2.5" py="2" overflowX="auto" whiteSpace="pre">
@@ -126,7 +155,7 @@ export function Markdown({ text, linkOf }: { text: string; linkOf?: LinkOf }) {
         if (b.kind === "list") {
           const List = b.ordered ? chakra.ol : chakra.ul;
           return (
-            <List key={i} ps="4.5" display="flex" flexDirection="column" gap="1" listStyleType={b.ordered ? "decimal" : "disc"}>
+            <List key={i} ps="4.5" display="flex" flexDirection="column" gap={airy ? "2" : "1"} css={airy && !b.ordered ? { "& > li::marker": { color: "accent.solid" } } : undefined} listStyleType={b.ordered ? "decimal" : "disc"}>
               {b.items.map((it, j) => (
                 <li key={j}>{inline(it, linkOf, remote)}</li>
               ))}

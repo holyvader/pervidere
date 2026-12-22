@@ -25,6 +25,15 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         the usual overlay / Changes / What it affects / code diffs ("Before Claude" → "Now").
                         Use `isComparison(snapshot)` (lib/diff.ts), not `!!snapshot.diff`, wherever "is this a
                         compare view" matters (Compare button, Refresh, saved diagram key, views).
+                        **The conversation is a chat** (Bart, 2026-12-22): `conversationEntries` (lib/conversationGroups.ts, pure) gives what is
+                        drawn; your messages are accent bubbles on the right, Claude's grey ones on the left, one avatar per group
+                        (`ClaudeRow`, `entrySide`). A turn's tool calls fold into ONE row where the first ran ("Worked through 7 steps");
+                        its files are one card at the turn's end (`FilesCard`, by folder; Review only while git still lists one of them);
+                        the project's own PR / MR links get a `RequestCard` (`requestCards`, at most 2 a turn); a long answer is several
+                        bubbles (`answerBubbles`: at headings and rules). Queued messages are dashed bubbles at the end. New parts:
+                        14px / 22px text, 10px inside a group, 24px between groups. `Markdown` is the plain text (cards, lanes),
+                        `Answer` the bubbles; both are memoized, so only the answer being written draws again. `at` on user and
+                        end items is stamped in the store, not in `reduceAgent` (pure).
                         "Ask Claude about this" (node menu, folders too; the whole selection when it's part of it)
                         attaches `AgentRef`s (lib/agentRefs.ts: kind, name, path, lines) as chips; `withRefs` puts
                         them under the message Claude gets. **Attachments** (lib/agentFiles.ts, Attachments.tsx, attachmentMenu.tsx): files dropped

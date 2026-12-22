@@ -39,6 +39,7 @@ const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const APPEND_PROMPT = [
   "You are running inside Pervidere, a desktop app that draws the user's React / Next.js project as a diagram of folders, files, components, hooks and their relations.",
   "The user watches that diagram update while you edit the project's files, so keep edits focused, and finish with a short summary of what you changed.",
+  "Your messages show as chat bubbles in a narrow side panel, so write like a colleague in a chat: lead with the outcome in a sentence or two, keep to short paragraphs and short lists, and leave out what the panel already shows (the steps you ran, the list of changed files, time and cost). Give more detail when the user asks for it.",
 ].join(" ");
 
 // Where `claude` usually lives. The desktop app starts with launchd's short PATH (no shell

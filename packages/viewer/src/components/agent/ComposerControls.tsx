@@ -53,11 +53,11 @@ export function AgentPicker({ disabled }: { disabled: boolean }) {
     if (root) void useLibrary.getState().load(root);
   }, [root]);
   // an agent picked before that's gone now: still shown, so the select says what will be sent
-  const options = agentOptions(lib, name);
+  const options = agentOptions(lib, name).map((o) => (o.value ? o : { ...o, label: "Default agent" }));
   const reload = () => root && void useLibrary.getState().load(root, true);
   return (
     <Box onPointerDownCapture={reload} onFocusCapture={reload}>
-      <Select size="xs" label="Agent" width="150px" value={name} onValueChange={(v) => useAgent.getState().setAgentName(v)} options={options} disabled={disabled} />
+      <Select size="xs" variant="plain" label="Agent" width="136px" value={name} onValueChange={(v) => useAgent.getState().setAgentName(v)} options={options} disabled={disabled} />
     </Box>
   );
 }
